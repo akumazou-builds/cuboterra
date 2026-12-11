@@ -1,0 +1,655 @@
+extends CharacterBody3D
+## Jogador em primeira pessoa. O corpo é um CharacterBody3D; a colisão com o terreno é resolvida por
+## varredura AABB contra a grade de voxels (VoxelBody): precisa, rápida e sem malhas de colisão.
+
+signal landed(fall_distance: float)
+signal footstep(snd: String)
+signal splash
+signal jumped
+signal hurt
+signal teleported(position: Vector3)
+signal water_entered(position: Vector3)
+
+const Ids = preload("res://scripts/core/ids.gd")
+const BlockDB = preload("res://scripts/voxel/block_database.gd")
+const ItemDB = preload("res://scripts/systems/item_database.gd")
+const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
+
+const WALK_SPEED := 3.20
+const SPRINT_SPEED := 5.0
+const SPRINT_JUMP_SPEED := 5.30
+const SNEAK_SPEED := 1.45
+const SWIM_SPEED := 2.6
+const FLY_SPEED := 8.0
+const FLY_SPRINT := 13.0
+const JUMP_HEIGHT := 1.252
+const JUMP_RISE_TIME := 0.30
+const RISE_GRAVITY := 2.0 * JUMP_HEIGHT / (JUMP_RISE_TIME * JUMP_RISE_TIME)
+# Perfil de queda por tick, convertido para a física do Godot em blocos/s.
+const FALL_TICKS_PER_SECOND := 20.0
+const FALL_TICK_DRAG := 0.98
+const FALL_TICK_GRAVITY := 0.08
+const FALL_TERMINAL_SPEED := FALL_TICK_GRAVITY * FALL_TICK_DRAG * FALL_TICKS_PER_SECOND / (1.0 - FALL_TICK_DRAG)
+const JUMP_V := 2.0 * JUMP_HEIGHT / JUMP_RISE_TIME
+const TERMINAL_V := 50.0
+const EYE_STAND := 1.62
+const EYE_SNEAK := 1.27
+const SWING_DURATION := 0.33
+const EQUIP_DURATION := 0.20
+
+const HELD_ITEM_SHADER := """
+shader_type spatial;
+render_mode unshaded, depth_test_disabled, depth_draw_never;
+
+uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+uniform float view_light = 1.0;
+
+void fragment() {
+    vec4 texel = texture(atlas, UV);
+    if (texel.a < 0.5) {
+        discard;
+    }
+    ALBEDO = texel.rgb * mix(0.32, 1.0, COLOR.b) * max(view_light, 0.52);
+    ALPHA = 1.0;
+}
+"""
+
+var world: Node3D = null
+var stats = null
+var inventory = null
+var active_left: bool = false
+var spectator: bool = false
+var mount: Node3D
+var _swing_left: bool = false
+var _left_id: int = 0
+var _left_arm: Node3D
+var _left_wrist: Node3D
+var _left_world_wrist: Node3D
+var _left_view_item: MeshInstance3D
+var _left_world_item: MeshInstance3D
+var _armor: Array = [[],[],[],[]]
+var body = VoxelBody.new()
+var head: Node3D = null
+var camera: Camera3D = null
+var creative: bool = false
+var flying: bool = false
+## Congelado até o terreno ao redor ficar pronto.
+var frozen: bool = true
+## Falso quando algum menu/inventário está aberto.
+var input_enabled: bool = false
+var in_water: bool = false
+var head_in_water: bool = false
+var sneaking: bool = false
+var sprinting: bool = false
+var _sprint_hold: bool = false
+var _sprint_armed: bool = false
+var _sprint_moved: bool = false
+var _launch_speed: float = 0.0
+var fall_peak: float = 0.0
+
+var _step_accum: float = 0.0
+var _last_jump_press: int = -10000
+var _jump_held: bool = false
+var _drown_timer: float = 0.0
+var _fov_current: float = 75.0
+var camera_view: int = 0
+var _avatar: Node3D
+var _avatar_head: Node3D
+var _avatar_arms: Array[Node3D] = []
+var _avatar_legs: Array[Node3D] = []
+var _held_world: MeshInstance3D
+var _held_first_person: MeshInstance3D
+var _held_item_id: int = Ids.AIR
+var _first_person_arm: Node3D
+var _wrist: Node3D
+var _avatar_wrist: Node3D
+var _view_shader: Shader
+var _view_materials: Array[ShaderMaterial] = []
+var _equip_left: float = 0.0
+var _swing_style: int = 0
+var _idle_phase: float = 0.0
+var _turn_sway := Vector2.ZERO
+var _light_probe: float = 0.0
+var _swing: float = 0.0
+var _stride: float = 0.0
+var _stride_weight: float = 0.0
+var _arm_bob := Vector2.ZERO
+
+
+func _ready() -> void:
+    head = Node3D.new()
+    head.name = "Head"
+    head.position = Vector3(0.0, EYE_STAND, 0.0)
+    add_child(head)
+    camera = Camera3D.new()
+    camera.name = "Camera"
+    camera.fov = Settings.fov
+    camera.near = 0.05
+    head.add_child(camera)
+    camera.current = true
+    _build_player_model()
+    _fov_current = Settings.fov
+    body.half_w = 0.3
+    body.height = 1.8
+
+
+func teleport(p: Vector3) -> void:
+    dismount()
+    body.pos = p
+    global_position = p
+    velocity = Vector3.ZERO
+    _sprint_armed = false
+    _sprint_moved = false
+    _launch_speed = 0.0
+    sprinting = false
+    fall_peak = p.y
+    teleported.emit(p)
+
+
+func dismount() -> void:
+    if is_instance_valid(mount):
+        mount.rider = null
+        var aside: Vector3 = mount.global_position + mount.global_basis.x * (mount.body.half_w + 0.45)
+        if not body.overlaps(world, aside):
+            global_position = aside
+    mount = null
+
+
+func eye_position() -> Vector3:
+    return head.global_position
+
+
+func cycle_camera() -> void:
+    camera_view = (camera_view + 1) % 3
+    _avatar.visible = camera_view != 0
+    _first_person_arm.visible = camera_view == 0
+    _refresh_left_visibility()
+    _update_camera()
+
+
+func swing_arm(style: int = 0) -> void:
+    if _swing <= 0.0:
+        _swing_left = active_left
+        _swing_style = style
+        _swing = SWING_DURATION
+
+
+func set_held_item(id: int) -> void:
+    if id == _held_item_id:
+        return
+    _held_item_id = id
+    _refresh_left_visibility()
+    var mesh: ArrayMesh = Geo.item_mesh(id) if id != Ids.AIR else null
+    _held_world.mesh = mesh
+    _held_first_person.mesh = mesh
+    _held_world.material_override = world.mat_opaque
+    var tool: bool = ItemDB.is_tool_item(id) or id == Ids.STICK
+    _held_first_person.position = Vector3(0.018, 0.012, -0.02) if tool else Vector3(0.0, 0.11, -0.14)
+    _held_first_person.rotation = Vector3(0.12, 0.58, -0.22) if tool else Vector3(0.16, -0.22, -0.15)
+    _held_world.position = Vector3(0.0, 0.02, -0.07) if tool else Vector3(0.015, -0.04, -0.19)
+    _held_world.rotation = Vector3(-0.38, 0.40, -0.11) if tool else Vector3(0.12, -0.35, -0.3)
+    if not frozen:
+        _equip_left = EQUIP_DURATION
+
+
+func set_active_hand(hand: int) -> void:
+    active_left = hand == 1
+    _refresh_left_visibility()
+
+
+func _refresh_left_visibility() -> void:
+    if _first_person_arm != null:
+        _first_person_arm.visible = camera_view == 0 and (not active_left or _held_item_id != Ids.AIR)
+    if _left_arm != null:
+        _left_arm.visible = camera_view == 0 and (active_left or _left_id != Ids.AIR)
+
+
+func set_left_item(id: int) -> void:
+    if _left_id == id:
+        return
+    _left_id = id
+    _left_view_item.mesh = Geo.item_mesh(id) if id != Ids.AIR else null
+    _left_world_item.mesh = _left_view_item.mesh
+    _refresh_left_visibility()
+
+
+func refresh_armor() -> void:
+    if inventory == null:
+        return
+    for i in range(_armor.size()):
+        var stack = inventory.get_stack(inventory.ARMOR_START + i)
+        for part: MeshInstance3D in _armor[i]:
+            part.visible = stack != null
+            if stack != null:
+                part.material_override.albedo_color = ItemDB.armor_color(stack.id)
+
+
+func _armor_box(piece: int, parent: Node3D, dimensions: Vector3, offset: Vector3) -> void:
+    var part := _item_mount(parent, offset, Vector3.ZERO)
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    var material := StandardMaterial3D.new()
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    part.mesh = mesh
+    part.material_override = material
+    part.hide()
+    _armor[piece].append(part)
+
+
+func _process(delta: float) -> void:
+    _animate_player(delta)
+    _update_camera()
+
+
+func _animate_player(delta: float) -> void:
+    var speed: float = Vector2(velocity.x, velocity.z).length()
+    var stepping: bool = not frozen and (body.on_floor or in_water) and speed > 0.08
+    var target_weight: float = clampf(speed / WALK_SPEED, 0.0, 1.0) if stepping else 0.0
+    _stride_weight = move_toward(_stride_weight, target_weight, delta * 7.0)
+    if stepping:
+        _stride = fposmod(_stride + speed * delta * 3.1, TAU)
+    var stride_angle: float = sin(_stride) * _stride_weight
+    var lift: float = absf(cos(_stride)) * _stride_weight
+    var airborne: bool = not frozen and not body.on_floor and not in_water and not flying
+    var jump_pose: float = clampf(velocity.y / JUMP_V, -0.35, 1.0) if airborne else 0.0
+    var t: float = 1.0 - _swing / SWING_DURATION
+    var swing: float = smoothstep(0.10, 0.43, t) * (1.0 - smoothstep(0.49, 1.0, t))
+    var windup: float = smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.16, 0.31, t))
+    var equip: float = smoothstep(0.0, 1.0, _equip_left / EQUIP_DURATION)
+    _swing = maxf(0.0, _swing - delta)
+    _equip_left = maxf(0.0, _equip_left - delta)
+    _idle_phase = fposmod(_idle_phase + delta * 2.8, TAU)
+    _turn_sway = _turn_sway.lerp(Vector2.ZERO, minf(delta * 8.0, 1.0))
+    var action_size: float = 1.0 if _swing_style == 0 else 0.62
+    var hit: float = swing * action_size
+    var eat: float = swing if _swing_style == 2 else 0.0
+
+    _avatar_legs[0].rotation.x = 0.78 * stride_angle - 0.25 * jump_pose
+    _avatar_legs[1].rotation.x = -0.78 * stride_angle + 0.39 * jump_pose
+    var left_hit: float = hit if _swing_left else 0.0
+    _avatar_arms[0].rotation.x = -0.48 * stride_angle + 0.30 * jump_pose + left_hit * 1.18 + (0.42 if _left_id != 0 else 0.0)
+    _left_world_wrist.rotation.x = -0.27 * left_hit
+    _left_arm.rotation = Vector3(0.29 + 0.70 * left_hit, -0.22 - 0.52 * left_hit, 0.27)
+    _left_wrist.rotation = Vector3(-0.17 * left_hit, -0.38 * left_hit, 0.35 * left_hit)
+    if _swing_left:
+        hit = 0.0
+        windup = 0.0
+        eat = 0.0
+    var hold: float = 0.42 if _held_item_id != Ids.AIR else 0.0
+    _avatar_arms[1].rotation.x = hold + 0.34 * stride_angle + 1.18 * hit - 0.27 * windup + 0.24 * jump_pose
+    _avatar_wrist.rotation.x = -0.27 * hit + 0.23 * eat
+    _avatar.position.y = -0.23 if sneaking else lift * 0.042
+    _avatar.rotation.z = -0.037 * stride_angle
+    _avatar_head.position.y = head.position.y - _avatar.position.y
+    _avatar_head.rotation.x = head.rotation.x
+    _avatar_head.rotation.z = -_avatar.rotation.z
+
+    _arm_bob = Vector2(stride_angle * 0.055 - 0.19 * hit - 0.09 * eat + 0.06 * windup, lift * 0.052 + 0.060 * hit + 0.14 * eat - 0.23 * equip - 0.057 * jump_pose)
+    _arm_bob += _turn_sway * 0.25 + Vector2(0, sin(_idle_phase) * 0.009)
+    _first_person_arm.rotation = Vector3(0.29 + 0.70 * hit - 0.32 * windup + 0.19 * equip, 0.22 + 0.52 * hit - 0.30 * eat, -0.27 + 0.09 * stride_angle)
+    _wrist.rotation = Vector3(-0.17 * hit + 0.32 * eat, 0.38 * hit - 0.21 * windup, -0.35 * hit)
+    _light_probe -= delta
+    if _light_probe <= 0.0:
+        _light_probe = 0.14
+        var eye_cell := Vector3i(head.global_position.floor())
+        var outside: bool = world.sky_exposed(eye_cell.x, eye_cell.y, eye_cell.z)
+        var daylight: float = float(world.mat_opaque.get_shader_parameter("daylight"))
+        var light: float = clampf(0.47 + daylight * (0.53 if outside else 0.19), 0.47, 1.0)
+        for material in _view_materials:
+            material.set_shader_parameter("view_light", light)
+
+
+func _update_camera() -> void:
+    if camera_view == 0:
+        camera.position = Vector3.ZERO
+        camera.rotation.y = 0.0
+        var view_scale: float = tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(37.5))
+        _first_person_arm.position = Vector3((0.48 + _arm_bob.x) * view_scale, (-0.45 + _arm_bob.y) * view_scale, -0.68)
+        _left_arm.position = Vector3((-0.48 + _arm_bob.x) * view_scale, (-0.45 + _arm_bob.y) * view_scale, -0.68)
+        return
+    var side: float = 1.0 if camera_view == 1 else -1.0
+    var distance: float = 4.0
+    var direction: Vector3 = head.global_transform.basis.z * side
+    var hit: Dictionary = world.raycast(eye_position(), direction, distance)
+    if not hit.is_empty():
+        distance = clampf(float(hit["dist"]) - 0.18, 0.08, distance)
+    camera.position.z = side * distance
+    camera.rotation.y = 0.0 if camera_view == 1 else PI
+
+
+func _build_player_model() -> void:
+    _avatar = Node3D.new()
+    add_child(_avatar)
+    _avatar.hide()
+    _box(_avatar, Vector3(0.49, 0.61, 0.28), Vector3(0, 1.06, 0), Atlas.PLAYER_JACKET, Atlas.PLAYER_JACKET_FRONT)
+    _armor_box(1, _avatar, Vector3(0.53,0.49,0.32), Vector3(0,1.08,0))
+    for side in [-1.0, 1.0]:
+        var leg := Node3D.new()
+        leg.position = Vector3(side * 0.15, 0.75, 0)
+        _avatar.add_child(leg)
+        _avatar_legs.append(leg)
+        _armor_box(2, leg, Vector3(0.274,0.46,0.32), Vector3(0,-0.24,0))
+        _armor_box(3, leg, Vector3(0.285,0.21,0.38), Vector3(0,-0.65,-0.04))
+        _box(leg, Vector3(0.26, 0.58, 0.31), Vector3(0, -0.29, 0), Atlas.PLAYER_DENIM)
+        _box(leg, Vector3(0.27, 0.18, 0.36), Vector3(0, -0.66, -0.04), Atlas.PLAYER_BOOT)
+        var arm := Node3D.new()
+        arm.position = Vector3(side * 0.34, 1.34, 0)
+        _avatar.add_child(arm)
+        _box(arm, Vector3(0.18, 0.42, 0.20), Vector3(0, -0.21, 0), Atlas.PLAYER_JACKET)
+        var wrist := Node3D.new()
+        wrist.position.y = -0.49
+        arm.add_child(wrist)
+        _box(wrist, Vector3(0.17, 0.19, 0.19), Vector3.ZERO, Atlas.PLAYER_SKIN)
+        if side > 0.0:
+            _avatar_wrist = wrist
+        else:
+            _left_world_wrist = wrist
+        _avatar_arms.append(arm)
+    _avatar_head = Node3D.new()
+    _avatar.add_child(_avatar_head)
+    _box(_avatar_head, Vector3(0.47, 0.46, 0.46), Vector3.ZERO, Atlas.PLAYER_SKIN, Atlas.PLAYER_FACE)
+    _box(_avatar_head, Vector3(0.475, 0.05, 0.465), Vector3(0, 0.217, 0), Atlas.PLAYER_HAIR)
+
+    _armor_box(0, _avatar_head, Vector3(0.493,0.17,0.487), Vector3(0,0.18,0))
+    _view_shader = Shader.new()
+    _view_shader.code = HELD_ITEM_SHADER
+    _first_person_arm = Node3D.new()
+    camera.add_child(_first_person_arm)
+    _box(_first_person_arm, Vector3(0.144, 0.144, 0.30), Vector3.ZERO, Atlas.PLAYER_JACKET, -1, 10)
+    _wrist = Node3D.new()
+    _wrist.position = Vector3(0, 0, -0.23)
+    _first_person_arm.add_child(_wrist)
+    _box(_wrist, Vector3(0.125, 0.128, 0.158), Vector3(0, 0, -0.022), Atlas.PLAYER_SKIN, -1, 13)
+
+    _held_world = _item_mount(_avatar_wrist, Vector3.ZERO, Vector3.ZERO)
+    _held_first_person = _item_mount(_wrist, Vector3.ZERO, Vector3.ZERO)
+    _held_first_person.material_override = _view_material(12)
+    _left_arm = Node3D.new()
+    camera.add_child(_left_arm)
+    _left_arm.hide()
+    _box(_left_arm, Vector3(0.144,0.144,0.30), Vector3.ZERO, Atlas.PLAYER_JACKET, -1, 10)
+    _left_wrist = Node3D.new()
+    _left_wrist.position.z = -0.23
+    _left_arm.add_child(_left_wrist)
+    _box(_left_wrist, Vector3(0.125,0.128,0.158), Vector3(0,0,-0.022), Atlas.PLAYER_SKIN, -1, 13)
+    _left_world_item = _item_mount(_left_world_wrist, Vector3(0,0.02,-0.07), Vector3(-0.38,-0.40,0.11))
+    _left_world_item.material_override = world.mat_opaque
+    _left_view_item = _item_mount(_left_wrist, Vector3(-0.018,0.012,-0.02), Vector3(0.12,-0.58,0.22))
+    _left_view_item.material_override = _view_material(12)
+
+
+func _view_material(priority: int) -> ShaderMaterial:
+    var overlay := ShaderMaterial.new()
+    overlay.shader = _view_shader
+    overlay.render_priority = priority
+    overlay.set_shader_parameter("atlas", Atlas.get_texture())
+    _view_materials.append(overlay)
+    return overlay
+
+
+func _item_mount(parent: Node3D, offset: Vector3, angles: Vector3) -> MeshInstance3D:
+    var instance := MeshInstance3D.new()
+    instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    instance.position = offset
+    instance.rotation = angles
+    parent.add_child(instance)
+    return instance
+
+
+func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, tile: int, front: int = -1, priority: int = 0) -> void:
+    var instance := MeshInstance3D.new()
+    instance.mesh = Geo.cube_mesh(tile, tile, tile, 1.0, 0.0, front)
+    instance.material_override = _view_material(priority) if priority > 0 else world.mat_opaque
+    instance.position = offset
+    instance.scale = dimensions
+    instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    parent.add_child(instance)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+    if not input_enabled or frozen:
+        return
+    var mm := event as InputEventMouseMotion
+    if mm != null:
+        if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+            _turn_sway -= mm.relative * 0.010
+            _turn_sway = _turn_sway.clamp(Vector2(-0.32, -0.32), Vector2(0.32, 0.32))
+            var sens: float = Settings.mouse_sens * 0.0175
+            rotate_y(-mm.relative.x * sens)
+            var dy: float = mm.relative.y * sens
+            if Settings.invert_y:
+                dy = -dy
+            head.rotation.x = clampf(head.rotation.x - dy, -1.55, 1.55)
+        return
+    if creative and event.is_action_pressed("jump"):
+        var now: int = Time.get_ticks_msec()
+        if now - _last_jump_press < 300:
+            flying = not flying
+            velocity.y = 0.0
+        _last_jump_press = now
+
+
+func take_damage(amount: float, source_pos: Vector3 = Vector3.ZERO, knock: float = 0.0) -> void:
+    if stats == null:
+        return
+    var reduction: float = inventory.armor_reduction() if inventory != null else 0.0
+    if stats.damage(amount * (1.0 - reduction)):
+        if inventory != null:
+            inventory.wear_armor(amount)
+        if knock > 0.0:
+            var away: Vector3 = body.pos - source_pos
+            away.y = 0.0
+            if away.length() > 0.01:
+                away = away.normalized()
+                velocity.x += away.x * knock
+                velocity.z += away.z * knock
+                velocity.y = maxf(velocity.y, 4.5)
+        hurt.emit()
+
+
+func _update_water() -> void:
+    var was: bool = in_water
+    in_water = world.water_contains(body.pos + Vector3.UP * 0.08)
+    head_in_water = world.water_contains(body.pos + Vector3.UP * head.position.y)
+    if in_water and not was:
+        water_entered.emit(body.pos)
+        if velocity.y < -2.0:
+            splash.emit()
+
+
+func _update_sneak(want: bool) -> void:
+    if want:
+        sneaking = true
+        body.height = 1.5
+    elif sneaking:
+        body.height = 1.8
+        if body.overlaps(world, body.pos):
+            body.height = 1.5
+        else:
+            sneaking = false
+
+
+func _physics_process(delta: float) -> void:
+    if world == null or frozen:
+        return
+    delta = minf(delta, 0.05)
+    if is_instance_valid(mount):
+        mount.ride_step(self, delta)
+        return
+    body.pos = global_position
+    _update_water()
+    var dir_in := Vector2.ZERO
+    var want_jump: bool = false
+    var want_sneak: bool = false
+    var want_sprint: bool = false
+    if input_enabled:
+        dir_in = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+        want_jump = Input.is_action_pressed("jump")
+        want_sneak = Input.is_action_pressed("crouch")
+        want_sprint = Input.is_action_pressed("sprint")
+    var jump_pressed: bool = want_jump and not _jump_held
+    _jump_held = want_jump
+    _update_sneak(want_sneak and not flying)
+    var food_ok: bool = stats == null or not stats.enabled or stats.hunger > 6.0
+    if want_sprint and not _sprint_hold and not flying and not in_water:
+        _sprint_armed = true
+    _sprint_hold = want_sprint
+    sprinting = _sprint_armed and not flying and not in_water and not sneaking and food_ok
+    var speed: float = WALK_SPEED
+    if flying:
+        speed = FLY_SPRINT if want_sprint else FLY_SPEED
+    elif sneaking:
+        speed = SNEAK_SPEED
+    elif in_water:
+        speed = SWIM_SPEED
+    elif sprinting:
+        speed = SPRINT_SPEED
+    var wish: Vector3 = global_transform.basis * Vector3(dir_in.x, 0.0, dir_in.y)
+    wish.y = 0.0
+    var desired := Vector2(wish.x, wish.z).limit_length() * speed
+    var horizontal := Vector2(velocity.x, velocity.z)
+    var on_ground: bool = body.on_floor
+    if on_ground or flying or in_water:
+        var accel: float = 12.0 if in_water else (24.0 if flying else 18.0)
+        if desired.is_zero_approx() and not flying and not in_water:
+            accel = 14.0
+        horizontal = horizontal.move_toward(desired, accel * delta).limit_length(speed)
+    elif velocity.y > 0.0 and not desired.is_zero_approx():
+        # A subida permite orientar o impulso já adquirido. Na descida ele não é recalculado.
+        horizontal = horizontal.move_toward(desired.normalized() * _launch_speed, 4.0 * delta).limit_length(_launch_speed)
+    velocity.x = horizontal.x
+    velocity.z = horizontal.y
+
+    var ballistic: bool = not flying and not in_water
+    var vertical_step: float = 0.0
+    if flying:
+        var vy: float = 0.0
+        if want_jump:
+            vy += 1.0
+        if want_sneak:
+            vy -= 1.0
+        velocity.y = move_toward(velocity.y, vy * speed * 0.8, 70.0 * delta)
+    elif in_water:
+        velocity.y -= 1.875 * delta
+        if want_jump:
+            velocity.y = move_toward(velocity.y, 3.8, 30.0 * delta)
+            if body.blocked_x or body.blocked_z:
+                velocity.y = maxf(velocity.y, 6.5)
+        else:
+            velocity.y = move_toward(velocity.y, -1.4, 12.0 * delta)
+    else:
+        if body.on_floor and jump_pressed:
+            _launch_jump(horizontal)
+        vertical_step = _gravity_displacement(delta)
+
+    var was_floor: bool = body.on_floor
+    var current: Vector3 = Vector3.ZERO
+    if in_water and not flying:
+        current = world.water_current(body.pos + Vector3.UP * 0.08)
+    var displacement: Vector3 = (velocity + current) * delta
+    if ballistic:
+        displacement.y = vertical_step
+    if spectator:
+        body.pos += displacement
+    else:
+        body.move(world, displacement)
+    if body.blocked_x:
+        velocity.x = 0.0
+    if body.blocked_z:
+        velocity.z = 0.0
+    if body.blocked_y:
+        velocity.y = 0.0
+    if Settings.auto_jump and (body.blocked_x or body.blocked_z) and was_floor and dir_in.length() > 0.1 and not flying and not in_water and not sneaking and input_enabled:
+        var ahead: Vector3 = wish.normalized() * 0.35
+        if not body.overlaps(world, body.pos + Vector3(0.0, 1.02, 0.0)) and not body.overlaps(world, body.pos + Vector3(ahead.x, 1.02, ahead.z)):
+            _launch_jump(horizontal)
+    var stopped: bool = Vector2(velocity.x, velocity.z).is_zero_approx()
+    if not stopped and _sprint_armed:
+        _sprint_moved = true
+    if _sprint_armed and ((body.on_floor and stopped and _sprint_moved) or flying or in_water):
+        _sprint_armed = false
+        _sprint_moved = false
+        sprinting = false
+    global_position = body.pos
+    _after_move(delta, was_floor, want_sprint)
+
+
+func _launch_jump(momentum: Vector2) -> void:
+    var impulse: Vector2 = momentum
+    if sprinting:
+        impulse = (momentum * (SPRINT_JUMP_SPEED / SPRINT_SPEED)).limit_length(SPRINT_JUMP_SPEED)
+    velocity.x = impulse.x
+    velocity.z = impulse.y
+    _launch_speed = impulse.length()
+    velocity.y = JUMP_V
+    jumped.emit()
+    if stats != null:
+        stats.add_exhaustion(0.2 if sprinting else 0.05)
+
+
+## Integra a subida e a queda separadamente quando o ápice cai dentro do passo.
+func _gravity_displacement(delta: float) -> float:
+    var distance: float = 0.0
+    if velocity.y > 0.0:
+        var rise: float = minf(delta, velocity.y / RISE_GRAVITY)
+        distance = velocity.y * rise - 0.5 * RISE_GRAVITY * rise * rise
+        velocity.y = maxf(0.0, velocity.y - RISE_GRAVITY * rise)
+        delta -= rise
+        if delta <= 0.0:
+            return distance
+        velocity.y = 0.0
+    var drag_rate: float = -log(FALL_TICK_DRAG) * FALL_TICKS_PER_SECOND
+    var retention: float = exp(-drag_rate * delta)
+    var speed_above_terminal: float = velocity.y + FALL_TERMINAL_SPEED
+    velocity.y = speed_above_terminal * retention - FALL_TERMINAL_SPEED
+    return distance - FALL_TERMINAL_SPEED * delta + speed_above_terminal * (1.0 - retention) / drag_rate
+
+
+func _after_move(delta: float, was_floor: bool, want_sprint: bool) -> void:
+    # queda
+    var landed_now: bool = body.on_floor and not was_floor
+    if body.on_floor or in_water or flying:
+        if landed_now and not in_water and not flying:
+            var dist: float = fall_peak - body.pos.y
+            if dist > 0.5:
+                landed.emit(dist)
+            if dist > 3.0 and stats != null and stats.enabled:
+                if stats.damage(ceilf(dist - 3.0)):
+                    hurt.emit()
+        fall_peak = body.pos.y
+    else:
+        fall_peak = maxf(fall_peak, body.pos.y)
+    # passos e exaustão
+    var moved: float = Vector2(velocity.x, velocity.z).length() * delta
+    if body.on_floor and not flying and not in_water:
+        _step_accum += moved
+        if _step_accum >= 1.9:
+            _step_accum = 0.0
+            var below: int = world.get_block(floori(body.pos.x), floori(body.pos.y - 0.2), floori(body.pos.z))
+            if below > 0:
+                footstep.emit(BlockDB.sound_of(below))
+    if stats != null and sprinting and body.on_floor:
+        stats.add_exhaustion(moved * 0.1)
+    # afogamento
+    if stats != null and stats.enabled:
+        if head_in_water:
+            stats.air = maxf(0.0, stats.air - delta)
+            if stats.air <= 0.0:
+                _drown_timer += delta
+                if _drown_timer >= 1.0:
+                    _drown_timer = 0.0
+                    if stats.damage(2.0, true):
+                        hurt.emit()
+        else:
+            stats.air = minf(10.0, stats.air + delta * 5.0)
+            _drown_timer = 0.0
+    # câmera
+    var target_fov: float = Settings.fov
+    if sprinting or (flying and want_sprint):
+        target_fov += 8.0
+    _fov_current = lerpf(_fov_current, target_fov, minf(1.0, 8.0 * delta))
+    camera.fov = _fov_current
+    var eye: float = EYE_SNEAK if sneaking else EYE_STAND
+    head.position.y = lerpf(head.position.y, eye, minf(1.0, 14.0 * delta))

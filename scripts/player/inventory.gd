@@ -1,0 +1,178 @@
+extends RefCounted
+## Inventário do jogador: 9 espaços de hotbar (0..8) + 27 principais (9..35).
+
+const Stack = preload("res://scripts/player/item_stack.gd")
+const ItemDB = preload("res://scripts/systems/item_database.gd")
+const Ids = preload("res://scripts/core/ids.gd")
+
+signal changed
+
+const SIZE := 36
+const HOTBAR := 9
+const OFF_HAND := SIZE
+const ARMOR_START := OFF_HAND + 1
+const EQUIPPED_SIZE := ARMOR_START + Ids.ARMOR_PIECES
+
+var slots: Array = []
+## Calor acumulado da fornalha (cada fundição consome 1).
+var furnace_heat: float = 0.0
+
+
+func _init() -> void:
+    slots.resize(EQUIPPED_SIZE)
+
+
+func get_stack(i: int):
+    if i < 0 or i >= slots.size():
+        return null
+    return slots[i]
+
+
+func _first_empty() -> int:
+    for i in range(SIZE):
+        if slots[i] == null:
+            return i
+    return -1
+
+
+## Adiciona itens; retorna a quantidade que NÃO coube.
+func add_item(id: int, count: int, durability: int = -1, protection: int = 0) -> int:
+    var left: int = count
+    var maxs: int = ItemDB.max_stack(id)
+    if maxs <= 0:
+        return left
+    if maxs > 1:
+        for i in range(SIZE):
+            var s = slots[i]
+            if s != null and s.id == id and s.count < maxs:
+                var n: int = mini(maxs - s.count, left)
+                s.count += n
+                left -= n
+                if left <= 0:
+                    break
+    while left > 0:
+        var e: int = _first_empty()
+        if e < 0:
+            break
+        var n2: int = mini(maxs, left)
+        slots[e] = Stack.new(id, n2, durability, protection)
+        left -= n2
+    changed.emit()
+    return left
+
+
+func count_of(id: int) -> int:
+    var total: int = 0
+    for i in range(SIZE):
+        var s = slots[i]
+        if s != null and s.id == id:
+            total += s.count
+    return total
+
+
+func can_add(id: int, count: int) -> bool:
+    var maxs: int = ItemDB.max_stack(id)
+    var room: int = 0
+    for i in range(SIZE):
+        var s = slots[i]
+        if s == null:
+            room += maxs
+        elif s.id == id:
+            room += maxs - s.count
+    return room >= count
+
+
+## Remove `count` itens do tipo `id`; retorna false (sem alterar nada) se não houver o suficiente.
+func remove_item(id: int, count: int) -> bool:
+    if count_of(id) < count:
+        return false
+    var left: int = count
+    for i in range(SIZE - 1, -1, -1):
+        var s = slots[i]
+        if s != null and s.id == id:
+            var n: int = mini(s.count, left)
+            s.count -= n
+            left -= n
+            if s.count <= 0:
+                slots[i] = null
+            if left <= 0:
+                break
+    changed.emit()
+    return true
+
+
+func consume_from_slot(i: int, n: int) -> void:
+    var s = slots[i]
+    if s == null:
+        return
+    s.count -= n
+    if s.count <= 0:
+        slots[i] = null
+    changed.emit()
+
+
+func clear() -> void:
+    for i in range(slots.size()):
+        slots[i] = null
+    furnace_heat = 0.0
+    changed.emit()
+
+
+static func pack_slot(s) -> Variant:
+    if s == null:
+        return null
+    return [s.id, s.count, s.durability, s.protection]
+
+
+func unpack_slot(e) -> Variant:
+    if not (e is Array) or e.size() < 3:
+        return null
+    var id: int = int(e[0])
+    if not ItemDB.is_valid(id):
+        return null
+    var cnt: int = clampi(int(e[1]), 1, maxi(1, ItemDB.max_stack(id)))
+    return Stack.new(id, cnt, int(e[2]), int(e[3]) if e.size() > 3 else 0)
+
+
+func serialize() -> Array:
+    var out: Array = []
+    for s in slots:
+        out.append(pack_slot(s))
+    return out
+
+
+func deserialize(arr: Array) -> void:
+    for i in range(slots.size()):
+        slots[i] = null
+        if i < arr.size():
+            var stack = unpack_slot(arr[i])
+            if stack != null and accepts_slot(i, stack.id):
+                slots[i] = stack
+    changed.emit()
+
+
+func accepts_slot(index: int, id: int) -> bool:
+    return index < ARMOR_START or ItemDB.armor_piece(id) == index - ARMOR_START
+
+
+func armor_reduction() -> float:
+    var reduction: float = 0.0
+    for i in range(ARMOR_START, EQUIPPED_SIZE):
+        var stack = slots[i]
+        if stack != null and stack.durability > 0:
+            reduction += ItemDB.armor_protection(stack.id) + 0.015 * stack.protection * ItemDB.enchantability(stack.id)
+    return reduction
+
+
+func wear_armor(incoming_damage: float) -> void:
+    var wear: int = maxi(1, ceili(incoming_damage / 4.0))
+    var worn: bool = false
+    for i in range(ARMOR_START, EQUIPPED_SIZE):
+        var stack = slots[i]
+        if stack != null:
+            stack.durability -= wear
+            if stack.durability <= 0:
+                slots[i] = null
+            worn = true
+    if worn:
+        changed.emit()

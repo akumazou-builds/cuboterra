@@ -1,0 +1,1023 @@
+extends Node3D
+## Mundo voxel: gerenciamento de chunks (dados + malhas), edição de blocos, raycast e persistência.
+## A geração e a montagem dos arrays de malha rodam em threads de trabalho; a criação de recursos
+## gráficos e a SceneTree são tocadas apenas na thread principal.
+
+const Ids = preload("res://scripts/core/ids.gd")
+const BlockDB = preload("res://scripts/voxel/block_database.gd")
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
+const Storage = preload("res://scripts/voxel/chunk_storage.gd")
+const Results = preload("res://scripts/voxel/chunk_results.gd")
+const ChunkPriority = preload("res://scripts/voxel/chunk_priority.gd")
+const GenJob = preload("res://scripts/voxel/gen_job.gd")
+const MeshJob = preload("res://scripts/voxel/mesh_job.gd")
+const Gen = preload("res://scripts/voxel/terrain_generator.gd")
+const Shaders = preload("res://scripts/voxel/world_shaders.gd")
+
+signal block_changed(pos: Vector3i, old_id: int, new_id: int)
+
+const DIRS4: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const DIRS6: Array = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
+
+var seed_value: int = 0
+var biome_scale: float = 1.0
+## Pasta do mundo em disco ("" = sem persistência, ex.: fundo do menu).
+var world_dir: String = ""
+var render_distance: int = 6
+var use_ao: bool = true
+var render_pace: int = 1
+## Centro de carregamento (posição do jogador / câmera).
+var focus: Vector3 = Vector3.ZERO
+var generator: RefCounted = null
+var chunks: Dictionary = {}
+var mat_opaque: ShaderMaterial = null
+var mat_trans: ShaderMaterial = null
+
+const FULL_DETAIL_RADIUS_SQUARED := 10
+const KEEP_FULL_DETAIL_RADIUS_SQUARED := 17
+const WATER_TICK := 0.14
+const GRAVITY_BLOCK_TICK := 0.10
+const GRAVITY_BLOCK_BUDGET := 24
+const WATER_UPDATES_PER_TICK := 128
+
+var _falling_blocks: Dictionary = {}
+var _falling_elapsed: float = 0.0
+var _water_pending: Dictionary = {}
+var _water_elapsed: float = 0.0
+var _solid_tbl: PackedByteArray = PackedByteArray()
+var _pending_gen: Array = []
+var chunk_priority := ChunkPriority.new()
+var _queue_order_dirty: bool = true
+var _last_priority_revision: int = -1
+var _mesh_queue: Array = []
+var _mesh_uploads: Dictionary = {}
+var _view_planes: Array[Plane] = []
+var _results: RefCounted = null
+var _result_buffer: Array = []
+var _task_ids: Array = []
+var _jobs: Dictionary = {}
+var loading_error: String = ""
+var startup_loading: bool = false
+
+
+func set_startup_loading(on: bool) -> void:
+    startup_loading = on
+    _force_refresh = true
+
+
+func _effective_distance() -> int:
+    return 2 if startup_loading else render_distance
+var _max_jobs: int = 3
+var _gen_inflight: int = 0
+var _mesh_inflight: int = 0
+var _last_focus_chunk: Vector2i = Vector2i(1048576, 1048576)
+var _force_refresh: bool = true
+var _active: bool = false
+
+
+func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multiplier: float = 1.0) -> void:
+    seed_value = p_seed
+    world_dir = p_dir
+    render_distance = clampi(p_render, 2, 16)
+    use_ao = p_ao
+    biome_scale = biome_multiplier
+    generator = Gen.new(p_seed,biome_scale)
+    _results = Results.new()
+    _solid_tbl = BlockDB.SOLID
+    set_render_pace(Settings.render_pace)
+    var tex: Texture2D = Atlas.get_texture()
+    mat_opaque = Shaders.make_material(false, tex)
+    mat_trans = Shaders.make_material(true, tex)
+    Settings.changed.connect(set_visual_options)
+    set_visual_options()
+    _active = true
+
+
+func set_render_distance(n: int) -> void:
+    var v: int = clampi(n, 2, 16)
+    if v != render_distance:
+        render_distance = v
+        _force_refresh = true
+
+
+func set_render_pace(level: int) -> void:
+    render_pace = clampi(level, 0, 2)
+    var worker_limits: Array[int] = [2, 4, 7]
+    _max_jobs = clampi(OS.get_processor_count() - 1, 1, worker_limits[render_pace])
+
+
+func set_visual_options() -> void:
+    mat_opaque.set_shader_parameter("visual_style",Settings.shader_quality)
+    mat_trans.set_shader_parameter("visual_style",Settings.shader_quality)
+
+
+func set_lighting(daylight: float, sky_tint: Vector3) -> void:
+    for m in [mat_opaque, mat_trans]:
+        m.set_shader_parameter("daylight", daylight)
+        m.set_shader_parameter("sky_tint", sky_tint)
+
+
+func _process(delta: float) -> void:
+    if not _active:
+        return
+    _update_chunk_set()
+    _reap_tasks()
+    var time_budget: Array[int] = [1000, 2200, 3800]
+    _integrate_results(time_budget[render_pace])
+    var camera: Camera3D = get_viewport().get_camera_3d()
+    _view_planes = camera.get_frustum() if camera != null else []
+    _upload_visible_meshes()
+    if _active:
+        _update_water(delta)
+        _update_falling_blocks(delta)
+        _dispatch_jobs()
+
+
+func _exit_tree() -> void:
+    if _results != null:
+        _results.cancelled = true
+    for id in _task_ids:
+        WorkerThreadPool.wait_for_task_completion(id)
+    _task_ids.clear()
+    _jobs.clear()
+
+
+# ------------------------------------------------------------------ carregamento de chunks
+
+func _update_chunk_set() -> void:
+    var fc := Vector2i(floori(focus.x) >> 4, floori(focus.z) >> 4)
+    if fc == _last_focus_chunk and not _force_refresh:
+        return
+    _last_focus_chunk = fc
+    _force_refresh = false
+    var gen_r: int = _effective_distance() + 1
+    var r2: int = gen_r * gen_r + 1
+    for dz in range(-gen_r, gen_r + 1):
+        for dx in range(-gen_r, gen_r + 1):
+            if dx * dx + dz * dz > r2:
+                continue
+            var key := Vector2i(fc.x + dx, fc.y + dz)
+            if not chunks.has(key):
+                chunks[key] = Chunk.new(key.x, key.y)
+                _pending_gen.append(key)
+    var ur: int = gen_r + 2
+    var ur2: int = ur * ur
+    var to_remove: Array = []
+    for key2 in chunks:
+        var k: Vector2i = key2
+        var d: Vector2i = k - fc
+        if d.x * d.x + d.y * d.y > ur2:
+            to_remove.append(k)
+    for k2 in to_remove:
+        _unload_chunk(k2)
+    for key: Vector2i in chunks:
+        var ch = chunks[key]
+        if ch.root != null:
+            ch.root.visible = _in_render_range(key)
+        _update_simulation(ch, key)
+        _try_queue_mesh(key)
+    _mesh_queue = _mesh_queue.filter(_in_render_range)
+    _queue_order_dirty = true
+
+
+func _unload_chunk(key: Vector2i) -> void:
+    var ch = chunks.get(key)
+    if ch == null:
+        return
+    if ch.modified and world_dir != "" and ch.state == 1:
+        Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks)
+    if ch.root != null:
+        ch.root.queue_free()
+    chunks.erase(key)
+    _mesh_queue.erase(key)
+    _mesh_uploads.erase(key)
+
+
+func _neighbors_ready(key: Vector2i) -> bool:
+    for d in DIRS4:
+        var dd: Vector2i = d
+        var n = chunks.get(key + dd)
+        if n == null or n.state != 1:
+            return false
+    return true
+
+
+func _in_render_range(key: Vector2i) -> bool:
+    var radius: int = _effective_distance()
+    return (key - _last_focus_chunk).length_squared() <= radius * radius + 1
+
+
+func is_simulation_active(wx: int, wz: int) -> bool:
+    var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
+    return ch != null and ch.simulating
+
+
+func _update_simulation(ch, key: Vector2i) -> void:
+    var should_simulate: bool = world_dir != "" and ch.state == 1 and not startup_loading and _in_render_range(key)
+    if should_simulate and not ch.simulating:
+        ch.simulating = true
+        _queue_loaded_simulation(ch)
+    else:
+        ch.simulating = should_simulate
+
+
+func has_surface_uploaded(key: Vector2i) -> bool:
+    var ch = chunks.get(key)
+    return ch != null and ch.meshed and _in_render_range(key) and not _mesh_uploads.has(key)
+
+
+func _want_surface_only(key: Vector2i, chunk) -> bool:
+    var radius_squared: int = FULL_DETAIL_RADIUS_SQUARED
+    if chunk.meshed and not chunk.surface_only:
+        radius_squared = KEEP_FULL_DETAIL_RADIUS_SQUARED
+    return (key - _last_focus_chunk).length_squared() > radius_squared
+
+
+func _try_queue_mesh(key: Vector2i) -> void:
+    var ch = chunks.get(key)
+    if ch == null or ch.state != 1 or ch.root == null or ch.meshing:
+        return
+    if not _in_render_range(key) or not _neighbors_ready(key):
+        return
+    if not ch.meshed or ch.surface_only != _want_surface_only(key, ch):
+        ch.dirty_mask = 0xFF
+    if ch.dirty_mask != 0 and not _mesh_queue.has(key):
+        _mesh_queue.append(key)
+        _queue_order_dirty = true
+
+
+## Testa a caixa inteira do chunk contra os seis planos. A margem antecipa giros da câmera.
+func _chunk_in_view(key: Vector2i, ymax: int, planes: Array[Plane]) -> bool:
+    var half_height: float = float(ymax + 1) * 0.5
+    var center := Vector3(float(key.x * 16 + 8), half_height, float(key.y * 16 + 8))
+    var half_size := Vector3(16.0, half_height + 4.0, 16.0)
+    for plane in planes:
+        if plane.distance_to(center) > plane.normal.abs().dot(half_size):
+            return false
+    return true
+
+
+func _order_jobs() -> void:
+    if not _queue_order_dirty and _last_priority_revision == chunk_priority.revision:
+        return
+    _queue_order_dirty = false
+    _last_priority_revision = chunk_priority.revision
+    var first: Callable = func(a: Vector2i, b: Vector2i) -> bool:
+        return chunk_priority.chunk_score(a - _last_focus_chunk) > chunk_priority.chunk_score(b - _last_focus_chunk)
+    _pending_gen.sort_custom(first)
+    _mesh_queue.sort_custom(first)
+
+
+func _dispatch_jobs() -> void:
+    if _gen_inflight + _mesh_inflight >= _max_jobs:
+        return
+    _order_jobs()
+    while _gen_inflight + _mesh_inflight < _max_jobs:
+        while not _pending_gen.is_empty():
+            var pending = chunks.get(_pending_gen.front())
+            if pending != null and pending.state == 0 and not pending.requested:
+                break
+            _pending_gen.pop_front()
+        var next_mesh: int = _next_visible_mesh()
+        if next_mesh >= 0 and (_pending_gen.is_empty() or chunk_priority.chunk_level(_mesh_queue[next_mesh] - _last_focus_chunk) >= chunk_priority.chunk_level(_pending_gen.front() - _last_focus_chunk)):
+            var key: Vector2i = _mesh_queue.pop_at(next_mesh)
+            _start_mesh_job(key)
+        elif not _pending_gen.is_empty():
+            var key: Vector2i = _pending_gen.pop_front()
+            _start_gen_job(key, chunks[key])
+        elif not _mesh_queue.is_empty():
+            var key: Vector2i = _mesh_queue.pop_front()
+            _start_mesh_job(key)
+        else:
+            break
+
+
+func _next_visible_mesh() -> int:
+    var index: int = 0
+    while index < _mesh_queue.size():
+        var key: Vector2i = _mesh_queue[index]
+        var ch = chunks.get(key)
+        if ch == null or not _in_render_range(key):
+            _mesh_queue.remove_at(index)
+            continue
+        if not _want_surface_only(key, ch) or _chunk_in_view(key, ch.ymax, _view_planes):
+            return index
+        index += 1
+    return -1
+
+
+func _start_gen_job(key: Vector2i, ch) -> void:
+    ch.requested = true
+    var job = GenJob.new()
+    job.key = key
+    job.chunk_id = ch.get_instance_id()
+    job.seed_value = seed_value
+    job.biome_scale = biome_scale
+    job.world_dir = world_dir
+    job.results = _results
+    _gen_inflight += 1
+    var task_id: int = WorkerThreadPool.add_task(job.run, false, "gerar_chunk")
+    _jobs[task_id] = job
+    _task_ids.append(task_id)
+
+
+func _collect_torches(key: Vector2i) -> PackedInt32Array:
+    var out := PackedInt32Array()
+    var ox: int = key.x * 16
+    var oz: int = key.y * 16
+    for dz in range(-1, 2):
+        for dx in range(-1, 2):
+            var nch = chunks.get(Vector2i(key.x + dx, key.y + dz))
+            if nch == null:
+                continue
+            for t in nch.torches:
+                var p: Vector3i = t
+                if p.x >= ox - 10 and p.x <= ox + 25 and p.z >= oz - 10 and p.z <= oz + 25:
+                    out.append(p.x)
+                    out.append(p.y)
+                    out.append(p.z)
+    return out
+
+
+func _start_mesh_job(key: Vector2i) -> void:
+    var ch = chunks.get(key)
+    if ch == null or ch.state != 1 or ch.meshing or ch.dirty_mask == 0:
+        return
+    var nbs: Array = [ch]
+    var offs: Array = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+    for o in offs:
+        var off: Vector2i = o
+        var n = chunks.get(key + off)
+        if n == null or n.state != 1:
+            return
+        nbs.append(n)
+    var job = MeshJob.new()
+    job.key = key
+    job.chunk_id = ch.get_instance_id()
+    job.surface_only = _want_surface_only(key, ch)
+    job.mask = ch.dirty_mask
+    job.section_order = chunk_priority.section_order(key - _last_focus_chunk, focus.y)
+    for n2 in nbs:
+        job.blocks_n.append(n2.blocks.duplicate())
+        job.hard_n.append(n2.top_hard.duplicate())
+        job.soft_n.append(n2.top_soft.duplicate())
+    job.biomes = ch.biomes.duplicate()
+    if not job.surface_only:
+        job.torches = _collect_torches(key)
+    job.ymax = ch.ymax
+    job.use_ao = use_ao and not job.surface_only
+    job.results = _results
+    ch.meshing = true
+    ch.meshing_mask = ch.dirty_mask
+    ch.dirty_mask = 0
+    _mesh_inflight += 1
+    var task_id: int = WorkerThreadPool.add_task(job.run, false, "malha_chunk")
+    _jobs[task_id] = job
+    _task_ids.append(task_id)
+
+
+func _reap_tasks() -> void:
+    var i: int = 0
+    while i < _task_ids.size():
+        var id: int = _task_ids[i]
+        if WorkerThreadPool.is_task_completed(id):
+            WorkerThreadPool.wait_for_task_completion(id)
+            var job = _jobs[id]
+            if not job.finished:
+                loading_error = "Falha no processamento do chunk %s" % str(job.key)
+                push_error(loading_error)
+                _active = false
+            _jobs.erase(id)
+            _task_ids.remove_at(i)
+        else:
+            i += 1
+
+
+func _integrate_results(budget_us: int) -> void:
+    _result_buffer.append_array(_results.take_all())
+    var t0: int = Time.get_ticks_usec()
+    while not _result_buffer.is_empty():
+        var r: Dictionary = _result_buffer.pop_front()
+        var rtype: int = r["type"]
+        if rtype == 0:
+            _apply_gen(r)
+        else:
+            _apply_mesh(r)
+        if Time.get_ticks_usec() - t0 > budget_us:
+            break
+
+
+func _apply_gen(r: Dictionary) -> void:
+    _gen_inflight = maxi(0, _gen_inflight - 1)
+    var key: Vector2i = r["key"]
+    var ch = chunks.get(key)
+    if ch == null or ch.state != 0 or ch.get_instance_id() != int(r["chunk_id"]):
+        return
+    var data = r["chunk"]
+    ch.blocks = data.blocks
+    ch.top_hard = data.top_hard
+    ch.top_soft = data.top_soft
+    ch.top_occupied = data.top_occupied
+    ch.biomes = data.biomes
+    ch.ymax = data.ymax
+    ch.torches = data.torches
+    ch.state = 1
+    ch.modified = false
+    _update_simulation(ch, key)
+    var root := Node3D.new()
+    root.name = "Chunk_%d_%d" % [key.x, key.y]
+    root.position = Vector3(float(key.x * 16), 0.0, float(key.y * 16))
+    root.visible = _in_render_range(key)
+    add_child(root)
+    ch.root = root
+    _try_queue_mesh(key)
+    for d in DIRS4:
+        var dd: Vector2i = d
+        _try_queue_mesh(key + dd)
+
+
+func _apply_mesh(r: Dictionary) -> void:
+    _mesh_inflight = maxi(0, _mesh_inflight - 1)
+    var key: Vector2i = r["key"]
+    var ch = chunks.get(key)
+    if ch == null or ch.get_instance_id() != int(r["chunk_id"]):
+        return
+    ch.meshing = false
+    var surface_only: bool = r["surface_only"]
+    if ch.meshed and surface_only != _want_surface_only(key, ch):
+        ch.dirty_mask |= int(r["mask"])
+        _try_queue_mesh(key)
+        return
+    ch.meshed = true
+    ch.surface_only = surface_only
+    var pending: Dictionary = _mesh_uploads.get(key, {})
+    for section in r["sections"]:
+        pending[section["sy"]] = section
+    _mesh_uploads[key] = pending
+    _try_queue_mesh(key)
+
+
+## Envia à GPU somente seções que podem entrar na imagem. O restante fica em RAM.
+func _upload_visible_meshes() -> void:
+    var section_budgets: Array[int] = [2, 5, 10]
+    var budget: int = section_budgets[render_pace] + (4 if startup_loading else 0)
+    var pending_sections: Array[Vector3i] = []
+    var scores: Dictionary = {}
+    for key: Vector2i in _mesh_uploads:
+        var ch = chunks.get(key)
+        if ch == null or not _in_render_range(key):
+            continue
+        if not startup_loading and not _chunk_in_view(key, ch.ymax, _view_planes):
+            continue
+        for section_id: int in _mesh_uploads[key]:
+            var section := Vector3i(key.x, section_id, key.y)
+            pending_sections.append(section)
+            scores[section] = chunk_priority.section_score(key - _last_focus_chunk, section_id * 16 + 8.0 - focus.y)
+    pending_sections.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return scores[a] > scores[b])
+    for i in range(mini(budget, pending_sections.size())):
+        var section: Vector3i = pending_sections[i]
+        var key := Vector2i(section.x, section.z)
+        var pending: Dictionary = _mesh_uploads[key]
+        _apply_section(chunks[key], pending[section.y])
+        pending.erase(section.y)
+        if pending.is_empty():
+            _mesh_uploads.erase(key)
+
+
+func _surface_from(data: Array, material: Material, mesh: ArrayMesh) -> void:
+    var arrays: Array = []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = data[0]
+    arrays[Mesh.ARRAY_TEX_UV] = data[1]
+    arrays[Mesh.ARRAY_COLOR] = data[2]
+    arrays[Mesh.ARRAY_INDEX] = data[3]
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+
+
+func _apply_section(ch, sec: Dictionary) -> void:
+    var sy: int = sec["sy"]
+    var mi: MeshInstance3D = ch.section_nodes[sy]
+    var o = sec["o"]
+    var t = sec["t"]
+    if o == null and t == null:
+        if mi != null:
+            mi.queue_free()
+            ch.section_nodes[sy] = null
+        return
+    var mesh := ArrayMesh.new()
+    if o != null:
+        _surface_from(o, mat_opaque, mesh)
+    if t != null:
+        _surface_from(t, mat_trans, mesh)
+    if mi == null:
+        mi = MeshInstance3D.new()
+        mi.position = Vector3(0.0, float(sy * 16), 0.0)
+        mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        ch.root.add_child(mi)
+        ch.section_nodes[sy] = mi
+    mi.mesh = mesh
+
+
+# ------------------------------------------------------------------ acesso a blocos
+
+## Id do bloco; AIR fora da altura do mundo; -1 se o chunk ainda não está pronto.
+func get_block(wx: int, wy: int, wz: int) -> int:
+    if wy < 0 or wy >= 128:
+        return Ids.AIR
+    var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
+    if ch == null or ch.state != 1:
+        return -1
+    return ch.blocks[(wx & 15) + ((wz & 15) << 4) + (wy << 8)]
+
+
+## Sólido para colisão. Chunks ainda não carregados contam como sólidos (ninguém entra no vazio).
+func is_solid(wx: int, wy: int, wz: int) -> bool:
+    if wy < 0 or wy >= 128:
+        return false
+    var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
+    if ch == null or ch.state != 1:
+        return true
+    return _solid_tbl[ch.blocks[(wx & 15) + ((wz & 15) << 4) + (wy << 8)]] == 1
+
+
+func get_biome(wx: int, wz: int) -> int:
+    var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
+    if ch == null or ch.state != 1:
+        return generator.column(wx, wz).y
+    return ch.biomes[(wx & 15) + ((wz & 15) << 4)]
+
+
+func sky_exposed(wx: int, wy: int, wz: int) -> bool:
+    var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
+    if ch == null or ch.state != 1:
+        return false
+    return wy > ch.top_hard[(wx & 15) + ((wz & 15) << 4)]
+
+
+## Troca um bloco e marca apenas as seções afetadas para nova malha.
+func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
+    if wy < 0 or wy > 127:
+        return false
+    var key := Vector2i(wx >> 4, wz >> 4)
+    var ch = chunks.get(key)
+    if ch == null or ch.state != 1:
+        return false
+    var lx: int = wx & 15
+    var lz: int = wz & 15
+    var col: int = lx + (lz << 4)
+    var i: int = col + (wy << 8)
+    var old: int = ch.blocks[i]
+    if old == id:
+        return false
+    ch.blocks[i] = id
+    ch.modified = true
+    var oh: int = ch.top_hard[col]
+    var os: int = ch.top_soft[col]
+    ch.recompute_column(lx, lz)
+    var nh: int = ch.top_hard[col]
+    var ns: int = ch.top_soft[col]
+    _mark_edit(ch, lx, wy, lz)
+    if oh != nh or os != ns:
+        var lo: int = mini(mini(oh, nh), mini(os, ns))
+        var hi: int = maxi(maxi(oh, nh), maxi(os, ns))
+        _mark_columns(ch, lx, lz, lo >> 4, hi >> 4)
+    var wpos := Vector3i(wx, wy, wz)
+    if old == Ids.TORCH:
+        ch.torches.erase(wpos)
+    if id == Ids.TORCH:
+        ch.torches.append(wpos)
+    if old == Ids.TORCH or id == Ids.TORCH:
+        _mark_light_region(wx, wy, wz)
+    if world_dir != "":
+        _queue_water_edit(wpos, old, id)
+        _queue_falling(wpos)
+        _queue_falling(wpos + Vector3i.UP)
+    if old == Ids.LONG_GRASS and get_block(wx, wy + 1, wz) == Ids.LONG_GRASS_TOP:
+        set_block(wx, wy + 1, wz, Ids.AIR)
+    elif old == Ids.LONG_GRASS_TOP and get_block(wx, wy - 1, wz) == Ids.LONG_GRASS:
+        set_block(wx, wy - 1, wz, Ids.AIR)
+    elif not supports(Ids.LONG_GRASS, wpos + Vector3i.UP) and get_block(wx, wy + 1, wz) == Ids.LONG_GRASS:
+        set_block(wx, wy + 1, wz, Ids.AIR)
+    block_changed.emit(wpos, old, id)
+    return true
+
+
+func place_long_grass(pos: Vector3i) -> bool:
+    if pos.y < 1 or pos.y > 126 or not supports(Ids.LONG_GRASS, pos):
+        return false
+    var lower: int = get_block(pos.x, pos.y, pos.z)
+    var upper: int = get_block(pos.x, pos.y + 1, pos.z)
+    if (lower != Ids.AIR and lower != Ids.TALL_GRASS) or (upper != Ids.AIR and upper != Ids.TALL_GRASS):
+        return false
+    if not set_block(pos.x, pos.y, pos.z, Ids.LONG_GRASS):
+        return false
+    return set_block(pos.x, pos.y + 1, pos.z, Ids.LONG_GRASS_TOP)
+
+
+func collision_height(x: int, y: int, z: int) -> float:
+    var id: int = get_block(x, y, z)
+    if id < 0 or _solid_tbl[id] != 0:
+        return 1.0
+    return Ids.snow_height(id)
+
+
+## Altura da primeira superfície vista do céu, usada pela precipitação.
+func column_top(wx: int, wz: int) -> int:
+    var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
+    if ch == null or ch.state != 1:
+        return -1
+    return ch.top_occupied[(wx & 15) + ((wz & 15) << 4)]
+
+
+func water_contains(point: Vector3) -> bool:
+    var cell := Vector3i(point.floor())
+    var id: int = _water_block(cell)
+    if not Ids.is_water(id):
+        return false
+    return point.y - floorf(point.y) < Ids.water_height(id) or Ids.is_water(_water_block(cell + Vector3i.UP))
+
+
+## Velocidade da corrente em metros por segundo na altura consultada.
+func water_current(point: Vector3) -> Vector3:
+    if not water_contains(point):
+        return Vector3.ZERO
+    var cell := Vector3i(point.floor())
+    var id: int = _water_block(cell)
+    var level: int = Ids.water_distance(id)
+    var flow := Vector3.ZERO
+    for direction: Vector2i in DIRS4:
+        var offset := Vector3i(direction.x, 0, direction.y)
+        var neighbor: int = _water_block(cell + offset)
+        if Ids.is_water(neighbor):
+            flow += Vector3(offset) * float(Ids.water_distance(neighbor) - level)
+        elif neighbor == Ids.AIR and Ids.is_water(_water_block(cell + offset + Vector3i.DOWN)):
+            flow += Vector3(offset) * 2.0
+    flow = flow.normalized() * 1.65 if flow.length_squared() > 0.01 else Vector3.ZERO
+    if id == Ids.FLOW_FALLING and not is_solid(cell.x, cell.y - 1, cell.z):
+        flow.y = -1.7
+    return flow
+
+
+func _water_block(pos: Vector3i) -> int:
+    return get_block(pos.x, pos.y, pos.z)
+
+
+func _queue_water_area(pos: Vector3i) -> void:
+    for direction: Vector3i in DIRS6:
+        _queue_water_cell(pos + direction)
+    _queue_water_cell(pos)
+
+
+func _queue_water_cell(pos: Vector3i) -> void:
+    var id: int = _water_block(pos)
+    if pos.y > 0 and pos.y < 128 and (id == Ids.AIR or Ids.is_flowing_water(id) or Ids.is_snow_layer(id)):
+        _water_pending[pos] = true
+
+
+func _queue_water_edit(pos: Vector3i, old: int, id: int) -> void:
+    if Ids.is_water(old) or Ids.is_water(id):
+        _queue_water_area(pos)
+    for direction: Vector3i in DIRS6:
+        var neighbor: Vector3i = pos + direction
+        if Ids.is_water(_water_block(neighbor)):
+            _queue_water_area(neighbor)
+
+
+func _queue_loaded_simulation(chunk) -> void:
+    # Reabre as bordas quando o vizinho carrega e retoma fluxos salvos.
+    var x0: int = chunk.cx * 16
+    var z0: int = chunk.cz * 16
+    for index in chunk.blocks.size():
+        var id: int = chunk.blocks[index]
+        var x: int = index & 15
+        var z: int = (index >> 4) & 15
+        if _has_gravity(id) and index >= 512 and BlockDB.is_replaceable(chunk.blocks[index - 256]):
+            _falling_blocks[Vector3i(x0 + x, index >> 8, z0 + z)] = true
+        if not Ids.is_water(id):
+            continue
+        if Ids.is_flowing_water(id) or x == 0 or x == 15 or z == 0 or z == 15:
+            _queue_water_area(Vector3i(x0 + x, index >> 8, z0 + z))
+    for direction: Vector2i in DIRS4:
+        var neighbor = chunks.get(Vector2i(chunk.cx, chunk.cz) + direction)
+        if neighbor == null or neighbor.state != 1:
+            continue
+        var normal := Vector3i(direction.x, 0, direction.y)
+        var tangent := Vector3i(direction.y, 0, direction.x)
+        var edge := Vector3i(x0, 0, z0) + Vector3i(maxi(direction.x, 0), 0, maxi(direction.y, 0)) * 15
+        for y in range(1, mini(neighbor.ymax + 1, 128)):
+            for step in range(16):
+                var adjacent: Vector3i = edge + normal + tangent * step + Vector3i(0, y, 0)
+                if Ids.is_water(_water_block(adjacent)):
+                    _queue_water_area(adjacent)
+
+
+func _has_gravity(id: int) -> bool:
+    return id == Ids.SAND or id == Ids.GRAVEL or id == Ids.SAND_BLOCK
+
+
+func _queue_falling(pos: Vector3i) -> void:
+    if pos.y > 1 and _has_gravity(get_block(pos.x, pos.y, pos.z)) and BlockDB.is_replaceable(get_block(pos.x, pos.y - 1, pos.z)):
+        _falling_blocks[pos] = true
+
+
+func _update_falling_blocks(delta: float) -> void:
+    if startup_loading or _falling_blocks.is_empty():
+        return
+    _falling_elapsed += delta
+    if _falling_elapsed < GRAVITY_BLOCK_TICK:
+        return
+    _falling_elapsed = 0.0
+    var batch: Array[Vector3i] = []
+    for pos: Vector3i in _falling_blocks:
+        batch.append(pos)
+        if batch.size() >= GRAVITY_BLOCK_BUDGET:
+            break
+    for pos in batch:
+        _falling_blocks.erase(pos)
+    # De baixo para cima para cada bloco avançar no máximo uma célula neste passo.
+    batch.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.y < b.y)
+    for pos in batch:
+        if not is_simulation_active(pos.x, pos.z):
+            continue
+        var id: int = get_block(pos.x, pos.y, pos.z)
+        if _has_gravity(id) and BlockDB.is_replaceable(get_block(pos.x, pos.y - 1, pos.z)):
+            if set_block(pos.x, pos.y - 1, pos.z, id):
+                set_block(pos.x, pos.y, pos.z, Ids.AIR)
+
+
+func _update_water(delta: float) -> void:
+    if startup_loading or _water_pending.is_empty():
+        return
+    _water_elapsed += delta
+    if _water_elapsed < WATER_TICK:
+        return
+    _water_elapsed = 0.0
+    var batch: Array[Vector3i] = []
+    for pos: Vector3i in _water_pending:
+        batch.append(pos)
+        if batch.size() >= WATER_UPDATES_PER_TICK:
+            break
+    for pos in batch:
+        _water_pending.erase(pos)
+    for pos in batch:
+        _update_water_cell(pos)
+
+
+func _update_water_cell(pos: Vector3i) -> void:
+    if pos.y < 1 or pos.y > 127 or not is_simulation_active(pos.x, pos.z):
+        return
+    var current: int = _water_block(pos)
+    if current != Ids.AIR and not Ids.is_flowing_water(current) and not Ids.is_snow_layer(current):
+        return
+    if Ids.is_water(_water_block(pos + Vector3i.UP)):
+        set_block(pos.x, pos.y, pos.z, Ids.FLOW_FALLING)
+        return
+    var best: int = Ids.FLOW_LAST - Ids.FLOW_FIRST + 2
+    var missing_neighbor: bool = false
+    for direction: Vector2i in DIRS4:
+        var neighbor: Vector3i = pos + Vector3i(direction.x, 0, direction.y)
+        var neighbor_id: int = _water_block(neighbor)
+        if neighbor_id < 0:
+            missing_neighbor = true
+        elif Ids.is_water(neighbor_id):
+            var support: int = _water_block(neighbor + Vector3i.DOWN)
+            if BlockDB.is_solid_block(support):
+                best = mini(best, Ids.water_distance(neighbor_id) + 1)
+    if best <= Ids.FLOW_LAST - Ids.FLOW_FIRST + 1:
+        set_block(pos.x, pos.y, pos.z, Ids.FLOW_FIRST + best - 1)
+    elif Ids.is_flowing_water(current) and not missing_neighbor:
+        set_block(pos.x, pos.y, pos.z, Ids.AIR)
+
+
+func _mark_section(ch, sy: int) -> void:
+    if sy < 0 or sy > 7:
+        return
+    ch.dirty_mask |= (1 << sy)
+    var key := Vector2i(ch.cx, ch.cz)
+    if ch.meshed and not ch.meshing and not _mesh_queue.has(key):
+        _mesh_queue.push_front(key)
+        _queue_order_dirty = true
+
+
+func _mark_range(key: Vector2i, s0: int, s1: int) -> void:
+    var ch = chunks.get(key)
+    if ch == null or ch.state != 1:
+        return
+    for s in range(maxi(s0, 0), mini(s1, 7) + 1):
+        _mark_section(ch, s)
+
+
+func _mark_columns(ch, lx: int, lz: int, s0: int, s1: int) -> void:
+    var key := Vector2i(ch.cx, ch.cz)
+    _mark_range(key, s0, s1)
+    if lx == 0:
+        _mark_range(key + Vector2i(-1, 0), s0, s1)
+    if lx == 15:
+        _mark_range(key + Vector2i(1, 0), s0, s1)
+    if lz == 0:
+        _mark_range(key + Vector2i(0, -1), s0, s1)
+    if lz == 15:
+        _mark_range(key + Vector2i(0, 1), s0, s1)
+
+
+func _mark_edit(ch, lx: int, wy: int, lz: int) -> void:
+    var sy: int = wy >> 4
+    var s0: int = sy
+    var s1: int = sy
+    if (wy & 15) == 0:
+        s0 = sy - 1
+    if (wy & 15) == 15:
+        s1 = sy + 1
+    _mark_columns(ch, lx, lz, s0, s1)
+
+
+func _mark_light_region(wx: int, wy: int, wz: int) -> void:
+    var s0: int = clampi((wy - 10) >> 4, 0, 7)
+    var s1: int = clampi((wy + 10) >> 4, 0, 7)
+    for cz in range((wz - 10) >> 4, ((wz + 10) >> 4) + 1):
+        for cx in range((wx - 10) >> 4, ((wx + 10) >> 4) + 1):
+            _mark_range(Vector2i(cx, cz), s0, s1)
+
+
+# ------------------------------------------------------------------ consultas
+
+## Raycast por voxels (Amanatides & Woo). Retorna {} ou {"pos","normal","id","dist"}.
+func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
+    var d: Vector3 = dir.normalized()
+    var x: int = floori(origin.x)
+    var y: int = floori(origin.y)
+    var z: int = floori(origin.z)
+    var step_x: int = 1 if d.x > 0.0 else -1
+    var step_y: int = 1 if d.y > 0.0 else -1
+    var step_z: int = 1 if d.z > 0.0 else -1
+    var big: float = 1.0e30
+    var t_delta_x: float = big
+    var t_delta_y: float = big
+    var t_delta_z: float = big
+    var t_max_x: float = big
+    var t_max_y: float = big
+    var t_max_z: float = big
+    if d.x != 0.0:
+        t_delta_x = absf(1.0 / d.x)
+        t_max_x = (float(x + (1 if d.x > 0.0 else 0)) - origin.x) / d.x
+    if d.y != 0.0:
+        t_delta_y = absf(1.0 / d.y)
+        t_max_y = (float(y + (1 if d.y > 0.0 else 0)) - origin.y) / d.y
+    if d.z != 0.0:
+        t_delta_z = absf(1.0 / d.z)
+        t_max_z = (float(z + (1 if d.z > 0.0 else 0)) - origin.z) / d.z
+    var t: float = 0.0
+    var nrm := Vector3i.ZERO
+    var first: bool = true
+    while t <= max_dist:
+        var id: int = get_block(x, y, z)
+        if id < 0:
+            return {}
+        if not first and id != Ids.AIR and not Ids.is_water(id):
+            var cell := Vector3i(x, y, z)
+            if not Ids.is_snow_layer(id) and not Ids.is_grass_plant(id):
+                return {"pos": cell, "normal": nrm, "id": id, "dist": t}
+            var bounds: AABB = BlockDB.selection_box(id)
+            bounds.position += Vector3(cell)
+            var point = bounds.intersects_ray(origin, d)
+            if point != null:
+                var distance: float = (point - origin).dot(d)
+                if distance >= t - 0.0001 and distance <= max_dist:
+                    return {"pos": cell, "normal": _box_normal(bounds, point), "id": id, "dist": distance}
+        first = false
+        if t_max_x < t_max_y and t_max_x < t_max_z:
+            x += step_x
+            t = t_max_x
+            t_max_x += t_delta_x
+            nrm = Vector3i(-step_x, 0, 0)
+        elif t_max_y < t_max_z:
+            y += step_y
+            t = t_max_y
+            t_max_y += t_delta_y
+            nrm = Vector3i(0, -step_y, 0)
+        else:
+            z += step_z
+            t = t_max_z
+            t_max_z += t_delta_z
+            nrm = Vector3i(0, 0, -step_z)
+    return {}
+
+
+func _box_normal(bounds: AABB, point: Vector3) -> Vector3i:
+    var smallest: float = INF
+    var normal := Vector3i.ZERO
+    for axis in range(3):
+        var low: float = absf(point[axis] - bounds.position[axis])
+        var high: float = absf(point[axis] - bounds.end[axis])
+        if minf(low, high) < smallest:
+            smallest = minf(low, high)
+            normal = Vector3i.ZERO
+            normal[axis] = -1 if low < high else 1
+    return normal
+
+
+## Y do bloco de chão sólido mais alto da coluna (ignora troncos e folhas); -1 se o chunk não está pronto.
+func ground_y(wx: int, wz: int) -> int:
+    var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
+    if ch == null or ch.state != 1:
+        return -1
+    var col: int = (wx & 15) + ((wz & 15) << 4)
+    for y in range(127, 0, -1):
+        var b: int = ch.blocks[col + (y << 8)]
+        if _solid_tbl[b] == 1 and b != Ids.LEAVES and b != Ids.LEAVES_PINE and b != Ids.LOG_OAK and b != Ids.LOG_PINE:
+            return y
+    return -1
+
+
+## Y onde uma criatura de 1,8 m pode ficar de pé na coluna; -1 se não for possível.
+func find_standing_y(wx: int, wz: int) -> int:
+    var gy: int = ground_y(wx, wz)
+    if gy < 0:
+        return -1
+    if is_solid(wx, gy + 1, wz) or is_solid(wx, gy + 2, wz):
+        return -1
+    if Ids.is_water(get_block(wx, gy + 1, wz)):
+        return -1
+    return gy + 1
+
+
+## Verdadeiro quando os chunks ao redor do ponto já têm dados e malha.
+func is_area_ready(center: Vector3, radius: int) -> bool:
+    var cc := Vector2i(floori(center.x) >> 4, floori(center.z) >> 4)
+    for dz in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            var ch = chunks.get(Vector2i(cc.x + dx, cc.y + dz))
+            if ch == null or ch.state != 1 or not ch.meshed:
+                return false
+    return true
+
+
+func area_progress(center: Vector3, radius: int) -> float:
+    var cc := Vector2i(floori(center.x) >> 4, floori(center.z) >> 4)
+    var total: int = 0
+    var done: int = 0
+    for dz in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            total += 1
+            var ch = chunks.get(Vector2i(cc.x + dx, cc.y + dz))
+            if ch != null and ch.state == 1 and ch.meshed and not _mesh_uploads.has(Vector2i(cc.x + dx, cc.y + dz)):
+                done += 1
+    return float(done) / float(maxi(total, 1))
+
+
+## Plantas precisam de chão; tochas precisam de qualquer bloco sólido adjacente.
+func supports(id: int, p: Vector3i) -> bool:
+    if BlockDB.shape_of(id) != BlockDB.SHAPE_CROSS:
+        return true
+    if id == Ids.LONG_GRASS_TOP:
+        return get_block(p.x, p.y - 1, p.z) == Ids.LONG_GRASS
+    if id == Ids.TORCH:
+        for o in DIRS6:
+            var off: Vector3i = o
+            if off.y > 0:
+                continue
+            if is_solid(p.x + off.x, p.y + off.y, p.z + off.z):
+                return true
+        return false
+    return is_solid(p.x, p.y - 1, p.z)
+
+
+## Posições vizinhas de `p` com plantas/tochas que perderam o suporte.
+func unsupported_neighbors(p: Vector3i) -> Array:
+    var out: Array = []
+    for o in DIRS6:
+        var off: Vector3i = o
+        var q: Vector3i = p + off
+        var id: int = get_block(q.x, q.y, q.z)
+        if id > 0 and BlockDB.shape_of(id) == BlockDB.SHAPE_CROSS and not supports(id, q):
+            out.append(q)
+    return out
+
+
+# ------------------------------------------------------------------ persistência
+
+func save_modified_chunks() -> int:
+    if world_dir == "":
+        return 0
+    var n: int = 0
+    for key in chunks:
+        var ch = chunks[key]
+        if ch.modified and ch.state == 1:
+            if Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks):
+                ch.modified = false
+                n += 1
+    return n
+
+
+func debug_counts() -> String:
+    var ready_n: int = 0
+    var meshed_n: int = 0
+    for key in chunks:
+        var ch = chunks[key]
+        if ch.state == 1:
+            ready_n += 1
+        if ch.meshed:
+            meshed_n += 1
+    return "chunks %d (dados %d, malha %d) · aguardando GPU %d" % [chunks.size(), ready_n, meshed_n, _mesh_uploads.size()]

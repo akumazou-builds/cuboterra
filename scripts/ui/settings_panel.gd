@@ -1,0 +1,279 @@
+extends PanelContainer
+## Painel de configurações (vídeo, controles, áudio e jogo). Reutilizado no menu principal e no menu de pausa.
+
+signal closed
+
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+const UI = preload("res://scripts/ui/ui_theme.gd")
+
+var _rebind_action: String = ""
+var _rebind_button: Button = null
+var _key_buttons: Dictionary = {}
+var _res_values: Array = []
+
+
+func _ready() -> void:
+    theme = UI.get_theme()
+    custom_minimum_size = Vector2(700.0, 500.0)
+    var root := VBoxContainer.new()
+    root.add_theme_constant_override("separation", 10)
+    add_child(root)
+    root.add_child(UI.label("Configurações", 28, UI.AMBER))
+    var tabs := TabContainer.new()
+    tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    root.add_child(tabs)
+    _build_video(_page(tabs, "Vídeo"))
+    _build_controls(_page(tabs, "Controles"))
+    _build_interface(_page(tabs, "Interface"))
+    _build_visual(_page(tabs, "Visual"))
+    _build_audio(_page(tabs, "Áudio"))
+    _build_game(_page(tabs, "Jogo"))
+    var back: Button = UI.button("Voltar", 180.0, 42.0)
+    back.pressed.connect(_on_back)
+    root.add_child(back)
+
+
+func _on_back() -> void:
+    Settings.save_settings()
+    _cancel_rebind()
+    closed.emit()
+
+
+func _page(tabs: TabContainer, title: String) -> VBoxContainer:
+    var sc := ScrollContainer.new()
+    sc.name = title
+    sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    var box := VBoxContainer.new()
+    box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    box.add_theme_constant_override("separation", 12)
+    sc.add_child(box)
+    tabs.add_child(sc)
+    return box
+
+
+func _row(parent: Control, text: String, control: Control) -> void:
+    var h := HBoxContainer.new()
+    h.add_theme_constant_override("separation", 14)
+    var l: Label = UI.label(text, 17, UI.TEXT)
+    l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    h.add_child(l)
+    control.custom_minimum_size.x = maxf(control.custom_minimum_size.x, 260.0)
+    h.add_child(control)
+    parent.add_child(h)
+
+
+func _note(parent: Control, text: String) -> void:
+    var n: Label = UI.label(text, 13, UI.TEXT_DIM)
+    n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    n.custom_minimum_size.x = 600.0
+    parent.add_child(n)
+
+
+## Controle deslizante ligado a uma propriedade numérica do autoload Settings.
+func _slider(prop: String, min_v: float, max_v: float, step: float, fmt: String, as_int: bool = false) -> Control:
+    var h := HBoxContainer.new()
+    var s := HSlider.new()
+    s.min_value = min_v
+    s.max_value = max_v
+    s.step = step
+    s.value = float(Settings.get(prop))
+    s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    s.custom_minimum_size = Vector2(170.0, 22.0)
+    s.focus_mode = Control.FOCUS_NONE
+    var l: Label = UI.label(fmt % s.value, 16, UI.AMBER)
+    l.custom_minimum_size.x = 64.0
+    l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    s.value_changed.connect(_on_slider_changed.bind(prop, as_int, fmt, l))
+    h.add_child(s)
+    h.add_child(l)
+    return h
+
+
+func _on_slider_changed(v: float, prop: String, as_int: bool, fmt: String, lbl: Label) -> void:
+    lbl.text = fmt % v
+    if as_int:
+        Settings.set(prop, int(v))
+    else:
+        Settings.set(prop, v)
+    Settings.apply_and_save()
+
+
+func _option(items: Array, selected: int, handler: Callable) -> OptionButton:
+    var o := OptionButton.new()
+    for i in range(items.size()):
+        o.add_item(str(items[i]), i)
+    o.select(selected)
+    o.focus_mode = Control.FOCUS_NONE
+    o.item_selected.connect(handler)
+    return o
+
+
+## Caixa de seleção ligada a uma propriedade booleana do autoload Settings.
+func _check(prop: String) -> CheckButton:
+    var c := CheckButton.new()
+    c.button_pressed = bool(Settings.get(prop))
+    c.focus_mode = Control.FOCUS_NONE
+    c.toggled.connect(_on_check_toggled.bind(prop))
+    return c
+
+
+func _on_check_toggled(v: bool, prop: String) -> void:
+    Settings.set(prop, v)
+    Settings.apply_and_save()
+
+
+func _build_video(box: VBoxContainer) -> void:
+    var screen: Vector2i = DisplayServer.screen_get_size()
+    var res_items: Array = []
+    _res_values.clear()
+    for r in Settings.RESOLUTIONS:
+        var rv: Vector2i = r
+        if rv.x <= screen.x and rv.y <= screen.y:
+            res_items.append("%d x %d" % [rv.x, rv.y])
+            _res_values.append(rv)
+    if not _res_values.has(Settings.resolution):
+        res_items.append("%d x %d" % [Settings.resolution.x, Settings.resolution.y])
+        _res_values.append(Settings.resolution)
+    var res_sel: int = maxi(_res_values.find(Settings.resolution), 0)
+    _row(box, "Resolução (modo janela)", _option(res_items, res_sel, _on_resolution_selected))
+    var mode_sel: int = 0
+    if Settings.fullscreen:
+        mode_sel = 1
+    elif Settings.borderless:
+        mode_sel = 2
+    _row(box, "Modo de tela", _option(["Janela", "Tela cheia", "Janela sem bordas"], mode_sel, _on_mode_selected))
+    _row(box, "Sincronização vertical (VSync)", _check("vsync"))
+    _row(box, "Ritmo de carregamento", _option(["Lenta", "Média", "Rápida"], Settings.render_pace, _on_render_pace_selected))
+    _row(box, "Distância ativa (chunks)", _slider("render_distance", 2.0, 16.0, 1.0, "%d", true))
+    _row(box, "Cache visual em RAM", _slider("surface_cache_mb", 24.0, 384.0, 24.0, "%d MB", true))
+    _row(box, "Qualidade gráfica", _option(["Baixa", "Média", "Alta"], Settings.quality, _on_quality_selected))
+    _row(box, "Escala da interface", _slider("ui_scale", 0.75, 1.5, 0.05, "%.2f"))
+    _note(box, "Qualidade: Baixa = sem suavização e sem oclusão ambiente; Média = 2x MSAA; Alta = 4x MSAA. A oclusão ambiente vale para os próximos chunks carregados.")
+
+
+func _on_render_pace_selected(index: int) -> void:
+    Settings.render_pace = index
+    Settings.apply_and_save()
+
+
+func _on_resolution_selected(idx: int) -> void:
+    Settings.resolution = _res_values[idx]
+    Settings.apply_and_save()
+
+
+func _on_mode_selected(idx: int) -> void:
+    Settings.fullscreen = idx == 1
+    Settings.borderless = idx == 2
+    Settings.apply_and_save()
+
+
+func _on_quality_selected(idx: int) -> void:
+    Settings.quality = idx
+    Settings.apply_and_save()
+
+
+func _build_controls(box: VBoxContainer) -> void:
+    _row(box, "Sensibilidade do mouse", _slider("mouse_sens", 0.02, 0.5, 0.01, "%.2f"))
+    _row(box, "Campo de visão (FOV)", _slider("fov", 50.0, 110.0, 1.0, "%d"))
+    _row(box, "Inverter eixo vertical do mouse", _check("invert_y"))
+    _row(box, "Pulo automático em degraus", _check("auto_jump"))
+    box.add_child(UI.label("Teclas (clique e pressione a nova tecla; Esc cancela)", 16, UI.AMBER))
+    for action in Settings.DEFAULT_KEYS:
+        var act: String = action
+        var b: Button = UI.button(Settings.key_label(act), 150.0, 32.0)
+        b.pressed.connect(_start_rebind.bind(act, b))
+        _key_buttons[act] = b
+        _row(box, Settings.ACTION_LABELS[act], b)
+    _note(box, "Fixos: botão esquerdo = quebrar/atacar · botão direito = colocar/usar · 1–9 ou roda do mouse = hotbar · duplo toque em pular (criativo) = voar")
+    var reset: Button = UI.button("Restaurar teclas padrão", 240.0, 36.0)
+    reset.pressed.connect(_reset_keys)
+    box.add_child(reset)
+
+
+func _build_visual(box: VBoxContainer) -> void:
+    _row(box,"Efeitos do shader",_option(["Nenhum","Padrão","Bonito"],Settings.shader_quality,_on_shader_quality))
+    _row(box,"Escala da interface",_slider("ui_scale",0.75,1.5,0.05,"%.2f"))
+    var status: Label = UI.label("Atlas PNG de 512 × 512, seguindo a disposição das texturas originais.",14,UI.TEXT_DIM)
+    var browse: Button = UI.button("Adicionar texturas",220,38)
+    var restored: Button = UI.button("Restaurar texturas originais",260,38)
+    var dialog := FileDialog.new()
+    dialog.access = FileDialog.ACCESS_FILESYSTEM
+    dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+    dialog.add_filter("*.png","Atlas PNG")
+    add_child(dialog)
+    box.add_child(browse)
+    box.add_child(restored)
+    box.add_child(status)
+    browse.pressed.connect(func(): dialog.popup_centered_ratio(0.70))
+    dialog.file_selected.connect(func(path: String):
+        status.text = "Texturas aplicadas." if Atlas.import_pack(path) else "Escolha um PNG de 512 × 512.")
+    restored.pressed.connect(func():
+        Atlas.reset_pack()
+        status.text = "Texturas originais restauradas.")
+
+
+func _on_shader_quality(index: int) -> void:
+    Settings.shader_quality = index
+    Settings.apply_and_save()
+
+
+func _build_interface(box: VBoxContainer) -> void:
+    _row(box, "Mão prioritária", _option(["Direita", "Esquerda"], Settings.preferred_hand, _on_preferred_hand))
+    _note(box, "A mão prioritária tem dano normal. A outra causa 30% menos dano e tem recarga por ferramenta. Use a tecla de alternar mão (K por padrão).")
+
+
+func _on_preferred_hand(index: int) -> void:
+    Settings.preferred_hand = index
+    Settings.apply_and_save()
+
+
+func _build_audio(box: VBoxContainer) -> void:
+    _row(box, "Volume geral", _slider("master_volume", 0.0, 1.0, 0.05, "%.2f"))
+    _row(box, "Música", _slider("music_volume", 0.0, 1.0, 0.05, "%.2f"))
+    _row(box, "Efeitos sonoros", _slider("sfx_volume", 0.0, 1.0, 0.05, "%.2f"))
+
+
+func _build_game(box: VBoxContainer) -> void:
+    _row(box, "Duração do dia completo (minutos)", _slider("day_length_min", 2.0, 60.0, 1.0, "%d"))
+    _note(box, "A mudança vale imediatamente no mundo aberto e é guardada para os próximos.")
+
+
+# ------------------------------------------------------------------ remapeamento de teclas
+
+func _start_rebind(action: String, button: Button) -> void:
+    _cancel_rebind()
+    _rebind_action = action
+    _rebind_button = button
+    button.text = "Pressione uma tecla..."
+
+
+func _cancel_rebind() -> void:
+    if _rebind_action != "" and _rebind_button != null:
+        _rebind_button.text = Settings.key_label(_rebind_action)
+    _rebind_action = ""
+    _rebind_button = null
+
+
+func _input(event: InputEvent) -> void:
+    if _rebind_action == "":
+        return
+    var k := event as InputEventKey
+    if k == null or not k.pressed or k.echo:
+        return
+    get_viewport().set_input_as_handled()
+    if k.physical_keycode == KEY_ESCAPE:
+        _cancel_rebind()
+        return
+    Settings.rebind(_rebind_action, int(k.physical_keycode))
+    _rebind_button.text = Settings.key_label(_rebind_action)
+    _rebind_action = ""
+    _rebind_button = null
+
+
+func _reset_keys() -> void:
+    _cancel_rebind()
+    Settings.reset_bindings()
+    for action in _key_buttons:
+        var b: Button = _key_buttons[action]
+        b.text = Settings.key_label(action)

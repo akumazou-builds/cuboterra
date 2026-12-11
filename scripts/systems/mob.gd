@@ -1,0 +1,323 @@
+extends Node3D
+## Inimigo noturno básico ("Sombra"): persegue o jogador, ataca corpo a corpo, recebe dano e morre.
+## Modelo voxel texturizado; movimento e colisão pela mesma física de voxels do jogador.
+
+signal died(mob)
+
+const Ids = preload("res://scripts/core/ids.gd")
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
+const Navigation = preload("res://scripts/systems/mob_navigation.gd")
+const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
+
+const SPEED := 1.75
+const CHASE_SPEED := 1.92
+const ATTACK_INTERVAL := 1.85
+const MAX_HP := 10.0
+const ATTACK_RANGE := 1.35
+const DETECT_RANGE := 22.0
+const MAX_AIR := 10.0
+
+const MOB_SHADER := """
+shader_type spatial;
+render_mode unshaded;
+
+uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+uniform vec4 tint : source_color = vec4(1.0);
+
+void fragment() {
+    vec3 surface = texture(atlas, UV).rgb * COLOR.b;
+    ALBEDO = surface * tint.rgb + tint.rgb * (1.0 - tint.g) * 0.20;
+}
+"""
+
+static var _shared_shader: Shader
+static var _mesh_by_tiles: Dictionary = {}
+
+var world: Node3D = null
+var player: CharacterBody3D = null
+var manager: Node = null
+var body = VoxelBody.new()
+var hp: float = MAX_HP
+var vel: Vector3 = Vector3.ZERO
+var yaw: float = 0.0
+var damage_amount: float = 3.0
+
+var _attack_cd: float = 0.0
+var _hurt_t: float = 0.0
+var _wander_dir: Vector3 = Vector3.ZERO
+var _wander_t: float = 0.0
+var _walk_phase: float = 0.0
+var _groan_t: float = 4.0
+var _light_t: float = 0.0
+var _burn_acc: float = 0.0
+var _dead: bool = false
+var _parts: Dictionary = {}
+var _material: ShaderMaterial
+var _path: Array[Vector3i] = []
+var _path_goal := Vector3i.ZERO
+var _path_wait: float = 0.0
+var _direct_wait: float = 0.0
+var _direct_clear: bool = true
+var _jump: bool = false
+var _stuck_time: float = 0.0
+var _sense_wait: float = 0.0
+var _aware_time: float = 0.0
+var _last_seen := Vector3.ZERO
+var _air: float = MAX_AIR
+var _drown_tick: float = 0.0
+var _light: float = 1.0
+
+
+func setup(p_manager: Node, p_world: Node3D, p_player: CharacterBody3D, p_damage: float) -> void:
+    manager = p_manager
+    world = p_world
+    player = p_player
+    damage_amount = p_damage
+    body.half_w = 0.3
+    body.height = 1.8
+    body.pos = global_position
+    _groan_t = randf_range(3.0, 9.0)
+    _build_model()
+
+
+func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, tile: int, front: int = -1) -> void:
+    var instance := MeshInstance3D.new()
+    var key := Vector2i(tile, front)
+    if not _mesh_by_tiles.has(key):
+        _mesh_by_tiles[key] = Geo.cube_mesh(tile, tile, tile, 1.0, 0.0, front)
+    instance.mesh = _mesh_by_tiles[key]
+    instance.material_override = _material
+    instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    instance.position = offset
+    instance.scale = dimensions
+    parent.add_child(instance)
+
+
+func _limb(at: Vector3) -> Node3D:
+    var pivot := Node3D.new()
+    pivot.position = at
+    add_child(pivot)
+    return pivot
+
+
+func _build_model() -> void:
+    if _shared_shader == null:
+        _shared_shader = Shader.new()
+        _shared_shader.code = MOB_SHADER
+    _material = ShaderMaterial.new()
+    _material.shader = _shared_shader
+    _material.set_shader_parameter("atlas", Atlas.get_texture())
+    _box(self, Vector3(0.52, 0.63, 0.30), Vector3(0, 1.09, 0), Atlas.MOB_COAT, Atlas.MOB_COAT_FRONT)
+    _box(self, Vector3(0.45, 0.45, 0.42), Vector3(0, 1.65, -0.025), Atlas.MOB_SKIN, Atlas.MOB_FACE)
+    for side in [-1.0, 1.0]:
+        var suffix: String = "_l" if side < 0.0 else "_r"
+        var arm: Node3D = _limb(Vector3(side * 0.36, 1.39, 0))
+        _box(arm, Vector3(0.19, 0.44, 0.22), Vector3(0, -0.22, 0), Atlas.MOB_COAT)
+        _box(arm, Vector3(0.18, 0.23, 0.20), Vector3(0, -0.55, 0), Atlas.MOB_SKIN)
+        _parts["arm" + suffix] = arm
+        var leg: Node3D = _limb(Vector3(side * 0.135, 0.78, 0))
+        _box(leg, Vector3(0.25, 0.58, 0.25), Vector3(0, -0.29, 0), Atlas.MOB_CLOTH)
+        _box(leg, Vector3(0.24, 0.19, 0.32), Vector3(0, -0.68, -0.041), Atlas.MOB_BOOT)
+        _parts["leg" + suffix] = leg
+
+
+func set_light(l: float) -> void:
+    _light = l
+
+
+func _apply_tint() -> void:
+    var color := Color(_light, _light, _light)
+    if _hurt_t > 0.0:
+        color = color.lerp(Color(1.0, 0.25, 0.2), 0.57)
+    _material.set_shader_parameter("tint", color)
+
+
+func hurt(amount: float, from_pos: Vector3) -> void:
+    if _dead:
+        return
+    hp -= amount
+    _hurt_t = 0.25
+    var away: Vector3 = body.pos - from_pos
+    away.y = 0.0
+    if away.length() > 0.01:
+        away = away.normalized()
+    vel.x = away.x * 6.0
+    vel.z = away.z * 6.0
+    vel.y = 5.0
+    Sfx.play("mob_hurt", -4.0, randf_range(0.9, 1.1))
+    _apply_tint()
+    if hp <= 0.0:
+        _die(true)
+
+
+func _die(loot: bool) -> void:
+    if _dead:
+        return
+    _dead = true
+    Sfx.play("mob_die", -3.0)
+    if loot and manager != null:
+        manager.drop_loot(global_position + Vector3(0.0, 0.5, 0.0))
+    died.emit(self)
+    queue_free()
+
+
+func _physics_process(delta: float) -> void:
+    if world == null or player == null or _dead:
+        return
+    _attack_cd = maxf(0.0, _attack_cd - delta)
+    if _hurt_t > 0.0:
+        _hurt_t = maxf(0.0, _hurt_t - delta)
+        if _hurt_t == 0.0:
+            _apply_tint()
+    _light_t -= delta
+    if _light_t <= 0.0:
+        _light_t = 0.5
+        _apply_tint()
+    body.pos = global_position
+    var to_p: Vector3 = player.global_position - body.pos
+    var flat := Vector3(to_p.x, 0.0, to_p.z)
+    var dist: float = flat.length()
+    var can_target: bool = not player.creative and player.stats != null and not player.stats.dead
+    var move_dir := Vector3.ZERO
+    _jump = false
+    var eyes: Vector3 = body.pos + Vector3.UP * 1.10
+    var strike: Vector3 = player.global_position + Vector3.UP - eyes
+    _aware_time = maxf(0.0, _aware_time - delta)
+    _sense_wait -= delta
+    if can_target and dist < DETECT_RANGE and _sense_wait <= 0.0:
+        _sense_wait = 0.27
+        var heard: bool = dist < 9.0 and absf(to_p.y) < 3.0
+        if heard or world.raycast(eyes, strike, strike.length()).is_empty():
+            _last_seen = player.global_position
+            _aware_time = 5.0
+    var chasing: bool = can_target and _aware_time > 0.0 and dist < DETECT_RANGE + 4.0
+    var can_strike: bool = chasing and dist <= ATTACK_RANGE and absf(to_p.y) < 1.25 and world.raycast(eyes, strike, strike.length()).is_empty()
+    if chasing:
+        if not can_strike or dist > ATTACK_RANGE * 0.8:
+            move_dir = _pursuit(delta, _last_seen)
+        if can_strike and _attack_cd <= 0.0:
+            _attack_cd = ATTACK_INTERVAL
+            player.take_damage(damage_amount, body.pos, 6.0)
+    else:
+        _path.clear()
+        _wander_t -= delta
+        if _wander_t <= 0.0:
+            _wander_t = randf_range(2.0, 5.0)
+            var angle: float = randf_range(0.0, TAU)
+            _wander_dir = Vector3(cos(angle), 0.0, sin(angle)) * 0.4 if randf() >= 0.5 else Vector3.ZERO
+        if _wander_dir.is_zero_approx() or Navigation.direct(world, body, body.pos, _wander_dir.normalized(), 0.7):
+            move_dir = _wander_dir
+    var accel: float = 20.0 if body.on_floor else 9.0
+    var speed: float = CHASE_SPEED if chasing else SPEED
+    vel.x = move_toward(vel.x, move_dir.x * speed, accel * delta)
+    vel.z = move_toward(vel.z, move_dir.z * speed, accel * delta)
+    vel.y = maxf(vel.y - 22.0 * delta, -34.0)
+    var sample: Vector3 = body.pos + Vector3.UP * 0.12
+    if world.water_contains(sample):
+        vel.y = move_toward(vel.y, 2.0, 20.0 * delta)
+    if _jump and body.on_floor:
+        vel.y = 7.85
+    var previous_position: Vector3 = body.pos
+    body.move(world, (vel + world.water_current(sample)) * delta)
+    var actual_motion: Vector3 = body.pos - previous_position
+    var advance: float = actual_motion.dot(move_dir)
+    if chasing and not move_dir.is_zero_approx() and body.on_floor and advance < delta * 0.14:
+        _stuck_time += delta
+        if _stuck_time > 0.32:
+            _path.clear()
+            _direct_wait = 0.0
+            _path_wait = 0.0
+            _stuck_time = 0.0
+    else:
+        _stuck_time = 0.0
+    if (body.blocked_x or body.blocked_z) and not move_dir.is_zero_approx() and _path.is_empty():
+        _direct_wait = 0.0
+    if body.blocked_x:
+        vel.x = 0.0
+    if body.blocked_z:
+        vel.z = 0.0
+    if body.blocked_y:
+        vel.y = 0.0
+    global_position = body.pos
+    var facing: Vector3 = flat if can_strike else move_dir
+    if facing.length() > 0.05:
+        yaw = lerp_angle(yaw, atan2(-facing.x, -facing.z), minf(1.0, 8.0 * delta))
+        rotation.y = yaw
+    # animação simples dos membros
+    var traveled: Vector3 = body.pos - previous_position
+    var spd: float = Vector2(traveled.x, traveled.z).length() / maxf(delta, 0.001)
+    _walk_phase += spd * delta * 3.2
+    var swing: float = sin(_walk_phase) * 0.8 * minf(1.0, spd / SPEED)
+    var reach: float = 1.26 if chasing else 0.0
+    if _attack_cd > ATTACK_INTERVAL - 0.34:
+        reach += 0.31 * sin(clampf((ATTACK_INTERVAL - _attack_cd) / 0.34, 0.0, 1.0) * PI)
+    _parts["leg_l"].rotation.x = swing
+    _parts["leg_r"].rotation.x = -swing
+    _parts["arm_l"].rotation.x = reach - swing * 0.6
+    _parts["arm_r"].rotation.x = reach + swing * 0.6
+    _update_air(delta)
+    if _dead:
+        return
+    # Queima durante o dia, sob o céu aberto.
+    if not world.water_contains(sample) and manager != null and manager.daylight > 0.7 and world.sky_exposed(floori(body.pos.x), floori(body.pos.y + 1.0), floori(body.pos.z)):
+        _burn_acc += delta
+        if _burn_acc >= 1.0:
+            _burn_acc = 0.0
+            hp -= 2.0
+            _hurt_t = 0.2
+            _apply_tint()
+            if hp <= 0.0:
+                _die(false)
+    _groan_t -= delta
+    if _groan_t <= 0.0:
+        _groan_t = randf_range(6.0, 14.0)
+        if dist < 24.0:
+            Sfx.play("mob_groan" if randf() < 0.58 else "mob_groan_short", -10.0 - dist * 0.28, randf_range(0.93, 1.08))
+
+    
+
+func _pursuit(delta: float, target_position: Vector3) -> Vector3:
+    _path_wait -= delta
+    var goal := Vector3i(target_position.floor())
+    var offset_to_goal: Vector3 = target_position - body.pos
+    var flat := Vector3(offset_to_goal.x, 0, offset_to_goal.z)
+    var direction: Vector3 = flat.normalized()
+    _direct_wait -= delta
+    if _direct_wait <= 0.0:
+        _direct_wait = 0.22
+        _direct_clear = absf(offset_to_goal.y) < 0.57 and Navigation.direct(world, body, body.pos, direction, minf(flat.length(), 5.0))
+    if _direct_clear and (_path.is_empty() or flat.length_squared() <= 25.0):
+        _path.clear()
+        return direction
+    if _path_wait <= 0.0 and (_path.is_empty() or (_path_goal - goal).length_squared() > 4):
+        _path_wait = randf_range(0.60, 0.94)
+        _path_goal = goal
+        _path = Navigation.route(world, Vector3i(body.pos.floor()), goal)
+    while not _path.is_empty():
+        var step: Vector3i = _path.front()
+        var offset: Vector3 = Vector3(step) + Vector3(0.5, 0, 0.5) - body.pos
+        var horizontal := Vector3(offset.x, 0, offset.z)
+        if horizontal.length_squared() > 0.19 * 0.19 or offset.y > 0.24:
+            _jump = offset.y > 0.30 and horizontal.length_squared() < 1.4 * 1.4
+            return horizontal.normalized()
+        _path.pop_front()
+    return Vector3.ZERO
+
+
+func _update_air(delta: float) -> void:
+    if not world.water_contains(body.pos + Vector3.UP * 1.58):
+        _air = minf(MAX_AIR, _air + delta * 5.0)
+        _drown_tick = 0.0
+        return
+    _air = maxf(0.0, _air - delta)
+    if _air > 0.0:
+        return
+    _drown_tick += delta
+    if _drown_tick >= 1.0:
+        _drown_tick -= 1.0
+        hp -= 2.0
+        _hurt_t = 0.24
+        _apply_tint()
+        if hp <= 0.0:
+            _die(false)

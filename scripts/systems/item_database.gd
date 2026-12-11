@@ -1,0 +1,218 @@
+extends RefCounted
+## Banco de dados de itens. Ids < 256 são blocos (block_database.gd); ids >= 256 são itens.
+
+const Ids = preload("res://scripts/core/ids.gd")
+const BlockDB = preload("res://scripts/voxel/block_database.gd")
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+
+const KIND_MATERIAL := 0
+const KIND_TOOL := 1
+const KIND_FOOD := 2
+const KIND_ARMOR := 3
+const ARMOR_NAMES := ["Capacete", "Peitoral", "Calças", "Botas"]
+const ARMOR_SUFFIXES := ["de carvão", "de ferro", "de ouro", "de diamante", "de deborita", "de tulameenita"]
+const ARMOR_PROTECTION := [0.12, 0.32, 0.25, 0.48, 0.63, 0.41]
+const ARMOR_WEIGHTS := [0.20, 0.35, 0.30, 0.15]
+const ARMOR_DURABILITY := [62, 180, 103, 440, 730, 570]
+const ARMOR_COLORS: Array[Color] = [Color("#443e48"), Color("#adb9bc"), Color("#d7a747"), Color("#6acfc8"), Color("#75559f"), Color("#ad827d")]
+
+static var ITEMS: Dictionary = _build_items()
+
+
+static func _mat(n: String, tile: int) -> Dictionary:
+    return {"n": n, "tile": tile, "stack": 64, "kind": KIND_MATERIAL, "tool": 0, "tier": 0, "speed": 1.0, "dur": 0, "dmg": 1.0, "food": 0.0}
+
+
+static func _tool(n: String, tile: int, tool: int, tier: int, speed: float, dur: int, dmg: float) -> Dictionary:
+    var d: Dictionary = _mat(n, tile)
+    d["stack"] = 1
+    d["kind"] = KIND_TOOL
+    d["tool"] = tool
+    d["tier"] = tier
+    d["speed"] = speed
+    d["dur"] = dur
+    d["dmg"] = dmg
+    return d
+
+
+static func _food(n: String, tile: int, points: float) -> Dictionary:
+    var d: Dictionary = _mat(n, tile)
+    d["kind"] = KIND_FOOD
+    d["food"] = points
+    return d
+
+
+static func _build_items() -> Dictionary:
+    var d: Dictionary = {}
+    d[Ids.STICK] = _mat("Graveto", Atlas.STICK)
+    d[Ids.COAL] = _mat("Carvão", Atlas.COAL)
+    d[Ids.IRON_INGOT] = _mat("Lingote de ferro", Atlas.IRON_INGOT)
+    d[Ids.GOLD_INGOT] = _mat("Lingote de ouro", Atlas.GOLD_INGOT)
+    d[Ids.COPPER_INGOT] = _mat("Lingote de cobre", Atlas.COPPER_INGOT)
+    d[Ids.DEBORITE] = _mat("Deborita", Atlas.DEBORITE)
+    d[Ids.PLATINUM_INGOT] = _mat("Lingote de platina", Atlas.PLATINUM_INGOT)
+    d[Ids.WOOL] = _mat("Lã", Atlas.WOOL)
+    d[Ids.DIAMOND] = _mat("Diamante", Atlas.DIAMOND)
+    d[Ids.BRICK] = _mat("Tijolo", Atlas.BRICK)
+    d[Ids.APPLE] = _food("Maçã", Atlas.APPLE, 4.0)
+    d[Ids.RAW_MEAT] = _food("Carne crua", Atlas.RAW_MEAT, 3.0)
+    d[Ids.COOKED_MEAT] = _food("Carne assada", Atlas.COOKED_MEAT, 8.0)
+    d[Ids.BERRIES] = _food("Frutas silvestres", Atlas.BERRIES, 2.0)
+    d[Ids.TULAMEENITE_INGOT] = _mat("Lingote fundido de tulameenita", Atlas.TULAMEENITE)
+    for material in range(Ids.ARMOR_MATERIALS.size()):
+        for piece in range(Ids.ARMOR_PIECES):
+            var index: int = material * Ids.ARMOR_PIECES + piece
+            var item: Dictionary = _mat("%s %s" % [ARMOR_NAMES[piece], ARMOR_SUFFIXES[material]], Atlas.ARMOR_FIRST + index)
+            item["kind"] = KIND_ARMOR
+            item["stack"] = 1
+            item["dur"] = roundi(float(ARMOR_DURABILITY[material]) * (0.8 + ARMOR_WEIGHTS[piece]))
+            d[Ids.ARMOR_FIRST + index] = item
+    var pk: int = BlockDB.TOOL_PICKAXE
+    var ax: int = BlockDB.TOOL_AXE
+    var sh: int = BlockDB.TOOL_SHOVEL
+    var sw: int = BlockDB.TOOL_SWORD
+    d[Ids.PICK_WOOD] = _tool("Picareta de madeira", Atlas.PICK_WOOD, pk, 1, 2.0, 59, 2.0)
+    d[Ids.PICK_STONE] = _tool("Picareta de pedra", Atlas.PICK_STONE, pk, 2, 4.0, 131, 3.0)
+    d[Ids.PICK_IRON] = _tool("Picareta de ferro", Atlas.PICK_IRON, pk, 3, 6.0, 250, 4.0)
+    d[Ids.AXE_WOOD] = _tool("Machado de madeira", Atlas.AXE_WOOD, ax, 1, 2.0, 59, 3.0)
+    d[Ids.AXE_STONE] = _tool("Machado de pedra", Atlas.AXE_STONE, ax, 2, 4.0, 131, 4.0)
+    d[Ids.AXE_IRON] = _tool("Machado de ferro", Atlas.AXE_IRON, ax, 3, 6.0, 250, 5.0)
+    d[Ids.SHOVEL_WOOD] = _tool("Pá de madeira", Atlas.SHOVEL_WOOD, sh, 1, 2.0, 59, 1.5)
+    d[Ids.SHOVEL_STONE] = _tool("Pá de pedra", Atlas.SHOVEL_STONE, sh, 2, 4.0, 131, 2.5)
+    d[Ids.SHOVEL_IRON] = _tool("Pá de ferro", Atlas.SHOVEL_IRON, sh, 3, 6.0, 250, 3.5)
+    d[Ids.SWORD_WOOD] = _tool("Espada de madeira", Atlas.SWORD_WOOD, sw, 1, 1.5, 59, 4.0)
+    d[Ids.SWORD_STONE] = _tool("Espada de pedra", Atlas.SWORD_STONE, sw, 2, 1.5, 131, 5.0)
+    d[Ids.SWORD_IRON] = _tool("Espada de ferro", Atlas.SWORD_IRON, sw, 3, 1.5, 250, 6.0)
+    var extras: Array[String] = ["ouro", "diamante", "tulameenita", "deborita"]
+    var bases: Array[int] = [pk, ax, sh, sw]
+    var names: Array[String] = ["Picareta","Machado","Pá","Espada"]
+    var damage: Array = [[3.1,4.1,2.2,4.5], [5.0,6.7,4.1,7.0], [4.4,5.8,3.5,6.6], [6.7,8.0,5.0,9.0]]
+    for material in range(extras.size()):
+        for kind in range(4):
+            var index: int = material * 4 + kind
+            d[Ids.EXTRA_TOOL_FIRST + index] = _tool("%s de %s" % [names[kind],extras[material]], 152 + index,
+                bases[kind], [3,4,4,5][material], [7.0,8.0,7.5,10.0][material], [90,510,620,840][material], damage[material][kind])
+    d[Ids.DEBORITE_INGOT] = _mat("Lingote de deborita", 168)
+    d[Ids.PROTECTION_RUNE] = _mat("Runa de Proteção", 169)
+    d[Ids.SADDLE] = _mat("Cela", 170)
+    d[Ids.BOAT] = _mat("Barco de madeira", 171)
+    d[Ids.HG_BOOK] = _mat("Livro de introdução", 172)
+    var animals: Array[String] = ["ovelha","vaca","boi","cavalo","guardião de neve","pônei","coelho","veado","abelha","Monstro do Lago Ness"]
+    for i in range(animals.size()):
+        d[Ids.EGG_FIRST + i] = _mat("Ovo de %s" % animals[i], 173 + i)
+    return d
+
+
+static func armor_piece(id: int) -> int:
+    if id < Ids.ARMOR_FIRST or id >= Ids.ARMOR_FIRST + Ids.ARMOR_MATERIALS.size() * Ids.ARMOR_PIECES:
+        return -1
+    return (id - Ids.ARMOR_FIRST) % Ids.ARMOR_PIECES
+
+
+static func armor_protection(id: int) -> float:
+    var piece: int = armor_piece(id)
+    if piece < 0:
+        return 0.0
+    var material: int = (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES
+    return ARMOR_PROTECTION[material] * ARMOR_WEIGHTS[piece]
+
+
+static func enchantability(id: int) -> float:
+    return 1.30 if armor_piece(id) >= 0 and (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES == 5 else 1.0
+
+
+static func armor_color(id: int) -> Color:
+    var material: int = (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES
+    return ARMOR_COLORS[material] if armor_piece(id) >= 0 else Color.WHITE
+
+
+static func is_block(id: int) -> bool:
+    return id > 0 and id < 256
+
+
+static func is_valid(id: int) -> bool:
+    if id <= 0:
+        return false
+    if id < 256:
+        return id < Ids.BLOCK_COUNT and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
+    return ITEMS.has(id)
+
+
+static func item_name(id: int) -> String:
+    if id < 256:
+        return BlockDB.block_name(id)
+    if ITEMS.has(id):
+        return ITEMS[id]["n"]
+    return "?"
+
+
+static func icon_tile(id: int) -> int:
+    if id < 256:
+        return BlockDB.icon_tile(id)
+    if ITEMS.has(id):
+        return ITEMS[id]["tile"]
+    return 0
+
+
+static func max_stack(id: int) -> int:
+    if id < 256:
+        return 64 if id > 0 else 0
+    if ITEMS.has(id):
+        return ITEMS[id]["stack"]
+    return 64
+
+
+static func max_durability(id: int) -> int:
+    if id >= 256 and ITEMS.has(id):
+        return ITEMS[id]["dur"]
+    return 0
+
+
+static func tool_type(id: int) -> int:
+    if id >= 256 and ITEMS.has(id):
+        return ITEMS[id]["tool"]
+    return BlockDB.TOOL_NONE
+
+
+static func tool_tier(id: int) -> int:
+    if id >= 256 and ITEMS.has(id):
+        return ITEMS[id]["tier"]
+    return 0
+
+
+static func tool_speed(id: int) -> float:
+    if id >= 256 and ITEMS.has(id):
+        return ITEMS[id]["speed"]
+    return 1.0
+
+
+static func attack_damage(id: int) -> float:
+    if id >= 256 and ITEMS.has(id):
+        return ITEMS[id]["dmg"]
+    return 1.0
+
+
+static func is_tool_item(id: int) -> bool:
+    return id >= 256 and ITEMS.has(id) and ITEMS[id]["kind"] == KIND_TOOL
+
+
+static func food_value(id: int) -> float:
+    if id >= 256 and ITEMS.has(id):
+        return ITEMS[id]["food"]
+    return 0.0
+
+
+## Valor de combustível (em fundições) de um item; 0 = não é combustível.
+static func fuel_value(id: int) -> float:
+    if id == Ids.COAL:
+        return 8.0
+    if id == Ids.STICK:
+        return 0.5
+    if id == Ids.LOG_OAK or id == Ids.LOG_PINE or id == Ids.PLANKS or id == Ids.WOOD_BLOCK or id == Ids.WORKBENCH or id == Ids.CHEST:
+        return 1.5
+    return 0.0
+
+
+## Todos os itens disponíveis na paleta do modo criativo.
+static func creative_list() -> Array:
+    return Ids.creative_catalog(BlockDB.DEFS.keys(), ITEMS.keys())

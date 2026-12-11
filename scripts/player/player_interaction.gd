@@ -1,0 +1,470 @@
+extends Node
+## Interação do jogador com o mundo: mira (raycast), mineração, colocação de blocos, ataque,
+## comer, soltar itens e seleção da hotbar.
+
+signal open_ui(kind: int, pos: Vector3i)
+signal selected_changed(index: int)
+signal progress_changed(value: float, label: String)
+signal message(text: String)
+
+const Ids = preload("res://scripts/core/ids.gd")
+const BlockDB = preload("res://scripts/voxel/block_database.gd")
+const ItemDB = preload("res://scripts/systems/item_database.gd")
+const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
+
+const REACH := 5.0
+const NON_PREFERRED_DAMAGE := 0.70
+const NON_PREFERRED_COOLDOWNS := [0.45, 1.1, 1.7, 0.8, 1.0]
+
+var world: Node3D = null
+var player: CharacterBody3D = null
+var inventory = null
+var stats = null
+var drops: Node3D = null
+var mobs: Node = null
+var creative: bool = false
+var selected: int = 0
+var active_hand: int = 0
+## Resultado do raycast atual: {} ou {"pos","normal","id","dist"}.
+var target: Dictionary = {}
+
+var _outline: MeshInstance3D = null
+var _darken: MeshInstance3D = null
+var _darken_mat: StandardMaterial3D = null
+var _mine_pos: Vector3i = Vector3i(0, -1000, 0)
+var _mine_progress: float = 0.0
+var _mine_time: float = 1.0
+var _mine_sound_t: float = 0.0
+var _mining_active: bool = false
+var _attack_consumed: bool = false
+var _place_cd: float = 0.0
+var _attack_ready_at: Array[int] = [0, 0]
+var _creative_cd: float = 0.0
+var _eat_time: float = 0.0
+var _eat_sound_t: float = 0.0
+
+
+func setup(p_world: Node3D, p_player: CharacterBody3D, p_inv, p_stats, p_drops: Node3D, p_mobs: Node, p_creative: bool) -> void:
+    world = p_world
+    player = p_player
+    inventory = p_inv
+    stats = p_stats
+    drops = p_drops
+    mobs = p_mobs
+    creative = p_creative
+    var lm := StandardMaterial3D.new()
+    lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    lm.albedo_color = Color(0.0, 0.0, 0.0, 0.9)
+    lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    _outline = MeshInstance3D.new()
+    _outline.mesh = Geo.wire_cube_mesh(0.004)
+    _outline.material_override = lm
+    _outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _outline.visible = false
+    world.add_child(_outline)
+    var bm := BoxMesh.new()
+    bm.size = Vector3(1.004, 1.004, 1.004)
+    _darken_mat = StandardMaterial3D.new()
+    _darken_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    _darken_mat.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
+    _darken_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    _darken = MeshInstance3D.new()
+    _darken.mesh = bm
+    _darken.material_override = _darken_mat
+    _darken.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _darken.visible = false
+    world.add_child(_darken)
+    inventory.changed.connect(_refresh_held_item)
+    _refresh_held_item()
+
+
+func select(i: int) -> void:
+    if i == selected:
+        return
+    selected = clampi(i, 0, 8)
+    _stop_mining()
+    _eat_time = 0.0
+    _refresh_held_item()
+    selected_changed.emit(selected)
+
+
+func _refresh_held_item() -> void:
+    var stack = inventory.get_stack(selected)
+    var left = inventory.get_stack(inventory.OFF_HAND)
+    player.set_held_item(int(stack.id) if stack != null else Ids.AIR)
+    player.set_left_item(int(left.id) if left != null else Ids.AIR)
+    player.refresh_armor()
+
+
+func active_slot() -> int:
+    return selected if active_hand == 0 else inventory.OFF_HAND
+
+
+func set_active_hand(hand: int) -> void:
+    active_hand = clampi(hand, 0, 1)
+    player.set_active_hand(active_hand)
+    _stop_mining()
+    _eat_time = 0.0
+    selected_changed.emit(selected)
+
+
+
+func _unhandled_input(event: InputEvent) -> void:
+    if player == null or player.spectator or not player.input_enabled or player.frozen:
+        return
+    var mb := event as InputEventMouseButton
+    if mb != null and mb.pressed:
+        if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+            select((selected + 8) % 9)
+        elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+            select((selected + 1) % 9)
+        return
+    for i in range(9):
+        if event.is_action_pressed("slot_%d" % (i + 1)):
+            select(i)
+            return
+    if event.is_action_pressed("switch_hand"):
+        set_active_hand(1 - active_hand)
+        get_viewport().set_input_as_handled()
+        return
+    if event.is_action_pressed("drop_item"):
+        _drop_selected(Input.is_key_pressed(KEY_CTRL))
+
+
+func open_target_inventory() -> void:
+    if not target.is_empty():
+        var action: int = BlockDB.interaction_of(int(target["id"]))
+        if action != BlockDB.ACT_NONE:
+            open_ui.emit(action, target["pos"])
+            return
+    open_ui.emit(0, Vector3i.ZERO)
+
+
+func _physics_process(delta: float) -> void:
+    if world == null or player == null:
+        return
+    _place_cd = maxf(0.0, _place_cd - delta)
+    _creative_cd = maxf(0.0, _creative_cd - delta)
+    if not player.input_enabled or player.frozen or player.spectator or is_instance_valid(player.mount):
+        _stop_mining()
+        _eat_time = 0.0
+        target = {}
+        _outline.visible = false
+        return
+    var origin: Vector3 = player.eye_position()
+    var dir: Vector3 = -player.head.global_transform.basis.z
+    target = world.raycast(origin, dir, REACH)
+    _update_outline()
+    _handle_attack_and_mining(delta, origin, dir)
+    _handle_use(delta)
+
+
+func _update_outline() -> void:
+    if target.is_empty():
+        _outline.visible = false
+        return
+    var p: Vector3i = target["pos"]
+    _outline.visible = true
+    var bounds: AABB = BlockDB.selection_box(target["id"])
+    _outline.position = Vector3(p) + bounds.position
+    _outline.scale = bounds.size
+
+
+# ------------------------------------------------------------------ atacar / minerar
+
+func _handle_attack_and_mining(delta: float, origin: Vector3, dir: Vector3) -> void:
+    var held: bool = Input.is_action_pressed("attack")
+    if Input.is_action_just_pressed("attack"):
+        player.swing_arm()
+        if _try_attack_mob(origin, dir):
+            _attack_consumed = true
+            _stop_mining()
+    if not held:
+        _attack_consumed = false
+        _stop_mining()
+        return
+    if _attack_consumed or target.is_empty():
+        _stop_mining()
+        return
+    var pos: Vector3i = target["pos"]
+    var id: int = target["id"]
+    if pos != _mine_pos:
+        _mine_pos = pos
+        _mine_progress = 0.0
+        _mine_time = _calc_time(id)
+        _mine_sound_t = 0.0
+    if _mine_time == INF:
+        _stop_mining()
+        return
+    player.swing_arm()
+    if creative:
+        if _creative_cd <= 0.0:
+            _break_block(pos)
+            _creative_cd = 0.22
+        return
+    _mining_active = true
+    _mine_progress += delta
+    _mine_sound_t -= delta
+    if _mine_sound_t <= 0.0:
+        _mine_sound_t = 0.28
+        Sfx.play_block("dig", BlockDB.sound_of(id), -4.0)
+    var frac: float = clampf(_mine_progress / maxf(_mine_time, 0.001), 0.0, 1.0)
+    progress_changed.emit(frac, "")
+    _darken.visible = true
+    var bounds: AABB = BlockDB.selection_box(id)
+    _darken.position = Vector3(pos) + bounds.get_center()
+    _darken.scale = bounds.size
+    _darken_mat.albedo_color = Color(0.0, 0.0, 0.0, frac * 0.5)
+    if _mine_progress >= _mine_time:
+        _break_block(pos)
+        _stop_mining()
+
+
+func _stop_mining() -> void:
+    _mine_pos = Vector3i(0, -1000, 0)
+    _mine_progress = 0.0
+    if _darken != null:
+        _darken.visible = false
+    if _mining_active:
+        _mining_active = false
+        progress_changed.emit(0.0, "")
+
+
+func _calc_time(id: int) -> float:
+    if not BlockDB.is_breakable(id) and not (creative and id == Ids.BEDROCK):
+        return INF
+    if creative:
+        return 0.0
+    var tt: int = 0
+    var tier: int = 0
+    var spd: float = 1.0
+    var s = inventory.get_stack(active_slot())
+    if s != null:
+        tt = ItemDB.tool_type(s.id)
+        tier = ItemDB.tool_tier(s.id)
+        spd = ItemDB.tool_speed(s.id)
+    return BlockDB.mine_time(id, tt, tier, spd)
+
+
+func _break_block(pos: Vector3i) -> void:
+    var id: int = world.get_block(pos.x, pos.y, pos.z)
+    if id <= 0 or (not BlockDB.is_breakable(id) and not (creative and id == Ids.BEDROCK)):
+        return
+    var tt: int = 0
+    var tier: int = 0
+    var s = inventory.get_stack(active_slot())
+    if s != null:
+        tt = ItemDB.tool_type(s.id)
+        tier = ItemDB.tool_tier(s.id)
+    var center := Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5)
+    if id == Ids.CHEST:
+        get_parent().spill_chest(pos)
+    world.set_block(pos.x, pos.y, pos.z, Ids.AIR)
+    get_parent().count_event("Blocos quebrados")
+    Sfx.play_block("break", BlockDB.sound_of(id))
+    if not creative:
+        var drop: Array = BlockDB.drop_for(id, tt, tier)
+        if drop.size() == 2:
+            drops.spawn(center, drop[0], drop[1])
+        _use_tool_durability(1)
+        stats.add_exhaustion(0.005)
+    _drop_unsupported(pos)
+
+
+## Remove plantas/tochas que ficaram sem suporte depois de quebrar um bloco.
+func _drop_unsupported(pos: Vector3i) -> void:
+    var todo: Array = world.unsupported_neighbors(pos)
+    var guard: int = 0
+    while not todo.is_empty() and guard < 24:
+        guard += 1
+        var q: Vector3i = todo.pop_back()
+        var qid: int = world.get_block(q.x, q.y, q.z)
+        if qid <= 0:
+            continue
+        world.set_block(q.x, q.y, q.z, Ids.AIR)
+        if not creative:
+            var dr: Array = BlockDB.drop_for(qid, 0, 0)
+            if dr.size() == 2:
+                drops.spawn(Vector3(float(q.x) + 0.5, float(q.y) + 0.5, float(q.z) + 0.5), dr[0], dr[1])
+        todo.append_array(world.unsupported_neighbors(q))
+
+
+func _use_tool_durability(amount: int) -> void:
+    var s = inventory.get_stack(active_slot())
+    if s == null or not ItemDB.is_tool_item(s.id):
+        return
+    s.durability -= amount
+    if s.durability <= 0:
+        var broken: String = ItemDB.item_name(s.id)
+        inventory.slots[active_slot()] = null
+        Sfx.play("hurt", -8.0, 1.7)
+        message.emit("%s quebrou!" % broken)
+    inventory.changed.emit()
+
+
+func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
+    if mobs == null or Time.get_ticks_msec() < _attack_ready_at[active_hand]:
+        return false
+    var max_d: float = REACH
+    if not target.is_empty():
+        max_d = minf(REACH, float(target["dist"]))
+    var res: Dictionary = mobs.raycast_mob(origin, dir, max_d)
+    if res.is_empty():
+        return false
+    var s = inventory.get_stack(active_slot())
+    var item_id: int = s.id if s != null else Ids.AIR
+    res["mob"].hurt(hand_damage(item_id, active_hand), player.global_position)
+    if res["mob"].hp <= 0.0:
+        get_parent().count_event("Criaturas abatidas")
+    _attack_ready_at[active_hand] = Time.get_ticks_msec() + roundi(hand_cooldown(item_id, active_hand) * 1000.0)
+    if not creative:
+        _use_tool_durability(2)
+        stats.add_exhaustion(0.1)
+    return true
+
+
+func hand_damage(id: int, hand: int) -> float:
+    var damage: float = ItemDB.attack_damage(id)
+    return damage if hand == Settings.preferred_hand else damage * NON_PREFERRED_DAMAGE
+
+
+func hand_cooldown(id: int, hand: int) -> float:
+    return 0.45 if hand == Settings.preferred_hand else NON_PREFERRED_COOLDOWNS[ItemDB.tool_type(id)]
+
+
+# ------------------------------------------------------------------ usar / colocar / comer
+
+func _handle_use(delta: float) -> void:
+    var held: bool = Input.is_action_pressed("use")
+    var s = inventory.get_stack(active_slot())
+    if Input.is_action_just_pressed("use") and _use_vehicle_or_animal(s):
+        return
+    if held and s != null and ItemDB.food_value(s.id) > 0.0 and not creative:
+        if stats.hunger < 20.0:
+            _eat_time += delta
+            _eat_sound_t -= delta
+            if _eat_sound_t <= 0.0:
+                _eat_sound_t = 0.3
+                player.swing_arm(2)
+                Sfx.play("eat", -6.0, randf_range(0.9, 1.1))
+            progress_changed.emit(clampf(_eat_time / 1.6, 0.0, 1.0), "")
+            if _eat_time >= 1.6:
+                stats.eat(ItemDB.food_value(s.id))
+                inventory.consume_from_slot(active_slot(), 1)
+                _eat_time = 0.0
+                progress_changed.emit(0.0, "")
+        return
+    if _eat_time > 0.0:
+        _eat_time = 0.0
+        progress_changed.emit(0.0, "")
+    if not held:
+        return
+    if Input.is_action_just_pressed("use") and not target.is_empty() and not player.sneaking:
+        var act: int = BlockDB.interaction_of(int(target["id"]))
+        if act != BlockDB.ACT_NONE:
+            open_ui.emit(act, target["pos"])
+            return
+    if _place_cd > 0.0 or s == null or target.is_empty() or not ItemDB.is_block(s.id):
+        return
+    if _try_place(s):
+        player.swing_arm(1)
+        _place_cd = 0.2
+
+
+func _use_vehicle_or_animal(stack) -> bool:
+    var id: int = stack.id if stack != null else Ids.AIR
+    var game: Node = get_parent()
+    if id == Ids.HG_BOOK:
+        game.read_intro()
+        return true
+    var origin: Vector3 = player.eye_position()
+    var facing: Vector3 = -player.head.global_basis.z
+    var sight: float = minf(REACH, float(target["dist"])) if not target.is_empty() else REACH
+    var hit: Dictionary = mobs.raycast_mob(origin,facing,sight)
+    if not hit.is_empty() and mobs.animals.has(hit.mob):
+        var animal = hit.mob
+        if id == Ids.SADDLE and not animal.saddle and ((animal.kind == 3 and not animal.juvenile) or (animal.kind == 5 and animal.dwarf)):
+            animal.saddle = true
+            animal.persistent = true
+            if not creative:
+                inventory.consume_from_slot(active_slot(),1)
+            return true
+        if (id == Ids.APPLE or id == Ids.BERRIES) and mobs.feed_for_breeding(animal,id,game.play_time):
+            if not creative:
+                inventory.consume_from_slot(active_slot(),1)
+            return true
+        if animal.can_ride() and not is_instance_valid(animal.rider):
+            animal.rider = player
+            player.mount = animal
+            return true
+    var egg: bool = id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST + Ids.EGG_COUNT
+    if not egg and id != Ids.BOAT:
+        return false
+    var point: Vector3
+    if id == Ids.BOAT:
+        var found: bool = false
+        for step in range(1, floori(sight * 8.0) + 1):
+            point = origin + facing * (float(step) * 0.125)
+            if world.water_contains(point):
+                var cell := Vector3i(point.floor())
+                point.y = cell.y + Ids.water_height(world.get_block(cell.x,cell.y,cell.z))
+                found = true
+                break
+        if not found:
+            return true
+    else:
+        if target.is_empty():
+            return true
+        point = Vector3(target["pos"] + target["normal"]) + Vector3(0.5,0.01,0.5)
+    if not world.is_simulation_active(floori(point.x),floori(point.z)):
+        return true
+    var kind: int = id - Ids.EGG_FIRST if egg else 10
+    mobs.spawn_animal(kind,point,{"persistent":true,"juvenile":kind==5,"growth":game.play_time+120.0})
+    if not creative:
+        inventory.consume_from_slot(active_slot(),1)
+    return true
+
+
+func _try_place(s) -> bool:
+    var tpos: Vector3i = target["pos"]
+    var normal: Vector3i = target["normal"]
+    var tid: int = target["id"]
+    var pos: Vector3i = tpos + normal
+    if Ids.is_grass_plant(tid):
+        pos = tpos
+    var cur: int = world.get_block(pos.x, pos.y, pos.z)
+    if cur < 0 or not BlockDB.is_replaceable(cur):
+        return false
+    if pos.y < 1 or pos.y > 126:
+        return false
+    var id: int = s.id
+    if BlockDB.is_solid_block(id):
+        if player.body.intersects_cell(pos.x, pos.y, pos.z):
+            return false
+        if mobs != null and mobs.cell_blocked(pos):
+            return false
+    if not world.supports(id, pos):
+        return false
+    var placed: bool = world.place_long_grass(pos) if id == Ids.LONG_GRASS else world.set_block(pos.x, pos.y, pos.z, id)
+    if not placed:
+        return false
+    get_parent().count_event("Blocos colocados")
+    Sfx.play_block("place", BlockDB.sound_of(id), -2.0)
+    if not creative:
+        inventory.consume_from_slot(active_slot(), 1)
+    return true
+
+
+func _drop_selected(whole: bool) -> void:
+    var s = inventory.get_stack(active_slot())
+    if s == null:
+        return
+    var n: int = s.count if whole else 1
+    n = mini(n, s.count)
+    var id: int = s.id
+    var dur: int = s.durability
+    var protection: int = s.protection
+    if not creative:
+        inventory.consume_from_slot(active_slot(), n)
+    var dir: Vector3 = -player.head.global_transform.basis.z
+    drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection)

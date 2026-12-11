@@ -1,0 +1,732 @@
+extends Node3D
+## Cena de jogo: monta mundo, jogador e interface; cuida de carregamento, salvamento, morte e saída.
+
+const Ids = preload("res://scripts/core/ids.gd")
+const VoxelWorldScript = preload("res://scripts/voxel/voxel_world.gd")
+const PlayerScript = preload("res://scripts/player/player_controller.gd")
+const DistantSurfaceScript = preload("res://scripts/voxel/distant_surface.gd")
+const ChatScript = preload("res://scripts/ui/command_chat.gd")
+const WeatherScript = preload("res://scripts/systems/weather.gd")
+const FurnaceScript = preload("res://scripts/systems/furnace.gd")
+const InventoryScript = preload("res://scripts/player/inventory.gd")
+const StatsScript = preload("res://scripts/player/player_stats.gd")
+const InteractionScript = preload("res://scripts/player/player_interaction.gd")
+const SkyScript = preload("res://scripts/systems/day_night_cycle.gd")
+const DropManagerScript = preload("res://scripts/systems/drop_manager.gd")
+const MobManagerScript = preload("res://scripts/systems/mob_manager.gd")
+const HudScript = preload("res://scripts/ui/hud.gd")
+const InvUIScript = preload("res://scripts/ui/inventory_ui.gd")
+const PauseScript = preload("res://scripts/ui/pause_menu.gd")
+const UI = preload("res://scripts/ui/ui_theme.gd")
+
+const AUTOSAVE_SECONDS := 60.0
+
+var world_id: String = ""
+var meta: Dictionary = {}
+var creative: bool = false
+var difficulty: int = 2
+var world: Node3D = null
+var player: CharacterBody3D = null
+var sky: Node3D = null
+var interaction: Node = null
+var drops: Node3D = null
+var mobs: Node3D = null
+var hud: Control = null
+var inv_ui: Control = null
+var pause_menu: Control = null
+var inventory = null
+var weather: Node3D = null
+var stats = null
+## Conteúdo dos baús: "x,y,z" -> lista de 27 espaços (pilha ou null).
+var chests: Dictionary = {}
+var action_stats: Dictionary = {}
+var hunger_games: bool = false
+var spectator: bool = false
+var furnaces: Dictionary = {}
+var _furnace_tick: float = 0.0
+var started: bool = false
+var play_time: float = 0.0
+
+var _env: Environment = null
+var _ui_root: Control = null
+var _ui_layer: CanvasLayer = null
+var _loading: Control = null
+var _loading_bar: ProgressBar = null
+var _loading_status: Label = null
+var _loading_log: float = 0.0
+var _loading_elapsed: float = 0.0
+var _death: Control = null
+var _start_pos: Vector3 = Vector3.ZERO
+var _needs_ground: bool = false
+var _spawn_xz: Vector2i = Vector2i.ZERO
+var _autosave: float = 0.0
+var _leaving: bool = false
+var _craft_recovery: Array = []
+var distant_surface: Node3D
+var chat: Control
+
+
+func _ready() -> void:
+    meta = Game.current_meta
+    world_id = Game.current_id
+    if world_id == "" or meta.is_empty():
+        push_error("Nenhum mundo selecionado; voltando ao menu.")
+        Game.call_deferred("return_to_menu")
+        return
+    hunger_games = int(meta.get("mode", 0)) == Ids.MODE_HG
+    spectator = hunger_games and bool(meta.get("spectator", false))
+    action_stats = meta.get("statistics", {})
+    creative = int(meta.get("mode", 0)) == Ids.MODE_CREATIVE
+    difficulty = clampi(int(meta.get("difficulty", 2)), 0, 3)
+    play_time = float(meta.get("play_time", 0.0))
+    get_tree().auto_accept_quit = false
+    Settings.render_distance = clampi(int(meta.get("render_distance", Settings.render_distance)), 2, 16)
+    _build_environment()
+    _build_world()
+    world.set_startup_loading(true)
+    _build_player()
+    _build_systems()
+    _build_ui()
+    _restore_world_entities()
+    world.block_changed.connect(_on_furnace_block_changed)
+    Settings.changed.connect(_on_settings_changed)
+    _on_settings_changed()
+    set_gameplay(false)
+
+
+func _exit_tree() -> void:
+    if is_inside_tree():
+        get_tree().auto_accept_quit = true
+
+
+# ------------------------------------------------------------------ montagem
+
+func _build_environment() -> void:
+    _env = Environment.new()
+    _env.background_mode = Environment.BG_COLOR
+    _env.background_color = Color(0.5, 0.72, 0.96)
+    var we := WorldEnvironment.new()
+    we.environment = _env
+    add_child(we)
+
+
+func _build_world() -> void:
+    world = VoxelWorldScript.new()
+    world.name = "VoxelWorld"
+    add_child(world)
+    world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance, Settings.quality > 0,float(meta.get("biome_scale",1.0)))
+
+
+func _build_player() -> void:
+    stats = StatsScript.new()
+    stats.enabled = not creative
+    inventory = InventoryScript.new()
+    player = PlayerScript.new()
+    player.name = "Player"
+    player.world = world
+    player.inventory = inventory
+    player.spectator = spectator
+    player.teleported.connect(world.chunk_priority.reset)
+    add_child(player)
+    player.stats = stats
+    player.creative = creative
+    var saved = meta.get("spawn", null)
+    if saved is Array and saved.size() >= 2:
+        _spawn_xz = Vector2i(int(saved[0]), int(saved[1]))
+    else:
+        _spawn_xz = world.generator.find_spawn()
+        meta["spawn"] = [_spawn_xz.x, _spawn_xz.y]
+    var pdata = meta.get("player", {})
+    _needs_ground = true
+    _start_pos = Vector3(float(_spawn_xz.x) + 0.5, 100.0, float(_spawn_xz.y) + 0.5)
+    if pdata is Dictionary:
+        var inv_data = pdata.get("inventory", [])
+        if inv_data is Array:
+            inventory.deserialize(inv_data)
+        inventory.furnace_heat = float(pdata.get("heat", 0.0))
+        var recovery = pdata.get("craft_recovery", [])
+        if recovery is Array:
+            _craft_recovery = recovery
+        if pdata.has("pos") and not bool(pdata.get("dead", false)):
+            var p: Array = pdata["pos"]
+            _start_pos = Vector3(float(p[0]), float(p[1]), float(p[2]))
+            _needs_ground = false
+            player.rotation.y = float(pdata.get("yaw", 0.0))
+            player.head.rotation.x = float(pdata.get("pitch", 0.0))
+            stats.health = clampf(float(pdata.get("health", 20.0)), 1.0, 20.0)
+            stats.hunger = clampf(float(pdata.get("hunger", 20.0)), 0.0, 20.0)
+            stats.air = clampf(float(pdata.get("air", 10.0)), 0.0, 10.0)
+            player.flying = bool(pdata.get("flying", false)) and creative
+    player.teleport(_start_pos)
+    player.frozen = true
+    world.focus = _start_pos
+
+
+func _build_systems() -> void:
+    sky = SkyScript.new()
+    sky.name = "Sky"
+    add_child(sky)
+    sky.time_of_day = float(meta.get("time_of_day", 0.3))
+    sky.day_length = Settings.day_length_min * 60.0
+    sky.setup(world, player.camera, _env)
+    weather = WeatherScript.new()
+    weather.name = "Weather"
+    add_child(weather)
+    weather.setup(self, int(meta["seed"]))
+    drops = DropManagerScript.new()
+    drops.name = "Drops"
+    add_child(drops)
+    drops.world = world
+    drops.player = player
+    drops.inventory = inventory
+    mobs = MobManagerScript.new()
+    mobs.name = "Mobs"
+    add_child(mobs)
+    mobs.setup(world, player, drops, sky, difficulty)
+    interaction = InteractionScript.new()
+    interaction.name = "Interaction"
+    add_child(interaction)
+    interaction.setup(world, player, inventory, stats, drops, mobs, creative)
+    var pdata = meta.get("player", {})
+    if pdata is Dictionary:
+        interaction.select(clampi(int(pdata.get("selected", 0)), 0, 8))
+        interaction.set_active_hand(int(pdata.get("active_hand", Settings.preferred_hand)))
+    interaction.open_ui.connect(_on_open_ui)
+    player.footstep.connect(func(snd: String) -> void: Sfx.play_step(snd))
+    player.splash.connect(func() -> void: Sfx.play("splash", -4.0))
+    player.jumped.connect(func(): count_event("Saltos"))
+    player.water_entered.connect(func(point: Vector3): mobs.try_lake_monster(point, play_time))
+    drops.picked.connect(func(_item: int, n: int): count_event("Itens recolhidos", n))
+    player.hurt.connect(func() -> void: Sfx.play("hurt", -4.0))
+    stats.died.connect(_on_died)
+
+
+func _build_ui() -> void:
+    _ui_layer = CanvasLayer.new()
+    _ui_layer.layer = 10
+    add_child(_ui_layer)
+    _ui_root = Control.new()
+    _ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _ui_layer.add_child(_ui_root)
+    get_viewport().size_changed.connect(_resize_game_ui)
+    _resize_game_ui()
+    hud = HudScript.new()
+    _ui_root.add_child(hud)
+    hud.setup(self)
+    inv_ui = InvUIScript.new()
+    _ui_root.add_child(inv_ui)
+    inv_ui.setup(self)
+    inv_ui.closed.connect(_on_inventory_closed)
+    pause_menu = PauseScript.new()
+    _ui_root.add_child(pause_menu)
+    pause_menu.statistics_requested.connect(_open_statistics)
+    pause_menu.resume_requested.connect(_resume)
+    pause_menu.save_menu_requested.connect(_leave_to_menu)
+    pause_menu.save_quit_requested.connect(_leave_quit)
+    _build_loading()
+    _build_death()
+    chat = ChatScript.new()
+    _ui_root.add_child(chat)
+    chat.setup(self)
+    UI.place(chat, 0.0, 1.0, 20.0, -322.0, 590.0, -110.0)
+    chat.closed.connect(_on_chat_closed)
+
+
+func _resize_game_ui() -> void:
+    _ui_root.size = get_viewport().get_visible_rect().size
+
+
+func _full_rect_color(c: Color) -> ColorRect:
+    var r := ColorRect.new()
+    r.color = c
+    r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    return r
+
+
+func _build_loading() -> void:
+    _loading = Control.new()
+    _loading.theme = UI.get_theme()
+    _loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _loading.add_child(_full_rect_color(Color(0.03, 0.05, 0.07, 1.0)))
+    var box := VBoxContainer.new()
+    box.add_theme_constant_override("separation", 14)
+    UI.place(box, 0.5, 0.5, -240.0, -70.0, 240.0, 70.0)
+    var t: Label = UI.label("Gerando o mundo...", 28, UI.AMBER)
+    t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    box.add_child(t)
+    _loading_bar = ProgressBar.new()
+    _loading_bar.max_value = 100.0
+    _loading_bar.show_percentage = true
+    _loading_bar.custom_minimum_size = Vector2(480.0, 20.0)
+    box.add_child(_loading_bar)
+    var sub: Label = UI.label("%s · semente %d" % [str(meta.get("name", "")), int(meta.get("seed", 0))], 15, UI.TEXT_DIM)
+    sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    box.add_child(sub)
+    _loading_status = UI.label("Preparando chunks...", 14, UI.TEXT_DIM)
+    _loading_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    box.add_child(_loading_status)
+    var cancel: Button = UI.button("Voltar ao menu", 220.0, 38.0)
+    cancel.pressed.connect(_leave_to_menu)
+    box.add_child(cancel)
+    _loading.add_child(box)
+    _ui_root.add_child(_loading)
+
+
+func _build_death() -> void:
+    _death = Control.new()
+    _death.theme = UI.get_theme()
+    _death.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _death.visible = false
+    _death.add_child(_full_rect_color(Color(0.35, 0.02, 0.02, 0.68)))
+    var box := VBoxContainer.new()
+    box.add_theme_constant_override("separation", 14)
+    UI.place(box, 0.5, 0.5, -190.0, -120.0, 190.0, 120.0)
+    var t: Label = UI.outlined(UI.label("Você morreu!", 46, UI.DANGER), 8)
+    t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    box.add_child(t)
+    var b1: Button = UI.button("Reaparecer", 320.0, 48.0)
+    b1.pressed.connect(_respawn)
+    box.add_child(b1)
+    var b2: Button = UI.button("Voltar ao menu principal", 320.0, 48.0)
+    b2.pressed.connect(_leave_to_menu)
+    box.add_child(b2)
+    _death.add_child(box)
+    _ui_root.add_child(_death)
+
+
+# ------------------------------------------------------------------ laço principal
+
+func set_gameplay(on: bool) -> void:
+    player.input_enabled = on
+    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+
+
+func _process(delta: float) -> void:
+    if _leaving or world == null:
+        return
+    world.focus = player.global_position if started else _start_pos
+    if not started:
+        _loading_elapsed += delta
+        _loading_log += delta
+        _check_ready()
+        return
+    world.chunk_priority.record(player.global_position, delta)
+    _tick_furnaces(delta)
+    play_time += delta
+    stats.tick(delta, difficulty)
+    sky.underwater = player.head_in_water
+    _autosave += delta
+    if _autosave >= AUTOSAVE_SECONDS:
+        _autosave = 0.0
+        save_game()
+        hud.add_message("Jogo salvo.")
+
+
+## Espera os chunks ao redor do ponto de partida e então libera o jogador.
+func _check_ready() -> void:
+    if world.loading_error != "":
+        _loading_status.text = world.loading_error
+        return
+    var prog: float = world.area_progress(_start_pos, 1)
+    _loading_status.text = "%d%% | %s" % [roundi(prog * 100.0), world.debug_counts()]
+    if _loading_log >= 5.0:
+        _loading_log = 0.0
+        print("[Cuboterra] Carregamento %.0fs: %s" % [_loading_elapsed, _loading_status.text])
+    if _loading_elapsed >= 60.0 and prog < 1.0:
+        _loading_status.text += "\nDemorando mais que o esperado. Consulte a aba Saída."
+    _loading_bar.value = prog * 100.0
+    if prog < 1.0:
+        return
+    if _needs_ground:
+        _resolve_ground_spawn()
+    if hunger_games and not bool(meta.get("hg_structure",false)):
+        _build_hg_start()
+    player.teleport(_start_pos)
+    if spectator:
+        player.flying = true
+        stats.enabled = false
+    player.frozen = false
+    started = true
+    for raw in _craft_recovery:
+        inv_ui._return_stack(inventory.unpack_slot(raw))
+    _craft_recovery.clear()
+    world.set_startup_loading(false)
+    if distant_surface == null:
+        distant_surface = DistantSurfaceScript.new()
+        distant_surface.setup(world, player.camera)
+        add_child(distant_surface)
+    print("[Cuboterra] Mundo pronto.")
+    _loading.visible = false
+    set_gameplay(true)
+
+
+func _resolve_ground_spawn() -> void:
+    var x: int = floori(_start_pos.x)
+    var z: int = floori(_start_pos.z)
+    for r in range(0, 7):
+        for dz in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                if maxi(absi(dx), absi(dz)) != r:
+                    continue
+                var gy: int = world.find_standing_y(x + dx, z + dz)
+                if gy >= 0:
+                    _start_pos = Vector3(float(x + dx) + 0.5, float(gy) + 0.02, float(z + dz) + 0.5)
+                    _needs_ground = false
+                    return
+    var g2: int = world.ground_y(x, z)
+    _start_pos = Vector3(float(x) + 0.5, float(maxi(g2, 60)) + 1.5, float(z) + 0.5)
+    _needs_ground = false
+
+
+func _input(event: InputEvent) -> void:
+    if not started or _death.visible or _leaving or pause_menu.visible:
+        return
+    if chat.visible:
+        if chat.handle_key(event):
+            get_viewport().set_input_as_handled()
+        return
+    var key := event as InputEventKey
+    var slash: bool = key != null and key.pressed and not key.echo and (key.unicode == 47 or key.keycode == KEY_SLASH or key.physical_keycode == KEY_SLASH or key.keycode == KEY_KP_DIVIDE)
+    if not inv_ui.visible and (event.is_action_pressed("command_chat") or slash):
+        get_viewport().set_input_as_handled()
+        set_gameplay(false)
+        chat.open("/" if slash else "")
+        return
+    if is_instance_valid(player.mount) and (event.is_action_pressed("interact") or event.is_action_pressed("crouch")):
+        player.dismount()
+        get_viewport().set_input_as_handled()
+        return
+    if not spectator and (event.is_action_pressed("inventory") or event.is_action_pressed("interact")):
+        get_viewport().set_input_as_handled()
+        if inv_ui.visible:
+            inv_ui.close()
+        elif event.is_action_pressed("interact"):
+            interaction.open_target_inventory()
+        else:
+            _on_open_ui(0, Vector3i.ZERO)
+        return
+    if event.is_action_pressed("camera_view") and not inv_ui.visible:
+        get_viewport().set_input_as_handled()
+        player.cycle_camera()
+        return
+    if event.is_action_pressed("pause"):
+        get_viewport().set_input_as_handled()
+        if inv_ui.visible:
+            inv_ui.close()
+        else:
+            _pause()
+
+
+func _pause() -> void:
+    set_gameplay(false)
+    get_tree().paused = true
+    pause_menu.open()
+
+
+func _resume() -> void:
+    pause_menu.close()
+    get_tree().paused = false
+    set_gameplay(true)
+
+
+func _on_open_ui(kind: int, pos: Vector3i) -> void:
+    if inv_ui.visible or pause_menu.visible or _death.visible:
+        return
+    set_gameplay(false)
+    inv_ui.open(kind, pos)
+    if kind == 2:
+        count_event("Fornalhas abertas")
+    elif kind == 3:
+        count_event("Baús abertos")
+    Sfx.play("open", -6.0)
+
+
+func _on_inventory_closed() -> void:
+    if started and not _death.visible:
+        set_gameplay(true)
+
+
+func _on_chat_closed() -> void:
+    if started and not _death.visible and not _leaving:
+        set_gameplay(true)
+
+
+func set_command_mode(enable_creative: bool) -> void:
+    if hunger_games:
+        return
+    creative = enable_creative
+    meta["mode"] = Ids.MODE_CREATIVE if creative else Ids.MODE_SURVIVAL
+    stats.enabled = not creative
+    player.creative = creative
+    interaction.creative = creative
+    if not creative:
+        player.flying = false
+    hud.refresh_stats()
+    hud._mode_label.text = "Criativo" if creative else "Sobrevivência · %s" % Ids.DIFFICULTY_NAMES[difficulty]
+
+
+func _on_settings_changed() -> void:
+    if world == null or player == null:
+        return
+    world.set_render_distance(Settings.render_distance)
+    world.set_render_pace(Settings.render_pace)
+    world.use_ao = Settings.quality > 0
+    var far: float = float(world.render_distance + 2) * 16.0 * 1.6 + 60.0
+    if distant_surface == null:
+        player.camera.far = far
+    sky.set_far(far)
+    sky.day_length = Settings.day_length_min * 60.0
+
+
+# ------------------------------------------------------------------ morte e reaparecimento
+
+func _on_died() -> void:
+    Sfx.play("death")
+    count_event("Mortes")
+    if hunger_games:
+        spectator = true
+        player.spectator = true
+        player.dismount()
+        player.flying = true
+        stats.enabled = false
+        if inv_ui.visible:
+            inv_ui.close()
+        set_gameplay(true)
+        hud.add_message("Você agora é espectador.")
+        save_game()
+        return
+    if chat.visible:
+        chat.close()
+    if inv_ui.visible:
+        inv_ui.close()
+    set_gameplay(false)
+    _death.visible = true
+
+
+func _respawn() -> void:
+    _death.visible = false
+    stats.reset()
+    player.flying = false
+    player.frozen = true
+    started = false
+    _loading_elapsed = 0.0
+    _loading_log = 0.0
+    world.set_startup_loading(true)
+    _needs_ground = true
+    _start_pos = Vector3(float(_spawn_xz.x) + 0.5, 100.0, float(_spawn_xz.y) + 0.5)
+    _loading.visible = true
+    mobs.clear_all()
+    set_gameplay(false)
+
+
+# ------------------------------------------------------------------ baús
+
+func count_event(key: String, by: int = 1) -> void:
+    action_stats[key] = int(action_stats.get(key,0)) + by
+
+
+func _open_statistics() -> void:
+    var popup := AcceptDialog.new()
+    popup.title = "Estatísticas"
+    var rows := VBoxContainer.new()
+    popup.add_child(rows)
+    rows.add_child(UI.label("Tempo de jogo: " + UI.format_duration(int(play_time)), 18, UI.TEXT))
+    for name in ["Blocos quebrados","Blocos colocados","Itens recolhidos","Itens fabricados","Criaturas abatidas","Saltos","Mortes"]:
+        rows.add_child(UI.label("%s  %d" % [name,int(action_stats.get(name,0))],16,UI.TEXT))
+    var extras: Button = UI.button("Detalhes",160,34)
+    rows.add_child(extras)
+    var extra_rows := VBoxContainer.new()
+    rows.add_child(extra_rows)
+    extra_rows.hide()
+    for name in ["Fornalhas abertas","Itens fundidos","Baús abertos","Filhotes nascidos"]:
+        extra_rows.add_child(UI.label("%s  %d" % [name,int(action_stats.get(name,0))],15,UI.TEXT_DIM))
+    extras.pressed.connect(func(): extra_rows.visible = not extra_rows.visible)
+    _open_popup(popup)
+
+
+func _open_popup(popup: AcceptDialog) -> void:
+    popup.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(popup)
+    popup.confirmed.connect(popup.queue_free)
+    popup.canceled.connect(popup.queue_free)
+    popup.popup_centered(Vector2i(480,420))
+
+
+func read_intro() -> void:
+    set_gameplay(false)
+    var popup := AcceptDialog.new()
+    popup.title = "Hunger Games · Guia do sobrevivente"
+    popup.dialog_text = "Você começa com suprimentos perto do baú central. Explore, fabrique e sobreviva. A primeira morte encerra a participação e transforma você em espectador. Durante a partida, os comandos ficam fechados."
+    popup.confirmed.connect(func(): set_gameplay(true))
+    popup.canceled.connect(func(): set_gameplay(true))
+    _open_popup(popup)
+
+
+func _build_hg_start() -> void:
+    var p := Vector3i(_start_pos.floor())
+    p.y = mini(118, p.y + 2)
+    for z in range(-4,5):
+        for x in range(-4,5):
+            world.set_block(p.x+x,p.y-1,p.z+z,Ids.POLISHED_STONE if absi(x)==4 or absi(z)==4 else Ids.PLANKS)
+            for y in range(3):
+                world.set_block(p.x+x,p.y+y,p.z+z,Ids.AIR)
+    for x in [-4,4]:
+        for z in [-4,4]:
+            for y in range(3):
+                world.set_block(p.x+x,p.y+y,p.z+z,Ids.LOG_OAK)
+            world.set_block(p.x+x,p.y+3,p.z+z,Ids.TORCH)
+    world.set_block(p.x,p.y,p.z,Ids.CHEST)
+    var supplies: Array = get_chest_slots(p)
+    var stack_class = load("res://scripts/player/item_stack.gd")
+    for i in range(5):
+        supplies[i] = stack_class.new([Ids.HG_BOOK,Ids.APPLE,Ids.PICK_WOOD,Ids.TORCH,Ids.SWORD_WOOD][i],[1,3,1,5,1][i])
+    _start_pos = Vector3(p) + Vector3(2.5,0.03,0.5)
+    meta["hg_structure"] = true
+    save_game.call_deferred()
+
+
+func get_chest_slots(pos: Vector3i) -> Array:
+    var key: String = "%d,%d,%d" % [pos.x, pos.y, pos.z]
+    if not chests.has(key):
+        var arr: Array = []
+        arr.resize(27)
+        chests[key] = arr
+    return chests[key]
+
+
+## Solta no mundo o conteúdo de um baú que foi quebrado.
+func spill_chest(pos: Vector3i) -> void:
+    var key: String = "%d,%d,%d" % [pos.x, pos.y, pos.z]
+    if not chests.has(key):
+        return
+    var arr: Array = chests[key]
+    for s in arr:
+        if s != null:
+            drops.spawn(Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5), s.id, s.count, s.durability, Vector3.ZERO, s.protection)
+    chests.erase(key)
+
+
+func get_furnace(pos: Vector3i):
+    if not furnaces.has(pos):
+        furnaces[pos] = FurnaceScript.new()
+    return furnaces[pos]
+
+
+func _tick_furnaces(delta: float) -> void:
+    _furnace_tick += delta
+    if _furnace_tick < 0.20:
+        return
+    var elapsed: float = _furnace_tick
+    _furnace_tick = 0.0
+    for pos: Vector3i in furnaces:
+        if world.is_simulation_active(pos.x, pos.z) and world.get_block(pos.x, pos.y, pos.z) == Ids.FURNACE:
+            if furnaces[pos].advance(elapsed):
+                count_event("Itens fundidos")
+    if inv_ui.visible:
+        inv_ui.refresh_furnace()
+
+
+func _on_furnace_block_changed(pos: Vector3i, previous: int, current: int) -> void:
+    if previous != Ids.FURNACE or current == Ids.FURNACE or not furnaces.has(pos):
+        return
+    for stack in furnaces[pos].slots:
+        if stack != null:
+            drops.spawn(Vector3(pos) + Vector3.ONE * 0.5, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection)
+    furnaces.erase(pos)
+
+
+func _world_entities_to_dict() -> Dictionary:
+    var out: Dictionary = {}
+    for key in chests:
+        var arr: Array = chests[key]
+        var packed: Array = []
+        for s in arr:
+            packed.append(inventory.pack_slot(s))
+        out[str(key)] = {"type": 3, "slots": packed}
+    for pos: Vector3i in furnaces:
+        out["%d,%d,%d" % [pos.x, pos.y, pos.z]] = furnaces[pos].serialize(inventory)
+    var guardians: Array = mobs.saved_guardians()
+    for i in range(guardians.size()):
+        out["guard-%d" % i] = guardians[i]
+    return out
+
+
+func _restore_world_entities() -> void:
+    var ents: Dictionary = SaveManager.load_entities(world_id)
+    for key in ents:
+        var e = ents[key]
+        if e is Dictionary and e.get("type", 3) == 5:
+            mobs.restore_guardian(e)
+        elif e is Dictionary and e.get("type", 3) == 4:
+            var parts: PackedStringArray = str(key).split(",")
+            if parts.size() == 3 and parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int():
+                get_furnace(Vector3i(int(parts[0]), int(parts[1]), int(parts[2]))).restore(e, inventory)
+        elif e is Dictionary and e.has("slots") and e["slots"] is Array:
+            var arr: Array = []
+            arr.resize(27)
+            var src: Array = e["slots"]
+            for i in range(mini(27, src.size())):
+                arr[i] = inventory.unpack_slot(src[i])
+            chests[str(key)] = arr
+
+
+# ------------------------------------------------------------------ salvar / sair
+
+func save_game() -> void:
+    if world == null or player == null:
+        return
+    if started:
+        var p: Vector3 = player.global_position
+        meta["player"] = {
+            "pos": [p.x, p.y, p.z], "yaw": player.rotation.y, "pitch": player.head.rotation.x,
+            "health": stats.health, "hunger": stats.hunger, "air": stats.air,
+            "flying": player.flying, "inventory": inventory.serialize(), "heat": inventory.furnace_heat,
+            "selected": interaction.selected, "active_hand": interaction.active_hand, "dead": stats.dead,
+            "craft_recovery": inv_ui.recovery_stacks(),
+        }
+    meta["spawn"] = [_spawn_xz.x, _spawn_xz.y]
+    meta["statistics"] = action_stats
+    meta["spectator"] = spectator
+    meta["time_of_day"] = sky.time_of_day
+    meta["play_time"] = play_time
+    meta["last_played"] = SaveManager.now_unix()
+    meta["render_distance"] = Settings.render_distance
+    SaveManager.save_meta(world_id, meta)
+    world.save_modified_chunks()
+    SaveManager.save_entities(world_id, _world_entities_to_dict())
+
+
+func _leave_to_menu() -> void:
+    if _leaving:
+        return
+    _leaving = true
+    if inv_ui.visible:
+        inv_ui.close()
+    save_game()
+    Game.return_to_menu()
+
+
+func _leave_quit() -> void:
+    if _leaving:
+        return
+    _leaving = true
+    save_game()
+    get_tree().quit()
+
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_WM_CLOSE_REQUEST and world != null:
+        _leave_quit()
+
+
+func debug_text() -> String:
+    var p: Vector3 = player.global_position
+    var cached: float = distant_surface.cache_mb() if distant_surface != null else 0.0
+    var drawn: int = distant_surface.draw_count() if distant_surface != null else 0
+    var bi: int = clampi(world.get_biome(floori(p.x), floori(p.z)), 0, Ids.BIOME_NAMES.size() - 1)
+    var trend: Vector3 = world.chunk_priority.displacement
+    return "FPS: %d\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s (luz %.2f)\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MB em RAM · %d regiões na GPU\nMemória: %.0f MB" % [
+        Engine.get_frames_per_second(), p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4, trend.x, trend.y, trend.z,
+        Ids.BIOME_NAMES[bi], weather.description(), sky.clock_text(), sky.daylight, world.debug_counts(), mobs.mobs.size(), mobs.animals.size(), cached, drawn,
+        float(OS.get_static_memory_usage()) / 1048576.0,
+    ]

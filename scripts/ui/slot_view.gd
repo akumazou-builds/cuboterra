@@ -1,0 +1,142 @@
+extends Control
+## Espaço de item (ícone, quantidade e barra de durabilidade) usado na hotbar e nos inventários.
+
+signal slot_pressed(view, button: int)
+
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+const ItemDB = preload("res://scripts/systems/item_database.gd")
+const UI = preload("res://scripts/ui/ui_theme.gd")
+
+## Array de slots ao qual este espaço pertence e seu índice.
+var container: Array = []
+var index: int = 0
+var selected: bool = false
+## Espaços só de saída (não aceitam itens colocados).
+var output_only: bool = false
+var stack = null
+
+var _icon: TextureRect = null
+var _count: Label = null
+var _bar_bg: ColorRect = null
+var _bar_fill: ColorRect = null
+var _px: float = 44.0
+var _hotkey: Label
+var _quick_normal: StyleBoxFlat
+var _quick_selected: StyleBoxFlat
+
+
+func _init(px: float = 44.0, hotkey: int = 0) -> void:
+    _px = px
+    custom_minimum_size = Vector2(px, px)
+    size = Vector2(px, px)
+    mouse_filter = Control.MOUSE_FILTER_STOP
+    _icon = TextureRect.new()
+    _icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    _icon.stretch_mode = TextureRect.STRETCH_SCALE
+    _icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    _icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+    _icon.offset_left = 6.0
+    _icon.offset_top = 6.0
+    _icon.offset_right = -6.0
+    _icon.offset_bottom = -6.0
+    add_child(_icon)
+    _count = Label.new()
+    _count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _count.set_anchors_preset(Control.PRESET_FULL_RECT)
+    _count.offset_right = -3.0
+    _count.offset_bottom = -1.0
+    _count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    _count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+    _count.add_theme_font_size_override("font_size", 14)
+    UI.outlined(_count, 5)
+    add_child(_count)
+    _bar_bg = ColorRect.new()
+    _bar_bg.color = Color(0.0, 0.0, 0.0, 0.85)
+    _bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _bar_bg.position = Vector2(5.0, px - 8.0)
+    _bar_bg.size = Vector2(px - 10.0, 4.0)
+    _bar_bg.visible = false
+    add_child(_bar_bg)
+    _bar_fill = ColorRect.new()
+    _bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _bar_fill.position = Vector2(6.0, px - 7.0)
+    _bar_fill.size = Vector2(px - 12.0, 2.0)
+    _bar_fill.visible = false
+    add_child(_bar_fill)
+    if hotkey > 0:
+        _setup_quick_slot(hotkey)
+
+
+func _setup_quick_slot(hotkey: int) -> void:
+    _quick_normal = UI.box(Color("#1c292c"), Color("#425654"), 1)
+    _quick_normal.set_corner_radius_all(6)
+    _quick_selected = UI.box(Color("#3d4435"), UI.AMBER, 2)
+    _quick_selected.set_corner_radius_all(6)
+    _hotkey = UI.outlined(UI.label(str(hotkey), 10, UI.TEXT_DIM), 2)
+    _hotkey.position = Vector2(6, 3)
+    _hotkey.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(_hotkey)
+    _icon.offset_left = 10.0
+    _icon.offset_top = 10.0
+    _icon.offset_right = -10.0
+    _icon.offset_bottom = -10.0
+    _bar_bg.position.y = _px - 6.0
+    _bar_fill.position.y = _px - 5.0
+    _count.offset_right = -5.0
+    _count.offset_bottom = -6.0
+
+
+func _draw() -> void:
+    var r := Rect2(Vector2.ZERO, size)
+    if _hotkey != null:
+        draw_style_box(_quick_selected if selected else _quick_normal, r)
+        if selected:
+            draw_line(Vector2(size.x * 0.36, 3.0), Vector2(size.x * 0.64, 3.0), UI.AMBER, 2.0)
+        return
+    draw_rect(r, Color(0.04, 0.07, 0.09, 0.88))
+    if selected:
+        draw_rect(r.grow(-1.0), UI.AMBER, false, 3.0)
+    else:
+        draw_rect(r.grow(-1.0), Color(0.28, 0.40, 0.36), false, 2.0)
+
+
+func set_selected(v: bool) -> void:
+    if selected != v:
+        selected = v
+        if _hotkey != null:
+            _hotkey.add_theme_color_override("font_color", UI.AMBER if selected else UI.TEXT_DIM)
+        queue_redraw()
+
+
+func set_stack(s) -> void:
+    stack = s
+    if s == null:
+        _icon.texture = null
+        _count.text = ""
+        _bar_bg.visible = false
+        _bar_fill.visible = false
+        tooltip_text = ""
+        return
+    _icon.texture = Atlas.icon(ItemDB.icon_tile(s.id))
+    _count.text = str(s.count) if s.count > 1 else ""
+    tooltip_text = ItemDB.item_name(s.id)
+    if s.protection > 0:
+        tooltip_text += "\nProteção %d" % s.protection
+    var md: int = ItemDB.max_durability(s.id)
+    if md > 0 and s.durability < md:
+        var ratio: float = clampf(float(s.durability) / float(md), 0.0, 1.0)
+        _bar_bg.visible = true
+        _bar_fill.visible = true
+        _bar_fill.size = Vector2((_px - 12.0) * ratio, 2.0)
+        _bar_fill.color = Color(1.0 - ratio, 0.35 + ratio * 0.55, 0.15)
+    else:
+        _bar_bg.visible = false
+        _bar_fill.visible = false
+
+
+func _gui_input(event: InputEvent) -> void:
+    var mb := event as InputEventMouseButton
+    if mb != null and mb.pressed:
+        slot_pressed.emit(self, mb.button_index)
+        accept_event()

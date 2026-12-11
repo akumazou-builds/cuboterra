@@ -1,0 +1,450 @@
+extends Node
+## Menu principal: fundo 3D animado (mundo voxel gerado), jogar, criar mundo, mundos salvos,
+## configurações e sair.
+
+const Ids = preload("res://scripts/core/ids.gd")
+const UI = preload("res://scripts/ui/ui_theme.gd")
+const VoxelWorldScript = preload("res://scripts/voxel/voxel_world.gd")
+const SkyScript = preload("res://scripts/systems/day_night_cycle.gd")
+const TitleLogo = preload("res://scripts/ui/title_logo.gd")
+const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
+
+const MENU_SEED := 7313377
+const GAME_VERSION := "0.1.0"
+
+var _world: Node3D = null
+var _sky: Node3D = null
+var _camera: Camera3D = null
+var _env: Environment = null
+var _angle: float = 0.0
+var _center: Vector3 = Vector3.ZERO
+var _cam_height: float = 60.0
+
+var _root: Control = null
+var _screens: Dictionary = {}
+var _fade: ColorRect = null
+var _toast: Label = null
+var _toast_t: float = 0.0
+
+var _name_edit: LineEdit = null
+var _seed_edit: LineEdit = null
+var _seed_random: CheckBox = null
+var _mode_opt: OptionButton = null
+var _diff_opt: OptionButton = null
+var _biomes: OptionButton
+var _rd_slider: HSlider = null
+var _rd_label: Label = null
+var _world_list: VBoxContainer = null
+
+var _dlg_delete: ConfirmationDialog = null
+var _dlg_rename: ConfirmationDialog = null
+var _rename_edit: LineEdit = null
+var _dlg_info: AcceptDialog = null
+var _pending_id: String = ""
+
+
+func _ready() -> void:
+    Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    get_tree().paused = false
+    _build_backdrop()
+    _build_ui()
+    _show_screen("main")
+    _fade.color.a = 1.0
+    var tw: Tween = create_tween()
+    tw.tween_property(_fade, "color:a", 0.0, 1.4)
+
+
+# ------------------------------------------------------------------ fundo 3D
+
+func _build_backdrop() -> void:
+    _env = Environment.new()
+    _env.background_mode = Environment.BG_COLOR
+    _env.background_color = Color(0.5, 0.72, 0.96)
+    var we := WorldEnvironment.new()
+    we.environment = _env
+    add_child(we)
+    _world = VoxelWorldScript.new()
+    add_child(_world)
+    _world.setup(MENU_SEED, "", 5, true)
+    var top_h: int = 42
+    for i in range(12):
+        var a: float = float(i) / 12.0 * TAU
+        var col: Vector2i = _world.generator.column(int(cos(a) * 34.0), int(sin(a) * 34.0))
+        top_h = maxi(top_h, col.x)
+    _center = Vector3(0.0, float(maxi(_world.generator.column(0, 0).x, 42)), 0.0)
+    _cam_height = float(top_h) + 18.0
+    _camera = Camera3D.new()
+    add_child(_camera)
+    _camera.fov = 65.0
+    _camera.far = 400.0
+    _camera.current = true
+    _sky = SkyScript.new()
+    add_child(_sky)
+    _sky.time_of_day = 0.36
+    _sky.day_length = 900.0
+    _sky.setup(_world, _camera, _env)
+
+
+func _process(delta: float) -> void:
+    _angle += delta * 0.045
+    var r: float = 36.0
+    var pos := Vector3(_center.x + cos(_angle) * r, _cam_height + sin(_angle * 0.7) * 3.0, _center.z + sin(_angle) * r)
+    _camera.global_position = pos
+    _camera.look_at(_center + Vector3(0.0, 2.0, 0.0), Vector3.UP)
+    _world.focus = pos
+    if _toast_t > 0.0:
+        _toast_t -= delta
+        _toast.modulate.a = clampf(_toast_t, 0.0, 1.0)
+
+
+# ------------------------------------------------------------------ interface
+
+func _build_ui() -> void:
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    _root = Control.new()
+    _root.theme = UI.get_theme()
+    _root.set_anchors_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(_root)
+    var grad := Gradient.new()
+    grad.colors = PackedColorArray([Color(0.02, 0.05, 0.07, 0.9), Color(0.02, 0.05, 0.07, 0.0)])
+    grad.offsets = PackedFloat32Array([0.0, 1.0])
+    var gt := GradientTexture2D.new()
+    gt.gradient = grad
+    gt.fill_from = Vector2(0.0, 0.0)
+    gt.fill_to = Vector2(1.0, 0.0)
+    gt.width = 512
+    gt.height = 8
+    var shade := TextureRect.new()
+    shade.texture = gt
+    shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    shade.stretch_mode = TextureRect.STRETCH_SCALE
+    shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    shade.anchor_left = 0.0
+    shade.anchor_right = 0.66
+    shade.anchor_top = 0.0
+    shade.anchor_bottom = 1.0
+    _root.add_child(shade)
+    _screens["main"] = _build_main()
+    _screens["create"] = _build_create()
+    _screens["worlds"] = _build_worlds()
+    _screens["settings"] = _build_settings()
+    for k in _screens:
+        _root.add_child(_screens[k])
+    var ver: Label = UI.outlined(UI.label("Cuboterra %s · Godot 4" % GAME_VERSION, 13, UI.TEXT_DIM), 4)
+    UI.place(ver, 0.0, 1.0, 16.0, -30.0, 400.0, -8.0)
+    _root.add_child(ver)
+    _toast = UI.outlined(UI.label("", 18, UI.AMBER), 6)
+    _toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    UI.place(_toast, 0.5, 1.0, -400.0, -70.0, 400.0, -40.0)
+    _toast.modulate.a = 0.0
+    _root.add_child(_toast)
+    _dlg_delete = ConfirmationDialog.new()
+    _dlg_delete.title = "Excluir mundo"
+    _dlg_delete.ok_button_text = "Excluir"
+    _dlg_delete.cancel_button_text = "Cancelar"
+    _dlg_delete.theme = UI.get_theme()
+    _dlg_delete.confirmed.connect(_on_delete_confirmed)
+    _root.add_child(_dlg_delete)
+    _dlg_rename = ConfirmationDialog.new()
+    _dlg_rename.title = "Renomear mundo"
+    _dlg_rename.ok_button_text = "Renomear"
+    _dlg_rename.cancel_button_text = "Cancelar"
+    _dlg_rename.theme = UI.get_theme()
+    _rename_edit = LineEdit.new()
+    _rename_edit.custom_minimum_size = Vector2(320.0, 34.0)
+    _dlg_rename.add_child(_rename_edit)
+    _dlg_rename.register_text_enter(_rename_edit)
+    _dlg_rename.confirmed.connect(_on_rename_confirmed)
+    _root.add_child(_dlg_rename)
+    _dlg_info = AcceptDialog.new()
+    _dlg_info.title = "Informações do mundo"
+    _dlg_info.ok_button_text = "Fechar"
+    _dlg_info.theme = UI.get_theme()
+    _root.add_child(_dlg_info)
+    _fade = ColorRect.new()
+    _fade.color = Color(0.0, 0.0, 0.0, 1.0)
+    _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+    _root.add_child(_fade)
+
+
+func _show_screen(screen_name: String) -> void:
+    for k in _screens:
+        _screens[k].visible = (k == screen_name)
+    if screen_name == "worlds":
+        _refresh_worlds()
+
+
+func _toast_msg(text: String) -> void:
+    _toast.text = text
+    _toast_t = 4.0
+
+
+func _menu_button(text: String, cb: Callable) -> Button:
+    var b: Button = UI.button(text, 340.0, 50.0)
+    b.add_theme_font_size_override("font_size", 20)
+    b.pressed.connect(cb)
+    b.pressed.connect(func() -> void: Sfx.play("click", -4.0))
+    return b
+
+
+func _build_main() -> Control:
+    var box := VBoxContainer.new()
+    box.add_theme_constant_override("separation", 12)
+    UI.place(box, 0.0, 0.5, 90.0, -235.0, 600.0, 235.0)
+    box.add_child(TitleLogo.new())
+    var sub: Label = UI.label("Sobrevivência e construção em um mundo infinito de blocos", 17, UI.TEXT_DIM)
+    box.add_child(sub)
+    box.add_child(UI.spacer(22.0))
+    box.add_child(_menu_button("Jogar", _on_play))
+    box.add_child(_menu_button("Criar mundo", func() -> void: _show_screen("create")))
+    box.add_child(_menu_button("Mundos salvos", func() -> void: _show_screen("worlds")))
+    box.add_child(_menu_button("Configurações", func() -> void: _show_screen("settings")))
+    box.add_child(_menu_button("Sair", func() -> void: get_tree().quit()))
+    return box
+
+
+func _on_play() -> void:
+    for w in SaveManager.list_worlds():
+        if not w.has("error"):
+            _start(w["id"])
+            return
+    _show_screen("create")
+    _toast_msg("Nenhum mundo salvo ainda: crie o seu primeiro mundo.")
+
+
+func _start(id: String) -> void:
+    Sfx.play("open", -4.0)
+    if not Game.start_world(id):
+        _toast_msg("Não foi possível abrir este mundo.")
+
+
+# ------------------------------------------------------------------ criar mundo
+
+func _row(parent: Control, text: String, control: Control) -> void:
+    var h := HBoxContainer.new()
+    h.add_theme_constant_override("separation", 14)
+    var l: Label = UI.label(text, 17, UI.TEXT)
+    l.custom_minimum_size.x = 200.0
+    h.add_child(l)
+    control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    h.add_child(control)
+    parent.add_child(h)
+
+
+func _build_create() -> Control:
+    var panel := PanelContainer.new()
+    UI.place(panel, 0.0, 0.5, 90.0, -270.0, 680.0, 270.0)
+    var box := VBoxContainer.new()
+    box.add_theme_constant_override("separation", 12)
+    panel.add_child(box)
+    box.add_child(UI.label("Criar mundo", 30, UI.AMBER))
+    _name_edit = LineEdit.new()
+    _name_edit.text = "Novo mundo"
+    _name_edit.max_length = 32
+    _row(box, "Nome do mundo", _name_edit)
+    _seed_edit = LineEdit.new()
+    _seed_edit.placeholder_text = "número ou texto"
+    _seed_edit.editable = false
+    _row(box, "Semente", _seed_edit)
+    _seed_random = CheckBox.new()
+    _seed_random.text = "Semente aleatória"
+    _seed_random.button_pressed = true
+    _seed_random.focus_mode = Control.FOCUS_NONE
+    _seed_random.toggled.connect(func(on: bool) -> void: _seed_edit.editable = not on)
+    box.add_child(_seed_random)
+    _mode_opt = OptionButton.new()
+    for i in range(Ids.MODE_NAMES.size()):
+        _mode_opt.add_item(Ids.MODE_NAMES[i], i)
+    _mode_opt.focus_mode = Control.FOCUS_NONE
+    _row(box, "Modo de jogo", _mode_opt)
+    _biomes = OptionButton.new()
+    _biomes.add_item("Normais")
+    _biomes.add_item("Expandidos ×2")
+    _row(box, "Tamanho dos biomas", _biomes)
+    _diff_opt = OptionButton.new()
+    for j in range(Ids.DIFFICULTY_NAMES.size()):
+        _diff_opt.add_item(Ids.DIFFICULTY_NAMES[j], j)
+    _diff_opt.select(2)
+    _diff_opt.focus_mode = Control.FOCUS_NONE
+    _row(box, "Dificuldade", _diff_opt)
+    var rd := HBoxContainer.new()
+    _rd_slider = HSlider.new()
+    _rd_slider.min_value = 2.0
+    _rd_slider.max_value = 16.0
+    _rd_slider.step = 1.0
+    _rd_slider.value = float(Settings.render_distance)
+    _rd_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _rd_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    _rd_slider.custom_minimum_size = Vector2(160.0, 22.0)
+    _rd_slider.focus_mode = Control.FOCUS_NONE
+    _rd_label = UI.label("%d chunks" % int(_rd_slider.value), 16, UI.AMBER)
+    _rd_label.custom_minimum_size.x = 90.0
+    _rd_slider.value_changed.connect(func(v: float) -> void: _rd_label.text = "%d chunks" % int(v))
+    rd.add_child(_rd_slider)
+    rd.add_child(_rd_label)
+    _row(box, "Distância de renderização", rd)
+    box.add_child(UI.spacer(8.0))
+    var btns := HBoxContainer.new()
+    btns.add_theme_constant_override("separation", 14)
+    var ok: Button = UI.button("Criar mundo", 220.0, 46.0)
+    ok.pressed.connect(_on_create_confirm)
+    btns.add_child(ok)
+    var back: Button = UI.button("Voltar", 160.0, 46.0)
+    back.pressed.connect(func() -> void: _show_screen("main"))
+    btns.add_child(back)
+    box.add_child(btns)
+    return panel
+
+
+func _on_create_confirm() -> void:
+    var wname: String = _name_edit.text.strip_edges()
+    if wname == "":
+        wname = "Novo mundo"
+    var seed_text: String = _seed_edit.text.strip_edges()
+    var seed_value: int = 0
+    if _seed_random.button_pressed or seed_text == "":
+        seed_value = randi() % 2147483647
+    elif seed_text.is_valid_int():
+        seed_value = seed_text.to_int()
+    else:
+        seed_value = seed_text.hash()
+    seed_value = absi(seed_value) % 2147483647
+    var id: String = SaveManager.create_world(wname, seed_value, _mode_opt.selected, _diff_opt.selected, int(_rd_slider.value), 2.0 if _biomes.selected == 1 else 1.0)
+    if id == "":
+        _toast_msg("Não foi possível criar o mundo (verifique o espaço em disco).")
+        return
+    _start(id)
+
+
+# ------------------------------------------------------------------ mundos salvos
+
+func _build_worlds() -> Control:
+    var panel := PanelContainer.new()
+    UI.place(panel, 0.0, 0.5, 90.0, -290.0, 830.0, 290.0)
+    var box := VBoxContainer.new()
+    box.add_theme_constant_override("separation", 12)
+    panel.add_child(box)
+    box.add_child(UI.label("Mundos salvos", 30, UI.AMBER))
+    var sc := ScrollContainer.new()
+    sc.custom_minimum_size = Vector2(700.0, 400.0)
+    sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    box.add_child(sc)
+    _world_list = VBoxContainer.new()
+    _world_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _world_list.add_theme_constant_override("separation", 10)
+    sc.add_child(_world_list)
+    var back: Button = UI.button("Voltar", 160.0, 44.0)
+    back.pressed.connect(func() -> void: _show_screen("main"))
+    box.add_child(back)
+    return panel
+
+
+func _refresh_worlds() -> void:
+    for c in _world_list.get_children():
+        _world_list.remove_child(c)
+        c.queue_free()
+    var worlds: Array = SaveManager.list_worlds()
+    if worlds.is_empty():
+        _world_list.add_child(UI.label("Nenhum mundo salvo ainda. Use \"Criar mundo\" para começar.", 17, UI.TEXT_DIM))
+        return
+    for w in worlds:
+        _world_list.add_child(_world_card(w))
+
+
+func _world_card(w: Dictionary) -> Control:
+    var id: String = w["id"]
+    var card := PanelContainer.new()
+    card.add_theme_stylebox_override("panel", UI.box(Color(0.10, 0.16, 0.20, 0.98), UI.BORDER, 2, 12))
+    var h := HBoxContainer.new()
+    h.add_theme_constant_override("separation", 14)
+    card.add_child(h)
+    var info := VBoxContainer.new()
+    info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    h.add_child(info)
+    var grid := GridContainer.new()
+    grid.columns = 2
+    grid.add_theme_constant_override("h_separation", 6)
+    grid.add_theme_constant_override("v_separation", 6)
+    h.add_child(grid)
+    if w.has("error"):
+        info.add_child(UI.label(str(w["name"]), 20, UI.DANGER))
+        var e: Label = UI.label(str(w["error"]), 14, UI.TEXT_DIM)
+        e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        e.custom_minimum_size.x = 340.0
+        info.add_child(e)
+    else:
+        var mode: int = clampi(int(w.get("mode", 0)), 0, Ids.MODE_NAMES.size() - 1)
+        var diff: int = clampi(int(w.get("difficulty", 2)), 0, Ids.DIFFICULTY_NAMES.size() - 1)
+        info.add_child(UI.label(str(w["name"]), 21, UI.AMBER))
+        info.add_child(UI.label("Semente: %d · %s · %s" % [int(w["seed"]), Ids.MODE_NAMES[mode], Ids.DIFFICULTY_NAMES[diff]], 14, UI.TEXT_DIM))
+        info.add_child(UI.label("Criado em %s · Última sessão: %s" % [UI.format_date(int(w.get("created", 0))), UI.format_date(int(w.get("last_played", 0)))], 14, UI.TEXT_DIM))
+        info.add_child(UI.label("Tempo de jogo: %s" % UI.format_duration(float(w.get("play_time", 0.0))), 14, UI.TEXT_DIM))
+        var b_play: Button = UI.button("Jogar", 110.0, 34.0)
+        b_play.pressed.connect(_start.bind(id))
+        grid.add_child(b_play)
+        var b_ren: Button = UI.button("Renomear", 110.0, 34.0)
+        b_ren.pressed.connect(_ask_rename.bind(id, str(w["name"])))
+        grid.add_child(b_ren)
+        var b_info: Button = UI.button("Informações", 110.0, 34.0)
+        b_info.pressed.connect(_show_info.bind(w))
+        grid.add_child(b_info)
+    var b_del: Button = UI.button("Excluir", 110.0, 34.0)
+    b_del.pressed.connect(_ask_delete.bind(id, str(w["name"])))
+    grid.add_child(b_del)
+    return card
+
+
+func _ask_delete(id: String, world_name: String) -> void:
+    _pending_id = id
+    _dlg_delete.dialog_text = "Excluir o mundo \"%s\"?\nTodo o progresso será apagado e esta ação não pode ser desfeita." % world_name
+    _dlg_delete.popup_centered()
+
+
+func _on_delete_confirmed() -> void:
+    if _pending_id != "":
+        SaveManager.delete_world(_pending_id)
+        _pending_id = ""
+        _refresh_worlds()
+        _toast_msg("Mundo excluído.")
+
+
+func _ask_rename(id: String, world_name: String) -> void:
+    _pending_id = id
+    _rename_edit.text = world_name
+    _dlg_rename.popup_centered()
+    _rename_edit.grab_focus()
+    _rename_edit.select_all()
+
+
+func _on_rename_confirmed() -> void:
+    if _pending_id != "":
+        if SaveManager.rename_world(_pending_id, _rename_edit.text):
+            _toast_msg("Mundo renomeado.")
+        else:
+            _toast_msg("Nome inválido.")
+        _pending_id = ""
+        _refresh_worlds()
+
+
+func _show_info(w: Dictionary) -> void:
+    var id: String = w["id"]
+    var mode: int = clampi(int(w.get("mode", 0)), 0, Ids.MODE_NAMES.size() - 1)
+    var diff: int = clampi(int(w.get("difficulty", 2)), 0, Ids.DIFFICULTY_NAMES.size() - 1)
+    var kb: float = float(SaveManager.world_size_bytes(id)) / 1024.0
+    var t: String = "Nome: %s\nSemente: %d\nModo: %s\nDificuldade: %s\n" % [str(w["name"]), int(w["seed"]), Ids.MODE_NAMES[mode], Ids.DIFFICULTY_NAMES[diff]]
+    t += "Distância de renderização: %d chunks\n" % int(w.get("render_distance", 6))
+    t += "Criado em: %s\nÚltima sessão: %s\nTempo de jogo: %s\n" % [UI.format_date(int(w.get("created", 0))), UI.format_date(int(w.get("last_played", 0))), UI.format_duration(float(w.get("play_time", 0.0)))]
+    t += "Tamanho em disco: %.0f KB\nPasta: %s" % [kb, ProjectSettings.globalize_path(SaveManager.world_path(id))]
+    _dlg_info.dialog_text = t
+    _dlg_info.popup_centered()
+
+
+# ------------------------------------------------------------------ configurações
+
+func _build_settings() -> Control:
+    var sp: PanelContainer = SettingsPanel.new()
+    UI.place(sp, 0.0, 0.5, 90.0, -270.0, 800.0, 270.0)
+    sp.closed.connect(func() -> void: _show_screen("main"))
+    return sp

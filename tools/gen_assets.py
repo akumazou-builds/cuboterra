@@ -1,0 +1,967 @@
+#!/usr/bin/env python3
+"""Gera os assets 100% originais do Cuboterra (texturas, ícones, efeitos sonoros).
+Saídas:
+  assets/textures/atlas.png            (referência / edição)
+  scripts/voxel/atlas_data.gd          (PNG em base64, embutido -> sem dependência do importador)
+  scripts/audio/sfx_data.gd            (PCM 8 bits em base64)
+Uso: python3 tools/gen_assets.py
+Nenhum recurso de terceiros é utilizado."""
+import base64, io, math, os, random
+import numpy as np
+from PIL import Image
+from scipy.signal import butter, lfilter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# ---------------------------------------------------------------- tiles (iguais a texture_atlas.gd)
+T = dict(
+ GRASS_TOP=0, GRASS_SIDE=1, DIRT=2, STONE=3, SAND=4, GRAVEL=5, SNOW=6, SNOW_SIDE=7,
+ SANDSTONE_TOP=8, SANDSTONE_SIDE=9, COAL_ORE=10, IRON_ORE=11, GOLD_ORE=12, DIAMOND_ORE=13,
+ COPPER_ORE=14, OAK_LOG_SIDE=15, OAK_LOG_TOP=16, PINE_LOG_SIDE=17, PINE_LOG_TOP=18, PLANKS=19,
+ LEAVES=20, LEAVES_PINE=21, POLISHED=22, BRICKS=23, GLASS=24, WOOD_BLOCK=25, SAND_BLOCK=26,
+ WATER=27, TORCH=28, BENCH_TOP=29, BENCH_SIDE=30, FURNACE_TOP=31, FURNACE_SIDE=32,
+ CHEST_TOP=33, CHEST_SIDE=34, BEDROCK=35, FLOWER_RED=36, FLOWER_YELLOW=37, TALL_GRASS=38,
+ DEAD_BUSH=39, BERRY_BUSH=40, DEBORITE_ORE=41, PLATINUM_ORE=42, MYCELIUM=43,
+ MUSHROOM_RED=44, MUSHROOM_BROWN=45, MUSHROOM_STEM=46, MUSHROOM_CAP=47,
+ STICK=48, COAL=49, IRON_INGOT=50, GOLD_INGOT=51, COPPER_INGOT=52, DIAMOND=53, BRICK=54,
+ APPLE=55, RAW_MEAT=56, COOKED_MEAT=57, BERRIES=58,
+ PICK_WOOD=59, PICK_STONE=60, PICK_IRON=61, AXE_WOOD=62, AXE_STONE=63, AXE_IRON=64,
+ SHOVEL_WOOD=65, SHOVEL_STONE=66, SHOVEL_IRON=67, SWORD_WOOD=68, SWORD_STONE=69, SWORD_IRON=70, DEBORITE=71, PLATINUM_INGOT=72, WOOL=73,
+ HEART_FULL=80, HEART_HALF=81, HEART_EMPTY=82, FOOD_FULL=83, FOOD_HALF=84, FOOD_EMPTY=85, BUBBLE=86,
+ MOB_FACE=96, MOB_SKIN=97, MOB_COAT=98, MOB_CLOTH=99, MOB_BOOT=100, MOB_COAT_FRONT=101,
+ PLAYER_FACE=112, PLAYER_SKIN=113, PLAYER_JACKET=114, PLAYER_JACKET_FRONT=115, PLAYER_DENIM=116,
+ PLAYER_BOOT=117, PLAYER_HAIR=118, LONG_GRASS=119, LONG_GRASS_TOP=120, TULAMEENITE=121,
+)
+
+class C:
+    """Tela de 16x16 RGBA (float 0..1)."""
+    def __init__(self):
+        self.a = np.zeros((16, 16, 4), np.float32)
+    def set(self, x, y, c, a=1.0):
+        x = int(x); y = int(y)
+        if 0 <= x < 16 and 0 <= y < 16:
+            self.a[y, x, :3] = c[:3]; self.a[y, x, 3] = a
+    def alpha(self, x, y):
+        return self.a[y, x, 3] if (0 <= x < 16 and 0 <= y < 16) else 0.0
+    def rect(self, x0, y0, x1, y1, c, a=1.0):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.set(x, y, c, a)
+    def line(self, x0, y0, x1, y1, c, a=1.0):
+        x0, y0, x1, y1 = int(x0), int(y0), int(x1), int(y1)
+        dx, dy = abs(x1 - x0), -abs(y1 - y0)
+        sx = 1 if x0 < x1 else -1; sy = 1 if y0 < y1 else -1
+        err = dx + dy
+        while True:
+            self.set(x0, y0, c, a)
+            if x0 == x1 and y0 == y1: break
+            e2 = 2 * err
+            if e2 >= dy: err += dy; x0 += sx
+            if e2 <= dx: err += dx; y0 += sy
+    def disc(self, cx, cy, r, c, a=1.0):
+        for y in range(16):
+            for x in range(16):
+                if (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r:
+                    self.set(x, y, c, a)
+    def poly(self, pts, c, a=1.0):
+        n = len(pts)
+        for y in range(16):
+            for x in range(16):
+                px, py = x + 0.5, y + 0.5
+                inside = False
+                j = n - 1
+                for i in range(n):
+                    xi, yi = pts[i]; xj, yj = pts[j]
+                    if ((yi > py) != (yj > py)) and (px < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi):
+                        inside = not inside
+                    j = i
+                if inside: self.set(x, y, c, a)
+
+def shade(c, f):
+    return tuple(min(1.0, max(0.0, v * f)) for v in c)
+
+def noisy(cv, base, amt, seed, cluster=0.5):
+    r = random.Random(seed)
+    cl = [[r.random() for _ in range(8)] for _ in range(8)]
+    for y in range(16):
+        for x in range(16):
+            n = (1 - cluster) * r.random() + cluster * cl[y // 2][x // 2]
+            cv.set(x, y, shade(base, 1 + (n - 0.5) * amt))
+
+# ---------------------------------------------------------------- blocos
+def dirt(seed=2):
+    c = C(); noisy(c, (0.47, 0.33, 0.21), 0.32, seed)
+    r = random.Random(seed * 7)
+    for _ in range(9): c.set(r.randrange(16), r.randrange(16), (0.36, 0.25, 0.16))
+    for _ in range(7): c.set(r.randrange(16), r.randrange(16), (0.58, 0.43, 0.29))
+    return c
+
+def grass_top():
+    c = C(); noisy(c, (0.36, 0.62, 0.22), 0.30, 1)
+    r = random.Random(11)
+    for _ in range(14): c.set(r.randrange(16), r.randrange(16), (0.27, 0.5, 0.16))
+    for _ in range(10): c.set(r.randrange(16), r.randrange(16), (0.47, 0.74, 0.3))
+    return c
+
+def grass_side():
+    c = dirt(3); r = random.Random(5)
+    for x in range(16):
+        d = 3 + r.randrange(3)
+        for y in range(d):
+            c.set(x, y, shade((0.36, 0.62, 0.22), 0.85 + 0.3 * r.random()))
+        c.set(x, d - 1, shade((0.28, 0.5, 0.17), 0.9 + 0.2 * r.random()))
+    return c
+
+def snow_side():
+    c = dirt(8); r = random.Random(9)
+    for x in range(16):
+        d = 3 + r.randrange(3)
+        for y in range(d):
+            c.set(x, y, shade((0.94, 0.97, 0.99), 0.96 + 0.08 * r.random()))
+        c.set(x, d - 1, (0.82, 0.9, 0.96))
+    return c
+
+def stone(seed=4):
+    c = C(); noisy(c, (0.5, 0.5, 0.52), 0.24, seed, 0.6)
+    r = random.Random(seed * 13)
+    for _ in range(3):
+        x = r.randrange(2, 11); y = r.randrange(2, 13)
+        for k in range(r.randrange(3, 6)):
+            c.set(x + k, y + (k % 2), (0.38, 0.38, 0.4))
+    return c
+
+def sand():
+    c = C(); noisy(c, (0.85, 0.79, 0.54), 0.14, 12, 0.3)
+    r = random.Random(13)
+    for _ in range(12): c.set(r.randrange(16), r.randrange(16), (0.77, 0.7, 0.46))
+    return c
+
+def gravel():
+    c = C(); noisy(c, (0.55, 0.52, 0.5), 0.2, 14, 0.2)
+    r = random.Random(15)
+    pal = [(0.44, 0.42, 0.41), (0.63, 0.61, 0.59), (0.5, 0.47, 0.45), (0.38, 0.36, 0.35)]
+    for _ in range(16):
+        x = r.randrange(15); y = r.randrange(15); col = r.choice(pal)
+        for dx, dy in [(0, 0), (1, 0), (0, 1)] + ([(1, 1)] if r.random() < 0.5 else []):
+            c.set(x + dx, y + dy, shade(col, 0.92 + 0.16 * r.random()))
+    return c
+
+def snow():
+    c = C(); noisy(c, (0.94, 0.97, 0.99), 0.07, 16, 0.4)
+    r = random.Random(17)
+    for _ in range(10): c.set(r.randrange(16), r.randrange(16), (0.84, 0.91, 0.97))
+    return c
+
+def sandstone_top():
+    c = C(); noisy(c, (0.82, 0.74, 0.5), 0.14, 18, 0.4)
+    return c
+
+def sandstone_side():
+    c = C(); noisy(c, (0.84, 0.76, 0.52), 0.12, 19, 0.3)
+    for x in range(16):
+        c.set(x, 1, (0.9, 0.83, 0.6)); c.set(x, 5, (0.72, 0.63, 0.42)); c.set(x, 6, (0.76, 0.67, 0.45))
+        c.set(x, 11, (0.72, 0.63, 0.42)); c.set(x, 12, (0.78, 0.7, 0.47))
+    return c
+
+def ore(col, seed, hi=None):
+    c = stone(4); r = random.Random(seed)
+    for _ in range(5):
+        x = r.randrange(1, 14); y = r.randrange(1, 14)
+        cells = [(0, 0), (1, 0), (0, 1), (1, 1)] if r.random() < 0.7 else [(0, 0), (1, 0), (0, 1)]
+        for dx, dy in cells:
+            c.set(x + dx, y + dy, shade(col, 0.85 + 0.3 * r.random()))
+        if hi: c.set(x, y, hi)
+    return c
+
+def log_side(base, seed):
+    c = C(); r = random.Random(seed)
+    col = [0.8 + 0.35 * r.random() for _ in range(16)]
+    for y in range(16):
+        for x in range(16):
+            c.set(x, y, shade(base, col[x] * (0.93 + 0.14 * r.random())))
+    for _ in range(6):
+        x = r.randrange(16); y = r.randrange(14)
+        c.set(x, y, shade(base, 0.6)); c.set(x, y + 1, shade(base, 0.6))
+    return c
+
+def log_top(bark, ra, rb, seed):
+    c = C(); r = random.Random(seed)
+    for y in range(16):
+        for x in range(16):
+            d = max(abs(x - 7.5), abs(y - 7.5))
+            col = bark if d > 6.5 else (ra if int(d) % 2 == 0 else rb)
+            c.set(x, y, shade(col, 0.95 + 0.1 * r.random()))
+    return c
+
+def planks(base=(0.72, 0.56, 0.33), seed=19):
+    c = C(); noisy(c, base, 0.14, seed, 0.3)
+    for y in (3, 7, 11, 15):
+        for x in range(16): c.set(x, y, shade(base, 0.72))
+    for row, x in {0: 5, 1: 11, 2: 3, 3: 9}.items():
+        for y in range(row * 4, row * 4 + 3): c.set(x, y, shade(base, 0.8))
+    return c
+
+def leaves(base, seed):
+    c = C(); noisy(c, base, 0.7, seed, 0.55)
+    r = random.Random(seed * 3)
+    for _ in range(18): c.set(r.randrange(16), r.randrange(16), shade(base, 0.62))
+    for _ in range(10): c.set(r.randrange(16), r.randrange(16), shade(base, 1.3))
+    return c
+
+def polished():
+    c = C(); noisy(c, (0.62, 0.62, 0.65), 0.07, 22, 0.2)
+    for i in range(16):
+        c.set(i, 0, (0.78, 0.78, 0.8)); c.set(0, i, (0.78, 0.78, 0.8))
+        c.set(i, 15, (0.46, 0.46, 0.49)); c.set(15, i, (0.46, 0.46, 0.49))
+    for i in range(1, 15):
+        c.set(i, 8, (0.55, 0.55, 0.58)); c.set(8, i, (0.55, 0.55, 0.58))
+    return c
+
+def bricks():
+    c = C(); r = random.Random(23)
+    for y in range(16):
+        for x in range(16):
+            off = 0 if (y // 4) % 2 == 0 else 4
+            if y % 4 == 3 or (x + off) % 8 == 0:
+                c.set(x, y, shade((0.72, 0.7, 0.66), 0.92 + 0.12 * r.random()))
+            else:
+                c.set(x, y, shade((0.62, 0.27, 0.2), 0.85 + 0.3 * r.random()))
+    return c
+
+def glass():
+    c = C()
+    for y in range(16):
+        for x in range(16):
+            if x in (0, 15) or y in (0, 15): c.set(x, y, (0.78, 0.93, 0.97), 0.8)
+            else: c.set(x, y, (0.7, 0.88, 0.95), 0.10)
+    for (x, y) in [(3, 3), (4, 4), (5, 5), (3, 5), (4, 6), (11, 10), (10, 11), (12, 9)]:
+        c.set(x, y, (1, 1, 1), 0.75)
+    return c
+
+def wood_block():
+    base = (0.45, 0.3, 0.17)
+    c = C(); noisy(c, base, 0.16, 25, 0.3)
+    for y in range(16):
+        for x in (3, 7, 11, 15): c.set(x, y, shade(base, 0.7))
+    for x in range(16):
+        c.set(x, 0, shade(base, 1.25)); c.set(x, 15, shade(base, 0.6))
+    return c
+
+def sand_block():
+    base = (0.86, 0.78, 0.52)
+    c = C(); noisy(c, base, 0.1, 26, 0.3)
+    for i in range(16):
+        c.set(i, 7, shade(base, 0.8)); c.set(i, 15, shade(base, 0.8))
+        c.set(7 if i < 8 else 3, i if i < 8 else i, shade(base, 0.8))
+    for y in range(8, 16): c.set(3, y, shade(base, 0.8)); c.set(7, y, base)
+    return c
+
+def water():
+    c = C(); noisy(c, (0.16, 0.37, 0.82), 0.12, 27, 0.5)
+    r = random.Random(28)
+    for _ in range(7):
+        x = r.randrange(0, 12); y = r.randrange(16)
+        for k in range(4): c.set(x + k, y, (0.32, 0.52, 0.92))
+    return c
+
+def torch():
+    c = C()
+    for y in range(6, 16):
+        c.set(7, y, (0.5, 0.34, 0.17)); c.set(8, y, (0.38, 0.25, 0.12))
+    c.set(7, 5, (0.5, 0.34, 0.17)); c.set(8, 5, (0.38, 0.25, 0.12))
+    c.set(7, 4, (1.0, 0.85, 0.25)); c.set(8, 4, (1.0, 0.75, 0.2))
+    c.set(7, 3, (1.0, 0.6, 0.1)); c.set(8, 3, (1.0, 0.55, 0.1))
+    c.set(7, 2, (1.0, 0.4, 0.05), 0.9)
+    for (x, y) in [(6, 3), (9, 3), (6, 4), (9, 4), (7, 1), (8, 2)]:
+        c.set(x, y, (1.0, 0.7, 0.2), 0.45)
+    return c
+
+def bench_top():
+    base = (0.66, 0.5, 0.28)
+    c = C(); noisy(c, base, 0.14, 29, 0.3)
+    for i in range(16):
+        for k in (0, 5, 10, 15):
+            c.set(i, k, shade(base, 0.6)); c.set(k, i, shade(base, 0.6))
+    return c
+
+def bench_side():
+    base = (0.62, 0.46, 0.26)
+    c = C(); noisy(c, base, 0.14, 30, 0.3)
+    c.rect(0, 0, 15, 3, (0.48, 0.34, 0.19))
+    c.rect(2, 1, 5, 2, (0.62, 0.62, 0.66)); c.rect(4, 2, 4, 3, (0.36, 0.25, 0.12))
+    c.line(8, 1, 13, 2, (0.75, 0.75, 0.78)); c.line(8, 2, 13, 2, (0.55, 0.55, 0.6))
+    c.rect(0, 4, 1, 15, (0.4, 0.28, 0.15)); c.rect(14, 4, 15, 15, (0.4, 0.28, 0.15))
+    c.rect(2, 12, 13, 12, (0.45, 0.32, 0.17))
+    return c
+
+def furnace_top():
+    c = stone(31)
+    c.rect(4, 4, 11, 11, (0.3, 0.3, 0.33)); c.rect(5, 5, 10, 10, (0.16, 0.15, 0.16))
+    return c
+
+def furnace_side():
+    c = stone(32)
+    c.rect(2, 3, 13, 3, (0.36, 0.36, 0.39))
+    c.rect(3, 5, 12, 12, (0.1, 0.09, 0.09))
+    c.rect(4, 10, 11, 12, (0.95, 0.45, 0.12)); c.rect(6, 9, 9, 9, (1.0, 0.7, 0.2))
+    c.rect(3, 13, 12, 13, (0.34, 0.34, 0.37))
+    return c
+
+def chest_top():
+    base = (0.55, 0.36, 0.17)
+    c = C(); noisy(c, base, 0.14, 33, 0.3)
+    for i in range(16):
+        c.set(i, 0, shade(base, 0.55)); c.set(i, 15, shade(base, 0.55)); c.set(0, i, shade(base, 0.55)); c.set(15, i, shade(base, 0.55))
+    for i in range(1, 15): c.set(i, 8, shade(base, 0.8))
+    return c
+
+def chest_side():
+    base = (0.6, 0.4, 0.2)
+    c = C(); noisy(c, base, 0.14, 34, 0.3)
+    for i in range(16):
+        c.set(i, 0, shade(base, 0.55)); c.set(i, 15, shade(base, 0.55)); c.set(0, i, shade(base, 0.55)); c.set(15, i, shade(base, 0.55))
+        c.set(i, 6, shade(base, 0.62)); c.set(i, 7, shade(base, 0.7))
+    c.rect(7, 5, 8, 9, (0.78, 0.78, 0.82)); c.set(7, 8, (0.2, 0.2, 0.24)); c.set(8, 8, (0.2, 0.2, 0.24))
+    return c
+
+def bedrock():
+    c = C(); noisy(c, (0.26, 0.26, 0.28), 0.85, 35, 0.6)
+    r = random.Random(36)
+    for _ in range(14): c.set(r.randrange(16), r.randrange(16), (0.12, 0.12, 0.14))
+    for _ in range(8): c.set(r.randrange(16), r.randrange(16), (0.42, 0.42, 0.45))
+    return c
+
+def flower(petal, center, seed):
+    c = C()
+    for y in range(8, 16): c.set(7, y, (0.2, 0.5, 0.15))
+    for (x, y) in [(6, 11), (5, 10), (8, 12), (9, 11)]: c.set(x, y, (0.25, 0.6, 0.2))
+    for dx, dy in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, -2), (0, 2), (-2, 0), (2, 0)]:
+        c.set(7 + dx, 6 + dy, petal)
+    c.set(7, 6, center)
+    return c
+
+def tall_grass():
+    c = C(); r = random.Random(38)
+    for x in (1, 3, 5, 7, 9, 11, 12, 14):
+        h = 5 + r.randrange(0, 8)
+        for y in range(16 - h, 16):
+            c.set(x, y, shade((0.36, 0.62, 0.22), 0.75 + 0.45 * (y / 16)))
+        if r.random() < 0.6: c.set(min(15, x + 1), 16 - h + 1, shade((0.36, 0.62, 0.22), 0.8))
+    return c
+
+def long_grass(top):
+    c = C()
+    r = random.Random(106)
+    for root, tip, length in ((5, 2, 22), (7, 4, 29), (8, 9, 31), (10, 13, 26), (11, 14, 19), (7, 6, 24)):
+        for row in range(length):
+            y = 31 - row - (0 if top else 16)
+            bend = (row / length) ** 1.7
+            x = round(root + (tip - root) * bend)
+            green = (0.29, 0.52, 0.18) if row < 12 else (0.42, 0.68, 0.25)
+            c.set(x, y, shade(green, r.uniform(0.82, 1.1)))
+            if row < length * 0.65:
+                c.set(x + 1, y, shade(green, 0.85))
+    return c
+
+def dead_bush():
+    c = C(); col = (0.5, 0.36, 0.2)
+    for seg in [(8, 15, 8, 9), (8, 11, 4, 7), (8, 12, 12, 8), (4, 7, 3, 4), (12, 8, 13, 5), (8, 9, 9, 5), (6, 9, 5, 6)]:
+        c.line(*seg, col)
+    return c
+
+def berry_bush():
+    c = C(); r = random.Random(40)
+    for y in range(6, 16):
+        for x in range(16):
+            dx = (x - 7.5) / 7.5; dy = (y - 11) / 5.0
+            if dx * dx + dy * dy <= 1.0:
+                c.set(x, y, shade((0.2, 0.45, 0.15), 0.7 + 0.6 * r.random()))
+    for _ in range(7):
+        x = r.randrange(3, 13); y = r.randrange(7, 14)
+        if c.alpha(x, y) > 0: c.set(x, y, (0.85, 0.1, 0.15))
+    return c
+
+# ---------------------------------------------------------------- itens
+WOOD = (0.52, 0.36, 0.18); WOOD_D = (0.3, 0.2, 0.1)
+
+def stick():
+    c = C(); c.line(3, 13, 12, 4, WOOD_D); c.line(2, 13, 11, 4, WOOD); return c
+
+def coal():
+    c = C(); r = random.Random(49)
+    c.disc(8, 8.5, 5.2, (0.1, 0.1, 0.12))
+    for _ in range(9):
+        x = r.randrange(4, 12); y = r.randrange(4, 12)
+        if c.alpha(x, y) > 0: c.set(x, y, (0.3, 0.3, 0.33))
+    c.set(6, 6, (0.5, 0.5, 0.55)); c.set(7, 6, (0.4, 0.4, 0.44))
+    return c
+
+def ingot(col):
+    c = C(); hi = shade(col, 1.25); lo = shade(col, 0.65); mid = col
+    c.poly([(4, 5), (14, 5), (12, 8), (2, 8)], hi)
+    c.poly([(2, 8), (12, 8), (12, 12), (2, 12)], mid)
+    c.poly([(12, 8), (14, 5), (14, 9), (12, 12)], lo)
+    c.line(2, 12, 12, 12, shade(col, 0.5)); c.line(2, 8, 12, 8, shade(col, 1.1))
+    return c
+
+def diamond():
+    c = C()
+    c.poly([(8, 1.5), (13.5, 6), (8, 14.5), (2.5, 6)], (0.35, 0.88, 0.93))
+    c.poly([(8, 1.5), (13.5, 6), (2.5, 6)], (0.72, 1.0, 1.0))
+    c.poly([(2.5, 6), (8, 6), (8, 14.5)], (0.22, 0.7, 0.8))
+    c.poly([(8, 6), (13.5, 6), (8, 14.5)], (0.3, 0.78, 0.86))
+    return c
+
+def brick_item():
+    c = C()
+    c.rect(3, 5, 12, 10, (0.64, 0.28, 0.2)); c.rect(3, 5, 12, 5, (0.8, 0.4, 0.3)); c.rect(3, 10, 12, 10, (0.42, 0.17, 0.12))
+    c.rect(12, 6, 13, 10, (0.5, 0.2, 0.14))
+    return c
+
+def apple():
+    c = C()
+    c.disc(8, 9.5, 5, (0.78, 0.1, 0.1)); c.disc(7, 8.5, 1.5, (1.0, 0.55, 0.5))
+    c.line(8, 4, 9, 2, WOOD_D); c.rect(9, 2, 11, 3, (0.25, 0.6, 0.2))
+    c.set(5, 12, (0.55, 0.05, 0.07)); c.set(10, 13, (0.55, 0.05, 0.07))
+    return c
+
+def meat(raw):
+    c = C()
+    body = (0.86, 0.42, 0.44) if raw else (0.55, 0.3, 0.15)
+    hi = (0.98, 0.65, 0.66) if raw else (0.72, 0.45, 0.25)
+    lo = (0.62, 0.22, 0.26) if raw else (0.34, 0.17, 0.08)
+    c.poly([(3, 7), (7, 3), (13, 5), (13, 11), (8, 13), (3, 11)], body)
+    c.poly([(4, 7), (7, 4), (11, 5), (6, 7)], hi)
+    c.line(5, 11, 12, 10, lo); c.line(3, 11, 8, 13, lo)
+    if raw:
+        c.line(6, 8, 11, 8, (0.98, 0.8, 0.8)); c.line(6, 10, 10, 10, (0.98, 0.8, 0.8))
+    else:
+        c.line(5, 6, 9, 10, lo); c.line(8, 5, 12, 9, lo)
+    return c
+
+def berries():
+    c = C()
+    for (x, y) in [(5, 9), (9, 8), (7, 11), (10, 11), (6, 6)]:
+        c.disc(x, y, 2.1, (0.7, 0.08, 0.28)); c.set(x - 1, y - 1, (1.0, 0.6, 0.7))
+    c.poly([(7, 3), (11, 2), (10, 5)], (0.25, 0.6, 0.2))
+    return c
+
+def tool(kind, head, edge):
+    c = C(); dk = shade(head, 0.62)
+    if kind == 'pick':
+        c.line(3, 14, 11, 5, WOOD_D); c.line(2, 14, 10, 5, WOOD)
+        pts = []
+        for i in range(0, 41):
+            t = i / 40
+            x = (1 - t) ** 2 * 2 + 2 * (1 - t) * t * 12 + t * t * 15
+            y = (1 - t) ** 2 * 5 + 2 * (1 - t) * t * 0 + t * t * 12
+            pts.append((round(x), round(y)))
+        for (x, y) in pts:
+            c.set(x, y + 1, dk); c.set(x, y, head)
+        for (x, y) in pts[::7]: c.set(x, y - 1 if y > 1 else y, edge)
+    elif kind == 'axe':
+        c.line(3, 14, 11, 4, WOOD_D); c.line(2, 14, 10, 4, WOOD)
+        c.poly([(6, 2), (12, 1), (15, 6), (11, 9), (9, 6)], head)
+        c.line(6, 2, 12, 1, edge); c.line(12, 1, 15, 6, dk); c.line(15, 6, 11, 9, dk)
+    elif kind == 'shovel':
+        c.line(3, 14, 10, 7, WOOD_D); c.line(2, 14, 9, 7, WOOD)
+        c.poly([(8, 5), (11, 1), (15, 2), (14, 7), (10, 9)], head)
+        c.line(11, 1, 15, 2, edge); c.line(14, 7, 10, 9, dk)
+    elif kind == 'sword':
+        c.line(5, 11, 14, 2, dk); c.line(4, 11, 13, 2, head); c.line(4, 12, 13, 3, head)
+        c.line(4, 11, 13, 2, edge)
+        c.line(3, 9, 8, 14, WOOD_D); c.line(2, 9, 7, 14, (0.45, 0.45, 0.5))
+        c.line(2, 15, 4, 13, WOOD_D); c.line(1, 15, 3, 13, WOOD)
+    return c
+
+def heart(state):
+    c = C()
+    def inside(px, py):
+        x = (px - 7.5) / 6.4; y = -(py - 7.0) / 6.0
+        return (x * x + y * y - 1) ** 3 - x * x * y ** 3 <= 0
+    for y in range(16):
+        for x in range(16):
+            if not inside(x, y): continue
+            left = x < 8
+            full = state == 'full' or (state == 'half' and left)
+            c.set(x, y, (0.86, 0.1, 0.16) if full else (0.22, 0.12, 0.14))
+    for y in range(16):
+        for x in range(16):
+            if c.alpha(x, y) > 0 and any(c.alpha(x + dx, y + dy) == 0 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                col = c.a[y, x, :3].copy()
+                c.set(x, y, shade(tuple(col), 0.6))
+    if state != 'empty':
+        for (x, y) in [(4, 4), (5, 4), (4, 5)]: c.set(x, y, (1.0, 0.6, 0.62))
+    return c
+
+def food(state):
+    c = C()
+    meat_full = (0.82, 0.46, 0.2); bone = (0.93, 0.9, 0.8)
+    empty = (0.24, 0.2, 0.17)
+    def col_for(x): return meat_full if (state == 'full' or (state == 'half' and x < 8)) else empty
+    for y in range(16):
+        for x in range(16):
+            if (x + 0.5 - 9.5) ** 2 + (y + 0.5 - 6) ** 2 <= 4.6 ** 2:
+                c.set(x, y, col_for(x))
+    c.line(7, 9, 3, 13, bone if state != 'empty' else (0.4, 0.38, 0.34))
+    c.disc(2.5, 13.5, 1.4, bone if state != 'empty' else (0.4, 0.38, 0.34)); c.disc(4, 14.5, 1.2, bone if state != 'empty' else (0.4, 0.38, 0.34))
+    for y in range(16):
+        for x in range(16):
+            if c.alpha(x, y) > 0 and any(c.alpha(x + dx, y + dy) == 0 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                c.set(x, y, shade(tuple(c.a[y, x, :3]), 0.55))
+    if state != 'empty': c.set(8, 4, (1.0, 0.8, 0.5)); c.set(9, 4, (1.0, 0.8, 0.5))
+    return c
+
+def bubble():
+    c = C()
+    c.disc(8, 8, 5.5, (0.65, 0.84, 1.0), 0.95); c.disc(8, 8, 4.0, (0.45, 0.68, 0.95), 0.55)
+    c.set(6, 6, (1, 1, 1)); c.set(7, 6, (1, 1, 1)); c.set(6, 7, (1, 1, 1))
+    return c
+
+def deborite_ore():
+    c = C()
+    noisy(c, (0.12, 0.10, 0.15), 0.60, 590)
+    for x, y in [(2, 4), (10, 2), (7, 8), (3, 11), (12, 12)]:
+        c.poly([(x, y + 1), (x + 2, y), (x + 3, y + 2), (x + 1, y + 3)], (0.37, 0.20, 0.52))
+        c.set(x + 2, y + 1, (0.66, 0.37, 0.82))
+        c.set(x + 1, y + 2, (0.46, 0.24, 0.65))
+    return c
+
+
+def fungal_tile(name):
+    c = C()
+    if name in ('MUSHROOM_RED', 'MUSHROOM_BROWN'):
+        c.rect(7, 8, 9, 14, (0.77, 0.67, 0.53))
+        color = (0.63, 0.22, 0.29) if name == 'MUSHROOM_RED' else (0.50, 0.34, 0.23)
+        c.poly([(2, 10), (3, 7), (6, 4), (11, 4), (14, 8), (14, 10)], color)
+        c.rect(6, 6, 7, 6, (0.93, 0.75, 0.66))
+        c.set(11, 8, (0.86, 0.66, 0.57))
+    else:
+        color = {'MYCELIUM': (0.37, 0.30, 0.38), 'MUSHROOM_STEM': (0.72, 0.62, 0.50),
+                 'MUSHROOM_CAP': (0.57, 0.23, 0.31)}[name]
+        noisy(c, color, 0.36, 996 + T[name])
+        r = random.Random(T[name])
+        for _ in range(15):
+            x, y = r.randrange(16), r.randrange(16)
+            c.set(x, y, shade(color, 1.48))
+    return c
+
+
+TILES = {
+ 'TULAMEENITE': ingot((0.70, 0.51, 0.47)),
+ 'DEBORITE_ORE': deborite_ore(),
+ 'PLATINUM_ORE': ore((0.71, 0.76, 0.79), 591, (0.94, 0.98, 0.99)),
+ 'MYCELIUM': fungal_tile('MYCELIUM'), 'MUSHROOM_RED': fungal_tile('MUSHROOM_RED'),
+ 'MUSHROOM_BROWN': fungal_tile('MUSHROOM_BROWN'), 'MUSHROOM_STEM': fungal_tile('MUSHROOM_STEM'), 'MUSHROOM_CAP': fungal_tile('MUSHROOM_CAP'),
+ 'DEBORITE': ingot((0.43, 0.22, 0.64)), 'PLATINUM_INGOT': ingot((0.77, 0.84, 0.89)), 'WOOL': ingot((0.9, 0.87, 0.78)),
+ 'GRASS_TOP': grass_top(), 'GRASS_SIDE': grass_side(), 'DIRT': dirt(2), 'STONE': stone(4), 'SAND': sand(),
+ 'GRAVEL': gravel(), 'SNOW': snow(), 'SNOW_SIDE': snow_side(), 'SANDSTONE_TOP': sandstone_top(),
+ 'SANDSTONE_SIDE': sandstone_side(),
+ 'COAL_ORE': ore((0.1, 0.1, 0.12), 101, (0.35, 0.35, 0.4)),
+ 'IRON_ORE': ore((0.83, 0.64, 0.5), 102), 'GOLD_ORE': ore((0.98, 0.82, 0.2), 103, (1.0, 0.95, 0.6)),
+ 'DIAMOND_ORE': ore((0.35, 0.88, 0.92), 104, (0.8, 1.0, 1.0)), 'COPPER_ORE': ore((0.8, 0.46, 0.28), 105, (0.35, 0.72, 0.55)),
+ 'OAK_LOG_SIDE': log_side((0.4, 0.3, 0.18), 201), 'OAK_LOG_TOP': log_top((0.38, 0.28, 0.17), (0.72, 0.57, 0.33), (0.62, 0.47, 0.26), 202),
+ 'PINE_LOG_SIDE': log_side((0.27, 0.19, 0.12), 203), 'PINE_LOG_TOP': log_top((0.26, 0.18, 0.11), (0.58, 0.43, 0.27), (0.48, 0.35, 0.21), 204),
+ 'PLANKS': planks(), 'LEAVES': leaves((0.22, 0.52, 0.16), 205), 'LEAVES_PINE': leaves((0.12, 0.36, 0.22), 206),
+ 'POLISHED': polished(), 'BRICKS': bricks(), 'GLASS': glass(), 'WOOD_BLOCK': wood_block(), 'SAND_BLOCK': sand_block(),
+ 'WATER': water(), 'TORCH': torch(), 'BENCH_TOP': bench_top(), 'BENCH_SIDE': bench_side(), 'FURNACE_TOP': furnace_top(),
+ 'FURNACE_SIDE': furnace_side(), 'CHEST_TOP': chest_top(), 'CHEST_SIDE': chest_side(), 'BEDROCK': bedrock(),
+ 'FLOWER_RED': flower((0.88, 0.12, 0.15), (1.0, 0.85, 0.2), 1), 'FLOWER_YELLOW': flower((1.0, 0.86, 0.15), (0.9, 0.5, 0.1), 2),
+ 'LONG_GRASS': long_grass(False), 'LONG_GRASS_TOP': long_grass(True),
+ 'TALL_GRASS': tall_grass(), 'DEAD_BUSH': dead_bush(), 'BERRY_BUSH': berry_bush(),
+ 'STICK': stick(), 'COAL': coal(), 'IRON_INGOT': ingot((0.84, 0.84, 0.88)), 'GOLD_INGOT': ingot((0.98, 0.8, 0.2)),
+ 'COPPER_INGOT': ingot((0.82, 0.46, 0.28)), 'DIAMOND': diamond(), 'BRICK': brick_item(), 'APPLE': apple(),
+ 'RAW_MEAT': meat(True), 'COOKED_MEAT': meat(False), 'BERRIES': berries(),
+ 'PICK_WOOD': tool('pick', (0.72, 0.56, 0.33), (0.85, 0.7, 0.45)), 'PICK_STONE': tool('pick', (0.55, 0.55, 0.58), (0.72, 0.72, 0.75)),
+ 'PICK_IRON': tool('pick', (0.82, 0.82, 0.86), (0.97, 0.97, 1.0)),
+ 'AXE_WOOD': tool('axe', (0.72, 0.56, 0.33), (0.85, 0.7, 0.45)), 'AXE_STONE': tool('axe', (0.55, 0.55, 0.58), (0.72, 0.72, 0.75)),
+ 'AXE_IRON': tool('axe', (0.82, 0.82, 0.86), (0.97, 0.97, 1.0)),
+ 'SHOVEL_WOOD': tool('shovel', (0.72, 0.56, 0.33), (0.85, 0.7, 0.45)), 'SHOVEL_STONE': tool('shovel', (0.55, 0.55, 0.58), (0.72, 0.72, 0.75)),
+ 'SHOVEL_IRON': tool('shovel', (0.82, 0.82, 0.86), (0.97, 0.97, 1.0)),
+ 'SWORD_WOOD': tool('sword', (0.72, 0.56, 0.33), (0.85, 0.7, 0.45)), 'SWORD_STONE': tool('sword', (0.55, 0.55, 0.58), (0.72, 0.72, 0.75)),
+ 'SWORD_IRON': tool('sword', (0.82, 0.82, 0.86), (0.97, 0.97, 1.0)),
+ 'HEART_FULL': heart('full'), 'HEART_HALF': heart('half'), 'HEART_EMPTY': heart('empty'),
+ 'FOOD_FULL': food('full'), 'FOOD_HALF': food('half'), 'FOOD_EMPTY': food('empty'), 'BUBBLE': bubble(),
+}
+
+TILE_SIZE = 32
+ATLAS_SIZE = TILE_SIZE * 16
+
+
+def detail_tile(name, canvas):
+    """Mantém a imagem e acrescenta grão e veios em escala de um pixel."""
+    pixels = canvas.a
+    out = np.repeat(np.repeat(pixels, 2, axis=0), 2, axis=1)
+    rng = np.random.default_rng(1921 + T[name])
+    y, x = np.indices((TILE_SIZE, TILE_SIZE))
+    jitter = rng.uniform(-1, 1, x.shape)
+    alpha = out[:, :, 3]
+    if T[name] < 36:
+        grain = jitter * 0.035
+        if name in ('GRASS_TOP', 'GRASS_SIDE', 'LEAVES', 'LEAVES_PINE'):
+            blades = rng.random(x.shape)
+            green = out[:, :, 1] > out[:, :, 0] * 1.19
+            grain += np.where(green & (blades > 0.83), 0.08, 0)
+            grain -= np.where(green & (np.roll(blades, 1, axis=0) > 0.91), 0.07, 0)
+        elif 'LOG_SIDE' in name or name in ('PLANKS', 'WOOD_BLOCK'):
+            axis, along = (x, y) if 'LOG_SIDE' in name else (y, x)
+            grain += np.sin(axis * 1.8 + np.sin(along * 0.31 + axis) * 0.55) * 0.06
+            grain -= np.where((jitter < -0.90) & (np.roll(jitter, 1, axis=1) < 0.0), 0.09, 0)
+        elif name == 'STONE' or name.endswith('_ORE') or name == 'BEDROCK':
+            mineral = np.sin(x * 0.83 + np.sin(y * 0.54) * 1.4) + np.sin(y * 0.88 - x * 0.19)
+            grain += np.where(mineral < -1.51, -0.08, np.where(mineral > 1.6, 0.085, 0))
+        elif name == 'WATER':
+            grain += np.sin(y * 1.04 + np.sin(x * 0.35) * 1.7) * 0.065
+        elif name in ('GLASS', 'SNOW', 'SNOW_SIDE'):
+            grain *= 0.60
+        out[:, :, :3] *= (1 + grain[:, :, None])
+    else:
+        # As bordas dos ícones continuam nítidas. O sombreado interno ganha um segundo tom.
+        out[:, :, :3] *= (1 + (jitter * 0.027 + ((x + y) % 2) * 0.016)[:, :, None])
+    out[:, :, :3] = material_detail(name, out, rng)
+    out[alpha == 0, :3] = 0
+    return out
+
+
+def mob_tile(name):
+    y, x = np.indices((TILE_SIZE, TILE_SIZE))
+    rng = np.random.default_rng(590 + T[name])
+    palette = {
+        'MOB_FACE': (0.39, 0.46, 0.33), 'MOB_SKIN': (0.37, 0.43, 0.31),
+        'MOB_COAT': (0.29, 0.29, 0.22), 'MOB_COAT_FRONT': (0.33, 0.30, 0.23),
+        'MOB_CLOTH': (0.25, 0.28, 0.31), 'MOB_BOOT': (0.20, 0.17, 0.15),
+    }
+    color = np.array(palette[name])
+    grain = 1 + rng.uniform(-0.105, 0.105, x.shape) + np.sin(x * 1.56 + y * 0.58) * 0.031
+    tile = np.ones((TILE_SIZE, TILE_SIZE, 4), np.float32)
+    tile[:, :, :3] = color * grain[:, :, None]
+    if name in ('MOB_FACE', 'MOB_SKIN'):
+        hair_edge = 5 + ((x * 5 + x // 3) % 4)
+        tile[y < hair_edge, :3] *= 0.58
+        tile[(y > 23) & ((x + y * 2) % 7 < 3), :3] *= 0.85
+        if name == 'MOB_FACE':
+            for left in (6, 20):
+                tile[12:17, left:left + 6, :3] = (0.17, 0.20, 0.15)
+                tile[14:16, left + 1:left + 5, :3] = (0.65, 0.63, 0.39)
+                tile[14:16, left + 3:left + 4, :3] = (0.24, 0.26, 0.18)
+            tile[22:25, 12:20, :3] = (0.20, 0.23, 0.17)
+            tile[22, 14:17, :3] = (0.55, 0.54, 0.36)
+    elif name.startswith('MOB_COAT'):
+        tile[(x % 15 < 2) | (y >= 27 + (x % 3)), :3] *= 0.73
+        if name == 'MOB_COAT_FRONT':
+            tile[0:9, 14:18, :3] = (0.46, 0.40, 0.27)
+            tile[8:29, 15:17, :3] *= 0.56
+            tile[14:20, 4:11, :3] *= 0.78
+            tile[13:15, 4:11, :3] *= 1.18
+            for row in (12, 19, 25):
+                tile[row:row + 2, 16:18, :3] = (0.53, 0.45, 0.29)
+    elif name == 'MOB_CLOTH':
+        tile[(x % 14 < 2) | (y > 28), :3] *= 0.78
+        tile[18:24, 10:21, :3] *= 1.21
+    else:
+        tile[26:, :, :3] *= 0.65
+        tile[8:21:5, 8:24, :3] *= 1.33
+    return tile
+
+
+def player_tile(name):
+    y, x = np.indices((TILE_SIZE, TILE_SIZE))
+    rng = np.random.default_rng(81 + T[name])
+    palette = {
+        'PLAYER_FACE': (0.77, 0.55, 0.39), 'PLAYER_SKIN': (0.73, 0.51, 0.36),
+        'PLAYER_JACKET': (0.36, 0.43, 0.27), 'PLAYER_JACKET_FRONT': (0.39, 0.46, 0.30),
+        'PLAYER_DENIM': (0.24, 0.37, 0.45), 'PLAYER_BOOT': (0.25, 0.20, 0.18),
+        'PLAYER_HAIR': (0.25, 0.16, 0.12),
+    }
+    tile = np.ones((32, 32, 4), np.float32)
+    grain = 1 + rng.uniform(-0.032, 0.032, x.shape)
+    grain += np.where((x // 2 + 2 * (y // 2)) % 5 == 0, 0.045, 0)
+    tile[:, :, :3] = np.array(palette[name]) * grain[:, :, None]
+    if name == 'PLAYER_FACE':
+        edge = 5 + ((x * 9 + x // 5) % 5)
+        tile[y < edge, :3] = (0.27, 0.17, 0.12)
+        tile[10:12, 5:12, :3] = (0.42, 0.27, 0.20)
+        tile[10:12, 20:27, :3] = (0.42, 0.27, 0.20)
+        for left in (6, 20):
+            tile[13:16, left:left + 6, :3] = (0.86, 0.78, 0.66)
+            tile[13:16, left + 2:left + 4, :3] = (0.25, 0.33, 0.33)
+        tile[17:22, 14:17, :3] *= 1.10
+        tile[23:25, 12:20, :3] = (0.55, 0.32, 0.24)
+        tile[18:20, 3:7, :3] *= (1.02, 0.85, 0.90)
+        tile[18:20, 25:29, :3] *= (1.02, 0.85, 0.90)
+    elif name == 'PLAYER_SKIN':
+        facets = np.cos((x//4)*.64 + (y//5)*.39)
+        tile[:,:,:3] = np.asarray(palette[name]) * (1.0 + 0.065*facets[:,:,None])
+        tile[19:22,6:14,:3] *= (0.95,0.90,0.87)
+        tile[22:24,14:20,:3] *= (0.96,0.92,0.89)
+        tile[:, :4, :3] *= 0.94
+        tile[y > 26, :3] *= 0.87
+    elif name.startswith('PLAYER_JACKET'):
+        tile[(x < 3) | (x > 28) | (y > 27), :3] *= 0.72
+        tile[27:28, :, :3] *= 1.24
+        if name.endswith('FRONT'):
+            tile[0:8, 10:22, :3] = (0.70, 0.58, 0.38)
+            tile[7:29, 15:17, :3] *= 0.54
+            tile[13:19, 4:11, :3] *= 0.69
+            tile[12:14, 4:11, :3] *= 1.29
+            tile[10:27:5, 16:18, :3] = (0.73, 0.62, 0.42)
+    elif name == 'PLAYER_DENIM':
+        tile[:, 5:7, :3] *= 0.73
+        tile[:, 7:8, :3] *= 1.23
+        tile[21:25, :, :3] *= 1.12
+    elif name == 'PLAYER_BOOT':
+        tile[24:, :, :3] *= 0.56
+        tile[7:20:4, 7:24, :3] *= 1.46
+    elif name == 'PLAYER_HAIR':
+        tile[np.sin(x * 1.2 + np.sin(y * 0.22)) > 0.54, :3] *= 1.27
+    return tile
+
+
+def material_detail(name, out, rng):
+    """Desenha grãos angulares e veios próprios dos materiais do Cuboterra."""
+    y, x = np.indices((32, 32))
+    relief = np.zeros((32, 32), np.float32)
+    if name in ('STONE', 'GRAVEL', 'BEDROCK', 'DIRT'):
+        cells = rng.uniform(0.2, 0.8, (7, 7, 2))
+        values = rng.uniform(-0.26, 0.23, (7, 7))
+        nearest = np.full((32, 32), np.inf)
+        second = nearest.copy()
+        for cz in range(-1, 8):
+            for cx in range(-1, 8):
+                point = cells[cz % 7, cx % 7]
+                d = (x / 32 * 7 - cx - point[0]) ** 2 + (y / 32 * 7 - cz - point[1]) ** 2
+                hit = d < nearest
+                second = np.where(hit, nearest, np.minimum(second, d))
+                nearest = np.minimum(nearest, d)
+                relief = np.where(hit, values[cz % 7, cx % 7], relief)
+        relief -= np.where(second - nearest < 0.082, 0.14, 0)
+        if name == 'DIRT':
+            relief *= 0.73
+    elif name in ('GRASS_TOP', 'GRASS_SIDE', 'LEAVES', 'LEAVES_PINE'):
+        tips = rng.random((32, 32))
+        field = np.where((tips > 0.86) | (np.roll(tips, 1, axis=0) > 0.93), 0.15,
+                         np.where(np.roll(tips, -1, axis=1) < 0.13, -0.16, 0.0))
+        green = out[:, :, 1] > out[:, :, 0] * 1.17
+        relief = np.where(green, field, 0)
+    elif 'LOG_SIDE' in name or name in ('PLANKS', 'WOOD_BLOCK'):
+        axis, along = (x, y) if 'LOG_SIDE' in name else (y, x)
+        grain = np.sin(axis * 1.17 + np.sin(along * 0.28 + axis * 0.21) * 1.44)
+        relief = np.where(grain < -0.70, -0.19, np.where(grain > 0.82, 0.13, 0.0))
+    rgb = out[:, :, :3]
+    return rgb * (1.0 + relief[:, :, None])
+
+
+def armor_icon(material, piece):
+    c = C()
+    colors = [(0.27,0.24,0.30), (0.66,0.72,0.74), (0.85,0.64,0.25),
+              (0.40,0.79,0.76), (0.47,0.32,0.64), (0.71,0.51,0.47)]
+    shapes = [
+        [(2,12),(2,6),(4,3),(12,3),(14,6),(14,12),(11,12),(11,8),(5,8),(5,12)],
+        [(5,3),(7,5),(9,5),(11,3),(14,5),(14,9),(12,9),(12,14),(4,14),(4,9),(2,9),(2,5)],
+        [(3,3),(13,3),(13,14),(9,14),(9,8),(7,8),(7,14),(3,14)],
+        [(3,4),(6,4),(6,11),(8,11),(8,14),(1,14),(1,10),(3,10)],
+    ]
+    color = colors[material]
+    c.poly(shapes[piece], color)
+    if piece == 3:
+        c.poly([(15-x,y) for x,y in shapes[piece]], color)
+    for y in range(16):
+        for x in range(16):
+            if c.alpha(x,y) <= 0:
+                continue
+            if c.alpha(x,y-1) <= 0:
+                c.set(x,y,shade(color,1.32))
+            elif c.alpha(x,y+1) <= 0 or c.alpha(x-1,y) <= 0:
+                c.set(x,y,shade(color,0.66))
+            elif y in (7,11) and (x+y) % 4 != 0:
+                c.set(x,y,shade(color,1.15))
+    return c.a.repeat(2,axis=0).repeat(2,axis=1)
+
+
+def build_atlas():
+    atlas = np.zeros((ATLAS_SIZE, ATLAS_SIZE, 4), np.float32)
+    for name, index in T.items():
+        x0, y0 = (index & 15) * TILE_SIZE, (index >> 4) * TILE_SIZE
+        if name.startswith('MOB_'):
+            tile = mob_tile(name)
+        elif name.startswith('PLAYER_'):
+            tile = player_tile(name)
+        else:
+            tile = detail_tile(name, TILES[name])
+        atlas[y0:y0 + TILE_SIZE, x0:x0 + TILE_SIZE] = tile
+    for material in range(6):
+        for piece in range(4):
+            index = 128 + material * 4 + piece
+            x0, y0 = (index & 15) * TILE_SIZE, (index >> 4) * TILE_SIZE
+            atlas[y0:y0 + TILE_SIZE, x0:x0 + TILE_SIZE] = armor_icon(material, piece)
+    def put(index, tile):
+        x0, y0 = (index & 15) * TILE_SIZE, (index >> 4) * TILE_SIZE
+        if tile.shape[0] == 16:
+            tile = tile.repeat(2, axis=0).repeat(2, axis=1)
+        atlas[y0:y0+32, x0:x0+32] = tile
+
+    metals = [(0.84,0.62,0.24), (0.39,0.78,0.76), (0.69,0.49,0.45), (0.38,0.20,0.54)]
+    for material, color in enumerate(metals):
+        for index, name in enumerate(('pick', 'axe', 'shovel', 'sword')):
+            put(152+material*4+index, tool(name, color, shade(color, 1.4)).a)
+    for index, (color, shape) in enumerate([
+        (metals[3], [(2,10),(5,5),(12,5),(14,9),(11,12),(3,12)]),
+        ((0.53,0.69,0.77),[(3,4),(8,2),(12,5),(13,12),(8,14),(3,12)]),
+        ((0.61,0.32,0.16),[(2,5),(14,5),(13,9),(10,10),(9,14),(7,14),(7,10),(3,9)]),
+        ((0.64,0.38,0.19),[(1,6),(15,6),(13,11),(11,13),(4,13),(2,11)]),
+        ((0.44,0.24,0.15),[(3,3),(13,3),(13,13),(3,13)])]):
+        c = C()
+        c.poly(shape, color)
+        c.line(*shape[0], *shape[1], shade(color,1.35))
+        c.line(*shape[-2], *shape[-1], shade(color,0.60))
+        put(168+index,c.a)
+    coats = [(0.84,0.78,0.67),(0.63,0.44,0.34),(0.43,0.34,0.28),
+             (0.55,0.35,0.24),(0.83,0.92,0.94),(0.59,0.42,0.31),
+             (0.58,0.49,0.39),(0.60,0.37,0.20),(0.94,0.70,0.25),(0.27,0.49,0.45)]
+    for index,color in enumerate(coats):
+        c = C()
+        c.poly([(7,2),(10,3),(13,8),(13,11),(11,14),(5,14),(3,11),(4,7)],color)
+        for x,y in [(7,4),(10,5),(6,8),(9,9),(5,11),(10,12)]:
+            c.set(x,y,shade(color,0.62))
+            c.set(x+1,y,shade(color,0.75))
+        c.line(6,4,4,8,shade(color,1.27))
+        put(173+index,c.a)
+    rng = np.random.default_rng(182)
+    y,x = np.indices((32,32))
+    for index,color in [(184,(0.49,0.26,0.22)),(185,(0.85,0.48,0.62)),*enumerate(coats,192)]:
+        surface = np.ones((32,32,4))
+        grain = 0.89 + 0.15*(rng.random((32,32)) > 0.4) + 0.11*np.sin(x*1.4+y*.5)
+        if index == 184:
+            grain += 0.22 * np.sin(x*1.6 + np.sin(y*.2))
+        if index == 185:
+            grain += 0.16 * np.sin(x*.9) * np.sin(y*1.05)
+        if index in (193,199):
+            grain += 0.22 * (np.sin(x*.4 + y*.24) > .72)
+        surface[:,:,:3] = np.asarray(color) * grain[:,:,None]
+        if 192 <= index <= 201:
+            patches = np.sin(x*.29 + np.cos(y*.25)*2.4) + np.cos(y*.32-x*.11)
+            if index == 193:
+                surface[:,:,:3] = np.where((patches > .16)[:,:,None], [0.19,0.15,0.13], [0.88,0.82,0.72]) * grain[:,:,None]
+            elif index == 200:
+                surface[:,:,:3] = np.where(((x//7)%2 == 0)[:,:,None], [0.91,0.65,0.19], [0.27,0.19,0.13]) * grain[:,:,None]
+            elif index == 192:
+                surface[:,:,:3] *= (0.86 + 0.15*((x//3 + y//4)%2))[:,:,None]
+            elif index == 199:
+                surface[2:15:5,2:30:7,:3] = [0.89,0.77,0.60]
+            else:
+                surface[:,:,:3] *= (0.92 + .12*(patches > 0))[:,:,None]
+        put(index,surface)
+    img = (np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8)
+    return Image.fromarray(img, 'RGBA')
+
+# ---------------------------------------------------------------- áudio
+SR = 16000
+
+def _t(n): return np.arange(n) / SR
+def _noise(n, seed): return np.random.default_rng(seed).uniform(-1, 1, n)
+def _filt(x, kind, fc):
+    b, a = butter(2, np.array(fc) / (SR / 2), kind)
+    return lfilter(b, a, x)
+def _env(n, attack, decay):
+    t = _t(n); e = np.exp(-t * decay)
+    k = max(1, int(attack * SR)); e[:k] *= np.linspace(0, 1, k)
+    return e
+def _finish(x, peak=0.85):
+    x = x - np.mean(x)
+    m = np.max(np.abs(x)) + 1e-9
+    x = x / m * peak
+    f = min(len(x) // 4, int(0.01 * SR))
+    x[-f:] *= np.linspace(1, 0, f)
+    return x
+
+def mat_hit(kind, dur, seed, boom=1.0):
+    n = int(dur * SR); t = _t(n); nz = _noise(n, seed)
+    if kind == 'stone':
+        x = _filt(nz, 'band', [1200, 5500]) * _env(n, 0.001, 38) + 0.5 * np.sin(2 * np.pi * 680 * t) * _env(n, 0.0005, 70)
+    elif kind == 'dirt':
+        x = _filt(nz, 'low', 900) * _env(n, 0.002, 28) + 0.7 * np.sin(2 * np.pi * 110 * t) * _env(n, 0.001, 40) * boom
+    elif kind == 'wood':
+        x = 0.9 * np.sin(2 * np.pi * 190 * t) * _env(n, 0.0007, 45) + 0.5 * _filt(nz, 'band', [500, 2600]) * _env(n, 0.001, 60)
+    elif kind == 'sand':
+        x = _filt(nz, 'band', [2000, 6500]) * _env(n, 0.012, 16)
+    elif kind == 'grass':
+        x = _filt(nz, 'band', [900, 4200]) * _env(n, 0.018, 18) * 0.8
+    else:  # glass
+        x = sum(np.sin(2 * np.pi * f * t) * _env(n, 0.0004, d) for f, d in ((2400, 22), (3100, 30), (3900, 40))) / 2.5 + 0.3 * _filt(nz, 'high', 3000) * _env(n, 0.0005, 80)
+    return _finish(x)
+
+def mob_voice(seed, duration, base_pitch):
+    """Voz rouca sintetizada com ressonâncias e ruído de respiração."""
+    n = int(duration * SR)
+    t = _t(n)
+    progress = t / duration
+    rng = np.random.default_rng(seed)
+    pitch = base_pitch * (1.11 - 0.34 * progress) + 5.5 * np.sin(2 * np.pi * (5.6 * t + 0.8 * t * t))
+    phase = np.cumsum(pitch) / SR
+    throat = sum(np.sin(2 * np.pi * phase * harmonic) / harmonic ** 0.9 for harmonic in range(2, 12))
+    breath = rng.uniform(-1, 1, n)
+    voice = 0.36 * _filt(throat, 'band', [520, 950]) + 0.62 * _filt(throat, 'band', [1050, 2100])
+    voice += 1.05 * _filt(breath, 'band', [850, 3150])
+    envelope = np.sin(np.pi * progress) ** 0.48
+    envelope *= (0.66 + 0.34 * np.sin(2 * np.pi * (1.6 * t + 0.08)) ** 2)
+    tail = np.exp(-((progress - 0.76) / 0.21) ** 2) * _filt(breath, 'band', [1300, 3800]) * 0.29
+    return _finish(voice * envelope + tail, 0.78)
+
+
+def build_sfx():
+    clips = {}
+    for i, m in enumerate(['stone', 'dirt', 'wood', 'sand', 'grass', 'glass']):
+        clips['dig_' + m] = mat_hit(m, 0.10, 10 + i)
+        clips['break_' + m] = mat_hit(m, 0.24, 30 + i, 1.4)
+        clips['place_' + m] = mat_hit(m, 0.12, 50 + i, 1.2)
+    t = _t(int(0.12 * SR)); f = 560 + 900 * (t / t[-1])
+    clips['pickup'] = _finish(np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(len(t), 0.002, 14))
+    n = int(0.3 * SR); t = _t(n); f = 320 - 200 * (t / t[-1])
+    clips['hurt'] = _finish((np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.5 + 0.6 * _filt(_noise(n, 71), 'low', 1600)) * _env(n, 0.001, 9))
+    n = int(0.4 * SR); t = _t(n)
+    clips['splash'] = _finish(_filt(_noise(n, 72), 'band', [400, 3200]) * _env(n, 0.01, 8))
+    n = int(0.035 * SR); clips['click'] = _finish(_filt(_noise(n, 73), 'band', [1500, 6000]) * _env(n, 0.0003, 120))
+    n = int(0.28 * SR); e = np.zeros(n)
+    for k in range(3):
+        s = int(k * 0.085 * SR); m = int(0.04 * SR)
+        e[s:s + m] += _noise(m, 80 + k) * np.exp(-_t(m) * 90)
+    clips['eat'] = _finish(_filt(e, 'band', [800, 4500]))
+    clips['mob_groan'] = mob_voice(91, 1.15, 139.0)
+    clips['mob_groan_short'] = mob_voice(104, 0.81, 152.0)
+    clips['mob_hurt'] = mob_voice(67, 0.26, 196.0)
+    clips['mob_die'] = mob_voice(79, 0.83, 128.0)
+    n = int(0.22 * SR); t = _t(n)
+    clips['craft'] = _finish((np.sin(2 * np.pi * 880 * t) * _env(n, 0.001, 18) + 0.7 * np.sin(2 * np.pi * 1320 * np.maximum(t - 0.07, 0)) * (t > 0.07) * _env(n, 0.001, 16)))
+    n = int(0.14 * SR); t = _t(n)
+    clips['open'] = _finish(np.sin(2 * np.pi * 150 * t) * _env(n, 0.002, 30) + 0.4 * _filt(_noise(n, 75), 'low', 700) * _env(n, 0.002, 40))
+    n = int(0.7 * SR); t = _t(n); f = 420 - 360 * (t / t[-1]) ** 0.7
+    clips['death'] = _finish(np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(n, 0.004, 3.5))
+    n = int(0.16 * SR); t = _t(n); f = 400 + 500 * (t / t[-1])
+    clips['jump'] = _finish(_filt(_noise(n, 76), 'band', [300, 1800]) * _env(n, 0.01, 22) * 0.6)
+    return clips
+
+# ---------------------------------------------------------------- saída
+def write_gd(path, text):
+    with open(path, 'w', encoding='utf-8') as f: f.write(text)
+
+def main():
+    img = build_atlas()
+    os.makedirs(os.path.join(ROOT, 'assets', 'textures'), exist_ok=True)
+    img.save(os.path.join(ROOT, 'assets', 'textures', 'atlas.png'), optimize=True)
+    buf = io.BytesIO(); img.save(buf, 'PNG', optimize=True)
+    b64 = base64.b64encode(buf.getvalue()).decode('ascii')
+    write_gd(os.path.join(ROOT, 'scripts', 'voxel', 'atlas_data.gd'),
+        'extends RefCounted\n## Atlas de texturas 512x512 (tiles de 32x32), gerado por tools/gen_assets.py.\n## PNG embutido em base64: nao depende do importador de recursos da Godot.\n\nconst PNG_B64 := "%s"\n' % b64)
+    clips = build_sfx()
+    lines = ['extends RefCounted', '## Efeitos sonoros sintetizados por tools/gen_assets.py (PCM 8 bits com sinal, mono).', '',
+             'const MIX_RATE := %d' % SR, '', 'const CLIPS := {']
+    total = 0
+    for name, x in clips.items():
+        pcm = (np.clip(x, -1, 1) * 126).astype(np.int8).tobytes(); total += len(pcm)
+        lines.append('    "%s": "%s",' % (name, base64.b64encode(pcm).decode('ascii')))
+    lines.append('}')
+    write_gd(os.path.join(ROOT, 'scripts', 'audio', 'sfx_data.gd'), '\n'.join(lines) + '\n')
+    print('atlas ok:', len(b64), 'bytes b64;', len(clips), 'sons;', total, 'bytes PCM')
+
+if __name__ == '__main__':
+    main()

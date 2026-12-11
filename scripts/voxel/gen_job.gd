@@ -1,0 +1,35 @@
+extends RefCounted
+## Job de worker: gera (ou carrega do disco) os dados de um chunk. Não toca na SceneTree.
+
+const Gen = preload("res://scripts/voxel/terrain_generator.gd")
+const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
+const Storage = preload("res://scripts/voxel/chunk_storage.gd")
+
+var key: Vector2i = Vector2i.ZERO
+var chunk_id: int = 0
+var seed_value: int = 0
+var biome_scale: float = 1.0
+var world_dir: String = ""
+var results: RefCounted = null
+var finished: bool = false
+
+
+func run() -> void:
+    if results.cancelled:
+        return
+    var gen = Gen.new(seed_value,biome_scale)
+    var chunk = Chunk.new(key.x, key.y)
+    var loaded: bool = false
+    if world_dir != "":
+        var data: PackedByteArray = Storage.read_chunk(world_dir, key.x, key.y)
+        if data.size() == Chunk.VOLUME:
+            chunk.allocate()
+            chunk.blocks = data
+            gen.fill_biomes(chunk)
+            loaded = true
+    if not loaded:
+        gen.generate_chunk(chunk)
+    chunk.compute_heights()
+    chunk.scan_torches()
+    results.push({"type": 0, "key": key, "chunk_id": chunk_id, "chunk": chunk, "loaded": loaded})
+    finished = true

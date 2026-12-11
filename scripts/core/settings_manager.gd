@@ -1,0 +1,203 @@
+extends Node
+## Configurações persistentes (user://settings.cfg): vídeo, controles, áudio e jogabilidade.
+## Autoload "Settings". Também registra as ações de entrada (com teclas configuráveis).
+
+signal changed
+
+const PATH := "user://settings.cfg"
+const RESOLUTIONS: Array = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
+
+const DEFAULT_KEYS: Dictionary = {
+    "move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
+    "jump": KEY_SPACE, "sprint": KEY_CTRL, "crouch": KEY_SHIFT, "interact": KEY_E,
+    "inventory": KEY_TAB, "drop_item": KEY_Q, "pause": KEY_ESCAPE, "debug_info": KEY_F3, "camera_view": KEY_F5, "command_chat": KEY_T, "switch_hand": KEY_K,
+}
+const ACTION_LABELS: Dictionary = {
+    "move_forward": "Andar para frente", "move_back": "Andar para trás",
+    "move_left": "Andar para a esquerda", "move_right": "Andar para a direita",
+    "jump": "Pular / subir no voo", "sprint": "Correr", "crouch": "Agachar / descer no voo",
+    "interact": "Interagir / inventário", "inventory": "Abrir inventário",
+    "drop_item": "Soltar item", "pause": "Pausar", "debug_info": "Informações de depuração", "camera_view": "Alternar câmera", "command_chat": "Abrir chat", "switch_hand": "Alternar mão ativa",
+}
+
+var preferred_hand: int = 0
+var shader_quality: int = 1
+var resolution: Vector2i = Vector2i(1280, 720)
+var fullscreen: bool = false
+var borderless: bool = false
+var vsync: bool = true
+var render_distance: int = 6
+var render_pace: int = 1
+var surface_cache_mb: int = 192
+## 0 = baixa, 1 = média, 2 = alta
+var quality: int = 1
+var ui_scale: float = 1.0
+var mouse_sens: float = 0.12
+var fov: float = 75.0
+var invert_y: bool = false
+var auto_jump: bool = true
+var master_volume: float = 0.8
+var music_volume: float = 0.5
+var sfx_volume: float = 0.8
+var day_length_min: float = 12.0
+var bindings: Dictionary = {}
+
+
+func _ready() -> void:
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    load_settings()
+    register_inputs()
+    apply_video()
+    changed.emit()
+
+
+func load_settings() -> void:
+    bindings = DEFAULT_KEYS.duplicate()
+    var cf := ConfigFile.new()
+    var err: int = cf.load(PATH)
+    if err != OK:
+        return
+    shader_quality = clampi(int(cf.get_value("visual", "shader", 1)),0,2)
+    preferred_hand = clampi(int(cf.get_value("interface", "preferred_hand", 0)), 0, 1)
+    resolution = Vector2i(int(cf.get_value("video", "res_x", 1280)), int(cf.get_value("video", "res_y", 720)))
+    fullscreen = bool(cf.get_value("video", "fullscreen", false))
+    borderless = bool(cf.get_value("video", "borderless", false))
+    vsync = bool(cf.get_value("video", "vsync", true))
+    surface_cache_mb = clampi(int(cf.get_value("video", "surface_cache_mb", 192)), 24, 384)
+    if not cf.has_section_key("video", "surface_cache_version") and surface_cache_mb == 96:
+        surface_cache_mb = 192
+    render_pace = clampi(int(cf.get_value("video", "render_pace", 1)), 0, 2)
+    render_distance = clampi(int(cf.get_value("video", "render_distance", 6)), 2, 16)
+    quality = clampi(int(cf.get_value("video", "quality", 1)), 0, 2)
+    ui_scale = clampf(float(cf.get_value("video", "ui_scale", 1.0)), 0.75, 1.5)
+    mouse_sens = clampf(float(cf.get_value("controls", "mouse_sens", 0.12)), 0.02, 0.5)
+    fov = clampf(float(cf.get_value("controls", "fov", 75.0)), 50.0, 110.0)
+    invert_y = bool(cf.get_value("controls", "invert_y", false))
+    auto_jump = bool(cf.get_value("controls", "auto_jump", true))
+    master_volume = clampf(float(cf.get_value("audio", "master", 0.8)), 0.0, 1.0)
+    music_volume = clampf(float(cf.get_value("audio", "music", 0.5)), 0.0, 1.0)
+    sfx_volume = clampf(float(cf.get_value("audio", "sfx", 0.8)), 0.0, 1.0)
+    day_length_min = clampf(float(cf.get_value("game", "day_length_min", 12.0)), 2.0, 60.0)
+    var saved = cf.get_value("controls", "bindings", {})
+    if saved is Dictionary:
+        for k in saved:
+            if DEFAULT_KEYS.has(k):
+                bindings[k] = int(saved[k])
+    if int(cf.get_value("controls", "binding_version", 0)) == 0:
+        if bindings["sprint"] == KEY_SHIFT and bindings["crouch"] == KEY_CTRL:
+            bindings["sprint"] = KEY_CTRL
+            bindings["crouch"] = KEY_SHIFT
+
+
+func save_settings() -> void:
+    var cf := ConfigFile.new()
+    cf.set_value("interface", "preferred_hand", preferred_hand)
+    cf.set_value("visual", "shader", shader_quality)
+    cf.set_value("video", "res_x", resolution.x)
+    cf.set_value("video", "res_y", resolution.y)
+    cf.set_value("video", "fullscreen", fullscreen)
+    cf.set_value("video", "borderless", borderless)
+    cf.set_value("video", "vsync", vsync)
+    cf.set_value("video", "render_distance", render_distance)
+    cf.set_value("video", "render_pace", render_pace)
+    cf.set_value("video", "surface_cache_mb", surface_cache_mb)
+    cf.set_value("video", "surface_cache_version", 1)
+    cf.set_value("video", "quality", quality)
+    cf.set_value("video", "ui_scale", ui_scale)
+    cf.set_value("controls", "mouse_sens", mouse_sens)
+    cf.set_value("controls", "fov", fov)
+    cf.set_value("controls", "invert_y", invert_y)
+    cf.set_value("controls", "auto_jump", auto_jump)
+    cf.set_value("controls", "binding_version", 1)
+    cf.set_value("controls", "bindings", bindings)
+    cf.set_value("audio", "master", master_volume)
+    cf.set_value("audio", "music", music_volume)
+    cf.set_value("audio", "sfx", sfx_volume)
+    cf.set_value("game", "day_length_min", day_length_min)
+    var err: int = cf.save(PATH)
+    if err != OK:
+        push_error("Não foi possível salvar as configurações (erro %d)." % err)
+
+
+func _ensure_action(action: String) -> void:
+    if not InputMap.has_action(action):
+        InputMap.add_action(action)
+    InputMap.action_erase_events(action)
+
+
+func _bind_key(action: String, code: int) -> void:
+    _ensure_action(action)
+    var ev := InputEventKey.new()
+    ev.physical_keycode = code as Key
+    InputMap.action_add_event(action, ev)
+
+
+func _bind_mouse(action: String, button: int) -> void:
+    _ensure_action(action)
+    var ev := InputEventMouseButton.new()
+    ev.button_index = button as MouseButton
+    InputMap.action_add_event(action, ev)
+
+
+func register_inputs() -> void:
+    for action in DEFAULT_KEYS:
+        _bind_key(action, int(bindings.get(action, DEFAULT_KEYS[action])))
+    if not bindings.values().has(KEY_V):
+        var alternate := InputEventKey.new()
+        alternate.physical_keycode = KEY_V
+        InputMap.action_add_event("camera_view", alternate)
+    _bind_mouse("attack", MOUSE_BUTTON_LEFT)
+    _bind_mouse("use", MOUSE_BUTTON_RIGHT)
+    for i in range(1, 10):
+        _bind_key("slot_%d" % i, KEY_1 + i - 1)
+
+
+func rebind(action: String, code: int) -> void:
+    bindings[action] = code
+    register_inputs()
+    save_settings()
+    changed.emit()
+
+
+func reset_bindings() -> void:
+    bindings = DEFAULT_KEYS.duplicate()
+    register_inputs()
+    save_settings()
+    changed.emit()
+
+
+func key_label(action: String) -> String:
+    var code: int = int(bindings.get(action, DEFAULT_KEYS.get(action, 0)))
+    return OS.get_keycode_string(code as Key)
+
+
+func apply_video() -> void:
+    if DisplayServer.get_name() == "headless":
+        return
+    DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+    if fullscreen:
+        DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+    else:
+        if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+            DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+        DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, borderless)
+        var screen: Vector2i = DisplayServer.screen_get_size()
+        var res := Vector2i(mini(resolution.x, screen.x), mini(resolution.y, screen.y))
+        if DisplayServer.window_get_size() != res:
+            DisplayServer.window_set_size(res)
+            DisplayServer.window_set_position((screen - res) / 2)
+    get_window().content_scale_factor = ui_scale
+    var vp: Viewport = get_viewport()
+    if quality == 0:
+        vp.msaa_3d = Viewport.MSAA_DISABLED
+    elif quality == 1:
+        vp.msaa_3d = Viewport.MSAA_2X
+    else:
+        vp.msaa_3d = Viewport.MSAA_4X
+
+
+## Aplica e persiste (chamado pelos controles da tela de configurações).
+func apply_and_save() -> void:
+    apply_video()
+    save_settings()
+    changed.emit()

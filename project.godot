@@ -1,0 +1,39 @@
+; Arquivo de configuração do projeto Cuboterra (Godot 4.x).
+config_version=5
+
+[application]
+
+config/name="Cuboterra"
+config/description="Jogo de sobrevivência e construção em um mundo voxel infinito."
+run/main_scene="res://scenes/main_menu.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/icon="res://icon.svg"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Cuboterra"
+
+[autoload]
+
+Settings="*res://scripts/core/settings_manager.gd"
+SaveManager="*res://scripts/core/save_manager.gd"
+Game="*res://scripts/core/game_manager.gd"
+Sfx="*res://scripts/audio/audio_manager.gd"
+
+[debug]
+
+gdscript/warnings/integer_division=0
+gdscript/warnings/unused_parameter=0
+gdscript/warnings/shadowed_variable=0
+gdscript/warnings/shadowed_variable_base_class=0
+gdscript/warnings/narrowing_conversion=0
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

@@ -1,0 +1,7 @@
+Cuboterra — correção do carregamento
+- Mantém referências fortes aos jobs até o término das tarefas do WorkerThreadPool.
+- Carregamento inicial limitado a distância 2; exige 9 chunks centrais, depois restaura a distância configurada.
+- Percentual, contadores, logs a cada 5 segundos, aviso após 60 segundos e botão de retorno.
+- Detecta tarefas concluídas sem resultado normal.
+Validação: lint aproximado (39 scripts, 0 erros, 13 avisos preexistentes); testes matemáticos originais aprovados. Motor Godot indisponível: execução e exportação Windows não verificadas.
+Abra project.godot na Godot e execute F5. Faça backup dos mundos existentes antes de testar.

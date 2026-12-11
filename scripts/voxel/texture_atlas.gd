@@ -1,0 +1,176 @@
+extends RefCounted
+## Atlas de texturas 512x512 (tiles de 32x32) decodificado do PNG embutido em atlas_data.gd.
+
+const TILE_SIZE := 32
+const ATLAS_SIZE := TILE_SIZE * 16
+
+const AtlasData = preload("res://scripts/voxel/atlas_data.gd")
+
+# Blocos
+const GRASS_TOP := 0
+const GRASS_SIDE := 1
+const DIRT := 2
+const STONE := 3
+const SAND := 4
+const GRAVEL := 5
+const SNOW := 6
+const SNOW_SIDE := 7
+const SANDSTONE_TOP := 8
+const SANDSTONE_SIDE := 9
+const COAL_ORE := 10
+const IRON_ORE := 11
+const GOLD_ORE := 12
+const DIAMOND_ORE := 13
+const COPPER_ORE := 14
+const OAK_LOG_SIDE := 15
+const OAK_LOG_TOP := 16
+const PINE_LOG_SIDE := 17
+const PINE_LOG_TOP := 18
+const PLANKS := 19
+const LEAVES := 20
+const LEAVES_PINE := 21
+const POLISHED := 22
+const BRICKS := 23
+const GLASS := 24
+const WOOD_BLOCK := 25
+const SAND_BLOCK := 26
+const WATER := 27
+const TORCH := 28
+const BENCH_TOP := 29
+const BENCH_SIDE := 30
+const FURNACE_TOP := 31
+const FURNACE_SIDE := 32
+const CHEST_TOP := 33
+const CHEST_SIDE := 34
+const BEDROCK := 35
+const FLOWER_RED := 36
+const FLOWER_YELLOW := 37
+const TALL_GRASS := 38
+const DEAD_BUSH := 39
+const BERRY_BUSH := 40
+const DEBORITE_ORE := 41
+const PLATINUM_ORE := 42
+const MYCELIUM := 43
+const MUSHROOM_RED := 44
+const MUSHROOM_BROWN := 45
+const MUSHROOM_STEM := 46
+const MUSHROOM_CAP := 47
+# Itens
+const STICK := 48
+const COAL := 49
+const IRON_INGOT := 50
+const GOLD_INGOT := 51
+const COPPER_INGOT := 52
+const DIAMOND := 53
+const BRICK := 54
+const APPLE := 55
+const RAW_MEAT := 56
+const COOKED_MEAT := 57
+const BERRIES := 58
+const PICK_WOOD := 59
+const PICK_STONE := 60
+const PICK_IRON := 61
+const AXE_WOOD := 62
+const AXE_STONE := 63
+const AXE_IRON := 64
+const SHOVEL_WOOD := 65
+const SHOVEL_STONE := 66
+const SHOVEL_IRON := 67
+const SWORD_WOOD := 68
+const SWORD_STONE := 69
+const SWORD_IRON := 70
+const DEBORITE := 71
+const PLATINUM_INGOT := 72
+const WOOL := 73
+# Ícones de interface
+const HEART_FULL := 80
+const HEART_HALF := 81
+const HEART_EMPTY := 82
+const FOOD_FULL := 83
+const FOOD_HALF := 84
+const FOOD_EMPTY := 85
+const BUBBLE := 86
+const MOB_FACE := 96
+const MOB_SKIN := 97
+const MOB_COAT := 98
+const MOB_CLOTH := 99
+const MOB_BOOT := 100
+const MOB_COAT_FRONT := 101
+const PLAYER_FACE := 112
+const PLAYER_SKIN := 113
+const PLAYER_JACKET := 114
+const PLAYER_JACKET_FRONT := 115
+const PLAYER_DENIM := 116
+const PLAYER_BOOT := 117
+const PLAYER_HAIR := 118
+const LONG_GRASS := 119
+const LONG_GRASS_TOP := 120
+const TULAMEENITE := 121
+const ARMOR_FIRST := 128
+
+const CUSTOM_ATLAS := "user://cuboterra_atlas.png"
+static var _original: Image
+static var _image: Image = null
+static var _texture: ImageTexture = null
+static var _icons: Dictionary = {}
+
+
+static func get_image() -> Image:
+    if _image == null:
+        var img := Image.new()
+        var err: int = img.load_png_from_buffer(Marshalls.base64_to_raw(AtlasData.PNG_B64))
+        if err != OK:
+            push_error("Atlas: falha ao decodificar o PNG embutido (erro %d)." % err)
+            var data := PackedByteArray()
+            data.resize(ATLAS_SIZE * ATLAS_SIZE * 4)
+            data.fill(180)
+            img = Image.new()
+            img.set_data(ATLAS_SIZE, ATLAS_SIZE, false, Image.FORMAT_RGBA8, data)
+        if img.get_format() != Image.FORMAT_RGBA8:
+            img.convert(Image.FORMAT_RGBA8)
+        _original = img
+        _image = img
+        if FileAccess.file_exists(CUSTOM_ATLAS):
+            var custom: Image = Image.load_from_file(CUSTOM_ATLAS)
+            if custom != null and custom.get_size() == Vector2i(ATLAS_SIZE,ATLAS_SIZE):
+                custom.convert(Image.FORMAT_RGBA8)
+                _image = custom
+    return _image
+
+
+static func get_texture() -> ImageTexture:
+    if _texture == null:
+        _texture = ImageTexture.create_from_image(get_image())
+    return _texture
+
+
+static func import_pack(path: String) -> bool:
+    var candidate: Image = Image.load_from_file(path)
+    if candidate == null or candidate.get_size() != Vector2i(ATLAS_SIZE, ATLAS_SIZE):
+        return false
+    candidate.convert(Image.FORMAT_RGBA8)
+    if candidate.save_png(CUSTOM_ATLAS) != OK:
+        return false
+    var atlas: ImageTexture = get_texture()
+    _image = candidate
+    atlas.update(candidate)
+    return true
+
+
+static func reset_pack() -> void:
+    var atlas: ImageTexture = get_texture()
+    if FileAccess.file_exists(CUSTOM_ATLAS):
+        DirAccess.remove_absolute(CUSTOM_ATLAS)
+    _image = _original
+    atlas.update(_original)
+
+
+## Retorna a textura de um tile (para ícones de interface).
+static func icon(tile: int) -> AtlasTexture:
+    if _icons.has(tile):
+        return _icons[tile]
+    var a := AtlasTexture.new()
+    a.atlas = get_texture()
+    a.region = Rect2(float((tile & 15) * TILE_SIZE), float((tile >> 4) * TILE_SIZE), TILE_SIZE, TILE_SIZE)
+    _icons[tile] = a
+    return a

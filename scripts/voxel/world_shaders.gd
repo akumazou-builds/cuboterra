@@ -1,0 +1,86 @@
+extends RefCounted
+## Shaders do terreno: iluminação por vértice (céu / tocha / sombra), cor de bioma e água.
+## Cor do vértice: R = luz do céu, G = luz de bloco, B = sombra de face x oclusão, A = bioma/8 (ou opacidade).
+
+const OPAQUE_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_back;
+
+uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+uniform float daylight = 1.0;
+uniform float ambient_min = 0.22;
+uniform int visual_style = 1;
+uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
+
+vec3 biome_tint(int id) {
+    if (id == 1) { return vec3(0.80, 0.95, 0.72); }
+    if (id == 2) { return vec3(0.62, 0.84, 0.55); }
+    if (id == 3) { return vec3(1.35, 1.05, 0.62); }
+    if (id == 4) { return vec3(0.85, 0.98, 0.85); }
+    if (id == 5) { return vec3(0.78, 0.96, 1.00); }
+    if (id == 6) { return vec3(1.45, 1.10, 0.55); }
+    return vec3(1.0);
+}
+
+void fragment() {
+    vec4 tex = texture(atlas, UV);
+    if (tex.a < 0.5) {
+        discard;
+    }
+    int tid = int(COLOR.a * 8.0 + 0.5);
+    vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
+    vec3 blk = vec3(COLOR.g) * vec3(1.0, 0.80, 0.55);
+    vec3 lit = max(max(sky, blk), vec3(ambient_min));
+    vec3 col = tex.rgb * biome_tint(tid) * lit * mix(0.20, 1.0, COLOR.b);
+    if (visual_style == 0) {
+        col = tex.rgb * mix(vec3(0.42),vec3(1.0),clamp(COLOR.r * daylight + COLOR.g,0.0,1.0));
+    } else if (visual_style == 2) {
+        vec3 warm = vec3(1.08,1.02,0.92);
+        vec3 cool = vec3(0.84,0.93,1.10);
+        col = pow(max(col,vec3(0.0)),vec3(0.91)) * mix(cool,warm,clamp(COLOR.r * daylight,0.0,1.0));
+    }
+    ALBEDO = col;
+}
+"""
+
+const TRANS_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+
+uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+uniform float daylight = 1.0;
+uniform float ambient_min = 0.22;
+uniform int visual_style = 1;
+uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
+
+void fragment() {
+    vec4 tex = texture(atlas, UV);
+    vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
+    vec3 blk = vec3(COLOR.g) * vec3(1.0, 0.80, 0.55);
+    vec3 lit = max(max(sky, blk), vec3(ambient_min));
+    vec3 col = tex.rgb * lit * mix(0.20, 1.0, COLOR.b);
+    if (visual_style > 0 && COLOR.a < 0.7) {
+        vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+        float w = 0.5 + 0.5 * sin(TIME * 1.6 + wp.x * 1.7 + wp.z * 1.3);
+        col *= 0.88 + 0.22 * w;
+    }
+    if (visual_style == 0) {
+        col = tex.rgb * mix(vec3(0.42),vec3(1.0),clamp(COLOR.r * daylight + COLOR.g,0.0,1.0));
+    } else if (visual_style == 2) {
+        vec3 warm = vec3(1.08,1.02,0.92);
+        vec3 cool = vec3(0.84,0.93,1.10);
+        col = pow(max(col,vec3(0.0)),vec3(0.91)) * mix(cool,warm,clamp(COLOR.r * daylight,0.0,1.0));
+    }
+    ALBEDO = col;
+    ALPHA = tex.a * COLOR.a;
+}
+"""
+
+
+static func make_material(transparent: bool, atlas: Texture2D) -> ShaderMaterial:
+    var sh := Shader.new()
+    sh.code = TRANS_CODE if transparent else OPAQUE_CODE
+    var m := ShaderMaterial.new()
+    m.shader = sh
+    m.set_shader_parameter("atlas", atlas)
+    return m

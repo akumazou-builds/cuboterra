@@ -1,0 +1,87 @@
+extends Node3D
+## Item largado no mundo: cai, gira e é atraído/coletado automaticamente pelo jogador.
+
+const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
+const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
+
+var item_id: int = 0
+var count: int = 1
+var durability: int = -1
+var protection: int = 0
+var body = VoxelBody.new()
+var vel: Vector3 = Vector3.ZERO
+var age: float = 0.0
+var pickup_delay: float = 0.7
+var world: Node3D = null
+var player: Node3D = null
+var inventory = null
+var manager: Node = null
+var _mesh: MeshInstance3D = null
+
+
+func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n: int, dur: int, pos: Vector3, v: Vector3, protection_level: int) -> void:
+    manager = p_manager
+    world = p_world
+    player = p_player
+    inventory = p_inv
+    item_id = id
+    count = n
+    durability = dur
+    protection = protection_level
+    vel = v
+    body.half_w = 0.14
+    body.height = 0.28
+    body.pos = pos - Vector3(0.0, 0.14, 0.0)
+    global_position = pos
+    _mesh = MeshInstance3D.new()
+    _mesh.mesh = Geo.item_mesh(id)
+    _mesh.material_override = world.mat_opaque
+    _mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(_mesh)
+
+
+func _physics_process(delta: float) -> void:
+    if world == null:
+        return
+    age += delta
+    if age > 300.0:
+        queue_free()
+        return
+    var attracted: bool = false
+    if age >= pickup_delay and player != null and inventory != null:
+        var to_p: Vector3 = (player.global_position + Vector3(0.0, 0.9, 0.0)) - global_position
+        var dist: float = to_p.length()
+        if dist < 0.75:
+            _collect()
+            return
+        if dist < 2.6:
+            attracted = true
+            vel = vel.lerp(to_p.normalized() * 9.0, minf(1.0, 12.0 * delta))
+    if not attracted:
+        vel.y = maxf(vel.y - 24.0 * delta, -30.0)
+    var sample: Vector3 = body.pos + Vector3.UP * body.height * 0.5
+    body.move(world, (vel + world.water_current(sample)) * delta)
+    if body.blocked_y:
+        vel.y = 0.0
+        vel.x = move_toward(vel.x, 0.0, 12.0 * delta)
+        vel.z = move_toward(vel.z, 0.0, 12.0 * delta)
+    if body.blocked_x:
+        vel.x = 0.0
+    if body.blocked_z:
+        vel.z = 0.0
+    global_position = body.pos + Vector3(0.0, 0.14, 0.0)
+    _mesh.rotation.y += delta * 1.6
+    _mesh.position.y = 0.06 * sin(age * 3.0) + 0.06
+
+
+func _collect() -> void:
+    var left: int = inventory.add_item(item_id, count, durability, protection)
+    if left < count:
+        Sfx.play("pickup", -6.0, randf_range(0.9, 1.25))
+        if manager != null:
+            manager.picked.emit(item_id, count - left)
+    if left <= 0:
+        queue_free()
+    else:
+        count = left
+        pickup_delay = age + 1.0

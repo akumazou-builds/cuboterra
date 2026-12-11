@@ -1,0 +1,495 @@
+extends Control
+## Interface de inventário: inventário do jogador, fabricação (mão/bancada), fornalha, baú e paleta criativa.
+
+signal closed
+
+const MODE_INVENTORY := 0
+const MODE_WORKBENCH := 1
+const MODE_FURNACE := 2
+const MODE_CHEST := 3
+
+const UI = preload("res://scripts/ui/ui_theme.gd")
+const SlotView = preload("res://scripts/ui/slot_view.gd")
+const Stack = preload("res://scripts/player/item_stack.gd")
+const ItemDB = preload("res://scripts/systems/item_database.gd")
+const Crafting = preload("res://scripts/systems/crafting_system.gd")
+
+var game: Node = null
+var mode: int = 0
+var cursor = null
+
+var _dim: ColorRect = null
+var _title: Label = null
+var _left: VBoxContainer = null
+var _right: VBoxContainer = null
+var _views: Array = []
+var _extra_views: Array = []
+var _cursor_view = null
+var _furnace = null
+var _fuel_progress: ProgressBar
+var _cook_progress: ProgressBar
+var _craft_width: int = 0
+var _craft_slots: Array = []
+var _craft_output: Control
+var _craft_group: VBoxContainer
+var _palette_group: VBoxContainer
+var _drag_from: Control
+var _drag_start := Vector2.ZERO
+var _chest_slots: Array = []
+
+
+func setup(g: Node) -> void:
+    game = g
+    theme = UI.get_theme()
+    set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    visible = false
+    _dim = ColorRect.new()
+    _dim.color = Color(0.0, 0.0, 0.0, 0.55)
+    _dim.gui_input.connect(_on_dim_input)
+    add_child(_dim)
+    _dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var center := CenterContainer.new()
+    center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(center)
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var panel := PanelContainer.new()
+    center.add_child(panel)
+    var col := VBoxContainer.new()
+    col.add_theme_constant_override("separation", 10)
+    panel.add_child(col)
+    _title = UI.label("Inventário", 26, UI.AMBER)
+    col.add_child(_title)
+    var content := HBoxContainer.new()
+    content.add_theme_constant_override("separation", 22)
+    col.add_child(content)
+    _left = VBoxContainer.new()
+    _left.add_theme_constant_override("separation", 6)
+    content.add_child(_left)
+    content.add_child(VSeparator.new())
+    _right = VBoxContainer.new()
+    _right.add_theme_constant_override("separation", 8)
+    _right.custom_minimum_size = Vector2(420.0, 0.0)
+    content.add_child(_right)
+    var hint: Label = UI.label("Esquerdo: pegar/colocar · Direito: dividir / colocar 1 · Clique fora do painel: soltar o item", 13, UI.TEXT_DIM)
+    col.add_child(hint)
+    _build_player_grid()
+    _cursor_view = SlotView.new(44.0)
+    _cursor_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _cursor_view.visible = false
+    add_child(_cursor_view)
+
+
+func _make_slot(arr: Array, i: int) -> Control:
+    var sv = SlotView.new(46.0)
+    sv.container = arr
+    sv.index = i
+    sv.slot_pressed.connect(_on_slot_pressed)
+    return sv
+
+
+func _build_player_grid() -> void:
+    _left.add_child(UI.label("Mochila", 16, UI.TEXT_DIM))
+    var grid := GridContainer.new()
+    grid.columns = 9
+    grid.add_theme_constant_override("h_separation", 3)
+    grid.add_theme_constant_override("v_separation", 3)
+    _left.add_child(grid)
+    for i in range(9, 36):
+        var sv: Control = _make_slot(game.inventory.slots, i)
+        grid.add_child(sv)
+        _views.append(sv)
+    _left.add_child(UI.spacer(6.0))
+    _left.add_child(UI.label("Hotbar", 16, UI.TEXT_DIM))
+    var hot := GridContainer.new()
+    hot.columns = 9
+    hot.add_theme_constant_override("h_separation", 3)
+    _left.add_child(hot)
+    var equipment := HBoxContainer.new()
+    equipment.add_theme_constant_override("separation", 8)
+    _left.add_child(equipment)
+    var labels: Array[String] = ["Mão esq.", "Cabeça", "Peitoral", "Pernas", "Botas"]
+    for i in range(labels.size()):
+        var column := VBoxContainer.new()
+        equipment.add_child(column)
+        column.add_child(UI.label(labels[i], 13, UI.TEXT_DIM))
+        var slot: Control = _make_slot(game.inventory.slots, game.inventory.OFF_HAND + i)
+        column.add_child(slot)
+        _views.append(slot)
+    for i in range(9):
+        var sv2: Control = _make_slot(game.inventory.slots, i)
+        hot.add_child(sv2)
+        _views.append(sv2)
+
+
+func _process(_delta: float) -> void:
+    if not visible:
+        return
+    _cursor_view.visible = cursor != null
+    if cursor != null:
+        _cursor_view.position = get_local_mouse_position() - Vector2(22.0, 22.0)
+
+
+# ------------------------------------------------------------------ abrir / fechar
+
+func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
+    mode = kind
+    cursor = null
+    _clear_right()
+    if kind == MODE_WORKBENCH:
+        _title.text = "Bancada de trabalho"
+        _build_craft_grid(3, _right)
+    elif kind == MODE_FURNACE:
+        _title.text = "Fornalha"
+        _build_furnace(pos)
+    elif kind == MODE_CHEST:
+        _title.text = "Baú"
+        _build_chest(pos)
+    else:
+        _title.text = "Inventário"
+        if game.creative:
+            _build_creative_tabs()
+        else:
+            _build_craft_grid(2, _right)
+    visible = true
+    refresh()
+
+
+func close() -> void:
+    for stack in _craft_slots:
+        _return_stack(stack)
+    _craft_slots.fill(null)
+    _return_stack(cursor)
+    cursor = null
+    _drag_from = null
+    visible = false
+    closed.emit()
+
+
+func recovery_stacks() -> Array:
+    var packed: Array = []
+    for stack in _craft_slots:
+        if stack != null:
+            packed.append(game.inventory.pack_slot(stack))
+    if cursor != null:
+        packed.append(game.inventory.pack_slot(cursor))
+    return packed
+
+
+func _return_stack(stack) -> void:
+    if stack == null:
+        return
+    var left: int = game.inventory.add_item(stack.id, stack.count, stack.durability, stack.protection)
+    if left > 0:
+        _drop_stack(stack, left)
+
+
+func _drop_stack(stack, n: int) -> void:
+    var p = game.player
+    var dir: Vector3 = -p.head.global_transform.basis.z
+    game.drops.spawn(p.eye_position() + dir * 0.5, stack.id, n, stack.durability, dir * 4.0 + Vector3(0.0, 2.0, 0.0), stack.protection)
+
+
+func _on_dim_input(event: InputEvent) -> void:
+    var mb := event as InputEventMouseButton
+    if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and cursor != null:
+        _drop_stack(cursor, cursor.count)
+        cursor = null
+        refresh()
+
+
+func _clear_right() -> void:
+    for c in _right.get_children():
+        _right.remove_child(c)
+        c.queue_free()
+    _extra_views.clear()
+    _furnace = null
+    _fuel_progress = null
+    _cook_progress = null
+    _craft_width = 0
+    _craft_slots = []
+    _craft_output = null
+    _craft_group = null
+    _palette_group = null
+    _drag_from = null
+
+
+# ------------------------------------------------------------------ interação com espaços
+
+func _on_slot_pressed(view, button: int) -> void:
+    var starting_drag: bool = button == MOUSE_BUTTON_LEFT and cursor == null
+    _click(view.container, view.index, button)
+    if starting_drag and cursor != null:
+        _drag_from = view
+        _drag_start = get_global_mouse_position()
+    game.inventory.changed.emit()
+    refresh()
+
+
+func _input(event: InputEvent) -> void:
+    var mouse := event as InputEventMouseButton
+    if not visible or _drag_from == null or mouse == null or mouse.pressed or mouse.button_index != MOUSE_BUTTON_LEFT:
+        return
+    var source: Control = _drag_from
+    _drag_from = null
+    var point: Vector2 = mouse.position
+    if cursor == null or point.distance_squared_to(_drag_start) < 64.0:
+        return
+    for view in _views + _extra_views:
+        if view != source and view.is_visible_in_tree() and view.get_global_rect().has_point(point):
+            _click(view.container, view.index, MOUSE_BUTTON_LEFT)
+            game.inventory.changed.emit()
+            refresh()
+            get_viewport().set_input_as_handled()
+            return
+
+
+func _click(arr: Array, i: int, button: int) -> void:
+    if button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT:
+        return
+    var s = arr[i]
+    if cursor != null and is_same(arr, game.inventory.slots) and not game.inventory.accepts_slot(i, cursor.id):
+        return
+    if _furnace != null and is_same(arr, _furnace.slots) and cursor != null:
+        if i == 2:
+            if s != null and s.id == cursor.id:
+                var take: int = mini(s.count, ItemDB.max_stack(s.id) - cursor.count)
+                if button == MOUSE_BUTTON_RIGHT:
+                    take = mini(1, take)
+                cursor.count += take
+                s.count -= take
+                if s.count == 0:
+                    arr[i] = null
+            return
+        if i == 1 and ItemDB.fuel_value(cursor.id) <= 0.0:
+            return
+        if i == 0 and Crafting.smelt_result(cursor.id) == 0:
+            return
+    if button == MOUSE_BUTTON_LEFT:
+        if cursor == null:
+            if s != null:
+                cursor = s
+                arr[i] = null
+        elif s == null:
+            arr[i] = cursor
+            cursor = null
+        elif s.id == cursor.id and ItemDB.max_stack(s.id) > 1:
+            var n: int = mini(ItemDB.max_stack(s.id) - s.count, cursor.count)
+            s.count += n
+            cursor.count -= n
+            if cursor.count <= 0:
+                cursor = null
+        else:
+            arr[i] = cursor
+            cursor = s
+    elif button == MOUSE_BUTTON_RIGHT:
+        if cursor == null:
+            if s != null:
+                var take: int = (s.count + 1) >> 1
+                cursor = Stack.new(s.id, take, s.durability, s.protection)
+                s.count -= take
+                if s.count <= 0:
+                    arr[i] = null
+        else:
+            if s == null:
+                arr[i] = Stack.new(cursor.id, 1, cursor.durability, cursor.protection)
+                cursor.count -= 1
+            elif s.id == cursor.id and s.count < ItemDB.max_stack(s.id):
+                s.count += 1
+                cursor.count -= 1
+            if cursor != null and cursor.count <= 0:
+                cursor = null
+
+
+func refresh() -> void:
+    for v in _views:
+        v.set_stack(v.container[v.index])
+    for v2 in _extra_views:
+        v2.set_stack(v2.container[v2.index])
+    _cursor_view.set_stack(cursor)
+    refresh_furnace()
+    if _craft_output != null:
+        var recipe: Dictionary = Crafting.match_grid(_craft_slots, _craft_width)
+        _craft_output.set_stack(null if recipe.is_empty() else Stack.new(recipe["id"], recipe["n"], recipe.get("durability",-1),recipe.get("protection",0)))
+
+
+# ------------------------------------------------------------------ baú
+
+func _build_chest(pos: Vector3i) -> void:
+    _chest_slots = game.get_chest_slots(pos)
+    _right.add_child(UI.label("Conteúdo do baú", 16, UI.TEXT_DIM))
+    var grid := GridContainer.new()
+    grid.columns = 9
+    grid.add_theme_constant_override("h_separation", 3)
+    grid.add_theme_constant_override("v_separation", 3)
+    _right.add_child(grid)
+    for i in range(27):
+        var sv: Control = _make_slot(_chest_slots, i)
+        grid.add_child(sv)
+        _extra_views.append(sv)
+    _right.custom_minimum_size = Vector2(440.0, 0.0)
+
+
+# ------------------------------------------------------------------ fabricação
+
+func _build_craft_grid(width: int, parent: VBoxContainer) -> void:
+    _craft_width = width
+    _craft_slots.resize(width * width)
+    parent.add_child(UI.label("Fabricação %d × %d" % [width, width], 18, UI.AMBER))
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 18)
+    parent.add_child(row)
+    var grid := GridContainer.new()
+    grid.columns = width
+    grid.add_theme_constant_override("h_separation", 4)
+    grid.add_theme_constant_override("v_separation", 4)
+    row.add_child(grid)
+    for i in range(_craft_slots.size()):
+        var slot: Control = _make_slot(_craft_slots, i)
+        grid.add_child(slot)
+        _extra_views.append(slot)
+    var arrow: Label = UI.label("→", 24, UI.AMBER)
+    arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    row.add_child(arrow)
+    var result := VBoxContainer.new()
+    result.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    row.add_child(result)
+    result.add_child(UI.label("Resultado", 13, UI.TEXT_DIM))
+    _craft_output = SlotView.new(52.0)
+    _craft_output.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+    _craft_output.output_only = true
+    _craft_output.slot_pressed.connect(_on_craft_output)
+    result.add_child(_craft_output)
+    var hint: Label = UI.label("Arraste os ingredientes até a grade e retire o resultado. Use o botão direito para colocar uma unidade por vez.", 14, UI.TEXT_DIM)
+    hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    parent.add_child(hint)
+    var example: String = "3 materiais em cima e 2 gravetos no centro formam uma picareta." if width == 3 else "1 tronco rende 4 tábuas. 2 tábuas em coluna rendem gravetos."
+    var example_label: Label = UI.label(example, 14, UI.TEXT_DIM)
+    example_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    parent.add_child(example_label)
+
+
+func _on_craft_output(_view, button: int) -> void:
+    if button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT:
+        return
+    var was_empty: bool = cursor == null
+    var taken = Crafting.take_grid(_craft_slots, _craft_width, cursor)
+    if taken == null:
+        return
+    cursor = taken
+    game.count_event("Itens fabricados", 1)
+    if was_empty and button == MOUSE_BUTTON_LEFT:
+        _drag_from = _craft_output
+        _drag_start = get_global_mouse_position()
+    Sfx.play("craft", -4.0)
+    refresh()
+
+
+func _build_furnace(pos: Vector3i) -> void:
+    _furnace = game.get_furnace(pos)
+    _right.add_child(UI.label("Fundição", 18, UI.AMBER))
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 18)
+    _right.add_child(row)
+    var source := VBoxContainer.new()
+    row.add_child(source)
+    source.add_child(UI.label("Entrada", 14, UI.TEXT_DIM))
+    var input_slot: Control = _make_slot(_furnace.slots, 0)
+    source.add_child(input_slot)
+    _extra_views.append(input_slot)
+    _fuel_progress = _furnace_bar(source, 60.0, "Combustível restante")
+    source.add_child(UI.label("Combustível", 14, UI.TEXT_DIM))
+    var fuel_slot: Control = _make_slot(_furnace.slots, 1)
+    source.add_child(fuel_slot)
+    _extra_views.append(fuel_slot)
+    var middle := VBoxContainer.new()
+    middle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    row.add_child(middle)
+    middle.add_child(UI.label("→", 24, UI.AMBER))
+    _cook_progress = _furnace_bar(middle, 74.0, "Progresso da fundição")
+    var result := VBoxContainer.new()
+    result.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    row.add_child(result)
+    result.add_child(UI.label("Saída", 14, UI.TEXT_DIM))
+    var output_slot = _make_slot(_furnace.slots, 2)
+    output_slot.output_only = true
+    result.add_child(output_slot)
+    _extra_views.append(output_slot)
+    var hint: Label = UI.label("A fornalha continua trabalhando com o painel fechado enquanto o chunk estiver carregado.", 14, UI.TEXT_DIM)
+    hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _right.add_child(hint)
+    refresh_furnace()
+
+
+func _furnace_bar(parent: Control, width: float, hint: String) -> ProgressBar:
+    var bar := ProgressBar.new()
+    bar.max_value = 1.0
+    bar.custom_minimum_size = Vector2(width, 9)
+    bar.show_percentage = false
+    bar.tooltip_text = hint
+    parent.add_child(bar)
+    return bar
+
+
+func refresh_furnace() -> void:
+    if _furnace == null or _fuel_progress == null:
+        return
+    _fuel_progress.value = _furnace.fuel_left / maxf(_furnace.fuel_total, 0.001)
+    _cook_progress.value = _furnace.progress / _furnace.COOK_TIME
+    for view in _extra_views:
+        view.set_stack(_furnace.slots[view.index])
+
+
+# ------------------------------------------------------------------ paleta criativa
+
+func _build_creative_tabs() -> void:
+    var tabs := HBoxContainer.new()
+    _right.add_child(tabs)
+    var crafting: Button = UI.button("Fabricação", 120.0, 32.0)
+    var items: Button = UI.button("Itens criativos", 140.0, 32.0)
+    tabs.add_child(crafting)
+    tabs.add_child(items)
+    _craft_group = VBoxContainer.new()
+    _palette_group = VBoxContainer.new()
+    _right.add_child(_craft_group)
+    _right.add_child(_palette_group)
+    _build_craft_grid(2, _craft_group)
+    _build_palette(_palette_group)
+    crafting.pressed.connect(_show_craft_tab.bind(true))
+    items.pressed.connect(_show_craft_tab.bind(false))
+    _show_craft_tab(false)
+
+
+func _show_craft_tab(show_crafting: bool) -> void:
+    _craft_group.visible = show_crafting
+    _palette_group.visible = not show_crafting
+
+
+func _build_palette(parent: VBoxContainer) -> void:
+    var hint: Label = UI.label("Modo criativo: clique em um item para colocá-lo no espaço selecionado da hotbar (direito = 1 unidade).", 14, UI.TEXT_DIM)
+    hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    hint.custom_minimum_size.x = 420.0
+    parent.add_child(hint)
+    var sc := ScrollContainer.new()
+    sc.custom_minimum_size = Vector2(430.0, 330.0)
+    sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    parent.add_child(sc)
+    var grid := GridContainer.new()
+    grid.columns = 8
+    grid.add_theme_constant_override("h_separation", 3)
+    grid.add_theme_constant_override("v_separation", 3)
+    sc.add_child(grid)
+    for id in ItemDB.creative_list():
+        var item_id: int = id
+        var sv = SlotView.new(46.0)
+        sv.output_only = true
+        sv.set_stack(Stack.new(item_id, ItemDB.max_stack(item_id)))
+        sv.slot_pressed.connect(_on_palette_pressed.bind(item_id))
+        grid.add_child(sv)
+
+
+func _on_palette_pressed(_view, button: int, item_id: int) -> void:
+    var n: int = ItemDB.max_stack(item_id) if button == MOUSE_BUTTON_LEFT else 1
+    var remaining: int = game.inventory.add_item(item_id, n)
+    if remaining > 0:
+        game.hud.add_message("Inventário cheio")
+    refresh()

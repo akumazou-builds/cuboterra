@@ -1,0 +1,98 @@
+extends RefCounted
+## Dados de uma coluna de chunk (16 x 128 x 16) e seu estado de malha.
+
+const Ids = preload("res://scripts/core/ids.gd")
+const BlockDB = preload("res://scripts/voxel/block_database.gd")
+
+const SIZE := 16
+const HEIGHT := 128
+const VOLUME := 32768
+const SECTIONS := 8
+
+var cx: int = 0
+var cz: int = 0
+## Índice = x + (z << 4) + (y << 8)
+var blocks: PackedByteArray = PackedByteArray()
+## Altura do bloco que bloqueia a luz do céu (cubos opacos, exceto folhas) por coluna.
+var top_hard: PackedByteArray = PackedByteArray()
+## Altura de folhas/água por coluna (atenuação suave da luz do céu).
+var top_soft: PackedByteArray = PackedByteArray()
+var top_occupied: PackedByteArray = PackedByteArray()
+var biomes: PackedByteArray = PackedByteArray()
+var ymax: int = 0
+## 0 = aguardando dados, 1 = dados prontos.
+var state: int = 0
+var simulating: bool = false
+var requested: bool = false
+var dirty_mask: int = 0
+var meshing: bool = false
+var meshing_mask: int = 0
+var meshed: bool = false
+var surface_only: bool = false
+var modified: bool = false
+## Posições (mundo) de tochas neste chunk.
+var torches: Array = []
+var root: Node3D = null
+var section_nodes: Array = []
+
+
+func _init(p_cx: int = 0, p_cz: int = 0) -> void:
+    cx = p_cx
+    cz = p_cz
+    section_nodes.resize(SECTIONS)
+
+
+func allocate() -> void:
+    blocks.resize(VOLUME)
+    top_hard.resize(256)
+    top_soft.resize(256)
+    top_occupied.resize(256)
+    biomes.resize(256)
+
+
+func _column_heights(i: int) -> void:
+    var hard_tbl: PackedByteArray = BlockDB.HARD_BLOCK
+    var soft_tbl: PackedByteArray = BlockDB.SOFT_BLOCK
+    var th: int = 0
+    var ts: int = 0
+    var occupied: int = -1
+    var y: int = HEIGHT - 1
+    while y >= 0:
+        var b: int = blocks[i + (y << 8)]
+        if occupied < 0 and b != Ids.AIR:
+            occupied = y
+        if ts == 0 and soft_tbl[b] == 1:
+            ts = y
+        if hard_tbl[b] == 1:
+            th = y
+            break
+        y -= 1
+    top_hard[i] = th
+    top_soft[i] = ts
+    top_occupied[i] = maxi(occupied, 0)
+
+
+func compute_heights() -> void:
+    for i in range(256):
+        _column_heights(i)
+    _update_ymax()
+
+
+func recompute_column(lx: int, lz: int) -> void:
+    _column_heights(lx + (lz << 4))
+    _update_ymax()
+
+
+func _update_ymax() -> void:
+    var m: int = 0
+    for i in range(256):
+        m = maxi(m, top_occupied[i])
+    ymax = m
+
+
+func scan_torches() -> void:
+    torches.clear()
+    var i: int = blocks.find(Ids.TORCH)
+    while i >= 0:
+        torches.append(Vector3i(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15)))
+        i = blocks.find(Ids.TORCH, i + 1)

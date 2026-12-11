@@ -1,0 +1,265 @@
+extends Control
+## HUD: mira, hotbar, vida, fome, ar, progresso de mineração, mensagens e informações de depuração (F3).
+
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+const ItemDB = preload("res://scripts/systems/item_database.gd")
+const Ids = preload("res://scripts/core/ids.gd")
+const UI = preload("res://scripts/ui/ui_theme.gd")
+const SlotView = preload("res://scripts/ui/slot_view.gd")
+
+const SLOT_PX := 52.0
+const GAP := 4.0
+
+var game: Node = null
+var _hotbar: Array = []
+var _left_hand_slot: Control
+var _hearts: Array = []
+var _food: Array = []
+var _bubbles: Array = []
+var _stat_rows: Control = null
+var _bar_holder: Control = null
+var _bar_fill: ColorRect = null
+var _bar_label: Label = null
+var _msg_box: VBoxContainer = null
+var _debug: Label = null
+var _name_label: Label = null
+var _name_t: float = 0.0
+var _water: ColorRect = null
+var _flash: ColorRect = null
+var _flash_t: float = 0.0
+var _debug_t: float = 0.0
+var _mode_label: Label = null
+
+
+func setup(g: Node) -> void:
+    game = g
+    theme = UI.get_theme()
+    set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _build()
+    game.inventory.changed.connect(refresh_hotbar)
+    game.interaction.selected_changed.connect(_on_selected_changed)
+    game.stats.changed.connect(refresh_stats)
+    game.interaction.progress_changed.connect(set_progress)
+    game.interaction.message.connect(add_message)
+    game.drops.picked.connect(_on_picked)
+    game.player.hurt.connect(flash_hurt)
+    refresh_hotbar()
+    refresh_stats()
+
+
+func _rect(color: Color) -> ColorRect:
+    var c := ColorRect.new()
+    c.color = color
+    c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    return c
+
+
+func _icon(tile: int, px: float) -> TextureRect:
+    var t := TextureRect.new()
+    t.texture = Atlas.icon(tile)
+    t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    t.stretch_mode = TextureRect.STRETCH_SCALE
+    t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    t.custom_minimum_size = Vector2(px, px)
+    t.size = Vector2(px, px)
+    return t
+
+
+func _build() -> void:
+    # efeitos de tela
+    _water = _rect(Color(0.1, 0.3, 0.62, 0.38))
+    _water.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _water.visible = false
+    add_child(_water)
+    _flash = _rect(Color(0.8, 0.05, 0.05, 0.0))
+    _flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    add_child(_flash)
+    # mira
+    for r in [Rect2(-8.0, -1.0, 16.0, 2.0), Rect2(-1.0, -8.0, 2.0, 16.0)]:
+        var c: ColorRect = _rect(Color(1.0, 1.0, 1.0, 0.85))
+        UI.place(c, 0.5, 0.5, r.position.x, r.position.y, r.position.x + r.size.x, r.position.y + r.size.y)
+        add_child(c)
+    # barra de progresso (mineração / comer)
+    _bar_holder = Control.new()
+    _bar_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(_bar_holder, 0.5, 0.5, -50.0, 24.0, 50.0, 34.0)
+    _bar_holder.visible = false
+    add_child(_bar_holder)
+    var bg: ColorRect = _rect(Color(0.0, 0.0, 0.0, 0.75))
+    bg.position = Vector2.ZERO
+    bg.size = Vector2(100.0, 8.0)
+    _bar_holder.add_child(bg)
+    _bar_fill = _rect(UI.AMBER)
+    _bar_fill.position = Vector2(1.0, 1.0)
+    _bar_fill.size = Vector2(0.0, 6.0)
+    _bar_holder.add_child(_bar_fill)
+    # hotbar
+    var total_w: float = SLOT_PX * 9.0 + GAP * 8.0
+    var holder := Control.new()
+    holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(holder, 0.5, 1.0, -total_w * 0.5, -SLOT_PX - 14.0, total_w * 0.5, -14.0)
+    add_child(holder)
+    var backing := Panel.new()
+    backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    backing.position = Vector2(-8, -8)
+    backing.size = Vector2(total_w + 16, SLOT_PX + 16)
+    var frame: StyleBoxFlat = UI.box(Color(0.07, 0.105, 0.12, 0.94), Color("#65776d"), 1)
+    frame.set_corner_radius_all(11)
+    frame.shadow_color = Color(0.0, 0.0, 0.0, 0.40)
+    frame.shadow_size = 5
+    frame.shadow_offset = Vector2(0, 3)
+    backing.add_theme_stylebox_override("panel", frame)
+    holder.add_child(backing)
+    for i in range(9):
+        var sv = SlotView.new(SLOT_PX, i + 1)
+        sv.position = Vector2(float(i) * (SLOT_PX + GAP), 0.0)
+        sv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        holder.add_child(sv)
+        _hotbar.append(sv)
+    _left_hand_slot = SlotView.new(SLOT_PX)
+    _left_hand_slot.position = Vector2(-SLOT_PX - 17, 0)
+    _left_hand_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    holder.add_child(_left_hand_slot)
+    # vida, fome e ar
+    _stat_rows = Control.new()
+    _stat_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(_stat_rows, 0.5, 1.0, -total_w * 0.5, -SLOT_PX - 14.0 - 55.0, total_w * 0.5, -SLOT_PX - 14.0 - 11.0)
+    add_child(_stat_rows)
+    for i in range(10):
+        var h: TextureRect = _icon(Atlas.HEART_FULL, 20.0)
+        h.position = Vector2(float(i) * 18.0, 24.0)
+        _stat_rows.add_child(h)
+        _hearts.append(h)
+        var f: TextureRect = _icon(Atlas.FOOD_FULL, 20.0)
+        f.position = Vector2(total_w - 20.0 - float(i) * 18.0, 24.0)
+        _stat_rows.add_child(f)
+        _food.append(f)
+        var b: TextureRect = _icon(Atlas.BUBBLE, 18.0)
+        b.position = Vector2(total_w - 20.0 - float(i) * 18.0, 2.0)
+        b.visible = false
+        _stat_rows.add_child(b)
+        _bubbles.append(b)
+    # nome do item selecionado
+    _name_label = UI.outlined(UI.label("", 20, UI.TEXT), 6)
+    _name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    UI.place(_name_label, 0.5, 1.0, -250.0, -SLOT_PX - 14.0 - 82.0, 250.0, -SLOT_PX - 14.0 - 56.0)
+    _name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(_name_label)
+    # mensagens de coleta
+    _msg_box = VBoxContainer.new()
+    _msg_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _msg_box.add_theme_constant_override("separation", 2)
+    UI.place(_msg_box, 0.0, 0.0, 14.0, 14.0, 420.0, 200.0)
+    add_child(_msg_box)
+    # modo de jogo (canto superior direito)
+    _mode_label = UI.outlined(UI.label("", 15, UI.TEXT_DIM), 5)
+    _mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    UI.place(_mode_label, 1.0, 0.0, -320.0, 10.0, -12.0, 34.0)
+    _mode_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(_mode_label)
+    # depuração
+    _debug = UI.outlined(UI.label("", 14, Color(0.95, 0.95, 0.8)), 5)
+    UI.place(_debug, 0.0, 0.0, 14.0, 120.0, 620.0, 460.0)
+    _debug.visible = false
+    _debug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(_debug)
+    _mode_label.text = "Criativo" if game.creative else "Sobrevivência · %s" % Ids.DIFFICULTY_NAMES[game.difficulty]
+
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event.is_action_pressed("debug_info"):
+        _debug.visible = not _debug.visible
+
+
+func refresh_hotbar() -> void:
+    for i in range(9):
+        var sv = _hotbar[i]
+        sv.set_stack(game.inventory.get_stack(i))
+        sv.set_selected(i == game.interaction.selected and game.interaction.active_hand == 0)
+    _left_hand_slot.set_stack(game.inventory.get_stack(game.inventory.OFF_HAND))
+    _left_hand_slot.set_selected(game.interaction.active_hand == 1)
+
+
+func _on_selected_changed(_i: int) -> void:
+    refresh_hotbar()
+    var s = game.inventory.get_stack(game.interaction.active_slot())
+    _name_label.text = "" if s == null else ItemDB.item_name(s.id)
+    _name_t = 2.0
+
+
+func refresh_stats() -> void:
+    var st = game.stats
+    _stat_rows.visible = st.enabled
+    if not st.enabled:
+        return
+    for i in range(10):
+        var v: float = st.health - float(i) * 2.0
+        var ht: int = Atlas.HEART_EMPTY
+        if v >= 2.0:
+            ht = Atlas.HEART_FULL
+        elif v >= 1.0:
+            ht = Atlas.HEART_HALF
+        _hearts[i].texture = Atlas.icon(ht)
+        var fv: float = st.hunger - float(i) * 2.0
+        var ft: int = Atlas.FOOD_EMPTY
+        if fv >= 2.0:
+            ft = Atlas.FOOD_FULL
+        elif fv >= 1.0:
+            ft = Atlas.FOOD_HALF
+        _food[i].texture = Atlas.icon(ft)
+
+
+func set_progress(value: float, _label: String) -> void:
+    if value <= 0.0:
+        _bar_holder.visible = false
+        return
+    _bar_holder.visible = true
+    _bar_fill.size = Vector2(98.0 * clampf(value, 0.0, 1.0), 6.0)
+
+
+func add_message(text: String) -> void:
+    var l: Label = UI.outlined(UI.label(text, 17, UI.TEXT), 5)
+    l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _msg_box.add_child(l)
+    while _msg_box.get_child_count() > 6:
+        _msg_box.get_child(0).queue_free()
+        _msg_box.remove_child(_msg_box.get_child(0))
+    var tw: Tween = create_tween()
+    tw.tween_interval(3.0)
+    tw.tween_property(l, "modulate:a", 0.0, 0.8)
+    tw.tween_callback(l.queue_free)
+
+
+func _on_picked(item_id: int, amount: int) -> void:
+    add_message("+%d %s" % [amount, ItemDB.item_name(item_id)])
+
+
+func flash_hurt() -> void:
+    _flash_t = 0.35
+
+
+func _process(delta: float) -> void:
+    if game == null:
+        return
+    if _name_t > 0.0:
+        _name_t -= delta
+        _name_label.modulate.a = clampf(_name_t / 0.6, 0.0, 1.0)
+    if _flash_t > 0.0:
+        _flash_t = maxf(0.0, _flash_t - delta)
+        _flash.color.a = _flash_t * 0.9
+    var p = game.player
+    _water.visible = p.head_in_water
+    var st = game.stats
+    if st.enabled:
+        var air: float = st.air
+        for i in range(10):
+            _bubbles[i].visible = p.head_in_water or air < 9.9
+            if _bubbles[i].visible:
+                _bubbles[i].modulate.a = 1.0 if float(i) < ceilf(air) else 0.0
+    if _debug.visible:
+        _debug_t -= delta
+        if _debug_t <= 0.0:
+            _debug_t = 0.25
+            _debug.text = game.debug_text()

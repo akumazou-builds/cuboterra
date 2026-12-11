@@ -1,0 +1,276 @@
+extends Node3D
+## Gerencia os inimigos: geração noturna na superfície, remoção por distância e raycast de ataque.
+
+const Ids = preload("res://scripts/core/ids.gd")
+const Animal = preload("res://scripts/systems/animal.gd")
+const Mob = preload("res://scripts/systems/mob.gd")
+
+const MAX_MOBS := 8
+
+var world: Node3D = null
+var player: CharacterBody3D = null
+var drops: Node3D = null
+var sky: Node3D = null
+var difficulty: int = 2
+var daylight: float = 1.0
+var mobs: Array = []
+var animals: Array = []
+var _stored_guardians: Array = []
+var _animal_spawn_t: float = 2.0
+
+var _spawn_t: float = 5.0
+
+
+func setup(p_world: Node3D, p_player: CharacterBody3D, p_drops: Node3D, p_sky: Node3D, p_difficulty: int) -> void:
+    world = p_world
+    player = p_player
+    drops = p_drops
+    sky = p_sky
+    difficulty = p_difficulty
+
+
+func _damage_for_difficulty() -> float:
+    if difficulty <= 1:
+        return 2.0
+    if difficulty == 2:
+        return 3.0
+    return 4.5
+
+
+func _process(delta: float) -> void:
+    if world == null or player == null:
+        return
+    daylight = sky.daylight
+    _spawn_t -= delta
+    if _spawn_t <= 0.0:
+        _spawn_t = 3.0
+        _try_spawn()
+    _update_animals(delta)
+    var i: int = mobs.size() - 1
+    while i >= 0:
+        var m = mobs[i]
+        if not is_instance_valid(m):
+            mobs.remove_at(i)
+        elif not _in_active_area(m.global_position) or m.global_position.distance_to(player.global_position) > 64.0:
+            m.queue_free()
+            mobs.remove_at(i)
+        else:
+            m.set_light(lerpf(0.4, 1.0, daylight))
+        i -= 1
+
+
+func _update_animals(delta: float) -> void:
+    if player.frozen:
+        return
+    for i in range(animals.size() - 1, -1, -1):
+        var animal = animals[i]
+        if not is_instance_valid(animal):
+            animals.remove_at(i)
+        elif not _in_active_area(animal.global_position) or animal.global_position.distance_squared_to(player.global_position) > 68.0 * 68.0:
+            if animal.persistent or animal.kind == Animal.Kind.SNOW_GUARDIAN:
+                _stored_guardians.append(_guard_state(animal))
+            animal.queue_free()
+            animals.remove_at(i)
+    _animal_spawn_t -= delta
+    if _animal_spawn_t > 0.0:
+        return
+    _animal_spawn_t = 3.5
+    for i in range(_stored_guardians.size() - 1, -1, -1):
+        var saved: Dictionary = _stored_guardians[i]
+        var point := Vector3(float(saved.x), float(saved.y), float(saved.z))
+        if point.distance_squared_to(player.global_position) < 48.0 * 48.0 and _in_active_area(point):
+            spawn_animal(int(saved.get("kind", Animal.Kind.SNOW_GUARDIAN)), point, saved)
+            _stored_guardians.remove_at(i)
+    if animals.size() >= 13:
+        return
+    for _attempt in range(4):
+        var angle: float = randf_range(0.0, TAU)
+        var distance: float = randf_range(12.0, 33.0)
+        var x: int = floori(player.global_position.x + cos(angle) * distance)
+        var z: int = floori(player.global_position.z + sin(angle) * distance)
+        var y: int = world.find_standing_y(x, z)
+        if y < 0 or not world.is_simulation_active(x, z) or world.get_block(x, y - 1, z) != Ids.GRASS:
+            continue
+        var biome: int = world.get_biome(x, z)
+        var variants: Array[int] = [0,1,2,3,6,8] if biome in [Ids.BIOME_PLAINS, Ids.BIOME_SAVANNA] else [0,1,6,7,8]
+        var species: int = variants.pick_random()
+        spawn_animal(species, Vector3(x + 0.5, y + 0.02, z + 0.5))
+        return
+
+
+func _in_active_area(point: Vector3) -> bool:
+    return world.is_simulation_active(floori(point.x), floori(point.z))
+
+
+func spawn_animal(species: int, point: Vector3, data: Dictionary = {}):
+    var instance = Animal.new()
+    add_child(instance)
+    instance.global_position = point
+    instance.setup(self, species, data)
+    animals.append(instance)
+    instance.died.connect(func(dead: Node3D) -> void: animals.erase(dead))
+    return instance
+
+
+func spawn_snow_guardian(point: Vector3) -> bool:
+    for animal in animals:
+        if is_instance_valid(animal) and animal.kind == Animal.Kind.SNOW_GUARDIAN and animal.global_position.distance_squared_to(point) < 36.0:
+            return false
+    if animals.size() >= 18 or not _in_active_area(point):
+        return false
+    spawn_animal(Animal.Kind.SNOW_GUARDIAN, point)
+    return true
+
+
+func _guard_state(animal: Node3D) -> Dictionary:
+    var p: Vector3 = animal.global_position
+    return {"type": 5, "x": p.x, "y": p.y, "z": p.z, "hp": animal.hp,
+        "kind": animal.kind, "persistent": true, "juvenile": animal.juvenile, "dwarf": animal.dwarf,
+        "saddle": animal.saddle, "speed": animal.run_speed, "jump": animal.jump_height,
+        "growth": animal.growth_at, "breed_again": animal.breed_again}
+
+
+func saved_guardians() -> Array:
+    var saved: Array = _stored_guardians.duplicate()
+    for animal in animals:
+        if is_instance_valid(animal) and (animal.persistent or animal.kind == Animal.Kind.SNOW_GUARDIAN) and animal.hp > 0.0:
+            saved.append(_guard_state(animal))
+    return saved
+
+
+func restore_guardian(data: Dictionary) -> void:
+    if data.has_all(["x", "y", "z", "hp"]):
+        _stored_guardians.append(data)
+
+
+func feed_for_breeding(animal: Node3D, food: int, now: float) -> bool:
+    if not animals.has(animal) or animal.juvenile or animal.kind in [Animal.Kind.SNOW_GUARDIAN, Animal.Kind.PONY, Animal.Kind.NESS, Animal.Kind.BOAT]:
+        return false
+    if animal.breed_again > now or animal.fed_until > now or (animal.kind == Animal.Kind.HORSE and food != Ids.APPLE):
+        return false
+    if food != Ids.APPLE and food != Ids.BERRIES:
+        return false
+    animal.fed_until = now + 24.0
+    for mate in animals:
+        if mate == animal or not is_instance_valid(mate) or mate.kind != animal.kind or mate.juvenile or mate.fed_until <= now:
+            continue
+        if mate.global_position.distance_squared_to(animal.global_position) > 36.0:
+            continue
+        mate.fed_until = 0.0
+        animal.fed_until = 0.0
+        mate.breed_again = now + 60.0
+        animal.breed_again = now + 60.0
+        var horse: bool = animal.kind == Animal.Kind.HORSE
+        var birth_roll: int = randi_range(1,512) if horse else 0
+        var birth: Dictionary = inherited_traits(animal.run_speed,mate.run_speed,animal.jump_height,mate.jump_height,birth_roll)
+        birth.merge({"juvenile": true, "persistent": true, "growth": now + 120.0})
+        spawn_animal(Animal.Kind.PONY if horse else animal.kind,(animal.global_position + mate.global_position) * 0.5,birth)
+        get_parent().count_event("Filhotes nascidos")
+        break
+    return true
+
+
+static func inherited_traits(speed_a: float, speed_b: float, jump_a: float, jump_b: float, roll: int) -> Dictionary:
+    return {"speed": clampf((speed_a+speed_b)*0.5+0.5,7.0,15.0),
+        "jump": clampf((jump_a+jump_b)*0.5+0.5,1.6,6.0), "dwarf": roll == 512}
+
+
+func try_lake_monster(point: Vector3, played: float) -> bool:
+    if played < 28800.0 or randi_range(1,256) != 1:
+        return false
+    var coord := Vector3i(point.floor())
+    if world.generator.n_lake.get_noise_2d(coord.x,coord.z) < 0.38:
+        return false
+    if not world.water_contains(point + Vector3.DOWN * 2.0):
+        return false
+    for animal in animals:
+        if animal.kind == Animal.Kind.NESS:
+            return false
+    spawn_animal(Animal.Kind.NESS,point+Vector3.DOWN*1.5,{"persistent":true})
+    return true
+
+
+func _try_spawn() -> void:
+    if difficulty == 0 or player.creative or player.frozen:
+        return
+    if daylight > 0.3 or mobs.size() >= MAX_MOBS:
+        return
+    var a: float = randf() * TAU
+    var d: float = randf_range(18.0, 30.0)
+    var wx: int = floori(player.global_position.x + cos(a) * d)
+    var wz: int = floori(player.global_position.z + sin(a) * d)
+    var sy: int = world.find_standing_y(wx, wz)
+    if sy < 0 or not world.is_simulation_active(wx, wz) or not world.sky_exposed(wx, sy, wz):
+        return
+    var m = Mob.new()
+    add_child(m)
+    m.global_position = Vector3(float(wx) + 0.5, float(sy) + 0.01, float(wz) + 0.5)
+    m.setup(self, world, player, _damage_for_difficulty())
+    m.died.connect(_on_mob_died)
+    mobs.append(m)
+
+
+func _on_mob_died(m) -> void:
+    mobs.erase(m)
+
+
+func drop_loot(pos: Vector3) -> void:
+    if drops == null:
+        return
+    if randf() < 0.75:
+        drops.spawn(pos, Ids.RAW_MEAT, randi_range(1, 2))
+
+
+func _ray_aabb(o: Vector3, d: Vector3, bmin: Vector3, bmax: Vector3) -> float:
+    var tmin: float = 0.0
+    var tmax: float = 1.0e30
+    for axis in range(3):
+        var oa: float = o[axis]
+        var da: float = d[axis]
+        if absf(da) < 1.0e-8:
+            if oa < bmin[axis] or oa > bmax[axis]:
+                return -1.0
+        else:
+            var t1: float = (bmin[axis] - oa) / da
+            var t2: float = (bmax[axis] - oa) / da
+            if t1 > t2:
+                var tmp: float = t1
+                t1 = t2
+                t2 = tmp
+            tmin = maxf(tmin, t1)
+            tmax = minf(tmax, t2)
+            if tmin > tmax:
+                return -1.0
+    return tmin
+
+
+## Mob mais próximo atingido pelo raio: {} ou {"mob": mob, "dist": float}.
+func raycast_mob(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
+    var best: Dictionary = {}
+    var best_t: float = max_dist
+    var dn: Vector3 = dir.normalized()
+    for m in mobs + animals:
+        if not is_instance_valid(m) or m.hp <= 0.0:
+            continue
+        var p: Vector3 = m.global_position
+        var w: float = m.body.half_w + 0.10
+        var t: float = _ray_aabb(origin, dn, p + Vector3(-w, 0, -w), p + Vector3(w, m.body.height + 0.08, w))
+        if t >= 0.0 and t <= best_t:
+            best_t = t
+            best = {"mob": m, "dist": t}
+    return best
+
+
+## Algum mob ocupa a célula (para impedir colocar blocos dentro de criaturas)?
+func cell_blocked(pos: Vector3i) -> bool:
+    for m in mobs + animals:
+        if is_instance_valid(m) and m.body.intersects_cell(pos.x, pos.y, pos.z):
+            return true
+    return false
+
+
+func clear_all() -> void:
+    for m in mobs:
+        if is_instance_valid(m):
+            m.queue_free()
+    mobs.clear()
