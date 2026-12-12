@@ -44,6 +44,12 @@ static func _food(n: String, tile: int, points: float) -> Dictionary:
 
 static func _build_items() -> Dictionary:
     var d: Dictionary = {}
+    d[Ids.GLASS_BOTTLE] = _mat("Frasco de vidro",230)
+    d[Ids.HONEY_BOTTLE] = _food("Frasco de mel",231,6.0)
+    d[Ids.HONEY_BOTTLE]["stack"] = 16
+    d[Ids.HONEYCOMB] = _mat("Favo de mel",232)
+    d[Ids.SHEARS] = _mat("Tesoura",233)
+    d[Ids.SHEARS]["stack"] = 1
     d[Ids.STICK] = _mat("Graveto", Atlas.STICK)
     d[Ids.COAL] = _mat("Carvão", Atlas.COAL)
     d[Ids.IRON_INGOT] = _mat("Lingote de ferro", Atlas.IRON_INGOT)

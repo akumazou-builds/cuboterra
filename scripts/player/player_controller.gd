@@ -79,6 +79,7 @@ var flying: bool = false
 var frozen: bool = true
 ## Falso quando algum menu/inventário está aberto.
 var input_enabled: bool = false
+var _water_exit: bool = false
 var in_water: bool = false
 var head_in_water: bool = false
 var sneaking: bool = false
@@ -116,6 +117,7 @@ var _swing: float = 0.0
 var _stride: float = 0.0
 var _stride_weight: float = 0.0
 var _arm_bob := Vector2.ZERO
+var _left_arm_bob := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -129,6 +131,9 @@ func _ready() -> void:
     camera.near = 0.05
     head.add_child(camera)
     camera.current = true
+    var listener := AudioListener3D.new()
+    camera.add_child(listener)
+    listener.make_current()
     _build_player_model()
     _fov_current = Settings.fov
     body.half_w = 0.3
@@ -263,16 +268,20 @@ func _animate_player(delta: float) -> void:
     _idle_phase = fposmod(_idle_phase + delta * 2.8, TAU)
     _turn_sway = _turn_sway.lerp(Vector2.ZERO, minf(delta * 8.0, 1.0))
     var action_size: float = 1.0 if _swing_style == 0 else 0.62
+    var swing_item: int = _left_id if _swing_left else _held_item_id
+    var sword_slash: bool = _swing_style == 0 and ItemDB.tool_type(swing_item) == BlockDB.TOOL_SWORD
+    var slash: float = swing * (1.0 if sword_slash else 0.0)
     var hit: float = swing * action_size
     var eat: float = swing if _swing_style == 2 else 0.0
 
     _avatar_legs[0].rotation.x = 0.78 * stride_angle - 0.25 * jump_pose
     _avatar_legs[1].rotation.x = -0.78 * stride_angle + 0.39 * jump_pose
     var left_hit: float = hit if _swing_left else 0.0
+    var left_windup: float = windup if _swing_left else 0.0
     _avatar_arms[0].rotation.x = -0.48 * stride_angle + 0.30 * jump_pose + left_hit * 1.18 + (0.42 if _left_id != 0 else 0.0)
     _left_world_wrist.rotation.x = -0.27 * left_hit
     _left_arm.rotation = Vector3(0.29 + 0.70 * left_hit, -0.22 - 0.52 * left_hit, 0.27)
-    _left_wrist.rotation = Vector3(-0.17 * left_hit, -0.38 * left_hit, 0.35 * left_hit)
+    _left_wrist.rotation = Vector3(-0.17 * left_hit, -0.38 * left_hit, 0.35 * left_hit + (slash * 0.58 if _swing_left else 0.0))
     if _swing_left:
         hit = 0.0
         windup = 0.0
@@ -287,9 +296,14 @@ func _animate_player(delta: float) -> void:
     _avatar_head.rotation.z = -_avatar.rotation.z
 
     _arm_bob = Vector2(stride_angle * 0.055 - 0.19 * hit - 0.09 * eat + 0.06 * windup, lift * 0.052 + 0.060 * hit + 0.14 * eat - 0.23 * equip - 0.057 * jump_pose)
+    _left_arm_bob = Vector2(-stride_angle * 0.055 + left_hit * 0.19 - left_windup * 0.06, lift * 0.052 + left_hit * 0.07 - 0.057 * jump_pose)
+    if in_water and stepping:
+        _arm_bob.y += 0.025 * sin(_stride)
+        _left_arm_bob.y -= 0.025 * sin(_stride)
+    _left_arm_bob += _turn_sway * 0.25 + Vector2(0, sin(_idle_phase) * 0.009)
     _arm_bob += _turn_sway * 0.25 + Vector2(0, sin(_idle_phase) * 0.009)
     _first_person_arm.rotation = Vector3(0.29 + 0.70 * hit - 0.32 * windup + 0.19 * equip, 0.22 + 0.52 * hit - 0.30 * eat, -0.27 + 0.09 * stride_angle)
-    _wrist.rotation = Vector3(-0.17 * hit + 0.32 * eat, 0.38 * hit - 0.21 * windup, -0.35 * hit)
+    _wrist.rotation = Vector3(-0.17 * hit + 0.32 * eat, 0.38 * hit - 0.21 * windup, -0.35 * hit - (0.58 * slash if not _swing_left else 0.0))
     _light_probe -= delta
     if _light_probe <= 0.0:
         _light_probe = 0.14
@@ -307,7 +321,7 @@ func _update_camera() -> void:
         camera.rotation.y = 0.0
         var view_scale: float = tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(37.5))
         _first_person_arm.position = Vector3((0.48 + _arm_bob.x) * view_scale, (-0.45 + _arm_bob.y) * view_scale, -0.68)
-        _left_arm.position = Vector3((-0.48 + _arm_bob.x) * view_scale, (-0.45 + _arm_bob.y) * view_scale, -0.68)
+        _left_arm.position = Vector3((-0.48 + _left_arm_bob.x) * view_scale, (-0.45 + _left_arm_bob.y) * view_scale, -0.68)
         return
     var side: float = 1.0 if camera_view == 1 else -1.0
     var distance: float = 4.0
@@ -512,6 +526,8 @@ func _physics_process(delta: float) -> void:
     var horizontal := Vector2(velocity.x, velocity.z)
     var on_ground: bool = body.on_floor
     if on_ground or flying or in_water:
+        _water_exit = false
+    if on_ground or flying or in_water or _water_exit:
         var accel: float = 12.0 if in_water else (24.0 if flying else 18.0)
         if desired.is_zero_approx() and not flying and not in_water:
             accel = 14.0
@@ -534,9 +550,13 @@ func _physics_process(delta: float) -> void:
     elif in_water:
         velocity.y -= 1.875 * delta
         if want_jump:
-            velocity.y = move_toward(velocity.y, 3.8, 30.0 * delta)
-            if body.blocked_x or body.blocked_z:
-                velocity.y = maxf(velocity.y, 6.5)
+            velocity.y = move_toward(velocity.y, 4.4, 32.0 * delta)
+            # O último impulso acontece junto à superfície, mesmo chegando de frente ou na diagonal.
+            if not world.water_contains(body.pos + Vector3.UP * 0.42):
+                velocity.y = maxf(velocity.y, JUMP_V + 1.1)
+                _water_exit = true
+                _launch_speed = SWIM_SPEED
+                fall_peak = body.pos.y
         else:
             velocity.y = move_toward(velocity.y, -1.4, 12.0 * delta)
     else:

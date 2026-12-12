@@ -130,12 +130,10 @@ static func item_mesh(id: int) -> ArrayMesh:
 ## Ferramentas centradas na pegada, com cabo longitudinal e lâmina volumétrica.
 static func _tool_mesh(id: int) -> ArrayMesh:
     var kind: int = ItemDB.tool_type(id)
-    var tier: int = ItemDB.tool_tier(id)
-    var head_tile: int = Atlas.PLANKS
-    if tier == 2:
-        head_tile = Atlas.STONE
-    elif tier >= 3:
-        head_tile = Atlas.POLISHED
+    var sword_style: int = clampi(ItemDB.tool_tier(id) - 1, 0, 2)
+    if id >= Ids.EXTRA_TOOL_FIRST:
+        sword_style = 3 + (id - Ids.EXTRA_TOOL_FIRST) / 4
+    var head_tile: int = 209 + sword_style
     var parts: Array = []
     if id == Ids.STICK:
         parts.append([Vector3(0.063, 0.38, 0.058), Vector3(0, 0.08, 0), Atlas.OAK_LOG_SIDE])
@@ -148,7 +146,7 @@ static func _tool_mesh(id: int) -> ArrayMesh:
             BlockDB.TOOL_AXE:
                 parts.append([Vector3(0.17, 0.115, 0.085), Vector3(-0.052, 0.26, 0), head_tile])
                 parts.append([Vector3(0.095, 0.195, 0.052), Vector3(-0.156, 0.245, 0), head_tile])
-                parts.append([Vector3(0.035, 0.16, 0.037), Vector3(-0.216, 0.25, 0), head_tile])
+                parts.append([Vector3(0.035, 0.16, 0.044), Vector3(-0.216, 0.25, 0), head_tile, Vector2(1,1), true])
             BlockDB.TOOL_PICKAXE:
                 parts.append([Vector3(0.32, 0.065, 0.077), Vector3(0, 0.285, 0), head_tile])
                 for side in [-1.0, 1.0]:
@@ -156,11 +154,27 @@ static func _tool_mesh(id: int) -> ArrayMesh:
                     parts.append([Vector3(0.055, 0.065, 0.045), Vector3(side * 0.212, 0.215, 0), head_tile])
             BlockDB.TOOL_SHOVEL:
                 parts.append([Vector3(0.15, 0.205, 0.050), Vector3(0, 0.365, 0), head_tile])
-                parts.append([Vector3(0.096, 0.052, 0.041), Vector3(0, 0.481, 0), head_tile])
+                parts.append([Vector3(0.096, 0.052, 0.041), Vector3(0, 0.481, 0), head_tile, Vector2(.24,.60)])
             BlockDB.TOOL_SWORD:
-                parts.append([Vector3(0.205, 0.055, 0.078), Vector3(0, 0.123, 0), Atlas.OAK_LOG_SIDE])
-                parts.append([Vector3(0.109, 0.365, 0.050), Vector3(0, 0.32, 0), head_tile])
-                parts.append([Vector3(0.062, 0.070, 0.039), Vector3(0, 0.524, 0), head_tile])
+                var width: float = [0.10, 0.14, 0.09, 0.12, 0.10, 0.135, 0.16][sword_style]
+                var blade: float = [0.30, 0.32, 0.46, 0.38, 0.49, 0.43, 0.52][sword_style]
+                var guard: float = [0.16, 0.19, 0.23, 0.25, 0.22, 0.27, 0.29][sword_style]
+                parts.append([Vector3(guard, 0.046, 0.088), Vector3(0, 0.126, 0), 216])
+                # Perfil da lâmina em cinco segmentos: sabre curvo, folha de diamante e gumes de deborita.
+                const WIDTHS := [[1,.96,.89,.75,.47], [1,1,.98,.80,.56], [.95,.90,.85,.76,.48],
+                    [.80,.86,1.05,1.15,.64], [.70,.91,1.16,.88,.48], [1.16,1,.80,.67,.51], [1.16,.78,1.03,.72,.49]]
+                for segment in range(5):
+                    var bend: float = (0.004 * segment * segment) if sword_style == 3 else 0.0
+                    var span: float = blade / 5.0
+                    parts.append([Vector3(width * WIDTHS[sword_style][segment],span,0.040),
+                        Vector3(bend,0.15+span*(segment+0.5),0),head_tile,
+                        Vector2(float(WIDTHS[sword_style][segment+1])/WIDTHS[sword_style][segment] if segment<4 else 0.45,1.0)])
+                parts.append([Vector3(width*0.22,0.048,0.028),
+                    Vector3(0.067 if sword_style == 3 else 0.0,0.174+blade,0),head_tile,Vector2(0.08,0.12)])
+                parts.append([Vector3(0.078, 0.046, 0.074), Vector3(0, -0.134, 0), 216])
+                if sword_style >= 3:
+                    for side in [-1, 1]:
+                        parts.append([Vector3(0.037, 0.078, 0.070), Vector3(side * (guard * 0.5 - 0.016), 0.148, 0), head_tile])
     var vertices := PackedVector3Array()
     var uvs := PackedVector2Array()
     var colors := PackedColorArray()
@@ -174,11 +188,47 @@ static func _tool_mesh(id: int) -> ArrayMesh:
             for n in range(4):
                 var unit: Vector3 = FACE_VERTS[face][n]
                 var uv: Vector2 = FACE_UVS[face][n]
-                vertices.append(center + (unit - Vector3.ONE * 0.5) * size)
+                var local := (unit - Vector3.ONE * 0.5) * size
+                if part.size() > 3 and unit.y > 0.5:
+                    local.x *= part[3].x
+                    local.z *= part[3].y
+                if part.size() > 4 and unit.x < 0.5:
+                    local.z *= 0.18
+                vertices.append(center + local)
                 uvs.append(rect.position + uv * rect.size)
                 colors.append(Color(1, 0.25, FACE_SHADE[face], 0))
             indices.append_array(PackedInt32Array([start, start + 1, start + 2, start, start + 2, start + 3]))
     return _finish(vertices, uvs, colors, indices)
+
+
+# Tórax equino com faces planas e uma faixa UV contínua por flanco.
+static func equine_barrel(tile: int) -> ArrayMesh:
+    var verts := PackedVector3Array()
+    var colors := PackedColorArray()
+    var uvs := PackedVector2Array()
+    var indices := PackedInt32Array()
+    var rect := tile_rect(tile)
+    const RING := [Vector2(-0.68,1),Vector2(0.68,1),Vector2(1,0.61),Vector2(1,-0.48),
+        Vector2(0.65,-1),Vector2(-0.65,-1),Vector2(-1,-0.48),Vector2(-1,0.61)]
+    # z, raio transversal, raio vertical, altura da linha dorsal
+    const RIBS := [Vector4(-.52,.35,.36,-.02),Vector4(-.34,.48,.51,.035),
+        Vector4(-.12,.50,.50,.025),Vector4(.11,.45,.425,.02),
+        Vector4(.33,.515,.50,.055),Vector4(.52,.40,.41,.015)]
+    for r in range(RIBS.size()):
+        var rib: Vector4 = RIBS[r]
+        for pt: Vector2 in RING:
+            verts.append(Vector3(pt.x*rib.y,pt.y*rib.z+rib.w,rib.x))
+            uvs.append(rect.position+Vector2(clampf(rib.x+.5,0,1),.5-pt.y*.49)*rect.size)
+            colors.append(Color(1,0,0.83+pt.y*.13,0))
+    for r in range(RIBS.size()-1):
+        for n in range(8):
+            var a := r*8+n
+            var b := r*8+(n+1)%8
+            indices.append_array(PackedInt32Array([a,b,a+8,b,b+8,a+8]))
+    for n in range(1,7):
+        var k := (RIBS.size()-1)*8
+        indices.append_array(PackedInt32Array([0,n+1,n,k,k+n,k+n+1]))
+    return _finish(verts,uvs,colors,indices)
 
 
 ## Contorno em linhas de um cubo unitário (seleção de bloco).

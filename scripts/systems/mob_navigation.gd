@@ -2,9 +2,10 @@ extends RefCounted
 ## Busca local na grade de voxels. Limita o trabalho por busca e permite subir um bloco.
 
 const CARDINAL: Array[Vector3i] = [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]
-const MAX_VISITS := 150
+const Ids = preload("res://scripts/core/ids.gd")
+const MAX_VISITS := 100
 const SEARCH_RADIUS := 16
-const STEP_HEIGHTS: Array[int] = [0, 1, -1, -2]
+const STEP_HEIGHTS: Array[int] = [0, -1, 1]
 
 
 static func _solid(world: Node3D, p: Vector3i) -> bool:
@@ -16,11 +17,32 @@ static func _clear(world: Node3D, p: Vector3i) -> bool:
 
 
 static func _supported(world: Node3D, p: Vector3i) -> bool:
-    return _solid(world, p + Vector3i.DOWN) or world.water_contains(Vector3(p) + Vector3(0.5, 0.08, 0.5))
+    var ground: int = world.get_block(p.x,p.y-1,p.z)
+    return ground >= 0 and _solid(world,p+Vector3i.DOWN) and not Ids.is_water(world.get_block(p.x,p.y,p.z))
 
+static func stance(world: Node3D, body, at: Vector3) -> bool:
+    var foot := Vector3i(at.floor())
+    var snow: float = Ids.snow_height(world.get_block(foot.x,foot.y,foot.z))
+    if snow > 0.0:
+        at.y = maxf(at.y,float(foot.y)+snow+0.002)
+    if body.overlaps(world, at):
+        return false
+    var y := floori(at.y + 0.002)
+    for x in range(floori(at.x-body.half_w+0.001), ceili(at.x+body.half_w-0.001)):
+        for z in range(floori(at.z-body.half_w+0.001), ceili(at.z+body.half_w-0.001)):
+            if not _supported(world,Vector3i(x,y,z)):
+                return false
+    return true
 
-static func _step(world: Node3D, from: Vector3i, to: Vector3i) -> bool:
+static func hazard_changed(old: int, now: int) -> bool:
+    if old == now or (Ids.is_water(old) and Ids.is_water(now)):
+        return false
+    return true
+
+static func _step(world: Node3D, from: Vector3i, to: Vector3i, body = null) -> bool:
     if not _clear(world, to) or not _supported(world, to):
+        return false
+    if body != null and not stance(world,body,Vector3(to)+Vector3(0.5,0.002,0.5)):
         return false
     if to.y > from.y:
         return not _solid(world, from + Vector3i.UP * 2)
@@ -36,9 +58,10 @@ static func _score(a: Vector3i, b: Vector3i) -> int:
     return (d.x + d.z) * 10 + d.y * 8
 
 
-static func route(world: Node3D, start: Vector3i, goal: Vector3i) -> Array[Vector3i]:
+static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null) -> Array[Vector3i]:
     var frontier: Array[Vector3i] = [start]
     var previous: Dictionary = {}
+    var risks: Dictionary = {}
     var cost: Dictionary = {start: 0}
     var best: Vector3i = start
     var best_distance: int = _score(start, goal)
@@ -66,7 +89,17 @@ static func route(world: Node3D, start: Vector3i, goal: Vector3i) -> Array[Vecto
                 if absi(next.x - start.x) > SEARCH_RADIUS or absi(next.z - start.z) > SEARCH_RADIUS or absi(next.y - start.y) > 5:
                     continue
                 var g: int = int(cost[here]) + 10 + absi(dy) * 6
-                if g >= int(cost.get(next, 1000000000)) or not _step(world, here, next):
+                if g >= int(cost.get(next, 1000000000)) or not _step(world, here, next, body):
+                    continue
+                if not risks.has(next):
+                    var risk := 0
+                    for side in CARDINAL:
+                        var side_cell: Vector3i = next + side
+                        if not _supported(world,side_cell) and not _solid(world,side_cell):
+                            risk += 2
+                    risks[next] = risk
+                g += int(risks[next])
+                if g >= int(cost.get(next,1000000000)):
                     continue
                 cost[next] = g
                 previous[next] = here
@@ -85,6 +118,6 @@ static func direct(world: Node3D, body, origin: Vector3, direction: Vector3, dis
     var checks: int = maxi(1, ceili(distance / 0.56))
     for i in range(1, checks + 1):
         var p: Vector3 = origin + direction * (distance * float(i) / float(checks))
-        if body.overlaps(world, p) or not _supported(world, Vector3i(p.floor())):
+        if not stance(world, body, p):
             return false
     return true

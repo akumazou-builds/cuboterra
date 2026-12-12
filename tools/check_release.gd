@@ -19,6 +19,25 @@ func check(ok: bool, label: String) -> void:
 func _check_release() -> void:
     var catalog: Array = Items.creative_list()
     var image: Image = Atlas.get_image()
+    for block: int in preload("res://scripts/voxel/block_database.gd").DEFS:
+        if block not in [Ids.AIR,Ids.LONG_GRASS_TOP,Ids.FULL_HIVE] and not Ids.is_flowing_water(block):
+            check(block in catalog,"Bloco ausente do Criativo %d"%block)
+    check(Ids.FULL_HIVE not in catalog,"Estado interno de mel exposto")
+    for recipe: Dictionary in Craft.RECIPES:
+        var grid: Array=[]
+        var width:=3 if recipe.get("bench",false) else 2
+        grid.resize(width*width)
+        if recipe.has("unordered"):
+            for i in recipe.unordered.size():
+                grid[i]=Stack.new(recipe.unordered[i],1)
+        else:
+            for y in recipe.pattern.size():
+                for x in recipe.pattern[y].size():
+                    var ingredient: int=recipe.pattern[y][x]
+                    if ingredient!=0: grid[y*width+x]=Stack.new(ingredient,1)
+        var output=Craft.take_grid(grid,width,null)
+        check(output!=null and output.id==recipe.id and output.count==recipe.n and grid.count(null)==grid.size(),"Receita inválida %d"%recipe.id)
+    print("Receitas estáticas testadas ",Craft.RECIPES.size())
     check(Ids.BEDROCK in catalog, "Bedrock ausente do Criativo")
     for id in range(Ids.SNOW_LAYER_FIRST, Ids.SNOW_LAYER_LAST + 1):
         check(id in catalog, "Camada de neve ausente do Criativo: %d" % id)

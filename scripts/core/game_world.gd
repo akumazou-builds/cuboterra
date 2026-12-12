@@ -194,7 +194,9 @@ func _build_systems() -> void:
     interaction.open_ui.connect(_on_open_ui)
     player.footstep.connect(func(snd: String) -> void: Sfx.play_step(snd))
     player.splash.connect(func() -> void: Sfx.play("splash", -4.0))
-    player.jumped.connect(func(): count_event("Saltos"))
+    player.jumped.connect(func():
+        count_event("Saltos")
+        Sfx.play("jump", -7.0))
     player.water_entered.connect(func(point: Vector3): mobs.try_lake_monster(point, play_time))
     drops.picked.connect(func(_item: int, n: int): count_event("Itens recolhidos", n))
     player.hurt.connect(func() -> void: Sfx.play("hurt", -4.0))
@@ -347,6 +349,7 @@ func _check_ready() -> void:
         stats.enabled = false
     player.frozen = false
     started = true
+    mobs.request_population()
     for raw in _craft_recovery:
         inv_ui._return_stack(inventory.unpack_slot(raw))
     _craft_recovery.clear()
@@ -419,7 +422,7 @@ func _input(event: InputEvent) -> void:
 
 func _pause() -> void:
     set_gameplay(false)
-    get_tree().paused = true
+    get_tree().paused = not creative
     pause_menu.open()
 
 
@@ -459,6 +462,7 @@ func set_command_mode(enable_creative: bool) -> void:
     stats.enabled = not creative
     player.creative = creative
     interaction.creative = creative
+    mobs.request_population()
     if not creative:
         player.flying = false
     hud.refresh_stats()
@@ -645,6 +649,7 @@ func _world_entities_to_dict() -> Dictionary:
         out[str(key)] = {"type": 3, "slots": packed}
     for pos: Vector3i in furnaces:
         out["%d,%d,%d" % [pos.x, pos.y, pos.z]] = furnaces[pos].serialize(inventory)
+    mobs.apiary.save_to(out)
     var guardians: Array = mobs.saved_guardians()
     for i in range(guardians.size()):
         out["guard-%d" % i] = guardians[i]
@@ -655,7 +660,11 @@ func _restore_world_entities() -> void:
     var ents: Dictionary = SaveManager.load_entities(world_id)
     for key in ents:
         var e = ents[key]
-        if e is Dictionary and e.get("type", 3) == 5:
+        if e is Dictionary and e.get("type",3)==6:
+            var coords:=str(key).split(",")
+            if coords.size()==3:
+                mobs.apiary.restore(Vector3i(int(coords[0]),int(coords[1]),int(coords[2])),e)
+        elif e is Dictionary and e.get("type", 3) == 5:
             mobs.restore_guardian(e)
         elif e is Dictionary and e.get("type", 3) == 4:
             var parts: PackedStringArray = str(key).split(",")

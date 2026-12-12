@@ -66,7 +66,7 @@ static func _build_defs() -> Dictionary:
     d[Ids.PLANKS] = _d("Tábuas", Atlas.PLANKS, Atlas.PLANKS, Atlas.PLANKS, 2.0, TOOL_AXE, 0, -1, "wood")
     d[Ids.LEAVES] = _d("Folhas", Atlas.LEAVES, Atlas.LEAVES, Atlas.LEAVES, 0.2, TOOL_NONE, 0, 0, "grass", {"tint": 1})
     d[Ids.LEAVES_PINE] = _d("Folhas de pinheiro", Atlas.LEAVES_PINE, Atlas.LEAVES_PINE, Atlas.LEAVES_PINE, 0.2, TOOL_NONE, 0, 0, "grass", {"tint": 1})
-    d[Ids.POLISHED_STONE] = _d("Pedra polida", Atlas.POLISHED, Atlas.POLISHED, Atlas.POLISHED, 2.0, TOOL_PICKAXE, 1, -1, "stone")
+    d[Ids.POLISHED_STONE] = _d("Pedra lisa", Atlas.POLISHED, Atlas.POLISHED, Atlas.POLISHED, 2.0, TOOL_PICKAXE, 1, -1, "stone")
     d[Ids.BRICKS] = _d("Bloco de tijolos", Atlas.BRICKS, Atlas.BRICKS, Atlas.BRICKS, 2.0, TOOL_PICKAXE, 1, -1, "stone")
     d[Ids.GLASS] = _d("Vidro", Atlas.GLASS, Atlas.GLASS, Atlas.GLASS, 0.3, TOOL_NONE, 0, 0, "glass", {"shape": SHAPE_GLASS})
     d[Ids.WOOD_BLOCK] = _d("Bloco de madeira", Atlas.WOOD_BLOCK, Atlas.WOOD_BLOCK, Atlas.WOOD_BLOCK, 2.0, TOOL_AXE, 0, -1, "wood")
@@ -92,6 +92,11 @@ static func _build_defs() -> Dictionary:
     d[Ids.MUSHROOM_STEM] = _d("Haste de fungo gigante", Atlas.MUSHROOM_STEM, Atlas.MUSHROOM_STEM, Atlas.MUSHROOM_STEM, 0.7, TOOL_AXE, 0, -1, "wood")
     d[Ids.MUSHROOM_CAP] = _d("Chapéu de fungo gigante", Atlas.MUSHROOM_CAP, Atlas.MUSHROOM_STEM, Atlas.MUSHROOM_CAP, 0.45, TOOL_AXE, 0, -1, "grass")
     d[Ids.CHERRY_LEAVES] = _d("Folhas de cerejeira",184,184,184,0.2,TOOL_NONE,0,0,"grass")
+    d[Ids.HIVE] = _d("Colmeia",228,228,227,0.8,TOOL_AXE,0,Ids.HIVE,"wood")
+    d[Ids.NATURAL_HIVE] = _d("Ninho de abelhas",228,228,234,0.5,TOOL_AXE,0,Ids.NATURAL_HIVE,"wood")
+    d[Ids.FULL_HIVE] = _d("Colmeia cheia",228,228,229,0.8,TOOL_AXE,0,Ids.HIVE,"wood")
+    d[Ids.CEMENT] = _d("Cimento em pó",217,217,217,0.55,TOOL_SHOVEL,0,-1,"sand")
+    d[Ids.CONCRETE] = _d("Concreto",218,218,218,2.0,TOOL_PICKAXE,1,-1,"stone")
     d[Ids.CHERRY_LOG] = _d("Tronco de cerejeira",185,185,185,2.0,TOOL_AXE,0,-1,"wood")
     for id in range(Ids.FLOW_FIRST, Ids.FLOW_FALLING + 1):
         d[id] = d[Ids.WATER]

@@ -1,12 +1,17 @@
 extends Node
-## Áudio (autoload "Sfx"): efeitos sintetizados embutidos (sfx_data.gd) e música ambiente
-## gerada proceduralmente em uma thread de segundo plano.
+## Sfx combina amostras Ogg, efeitos PCM e música gerada numa thread separada.
 
 const SfxData = preload("res://scripts/audio/sfx_data.gd")
 const POOL := 14
 
+const ANIMAL_FILES := {
+    "horse":["horse_select1","horse_idle2"], "sheep":["sheep_11","sheep_10"],
+    "cow":["cattle_01","cattle_06"], "ox":["cattle_06","cattle_01"],
+    "bee":["bee"], "ness":["ness_call"]}
+var _recordings: Dictionary = {}
 var _streams: Dictionary = {}
 var _players: Array = []
+var _animal_emitters: Array[AudioStreamPlayer3D] = []
 var _next: int = 0
 var _music_thread: Thread = null
 var _music_player: AudioStreamPlayer = null
@@ -14,6 +19,8 @@ var _music_player: AudioStreamPlayer = null
 
 func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
+    if Settings.output_device in AudioServer.get_output_device_list():
+        AudioServer.output_device = Settings.output_device
     _setup_buses()
     _load_clips()
     _streams["thunder"] = _make_thunder()
@@ -22,13 +29,30 @@ func _ready() -> void:
         p.bus = "SFX"
         add_child(p)
         _players.append(p)
+    for i in range(8):
+        var emitter := AudioStreamPlayer3D.new()
+        emitter.bus = "SFX"
+        emitter.unit_size = 5.5
+        add_child(emitter)
+        _animal_emitters.append(emitter)
     Settings.changed.connect(apply_volumes)
     apply_volumes()
     _music_thread = Thread.new()
     _music_thread.start(_generate_music)
 
 
+func stop_playback() -> void:
+    if is_instance_valid(_music_player):
+        _music_player.stop()
+    for emitter in _animal_emitters:
+        if is_instance_valid(emitter):
+            emitter.stop()
+    for player in _players:
+        if is_instance_valid(player):
+            player.stop()
+
 func _exit_tree() -> void:
+    stop_playback()
     if _music_thread != null and _music_thread.is_started():
         _music_thread.wait_to_finish()
 
@@ -43,6 +67,13 @@ func _setup_buses() -> void:
 
 
 func _load_clips() -> void:
+    for species: String in ANIMAL_FILES:
+        var bank: Array[AudioStream] = []
+        for file: String in ANIMAL_FILES[species]:
+            bank.append(load("res://assets/audio/"+file+".ogg"))
+        _recordings[species] = bank
+    for name in ["mob_groan","mob_groan_short","mob_die","mob_hurt"]:
+        _streams[name] = load("res://assets/audio/"+name+".ogg")
     for clip_name in SfxData.CLIPS:
         var s := AudioStreamWAV.new()
         s.format = AudioStreamWAV.FORMAT_8_BITS
@@ -97,6 +128,32 @@ func play(clip: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
     p.volume_db = volume_db
     p.pitch_scale = pitch
     p.play()
+
+
+## Emissores curtos a partir de um conjunto fixo, com atenuação espacial.
+func play_animal(clip: String, at: Vector3, reaction: bool = false) -> void:
+    var stream: AudioStream = _streams.get("animal_" + clip)
+    if _recordings.has(clip):
+        stream = _recordings[clip].pick_random()
+    if stream == null:
+        return
+    var voice: AudioStreamPlayer3D = null
+    for emitter in _animal_emitters:
+        if not emitter.playing:
+            voice = emitter
+            break
+    if voice == null and reaction and not _animal_emitters.is_empty():
+        voice = _animal_emitters[_next % _animal_emitters.size()]
+        _next = (_next+1)%POOL
+    if voice == null:
+        return
+    voice.global_position = at
+    voice.stream = stream
+    voice.max_distance = 16.0 if clip == "bee" else 34.0
+    voice.volume_db = -2.0 if reaction else (-3.0 if clip=="ness" else -6.0)
+    var pitch := randf_range(0.78,0.86) if clip=="ox" else randf_range(0.96,1.04)
+    voice.pitch_scale = pitch*(1.12 if reaction else 1.0)
+    voice.play()
 
 
 ## action: "dig" | "break" | "place"; snd: stone, dirt, wood, sand, grass, glass

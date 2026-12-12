@@ -38,6 +38,7 @@ var world: Node3D = null
 var player: CharacterBody3D = null
 var manager: Node = null
 var body = VoxelBody.new()
+var _population_cell := Vector2i(1000000,1000000)
 var hp: float = MAX_HP
 var vel: Vector3 = Vector3.ZERO
 var yaw: float = 0.0
@@ -49,19 +50,24 @@ var _wander_dir: Vector3 = Vector3.ZERO
 var _wander_t: float = 0.0
 var _walk_phase: float = 0.0
 var _groan_t: float = 4.0
-var _light_t: float = 0.0
 var _burn_acc: float = 0.0
+var _guard_target: Node3D
+var _target_cell := Vector3i(0,-1024,0)
+var _guard_revision := -1
+var _last_target_id := 0
 var _dead: bool = false
 var _parts: Dictionary = {}
 var _material: ShaderMaterial
 var _path: Array[Vector3i] = []
 var _path_goal := Vector3i.ZERO
-var _path_wait: float = 0.0
-var _direct_wait: float = 0.0
+var _last_stance := Vector3i(0,-1024,0)
+var _planned_from := Vector3i(0,-1024,0)
+var _dirty_route := true
 var _direct_clear: bool = true
 var _jump: bool = false
-var _stuck_time: float = 0.0
-var _sense_wait: float = 0.0
+var _sense_from := Vector3i(0,-1024,0)
+var _sense_to := Vector3i(0,-1024,0)
+var _sensed := false
 var _aware_time: float = 0.0
 var _last_seen := Vector3.ZERO
 var _air: float = MAX_AIR
@@ -69,14 +75,24 @@ var _drown_tick: float = 0.0
 var _light: float = 1.0
 
 
+func _sync_position() -> void:
+    global_position = body.pos
+    var cell := Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
+    if cell != _population_cell:
+        _population_cell = cell
+        manager.request_population()
+
+
 func setup(p_manager: Node, p_world: Node3D, p_player: CharacterBody3D, p_damage: float) -> void:
     manager = p_manager
     world = p_world
     player = p_player
     damage_amount = p_damage
+    world.block_changed.connect(_terrain_changed)
     body.half_w = 0.3
     body.height = 1.8
     body.pos = global_position
+    _population_cell = Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
     _groan_t = randf_range(3.0, 9.0)
     _build_model()
 
@@ -123,7 +139,9 @@ func _build_model() -> void:
 
 
 func set_light(l: float) -> void:
-    _light = l
+    if not is_equal_approx(_light,l):
+        _light = l
+        _apply_tint()
 
 
 func _apply_tint() -> void:
@@ -133,7 +151,7 @@ func _apply_tint() -> void:
     _material.set_shader_parameter("tint", color)
 
 
-func hurt(amount: float, from_pos: Vector3) -> void:
+func hurt(amount: float, from_pos: Vector3, impulse: float = 1.0) -> void:
     if _dead:
         return
     hp -= amount
@@ -142,9 +160,9 @@ func hurt(amount: float, from_pos: Vector3) -> void:
     away.y = 0.0
     if away.length() > 0.01:
         away = away.normalized()
-    vel.x = away.x * 6.0
-    vel.z = away.z * 6.0
-    vel.y = 5.0
+    vel.x = away.x * 6.0 * impulse
+    vel.z = away.z * 6.0 * impulse
+    vel.y = 5.0 * impulse
     Sfx.play("mob_hurt", -4.0, randf_range(0.9, 1.1))
     _apply_tint()
     if hp <= 0.0:
@@ -170,26 +188,46 @@ func _physics_process(delta: float) -> void:
         _hurt_t = maxf(0.0, _hurt_t - delta)
         if _hurt_t == 0.0:
             _apply_tint()
-    _light_t -= delta
-    if _light_t <= 0.0:
-        _light_t = 0.5
-        _apply_tint()
     body.pos = global_position
-    var to_p: Vector3 = player.global_position - body.pos
-    var flat := Vector3(to_p.x, 0.0, to_p.z)
-    var dist: float = flat.length()
-    var can_target: bool = not player.creative and player.stats != null and not player.stats.dead
+    var cell := Vector3i(body.pos.floor())
+    if _target_cell != cell or _guard_revision != manager.guardian_revision:
+        _target_cell = cell
+        for guard in manager.guardians:
+            if guard.position.distance_squared_to(body.pos)<144:
+                guard._guard_dirty=true
+        _guard_revision = manager.guardian_revision
+        _guard_target = manager.nearest_guardian(body.pos,DETECT_RANGE+4)
+    var prey: Node3D = null
+    if not player.creative and not player.spectator and player.stats != null and not player.stats.dead:
+        prey = player
+    if is_instance_valid(_guard_target) and _guard_target.hp > 0 and (prey==null or body.pos.distance_squared_to(_guard_target.position)<body.pos.distance_squared_to(prey.position)):
+        prey = _guard_target
+    var can_target := prey != null
+    var target_position: Vector3 = prey.global_position if can_target else body.pos
+    var target_id := prey.get_instance_id() if can_target else 0
+    if target_id != _last_target_id:
+        _last_target_id=target_id
+        _sense_from.y=-1024
+        _aware_time=0.0
+        _dirty_route=true
+        _path.clear()
+    var to_p: Vector3 = target_position-body.pos
+    var flat := Vector3(to_p.x,0.0,to_p.z)
+    var dist := flat.length()
     var move_dir := Vector3.ZERO
     _jump = false
     var eyes: Vector3 = body.pos + Vector3.UP * 1.10
-    var strike: Vector3 = player.global_position + Vector3.UP - eyes
+    var strike: Vector3 = target_position + Vector3.UP - eyes
     _aware_time = maxf(0.0, _aware_time - delta)
-    _sense_wait -= delta
-    if can_target and dist < DETECT_RANGE and _sense_wait <= 0.0:
-        _sense_wait = 0.27
-        var heard: bool = dist < 9.0 and absf(to_p.y) < 3.0
-        if heard or world.raycast(eyes, strike, strike.length()).is_empty():
-            _last_seen = player.global_position
+    if can_target and dist < DETECT_RANGE:
+        var here := Vector3i(eyes.floor())
+        var there := Vector3i(target_position.floor())
+        if here != _sense_from or there != _sense_to:
+            _sense_from = here
+            _sense_to = there
+            _sensed = (dist < 9.0 and absf(to_p.y)<3.0) or world.raycast(eyes,strike,strike.length()).is_empty()
+        if _sensed:
+            _last_seen = target_position
             _aware_time = 5.0
     var chasing: bool = can_target and _aware_time > 0.0 and dist < DETECT_RANGE + 4.0
     var can_strike: bool = chasing and dist <= ATTACK_RANGE and absf(to_p.y) < 1.25 and world.raycast(eyes, strike, strike.length()).is_empty()
@@ -198,7 +236,10 @@ func _physics_process(delta: float) -> void:
             move_dir = _pursuit(delta, _last_seen)
         if can_strike and _attack_cd <= 0.0:
             _attack_cd = ATTACK_INTERVAL
-            player.take_damage(damage_amount, body.pos, 6.0)
+            if prey == player:
+                player.take_damage(damage_amount, body.pos, 6.0)
+            else:
+                prey.hurt(damage_amount,body.pos)
     else:
         _path.clear()
         _wander_t -= delta
@@ -220,26 +261,15 @@ func _physics_process(delta: float) -> void:
         vel.y = 7.85
     var previous_position: Vector3 = body.pos
     body.move(world, (vel + world.water_current(sample)) * delta)
-    var actual_motion: Vector3 = body.pos - previous_position
-    var advance: float = actual_motion.dot(move_dir)
-    if chasing and not move_dir.is_zero_approx() and body.on_floor and advance < delta * 0.14:
-        _stuck_time += delta
-        if _stuck_time > 0.32:
-            _path.clear()
-            _direct_wait = 0.0
-            _path_wait = 0.0
-            _stuck_time = 0.0
-    else:
-        _stuck_time = 0.0
-    if (body.blocked_x or body.blocked_z) and not move_dir.is_zero_approx() and _path.is_empty():
-        _direct_wait = 0.0
+    if body.blocked_x or body.blocked_z:
+        _direct_clear = false
     if body.blocked_x:
         vel.x = 0.0
     if body.blocked_z:
         vel.z = 0.0
     if body.blocked_y:
         vel.y = 0.0
-    global_position = body.pos
+    _sync_position()
     var facing: Vector3 = flat if can_strike else move_dir
     if facing.length() > 0.05:
         yaw = lerp_angle(yaw, atan2(-facing.x, -facing.z), minf(1.0, 8.0 * delta))
@@ -277,23 +307,40 @@ func _physics_process(delta: float) -> void:
 
     
 
-func _pursuit(delta: float, target_position: Vector3) -> Vector3:
-    _path_wait -= delta
+func _terrain_changed(p: Vector3i, old: int, new_id: int) -> void:
+    if not Navigation.hazard_changed(old,new_id):
+        return
+    var cell := Vector3i(body.pos.floor())
+    if p.distance_squared_to(cell) < DETECT_RANGE*DETECT_RANGE:
+        _sense_from.y = -1024
+    if _dirty_route:
+        return
+    if absi(p.y-cell.y) <= 4 and absi(p.x-cell.x) <= 5 and absi(p.z-cell.z) <= 5:
+        _dirty_route = true
+    elif p in _path or p + Vector3i.UP in _path:
+        _dirty_route = true
+
+func _pursuit(_delta: float, target_position: Vector3) -> Vector3:
     var goal := Vector3i(target_position.floor())
-    var offset_to_goal: Vector3 = target_position - body.pos
-    var flat := Vector3(offset_to_goal.x, 0, offset_to_goal.z)
-    var direction: Vector3 = flat.normalized()
-    _direct_wait -= delta
-    if _direct_wait <= 0.0:
-        _direct_wait = 0.22
-        _direct_clear = absf(offset_to_goal.y) < 0.57 and Navigation.direct(world, body, body.pos, direction, minf(flat.length(), 5.0))
-    if _direct_clear and (_path.is_empty() or flat.length_squared() <= 25.0):
+    var cell := Vector3i(body.pos.floor())
+    var delta_pos: Vector3 = target_position - body.pos
+    var flat := Vector3(delta_pos.x,0,delta_pos.z)
+    var direction := flat.normalized()
+    var changed := _dirty_route or goal != _path_goal
+    if changed or cell != _last_stance:
+        _direct_clear = absf(delta_pos.y) < 0.57 and Navigation.direct(world,body,body.pos,direction,minf(flat.length(),5.0))
+        _last_stance = cell
+    if _direct_clear:
         _path.clear()
-        return direction
-    if _path_wait <= 0.0 and (_path.is_empty() or (_path_goal - goal).length_squared() > 4):
-        _path_wait = randf_range(0.60, 0.94)
         _path_goal = goal
-        _path = Navigation.route(world, Vector3i(body.pos.floor()), goal)
+        _dirty_route = false
+        _planned_from.y = -1024
+        return direction
+    if changed or (_path.is_empty() and _planned_from != cell):
+        _path_goal = goal
+        _planned_from = cell
+        _dirty_route = false
+        _path = Navigation.route(world,cell,goal,body)
     while not _path.is_empty():
         var step: Vector3i = _path.front()
         var offset: Vector3 = Vector3(step) + Vector3(0.5, 0, 0.5) - body.pos

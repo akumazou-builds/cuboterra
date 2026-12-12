@@ -5,7 +5,7 @@ Saídas:
   scripts/voxel/atlas_data.gd          (PNG em base64, embutido -> sem dependência do importador)
   scripts/audio/sfx_data.gd            (PCM 8 bits em base64)
 Uso: python3 tools/gen_assets.py
-Nenhum recurso de terceiros é utilizado."""
+O áudio gravado é carregado à parte de assets/audio/."""
 import base64, io, math, os, random
 import numpy as np
 from PIL import Image
@@ -462,11 +462,14 @@ def tool(kind, head, edge):
     elif kind == 'axe':
         c.line(3, 14, 11, 4, WOOD_D); c.line(2, 14, 10, 4, WOOD)
         c.poly([(6, 2), (12, 1), (15, 6), (11, 9), (9, 6)], head)
-        c.line(6, 2, 12, 1, edge); c.line(12, 1, 15, 6, dk); c.line(15, 6, 11, 9, dk)
+        c.poly([(12,1),(15,5),(13,8),(11,9),(12,6)],edge)
+        c.line(6,2,11,1,shade(head,1.10))
+        c.line(6,3,9,6,dk)
+        c.set(10,4,shade(head,.76))
     elif kind == 'shovel':
         c.line(3, 14, 10, 7, WOOD_D); c.line(2, 14, 9, 7, WOOD)
         c.poly([(8, 5), (11, 1), (15, 2), (14, 7), (10, 9)], head)
-        c.line(11, 1, 15, 2, edge); c.line(14, 7, 10, 9, dk)
+        c.line(11, 1, 15, 2, edge); c.line(14, 7, 10, 9, dk); c.line(10,7,13,3,shade(head,1.18))
     elif kind == 'sword':
         c.line(5, 11, 14, 2, dk); c.line(4, 11, 13, 2, head); c.line(4, 12, 13, 3, head)
         c.line(4, 11, 13, 2, edge)
@@ -778,6 +781,35 @@ def armor_icon(material, piece):
     return c.a.repeat(2,axis=0).repeat(2,axis=1)
 
 
+def grade_atlas(atlas):
+    """Paleta terrosa e relevos discretos, com transparência original."""
+    graded = atlas.copy()
+    y, x = np.indices((32, 32))
+    for tile in range(228):
+        row, col = divmod(tile, 16)
+        slab = graded[row*32:(row+1)*32, col*32:(col+1)*32]
+        if not np.any(slab[:,:,3]):
+            continue
+        rgb = slab[:,:,:3]
+        luminance = np.sum(rgb * [0.26, 0.60, 0.14], axis=2)
+        saturation = 0.78 if tile in (0,1,20,21,38,119,120) else 0.88
+        warm_grays = np.stack([luminance*1.08, luminance*1.01, luminance*0.91], axis=2)
+        rgb[:] = rgb * saturation + warm_grays * (1.0 - saturation)
+        if tile in (3,5,22,23,26,35,41,42):
+            planes = np.sin((x//3)*1.19 + (y//4)*0.73)
+            rgb[:] *= (1.0 + 0.065*planes[:,:,None])
+        elif tile in (15,17,19,25,29,30,33,34,184):
+            wood_fibers = np.sin(x*1.33 + np.sin(y*0.24)*1.4)
+            if tile in (19,25,29,30,33):
+                wood_fibers = wood_fibers.T
+            rgb[:] *= 1.0 + 0.07 * wood_fibers[:,:,None]
+        elif tile in (0,1,20,21,38,119,120,185):
+            clusters = np.sin(x*0.43 + np.cos(y*0.32))*np.cos(y*0.48)
+            rgb[:] *= 1.0 + 0.125*clusters[:,:,None]
+        rgb[slab[:,:,3] == 0] = 0
+    return graded
+
+
 def build_atlas():
     atlas = np.zeros((ATLAS_SIZE, ATLAS_SIZE, 4), np.float32)
     for name, index in T.items():
@@ -851,6 +883,109 @@ def build_atlas():
             else:
                 surface[:,:,:3] *= (0.92 + .12*(patches > 0))[:,:,None]
         put(index,surface)
+    # Pelagens: grandes massas de valor permitem reconhecer o animal mesmo à distância.
+    # Mantém a textura do coelho no tile 198.
+    field = np.sin(x*.20+np.sin(y*.27)*1.25)+.72*np.cos(y*.36-x*.12)
+    stroke = np.sin((x+y//3)*1.6)*.020 + rng.normal(0,.016,(32,32))
+    for index,base in [(195,(.53,.282,.156)),(197,(.66,.47,.31)),(219,(.18,.135,.112)),
+                       (220,(.286,.247,.23)),(221,(.305,.212,.15)),(222,(.80,.72,.60)),
+                       (194,(.37,.285,.22)),(199,(.61,.405,.235)),(192,(.83,.79,.69)),(193,(.90,.86,.76))]:
+        tile=np.ones((32,32,4))
+        tone=1.02+.08*np.cos((y-8)*.13)+.046*field+stroke
+        tile[:,:,:3]=np.asarray(base)*tone[:,:,None]
+        if index==193:
+            # Grandes manchas escuras de contorno irregular na pelagem malhada.
+            tile[:,:,:3]=np.where((field>.22)[:,:,None],[.16,.143,.13],base)*tone[:,:,None]
+        elif index==192:
+            tufts=np.floor((np.cos(x*.87+np.sin(y*.76))+np.sin(y*.81))*1.5)/3
+            tile[:,:,:3]*=(1+tufts*.075)[:,:,None]
+        elif index==199:
+            for px,py in [(4,8),(10,5),(17,9),(25,6),(13,13),(28,12)]:
+                tile[py:py+2,px:px+3,:3]=[.82,.68,.48]
+        elif index==219:
+            tile[:,:,:3]*=(1+.09*np.sin(x*1.2+y*.16))[:,:,None]
+        put(index,tile)
+    for index,base in [(223,(.59,.64,.64)),(224,(.49,.29,.183)),(225,(.69,.47,.27))]:
+        tile=np.ones((32,32,4))
+        shoulder=np.exp(-((x-7)/7)**2-((y-11)/9)**2)
+        flank=np.exp(-((x-22)/7)**2-((y-18)/8)**2)
+        value=1+.14*shoulder-.1*flank+.07*np.cos(y*.17)+stroke
+        tile[:,:,:3]=np.asarray(base)*value[:,:,None]
+        if index==223:
+            for dx,dy,rad in [(5,12,2),(9,16,3),(18,14,3),(25,16,2),(22,21,2),(13,23,2),(5,22,2),(29,9,2)]:
+                tile[:,:,:3]+=np.exp(-((x-dx)**2+(y-dy)**2)/(rad**2))[:,:,None]*.13
+        if index==224:
+            piebald = np.cos(x*.20+.55*np.cos(y*.4))+np.sin(y*.21+.35*np.sin(x*.5))
+            tile[:,:,:3]=np.where((piebald>.32)[:,:,None],np.asarray([.89,.84,.74])*value[:,:,None],tile[:,:,:3])
+        put(index,tile)
+    # Pedra lisa sem cruz de rejunte e tijolos com variação entre peças, não entre pixels.
+    for index in (22,23):
+        tile=np.ones((32,32,4))
+        if index==22:
+            variation=.016*np.cos(x*.2+y*.12)+rng.normal(0,.010,(32,32))
+            tile[:,:,:3]=np.asarray([.59,.60,.58])+variation[:,:,None]
+        else:
+            for row in range(4):
+                for px in range(32):
+                    col=(px+(row%2)*8)%32
+                    brick=(col//16+row*2)
+                    color=np.asarray([.57,.295,.21])+(.025*np.sin(brick*17))
+                    for py in range(row*8,row*8+8):
+                        v=(1.07 if py%8==0 else .94 if py%8==6 else 1.0)+rng.normal(0,.023)
+                        tile[py,px,:3]=np.asarray([.64,.60,.50]) if py%8==7 or col%16==15 else color*v
+        put(index,tile)
+    # Granulado seco e concreto de grão fechado, sem contorno artificial nas juntas.
+    for index,base,rough in [(217,(.69,.67,.59),.048),(218,(.59,.59,.565),.012)]:
+        tile=np.ones((32,32,4))
+        variation=rng.normal(0,rough,(32,32))+.017*np.sin(x*.37)*np.cos(y*.3)
+        tile[:,:,:3]=np.asarray(base)+variation[:,:,None]
+        put(index,tile)
+    wood=(.53,.33,.18); gold=(.96,.66,.14); amber=(.74,.42,.085)
+    c=C()
+    c.rect(0,0,15,15,(.22,.14,.11)); c.rect(0,0,15,1,wood); c.rect(0,14,15,15,wood)
+    for row in [2,9]:
+        for xx,hh,col in [(2,4,(.57,.22,.21)),(5,5,(.23,.46,.39)),(8,4,(.67,.46,.22)),(11,5,(.27,.37,.53))]:
+            c.rect(xx,row+5-hh,xx+1,row+4,col); c.set(xx,row+3,shade(col,1.45))
+    c.rect(0,7,15,8,wood); put(226,c.a)
+    for tid in [227,228,229,234]:
+        c=C(); noisy(c,(.68,.49,.255),.075,tid)
+        for yy in range(2,16,4):
+            c.line(0,yy,15,yy,(.52,.34,.17))
+            c.line(1,yy+1,14,yy+1,(.78,.59,.33))
+        if tid!=228:
+            c.rect(5,8,11,10,(.24,.16,.095))
+            c.line(4,11,12,11,wood)
+        if tid==229:
+            c.line(4,10,12,10,gold); c.rect(5,11,6,14,amber); c.rect(9,10,10,12,gold)
+        if tid==234:
+            for yy in (2,6,13): c.rect(2,yy,12,yy,(.80,.62,.34))
+        put(tid,c.a)
+    for tid in [230,231]:
+        c=C(); c.poly([(6,4),(9,4),(9,7),(13,10),(13,13),(11,15),(4,15),(2,13),(2,10),(6,7)],(.48,.69,.72),.80)
+        c.poly([(4,10),(11,10),(12,12),(10,14),(5,14),(4,13)],gold if tid==231 else (.73,.88,.90),1.0 if tid==231 else .62)
+        c.rect(5,3,10,4,(.75,.89,.9)); c.line(4,10,4,12,(.94,.98,.97))
+        if tid==231: c.rect(6,1,9,3,wood)
+        put(tid,c.a)
+    c=C()
+    for xx,yy in [(3,7),(7,4),(10,8),(6,11)]:
+        c.poly([(xx-2,yy-1),(xx,yy-3),(xx+3,yy-2),(xx+3,yy+1),(xx+1,yy+3),(xx-2,yy+2)],gold)
+        c.rect(xx,yy-1,xx+1,yy+1,amber)
+    put(232,c.a)
+    c=C(); c.line(3,13,12,2,(.80,.83,.79)); c.line(12,12,6,2,(.54,.64,.64))
+    c.rect(1,11,5,14,(.68,.36,.24)); c.rect(10,10,14,13,(.68,.36,.24)); c.set(7,8,gold)
+    put(233,c.a)
+    blade_colors = [(0.57,0.39,0.24), (0.49,0.53,0.54), (0.65,0.74,0.78),
+                    (0.76,0.57,0.25), (0.31,0.73,0.72), (0.68,0.49,0.45),
+                    (0.44,0.29,0.60), (0.48,0.34,0.23)]
+    for index, color in enumerate(blade_colors, 209):
+        surface = np.ones((32,32,4))
+        facets = np.where((x < 5) | (x > 26), 1.31, np.where(x < 16, 1.07, 0.83))
+        facets *= 1.0 + 0.055 * np.sin((x + y) * 1.2)
+        if index == 215:
+            facets[(abs(x-16) <= 1) & ((y % 9) < 6)] *= 1.6
+        surface[:,:,:3] = np.asarray(color) * facets[:,:,None]
+        put(index, surface)
+    atlas = grade_atlas(atlas)
     img = (np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8)
     return Image.fromarray(img, 'RGBA')
 
@@ -890,23 +1025,16 @@ def mat_hit(kind, dur, seed, boom=1.0):
         x = sum(np.sin(2 * np.pi * f * t) * _env(n, 0.0004, d) for f, d in ((2400, 22), (3100, 30), (3900, 40))) / 2.5 + 0.3 * _filt(nz, 'high', 3000) * _env(n, 0.0005, 80)
     return _finish(x)
 
-def mob_voice(seed, duration, base_pitch):
-    """Voz rouca sintetizada com ressonâncias e ruído de respiração."""
-    n = int(duration * SR)
-    t = _t(n)
-    progress = t / duration
-    rng = np.random.default_rng(seed)
-    pitch = base_pitch * (1.11 - 0.34 * progress) + 5.5 * np.sin(2 * np.pi * (5.6 * t + 0.8 * t * t))
-    phase = np.cumsum(pitch) / SR
-    throat = sum(np.sin(2 * np.pi * phase * harmonic) / harmonic ** 0.9 for harmonic in range(2, 12))
-    breath = rng.uniform(-1, 1, n)
-    voice = 0.36 * _filt(throat, 'band', [520, 950]) + 0.62 * _filt(throat, 'band', [1050, 2100])
-    voice += 1.05 * _filt(breath, 'band', [850, 3150])
-    envelope = np.sin(np.pi * progress) ** 0.48
-    envelope *= (0.66 + 0.34 * np.sin(2 * np.pi * (1.6 * t + 0.08)) ** 2)
-    tail = np.exp(-((progress - 0.76) / 0.21) ** 2) * _filt(breath, 'band', [1300, 3800]) * 0.29
-    return _finish(voice * envelope + tail, 0.78)
-
+def soft_foley(name, seconds, seed):
+    # Coelho: dois contatos de pata em folhas. Veado: expiração nasal curta.
+    n=int(SR*seconds)
+    t=_t(n)
+    air=_filt(_noise(n,seed),'band',[850,3600])
+    if name=='rabbit':
+        env=np.exp(-((t-.04)/.027)**2)+.50*np.exp(-((t-.135)/.045)**2)
+    else:
+        env=np.sin(np.pi*t/seconds)**1.3*(.6+.4*np.exp(-((t-.15)/.08)**2))
+    return _finish(air*env,.53)
 
 def build_sfx():
     clips = {}
@@ -926,10 +1054,7 @@ def build_sfx():
         s = int(k * 0.085 * SR); m = int(0.04 * SR)
         e[s:s + m] += _noise(m, 80 + k) * np.exp(-_t(m) * 90)
     clips['eat'] = _finish(_filt(e, 'band', [800, 4500]))
-    clips['mob_groan'] = mob_voice(91, 1.15, 139.0)
-    clips['mob_groan_short'] = mob_voice(104, 0.81, 152.0)
-    clips['mob_hurt'] = mob_voice(67, 0.26, 196.0)
-    clips['mob_die'] = mob_voice(79, 0.83, 128.0)
+
     n = int(0.22 * SR); t = _t(n)
     clips['craft'] = _finish((np.sin(2 * np.pi * 880 * t) * _env(n, 0.001, 18) + 0.7 * np.sin(2 * np.pi * 1320 * np.maximum(t - 0.07, 0)) * (t > 0.07) * _env(n, 0.001, 16)))
     n = int(0.14 * SR); t = _t(n)
@@ -938,6 +1063,8 @@ def build_sfx():
     clips['death'] = _finish(np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(n, 0.004, 3.5))
     n = int(0.16 * SR); t = _t(n); f = 400 + 500 * (t / t[-1])
     clips['jump'] = _finish(_filt(_noise(n, 76), 'band', [300, 1800]) * _env(n, 0.01, 22) * 0.6)
+    clips['animal_rabbit'] = soft_foley('rabbit',.26,133)
+    clips['animal_deer'] = soft_foley('deer',.74,134)
     return clips
 
 # ---------------------------------------------------------------- saída

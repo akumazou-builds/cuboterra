@@ -23,7 +23,8 @@ print print_rich printerr prints push_error push_warning rad_to_deg randf randf_
 round roundf roundi seed sign signf signi sin sinh smoothstep snapped snappedf snappedi sqrt step_decimals str str_to_var tan
 tanh to_string typeof var_to_str weakref wrap wrapf wrapi range len load int float bool""".split())
 # membros herdados (Node, Node3D, Control, CharacterBody3D, Object...) usados sem prefixo
-INHERITED = set("""name position rotation scale visible global_position global_transform transform basis size theme
+INHERITED = set("""global_basis is_queued_for_deletion add_theme_stylebox_override set_anchors_and_offsets_preset get_global_mouse_position draw_style_box
+name position rotation scale visible global_position global_transform transform basis size theme
 mouse_filter custom_minimum_size modulate texture velocity add_child remove_child queue_free get_tree get_viewport get_parent
 get_child get_children get_child_count connect disconnect emit_signal is_inside_tree set_process get_window get_script
 call_deferred set_anchors_preset anchor_left anchor_right anchor_top anchor_bottom offset_left offset_right offset_top
@@ -70,6 +71,7 @@ def top_level_decls(path):
     """consts, static vars/funcs, vars, funcs, signals, enums de um script."""
     src = strip_code(open(path, encoding="utf-8").read())
     d = {"const": set(), "static": set(), "var": set(), "func": {}, "signal": set()}
+    for m in re.finditer(r"^enum\s+(\w+)", src, re.M): d["const"].add(m.group(1))
     for m in re.finditer(r"^const\s+(\w+)", src, re.M): d["const"].add(m.group(1))
     for m in re.finditer(r"^static\s+var\s+(\w+)", src, re.M): d["static"].add(m.group(1))
     for m in re.finditer(r"^var\s+(\w+)", src, re.M): d["var"].add(m.group(1))
@@ -149,9 +151,8 @@ def lint_file(path):
                 else:
                     while len(stack) > 1 and stack[-1] > ind: stack.pop()
                     if stack[-1] != ind: err(rel, i, "desindentação não corresponde a nenhum bloco (%d)" % ind)
-            body = l.strip()
-            prev_opens = body.endswith(":") and depth_after(l, 0) == 0
         depth = depth_after(l, depth)
+        prev_opens = depth == 0 and l.rstrip().endswith(":")
         cont = l.rstrip().endswith("\\")
     if not re.search(r"^extends\s+\w+", src, re.M): warn(rel, 1, "sem 'extends' (usa RefCounted por padrão)")
     if re.search(r"^class_name\b", src, re.M): err(rel, 1, "class_name não é usado neste projeto (evita dependência do cache de classes)")
@@ -218,7 +219,7 @@ def lint_file(path):
     # identificadores minúsculos não declarados
     declared = set(mine["var"]) | set(mine["func"].keys()) | mine["signal"] | mine["const"] | mine["static"]
     for m in re.finditer(r"\b(?:var|const|for)\s+(\w+)", src): declared.add(m.group(1))
-    for m in re.finditer(r"func\s*\w*\s*\(([^)]*)\)", src):
+    for m in re.finditer(r"(?:func|signal)\s*\w*\s*\(([^)]*)\)", src):
         for p in m.group(1).split(","):
             nm = p.strip().split(":")[0].split("=")[0].strip()
             if nm: declared.add(nm)
@@ -229,7 +230,7 @@ def lint_file(path):
         l2 = re.sub(r"^\s*(var|const|static var)\s+\w+", "", l)
         for m in re.finditer(r"(?<![\w.$@])([a-z_]\w*)", l2):
             tok = m.group(1)
-            if tok in KEYWORDS or tok in BUILTIN_FUNCS or tok in declared or tok in INHERITED: continue
+            if tok == "_" or tok in KEYWORDS or tok in BUILTIN_FUNCS or tok in declared or tok in INHERITED: continue
             nxt = l2[m.end():m.end() + 1]
             # nome de tipo/propriedade em "x: tipo" ou chave "x:" de dicionário literal é tratado como uso
             unknown.setdefault(tok, i)

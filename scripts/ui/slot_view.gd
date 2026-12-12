@@ -14,6 +14,7 @@ var selected: bool = false
 ## Espaços só de saída (não aceitam itens colocados).
 var output_only: bool = false
 var stack = null
+var _shown := Vector4i(-2,0,0,0)
 
 var _icon: TextureRect = null
 var _count: Label = null
@@ -111,6 +112,10 @@ func set_selected(v: bool) -> void:
 
 func set_stack(s) -> void:
     stack = s
+    var next := Vector4i(-1,0,0,0) if s == null else Vector4i(s.id,s.count,s.durability,s.protection)
+    if next == _shown:
+        return
+    _shown = next
     if s == null:
         _icon.texture = null
         _count.text = ""

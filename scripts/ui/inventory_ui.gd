@@ -21,6 +21,10 @@ var cursor = null
 var _dim: ColorRect = null
 var _title: Label = null
 var _left: VBoxContainer = null
+var _shelf_button: Button
+var _book: VBoxContainer
+var _book_list: VBoxContainer
+var _book_signature: Array = []
 var _right: VBoxContainer = null
 var _views: Array = []
 var _extra_views: Array = []
@@ -32,6 +36,7 @@ var _craft_width: int = 0
 var _craft_slots: Array = []
 var _craft_output: Control
 var _craft_group: VBoxContainer
+var _palette_cache: VBoxContainer
 var _palette_group: VBoxContainer
 var _drag_from: Control
 var _drag_start := Vector2.ZERO
@@ -58,7 +63,18 @@ func setup(g: Node) -> void:
     col.add_theme_constant_override("separation", 10)
     panel.add_child(col)
     _title = UI.label("Inventário", 26, UI.AMBER)
-    col.add_child(_title)
+    var header := HBoxContainer.new()
+    col.add_child(header)
+    _title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    header.add_child(_title)
+    _shelf_button=UI.button("Receitas",126,38)
+    _shelf_button.icon=preload("res://scripts/voxel/texture_atlas.gd").icon(226)
+    _shelf_button.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+    _shelf_button.toggle_mode=true
+    _shelf_button.tooltip_text="Ver receitas possíveis com os itens da mochila"
+    header.add_child(_shelf_button)
+    _shelf_button.toggled.connect(_show_book)
+    game.inventory.changed.connect(_inventory_changed)
     var content := HBoxContainer.new()
     content.add_theme_constant_override("separation", 22)
     col.add_child(content)
@@ -70,13 +86,90 @@ func setup(g: Node) -> void:
     _right.add_theme_constant_override("separation", 8)
     _right.custom_minimum_size = Vector2(420.0, 0.0)
     content.add_child(_right)
-    var hint: Label = UI.label("Esquerdo: pegar/colocar · Direito: dividir / colocar 1 · Clique fora do painel: soltar o item", 13, UI.TEXT_DIM)
+    _book=VBoxContainer.new()
+    _book.custom_minimum_size.x=420
+    content.add_child(_book)
+    _book.add_child(UI.label("Receitas disponíveis",19,UI.TEXT_DIM))
+    var sc:=ScrollContainer.new()
+    sc.custom_minimum_size=Vector2(420,315)
+    sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    _book.add_child(sc)
+    _book_list=VBoxContainer.new()
+    sc.add_child(_book_list)
+    _book.hide()
+    var hint: Label = UI.label("Esquerdo para mover · Direito para dividir · 1 a 9 sobre o item para enviar à barra", 13, UI.TEXT_DIM)
     col.add_child(hint)
     _build_player_grid()
     _cursor_view = SlotView.new(44.0)
     _cursor_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _cursor_view.visible = false
     add_child(_cursor_view)
+
+
+func _show_book(on: bool) -> void:
+    _right.visible=not on
+    _book.visible=on
+    if on:
+        _refresh_book()
+
+func _inventory_changed() -> void:
+    if visible:
+        refresh()
+
+func _refresh_book() -> void:
+    if not _book.visible:
+        return
+    var recipes := Crafting.available_recipes(game.inventory.slots)
+    if _book_signature==recipes and _book_list.get_child_count()>0:
+        return
+    _book_signature=recipes
+    for child in _book_list.get_children():
+        _book_list.remove_child(child)
+        child.queue_free()
+    if recipes.is_empty():
+        _book_list.add_child(UI.label("A mochila ainda não tem ingredientes para uma receita.",14,UI.TEXT_DIM))
+    for r: Dictionary in recipes:
+        var line:=HBoxContainer.new()
+        line.add_theme_constant_override("separation",10)
+        _book_list.add_child(line)
+        var grid:=GridContainer.new()
+        var rows: Array = r.pattern if r.has("pattern") else [r.unordered]
+        grid.columns=rows[0].size()
+        grid.add_theme_constant_override("h_separation",1)
+        grid.add_theme_constant_override("v_separation",1)
+        var pattern_frame:=CenterContainer.new()
+        pattern_frame.custom_minimum_size=Vector2(62,55)
+        line.add_child(pattern_frame)
+        pattern_frame.add_child(grid)
+        for row in rows:
+            for id: int in row:
+                var cell:=ColorRect.new()
+                cell.custom_minimum_size=Vector2(16,16)
+                cell.color=Color("#263334")
+                grid.add_child(cell)
+                if id!=0:
+                    var icon:=TextureRect.new()
+                    icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+                    icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+                    icon.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+                    icon.texture=preload("res://scripts/voxel/texture_atlas.gd").icon(ItemDB.icon_tile(id))
+                    icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+                    cell.add_child(icon)
+                    icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+                    cell.tooltip_text=ItemDB.item_name(id)
+        var info:=VBoxContainer.new()
+        info.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+        line.add_child(info)
+        var label: String = ItemDB.item_name(r.id)
+        if r.n>1: label+=" ×%d"%r.n
+        if r.has("protection"): label+=" · Proteção %d"%r.protection
+        info.add_child(UI.label(label,15,UI.TEXT))
+        var station := "Mochila 2 × 2"
+        if r.get("bench",false):
+            station="Bancada 3 × 3"
+        elif r.has("unordered"):
+            station="Mochila · qualquer ordem"
+        info.add_child(UI.label(station,12,UI.TEXT_DIM))
 
 
 func _make_slot(arr: Array, i: int) -> Control:
@@ -132,6 +225,8 @@ func _process(_delta: float) -> void:
 # ------------------------------------------------------------------ abrir / fechar
 
 func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
+    _shelf_button.set_pressed_no_signal(false)
+    _show_book(false)
     mode = kind
     cursor = null
     _clear_right()
@@ -198,6 +293,9 @@ func _on_dim_input(event: InputEvent) -> void:
 
 
 func _clear_right() -> void:
+    if _palette_cache != null and _palette_cache.get_parent() == _right:
+        _palette_cache.reparent(self)
+        _palette_cache.hide()
     for c in _right.get_children():
         _right.remove_child(c)
         c.queue_free()
@@ -226,6 +324,18 @@ func _on_slot_pressed(view, button: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+    if visible and event is InputEventKey and event.pressed and not event.echo:
+        var number: int = event.keycode - KEY_1
+        if number >= 0 and number < 9:
+            var view := get_viewport().gui_get_hovered_control()
+            while view != null and not view is SlotView:
+                view = view.get_parent_control()
+            if view != null and quick_transfer(view,number):
+                _drag_from = null
+                game.inventory.changed.emit()
+                refresh()
+            get_viewport().set_input_as_handled()
+            return
     var mouse := event as InputEventMouseButton
     if not visible or _drag_from == null or mouse == null or mouse.pressed or mouse.button_index != MOUSE_BUTTON_LEFT:
         return
@@ -241,6 +351,44 @@ func _input(event: InputEvent) -> void:
             refresh()
             get_viewport().set_input_as_handled()
             return
+
+
+func quick_transfer(view, target: int) -> bool:
+    if target < 0 or target >= 9:
+        return false
+    var hot: Array = game.inventory.slots
+    var old = hot[target]
+    if view == _craft_output:
+        if old != null and old.protection != int(Crafting.match_grid(_craft_slots,_craft_width).get("protection",0)):
+            return false
+        var made = Crafting.take_grid(_craft_slots,_craft_width,old)
+        if made == null:
+            return false
+        hot[target] = made
+        game.count_event("Itens fabricados",1)
+        Sfx.play("craft",-4.0)
+        return true
+    if view.has_meta("palette_id"):
+        var id: int = view.get_meta("palette_id")
+        if old != null and old.id != id:
+            var empty: int = game.inventory._first_empty()
+            if empty < 0:
+                return false
+            hot[empty] = old
+        hot[target] = Stack.new(id,ItemDB.max_stack(id))
+        return true
+    var arr: Array = view.container
+    var i: int = view.index
+    if i < 0 or i >= arr.size() or arr[i] == null:
+        return false
+    if is_same(arr,hot) and (i == target or (old != null and not game.inventory.accepts_slot(i,old.id))):
+        return false
+    if _furnace != null and is_same(arr,_furnace.slots) and old != null:
+        if i == 2 or (i == 1 and ItemDB.fuel_value(old.id) <= 0) or (i == 0 and Crafting.smelt_result(old.id) == 0):
+            return false
+    hot[target] = arr[i]
+    arr[i] = old
+    return true
 
 
 func _click(arr: Array, i: int, button: int) -> void:
@@ -301,6 +449,9 @@ func _click(arr: Array, i: int, button: int) -> void:
 
 
 func refresh() -> void:
+    if not visible:
+        return
+    _refresh_book()
     for v in _views:
         v.set_stack(v.container[v.index])
     for v2 in _extra_views:
@@ -449,11 +600,15 @@ func _build_creative_tabs() -> void:
     tabs.add_child(crafting)
     tabs.add_child(items)
     _craft_group = VBoxContainer.new()
-    _palette_group = VBoxContainer.new()
+    if _palette_cache == null:
+        _palette_cache = VBoxContainer.new()
+        _build_palette(_palette_cache)
+    elif _palette_cache.get_parent() == self:
+        remove_child(_palette_cache)
+    _palette_group = _palette_cache
     _right.add_child(_craft_group)
     _right.add_child(_palette_group)
     _build_craft_grid(2, _craft_group)
-    _build_palette(_palette_group)
     crafting.pressed.connect(_show_craft_tab.bind(true))
     items.pressed.connect(_show_craft_tab.bind(false))
     _show_craft_tab(false)
@@ -465,7 +620,7 @@ func _show_craft_tab(show_crafting: bool) -> void:
 
 
 func _build_palette(parent: VBoxContainer) -> void:
-    var hint: Label = UI.label("Modo criativo: clique em um item para colocá-lo no espaço selecionado da hotbar (direito = 1 unidade).", 14, UI.TEXT_DIM)
+    var hint: Label = UI.label("Clique para adicionar uma pilha ao inventário. Clique direito para uma unidade. Use 1 a 9 para enviar à barra.", 14, UI.TEXT_DIM)
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     hint.custom_minimum_size.x = 420.0
     parent.add_child(hint)
@@ -481,6 +636,7 @@ func _build_palette(parent: VBoxContainer) -> void:
     for id in ItemDB.creative_list():
         var item_id: int = id
         var sv = SlotView.new(46.0)
+        sv.set_meta("palette_id", item_id)
         sv.output_only = true
         sv.set_stack(Stack.new(item_id, ItemDB.max_stack(item_id)))
         sv.slot_pressed.connect(_on_palette_pressed.bind(item_id))

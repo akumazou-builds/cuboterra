@@ -15,6 +15,9 @@ const MeshJob = preload("res://scripts/voxel/mesh_job.gd")
 const Gen = preload("res://scripts/voxel/terrain_generator.gd")
 const Shaders = preload("res://scripts/voxel/world_shaders.gd")
 
+signal surface_changed(key: Vector2i)
+signal surface_window_changed
+signal simulation_activated(key: Vector2i)
 signal block_changed(pos: Vector3i, old_id: int, new_id: int)
 
 const DIRS4: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
@@ -43,6 +46,7 @@ const WATER_UPDATES_PER_TICK := 128
 
 var _falling_blocks: Dictionary = {}
 var _falling_elapsed: float = 0.0
+var _resume_jobs: Array = []
 var _water_pending: Dictionary = {}
 var _water_elapsed: float = 0.0
 var _solid_tbl: PackedByteArray = PackedByteArray()
@@ -129,6 +133,7 @@ func _process(delta: float) -> void:
     _view_planes = camera.get_frustum() if camera != null else []
     _upload_visible_meshes()
     if _active:
+        _resume_simulation()
         _update_water(delta)
         _update_falling_blocks(delta)
         _dispatch_jobs()
@@ -150,6 +155,7 @@ func _update_chunk_set() -> void:
     if fc == _last_focus_chunk and not _force_refresh:
         return
     _last_focus_chunk = fc
+    surface_window_changed.emit()
     _force_refresh = false
     var gen_r: int = _effective_distance() + 1
     var r2: int = gen_r * gen_r + 1
@@ -218,6 +224,7 @@ func _update_simulation(ch, key: Vector2i) -> void:
     if should_simulate and not ch.simulating:
         ch.simulating = true
         _queue_loaded_simulation(ch)
+        simulation_activated.emit(key)
     else:
         ch.simulating = should_simulate
 
@@ -422,6 +429,11 @@ func _apply_gen(r: Dictionary) -> void:
     ch.biomes = data.biomes
     ch.ymax = data.ymax
     ch.torches = data.torches
+    ch.flowers = data.flowers
+    ch.bee_homes = data.bee_homes
+    ch.unstable = data.unstable
+    ch.flowing = data.flowing
+    ch.wet_edges = data.wet_edges
     ch.state = 1
     ch.modified = false
     _update_simulation(ch, key)
@@ -454,7 +466,10 @@ func _apply_mesh(r: Dictionary) -> void:
     var pending: Dictionary = _mesh_uploads.get(key, {})
     for section in r["sections"]:
         pending[section["sy"]] = section
+    var first_pending: bool = not _mesh_uploads.has(key)
     _mesh_uploads[key] = pending
+    if first_pending:
+        surface_changed.emit(key)
     _try_queue_mesh(key)
 
 
@@ -483,6 +498,7 @@ func _upload_visible_meshes() -> void:
         pending.erase(section.y)
         if pending.is_empty():
             _mesh_uploads.erase(key)
+            surface_changed.emit(key)
 
 
 func _surface_from(data: Array, material: Material, mesh: ArrayMesh) -> void:
@@ -569,9 +585,23 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
     var col: int = lx + (lz << 4)
     var i: int = col + (wy << 8)
     var old: int = ch.blocks[i]
+    if id == Ids.CEMENT:
+        if Ids.is_water(old):
+            id = Ids.CONCRETE
+        else:
+            for d: Vector3i in DIRS6:
+                if Ids.is_water(get_block(wx+d.x,wy+d.y,wz+d.z)):
+                    id = Ids.CONCRETE
+                    break
+    elif Ids.is_water(id) and old == Ids.CEMENT:
+        id = Ids.CONCRETE
     if old == id:
         return false
     ch.blocks[i] = id
+    if old in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW] or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW] or Ids.is_hive(old) or Ids.is_hive(id):
+        ch.index_habitat(i)
+    ch.index_cell(i)
+    ch.index_cell(i+256)
     ch.modified = true
     var oh: int = ch.top_hard[col]
     var os: int = ch.top_soft[col]
@@ -600,6 +630,11 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
         set_block(wx, wy - 1, wz, Ids.AIR)
     elif not supports(Ids.LONG_GRASS, wpos + Vector3i.UP) and get_block(wx, wy + 1, wz) == Ids.LONG_GRASS:
         set_block(wx, wy + 1, wz, Ids.AIR)
+    if Ids.is_water(id):
+        for d: Vector3i in DIRS6:
+            var n := wpos + d
+            if get_block(n.x,n.y,n.z) == Ids.CEMENT:
+                set_block(n.x,n.y,n.z,Ids.CONCRETE)
     block_changed.emit(wpos, old, id)
     return true
 
@@ -686,35 +721,48 @@ func _queue_water_edit(pos: Vector3i, old: int, id: int) -> void:
 
 
 func _queue_loaded_simulation(chunk) -> void:
-    # Reabre as bordas quando o vizinho carrega e retoma fluxos salvos.
-    var x0: int = chunk.cx * 16
-    var z0: int = chunk.cz * 16
-    for index in chunk.blocks.size():
-        var id: int = chunk.blocks[index]
-        var x: int = index & 15
-        var z: int = (index >> 4) & 15
-        if _has_gravity(id) and index >= 512 and BlockDB.is_replaceable(chunk.blocks[index - 256]):
-            _falling_blocks[Vector3i(x0 + x, index >> 8, z0 + z)] = true
-        if not Ids.is_water(id):
-            continue
-        if Ids.is_flowing_water(id) or x == 0 or x == 15 or z == 0 or z == 15:
-            _queue_water_area(Vector3i(x0 + x, index >> 8, z0 + z))
-    for direction: Vector2i in DIRS4:
-        var neighbor = chunks.get(Vector2i(chunk.cx, chunk.cz) + direction)
-        if neighbor == null or neighbor.state != 1:
-            continue
-        var normal := Vector3i(direction.x, 0, direction.y)
-        var tangent := Vector3i(direction.y, 0, direction.x)
-        var edge := Vector3i(x0, 0, z0) + Vector3i(maxi(direction.x, 0), 0, maxi(direction.y, 0)) * 15
-        for y in range(1, mini(neighbor.ymax + 1, 128)):
-            for step in range(16):
-                var adjacent: Vector3i = edge + normal + tangent * step + Vector3i(0, y, 0)
-                if Ids.is_water(_water_block(adjacent)):
-                    _queue_water_area(adjacent)
+    for i: int in chunk.unstable:
+        _falling_blocks[chunk.world_cell(i)] = true
+    _add_resume_job(chunk, chunk.flowing, false)
+    _add_resume_job(chunk, chunk.wet_edges, true)
+    for d: Vector2i in DIRS4:
+        var n = chunks.get(Vector2i(chunk.cx,chunk.cz) + d)
+        if n != null and n.simulating:
+            _add_resume_job(n, n.wet_edges, true, -d)
 
+func _add_resume_job(ch, cells: Dictionary, edge: bool, toward := Vector2i.ZERO) -> void:
+    if not cells.is_empty():
+        _resume_jobs.append({"ch": weakref(ch), "cells":cells.keys(), "i":0, "edge":edge, "toward":toward})
+
+func _resume_simulation() -> void:
+    var end := Time.get_ticks_usec() + 400
+    while not _resume_jobs.is_empty() and Time.get_ticks_usec() < end:
+        var job: Dictionary = _resume_jobs.front()
+        var ch = job.ch.get_ref()
+        if ch == null or not ch.simulating or job.i >= job.cells.size():
+            _resume_jobs.pop_front()
+            continue
+        var i: int = job.cells[job.i]
+        job.i += 1
+        if not Ids.is_water(ch.blocks[i]):
+            continue
+        var p: Vector3i = ch.world_cell(i)
+        if not job.edge:
+            _queue_water_area(p)
+            continue
+        # Só testa o voxel do outro lado da fronteira, nunca a coluna toda.
+        for d: Vector2i in DIRS4:
+            if job.toward != Vector2i.ZERO and d != job.toward:
+                continue
+            if ((i & 15) + d.x) in [-1,16] or (((i >> 4) & 15) + d.y) in [-1,16]:
+                var adjacent := p + Vector3i(d.x,0,d.y)
+                if get_block(adjacent.x,adjacent.y,adjacent.z)==Ids.CEMENT:
+                    set_block(adjacent.x,adjacent.y,adjacent.z,Ids.CONCRETE)
+                else:
+                    _queue_water_cell(adjacent)
 
 func _has_gravity(id: int) -> bool:
-    return id == Ids.SAND or id == Ids.GRAVEL or id == Ids.SAND_BLOCK
+    return Chunk.falls(id)
 
 
 func _queue_falling(pos: Vector3i) -> void:

@@ -2,10 +2,12 @@ CUBOTERRA — LICENÇAS
 ====================
 
 1) Código e conteúdo do jogo
-Todo o código-fonte (GDScript), texturas (atlas), ícones, efeitos sonoros e a música ambiente do Cuboterra foram
-criados para este projeto, de forma procedural, pelos scripts em tools/ (gen_assets.py) e pelo código do jogo.
-Nenhum recurso de terceiros e nenhum recurso proprietário de Minecraft é utilizado. O nome "Cuboterra", o
-logotipo e a identidade visual são originais.
+As texturas, modelos, interface e música são originais do Cuboterra.
+Gravações de cavalos, bovinos, ovelhas e leão vêm do projeto 0 A.D., de Wildfire Games.
+https://www.wildfiregames.com/ — CC BY-SA 3.0 — https://creativecommons.org/licenses/by-sa/3.0/
+Os efeitos mob_groan, mob_groan_short, mob_die, mob_hurt e ness_call são adaptações do áudio de leão
+com filtros, alterações de duração e mixagem. Essas adaptações também são CC BY-SA 3.0.
+O zumbido vem de Mobs Animal. Os avisos originais e as fontes ficam em assets/audio/.
 
 2) Godot Engine (incluída no executável exportado)
 Este jogo usa a Godot Engine, disponível sob a licença MIT:
@@ -29,3 +31,35 @@ SOFTWARE.
 
 As licenças de componentes de terceiros embutidos na Godot (FreeType, zlib, ENet, etc.) estão listadas no menu
 Ajuda > Sobre da Godot (aba "Licenças") e em https://godotengine.org/license
+
+mobs_bee.ogg • https://github.com/LupercusA/mobs_animal
+
+The MIT License (MIT)
+
+Copyright (c) 2014 Krupnov Pavel and 2016 TenPlus1
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Chicken sounds from freesounds.org under CC0
+
+Mutton, Pork and Rabbit meat textures by Piezo_ under CC0
+
+Cow textures by sirrobzeroone under CC0
+
+mobs_panda_viking.png by Zlo under CC0

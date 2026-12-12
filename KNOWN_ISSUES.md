@@ -1,0 +1,17 @@
+# Limitações e riscos da 0.1.1
+
+## Observado
+
+- O microteste bench_activation.gd terminou com aviso de duas instâncias ObjectDB nas duas bases. A rota anterior também avisou. A rota final e as quatro suítes finais em tempo real terminaram sem esse aviso. Reproduzir com --verbose e identificar objetos antes de atribuir vazamento ao jogo. Uma execução acelerada anterior também alertou sobre áudio na saída.
+- O ambiente não tinha templates de exportação Windows. O pacote entregue depende da Godot. Ainda não há EXE validado.
+
+## Limites do comportamento
+
+- Busca terrestre local e limitada. Cercos, passagens estreitas, animais grandes, empurrões e montaria podem escapar das garantias dos trajetos simples. Não existe bloco de alçapão implementado.
+- Colmeias têm coleta e visitas. Fumaça, agressão na coleta e desgaste da tesoura não fazem parte desta entrega.
+- Chunks antigos não recebem automaticamente a nova geração. Atlas personalizados antigos podem não ter as novas células. Prefira o padrão ao diagnosticar.
+- A distância visual não simula entidades. O teto de memória é uma meta e depende da cena, driver, cache e configurações.
+
+## Riscos ainda sem reprodução conclusiva
+
+Verificar áudio em dispositivo físico, variações de sombra, travadas longas durante gravação, persistência antiga e eventos raros. Os relatos históricos de ausência de som, imobilidade e água têm cobertura parcial em cenários controlados. Consulte [testes](PROJECT_STATE.md) antes de concluir que desapareceram em todas as situações.

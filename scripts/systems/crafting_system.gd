@@ -23,7 +23,11 @@ static func _build_recipes() -> Array:
         _r(plank,4,[[Ids.CHERRY_LOG]]),
         _r(stick, 4, [[plank], [plank]]),
         _r(Ids.WORKBENCH, 1, [[plank, plank], [plank, plank]]),
+        _r(Ids.GLASS_BOTTLE,3,[[Ids.GLASS,0,Ids.GLASS],[0,Ids.GLASS,0]],true),
+        _r(Ids.SHEARS,1,[[0,Ids.IRON_INGOT],[Ids.IRON_INGOT,0]]),
+        _r(Ids.HIVE,1,[[plank,plank,plank],[Ids.HONEYCOMB,Ids.HONEYCOMB,Ids.HONEYCOMB],[plank,plank,plank]],true),
         _r(Ids.TORCH, 4, [[Ids.COAL], [stick]]),
+        {"id": Ids.CEMENT, "n": 2, "unordered": [Ids.SAND, Ids.GRAVEL]},
         _r(Ids.POLISHED_STONE, 4, [[stone, stone], [stone, stone]]),
         _r(Ids.SAND_BLOCK, 4, [[Ids.SAND, Ids.SAND], [Ids.SAND, Ids.SAND]]),
         _r(Ids.WOOD_BLOCK, 4, [[plank, plank, plank], [plank, 0, 0]], true),
@@ -60,7 +64,37 @@ static func _build_recipes() -> Array:
         r.append(_r(id + 1, 1, [[ingredient, 0, ingredient], [ingredient, ingredient, ingredient], [ingredient, ingredient, ingredient]], true))
         r.append(_r(id + 2, 1, [[ingredient, ingredient, ingredient], [ingredient, 0, ingredient], [ingredient, 0, ingredient]], true))
         r.append(_r(id + 3, 1, [[ingredient, 0, ingredient], [ingredient, 0, ingredient]], true))
+    for recipe: Dictionary in r:
+        var need: Dictionary = {}
+        var rows: Array = [recipe.unordered] if recipe.has("unordered") else recipe.pattern
+        for row in rows:
+            for id: int in row:
+                if id != 0:
+                    need[id] = int(need.get(id,0))+1
+        recipe["need"]=need
     return r
+
+static func available_recipes(slots: Array) -> Array:
+    var owned: Dictionary = {}
+    var available: Array = []
+    var armor: Dictionary = {}
+    for i in range(mini(36,slots.size())):
+        var s = slots[i]
+        if s==null: continue
+        owned[s.id]=int(owned.get(s.id,0))+s.count
+        if ItemDB.armor_piece(s.id)>=0 and s.protection<4:
+            armor[Vector2i(s.id,s.protection+1)]=true
+    for recipe: Dictionary in RECIPES:
+        var enough := true
+        for id: int in recipe.need:
+            if int(owned.get(id,0))<int(recipe.need[id]):
+                enough=false
+                break
+        if enough: available.append(recipe)
+    if owned.has(Ids.PROTECTION_RUNE):
+        for piece: Vector2i in armor:
+            available.append({"id":piece.x,"n":1,"protection":piece.y,"unordered":[piece.x,Ids.PROTECTION_RUNE],"need":{piece.x:1,Ids.PROTECTION_RUNE:1}})
+    return available
 
 
 static func _build_smelt() -> Array:

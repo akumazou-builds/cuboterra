@@ -64,7 +64,11 @@ var _origin := Vector2i(1000000, 1000000)
 var _direction := Vector3.ZERO
 var _view_radius: int = 0
 var _view_fov: float = 0.0
-var _refresh: float = 0.0
+var _mask_window_dirty := true
+var _mask_cells: Dictionary = {}
+var _mask_center := Vector2i.ZERO
+var _evict_timer: Timer
+var _sky_light := -1.0
 var _elapsed: float = 0.0
 var cache_hits: int = 0
 
@@ -72,6 +76,13 @@ var cache_hits: int = 0
 func setup(local_world: Node3D, view: Camera3D) -> void:
     world = local_world
     camera = view
+    world.surface_changed.connect(_mark_mask_cell)
+    world.surface_window_changed.connect(func(): _mask_window_dirty = true)
+    _evict_timer = Timer.new()
+    _evict_timer.one_shot = true
+    _evict_timer.timeout.connect(_evict_hidden)
+    add_child(_evict_timer)
+    Settings.changed.connect(_trim_cache)
     _mask = Image.create(MASK_SIZE, MASK_SIZE, false, Image.FORMAT_L8)
     _mask.fill(Color.BLACK)
     _mask_texture = ImageTexture.create_from_image(_mask)
@@ -108,7 +119,6 @@ func draw_count() -> int:
 
 func _process(delta: float) -> void:
     _elapsed += delta
-    _refresh -= delta
     var p: Vector3 = camera.global_position
     var center := Vector2i(floori(p.x) >> 8, floori(p.z) >> 8)
     var forward: Vector3 = -camera.global_basis.z
@@ -120,26 +130,38 @@ func _process(delta: float) -> void:
         _view_fov = camera.fov
         camera.far = float(radius * SIZE + 450)
         _select_pages()
-        _refresh = 0.0
-    if _refresh <= 0.0:
-        _refresh = 0.16
+    if _mask_window_dirty or not _mask_cells.is_empty():
         _update_mask()
-        _expire()
+    var light := clampf(float(world.mat_opaque.get_shader_parameter("daylight")),0.18,1.35)
+    if absf(light-_sky_light)>0.002:
+        _material.set_shader_parameter("light",light)
+        _sky_light = light
     _integrate()
     _schedule()
 
 
+func _mark_mask_cell(key: Vector2i) -> void:
+    _mask_cells[key] = true
+
 func _update_mask() -> void:
-    var center := Vector2i(floori(world.focus.x) >> 4, floori(world.focus.z) >> 4)
-    for z in range(MASK_SIZE):
-        for x in range(MASK_SIZE):
-            var key: Vector2i = center + Vector2i(x - 17, z - 17)
-            var prepared: bool = world.has_surface_uploaded(key)
-            _mask.set_pixel(x, z, Color.WHITE if prepared else Color.BLACK)
+    if _mask_window_dirty:
+        _mask_center = Vector2i(floori(world.focus.x) >> 4,floori(world.focus.z) >> 4)
+        _mask.fill(Color.BLACK)
+        for key: Vector2i in world.chunks:
+            if world.has_surface_uploaded(key):
+                _write_mask_cell(key,true)
+        _material.set_shader_parameter("mask_center",Vector2(_mask_center))
+        _mask_window_dirty = false
+    else:
+        for key: Vector2i in _mask_cells:
+            _write_mask_cell(key,world.has_surface_uploaded(key))
+    _mask_cells.clear()
     _mask_texture.update(_mask)
-    _material.set_shader_parameter("mask_center", Vector2(center))
-    var light: float = float(world.mat_opaque.get_shader_parameter("daylight"))
-    _material.set_shader_parameter("light", clampf(light, 0.18, 1.35))
+
+func _write_mask_cell(key: Vector2i, ready: bool) -> void:
+    var pixel := key-_mask_center+Vector2i(17,17)
+    if pixel.x>=0 and pixel.y>=0 and pixel.x<MASK_SIZE and pixel.y<MASK_SIZE:
+        _mask.set_pixelv(pixel,Color.WHITE if ready else Color.BLACK)
 
 
 func _select_pages() -> void:
@@ -165,10 +187,15 @@ func _select_pages() -> void:
     for patch: Vector2i in _pages:
         var page: Dictionary = _pages[patch]
         if not _wanted.has(patch):
-            page.node.hide()
+            if page.node.visible:
+                page.seen = _elapsed
+                page.node.hide()
+                if _evict_timer.is_stopped():
+                    _evict_timer.start(EVICT_GPU_AFTER)
         else:
             page.node.show()
             page.seen = _elapsed
+    _trim_cache()
 
 
 static func spacing_for(distance_squared: int) -> int:
@@ -194,10 +221,13 @@ func _integrate() -> void:
             WorkerThreadPool.wait_for_task_completion(id)
             _building.erase(_jobs[id].key)
             _jobs.erase(id)
-    for entry in _results.take_all():
+    var ready: Array = _results.take_all()
+    for entry in ready:
         _bytes += int(entry.bytes)
         entry.seen = _elapsed
         _cache[entry.key] = entry
+    if not ready.is_empty():
+        _trim_cache()
 
 
 func _sort_priority() -> void:
@@ -268,12 +298,19 @@ func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
     _pages[patch] = {"key": key, "node": node, "seen": _elapsed}
 
 
-func _expire() -> void:
+func _evict_hidden() -> void:
+    var remaining: float = INF
     for patch: Vector2i in _pages.keys():
         var page: Dictionary = _pages[patch]
         if not _wanted.has(patch) and _elapsed - float(page.seen) > EVICT_GPU_AFTER:
             page.node.queue_free()
             _pages.erase(patch)
+        elif not _wanted.has(patch):
+            remaining = minf(remaining,maxf(0.04,EVICT_GPU_AFTER-(_elapsed-float(page.seen))))
+    if is_finite(remaining):
+        _evict_timer.start(remaining)
+
+func _trim_cache() -> void:
     var limit: int = Settings.surface_cache_mb * 1048576
     var engine_bytes: int = OS.get_static_memory_usage()
     if engine_bytes > ENGINE_MEMORY_TARGET:

@@ -10,7 +10,7 @@ const TitleLogo = preload("res://scripts/ui/title_logo.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
 const MENU_SEED := 7313377
-const GAME_VERSION := "0.1.0"
+const GAME_VERSION := "0.1.1"
 
 var _world: Node3D = null
 var _sky: Node3D = null
@@ -131,7 +131,7 @@ func _build_ui() -> void:
     _screens["settings"] = _build_settings()
     for k in _screens:
         _root.add_child(_screens[k])
-    var ver: Label = UI.outlined(UI.label("Cuboterra %s · Godot 4" % GAME_VERSION, 13, UI.TEXT_DIM), 4)
+    var ver: Label = UI.outlined(UI.label("Cuboterra %s" % GAME_VERSION, 13, UI.TEXT_DIM), 4)
     UI.place(ver, 0.0, 1.0, 16.0, -30.0, 400.0, -8.0)
     _root.add_child(ver)
     _toast = UI.outlined(UI.label("", 18, UI.AMBER), 6)

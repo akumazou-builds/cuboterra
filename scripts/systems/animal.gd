@@ -10,6 +10,7 @@ const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
 enum Kind { SHEEP, COW, OX, HORSE, SNOW_GUARDIAN, PONY, RABBIT, DEER, BEE, NESS, BOAT }
 
 var body = VoxelBody.new()
+var _population_cell := Vector2i(1000000,1000000)
 var kind: Kind
 var hp: float
 var world: Node3D
@@ -17,12 +18,30 @@ var manager: Node3D
 var _velocity := Vector3.ZERO
 var _direction := Vector3.ZERO
 var _wander_time: float = 1.0
+var _trail: Array[Vector3i] = []
+var _land_goal := Vector3i.ZERO
+var _reroute := false
+const FLEE_SPEED := [3.25,3.55,3.4,6.3,0.0,4.7,3.6,5.8,3.4,0.0,0.0]
+var nectar := false
+var _forage_cell := Vector3i(0,-999,0)
+var _flight_target := Vector3.ZERO
+var _flight_planned := false
+var _flight_blocked := false
 var _flee_time: float = 0.0
 var _phase: float = 0.0
+var _guard_dirty := true
 var _attack_time: float = 0.0
+const VOICES := ["sheep", "cow", "ox", "horse", "", "horse", "rabbit", "deer", "bee", "ness", ""]
+var _voice_time: float = 0.0
+var _hop_time: float = 0.0
+var _wings: Array[Node3D] = []
+var _tail: Node3D
+var _head: Node3D
+var _idle_phase: float = 0.0
 var _legs: Array[Node3D] = []
 var juvenile: bool = false
 var dwarf: bool = false
+var coat_variant := 0
 var saddle: bool = false
 var persistent: bool = false
 var run_speed: float = 7.0
@@ -31,18 +50,33 @@ var growth_at: float = 0.0
 var fed_until: float = 0.0
 var breed_again: float = 0.0
 var rider: Node3D
+var _contact: MeshInstance3D
 var _visual: Node3D
 var _original_height: float = 1.35
 var _original_width: float = 0.36
 var _ride_jump: bool = false
 
 
+func _sync_position() -> void:
+    global_position = body.pos
+    var cell := Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
+    if cell != _population_cell:
+        _population_cell = cell
+        manager.request_population()
+
+
 func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void:
     manager = owner_node
     world = manager.world
+    _voice_time = randf_range(1.1, 4.0)
     kind = animal_kind
+    nectar = bool(data.get("nectar",false))
+    world.block_changed.connect(_terrain_changed)
+    if kind == Kind.NESS:
+        _wander_time = 0.0
     hp = float(data.get("hp", [8,12,18,16,38,16,5,14,6,90,12][kind]))
     body.pos = global_position
+    _population_cell = Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
     juvenile = bool(data.get("juvenile", false))
     dwarf = bool(data.get("dwarf", false))
     saddle = bool(data.get("saddle", false))
@@ -50,6 +84,7 @@ func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void
     growth_at = float(data.get("growth",0.0))
     breed_again = float(data.get("breed_again",0.0))
     if kind == Kind.HORSE or kind == Kind.PONY:
+        coat_variant = clampi(int(data.coat),0,3) if data.has("coat") else randi_range(0,3)
         run_speed = float(data["speed"]) if data.has("speed") else randf_range(7.0,15.0)
         jump_height = float(data["jump"]) if data.has("jump") else randf_range(1.6,6.0)
     rebuild_model()
@@ -66,6 +101,10 @@ func rebuild_model() -> void:
         remove_child(_visual)
         _visual.queue_free()
     _legs.clear()
+    _wings.clear()
+    _contact = null
+    _tail = null
+    _head = null
     _visual = Node3D.new()
     add_child(_visual)
     var ratio: float = [1.0,1.18,1.30,2.0,1.0,1.0,0.37,1.2,0.40,2.8,1.0][kind]
@@ -78,12 +117,43 @@ func rebuild_model() -> void:
     body.half_w = _original_width
     if kind == Kind.SNOW_GUARDIAN:
         _snow_model()
+    elif kind == Kind.NESS:
+        body.height = 1.12
+        body.half_w = 0.67
+        _animal_model()
     elif kind == Kind.BOAT:
         _boat_model()
         body.height = 0.55
         body.half_w = 0.63
     else:
         _animal_model()
+
+    if kind in [Kind.COW,Kind.OX,Kind.HORSE,Kind.PONY,Kind.SHEEP,Kind.DEER]:
+        _make_contact()
+
+static var _contact_plane: PlaneMesh
+func _make_contact() -> void:
+    if _contact_plane == null:
+        var shade := Shader.new()
+        shade.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never;
+void fragment() {
+    float d = length((UV - 0.5)*2.0);
+    ALBEDO = vec3(0.10,0.075,0.055);
+    ALPHA = 0.21*(1.0-smoothstep(0.24,1.0,d));
+}
+"""
+        var mat := ShaderMaterial.new()
+        mat.shader = shade
+        _contact_plane = PlaneMesh.new()
+        _contact_plane.material = mat
+        _contact_plane.size = Vector2(1.03,1.58)
+    _contact = MeshInstance3D.new()
+    _contact.mesh = _contact_plane
+    _contact.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _contact.position.y = 0.012
+    _visual.add_child(_contact)
 
 
 func _grow_up() -> void:
@@ -118,7 +188,7 @@ func ride_step(player: Node3D, delta: float) -> void:
     body.move(world, _velocity * delta)
     if body.blocked_y:
         _velocity.y = 0.0
-    global_position = body.pos
+    _sync_position()
     _animate_legs(delta)
     player.global_position = global_position + Vector3.UP * (0.32 if kind == Kind.BOAT else body.height * 0.71)
 
@@ -133,20 +203,28 @@ func _boat_model() -> void:
     _box(self, Vector3(1.04,0.13,0.32), Vector3(0,0.34,0.05), wood.darkened(0.12))
 
 
+static var _barrels: Dictionary = {}
+static var _tile_mesh: Dictionary = {}
+static var _color_material: Dictionary = {}
+static var _unit_box := BoxMesh.new()
+
 func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, color: Color, tile: int = -1) -> void:
     var instance := MeshInstance3D.new()
     if tile >= 0:
-        instance.mesh = preload("res://scripts/voxel/voxel_geometry.gd").cube_mesh(tile, tile, tile, 1.0, 0.0)
+        if not _tile_mesh.has(tile):
+            _tile_mesh[tile] = preload("res://scripts/voxel/voxel_geometry.gd").cube_mesh(tile,tile,tile,1.0,0.0)
+        instance.mesh = _tile_mesh[tile]
         instance.material_override = world.mat_opaque
         instance.scale = dimensions
     else:
-        var mesh := BoxMesh.new()
-        mesh.size = dimensions
-        var material := StandardMaterial3D.new()
-        material.albedo_color = color
-        material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-        mesh.material = material
-        instance.mesh = mesh
+        if not _color_material.has(color):
+            var material := StandardMaterial3D.new()
+            material.albedo_color = color
+            material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+            _color_material[color] = material
+        instance.mesh = _unit_box
+        instance.scale = dimensions
+        instance.material_override = _color_material[color]
     instance.position = offset
     instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     (_visual if parent == self else parent).add_child(instance)
@@ -157,7 +235,11 @@ func _animal_model() -> void:
         _box(self, Vector3(0.8,0.63,1.12), Vector3(0,0.44,0), Color.WHITE, 200)
         for side in [-1,1]:
             _box(self,Vector3(0.16,0.21,0.08),Vector3(side*0.27,0.49,-0.56),Color("#282125"))
-            _box(self,Vector3(0.55,0.055,0.48),Vector3(side*0.53,0.81,0.04),Color("#cce7e6"))
+            var wing := Node3D.new()
+            wing.position = Vector3(side * 0.29, 0.80, 0.04)
+            _visual.add_child(wing)
+            _wings.append(wing)
+            _box(wing, Vector3(0.55, 0.045, 0.48), Vector3(side * 0.24, 0, 0), Color("#cce7e6"))
             _box(self,Vector3(0.07,0.24,0.08),Vector3(side*0.17,0.81,-0.41),Color("#4c3528"))
         return
     if kind == Kind.RABBIT:
@@ -167,57 +249,84 @@ func _animal_model() -> void:
         for side in [-1,1]:
             _box(self,Vector3(0.13,0.50,0.12),Vector3(side*0.14,1.14,-0.33),Color("#996f68"))
             _box(self,Vector3(0.08,0.08,0.04),Vector3(side*0.17,0.76,-0.59),Color("#211f21"))
-            _box(self,Vector3(0.22,0.18,0.49),Vector3(side*0.28,0.11,0.10),Color("#907462"))
+            var hock := Node3D.new()
+            hock.position = Vector3(side * 0.27, 0.29, 0.25)
+            _visual.add_child(hock)
+            _legs.append(hock)
+            _box(hock,Vector3(0.32,0.42,0.40),Vector3(0,0.02,0.03),Color.WHITE,198)
+            _box(hock,Vector3(0.22,0.16,0.50),Vector3(0,-0.19,-0.15),Color("#907462"))
+            _box(self,Vector3(0.13,0.21,0.17),Vector3(side*0.20,0.15,-0.28),Color("#b6a08c"))
         return
     if kind == Kind.NESS:
         _box(self,Vector3(0.89,0.54,1.55),Vector3(0,0.51,0),Color.WHITE,201)
         _box(self,Vector3(0.24,1.05,0.28),Vector3(0,1.06,-0.63),Color.WHITE,201)
         _box(self,Vector3(0.30,0.23,0.54),Vector3(0,1.61,-0.75),Color.WHITE,201)
-        _box(self,Vector3(0.26,0.20,0.84),Vector3(0,0.52,1.05),Color.WHITE,201)
+        _tail = Node3D.new()
+        _tail.position = Vector3(0, 0.51, 0.65)
+        _visual.add_child(_tail)
+        _box(_tail, Vector3(0.26, 0.20, 0.84), Vector3(0, 0, 0.40), Color.WHITE, 201)
+        _box(_tail, Vector3(0.48, 0.065, 0.29), Vector3(0, 0.03, 0.84), Color("#759189"))
         for side in [-1,1]:
             for end in [-1,1]:
                 _box(self,Vector3(0.56,0.08,0.24),Vector3(side*0.59,0.39,end*0.43),Color("#446762"))
             _box(self,Vector3(0.04,0.05,0.06),Vector3(side*0.15,1.66,-0.87),Color("#17282a"))
         return
+    if kind in [Kind.HORSE, Kind.PONY]:
+        _equine_model()
+        return
     if kind == Kind.OX:
         _box(self,Vector3(0.89,0.44,0.66),Vector3(0,1.07,-0.27),Color.WHITE,194)
     if kind == Kind.SHEEP:
         _box(self,Vector3(0.77,0.72,0.96),Vector3(0,0.77,0.02),Color.WHITE,192)
-    var model_kind: int = Kind.HORSE if kind in [Kind.PONY,Kind.DEER,Kind.NESS] else (Kind.SHEEP if kind in [Kind.RABBIT,Kind.BEE] else kind)
+    var model_kind: int = Kind.HORSE if kind in [Kind.PONY, Kind.DEER] else kind
     var palette: Array[Color] = [Color("#ded6b8"), Color("#976447"), Color("#675149"), Color("#935e3d")]
     var coat: Color = palette[model_kind]
-    if kind == Kind.NESS:
-        coat = Color("#47746d")
-    elif kind == Kind.BEE:
-        coat = Color("#dca645")
-    elif kind == Kind.RABBIT:
-        coat = Color("#a5846a")
     var dark: Color = coat.darkened(0.44)
     var length: float = [0.88, 1.16, 1.28, 1.34][model_kind]
     var width: float = [0.62, 0.72, 0.87, 0.64][model_kind]
     if kind == Kind.DEER:
-        width *= 0.70
-        length *= 0.82
+        width = 0.43
+        length = 1.08
+    elif kind == Kind.OX:
+        width = 0.98
+        length = 1.44
+    elif kind == Kind.PONY:
+        width = 0.72
+        length = 1.10
     var knee: float = 0.64 if model_kind == Kind.HORSE else 0.53
-    _box(self, Vector3(width, 0.58, length), Vector3(0, knee + 0.23, 0.03), coat, 192+kind)
+    if kind == Kind.DEER:
+        knee = 0.86
+    elif kind == Kind.PONY:
+        knee = 0.48
+    var belly: float = 0.79 if kind in [Kind.COW, Kind.OX] else (0.45 if kind == Kind.DEER else 0.58)
+    _box(self, Vector3(width, belly, length), Vector3(0, knee + 0.23, 0.03), coat, 192+kind)
     var head_y: float = knee + (0.69 if model_kind == Kind.HORSE else 0.43)
     var head_z: float = -length * 0.54
-    if model_kind == Kind.HORSE:
-        _box(self, Vector3(0.34, 0.67, 0.35), Vector3(0, head_y - 0.26, head_z + 0.18), coat)
-        _box(self, Vector3(0.19, 0.55, 0.14), Vector3(0, head_y - 0.20, head_z + 0.39), dark)
-    _box(self, Vector3(width * 0.69, 0.38, 0.42), Vector3(0, head_y, head_z), dark if kind == Kind.SHEEP else coat, -1 if kind == Kind.SHEEP else 192+kind)
-    _box(self, Vector3(width * 0.58, 0.19, 0.23), Vector3(0, head_y - 0.085, head_z - 0.24), coat.lightened(0.28))
+    if kind == Kind.DEER:
+        _box(self,Vector3(0.22,0.55,0.25),Vector3(0,head_y-0.22,head_z+0.08),Color.WHITE,199)
+    elif kind == Kind.COW:
+        _box(self,Vector3(0.34,0.19,0.28),Vector3(0,knee-0.14,length*0.26),Color("#d39f8c"))
+        _box(self,Vector3(0.075,0.53,0.075),Vector3(0,knee+0.09,length*0.52),Color("#bfb3a0"))
+    elif kind == Kind.SHEEP:
+        for shoulder in [-1,1]:
+            _box(self,Vector3(0.20,0.53,0.70),Vector3(shoulder*0.35,0.78,0.02),Color.WHITE,192)
+    _head = Node3D.new()
+    _visual.add_child(_head)
+    _box(_head, Vector3(width * 0.69, 0.38, 0.42), Vector3(0, head_y, head_z), dark if kind == Kind.SHEEP else coat, -1 if kind == Kind.SHEEP else 192+kind)
+    _box(_head, Vector3(width * 0.58, 0.19, 0.23), Vector3(0, head_y - 0.085, head_z - 0.24), coat.lightened(0.28))
     for side in [-1.0, 1.0]:
-        _box(self, Vector3(0.057, 0.058, 0.03), Vector3(side * width * 0.24, head_y + 0.068, head_z - 0.215), Color("#232823"))
-        _box(self, Vector3(0.15, 0.105, 0.155), Vector3(side * width * 0.39, head_y + 0.12, head_z + 0.03), dark)
+        _box(_head, Vector3(0.057, 0.058, 0.03), Vector3(side * width * 0.24, head_y + 0.068, head_z - 0.215), Color("#232823"))
+        _box(_head, Vector3(0.15, 0.105, 0.155), Vector3(side * width * 0.39, head_y + 0.12, head_z + 0.03), dark)
         if kind == Kind.OX:
-            _box(self, Vector3(0.19, 0.075, 0.10), Vector3(side * 0.37, head_y + 0.22, head_z), Color("#e0d2af"))
-            _box(self, Vector3(0.072, 0.16, 0.095), Vector3(side * 0.441, head_y + 0.28, head_z), Color("#e0d2af"))
+            _box(_head, Vector3(0.19, 0.075, 0.10), Vector3(side * 0.37, head_y + 0.22, head_z), Color("#e0d2af"))
+            _box(_head, Vector3(0.072, 0.16, 0.095), Vector3(side * 0.441, head_y + 0.28, head_z), Color("#e0d2af"))
         if model_kind == Kind.HORSE:
-            _box(self, Vector3(0.092, 0.21, 0.107), Vector3(side * 0.14, head_y + 0.24, head_z + 0.04), coat)
+            _box(_head, Vector3(0.092, 0.21, 0.107), Vector3(side * 0.14, head_y + 0.24, head_z + 0.04), coat)
         if kind == Kind.COW:
-            _box(self,Vector3(0.10,0.16,0.11),Vector3(side*0.20,head_y+0.24,head_z),Color("#dbcead"))
-            _box(self,Vector3(0.38,0.15,0.15),Vector3(0,head_y-0.08,head_z-0.30),Color("#c59483"))
+            _box(_head,Vector3(0.10,0.16,0.11),Vector3(side*0.20,head_y+0.24,head_z),Color("#dbcead"))
+            if side < 0:
+                _box(_head,Vector3(0.44,0.21,0.17),Vector3(0,head_y-0.08,head_z-0.30),Color("#d5a095"))
+            _box(_head,Vector3(0.064,0.047,0.02),Vector3(side*0.115,head_y-0.08,head_z-0.395),Color("#5e4241"))
             _box(self, Vector3(0.015, 0.30, 0.43), Vector3(side * (width * 0.5 + 0.002), knee + 0.19, side * 0.16), Color("#e5d7b8"))
         for end in [-1.0, 1.0]:
             var leg := Node3D.new()
@@ -228,21 +337,107 @@ func _animal_model() -> void:
             _box(leg, Vector3(0.175, 0.12, 0.185), Vector3(0, -knee + 0.055, 0), Color("#483a34"))
     _box(self, Vector3(0.11, 0.30 if model_kind == Kind.HORSE else 0.18, 0.14), Vector3(0, knee + 0.10, length * 0.61), dark)
 
-    if kind == Kind.BEE:
-        for side in [-1,1]:
-            _box(self,Vector3(0.35,0.07,0.48),Vector3(side*0.3,1.1,0),Color("#ede5ba"))
-        _box(self,Vector3(width+0.02,0.59,0.16),Vector3(0,knee+0.23,0.12),Color("#594125"))
-    if kind == Kind.RABBIT:
-        for side in [-1,1]:
-            _box(self,Vector3(0.11,0.38,0.11),Vector3(side*0.13,head_y+0.29,head_z),coat.lightened(0.12))
     if kind == Kind.DEER:
         for side in [-1,1]:
-            _box(self,Vector3(0.08,0.31,0.08),Vector3(side*0.18,head_y+0.34,head_z),dark)
-            _box(self,Vector3(0.26,0.065,0.09),Vector3(side*0.25,head_y+0.44,head_z),dark)
-    if kind == Kind.NESS:
-        _box(self,Vector3(0.22,0.35,0.72),Vector3(0,knee+0.12,length*0.8),coat)
-        _box(self,Vector3(0.72,0.07,0.25),Vector3(0,knee,length*0.98),coat.darkened(0.2))
+            _box(_head,Vector3(0.09,0.43,0.10),Vector3(side*0.18,head_y+0.34,head_z),dark)
+            _box(_head,Vector3(0.095,0.31,0.10),Vector3(side*0.38,head_y+0.58,head_z+0.05),dark)
+            _box(_head,Vector3(0.085,0.18,0.09),Vector3(side*0.27,head_y+0.51,head_z-0.04),dark)
+            _box(_head,Vector3(0.31,0.075,0.11),Vector3(side*0.25,head_y+0.44,head_z),dark)
+    _head.position = Vector3(0,head_y,head_z)
+    for part: Node3D in _head.get_children():
+        part.position -= _head.position
 
+
+# O pônei tem tronco mais curto e canelas menores. O pivô de cada perna continua no ombro/quadril.
+func _equine_model() -> void:
+    var pony := kind == Kind.PONY
+    var coat: int = [197 if pony else 195,223,224,225][coat_variant]
+    var leg_y := 0.50 if pony else 0.69
+    var length := 1.10 if pony else 1.34
+    var body_y := leg_y+0.22
+    var width := 0.68 if pony else 0.58
+    if not _barrels.has(coat):
+        _barrels[coat] = preload("res://scripts/voxel/voxel_geometry.gd").equine_barrel(coat)
+    var barrel := MeshInstance3D.new()
+    barrel.mesh = _barrels[coat]
+    barrel.material_override = world.mat_opaque
+    barrel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    barrel.position.y = body_y
+    barrel.scale = Vector3(width,0.63,length)
+    _visual.add_child(barrel)
+    _head = Node3D.new()
+    _head.position = Vector3(0,body_y+0.14,-length*0.36)
+    _visual.add_child(_head)
+    var neck := Node3D.new()
+    neck.rotation.x = -0.40
+    _head.add_child(neck)
+    _box(neck,Vector3(0.32,0.50,0.32),Vector3(0,0.22,-0.03),Color.WHITE,coat)
+    _box(neck,Vector3(0.26,0.32,0.26),Vector3(0,0.49,-0.06),Color.WHITE,coat)
+    _box(neck,Vector3(0.13,0.61,0.11),Vector3(0,0.34,0.13),Color.WHITE,219)
+    var poll := Node3D.new()
+    poll.position = Vector3(0,0.56,-0.33)
+    poll.rotation.x = -0.32
+    _head.add_child(poll)
+    _box(poll,Vector3(0.29,0.30,0.36),Vector3(0,0.00,-0.07),Color.WHITE,coat)
+    _box(poll,Vector3(0.22,0.20,0.29),Vector3(0,-0.035,-0.33),Color.WHITE,coat)
+    _box(poll,Vector3(0.254,0.137,0.22),Vector3(0,-0.105,-0.16),Color.WHITE,coat)
+    _box(poll,Vector3(0.235,0.14,0.16),Vector3(0,-0.065,-0.47),Color.WHITE,220)
+    _box(poll,Vector3(0.126,0.074,0.225),Vector3(0,0.158,-0.024),Color.WHITE,219)
+    _box(poll,Vector3(0.073,0.02,0.24),Vector3(0,0.073,-0.30),Color("#e2cfad"))
+    for side in [-1,1]:
+        _box(poll,Vector3(0.074,0.18,0.075),Vector3(side*0.093,0.20,0.035),Color.WHITE,coat)
+        _box(poll,Vector3(0.035,0.105,0.012),Vector3(side*0.093,0.21,-0.006),Color("#61443b"))
+        _box(poll,Vector3(0.016,0.045,0.064),Vector3(side*0.149,0.047,-0.146),Color("#211d1d"))
+        _box(poll,Vector3(0.012,0.016,0.022),Vector3(side*0.158,0.059,-0.165),Color("#e8d3ad"))
+        _box(poll,Vector3(0.035,0.028,0.012),Vector3(side*0.072,-0.052,-0.553),Color("#332b2d"))
+        for end in [-1,1]:
+            var leg := Node3D.new()
+            leg.position = Vector3(side*width*0.34,leg_y,end*length*0.335)
+            _visual.add_child(leg)
+            _legs.append(leg)
+            var hock := 0.038 if end > 0 else 0.0
+            _box(leg,Vector3(0.18,leg_y*0.55,0.22),Vector3(0,-leg_y*0.19,0),Color.WHITE,coat)
+            _box(leg,Vector3(0.112,leg_y*0.49,0.12),Vector3(0,-leg_y*0.62,hock),Color.WHITE,221)
+            _box(leg,Vector3(0.125,leg_y*0.18,0.135),Vector3(0,-leg_y*0.83,0),Color.WHITE,222)
+            _box(leg,Vector3(0.143,leg_y*0.13,0.18),Vector3(0,-leg_y*0.94,-0.017),Color.WHITE,220)
+    _tail = Node3D.new()
+    _tail.position = Vector3(0,body_y+0.17,length*0.51)
+    _visual.add_child(_tail)
+    _box(_tail,Vector3(0.15,0.28,0.16),Vector3(0,-0.12,0.075),Color.WHITE,219)
+    _box(_tail,Vector3(0.15,0.43,0.17),Vector3(0,-0.43,0.13),Color.WHITE,219)
+
+
+static var _heart_texture: ImageTexture
+
+func show_affection() -> void:
+    if _heart_texture == null:
+        var shape := ["0110110","1222221","1222221","0122210","0012100","0001000"]
+        var img := Image.create(7,6,false,Image.FORMAT_RGBA8)
+        img.fill(Color.TRANSPARENT)
+        for y in range(shape.size()):
+            for x in range(7):
+                if shape[y][x] != "0":
+                    img.set_pixel(x,y,Color("#ff737e") if shape[y][x]=="2" else Color("#a7324b"))
+        img.set_pixel(2,1,Color("#ffe4d6"))
+        _heart_texture = ImageTexture.create_from_image(img)
+    var nod := _visual.create_tween()
+    nod.tween_property(_visual,"rotation:z",0.085,0.13)
+    nod.tween_property(_visual,"rotation:z",-0.065,0.18)
+    nod.tween_property(_visual,"rotation:z",0.0,0.19)
+    for i in range(4):
+        var heart := Sprite3D.new()
+        heart.texture = _heart_texture
+        heart.pixel_size = 0.034
+        heart.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+        heart.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+        heart.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        add_child(heart)
+        var drift := Vector3.FORWARD.rotated(Vector3.UP,float(i)*TAU/4.0+0.3)
+        heart.position = Vector3.UP*(body.height+0.12) + drift*0.20
+        var rise := heart.create_tween().set_parallel(true)
+        rise.tween_property(heart,"position",heart.position+Vector3.UP*(0.55+i*0.08)+drift*0.29,0.8)
+        rise.tween_property(heart,"modulate:a",0.0,0.35).set_delay(0.45)
+        rise.chain().tween_callback(heart.queue_free)
 
 func _snow_model() -> void:
     _box(self, Vector3(0.84, 0.60, 0.80), Vector3(0, 0.30, 0), Color("#d9e8e9"))
@@ -259,6 +454,9 @@ func _snow_model() -> void:
 func hurt(amount: float, from_position: Vector3) -> void:
     if hp <= 0.0:
         return
+    if not VOICES[kind].is_empty():
+        Sfx.play_animal(VOICES[kind],global_position,true)
+        _voice_time = 4.0
     hp -= amount
     if hp <= 0.0:
         if kind != Kind.SNOW_GUARDIAN:
@@ -268,49 +466,270 @@ func hurt(amount: float, from_position: Vector3) -> void:
         died.emit(self)
         queue_free()
         return
-    if kind != Kind.SNOW_GUARDIAN:
+    if FLEE_SPEED[kind] > 0.0:
         var away: Vector3 = global_position - from_position
         _direction = Vector3(away.x, 0, away.z).normalized()
-        _flee_time = 2.4
+        if _direction.is_zero_approx():
+            _direction = -global_basis.z
+        _flee_time = 2.6
+        _flight_planned = false
+        _hop_time = 0.0
+        _reroute = true
+        _land_goal = Vector3i((body.pos + _direction * minf(9.0,FLEE_SPEED[kind]*2.1)).floor())
 
 
 func _physics_process(delta: float) -> void:
     if world == null or hp <= 0.0 or is_instance_valid(rider):
         return
+    _update_voice(delta)
     if kind == Kind.SNOW_GUARDIAN:
         _guard(delta)
     elif kind == Kind.NESS:
-        var direction: Vector3 = manager.player.global_position - global_position
-        _direction = Vector3(direction.x,0,direction.z).normalized()
-        _attack_time -= delta
-        if direction.length() < 4.0 and _attack_time <= 0.0:
-            _attack_time = 1.8
-            manager.player.take_damage(7.0,global_position,3.0)
+        _swim_ness(delta)
+        return
+    elif kind == Kind.BEE:
+        _fly_bee(delta)
+        return
+    elif kind == Kind.RABBIT:
+        _move_rabbit(delta)
+        return
     elif kind != Kind.BOAT:
         _graze(delta)
-    var speed: float = 2.55 if _flee_time > 0.0 else (1.45 if kind == Kind.HORSE else 1.04)
-    _velocity.x = move_toward(_velocity.x, _direction.x * speed, delta * 9.0)
-    _velocity.z = move_toward(_velocity.z, _direction.z * speed, delta * 9.0)
+    var speed: float = FLEE_SPEED[kind] if _flee_time > 0.0 else (1.45 if kind == Kind.HORSE else 1.04)
+    var accel:=38.0 if _flee_time>0.0 else 9.0
+    _velocity.x = move_toward(_velocity.x, _direction.x * speed, delta * accel)
+    _velocity.z = move_toward(_velocity.z, _direction.z * speed, delta * accel)
     _velocity.y = maxf(_velocity.y - 19.0 * delta, -25.0)
     var sample: Vector3 = body.pos + Vector3.UP * 0.15
     if world.water_contains(sample):
         _velocity.y = move_toward(_velocity.y, 0.35 if kind in [Kind.BOAT,Kind.NESS] else 1.2, delta * 8.0)
-    elif kind == Kind.BEE:
-        var floor_y: int = world.column_top(floori(body.pos.x),floori(body.pos.z))
-        var height: float = floor_y + 2.35 + 0.26 * sin(_wander_time * 2.0)
-        _velocity.y = clampf((height - body.pos.y) * 2.0, -1.7, 2.1)
     body.move(world, (_velocity + world.water_current(sample)) * delta)
     if body.blocked_y:
         _velocity.y = 0.0
-    global_position = body.pos
+    _sync_position()
     if _direction.length_squared() > 0.1:
         rotation.y = lerp_angle(rotation.y, atan2(-_direction.x, -_direction.z), minf(1.0, delta * 5.0))
     _animate_legs(delta)
 
 
+func _choose_flight_target() -> void:
+    var heading := _direction if _flee_time>0.0 else Vector3.FORWARD.rotated(Vector3.UP,randf()*TAU)
+    var length := randf_range(3.8,5.8) if _flee_time>0.0 else randf_range(2.4,4.2)
+    var base: Vector3 = body.pos
+    var height := randf_range(-0.36,0.48)
+    # A altura local usa o piso sob a abelha, inclusive debaixo da copa.
+    for depth in range(4):
+        var y := floori(base.y)-depth
+        if world.collision_height(floori(base.x),y,floori(base.z))>0.0:
+            height = clampf(y+2.25-base.y,-0.58,1.35)+randf_range(-0.16,0.20)
+            break
+    var forage_target:=Vector3.INF
+    if _flee_time<=0.0:
+        _forage_cell=manager.apiary.nearest(base,nectar)
+        if _forage_cell.y>=0:
+            forage_target=manager.apiary.entrance(_forage_cell,base) if nectar else Vector3(_forage_cell)+Vector3(.5,.70,.5)
+            if forage_target.is_finite():
+                var reach: Vector3=forage_target-base
+                if reach.length()<0.86:
+                    if nectar:
+                        if manager.apiary.enter(self,_forage_cell): return
+                    else:
+                        nectar=true
+                    _flight_planned=false
+                    return
+                var flat:=Vector3(reach.x,0,reach.z)
+                if flat.length_squared()>.001: heading=flat.normalized()
+                length=minf(length,flat.length())
+                height=clampf(reach.y,-1.15,1.35)
+    var best_distance := 0.0
+    var best_score := -INF
+    _flight_target = base
+    for angle in [0.0,0.7,-0.7,1.5,-1.5,PI]:
+        var offset: Vector3 = heading.rotated(Vector3.UP,angle)*length + Vector3.UP*height
+        for step in range(1,11):
+            var dest: Vector3 = base + offset*(step/10.0)
+            if body.overlaps(world,dest) or world.water_contains(dest+Vector3.UP*.05):
+                break
+            var covered := dest.distance_squared_to(base)
+            var score := covered
+            if forage_target.is_finite():
+                score = -dest.distance_squared_to(forage_target)
+            if score>best_score:
+                best_score = score
+                best_distance = covered
+                _flight_target = dest
+        if best_distance>0.04 and best_distance>=(length*length+height*height)*.78:
+            break
+    if best_distance<0.16:
+        for side: Vector3 in [Vector3.UP,Vector3.LEFT,Vector3.RIGHT,Vector3.BACK,Vector3.FORWARD,Vector3.DOWN]:
+            var probe:=base+side*.72
+            if not body.overlaps(world,probe) and not world.water_contains(probe):
+                _flight_target = probe
+                break
+    _flight_blocked = _flight_target.distance_squared_to(base)<0.09
+    _flight_planned = true
+
+func _fly_bee(delta: float) -> void:
+    _flee_time=maxf(0.0,_flee_time-delta)
+    if not _flight_planned or (not _flight_blocked and body.pos.distance_squared_to(_flight_target)<0.15):
+        _choose_flight_target()
+        if is_queued_for_deletion() or not _flight_planned: return
+    var offset: Vector3 = _flight_target-body.pos
+    var speed: float = FLEE_SPEED[kind] if _flee_time>0.0 else 1.72
+    var desired := offset.normalized()*minf(speed,offset.length()*4.0)
+    _velocity = _velocity.move_toward(desired,delta*9.0)
+    body.move(world,_velocity*delta)
+    if not _flight_blocked and (body.blocked_x or body.blocked_z or body.blocked_y):
+        _flight_planned=false
+    _sync_position()
+    if _velocity.length_squared()>.10:
+        rotation.y=lerp_angle(rotation.y,atan2(-_velocity.x,-_velocity.z),minf(delta*7.0,1.0))
+    _animate_legs(delta)
+    _visual.rotation.x = lerpf(_visual.rotation.x,-0.12*_velocity.length(),minf(delta*6.0,1.0))
+    _visual.position.y = sin(_phase*1.8)*0.065
+    _wings[0].rotation.z = sin(_phase*23.0)*0.95
+    _wings[1].rotation.z = -_wings[0].rotation.z
+
+
+func _move_rabbit(delta: float) -> void:
+    _flee_time = maxf(0.0, _flee_time - delta)
+    if body.on_floor:
+        _velocity = Vector3.ZERO
+        _hop_time -= delta
+        if _hop_time <= 0.0:
+            if _flee_time <= 0.0:
+                var heading := randf_range(-PI, PI) if _direction.is_zero_approx() else atan2(_direction.x, _direction.z) + randf_range(-0.85, 0.85)
+                _direction = Vector3(sin(heading), 0, cos(heading))
+            var step_up := false
+            var pace: float = 3.6 if _flee_time > 0.0 else 2.25
+            var safe := false
+            for attempt in range(6):
+                var aim: Vector3 = body.pos + _direction * 0.64
+                step_up = body.overlaps(world, aim)
+                var lift := 7.0 if step_up else 5.7
+                var reach := pace * 2.0 * lift / 18.0
+                var landing: Vector3 = body.pos + _direction * reach
+                if step_up:
+                    landing.y += 1.0
+                if Navigation.stance(world,body,landing) and (step_up or Navigation.direct(world,body,body.pos,_direction,reach)):
+                    safe = true
+                    break
+                _direction = _direction.rotated(Vector3.UP, PI / 3.0)
+            if safe:
+                _velocity = _direction * pace
+                _velocity.y = 7.0 if step_up else 5.7
+            _hop_time = randf_range(0.12, 0.38)
+    if world.water_contains(body.pos + Vector3.UP * 0.12):
+        _velocity.y = move_toward(_velocity.y, 2.2, delta * 9.0)
+    else:
+        _velocity.y = maxf(-20.0, _velocity.y - 18.0 * delta)
+    body.move(world, _velocity * delta)
+    if body.blocked_y:
+        _velocity.y = 0.0
+    _sync_position()
+    if not _direction.is_zero_approx():
+        rotation.y = lerp_angle(rotation.y, atan2(-_direction.x,-_direction.z), minf(1.0, delta * 11.0))
+    var stretch: float = clampf(_velocity.y / 6.0, -0.8, 1.0)
+    _visual.rotation.x = -0.26 * stretch
+    for foot in _legs:
+        foot.rotation.x = -0.83 * stretch
+
+
+func call_nearby() -> void:
+    if not VOICES[kind].is_empty():
+        Sfx.play_animal(VOICES[kind], global_position)
+        _voice_time = 1.25 if kind == Kind.BEE else randf_range(5.0, 10.0)
+
+
+func _update_voice(delta: float) -> void:
+    var clip: String = VOICES[kind]
+    if clip.is_empty():
+        return
+    _voice_time -= delta
+    if _voice_time > 0.0:
+        return
+    _voice_time = randf_range(2.80, 3.40) if kind == Kind.BEE else randf_range(5.5, 14.0)
+    var distance_sq: float = manager.player.global_position.distance_squared_to(global_position)
+    if distance_sq < (100.0 if kind == Kind.BEE else 840.0):
+        Sfx.play_animal(clip, global_position)
+
+
+func _ness_in_water(at: Vector3) -> bool:
+    return world.water_contains(at + Vector3.UP * 0.12)
+
+
+func _swim_ness(delta: float) -> void:
+    var player = manager.player
+    var offset: Vector3 = player.global_position - global_position
+    var swimming: bool = _ness_in_water(body.pos)
+    if not swimming:
+        # Recoloca ovos ou salvamentos antigos que começaram fora da superfície.
+        for depth in [0.38, 0.7, 1.0]:
+            var lower: Vector3 = body.pos - Vector3.UP * depth
+            if _ness_in_water(lower) and not body.overlaps(world, lower):
+                body.pos = lower
+                global_position = lower
+                return
+        return
+    var chasing: bool = not player.creative and player.in_water and offset.length_squared() < 400.0 and not player.spectator
+    _wander_time -= delta
+    if _wander_time <= 0.0:
+        var bearing: float = atan2(offset.x, offset.z) if chasing else randf_range(-PI, PI)
+        _direction = Vector3.ZERO
+        for turn in [0.0, 0.65, -0.65, 1.3, -1.3, 2.1, -2.1, PI]:
+            var heading := Vector3(sin(bearing + turn),0.0,cos(bearing + turn))
+            var probe: Vector3 = body.pos + heading * 0.85
+            if _ness_in_water(probe) and not body.overlaps(world, probe):
+                _direction = heading
+                break
+        _wander_time = 0.45 if chasing else randf_range(1.4, 2.8)
+        if not _direction.is_zero_approx():
+            _direction.y = clampf(offset.y * 0.22,-0.35,0.35) if chasing else randf_range(-0.20,0.20)
+    _velocity = _velocity.move_toward(_direction * (4.0 if chasing else 2.0), 5.5 * delta)
+    var motion: Vector3 = _velocity * delta
+    var ahead: Vector3 = body.pos + Vector3(motion.x, 0, motion.z).normalized() * 0.55
+    if not _ness_in_water(ahead):
+        motion.x = 0.0
+        motion.z = 0.0
+        _wander_time = 0.0
+    if not _ness_in_water(body.pos + Vector3.UP * motion.y):
+        motion.y = 0.0
+    var previous: Vector3 = body.pos
+    body.move(world, motion)
+    if body.blocked_x or body.blocked_z:
+        _wander_time = 0.0
+    if not _ness_in_water(body.pos):
+        body.pos = previous
+    _sync_position()
+    if _direction.length_squared() > 0.1:
+        rotation.y = lerp_angle(rotation.y, atan2(-_direction.x, -_direction.z), minf(delta * 3.0, 1.0))
+    _phase = fposmod(_phase + delta * 7.0, TAU)
+    _tail.rotation.y = sin(_phase) * 0.37
+    _visual.rotation.z = sin(_phase) * 0.065
+    _attack_time -= delta
+    if chasing and offset.length_squared() < 13.0 and _attack_time <= 0.0:
+        _attack_time = 1.8
+        _voice_time = 10.0
+        Sfx.play_animal("ness", global_position)
+        player.take_damage(7.0, global_position, 3.0)
+
+
 func _animate_legs(delta: float) -> void:
+    if _contact != null:
+        _contact.visible = body.on_floor
     var moving: float = Vector2(_velocity.x, _velocity.z).length()
-    _phase = fposmod(_phase + moving * delta * 4.0, TAU)
+    _phase = fposmod(_phase + (3.0 if kind == Kind.BEE else moving * 4.0) * delta, TAU)
+    if _tail != null and kind in [Kind.HORSE,Kind.PONY]:
+        _tail.rotation.z = sin(_idle_phase*0.73)*0.12
+        _tail.rotation.x = 0.09 + absf(sin(_phase))*minf(moving*0.06,0.30)
+    if _head != null:
+        _idle_phase = fposmod(_idle_phase + delta * 2.7, TAU)
+        var head_pitch: float = sin(_phase * 2.0) * minf(0.13, moving * 0.045)
+        if moving < 0.08:
+            head_pitch = sin(_idle_phase) * 0.05
+            if _wander_time < 1.7 and not is_instance_valid(rider):
+                head_pitch -= 0.31 * sin(PI * clampf(_wander_time / 1.7, 0.0, 1.0))
+        _head.rotation.x = lerpf(_head.rotation.x, head_pitch, minf(1.0, delta * 9.0))
     for i in range(_legs.size()):
         var sign_value: float = 1.0 if i == 0 or i == 3 else -1.0
         _legs[i].rotation.x = sin(_phase) * sign_value * minf(moving * 0.52, 0.8)
@@ -320,23 +739,63 @@ func _graze(delta: float) -> void:
     _flee_time = maxf(0, _flee_time - delta)
     _wander_time -= delta
     if _flee_time <= 0.0 and _wander_time <= 0.0:
-        _wander_time = randf_range(2.7, 6.0)
-        var angle: float = randf_range(0, TAU)
-        _direction = Vector3(cos(angle), 0, sin(angle)) if randf() > 0.4 else Vector3.ZERO
-    if not _direction.is_zero_approx() and not Navigation.direct(world, body, body.pos, _direction, 0.9):
-        var above: Vector3 = body.pos + Vector3.UP * 1.03
-        if body.on_floor and not body.overlaps(world, above) and Navigation.direct(world, body, above, _direction, 0.9):
-            _velocity.y = 7.2
-        else:
-            _direction = Vector3.ZERO
-            _wander_time = 0.5
+        _wander_time = randf_range(3.5,7.0)
+        _trail.clear()
+        _direction = Vector3.ZERO
+        if randf() > 0.32:
+            var heading := Vector3.FORWARD.rotated(Vector3.UP,randf()*TAU)
+            _land_goal = Vector3i((body.pos + heading*randf_range(3.0,6.0)).floor())
+            _reroute = true
+    if _reroute:
+        var start := Vector3i(body.pos.floor())
+        _trail = Navigation.route(world,start,_land_goal,body)
+        if _trail.is_empty():
+            # Ao topar uma parede, procura uma saída lateral uma vez nessa decisão.
+            var escape := Vector3(_land_goal-start).normalized()
+            for turn in [PI*0.36,-PI*0.36,PI*0.5,-PI*0.5]:
+                var side := escape.rotated(Vector3.UP,turn)
+                if Navigation.direct(world,body,body.pos,side,1.7):
+                    _land_goal=Vector3i((body.pos+side*2.5).floor())
+                    _trail=Navigation.route(world,start,_land_goal,body)
+                    if not _trail.is_empty(): break
+        _reroute = false
+    _direction = Vector3.ZERO
+    while not _trail.is_empty():
+        var toward: Vector3 = Vector3(_trail.front()) + Vector3(0.5,0,0.5) - body.pos
+        var flat := Vector3(toward.x,0,toward.z)
+        if flat.length_squared() > 0.035 or toward.y > 0.3:
+            _direction = flat.normalized()
+            if toward.y > 0.3 and body.on_floor and flat.length_squared() < 1.9:
+                _velocity.y = 7.2
+            break
+        _trail.pop_front()
 
+func _terrain_changed(p: Vector3i, old: int, new_id: int) -> void:
+    if not Navigation.hazard_changed(old,new_id):
+        return
+    if kind==Kind.SNOW_GUARDIAN:
+        if not _guard_dirty and Vector3(p).distance_squared_to(body.pos)<144:
+            _guard_dirty=true
+        return
+    if kind==Kind.BEE:
+        if _flight_blocked and Vector3(p).distance_squared_to(body.pos)<25:
+            _flight_planned=false
+        return
+    if _trail.is_empty() or _reroute:
+        return
+    if absf(p.x-body.pos.x) <= 7 and absf(p.z-body.pos.z) <= 7:
+        for cell in _trail:
+            if absi(p.x-cell.x)<=1 and absi(p.z-cell.z)<=1 and p.y>=cell.y-1 and p.y<=cell.y+ceili(body.height):
+                _reroute = true
+                break
 
 func _guard(delta: float) -> void:
-    _attack_time -= delta
-    if _attack_time > 0.0:
-        return
-    _attack_time = 0.45
+    if _attack_time>0:
+        _attack_time=maxf(0.0,_attack_time-delta)
+        if _attack_time>0: return
+        _guard_dirty=true
+    if not _guard_dirty: return
+    _guard_dirty=false
     var target: Node3D
     var best: float = 11.0
     var origin: Vector3 = global_position + Vector3.UP * 1.28
@@ -368,5 +827,5 @@ func _throw_snowball(origin: Vector3, target: Node3D) -> void:
     tween.tween_property(ball, "global_position", end, flight)
     tween.tween_callback(func() -> void:
         if is_instance_valid(target) and target.global_position.distance_to(end - Vector3.UP) < 1.9:
-            target.hurt(1.0, origin)
+            target.hurt(1.0, origin,0.2)
         ball.queue_free())

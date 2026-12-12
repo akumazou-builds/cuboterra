@@ -96,3 +96,56 @@ func scan_torches() -> void:
     while i >= 0:
         torches.append(Vector3i(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15)))
         i = blocks.find(Ids.TORCH, i + 1)
+
+# Índices esparsos montados no worker. Durante o jogo, só uma edição altera o índice.
+var flowers: Dictionary = {}
+var bee_homes: Dictionary = {}
+
+func index_habitat(i: int) -> void:
+    var id: int = blocks[i]
+    if id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW]:
+        flowers[i]=true
+    else:
+        flowers.erase(i)
+    if Ids.is_hive(id):
+        bee_homes[i]=true
+    else:
+        bee_homes.erase(i)
+
+var unstable: Dictionary = {}
+var flowing: Dictionary = {}
+var wet_edges: Dictionary = {}
+
+static func falls(id: int) -> bool:
+    return id in [Ids.SAND, Ids.GRAVEL, Ids.SAND_BLOCK, Ids.CEMENT]
+
+func index_cell(i: int) -> void:
+    if i < 256 or i >= VOLUME:
+        return
+    var id: int = blocks[i]
+    unstable.erase(i)
+    flowing.erase(i)
+    wet_edges.erase(i)
+    if falls(id) and BlockDB.is_replaceable(blocks[i-256]):
+        unstable[i] = true
+    if Ids.is_flowing_water(id):
+        flowing[i] = true
+    if Ids.is_water(id) and ((i & 15) in [0,15] or ((i >> 4) & 15) in [0,15]):
+        wet_edges[i] = true
+
+func build_simulation_index() -> void:
+    for id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.HIVE,Ids.NATURAL_HIVE,Ids.FULL_HIVE]:
+        var i: int = blocks.find(id)
+        while i>=0:
+            index_habitat(i)
+            i=blocks.find(id,i+1)
+    for id in [Ids.SAND, Ids.GRAVEL, Ids.SAND_BLOCK, Ids.CEMENT, Ids.WATER,
+            Ids.FLOW_FIRST, Ids.FLOW_FIRST+1, Ids.FLOW_FIRST+2, Ids.FLOW_FIRST+3,
+            Ids.FLOW_FIRST+4, Ids.FLOW_FIRST+5, Ids.FLOW_LAST, Ids.FLOW_FALLING]:
+        var i: int = blocks.find(id,256)
+        while i >= 0:
+            index_cell(i)
+            i = blocks.find(id,i+1)
+
+func world_cell(i: int) -> Vector3i:
+    return Vector3i(cx*16+(i&15),i>>8,cz*16+((i>>4)&15))

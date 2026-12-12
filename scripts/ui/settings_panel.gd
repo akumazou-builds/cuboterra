@@ -9,6 +9,7 @@ const UI = preload("res://scripts/ui/ui_theme.gd")
 var _rebind_action: String = ""
 var _rebind_button: Button = null
 var _key_buttons: Dictionary = {}
+var tabs: TabContainer
 var _res_values: Array = []
 
 
@@ -19,13 +20,14 @@ func _ready() -> void:
     root.add_theme_constant_override("separation", 10)
     add_child(root)
     root.add_child(UI.label("Configurações", 28, UI.AMBER))
-    var tabs := TabContainer.new()
+    tabs = TabContainer.new()
     tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
     root.add_child(tabs)
-    _build_video(_page(tabs, "Vídeo"))
+    var graphics := _page(tabs,"Gráficos")
+    _build_video(graphics)
+    _build_visual(graphics)
     _build_controls(_page(tabs, "Controles"))
     _build_interface(_page(tabs, "Interface"))
-    _build_visual(_page(tabs, "Visual"))
     _build_audio(_page(tabs, "Áudio"))
     _build_game(_page(tabs, "Jogo"))
     var back: Button = UI.button("Voltar", 180.0, 42.0)
@@ -145,10 +147,10 @@ func _build_video(box: VBoxContainer) -> void:
     _row(box, "Modo de tela", _option(["Janela", "Tela cheia", "Janela sem bordas"], mode_sel, _on_mode_selected))
     _row(box, "Sincronização vertical (VSync)", _check("vsync"))
     _row(box, "Ritmo de carregamento", _option(["Lenta", "Média", "Rápida"], Settings.render_pace, _on_render_pace_selected))
+    _row(box, "Campo de visão (FOV)", _slider("fov", 50.0, 110.0, 1.0, "%d"))
     _row(box, "Distância ativa (chunks)", _slider("render_distance", 2.0, 16.0, 1.0, "%d", true))
     _row(box, "Cache visual em RAM", _slider("surface_cache_mb", 24.0, 384.0, 24.0, "%d MB", true))
     _row(box, "Qualidade gráfica", _option(["Baixa", "Média", "Alta"], Settings.quality, _on_quality_selected))
-    _row(box, "Escala da interface", _slider("ui_scale", 0.75, 1.5, 0.05, "%.2f"))
     _note(box, "Qualidade: Baixa = sem suavização e sem oclusão ambiente; Média = 2x MSAA; Alta = 4x MSAA. A oclusão ambiente vale para os próximos chunks carregados.")
 
 
@@ -175,7 +177,6 @@ func _on_quality_selected(idx: int) -> void:
 
 func _build_controls(box: VBoxContainer) -> void:
     _row(box, "Sensibilidade do mouse", _slider("mouse_sens", 0.02, 0.5, 0.01, "%.2f"))
-    _row(box, "Campo de visão (FOV)", _slider("fov", 50.0, 110.0, 1.0, "%d"))
     _row(box, "Inverter eixo vertical do mouse", _check("invert_y"))
     _row(box, "Pulo automático em degraus", _check("auto_jump"))
     box.add_child(UI.label("Teclas (clique e pressione a nova tecla; Esc cancela)", 16, UI.AMBER))
@@ -193,7 +194,6 @@ func _build_controls(box: VBoxContainer) -> void:
 
 func _build_visual(box: VBoxContainer) -> void:
     _row(box,"Efeitos do shader",_option(["Nenhum","Padrão","Bonito"],Settings.shader_quality,_on_shader_quality))
-    _row(box,"Escala da interface",_slider("ui_scale",0.75,1.5,0.05,"%.2f"))
     var status: Label = UI.label("Atlas PNG de 512 × 512, seguindo a disposição das texturas originais.",14,UI.TEXT_DIM)
     var browse: Button = UI.button("Adicionar texturas",220,38)
     var restored: Button = UI.button("Restaurar texturas originais",260,38)
@@ -219,6 +219,7 @@ func _on_shader_quality(index: int) -> void:
 
 
 func _build_interface(box: VBoxContainer) -> void:
+    _row(box,"Escala da interface",_slider("ui_scale",0.75,1.5,0.05,"%.2f"))
     _row(box, "Mão prioritária", _option(["Direita", "Esquerda"], Settings.preferred_hand, _on_preferred_hand))
     _note(box, "A mão prioritária tem dano normal. A outra causa 30% menos dano e tem recarga por ferramenta. Use a tecla de alternar mão (K por padrão).")
 
@@ -229,6 +230,17 @@ func _on_preferred_hand(index: int) -> void:
 
 
 func _build_audio(box: VBoxContainer) -> void:
+    var outputs: PackedStringArray = AudioServer.get_output_device_list()
+    var choices: Array = Array(outputs)
+    if not choices.is_empty():
+        _row(box, "Saída de áudio", _option(choices, maxi(0, choices.find(AudioServer.output_device)), func(i: int):
+            AudioServer.output_device = choices[i]
+            Settings.output_device = choices[i]
+            Settings.apply_and_save()))
+    var audition := Button.new()
+    audition.text = "Testar som"
+    audition.pressed.connect(func(): Sfx.play("craft", -2.0))
+    box.add_child(audition)
     _row(box, "Volume geral", _slider("master_volume", 0.0, 1.0, 0.05, "%.2f"))
     _row(box, "Música", _slider("music_volume", 0.0, 1.0, 0.05, "%.2f"))
     _row(box, "Efeitos sonoros", _slider("sfx_volume", 0.0, 1.0, 0.05, "%.2f"))

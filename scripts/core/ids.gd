@@ -47,7 +47,20 @@ const LONG_GRASS := 53
 const LONG_GRASS_TOP := 54
 const CHERRY_LOG := 55
 const CHERRY_LEAVES := 56
-const BLOCK_COUNT := 57
+const CEMENT := 57
+const CONCRETE := 58
+const HIVE := 59
+const NATURAL_HIVE := 60
+const FULL_HIVE := 61
+const BLOCK_COUNT := 62
+const GLASS_BOTTLE := 338
+const HONEY_BOTTLE := 339
+const HONEYCOMB := 340
+const SHEARS := 341
+
+static func is_hive(id: int) -> bool:
+    return id in [HIVE,NATURAL_HIVE,FULL_HIVE]
+
 # IDs internos persistidos como bytes no chunk. A fonte mantém seu ID original.
 const FLOW_FIRST := 34
 const FLOW_LAST := 40
@@ -153,7 +166,7 @@ const DIFFICULTY_NAMES := ["Pacífico", "Fácil", "Normal", "Difícil"]
 static func creative_catalog(block_ids: Array, item_ids: Array) -> Array:
     var result: Array = []
     for id: int in block_ids:
-        if id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
+        if id != FULL_HIVE and id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
             result.append(id)
     result.append_array(item_ids)
     result.sort()

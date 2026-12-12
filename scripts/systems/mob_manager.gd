@@ -13,12 +13,15 @@ var drops: Node3D = null
 var sky: Node3D = null
 var difficulty: int = 2
 var daylight: float = 1.0
+var apiary = preload("res://scripts/systems/apiary.gd").new()
+var guardians: Array[Node3D] = []
+var guardian_revision := 0
 var mobs: Array = []
 var animals: Array = []
 var _stored_guardians: Array = []
-var _animal_spawn_t: float = 2.0
-
-var _spawn_t: float = 5.0
+var _population_timer: Timer
+var _lighting_step := -1
+var _night := false
 
 
 func setup(p_world: Node3D, p_player: CharacterBody3D, p_drops: Node3D, p_sky: Node3D, p_difficulty: int) -> void:
@@ -27,6 +30,25 @@ func setup(p_world: Node3D, p_player: CharacterBody3D, p_drops: Node3D, p_sky: N
     drops = p_drops
     sky = p_sky
     difficulty = p_difficulty
+    add_child(apiary)
+    apiary.setup(self)
+    _population_timer = Timer.new()
+    _population_timer.one_shot = true
+    add_child(_population_timer)
+    _population_timer.timeout.connect(_refresh_population)
+    world.surface_window_changed.connect(request_population)
+    world.simulation_activated.connect(_active_chunk_added)
+    request_population()
+
+func _active_chunk_added(key: Vector2i) -> void:
+    var center := Vector2i(floori(player.position.x)>>4,floori(player.position.z)>>4)
+    if (key-center).length_squared()<=9:
+        request_population()
+
+func request_population() -> void:
+    if _population_timer.is_stopped():
+        _population_timer.start(0.4)
+
 
 
 func _damage_for_difficulty() -> float:
@@ -37,15 +59,21 @@ func _damage_for_difficulty() -> float:
     return 4.5
 
 
-func _process(delta: float) -> void:
-    if world == null or player == null:
-        return
+func _process(_delta: float) -> void:
     daylight = sky.daylight
-    _spawn_t -= delta
-    if _spawn_t <= 0.0:
-        _spawn_t = 3.0
-        _try_spawn()
-    _update_animals(delta)
+    var light_step := roundi(daylight*60)
+    if light_step != _lighting_step:
+        _lighting_step = light_step
+        for m in mobs:
+            if is_instance_valid(m):
+                m.set_light(lerpf(0.4,1.0,daylight))
+    if (daylight <= 0.3) != _night:
+        _night = not _night
+        request_population()
+
+func _refresh_population() -> void:
+    if player.frozen:
+        return
     var i: int = mobs.size() - 1
     while i >= 0:
         var m = mobs[i]
@@ -54,12 +82,13 @@ func _process(delta: float) -> void:
         elif not _in_active_area(m.global_position) or m.global_position.distance_to(player.global_position) > 64.0:
             m.queue_free()
             mobs.remove_at(i)
-        else:
-            m.set_light(lerpf(0.4, 1.0, daylight))
         i -= 1
+    _update_animals()
+    for attempt in range(2):
+        _try_spawn()
 
 
-func _update_animals(delta: float) -> void:
+func _update_animals() -> void:
     if player.frozen:
         return
     for i in range(animals.size() - 1, -1, -1):
@@ -71,16 +100,12 @@ func _update_animals(delta: float) -> void:
                 _stored_guardians.append(_guard_state(animal))
             animal.queue_free()
             animals.remove_at(i)
-    _animal_spawn_t -= delta
-    if _animal_spawn_t > 0.0:
-        return
-    _animal_spawn_t = 3.5
     for i in range(_stored_guardians.size() - 1, -1, -1):
         var saved: Dictionary = _stored_guardians[i]
         var point := Vector3(float(saved.x), float(saved.y), float(saved.z))
         if point.distance_squared_to(player.global_position) < 48.0 * 48.0 and _in_active_area(point):
-            spawn_animal(int(saved.get("kind", Animal.Kind.SNOW_GUARDIAN)), point, saved)
-            _stored_guardians.remove_at(i)
+            if spawn_animal(int(saved.get("kind", Animal.Kind.SNOW_GUARDIAN)), point, saved) != null:
+                _stored_guardians.remove_at(i)
     if animals.size() >= 13:
         return
     for _attempt in range(4):
@@ -92,7 +117,7 @@ func _update_animals(delta: float) -> void:
         if y < 0 or not world.is_simulation_active(x, z) or world.get_block(x, y - 1, z) != Ids.GRASS:
             continue
         var biome: int = world.get_biome(x, z)
-        var variants: Array[int] = [0,1,2,3,6,8] if biome in [Ids.BIOME_PLAINS, Ids.BIOME_SAVANNA] else [0,1,6,7,8]
+        var variants: Array = [0,1,2,3,6,8] if biome in [Ids.BIOME_PLAINS, Ids.BIOME_SAVANNA] else [0,1,6,7,8]
         var species: int = variants.pick_random()
         spawn_animal(species, Vector3(x + 0.5, y + 0.02, z + 0.5))
         return
@@ -103,13 +128,62 @@ func _in_active_area(point: Vector3) -> bool:
 
 
 func spawn_animal(species: int, point: Vector3, data: Dictionary = {}):
+    if species == Animal.Kind.NESS:
+        # Resolve a posição uma vez, inclusive para ovos lançados na lâmina superficial.
+        var water_seat: Vector3 = _lake_spawn_position(point)
+        if not water_seat.is_finite():
+            return null
+        point = water_seat
     var instance = Animal.new()
     add_child(instance)
     instance.global_position = point
     instance.setup(self, species, data)
     animals.append(instance)
-    instance.died.connect(func(dead: Node3D) -> void: animals.erase(dead))
+    if species == Animal.Kind.SNOW_GUARDIAN:
+        guardians.append(instance)
+        guardian_revision += 1
+        instance.tree_exiting.connect(func():
+            guardians.erase(instance)
+            guardian_revision += 1, CONNECT_ONE_SHOT)
+    instance.died.connect(func(dead: Node3D) -> void:
+        animals.erase(dead)
+        request_population())
     return instance
+
+
+func nearest_guardian(origin: Vector3, radius: float) -> Node3D:
+    var best := radius*radius
+    var answer: Node3D
+    for guardian in guardians:
+        if guardian.hp <= 0 or guardian.is_queued_for_deletion():
+            continue
+        var d := origin.distance_squared_to(guardian.global_position)
+        if d < best:
+            answer = guardian
+            best = d
+    return answer
+
+
+func _lake_spawn_position(point: Vector3) -> Vector3:
+    var base := Vector3i(point.floor())
+    for radius in range(5):
+        for dz in range(-radius, radius + 1):
+            for dx in range(-radius, radius + 1):
+                if maxi(absi(dx), absi(dz)) != radius:
+                    continue
+                for dy in [0, -1, 1, -2, 2, -3, 3]:
+                    var seat := Vector3(base) + Vector3(dx + 0.5, dy + 0.08, dz + 0.5)
+                    if not world.water_contains(seat + Vector3.UP * 0.65):
+                        continue
+                    var clear := true
+                    for side in [Vector3(0.67,0,0.67), Vector3(-0.67,0,0.67), Vector3(0.67,0,-0.67), Vector3(-0.67,0,-0.67)]:
+                        var cell := Vector3i((seat + side).floor())
+                        if world.collision_height(cell.x, cell.y, cell.z) > 0.0 or world.collision_height(cell.x, cell.y+1, cell.z) > 0.0:
+                            clear = false
+                            break
+                    if clear:
+                        return seat
+    return Vector3.INF
 
 
 func spawn_snow_guardian(point: Vector3) -> bool:
@@ -126,7 +200,7 @@ func _guard_state(animal: Node3D) -> Dictionary:
     var p: Vector3 = animal.global_position
     return {"type": 5, "x": p.x, "y": p.y, "z": p.z, "hp": animal.hp,
         "kind": animal.kind, "persistent": true, "juvenile": animal.juvenile, "dwarf": animal.dwarf,
-        "saddle": animal.saddle, "speed": animal.run_speed, "jump": animal.jump_height,
+        "nectar":animal.nectar,"coat": animal.coat_variant, "saddle": animal.saddle, "speed": animal.run_speed, "jump": animal.jump_height,
         "growth": animal.growth_at, "breed_again": animal.breed_again}
 
 
@@ -151,6 +225,7 @@ func feed_for_breeding(animal: Node3D, food: int, now: float) -> bool:
     if food != Ids.APPLE and food != Ids.BERRIES:
         return false
     animal.fed_until = now + 24.0
+    animal.show_affection()
     for mate in animals:
         if mate == animal or not is_instance_valid(mate) or mate.kind != animal.kind or mate.juvenile or mate.fed_until <= now:
             continue
@@ -164,7 +239,10 @@ func feed_for_breeding(animal: Node3D, food: int, now: float) -> bool:
         var birth_roll: int = randi_range(1,512) if horse else 0
         var birth: Dictionary = inherited_traits(animal.run_speed,mate.run_speed,animal.jump_height,mate.jump_height,birth_roll)
         birth.merge({"juvenile": true, "persistent": true, "growth": now + 120.0})
-        spawn_animal(Animal.Kind.PONY if horse else animal.kind,(animal.global_position + mate.global_position) * 0.5,birth)
+        var cradle: Vector3 = (animal.global_position+mate.global_position)*0.5
+        if animal.kind != Animal.Kind.BEE and not Animal.Navigation.stance(world,animal.body,cradle):
+            cradle = animal.global_position
+        spawn_animal(Animal.Kind.PONY if horse else animal.kind,cradle,birth)
         get_parent().count_event("Filhotes nascidos")
         break
     return true
@@ -186,12 +264,11 @@ func try_lake_monster(point: Vector3, played: float) -> bool:
     for animal in animals:
         if animal.kind == Animal.Kind.NESS:
             return false
-    spawn_animal(Animal.Kind.NESS,point+Vector3.DOWN*1.5,{"persistent":true})
-    return true
+    return spawn_animal(Animal.Kind.NESS,point+Vector3.DOWN*1.5,{"persistent":true}) != null
 
 
 func _try_spawn() -> void:
-    if difficulty == 0 or player.creative or player.frozen:
+    if difficulty == 0 or player.frozen:
         return
     if daylight > 0.3 or mobs.size() >= MAX_MOBS:
         return
@@ -206,12 +283,14 @@ func _try_spawn() -> void:
     add_child(m)
     m.global_position = Vector3(float(wx) + 0.5, float(sy) + 0.01, float(wz) + 0.5)
     m.setup(self, world, player, _damage_for_difficulty())
+    m.set_light(lerpf(0.4,1.0,daylight))
     m.died.connect(_on_mob_died)
     mobs.append(m)
 
 
 func _on_mob_died(m) -> void:
     mobs.erase(m)
+    request_population()
 
 
 func drop_loot(pos: Vector3) -> void:

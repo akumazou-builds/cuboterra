@@ -17,6 +17,10 @@ var env: Environment = null
 var _sun: MeshInstance3D = null
 var _moon: MeshInstance3D = null
 var _sun_mat: StandardMaterial3D = null
+var _gradient: ShaderMaterial
+var _last_sky := Color(-1,-1,-1)
+var _clouds: MultiMeshInstance3D
+var _cloud_mat: ShaderMaterial
 var _sky_dist: float = 150.0
 
 
@@ -27,8 +31,72 @@ func setup(p_world: Node3D, p_camera: Camera3D, p_env: Environment) -> void:
     _sun = _make_body(Color(1.0, 0.95, 0.75))
     _sun_mat = _sun.material_override
     _moon = _make_body(Color(0.85, 0.9, 1.0))
+    if env != null:
+        var shader := Shader.new()
+        shader.code = """
+shader_type sky;
+uniform vec4 horizon : source_color = vec4(0.65,0.80,0.94,1.0);
+uniform vec4 zenith : source_color = vec4(0.25,0.49,0.81,1.0);
+void sky() {
+    float height = smoothstep(-0.12,0.86,EYEDIR.y);
+    COLOR = mix(horizon.rgb,zenith.rgb,height);
+}
+"""
+        _gradient = ShaderMaterial.new()
+        _gradient.shader = shader
+        var background := Sky.new()
+        background.radiance_size = Sky.RADIANCE_SIZE_32
+        background.sky_material = _gradient
+        env.sky = background
+        env.background_mode = Environment.BG_SKY
+        env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+    _make_clouds()
     set_far(camera.far)
     update_sky(0.0)
+
+
+func _make_clouds() -> void:
+    var shader := Shader.new()
+    shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_back;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform vec2 camera_xz;
+varying float face;
+void vertex() {
+    vec2 anchor = INSTANCE_CUSTOM.xy * 1024.0;
+    vec2 center = mod(anchor + vec2(TIME*0.85,TIME*0.19) - camera_xz + 512.0,1024.0) - 512.0;
+    // Compensa a escala e a origem de cada caixa no MultiMesh.
+    VERTEX.xz += (center - anchor) / vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[2].xyz));
+    face = 0.80 + 0.15*NORMAL.y + 0.05*NORMAL.x;
+}
+void fragment() { ALBEDO = tint.rgb * face; }
+"""
+    _cloud_mat = ShaderMaterial.new()
+    _cloud_mat.shader = shader
+    var mm := MultiMesh.new()
+    mm.transform_format = MultiMesh.TRANSFORM_3D
+    mm.use_custom_data = true
+    mm.mesh = BoxMesh.new()
+    mm.instance_count = 48*4
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 19573
+    for i in range(48):
+        var cx := rng.randf()*1024.0
+        var cz := rng.randf()*1024.0
+        var y := rng.randf_range(0.0,16.0)
+        for j in range(4):
+            var dims := Vector3(rng.randf_range(20,42), rng.randf_range(3,9), rng.randf_range(16,37))
+            var pos := Vector3(cx + j*12.0,y + rng.randf_range(0,3),cz + rng.randf_range(-9,9))
+            mm.set_instance_transform(i*4+j,Transform3D(Basis.from_scale(dims),pos))
+            mm.set_instance_custom_data(i*4+j,Color(cx/1024.0,cz/1024.0,0,1))
+    _clouds = MultiMeshInstance3D.new()
+    _clouds.multimesh = mm
+    _clouds.material_override = _cloud_mat
+    _clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _clouds.custom_aabb = AABB(Vector3(-600,-16,-600), Vector3(1200,60,1200))
+    add_child(_clouds)
 
 
 func _make_body(color: Color) -> MeshInstance3D:
@@ -53,6 +121,8 @@ func set_far(far: float) -> void:
 func _process(delta: float) -> void:
     if camera != null:
         global_position = camera.global_position
+        _clouds.position.y = 150.0-global_position.y
+        _cloud_mat.set_shader_parameter("camera_xz",Vector2(global_position.x,global_position.z))
     update_sky(delta)
 
 
@@ -69,8 +139,18 @@ func update_sky(delta: float) -> void:
     col = col.lerp(Color(0.82, 0.87, 1.0), lightning)
     if underwater:
         col = Color(0.08, 0.24, 0.45).lerp(Color(0.02, 0.05, 0.12), 1.0 - daylight)
-    if env != null:
-        env.background_color = col
+    if _clouds != null:
+        var cloud_tint := Color("#344261").lerp(Color("#fff7e5"), daylight)
+        cloud_tint = cloud_tint.lerp(Color("#f6be90"), twi*0.5).darkened(cloud_cover*0.46)
+        _cloud_mat.set_shader_parameter("tint",cloud_tint.lerp(Color.WHITE,lightning*0.8))
+        _clouds.visible = not underwater
+    if _gradient != null and Vector3(col.r-_last_sky.r,col.g-_last_sky.g,col.b-_last_sky.b).length_squared() > 0.00008:
+        _last_sky = col
+        var horizon := col.lerp(Color("#dae7ef"),daylight*0.36*(1.0-cloud_cover))
+        if underwater:
+            horizon = col
+        _gradient.set_shader_parameter("horizon",horizon)
+        _gradient.set_shader_parameter("zenith",col.darkened(0.15))
     if world != null:
         var tint: Vector3 = Vector3(0.65, 0.78, 1.0).lerp(Vector3.ONE, daylight)
         var weather_light: float = lerpf(1.0, 0.63, cloud_cover)

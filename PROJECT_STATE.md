@@ -1,0 +1,70 @@
+# Continuidade · Cuboterra 0.1.1 · 12/12/2026
+
+## Para colar no próximo chat
+
+> Continue o Cuboterra no repositório privado akumazou-builds/cuboterra. Confira main e a referência release/0.1.1. Leia AGENTS.md, PROJECT_STATE.md, README.md, CHANGELOG.md, KNOWN_ISSUES.md e ROADMAP.md. A base é Godot Standard 4.7.2, voxel original em português. Preserve a malha, horizonte em RAM, simulação local e comportamento por eventos. A prioridade para os vídeos é validar Windows, áudio real, estabilidade de quadro e o ciclo completo das colmeias. Não recomece o projeto nem restaure decisões antigas de pulo. Verifique cada item no Criativo antes de finalizar uma build. Registre o que foi testado e o que ficou pendente.
+
+O Git guarda fontes e ferramentas. O ZIP de entrega acrescenta FINAL_GAME/Cuboterra.pck. Consulte [jogabilidade](README.md), [mudanças](CHANGELOG.md), [pendências](KNOWN_ISSUES.md) e [plano](ROADMAP.md). O pacote foi testado em Linux. Ainda falta homologar a demonstração em Windows.
+
+## Arquitetura
+
+- project.godot usa GL Compatibility. scenes/main_menu.tscn inicia a sessão, scenes/game_world.tscn e scripts/core/game_world.gd coordenam jogador, mundo, entidades, tempo, UI e persistência. Autoloads Settings, SaveManager, Game e Sfx centralizam opções, saves, transições e áudio.
+- scripts/core/save_manager.gd e scripts/voxel/chunk_storage.gd gravam em user://worlds/<id>/ com escrita atômica. world.json tem fallback .bak, chunks/*.chk guarda terreno e entities.json inclui baús, fornalhas, fauna e apiários. Tipo 6 guarda bloco original, nível e hóspedes com prazo em tempo de jogo. Opções em user://settings.cfg. Faça cópias antes de migrar.
+- scripts/core/ids.gd mantém blocos em bytes e itens a partir de 256. block_database.gd e item_database.gd alimentam o catálogo. Estados de água e partes internas não equivalem a itens extras. Camadas 42–45 são selecionáveis. Cimento e concreto usam 57–58, colmeia, ninho e cheio 59–61, ovos 328–337 e utensílios e produtos apícolas 338–341.
+- scripts/player separa movimento, interação e pilhas. scripts/systems/crafting_system.gd contém grades, combinações e fundição. scripts/ui/inventory_ui.gd reutiliza a paleta e calcula sugestões ao consultar a estante. slot_view.gd apresenta pilhas. HUD, chat e menus ficam em scripts/ui.
+- tools/gen_assets.py gera atlas de 512 px com 16×16 células de 32 px e representação embutida em atlas_data.gd. Sfx usa scripts/audio. Consulte LICENSES.txt e assets/audio para gravações de 0 A.D., adaptações e som de abelha. Parte dos efeitos é sintetizada.
+
+## Desempenho e decisões preservadas
+
+- scripts/voxel/voxel_world.gd gerencia chunks 16×128×16 com oito seções. Distância ativa 2–16 controla física, edição, drops e criaturas. Halo adicional para vizinhos, descarte mais afastado para evitar oscilação. gen_job e mesh_job trabalham em WorkerThreadPool, resultados voltam para aplicação na thread principal. Velocidade de geração e raio ativo são independentes.
+- chunk_priority.gd usa níveis 1–6, com 6 mais próximo. Uma amostra por segundo da posição mundial alimenta janela de 60 s. Tendência horizontal favorece chunks adiante, vertical influencia a ordem das seções. Não percorra todas as entidades para isso.
+- distant_surface.gd usa regiões de 256 blocos com passos 4/8/16/32, cache em RAM e envio de superfícies visíveis à GPU. Sem névoa para mascarar a distância. Cache padrão de 192 MiB ajustável entre 24 e 384. Meta aproximada de 500 MB para o jogo, sem garantia. GPU continua desenhando. Nuvens agrupadas em MultiMesh de 192 instâncias.
+- A reativação evitou reler todo o volume usando índices de blocos instáveis, bordas molhadas, flores e colmeias. Retomada com orçamento de cerca de 400 µs. Filas de gravidade e água têm limites de trabalho. Física, clima, som e fornalhas ainda usam atualizações temporais. Evite novas sondagens globais.
+- mob_navigation.gd usa busca A* local limitada com preferência por piso seco e seguro. mob_manager.gd, mob.gd e animal.gd separam criação, alvo e movimento. apiary.gd usa índices próximos e temporizador único por colmeia ocupada. Até três hóspedes, 12 s por visita, cinco entregas. A coleta restaura o tipo original.
+- A última decisão substitui queda fixa e pulo longo. Subida nominal de 1,252 bloco em 0,30 s, queda acelerada com arrasto. Andar 3,2, correr 5 e salto correndo 5,3 blocos/s. Mão não preferida causa 70% do dano, com recarga de 1 s para espada, 1,7 para machado, 1,1 para picareta e 0,8 para pá.
+- Tulameenita protege entre ferro e diamante, tem maior durabilidade que diamante e multiplicador de encantabilidade 1,30. Deborita é o topo da progressão. Cavalos adultos correm de 7 a 15 blocos/s e saltam de 1,6 a 6. Herança pela média mais 0,5 com limites. Sorteio único de anão 1/512 no nascimento, velocidade 16,5. Neve é clima, ID de bioma antigo reservado.
+
+## Testes da entrega
+
+Linux, Godot 4.7.2 Standard, execução headless em dados isolados, fonte e PCK. Cada linha abaixo passou nos dois. Os scripts externos do PCK exercitam o jogo empacotado.
+
+| Script em tools | Evidência e limites |
+|---|---|
+| check_release.gd | 137 entradas criativas, ícones não vazios, camadas, rocha matriz, 75 receitas estáticas, ligas e Proteção com desgaste. Não prova o uso manual de cada item. |
+| check_demo.gd | 30 verificações de desvio de vaca e zumbi, reprodução e corações, quedas e concreto, tecla 2, atributos, catálogo, nuvens e carregamento de sons. |
+| check_lake.gd | 6 verificações incluindo ovo de Ness, deslocamento aquático, três pulos espontâneos de coelho, margem elevada de um bloco e sinal PCM com pico próximo de 0,381. Não avalia o timbre ouvido. |
+| check_ecology.gd | 26 verificações de voo, fuga e voz, combate recíproco, Criativo, Esc, gráficos, estante e apiário. Uma abelha buscou flor e entrou sozinha. A visita persistiu ao reabrir. Para cinco entregas e duas coletas foram usados prazos acelerados e chamadas diretas. |
+
+Analisador Python em 48 scripts sem erros ou avisos após corrigir reconhecimento de sintaxe. selftest_algorithms.py passou. Inspeção gráfica parcial em Linux com renderização por software durante o desenvolvimento. Não houve sessão humana completa em Windows. Veja ROADMAP.md para testes faltantes.
+
+### Reprodução em Bash na raiz, com dados descartáveis
+
+```bash
+set -e
+export XDG_DATA_HOME="$(mktemp -d)"
+godot --headless --editor --import --quit
+python3 tools/lint_gd.py
+python3 tools/selftest_algorithms.py
+godot --headless --export-pack "Windows Desktop" FINAL_GAME/Cuboterra.pck
+for suite in release demo lake ecology; do
+  godot --headless --script "res://tools/check_$suite.gd"
+  godot --headless --main-pack FINAL_GAME/Cuboterra.pck --script "$PWD/tools/check_$suite.gd"
+done
+godot --headless --script res://tools/bench_activation.gd
+godot --headless --fixed-fps 60 --script res://tools/bench_route.gd
+```
+
+### Medições de CPU
+
+Comparação local sequencial com cópia anterior de revisão, seed 121126, raio 8. Uma rodada por cenário, sem medição de GPU, apresentação, FPS real ou RAM total. A cópia anterior não foi identificada como um commit específico.
+
+| Cenário em ms | Anterior | 0.1.1 |
+|---|---:|---:|
+| Reativação, mediana de 22 travessias em 2.200 amostras pré-geradas | 301,061 | 0,922 |
+| Reativação p95 | 304,644 | 1,195 |
+| Rota com 1.200 amostras após aquecimento, mediana das callbacks | 0,329 | 0,320 |
+| Rota p95 | 1,520 | 1,437 |
+| Rota p99 | 204,229 | 2,809 |
+| Rota máxima | 307,964 | 7,112 |
+
+A rota desloca o jogador artificialmente com tempo fixo e reserva tempo aos workers. Não extrapolar o ganho para o jogo completo. Avisos de encerramento documentados em KNOWN_ISSUES.md.

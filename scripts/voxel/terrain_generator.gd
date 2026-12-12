@@ -336,6 +336,8 @@ func _place_trees(blocks: PackedByteArray, x0: int, z0: int) -> void:
             if col.x <= SEA_LEVEL + 1 or col.x > 100:
                 continue
             _build_tree(blocks, x0, z0, tx, tz, col.x + 1, col.y, h1)
+            if col.y in [Ids.BIOME_PLAINS,Ids.BIOME_FOREST,Ids.BIOME_CHERRY] and _hash3(tx,tz,913)%23==0:
+                _put(blocks,x0,z0,tx+1,col.x+2,tz,Ids.NATURAL_HIVE,false)
 
 
 func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by: int, biome: int, hs: int) -> void:

@@ -334,9 +334,35 @@ func hand_cooldown(id: int, hand: int) -> float:
 
 # ------------------------------------------------------------------ usar / colocar / comer
 
+func _harvest_hive(s) -> bool:
+    if s==null or s.id not in [Ids.GLASS_BOTTLE,Ids.SHEARS] or target.is_empty():
+        return false
+    var pos: Vector3i=target.pos
+    if not mobs.apiary.harvest(pos): return false
+    if s.id==Ids.GLASS_BOTTLE:
+        if s.count==1:
+            inventory.slots[active_slot()]=preload("res://scripts/player/item_stack.gd").new(Ids.HONEY_BOTTLE,1)
+            inventory.changed.emit()
+        else:
+            inventory.consume_from_slot(active_slot(),1)
+            _give_harvest(Ids.HONEY_BOTTLE,1)
+    else:
+        _give_harvest(Ids.HONEYCOMB,3)
+    player.swing_arm(2)
+    Sfx.play("open",-8.0,1.2)
+    return true
+
+func _give_harvest(id: int,n: int) -> void:
+    var remaining: int=inventory.add_item(id,n)
+    if remaining>0:
+        drops.spawn(player.eye_position(),id,remaining)
+
+
 func _handle_use(delta: float) -> void:
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
+    if Input.is_action_just_pressed("use") and _harvest_hive(s):
+        return
     if Input.is_action_just_pressed("use") and _use_vehicle_or_animal(s):
         return
     if held and s != null and ItemDB.food_value(s.id) > 0.0 and not creative:
@@ -350,7 +376,9 @@ func _handle_use(delta: float) -> void:
             progress_changed.emit(clampf(_eat_time / 1.6, 0.0, 1.0), "")
             if _eat_time >= 1.6:
                 stats.eat(ItemDB.food_value(s.id))
+                var honey: bool=s.id==Ids.HONEY_BOTTLE
                 inventory.consume_from_slot(active_slot(), 1)
+                if honey: _give_harvest(Ids.GLASS_BOTTLE,1)
                 _eat_time = 0.0
                 progress_changed.emit(0.0, "")
         return
@@ -400,17 +428,21 @@ func _use_vehicle_or_animal(stack) -> bool:
     var egg: bool = id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST + Ids.EGG_COUNT
     if not egg and id != Ids.BOAT:
         return false
+    var kind: int = id - Ids.EGG_FIRST if egg else 10
     var point: Vector3
-    if id == Ids.BOAT:
+    if id == Ids.BOAT or kind == 9:
         var found: bool = false
         for step in range(1, floori(sight * 8.0) + 1):
             point = origin + facing * (float(step) * 0.125)
             if world.water_contains(point):
                 var cell := Vector3i(point.floor())
-                point.y = cell.y + Ids.water_height(world.get_block(cell.x,cell.y,cell.z))
+                if id == Ids.BOAT:
+                    point.y = cell.y + Ids.water_height(world.get_block(cell.x,cell.y,cell.z))
                 found = true
                 break
         if not found:
+            if kind == 9:
+                message.emit("Mire na água ao usar o ovo do Ness.")
             return true
     else:
         if target.is_empty():
@@ -418,8 +450,11 @@ func _use_vehicle_or_animal(stack) -> bool:
         point = Vector3(target["pos"] + target["normal"]) + Vector3(0.5,0.01,0.5)
     if not world.is_simulation_active(floori(point.x),floori(point.z)):
         return true
-    var kind: int = id - Ids.EGG_FIRST if egg else 10
-    mobs.spawn_animal(kind,point,{"persistent":true,"juvenile":kind==5,"growth":game.play_time+120.0})
+    var animal = mobs.spawn_animal(kind,point,{"persistent":true,"juvenile":kind==5,"growth":game.play_time+120.0})
+    if animal == null:
+        message.emit("O Ness precisa de espaço para nadar.")
+        return true
+    animal.call_nearby()
     if not creative:
         inventory.consume_from_slot(active_slot(),1)
     return true
@@ -464,7 +499,6 @@ func _drop_selected(whole: bool) -> void:
     var id: int = s.id
     var dur: int = s.durability
     var protection: int = s.protection
-    if not creative:
-        inventory.consume_from_slot(active_slot(), n)
+    inventory.consume_from_slot(active_slot(), n)
     var dir: Vector3 = -player.head.global_transform.basis.z
     drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection)
