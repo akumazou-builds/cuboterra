@@ -155,7 +155,7 @@ func teleport(p: Vector3) -> void:
 
 func dismount() -> void:
     if is_instance_valid(mount):
-        mount.rider = null
+        mount.end_ride()
         var aside: Vector3 = mount.global_position + mount.global_basis.x * (mount.body.half_w + 0.45)
         if not body.overlaps(world, aside):
             global_position = aside
@@ -437,7 +437,7 @@ func _unhandled_input(event: InputEvent) -> void:
                 dy = -dy
             head.rotation.x = clampf(head.rotation.x - dy, -1.55, 1.55)
         return
-    if creative and event.is_action_pressed("jump"):
+    if creative and not is_instance_valid(mount) and event.is_action_pressed("jump"):
         var now: int = Time.get_ticks_msec()
         if now - _last_jump_press < 300:
             flying = not flying

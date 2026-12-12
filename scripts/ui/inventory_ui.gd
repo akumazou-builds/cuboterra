@@ -7,6 +7,7 @@ const MODE_INVENTORY := 0
 const MODE_WORKBENCH := 1
 const MODE_FURNACE := 2
 const MODE_CHEST := 3
+const MODE_MOUNT := 4
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const SlotView = preload("res://scripts/ui/slot_view.gd")
@@ -238,7 +239,15 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
         _build_furnace(pos)
     elif kind == MODE_CHEST:
         _title.text = "Baú"
-        _build_chest(pos)
+        _build_storage(game.get_chest_slots(pos), "Conteúdo do baú")
+    elif kind == MODE_MOUNT:
+        var mount = game.player.mount
+        _title.text = "Inventário e montaria"
+        _build_storage(mount.cargo, "Alforjes do pônei" if mount.dwarf else "Alforjes do cavalo")
+        _right.add_child(UI.label("Sela equipada", 16, UI.AMBER))
+        _right.add_child(UI.label("Vida %.0f   •   Velocidade %.1f   •   Salto %.1f" % [
+            mount.hp, 16.5 if mount.dwarf else mount.run_speed, 2.2 if mount.dwarf else mount.jump_height], 15, UI.TEXT_DIM))
+        mount.died.connect(_mount_lost, CONNECT_ONE_SHOT)
     else:
         _title.text = "Inventário"
         if game.creative:
@@ -249,7 +258,15 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
     refresh()
 
 
+func _mount_lost(_animal: Node) -> void:
+    if visible and mode == MODE_MOUNT:
+        close()
+
+
 func close() -> void:
+    var mount = game.player.mount
+    if mode == MODE_MOUNT and is_instance_valid(mount) and mount.died.is_connected(_mount_lost):
+        mount.died.disconnect(_mount_lost)
     for stack in _craft_slots:
         _return_stack(stack)
     _craft_slots.fill(null)
@@ -465,15 +482,15 @@ func refresh() -> void:
 
 # ------------------------------------------------------------------ baú
 
-func _build_chest(pos: Vector3i) -> void:
-    _chest_slots = game.get_chest_slots(pos)
-    _right.add_child(UI.label("Conteúdo do baú", 16, UI.TEXT_DIM))
+func _build_storage(slots: Array, heading: String) -> void:
+    _chest_slots = slots
+    _right.add_child(UI.label(heading, 16, UI.TEXT_DIM))
     var grid := GridContainer.new()
     grid.columns = 9
     grid.add_theme_constant_override("h_separation", 3)
     grid.add_theme_constant_override("v_separation", 3)
     _right.add_child(grid)
-    for i in range(27):
+    for i in range(_chest_slots.size()):
         var sv: Control = _make_slot(_chest_slots, i)
         grid.add_child(sv)
         _extra_views.append(sv)

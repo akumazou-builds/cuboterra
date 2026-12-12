@@ -198,10 +198,16 @@ func spawn_snow_guardian(point: Vector3) -> bool:
 
 func _guard_state(animal: Node3D) -> Dictionary:
     var p: Vector3 = animal.global_position
-    return {"type": 5, "x": p.x, "y": p.y, "z": p.z, "hp": animal.hp,
+    var state := {"type": 5, "x": p.x, "y": p.y, "z": p.z, "hp": animal.hp,
         "kind": animal.kind, "persistent": true, "juvenile": animal.juvenile, "dwarf": animal.dwarf,
         "nectar":animal.nectar,"coat": animal.coat_variant, "saddle": animal.saddle, "speed": animal.run_speed, "jump": animal.jump_height,
         "growth": animal.growth_at, "breed_again": animal.breed_again}
+    if animal.saddle:
+        var packed: Array = []
+        for stack in animal.cargo:
+            packed.append(player.inventory.pack_slot(stack))
+        state["cargo"] = packed
+    return state
 
 
 func saved_guardians() -> Array:

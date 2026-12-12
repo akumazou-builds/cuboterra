@@ -58,13 +58,25 @@ static func _score(a: Vector3i, b: Vector3i) -> int:
     return (d.x + d.z) * 10 + d.y * 8
 
 
-static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null) -> Array[Vector3i]:
+## Se a saída ideal estiver fechada, valoriza também distância lateral da ameaça.
+## A busca continua limitada às mesmas 100 expansões, inclusive em cercados.
+static func _escape_score(cell: Vector3i, start: Vector3i, away: Vector3) -> float:
+    var offset := Vector3(cell - start)
+    offset.y = 0.0
+    var forward := offset.dot(away)
+    if forward < -0.1:
+        return -1.0
+    return offset.length() + forward * 0.65
+
+
+static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, away := Vector3.ZERO) -> Array[Vector3i]:
     var frontier: Array[Vector3i] = [start]
     var previous: Dictionary = {}
     var risks: Dictionary = {}
     var cost: Dictionary = {start: 0}
     var best: Vector3i = start
     var best_distance: int = _score(start, goal)
+    var best_escape := 0.0
     for _visit in range(MAX_VISITS):
         if frontier.is_empty():
             break
@@ -78,11 +90,17 @@ static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null) -
                 pick_value = value
         var here: Vector3i = frontier.pop_at(pick)
         var distance: int = _score(here, goal)
-        if distance < best_distance:
+        if here == goal:
+            best = here
+            break
+        if not away.is_zero_approx():
+            var score := _escape_score(here, start, away)
+            if score > best_escape:
+                best_escape = score
+                best = here
+        elif distance < best_distance:
             best = here
             best_distance = distance
-        if here == goal:
-            break
         for direction in CARDINAL:
             for dy in STEP_HEIGHTS:
                 var next: Vector3i = here + direction + Vector3i.UP * dy

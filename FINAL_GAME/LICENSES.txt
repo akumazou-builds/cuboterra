@@ -63,3 +63,11 @@ Mutton, Pork and Rabbit meat textures by Piezo_ under CC0
 Cow textures by sirrobzeroone under CC0
 
 mobs_panda_viking.png by Zlo under CC0
+
+3) Reações da versão 0.1.2
+hurt_cow, hurt_ox, hurt_horse, hurt_sheep e hurt_ness são recortes com variação de altura,
+envelope e ganho de cattle_01, cattle_06, horse_select1, sheep_11 e ness_call, respectivamente.
+Wildfire Games, 0 A.D. — https://www.wildfiregames.com/ — CC BY-SA 3.0
+https://creativecommons.org/licenses/by-sa/3.0/ — As cinco adaptações mantêm essa licença.
+hurt_bee adapta bee.ogg de Mobs Animal sob MIT. Consulte assets/audio/LICENSE_bee.txt.
+hurt_rabbit, hurt_deer e hurt_snow são sínteses originais. Gerador em tools/gen_reactions.py.

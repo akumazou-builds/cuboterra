@@ -131,15 +131,6 @@ func _unhandled_input(event: InputEvent) -> void:
         _drop_selected(Input.is_key_pressed(KEY_CTRL))
 
 
-func open_target_inventory() -> void:
-    if not target.is_empty():
-        var action: int = BlockDB.interaction_of(int(target["id"]))
-        if action != BlockDB.ACT_NONE:
-            open_ui.emit(action, target["pos"])
-            return
-    open_ui.emit(0, Vector3i.ZERO)
-
-
 func _physics_process(delta: float) -> void:
     if world == null or player == null:
         return
@@ -365,6 +356,11 @@ func _handle_use(delta: float) -> void:
         return
     if Input.is_action_just_pressed("use") and _use_vehicle_or_animal(s):
         return
+    if Input.is_action_just_pressed("use") and not target.is_empty() and not player.sneaking:
+        var act: int = BlockDB.interaction_of(int(target["id"]))
+        if act != BlockDB.ACT_NONE:
+            open_ui.emit(act, target["pos"])
+            return
     if held and s != null and ItemDB.food_value(s.id) > 0.0 and not creative:
         if stats.hunger < 20.0:
             _eat_time += delta
@@ -387,11 +383,6 @@ func _handle_use(delta: float) -> void:
         progress_changed.emit(0.0, "")
     if not held:
         return
-    if Input.is_action_just_pressed("use") and not target.is_empty() and not player.sneaking:
-        var act: int = BlockDB.interaction_of(int(target["id"]))
-        if act != BlockDB.ACT_NONE:
-            open_ui.emit(act, target["pos"])
-            return
     if _place_cd > 0.0 or s == null or target.is_empty() or not ItemDB.is_block(s.id):
         return
     if _try_place(s):
@@ -412,8 +403,7 @@ func _use_vehicle_or_animal(stack) -> bool:
     if not hit.is_empty() and mobs.animals.has(hit.mob):
         var animal = hit.mob
         if id == Ids.SADDLE and not animal.saddle and ((animal.kind == 3 and not animal.juvenile) or (animal.kind == 5 and animal.dwarf)):
-            animal.saddle = true
-            animal.persistent = true
+            animal.equip_saddle()
             if not creative:
                 inventory.consume_from_slot(active_slot(),1)
             return true
@@ -422,8 +412,8 @@ func _use_vehicle_or_animal(stack) -> bool:
                 inventory.consume_from_slot(active_slot(),1)
             return true
         if animal.can_ride() and not is_instance_valid(animal.rider):
-            animal.rider = player
-            player.mount = animal
+            if not animal.start_ride(player):
+                message.emit("Falta espaço para montar.")
             return true
     var egg: bool = id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST + Ids.EGG_COUNT
     if not egg and id != Ids.BOAT:

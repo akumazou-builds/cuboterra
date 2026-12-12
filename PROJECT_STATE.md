@@ -1,10 +1,10 @@
-# Continuidade · Cuboterra 0.1.1 · 12/12/2026
+# Continuidade · Cuboterra 0.1.2 em desenvolvimento · 12/12/2026
 
 ## Para colar no próximo chat
 
-> Continue o Cuboterra no repositório privado akumazou-builds/cuboterra. Confira main e a referência release/0.1.1. Leia AGENTS.md, PROJECT_STATE.md, README.md, CHANGELOG.md, KNOWN_ISSUES.md e ROADMAP.md. A base é Godot Standard 4.7.2, voxel original em português. Preserve a malha, horizonte em RAM, simulação local e comportamento por eventos. A prioridade para os vídeos é validar Windows, áudio real, estabilidade de quadro e o ciclo completo das colmeias. Não recomece o projeto nem restaure decisões antigas de pulo. Verifique cada item no Criativo antes de finalizar uma build. Registre o que foi testado e o que ficou pendente.
+> Continue o Cuboterra no repositório privado akumazou-builds/cuboterra. Compare dev/0.1.2-ia-som-montaria com main. A base 0.1.1 está em release/0.1.1. Leia AGENTS.md, PROJECT_STATE.md, README.md, CHANGELOG.md, KNOWN_ISSUES.md e ROADMAP.md. A base é Godot Standard 4.7.2, voxel original em português. Preserve a malha, horizonte em RAM, simulação local e comportamento por eventos. A prioridade para os vídeos é validar Windows, áudio real, estabilidade de quadro e o ciclo completo das colmeias. Não recomece o projeto nem restaure decisões antigas de pulo. Verifique cada item no Criativo antes de finalizar uma build. Registre o que foi testado e o que ficou pendente.
 
-O Git guarda fontes e ferramentas. O ZIP de entrega acrescenta FINAL_GAME/Cuboterra.pck. Consulte [jogabilidade](README.md), [mudanças](CHANGELOG.md), [pendências](KNOWN_ISSUES.md) e [plano](ROADMAP.md). O pacote foi testado em Linux. Ainda falta homologar a demonstração em Windows.
+O Git guarda fontes e ferramentas. O ZIP da 0.1.1 inclui os fontes e FINAL_GAME/Cuboterra.pck. Consulte [jogabilidade](README.md), [mudanças](CHANGELOG.md), [pendências](KNOWN_ISSUES.md) e [plano](ROADMAP.md). O pacote foi testado em Linux. Ainda falta homologar a demonstração em Windows.
 
 ## Arquitetura
 
@@ -24,7 +24,16 @@ O Git guarda fontes e ferramentas. O ZIP de entrega acrescenta FINAL_GAME/Cubote
 - A última decisão substitui queda fixa e pulo longo. Subida nominal de 1,252 bloco em 0,30 s, queda acelerada com arrasto. Andar 3,2, correr 5 e salto correndo 5,3 blocos/s. Mão não preferida causa 70% do dano, com recarga de 1 s para espada, 1,7 para machado, 1,1 para picareta e 0,8 para pá.
 - Tulameenita protege entre ferro e diamante, tem maior durabilidade que diamante e multiplicador de encantabilidade 1,30. Deborita é o topo da progressão. Cavalos adultos correm de 7 a 15 blocos/s e saltam de 1,6 a 6. Herança pela média mais 0,5 com limites. Sorteio único de anão 1/512 no nascimento, velocidade 16,5. Neve é clima, ID de bioma antigo reservado.
 
-## Testes da entrega
+## Etapa 0.1.2
+
+- Áudio e IA em scripts/audio/audio_manager.gd, scripts/systems/animal.gd, mob.gd e mob_navigation.gd. Oito vozes espaciais identificadas por instância, com substituição da voz de repouso ao receber dano. tools/gen_reactions.py usa NumPy e FFmpeg para gerar nove arquivos Ogg fora do jogo. Licenças em LICENSES.txt.
+- A fuga usa o mesmo limite de 100 expansões locais. A simulação, o horizonte em RAM, o atlas e a física do salto a pé continuam separados do controle da montaria.
+- E abre a mochila em game_world.gd. MODE_MOUNT exibe a mesma grade pessoal e o array cargo da montaria. O tipo 5 em entities.json aceita cargo opcional com nove pilhas no formato de Inventory.pack_slot. Saves anteriores começam com alforjes vazios. Não grave mundos da 0.1.2 em versões anteriores.
+- Godot Standard 4.7.2, Linux headless, diretórios de dados isolados. Importação limpa, lint de 48 scripts, selftest_algorithms.py e as cinco suítes passaram nos fontes e no PCK exportado. As quatro suítes anteriores mantiveram os resultados abaixo. A primeira tentativa do teste novo falhou ao pré-carregar mob.gd antes dos autoloads. O teste agora carrega o script após a inicialização.
+- check_ai_audio.gd passou em 41 verificações em cada execução. Inclui ações simuladas diante de três blocos, reação dos dez tipos de criaturas e do zumbi, sinal PCM da ovelha no SFX (pico 0,5562), fuga lateral de vaca e cavalo, sela, A/D, teto baixo, degrau, mochila e alforjes juntos, transferência, reabertura e queda da carga com atributos. A presença do nó da sela foi verificada por código. A sessão gráfica não abriu neste ambiente. Sem validação humana, de timbre, de FPS ou de Windows.
+- O ZIP de teste desta etapa contém o PCK e o iniciador, com instruções e créditos. Os fontes ficam no Git.
+
+## Testes da entrega 0.1.1
 
 Linux, Godot 4.7.2 Standard, execução headless em dados isolados, fonte e PCK. Cada linha abaixo passou nos dois. Os scripts externos do PCK exercitam o jogo empacotado.
 
@@ -46,7 +55,7 @@ godot --headless --editor --import --quit
 python3 tools/lint_gd.py
 python3 tools/selftest_algorithms.py
 godot --headless --export-pack "Windows Desktop" FINAL_GAME/Cuboterra.pck
-for suite in release demo lake ecology; do
+for suite in release demo lake ecology ai_audio; do
   godot --headless --script "res://tools/check_$suite.gd"
   godot --headless --main-pack FINAL_GAME/Cuboterra.pck --script "$PWD/tools/check_$suite.gd"
 done

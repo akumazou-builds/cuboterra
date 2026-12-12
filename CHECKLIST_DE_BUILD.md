@@ -2,7 +2,8 @@
 
 - [ ] Conferir versão do projeto, menu, documentação e licenças.
 - [ ] Conferir cada ID novo no Criativo, inclusive ícone, pilha, mãos, descarte, obtenção, fabricação e uso. Conferir estados internos excluídos.
-- [ ] Rodar importação limpa, lint, algoritmos e quatro suítes conforme PROJECT_STATE.md. Repetir as suítes no PCK exportado.
+- [ ] Rodar importação limpa, lint, algoritmos e cinco suítes conforme PROJECT_STATE.md. Repetir as suítes no PCK exportado.
+- [ ] Conferir E, Tab, botão direito, transferência e recuperação da carga, subida de degraus e reações de dano em áudio espacial.
 - [ ] Abrir mundos novos e cópias de antigos, salvar, reabrir e conferir inventário, entidades, configurações e colmeias.
 - [ ] Testar interface, câmeras, iluminação, som e controles em Windows. Comparar tempos de quadro, memória e pausas na mesma rota.
 - [ ] Conferir ZIP extraído, links, créditos, hashes e revisão das branches. Marcar lacunas explicitamente no relatório.

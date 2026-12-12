@@ -23,7 +23,7 @@ print print_rich printerr prints push_error push_warning rad_to_deg randf randf_
 round roundf roundi seed sign signf signi sin sinh smoothstep snapped snappedf snappedi sqrt step_decimals str str_to_var tan
 tanh to_string typeof var_to_str weakref wrap wrapf wrapi range len load int float bool""".split())
 # membros herdados (Node, Node3D, Control, CharacterBody3D, Object...) usados sem prefixo
-INHERITED = set("""global_basis is_queued_for_deletion add_theme_stylebox_override set_anchors_and_offsets_preset get_global_mouse_position draw_style_box
+INHERITED = set("""get_instance_id global_basis is_queued_for_deletion add_theme_stylebox_override set_anchors_and_offsets_preset get_global_mouse_position draw_style_box
 name position rotation scale visible global_position global_transform transform basis size theme
 mouse_filter custom_minimum_size modulate texture velocity add_child remove_child queue_free get_tree get_viewport get_parent
 get_child get_children get_child_count connect disconnect emit_signal is_inside_tree set_process get_window get_script
@@ -40,7 +40,7 @@ AUTOLOAD_FILES = {
     "Settings": "scripts/core/settings_manager.gd", "SaveManager": "scripts/core/save_manager.gd",
     "Game": "scripts/core/game_manager.gd", "Sfx": "scripts/audio/audio_manager.gd",
 }
-OBJECT_METHODS = set("call_deferred connect emit_signal get_tree is_connected get set call has_method queue_free get_window get_viewport add_child".split())
+OBJECT_METHODS = set("get_instance_id call_deferred connect emit_signal get_tree is_connected get set call has_method queue_free get_window get_viewport add_child".split())
 VARIANT_FUNCS = ("max", "min", "clamp", "abs", "lerp", "sign", "snapped", "wrap", "pingpong", "remap")
 
 errors, warnings = [], []

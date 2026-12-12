@@ -152,9 +152,10 @@ func _apply_tint() -> void:
 
 
 func hurt(amount: float, from_pos: Vector3, impulse: float = 1.0) -> void:
-    if _dead:
+    if _dead or amount <= 0.0:
         return
     hp -= amount
+    _dirty_route = true
     _hurt_t = 0.25
     var away: Vector3 = body.pos - from_pos
     away.y = 0.0
@@ -163,7 +164,9 @@ func hurt(amount: float, from_pos: Vector3, impulse: float = 1.0) -> void:
     vel.x = away.x * 6.0 * impulse
     vel.z = away.z * 6.0 * impulse
     vel.y = 5.0 * impulse
-    Sfx.play("mob_hurt", -4.0, randf_range(0.9, 1.1))
+    if hp > 0.0:
+        Sfx.play_hostile("mob_hurt", global_position, get_instance_id())
+        _groan_t = maxf(_groan_t, 2.0)
     _apply_tint()
     if hp <= 0.0:
         _die(true)
@@ -173,7 +176,7 @@ func _die(loot: bool) -> void:
     if _dead:
         return
     _dead = true
-    Sfx.play("mob_die", -3.0)
+    Sfx.play_hostile("mob_die", global_position, get_instance_id())
     if loot and manager != null:
         manager.drop_loot(global_position + Vector3(0.0, 0.5, 0.0))
     died.emit(self)
@@ -247,8 +250,18 @@ func _physics_process(delta: float) -> void:
             _wander_t = randf_range(2.0, 5.0)
             var angle: float = randf_range(0.0, TAU)
             _wander_dir = Vector3(cos(angle), 0.0, sin(angle)) * 0.4 if randf() >= 0.5 else Vector3.ZERO
-        if _wander_dir.is_zero_approx() or Navigation.direct(world, body, body.pos, _wander_dir.normalized(), 0.7):
-            move_dir = _wander_dir
+        if not _wander_dir.is_zero_approx():
+            if Navigation.direct(world, body, body.pos, _wander_dir.normalized(), 0.7):
+                move_dir = _wander_dir
+            else:
+                # Decide uma vez ao topar com a borda. Não insiste no mesmo obstáculo.
+                var side := _wander_dir.rotated(Vector3.UP, PI * 0.5)
+                _wander_dir = Vector3.ZERO
+                for option: Vector3 in [side, -side]:
+                    if Navigation.direct(world, body, body.pos, option.normalized(), 1.0):
+                        _wander_dir = option
+                        move_dir = option
+                        break
     var accel: float = 20.0 if body.on_floor else 9.0
     var speed: float = CHASE_SPEED if chasing else SPEED
     vel.x = move_toward(vel.x, move_dir.x * speed, accel * delta)
@@ -299,11 +312,12 @@ func _physics_process(delta: float) -> void:
             _apply_tint()
             if hp <= 0.0:
                 _die(false)
+                return
     _groan_t -= delta
     if _groan_t <= 0.0:
         _groan_t = randf_range(6.0, 14.0)
-        if dist < 24.0:
-            Sfx.play("mob_groan" if randf() < 0.58 else "mob_groan_short", -10.0 - dist * 0.28, randf_range(0.93, 1.08))
+        if body.pos.distance_squared_to(player.global_position) < 576.0:
+            Sfx.play_hostile("mob_groan" if randf() < 0.58 else "mob_groan_short", global_position, get_instance_id())
 
     
 

@@ -100,7 +100,7 @@ static func _build_items() -> Dictionary:
                 bases[kind], [3,4,4,5][material], [7.0,8.0,7.5,10.0][material], [90,510,620,840][material], damage[material][kind])
     d[Ids.DEBORITE_INGOT] = _mat("Lingote de deborita", 168)
     d[Ids.PROTECTION_RUNE] = _mat("Runa de Proteção", 169)
-    d[Ids.SADDLE] = _mat("Cela", 170)
+    d[Ids.SADDLE] = _mat("Sela", 170)
     d[Ids.BOAT] = _mat("Barco de madeira", 171)
     d[Ids.HG_BOOK] = _mat("Livro de introdução", 172)
     var animals: Array[String] = ["ovelha","vaca","boi","cavalo","guardião de neve","pônei","coelho","veado","abelha","Monstro do Lago Ness"]

@@ -1,5 +1,13 @@
 # Histórico do Cuboterra
 
+## 0.1.2 · em desenvolvimento · 12 de dezembro de 2026
+
+- Nove efeitos curtos de reação. O pônei usa a voz do cavalo com altura diferente. O zumbi usa áudio espacial e o golpe fatal dispara apenas a morte. Oito emissores dão preferência às reações.
+- Fuga terrestre considera deslocamento lateral diante de obstáculos e reduz velocidade nas curvas. Zumbis mudam de direção ao encontrar uma borda durante o passeio.
+- E abre o inventário pessoal e inclui os alforjes quando montado. Tab perdeu o atalho. Bancada, baú e fornalha abrem com o botão direito. Shift desmonta.
+- Sela visível, movimento lateral, subida automática de um bloco com verificação de altura e nove espaços persistentes por montaria. Grafia do item corrigida para Sela, ID 325 mantido.
+- Nova suíte de integração em tools/check_ai_audio.gd. Consulte PROJECT_STATE.md para cobertura e limitações.
+
 ## 0.1.1 · 12 de dezembro de 2026
 
 Registro consolidado da sessão. O [guia](README.md) descreve os recursos acumulados. A [matriz de testes](PROJECT_STATE.md) delimita o que foi exercitado.

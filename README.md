@@ -1,4 +1,4 @@
-# Cuboterra 0.1.1
+# Cuboterra 0.1.2 · em desenvolvimento
 
 Jogo voxel offline de exploração, sobrevivência e construção em Godot. Para retomar o desenvolvimento, leia [PROJECT_STATE](PROJECT_STATE.md), [AGENTS](AGENTS.md), [mudanças](CHANGELOG.md), [limitações](KNOWN_ISSUES.md) e [próximos passos](ROADMAP.md).
 
@@ -16,12 +16,19 @@ Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos.
 | Pular, nadar, sair pela margem de um bloco | Espaço, mantendo avanço na água |
 | Voar no Criativo, descer | Espaço duas vezes, Shift |
 | Quebrar ou atacar, usar ou colocar | Botão esquerdo, direito |
-| Interagir, inventário, alternar mão | E, Tab, K |
+| Abrir ou fechar inventário, alternar mão | E, K |
+| Abrir bancada, baú ou fornalha | Botão direito, sem agachar |
+| Equipar sela e montar | Botão direito com sela, depois botão direito novamente |
+| Cavalgar | WASD em relação à câmera, A/D para os lados, Espaço para saltar, Shift para desmontar |
 | Barra rápida e troca sob o cursor | Roda ou 1–9 |
 | Soltar unidade ou pilha | Q ou Ctrl+Q |
 | Câmera, diagnóstico, menu | F5 ou V, F3, Esc |
 | Chat, comandos, enviar e fechar | T, /, Enter |
-| Barco | W/S para mover, A/D para virar, E ou agachar para sair |
+| Barco | W/S para mover, A/D para virar, Shift para sair |
+
+A pé, E abre seu inventário mesmo de frente para uma bancada, baú ou fornalha. Tab deixou de abrir o inventário. Montado a cavalo ou em pônei anão, E mostra sua mochila e os nove espaços de carga do animal lado a lado. Clique ou arraste para transferir pilhas. Feche com E antes de desmontar. A montaria sobe degraus de um bloco quando há espaço livre. Ao morrer, o animal deixa cair a sela e a carga.
+
+Faça uma cópia dos mundos antes de testar. A versão 0.1.1 não conhece a carga da montaria e pode descartá-la ao salvar.
 
 ## O que explorar
 

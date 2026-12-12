@@ -1,5 +1,11 @@
 # Próximos passos
 
+## 0.1.2 · IA, áudio e montaria
+
+- Ouvir reações em sequência e à distância, alternar as câmeras e ajustar volumes por espécie conforme a escuta. Conferir prioritariamente coelho, veado e guardião sintetizados.
+- Inspecionar sela, pernas e alforjes na interface. Cavalgar em rampas, corredores, curvas, bordas de chunks e tetos baixos. Salvar com os nove espaços ocupados e reabrir uma cópia de mundo da 0.1.1.
+- Repetir a fuga em cercados estreitos e terrenos com água. Medir antes de ampliar a busca local.
+
 ## Prioridade 1 — demonstração no Windows
 
 - Exportar com templates 4.7.2 e abrir o EXE em máquina limpa. Registrar CPU, GPU, RAM, resolução e driver. Conferir som por espécie, ambas as câmeras, mãos, leitura de menus e sombras no dia e à noite.

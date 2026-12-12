@@ -1,4 +1,12 @@
-# Limitações e riscos da 0.1.1
+# Limitações e riscos
+
+## 0.1.2 em desenvolvimento
+
+- Faltam escuta em dispositivo real e revisão da sela e do inventário nas câmeras do jogo. A tentativa de abrir a sessão gráfica local falhou ao iniciar o servidor de vídeo.
+- Validar o pônei anão montado, escadas irregulares, tetos diagonais e trocas de região com alforjes cheios. Abrir e salvar na 0.1.1 pode apagar a carga. Use cópias.
+- Os testes automáticos não cobrem o uso manual de todo o catálogo nem a conversão de uma coleção de mundos antigos.
+
+## Histórico da 0.1.1
 
 ## Observado
 

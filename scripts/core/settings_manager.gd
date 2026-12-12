@@ -10,13 +10,13 @@ const RESOLUTIONS: Array = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1
 const DEFAULT_KEYS: Dictionary = {
     "move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
     "jump": KEY_SPACE, "sprint": KEY_CTRL, "crouch": KEY_SHIFT, "interact": KEY_E,
-    "inventory": KEY_TAB, "drop_item": KEY_Q, "pause": KEY_ESCAPE, "debug_info": KEY_F3, "camera_view": KEY_F5, "command_chat": KEY_T, "switch_hand": KEY_K,
+    "drop_item": KEY_Q, "pause": KEY_ESCAPE, "debug_info": KEY_F3, "camera_view": KEY_F5, "command_chat": KEY_T, "switch_hand": KEY_K,
 }
 const ACTION_LABELS: Dictionary = {
     "move_forward": "Andar para frente", "move_back": "Andar para trás",
     "move_left": "Andar para a esquerda", "move_right": "Andar para a direita",
-    "jump": "Pular / subir no voo", "sprint": "Correr", "crouch": "Agachar / descer no voo",
-    "interact": "Interagir / inventário", "inventory": "Abrir inventário",
+    "jump": "Pular / subir no voo", "sprint": "Correr", "crouch": "Agachar / descer / desmontar",
+    "interact": "Inventário pessoal e montaria",
     "drop_item": "Soltar item", "pause": "Pausar", "debug_info": "Informações de depuração", "camera_view": "Alternar câmera", "command_chat": "Abrir chat", "switch_hand": "Alternar mão ativa",
 }
 

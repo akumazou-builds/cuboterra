@@ -28,6 +28,7 @@ var _flight_target := Vector3.ZERO
 var _flight_planned := false
 var _flight_blocked := false
 var _flee_time: float = 0.0
+var _escape_heading := Vector3.ZERO
 var _phase: float = 0.0
 var _guard_dirty := true
 var _attack_time: float = 0.0
@@ -42,7 +43,9 @@ var _legs: Array[Node3D] = []
 var juvenile: bool = false
 var dwarf: bool = false
 var coat_variant := 0
+const CARGO_SIZE := 9
 var saddle: bool = false
+var cargo: Array = []
 var persistent: bool = false
 var run_speed: float = 7.0
 var jump_height: float = 1.6
@@ -87,6 +90,13 @@ func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void
         coat_variant = clampi(int(data.coat),0,3) if data.has("coat") else randi_range(0,3)
         run_speed = float(data["speed"]) if data.has("speed") else randf_range(7.0,15.0)
         jump_height = float(data["jump"]) if data.has("jump") else randf_range(1.6,6.0)
+    if saddle and kind in [Kind.HORSE, Kind.PONY]:
+        persistent = true
+        cargo.resize(CARGO_SIZE)
+        var packed = data.get("cargo", [])
+        if packed is Array:
+            for i in range(mini(packed.size(), CARGO_SIZE)):
+                cargo[i] = manager.player.inventory.unpack_slot(packed[i])
     rebuild_model()
     if juvenile and not dwarf:
         var growth := Timer.new()
@@ -169,28 +179,93 @@ func can_ride() -> bool:
     return kind == Kind.BOAT or (saddle and ((kind == Kind.HORSE and not juvenile) or (kind == Kind.PONY and dwarf)))
 
 
+func equip_saddle() -> void:
+    if saddle or kind not in [Kind.HORSE, Kind.PONY]:
+        return
+    saddle = true
+    persistent = true
+    cargo.resize(CARGO_SIZE)
+    rebuild_model()
+
+
+func start_ride(player: Node3D) -> bool:
+    if not can_ride() or is_instance_valid(rider):
+        return false
+    if kind != Kind.BOAT:
+        if player.body.overlaps(world, body.pos + Vector3.UP * (body.height * 0.71)):
+            return false
+        _trail.clear()
+        _reroute = false
+        _flee_time = 0.0
+        _wander_time = 1.0
+        _direction = Vector3.ZERO
+    rider = player
+    player.mount = self
+    return true
+
+
+func end_ride() -> void:
+    rider = null
+    _ride_jump = false
+    if kind != Kind.BOAT:
+        _velocity.x = 0.0
+        _velocity.z = 0.0
+
+
+func _step_up(motion: Vector3) -> void:
+    # Só após colisão em solo. O corpo já inclui a altura do cavaleiro.
+    var across := Vector3(motion.x if body.blocked_x else 0.0, 0.0, motion.z if body.blocked_z else 0.0)
+    var lifted: Vector3 = body.pos + Vector3.UP
+    if across.is_zero_approx() or body.overlaps(world, lifted) or body.overlaps(world, lifted + across):
+        return
+    if not body.overlaps(world, lifted + across - Vector3.UP * 0.05):
+        return
+    body.pos = lifted + across
+    body.blocked_x = false
+    body.blocked_z = false
+
+
 func ride_step(player: Node3D, delta: float) -> void:
     var enabled: bool = player.input_enabled
     var steering: Vector2 = Input.get_vector("move_left","move_right","move_forward","move_back") if enabled else Vector2.ZERO
     var water: bool = world.water_contains(global_position + Vector3.UP * 0.08)
     var speed: float = 16.5 if dwarf else run_speed
-    if kind == Kind.BOAT:
+    var direction: Vector3
+    var boat := kind == Kind.BOAT
+    if boat:
         speed = 7.3 if water else 0.9
-    rotation.y -= steering.x * 2.0 * delta
-    var direction: Vector3 = -global_basis.z * (-steering.y) * speed
-    _velocity.x = move_toward(_velocity.x, direction.x, delta * 12.0)
-    _velocity.z = move_toward(_velocity.z, direction.z, delta * 12.0)
+        rotation.y -= steering.x * 2.0 * delta
+        direction = global_basis.z * steering.y * speed
+    else:
+        rotation.y = lerp_angle(rotation.y, player.rotation.y, minf(1.0, delta * 13.0))
+        direction = player.global_basis * Vector3(steering.x, 0.0, steering.y) * speed
+    var acceleration := 12.0 if boat else speed * 5.0
+    _velocity.x = move_toward(_velocity.x, direction.x, delta * acceleration)
+    _velocity.z = move_toward(_velocity.z, direction.z, delta * acceleration)
     var pressed: bool = enabled and Input.is_action_pressed("jump")
-    if kind != Kind.BOAT and pressed and not _ride_jump and body.on_floor:
+    if not boat and pressed and not _ride_jump and body.on_floor:
         _velocity.y = sqrt(36.0 * (2.2 if dwarf else jump_height))
     _ride_jump = pressed
     _velocity.y = move_toward(_velocity.y, 0.16, 15.0 * delta) if water else maxf(-12.0, _velocity.y - 18.0 * delta)
-    body.move(world, _velocity * delta)
+    var seat: float = 0.32 if boat else body.height * 0.71
+    var height: float = body.height
+    if not boat:
+        body.height = maxf(height, seat + 1.8)
+    var motion := _velocity * delta
+    var before: Vector3 = body.pos
+    body.move(world, motion)
+    if not boat and enabled and body.on_floor and (body.blocked_x or body.blocked_z) and not steering.is_zero_approx():
+        _step_up(motion - (body.pos - before))
+    body.height = height
     if body.blocked_y:
         _velocity.y = 0.0
+    if not boat and body.blocked_x:
+        _velocity.x = 0.0
+    if not boat and body.blocked_z:
+        _velocity.z = 0.0
     _sync_position()
     _animate_legs(delta)
-    player.global_position = global_position + Vector3.UP * (0.32 if kind == Kind.BOAT else body.height * 0.71)
+    player.global_position = global_position + Vector3.UP * seat
 
 
 func _boat_model() -> void:
@@ -365,6 +440,8 @@ func _equine_model() -> void:
     barrel.position.y = body_y
     barrel.scale = Vector3(width,0.63,length)
     _visual.add_child(barrel)
+    if saddle:
+        _saddle_model(width, body_y)
     _head = Node3D.new()
     _head.position = Vector3(0,body_y+0.14,-length*0.36)
     _visual.add_child(_head)
@@ -405,6 +482,28 @@ func _equine_model() -> void:
     _visual.add_child(_tail)
     _box(_tail,Vector3(0.15,0.28,0.16),Vector3(0,-0.12,0.075),Color.WHITE,219)
     _box(_tail,Vector3(0.15,0.43,0.17),Vector3(0,-0.43,0.13),Color.WHITE,219)
+
+
+func _saddle_model(width: float, body_y: float) -> void:
+    var gear := Node3D.new()
+    gear.name = "Sela"
+    gear.position = Vector3(0, body_y, 0.04)
+    _visual.add_child(gear)
+    var leather := Color("#763f28")
+    var edge := Color("#48291e")
+    var blanket := Color("#286563")
+    var brass := Color("#d8a557")
+    _box(gear, Vector3(width,0.055,0.70), Vector3(0,0.325,0), blanket)
+    _box(gear, Vector3(0.44,0.07,0.48), Vector3(0,0.38,0), leather)
+    _box(gear, Vector3(0.45,0.10,0.08), Vector3(0,0.43,0.22), edge)
+    _box(gear, Vector3(0.38,0.08,0.075), Vector3(0,0.42,-0.21), edge)
+    for side in [-1, 1]:
+        var x: float = side * width * 0.49
+        _box(gear, Vector3(0.055,0.35,0.70), Vector3(x,0.15,0), blanket)
+        _box(gear, Vector3(0.06,0.035,0.70), Vector3(x,0,0), brass)
+        _box(gear, Vector3(0.06,0.28,0.41), Vector3(x*1.08,0.22,0), leather)
+        _box(gear, Vector3(0.035,0.45,0.075), Vector3(x*1.18,0.06,-0.04), edge)
+        _box(gear, Vector3(0.10,0.045,0.15), Vector3(x*1.18,-0.15,-0.04), brass)
 
 
 static var _heart_texture: ImageTexture
@@ -452,13 +551,23 @@ func _snow_model() -> void:
 
 
 func hurt(amount: float, from_position: Vector3) -> void:
-    if hp <= 0.0:
+    if hp <= 0.0 or amount <= 0.0:
         return
-    if not VOICES[kind].is_empty():
-        Sfx.play_animal(VOICES[kind],global_position,true)
+    if kind != Kind.BOAT:
+        var clip: String = "snow" if kind == Kind.SNOW_GUARDIAN else VOICES[kind]
+        var pitch := 1.18 if juvenile or kind == Kind.PONY else 1.0
+        Sfx.play_animal(clip, global_position, true, get_instance_id(), pitch)
         _voice_time = 4.0
     hp -= amount
     if hp <= 0.0:
+        if saddle:
+            if is_instance_valid(rider):
+                rider.dismount()
+            for stack in cargo:
+                if stack != null:
+                    manager.drops.spawn(global_position, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection)
+            cargo.fill(null)
+            manager.drops.spawn(global_position, Ids.SADDLE, 1)
         if kind != Kind.SNOW_GUARDIAN:
             manager.drops.spawn(global_position + Vector3.UP * 0.4, Ids.RAW_MEAT, 1 + int(kind == Kind.COW or kind == Kind.OX))
             if kind == Kind.SHEEP:
@@ -471,6 +580,7 @@ func hurt(amount: float, from_position: Vector3) -> void:
         _direction = Vector3(away.x, 0, away.z).normalized()
         if _direction.is_zero_approx():
             _direction = -global_basis.z
+        _escape_heading = _direction
         _flee_time = 2.6
         _flight_planned = false
         _hop_time = 0.0
@@ -506,6 +616,10 @@ func _physics_process(delta: float) -> void:
     body.move(world, (_velocity + world.water_current(sample)) * delta)
     if body.blocked_y:
         _velocity.y = 0.0
+    if body.blocked_x:
+        _velocity.x = 0.0
+    if body.blocked_z:
+        _velocity.z = 0.0
     _sync_position()
     if _direction.length_squared() > 0.1:
         rotation.y = lerp_angle(rotation.y, atan2(-_direction.x, -_direction.z), minf(1.0, delta * 5.0))
@@ -637,7 +751,7 @@ func _move_rabbit(delta: float) -> void:
 
 func call_nearby() -> void:
     if not VOICES[kind].is_empty():
-        Sfx.play_animal(VOICES[kind], global_position)
+        Sfx.play_animal(VOICES[kind], global_position, false, get_instance_id())
         _voice_time = 1.25 if kind == Kind.BEE else randf_range(5.0, 10.0)
 
 
@@ -651,7 +765,7 @@ func _update_voice(delta: float) -> void:
     _voice_time = randf_range(2.80, 3.40) if kind == Kind.BEE else randf_range(5.5, 14.0)
     var distance_sq: float = manager.player.global_position.distance_squared_to(global_position)
     if distance_sq < (100.0 if kind == Kind.BEE else 840.0):
-        Sfx.play_animal(clip, global_position)
+        Sfx.play_animal(clip, global_position, false, get_instance_id())
 
 
 func _ness_in_water(at: Vector3) -> bool:
@@ -710,7 +824,7 @@ func _swim_ness(delta: float) -> void:
     if chasing and offset.length_squared() < 13.0 and _attack_time <= 0.0:
         _attack_time = 1.8
         _voice_time = 10.0
-        Sfx.play_animal("ness", global_position)
+        Sfx.play_animal("ness", global_position, false, get_instance_id())
         player.take_damage(7.0, global_position, 3.0)
 
 
@@ -748,8 +862,9 @@ func _graze(delta: float) -> void:
             _reroute = true
     if _reroute:
         var start := Vector3i(body.pos.floor())
-        _trail = Navigation.route(world,start,_land_goal,body)
-        if _trail.is_empty():
+        var away := _escape_heading if _flee_time > 0.0 else Vector3.ZERO
+        _trail = Navigation.route(world, start, _land_goal, body, away)
+        if _trail.is_empty() and away.is_zero_approx():
             # Ao topar uma parede, procura uma saída lateral uma vez nessa decisão.
             var escape := Vector3(_land_goal-start).normalized()
             for turn in [PI*0.36,-PI*0.36,PI*0.5,-PI*0.5]:
@@ -765,6 +880,12 @@ func _graze(delta: float) -> void:
         var flat := Vector3(toward.x,0,toward.z)
         if flat.length_squared() > 0.035 or toward.y > 0.3:
             _direction = flat.normalized()
+            # Freia antes da curva ou do fim da rota, sobretudo em fuga rápida.
+            if _flee_time > 0.0 and body.on_floor and absf(toward.y) < 0.3:
+                var corner := _trail.size() == 1 or _direction.dot(Vector3(_trail[1] - _trail[0])) < 0.95
+                if corner:
+                    var limit := sqrt(2.0 * 38.0 * flat.length())
+                    _direction *= minf(1.0, limit / FLEE_SPEED[kind])
             if toward.y > 0.3 and body.on_floor and flat.length_squared() < 1.9:
                 _velocity.y = 7.2
             break

@@ -12,6 +12,7 @@ var _recordings: Dictionary = {}
 var _streams: Dictionary = {}
 var _players: Array = []
 var _animal_emitters: Array[AudioStreamPlayer3D] = []
+var _voice_serial := 0
 var _next: int = 0
 var _music_thread: Thread = null
 var _music_player: AudioStreamPlayer = null
@@ -72,6 +73,8 @@ func _load_clips() -> void:
         for file: String in ANIMAL_FILES[species]:
             bank.append(load("res://assets/audio/"+file+".ogg"))
         _recordings[species] = bank
+    for species in ["horse", "sheep", "cow", "ox", "bee", "ness", "rabbit", "deer", "snow"]:
+        _streams["hurt_" + species] = load("res://assets/audio/hurt_" + species + ".ogg")
     for name in ["mob_groan","mob_groan_short","mob_die","mob_hurt"]:
         _streams[name] = load("res://assets/audio/"+name+".ogg")
     for clip_name in SfxData.CLIPS:
@@ -130,29 +133,67 @@ func play(clip: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
     p.play()
 
 
-## Emissores curtos a partir de um conjunto fixo, com atenuação espacial.
-func play_animal(clip: String, at: Vector3, reaction: bool = false) -> void:
-    var stream: AudioStream = _streams.get("animal_" + clip)
-    if _recordings.has(clip):
-        stream = _recordings[clip].pick_random()
-    if stream == null:
-        return
-    var voice: AudioStreamPlayer3D = null
+## Uma voz por criatura. Reações substituem primeiro falas de repouso.
+func _voice_for(source_id: int, reaction: bool) -> AudioStreamPlayer3D:
+    var free_voice: AudioStreamPlayer3D
+    var oldest_idle: AudioStreamPlayer3D
+    var oldest_hit: AudioStreamPlayer3D
     for emitter in _animal_emitters:
         if not emitter.playing:
-            voice = emitter
-            break
-    if voice == null and reaction and not _animal_emitters.is_empty():
-        voice = _animal_emitters[_next % _animal_emitters.size()]
-        _next = (_next+1)%POOL
+            if free_voice == null:
+                free_voice = emitter
+        elif source_id != 0 and emitter.get_meta("source_id", 0) == source_id:
+            return emitter if reaction else null
+        elif reaction:
+            if emitter.get_meta("reaction", false):
+                if oldest_hit == null or emitter.get_meta("order") < oldest_hit.get_meta("order"):
+                    oldest_hit = emitter
+            elif oldest_idle == null or emitter.get_meta("order") < oldest_idle.get_meta("order"):
+                oldest_idle = emitter
+    if free_voice != null:
+        return free_voice
+    return oldest_idle if oldest_idle != null else oldest_hit
+
+
+func play_animal(clip: String, at: Vector3, reaction: bool = false, source_id: int = 0, scale: float = 1.0) -> void:
+    var stream: AudioStream
+    if reaction:
+        stream = _streams.get("hurt_" + clip)
+    elif _recordings.has(clip):
+        stream = _recordings[clip].pick_random()
+    else:
+        stream = _streams.get("animal_" + clip)
+    var pitch := randf_range(0.78, 0.86) if clip == "ox" and not reaction else randf_range(0.95, 1.05)
+    var db := -2.0 if reaction else (-3.0 if clip == "ness" else -6.0)
+    _play_spatial(stream, at, source_id, reaction, db, pitch * scale, 16.0 if clip == "bee" else 34.0)
+
+
+func play_hostile(clip: String, at: Vector3, source_id: int) -> void:
+    var reaction := clip == "mob_die" or clip == "mob_hurt"
+    _play_spatial(_streams.get(clip), at, source_id, reaction, -4.0 if reaction else -10.0,
+        randf_range(0.93, 1.07), 34.0 if reaction else 24.0)
+
+
+func _play_spatial(stream: AudioStream, at: Vector3, source_id: int, reaction: bool,
+        db: float, pitch: float, radius: float) -> void:
+    if stream == null:
+        return
+    var camera := get_viewport().get_camera_3d()
+    if camera != null and camera.global_position.distance_squared_to(at) >= radius * radius:
+        return
+    var voice := _voice_for(source_id, reaction)
     if voice == null:
         return
+    voice.stop()
+    _voice_serial += 1
+    voice.set_meta("source_id", source_id)
+    voice.set_meta("order", _voice_serial)
+    voice.set_meta("reaction", reaction)
     voice.global_position = at
     voice.stream = stream
-    voice.max_distance = 16.0 if clip == "bee" else 34.0
-    voice.volume_db = -2.0 if reaction else (-3.0 if clip=="ness" else -6.0)
-    var pitch := randf_range(0.78,0.86) if clip=="ox" else randf_range(0.96,1.04)
-    voice.pitch_scale = pitch*(1.12 if reaction else 1.0)
+    voice.max_distance = radius
+    voice.volume_db = db
+    voice.pitch_scale = pitch
     voice.play()
 
 

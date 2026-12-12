@@ -6,3 +6,4 @@
 4. Calcule atributos no nascimento ou na ação relevante. Prefira sinais, filas limitadas e temporizadores pontuais. Não introduza varreduras periódicas globais. Preserve a separação entre simulação próxima e horizonte em RAM. Meça antes de mudar meshing, streaming ou física.
 5. Use Godot Standard 4.7.2, GDScript com quatro espaços e preload explícito. Não edite à mão os dados gerados do atlas. Revise mudanças do gerador e as licenças dos sons.
 6. Siga CHECKLIST_DE_BUILD.md. Atualize os seis documentos quando houver mudança relevante. Registre ambiente, falhas e lacunas. Distingua inspeção, simulação automatizada e teste humano. Não declare Windows, áudio audível ou FPS validados com base em headless.
+7. Preserve o campo opcional cargo nas entidades de tipo 5. Confira mochila e alforjes juntos com E e rode check_ai_audio.gd ao mudar IA, sons, controles ou montarias.

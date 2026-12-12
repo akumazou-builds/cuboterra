@@ -395,16 +395,16 @@ func _input(event: InputEvent) -> void:
         set_gameplay(false)
         chat.open("/" if slash else "")
         return
-    if is_instance_valid(player.mount) and (event.is_action_pressed("interact") or event.is_action_pressed("crouch")):
+    if not inv_ui.visible and is_instance_valid(player.mount) and event.is_action_pressed("crouch"):
         player.dismount()
         get_viewport().set_input_as_handled()
         return
-    if not spectator and (event.is_action_pressed("inventory") or event.is_action_pressed("interact")):
+    if not spectator and event.is_action_pressed("interact"):
         get_viewport().set_input_as_handled()
         if inv_ui.visible:
             inv_ui.close()
-        elif event.is_action_pressed("interact"):
-            interaction.open_target_inventory()
+        elif is_instance_valid(player.mount) and player.mount.saddle:
+            _on_open_ui(inv_ui.MODE_MOUNT, Vector3i.ZERO)
         else:
             _on_open_ui(0, Vector3i.ZERO)
         return
