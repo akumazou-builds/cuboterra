@@ -249,6 +249,72 @@ func riding() -> void:
     check(restored, "sela e atributos da carga após reabrir o mundo")
 
 
+func switch_hands() -> void:
+    var stack = load("res://scripts/player/item_stack.gd")
+    var inv = g.inventory
+    var action = g.interaction
+    var slot: int = action.selected
+    var original = inv.slots[slot]
+    var left = inv.slots[inv.OFF_HAND]
+    var blocks = stack.new(Ids.STONE, 12)
+    var armor = stack.new(Ids.ARMOR_FIRST, 1, 17, 2)
+    inv.slots[slot] = blocks
+    inv.slots[inv.OFF_HAND] = null
+    inv.changed.emit()
+    key(KEY_K)
+    check(action.active_slot() == inv.OFF_HAND and inv.slots[slot] == null and inv.slots[inv.OFF_HAND] == blocks,
+        "K leva a pilha inteira à mão esquerda")
+    check(g.player.active_left and g.player._left_view_item.mesh != null and g.player._left_world_item.mesh != null and g.player._held_world.mesh == null,
+        "item na esquerda nas duas câmeras")
+    inv.consume_from_slot(action.active_slot(), 1)
+    key(KEY_K)
+    check(inv.slots[slot] == blocks and blocks.count == 11 and inv.slots[inv.OFF_HAND] == null, "K devolve o saldo à direita")
+    inv.slots[inv.OFF_HAND] = armor
+    key(KEY_K)
+    check(inv.slots[slot] == armor and inv.slots[inv.OFF_HAND] == blocks and armor.durability == 17 and armor.protection == 2,
+        "mãos ocupadas trocam pilhas sem perder atributos")
+    action.set_active_hand(1)
+    check(inv.slots[inv.OFF_HAND] == blocks, "restaurar mão ativa não transfere novamente")
+    key(KEY_K)
+    inv.slots[slot] = original
+    inv.slots[inv.OFF_HAND] = left
+    inv.changed.emit()
+
+
+func shift_items() -> void:
+    var stack = load("res://scripts/player/item_stack.gd")
+    var inv = g.inventory
+    var ui = g.inv_ui
+    var old: Array = inv.slots.duplicate()
+    inv.slots.fill(null)
+    var armor = stack.new(Ids.ARMOR_FIRST, 1, 17, 2)
+    inv.slots[8] = armor
+    key(KEY_E)
+    var shift := InputEventKey.new()
+    shift.keycode = KEY_SHIFT
+    shift.physical_keycode = KEY_SHIFT
+    shift.pressed = true
+    Input.parse_input_event(shift)
+    Input.flush_buffered_events()
+    ui._on_slot_pressed(ui._views.back(), MOUSE_BUTTON_LEFT)
+    check(inv.slots[9] == armor and inv.slots[8] == null and ui.cursor == null, "Shift da posição 9 para a mochila")
+    ui._on_slot_pressed(ui._views[0], MOUSE_BUTTON_LEFT)
+    check(inv.slots[0] == armor and inv.slots[9] == null and armor.protection == 2, "Shift devolve à barra sem perder atributos")
+    shift = shift.duplicate()
+    shift.pressed = false
+    Input.parse_input_event(shift)
+    Input.flush_buffered_events()
+    for i in range(1, 9):
+        inv.slots[i] = stack.new(Ids.STONE, 64)
+    inv.slots[8].count = 62
+    inv.slots[35] = stack.new(Ids.STONE, 7)
+    check(ui._shift_stack(35) and inv.slots[8].count == 64 and inv.slots[35].count == 5, "só transfere o que cabe")
+    check(not ui._shift_stack(35) and inv.slots[35].count == 5, "barra cheia mantém a pilha")
+    ui.close()
+    inv.slots.assign(old)
+    inv.changed.emit()
+
+
 func run() -> void:
     seed(121126)
     change_scene_to_file("res://scenes/main_menu.tscn")
@@ -267,6 +333,8 @@ func run() -> void:
             g.world.set_block(origin.x+x, origin.y-1, origin.z+z, Ids.STONE)
     g.player.teleport(Vector3(origin) + Vector3(0.5, 0.01, 0.5))
     await controls()
+    switch_hands()
+    shift_items()
     await sounds()
     await player_strikes()
     await escape_wall()

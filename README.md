@@ -30,6 +30,10 @@ A pé, E abre seu inventário mesmo de frente para uma bancada, baú ou fornalha
 
 Faça uma cópia dos mundos antes de testar. A versão 0.1.1 não conhece a carga da montaria e pode descartá-la ao salvar.
 
+K leva a pilha da mão ativa para a outra. Se ambas estiverem ocupadas, as pilhas trocam de lugar. Se a mão ativa estiver vazia, K ativa a outra sem mover itens.
+
+Shift + clique esquerdo move pilhas entre a barra rápida (1 a 9) e a mochila. Primeiro completa pilhas compatíveis. O que não couber fica na origem.
+
 ## O que explorar
 
 - Sobrevivência tem fome, vida, afogamento, queda, combate e reaparecimento. No Criativo há voo, quebra de rocha matriz e catálogo automático. Esc pausa o mundo também no Criativo. Hostis ignoram o jogador nesse modo. Hunger Games começa com estrutura, baú e livro. A morte transforma o jogador em espectador e libera comandos antes bloqueados.

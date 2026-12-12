@@ -1,5 +1,7 @@
 # Histórico do Cuboterra
 
+Shift + clique esquerdo transfere pilhas entre mochila e barra rápida. K agora transfere o item ao alternar de mão, com troca de pilhas quando ambas estão ocupadas.
+
 ### Correção de pausa e fauna · 0.1.2
 
 Esc pausa também no Criativo. Gráficos fica em Configurações. Cliques rápidos são guardados até a física. Golpes do jogador acionam a voz diretamente no SFX. A mira considera cabeça e garupa dos equinos. Fuga curta de reserva se a rota falhar.

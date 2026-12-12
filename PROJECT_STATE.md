@@ -1,5 +1,7 @@
 # Continuidade · Cuboterra 0.1.2 em desenvolvimento · 12/12/2026
 
+Shift + clique usa _shift_stack somente nos 36 espaços pessoais. A tecla K chama _switch_hand. A restauração de saves usa set_active_hand sem mover pilhas. A suíte check_ai_audio cobre ida, uso, volta e troca com as duas mãos ocupadas.
+
 ## Revisão de pausa e fauna
 
 A revisão atual substitui o comportamento anterior de Esc no Criativo. check_ecology testa pausa e retomada. check_ai_audio simula cliques nas dez espécies, mede fuga do cavalo e captura PCM de reação da ovelha. O ZIP completo inclui os fontes e o PCK.

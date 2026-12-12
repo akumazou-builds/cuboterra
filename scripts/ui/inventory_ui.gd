@@ -330,7 +330,41 @@ func _clear_right() -> void:
 
 # ------------------------------------------------------------------ interação com espaços
 
+func _shift_stack(index: int) -> bool:
+    var inv = game.inventory
+    if index < 0 or index >= inv.SIZE or inv.slots[index] == null:
+        return false
+    var stack = inv.slots[index]
+    var targets := range(inv.HOTBAR, inv.SIZE) if index < inv.HOTBAR else range(inv.HOTBAR)
+    var empty := -1
+    var original: int = stack.count
+    var limit: int = ItemDB.max_stack(stack.id)
+    for i in targets:
+        var other = inv.slots[i]
+        if other == null:
+            if empty < 0:
+                empty = i
+        elif other.id == stack.id and other.durability == stack.durability and other.protection == stack.protection:
+            var amount := mini(stack.count, maxi(0, limit - other.count))
+            other.count += amount
+            stack.count -= amount
+            if stack.count == 0:
+                inv.slots[index] = null
+                return true
+    if empty >= 0:
+        inv.slots[empty] = stack
+        inv.slots[index] = null
+        return true
+    return stack.count != original
+
+
 func _on_slot_pressed(view, button: int) -> void:
+    if button == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_SHIFT) and cursor == null and is_same(view.container, game.inventory.slots) and view.index < game.inventory.SIZE:
+        _drag_from = null
+        if _shift_stack(view.index):
+            game.inventory.changed.emit()
+            refresh()
+        return
     var starting_drag: bool = button == MOUSE_BUTTON_LEFT and cursor == null
     _click(view.container, view.index, button)
     if starting_drag and cursor != null:

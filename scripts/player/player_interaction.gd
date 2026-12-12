@@ -110,6 +110,19 @@ func set_active_hand(hand: int) -> void:
 
 
 
+## Só a ação do jogador transfere itens. Restaurar um save apenas seleciona a mão.
+func _switch_hand() -> void:
+    var source := active_slot()
+    var destination: int = inventory.OFF_HAND if active_hand == 0 else selected
+    var held = inventory.slots[source]
+    if held != null:
+        inventory.slots[source] = inventory.slots[destination]
+        inventory.slots[destination] = held
+    set_active_hand(1 - active_hand)
+    if held != null:
+        inventory.changed.emit()
+
+
 func _unhandled_input(event: InputEvent) -> void:
     if player == null or player.spectator or not player.input_enabled or player.frozen:
         return
@@ -127,7 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
             select(i)
             return
     if event.is_action_pressed("switch_hand"):
-        set_active_hand(1 - active_hand)
+        _switch_hand()
         get_viewport().set_input_as_handled()
         return
     if event.is_action_pressed("drop_item"):
