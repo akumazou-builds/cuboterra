@@ -1,5 +1,8 @@
 # Antes de cada build
 
+- [ ] Em Criativo, verificar pausa e retomada, Configurações → Gráficos e reação sonora ao clique esquerdo em animais.
+
+
 - [ ] Conferir versão do projeto, menu, documentação e licenças.
 - [ ] Conferir cada ID novo no Criativo, inclusive ícone, pilha, mãos, descarte, obtenção, fabricação e uso. Conferir estados internos excluídos.
 - [ ] Rodar importação limpa, lint, algoritmos e cinco suítes conforme PROJECT_STATE.md. Repetir as suítes no PCK exportado.

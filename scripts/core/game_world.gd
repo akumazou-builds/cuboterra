@@ -422,7 +422,7 @@ func _input(event: InputEvent) -> void:
 
 func _pause() -> void:
     set_gameplay(false)
-    get_tree().paused = not creative
+    get_tree().paused = true
     pause_menu.open()
 
 

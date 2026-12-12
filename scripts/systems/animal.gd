@@ -550,13 +550,16 @@ func _snow_model() -> void:
     _box(self, Vector3(0.086, 0.10, 0.22), Vector3(0, 1.31, -0.35), Color("#d68a4d"))
 
 
-func hurt(amount: float, from_position: Vector3) -> void:
+func hurt(amount: float, from_position: Vector3, player_hit: bool = false) -> void:
     if hp <= 0.0 or amount <= 0.0:
         return
     if kind != Kind.BOAT:
         var clip: String = "snow" if kind == Kind.SNOW_GUARDIAN else VOICES[kind]
         var pitch := 1.18 if juvenile or kind == Kind.PONY else 1.0
-        Sfx.play_animal(clip, global_position, true, get_instance_id(), pitch)
+        if player_hit:
+            Sfx.play_hit_voice(clip, get_instance_id(), pitch)
+        else:
+            Sfx.play_animal(clip, global_position, true, get_instance_id(), pitch)
         _voice_time = 4.0
     hp -= amount
     if hp <= 0.0:
@@ -864,6 +867,16 @@ func _graze(delta: float) -> void:
         var start := Vector3i(body.pos.floor())
         var away := _escape_heading if _flee_time > 0.0 else Vector3.ZERO
         _trail = Navigation.route(world, start, _land_goal, body, away)
+        if _trail.is_empty() and not away.is_zero_approx():
+            # Um animal largo pode estar entre células sem uma postura central válida.
+            for turn in [0.0, 0.7, -0.7, PI * 0.5, -PI * 0.5]:
+                var heading := away.rotated(Vector3.UP, turn)
+                var candidate := Vector3i((body.pos + heading * 2.5).floor())
+                var stride: Vector3 = Vector3(candidate) + Vector3(0.5, 0, 0.5) - body.pos
+                stride.y = 0.0
+                if Navigation.direct(world, body, body.pos, stride.normalized(), stride.length()):
+                    _trail.append(candidate)
+                    break
         if _trail.is_empty() and away.is_zero_approx():
             # Ao topar uma parede, procura uma saída lateral uma vez nessa decisão.
             var escape := Vector3(_land_goal-start).normalized()

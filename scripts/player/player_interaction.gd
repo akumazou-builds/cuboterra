@@ -36,6 +36,7 @@ var _mine_progress: float = 0.0
 var _mine_time: float = 1.0
 var _mine_sound_t: float = 0.0
 var _mining_active: bool = false
+var _attack_pending := false
 var _attack_consumed: bool = false
 var _place_cd: float = 0.0
 var _attack_ready_at: Array[int] = [0, 0]
@@ -114,7 +115,9 @@ func _unhandled_input(event: InputEvent) -> void:
         return
     var mb := event as InputEventMouseButton
     if mb != null and mb.pressed:
-        if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+        if mb.button_index == MOUSE_BUTTON_LEFT:
+            _attack_pending = true
+        elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
             select((selected + 8) % 9)
         elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
             select((selected + 1) % 9)
@@ -139,6 +142,7 @@ func _physics_process(delta: float) -> void:
     if not player.input_enabled or player.frozen or player.spectator or is_instance_valid(player.mount):
         _stop_mining()
         _eat_time = 0.0
+        _attack_pending = false
         target = {}
         _outline.visible = false
         return
@@ -165,7 +169,8 @@ func _update_outline() -> void:
 
 func _handle_attack_and_mining(delta: float, origin: Vector3, dir: Vector3) -> void:
     var held: bool = Input.is_action_pressed("attack")
-    if Input.is_action_just_pressed("attack"):
+    if _attack_pending or Input.is_action_just_pressed("attack"):
+        _attack_pending = false
         player.swing_arm()
         if _try_attack_mob(origin, dir):
             _attack_consumed = true
@@ -304,7 +309,11 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
         return false
     var s = inventory.get_stack(active_slot())
     var item_id: int = s.id if s != null else Ids.AIR
-    res["mob"].hurt(hand_damage(item_id, active_hand), player.global_position)
+    var damage := hand_damage(item_id, active_hand)
+    if mobs.animals.has(res.mob):
+        res.mob.hurt(damage, player.global_position, true)
+    else:
+        res.mob.hurt(damage, player.global_position)
     if res["mob"].hp <= 0.0:
         get_parent().count_event("Criaturas abatidas")
     _attack_ready_at[active_hand] = Time.get_ticks_msec() + roundi(hand_cooldown(item_id, active_hand) * 1000.0)

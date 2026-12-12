@@ -164,8 +164,16 @@ func play_animal(clip: String, at: Vector3, reaction: bool = false, source_id: i
     else:
         stream = _streams.get("animal_" + clip)
     var pitch := randf_range(0.78, 0.86) if clip == "ox" and not reaction else randf_range(0.95, 1.05)
-    var db := -2.0 if reaction else (-3.0 if clip == "ness" else -6.0)
+    var db := -2.0 if reaction else (-3.0 if clip == "ness" else -2.0)
     _play_spatial(stream, at, source_id, reaction, db, pitch * scale, 16.0 if clip == "bee" else 34.0)
+
+
+## Golpe confirmado pelo jogador. A reação independe da distância da câmera.
+func play_hit_voice(clip: String, source_id: int, pitch: float) -> void:
+    for emitter in _animal_emitters:
+        if emitter.playing and emitter.get_meta("source_id", 0) == source_id:
+            emitter.stop()
+    play("hurt_" + clip, 0.0, pitch * randf_range(0.95, 1.05))
 
 
 func play_hostile(clip: String, at: Vector3, source_id: int) -> void:

@@ -1,5 +1,8 @@
 # Próximos passos
 
+Conferir em Windows os cliques curtos, a fuga dos cavalos em encostas e a mixagem das vozes em ambas as câmeras.
+
+
 ## 0.1.2 · IA, áudio e montaria
 
 - Ouvir reações em sequência e à distância, alternar as câmeras e ajustar volumes por espécie conforme a escuta. Conferir prioritariamente coelho, veado e guardião sintetizados.

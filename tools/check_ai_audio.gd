@@ -94,14 +94,56 @@ func sounds() -> void:
     var capture := AudioEffectCapture.new()
     capture.buffer_length = 0.6
     AudioServer.add_bus_effect(bus, capture)
-    var sheep = g.mobs.spawn_animal(0, at)
-    sheep.hurt(1.0, g.player.position)
+    var sheep = g.mobs.spawn_animal(0, g.player.position + Vector3.FORWARD * 2.5)
+    g.player.head.rotation.x = -0.35
+    var health: float = sheep.hp
+    Input.action_press("attack")
+    await ticks(2)
+    Input.action_release("attack")
+    g.player.head.rotation.x = 0.0
+    check(sheep.hp < health and sfx._players.any(func(v): return v.playing and v.stream == sfx._streams.hurt_sheep),
+        "ataque do jogador causa dano e dispara a voz da ovelha")
     await create_timer(0.35).timeout
     var peak := 0.0
     for frame in capture.get_buffer(capture.get_frames_available()):
         peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
     AudioServer.remove_bus_effect(bus, 0)
     check(peak > 0.005 and peak < 1.0, "pico PCM no SFX da ovelha %.4f" % peak)
+
+
+func player_strikes() -> void:
+    var clips := ["sheep", "cow", "ox", "horse", "snow", "horse", "rabbit", "deer", "bee", "ness"]
+    var at := Vector3(origin) + Vector3(5.5, 0.002, 3.5)
+    g.player.teleport(at + Vector3.BACK * 2.6)
+    await ticks(3)
+    for kind in range(clips.size()):
+        if kind == 9:
+            g.world.set_block(origin.x+5, origin.y, origin.z+3, Ids.WATER)
+        var actor = g.mobs.spawn_animal(kind, at)
+        if actor == null:
+            check(false, "criação do tipo %d" % kind)
+            continue
+        var health: float = actor.hp
+        g.player.head.rotation.x = atan2(actor.body.height * 0.52 - 1.62, 2.6)
+        g.interaction._attack_ready_at[0] = 0
+        var click := InputEventMouseButton.new()
+        click.button_index = MOUSE_BUTTON_LEFT
+        click.pressed = true
+        root.push_input(click, true)
+        click.pressed = false
+        root.push_input(click, true)
+        await ticks(2)
+        var clip: String = "hurt_" + clips[kind]
+        check(actor.hp < health and sfx._players.any(func(v): return v.playing and v.stream == sfx._streams[clip]),
+            "clique curto, dano e voz de %s" % clips[kind])
+        if kind == 3:
+            await ticks(45)
+            check(actor.position.distance_to(at) > 2.0, "cavalo corre após clique esquerdo")
+        g.mobs.animals.erase(actor)
+        actor.queue_free()
+        await ticks(2)
+    g.world.set_block(origin.x+5, origin.y, origin.z+3, Ids.AIR)
+    g.player.head.rotation.x = 0.0
 
 
 func escape_wall() -> void:
@@ -226,6 +268,7 @@ func run() -> void:
     g.player.teleport(Vector3(origin) + Vector3(0.5, 0.01, 0.5))
     await controls()
     await sounds()
+    await player_strikes()
     await escape_wall()
     await riding()
     print("AI_AUDIO failures=", failures)

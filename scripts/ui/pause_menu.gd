@@ -38,11 +38,6 @@ func _ready() -> void:
     var b_resume: Button = UI.button("Continuar", 320.0, 44.0)
     b_resume.pressed.connect(func() -> void: resume_requested.emit())
     box.add_child(b_resume)
-    var graphics := UI.button("Gráficos",320.0,44.0)
-    graphics.pressed.connect(func():
-        _show_settings()
-        _settings.tabs.current_tab = 0)
-    box.add_child(graphics)
     var b_set: Button = UI.button("Configurações", 320.0, 44.0)
     b_set.pressed.connect(_show_settings)
     box.add_child(b_set)

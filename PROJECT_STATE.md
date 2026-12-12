@@ -1,5 +1,10 @@
 # Continuidade · Cuboterra 0.1.2 em desenvolvimento · 12/12/2026
 
+## Revisão de pausa e fauna
+
+A revisão atual substitui o comportamento anterior de Esc no Criativo. check_ecology testa pausa e retomada. check_ai_audio simula cliques nas dez espécies, mede fuga do cavalo e captura PCM de reação da ovelha. O ZIP completo inclui os fontes e o PCK.
+
+
 ## Para colar no próximo chat
 
 > Continue o Cuboterra no repositório privado akumazou-builds/cuboterra. Compare dev/0.1.2-ia-som-montaria com main. A base 0.1.1 está em release/0.1.1. Leia AGENTS.md, PROJECT_STATE.md, README.md, CHANGELOG.md, KNOWN_ISSUES.md e ROADMAP.md. A base é Godot Standard 4.7.2, voxel original em português. Preserve a malha, horizonte em RAM, simulação local e comportamento por eventos. A prioridade para os vídeos é validar Windows, áudio real, estabilidade de quadro e o ciclo completo das colmeias. Não recomece o projeto nem restaure decisões antigas de pulo. Verifique cada item no Criativo antes de finalizar uma build. Registre o que foi testado e o que ficou pendente.
@@ -31,7 +36,7 @@ O Git guarda fontes e ferramentas. O ZIP da 0.1.1 inclui os fontes e FINAL_GAME/
 - E abre a mochila em game_world.gd. MODE_MOUNT exibe a mesma grade pessoal e o array cargo da montaria. O tipo 5 em entities.json aceita cargo opcional com nove pilhas no formato de Inventory.pack_slot. Saves anteriores começam com alforjes vazios. Não grave mundos da 0.1.2 em versões anteriores.
 - Godot Standard 4.7.2, Linux headless, diretórios de dados isolados. Importação limpa, lint de 48 scripts, selftest_algorithms.py e as cinco suítes passaram nos fontes e no PCK exportado. As quatro suítes anteriores mantiveram os resultados abaixo. A primeira tentativa do teste novo falhou ao pré-carregar mob.gd antes dos autoloads. O teste agora carrega o script após a inicialização.
 - check_ai_audio.gd passou em 41 verificações em cada execução. Inclui ações simuladas diante de três blocos, reação dos dez tipos de criaturas e do zumbi, sinal PCM da ovelha no SFX (pico 0,5562), fuga lateral de vaca e cavalo, sela, A/D, teto baixo, degrau, mochila e alforjes juntos, transferência, reabertura e queda da carga com atributos. A presença do nó da sela foi verificada por código. A sessão gráfica não abriu neste ambiente. Sem validação humana, de timbre, de FPS ou de Windows.
-- O ZIP de teste desta etapa contém o PCK e o iniciador, com instruções e créditos. Os fontes ficam no Git.
+- O ZIP completo inclui o projeto e FINAL_GAME/Cuboterra.pck.
 
 ## Testes da entrega 0.1.1
 

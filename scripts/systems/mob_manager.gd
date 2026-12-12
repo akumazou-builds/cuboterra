@@ -340,6 +340,18 @@ func raycast_mob(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
         var p: Vector3 = m.global_position
         var w: float = m.body.half_w + 0.10
         var t: float = _ray_aabb(origin, dn, p + Vector3(-w, 0, -w), p + Vector3(w, m.body.height + 0.08, w))
+        # A cabeça e a garupa ultrapassam a caixa de colisão do cavalo.
+        if m is Animal and m.kind in [Animal.Kind.HORSE, Animal.Kind.PONY]:
+            var local: Vector3 = m._visual.to_local(origin)
+            var ray: Vector3 = m._visual.global_basis.inverse() * dn
+            var pony: bool = m.kind == Animal.Kind.PONY
+            var length := 0.58 if pony else 0.71
+            var back := 1.08 if pony else 1.27
+            var torso := _ray_aabb(local, ray, Vector3(-0.34, back-0.7, -length), Vector3(0.34, back, length))
+            var head := _ray_aabb(local, ray, Vector3(-0.18, back-0.27, -length-0.63), Vector3(0.18, back+0.68, -length+0.25))
+            for hit: float in [torso, head]:
+                if hit >= 0.0 and (t < 0.0 or hit < t):
+                    t = hit
         if t >= 0.0 and t <= best_t:
             best_t = t
             best = {"mob": m, "dist": t}

@@ -1,5 +1,8 @@
 # Limitações e riscos
 
+A reação ao golpe do jogador usa o canal SFX sem atenuação pela câmera. Conferir a escuta no Windows com os volumes Geral e Efeitos ativos.
+
+
 ## 0.1.2 em desenvolvimento
 
 - Faltam escuta em dispositivo real e revisão da sela e do inventário nas câmeras do jogo. A tentativa de abrir a sessão gráfica local falhou ao iniciar o servidor de vídeo.

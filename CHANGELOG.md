@@ -1,5 +1,10 @@
 # Histórico do Cuboterra
 
+### Correção de pausa e fauna · 0.1.2
+
+Esc pausa também no Criativo. Gráficos fica em Configurações. Cliques rápidos são guardados até a física. Golpes do jogador acionam a voz diretamente no SFX. A mira considera cabeça e garupa dos equinos. Fuga curta de reserva se a rota falhar.
+
+
 ## 0.1.2 · em desenvolvimento · 12 de dezembro de 2026
 
 - Nove efeitos curtos de reação. O pônei usa a voz do cavalo com altura diferente. O zumbi usa áudio espacial e o golpe fatal dispara apenas a morte. Oito emissores dão preferência às reações.

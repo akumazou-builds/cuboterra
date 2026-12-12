@@ -89,19 +89,26 @@ func menus() -> void:
     await process_frame
     var before: float = g.play_time
     await ticks(5)
-    check(g.pause_menu.visible and not paused and g.play_time > before, "Esc no Criativo mantém a simulação ativa")
-    var graphics: Button
+    check(g.pause_menu.visible and paused and g.play_time == before, "Esc pausa o tempo no Criativo")
+    var options: Button
+    var shortcut := false
     for button in g.pause_menu._menu.find_children("*","Button",true,false):
         if button.text == "Gráficos":
-            graphics = button
-            break
-    check(graphics != null, "acesso direto a Gráficos no menu Esc")
-    if graphics != null:
-        graphics.pressed.emit()
+            shortcut = true
+        if button.text == "Configurações":
+            options = button
+    check(not shortcut and options != null, "menu de pausa sem atalho de Gráficos")
+    if options != null:
+        options.pressed.emit()
         var settings = g.pause_menu._settings
-        check(settings.visible and settings.tabs.get_tab_title(settings.tabs.current_tab) == "Gráficos",
-            "atalho abre a aba gráfica unificada")
-    g._resume()
+        check(settings.visible and settings.tabs.get_tab_title(0) == "Gráficos", "Gráficos fica em Configurações")
+        press_escape()
+        await process_frame
+    press_escape()
+    await ticks(3)
+    check(not paused and g.play_time > before, "Esc retoma o Criativo")
+    if paused:
+        g._resume()
     g.set_command_mode(false)
     g.inventory.add_item(Ids.LOG_OAK,1)
     g._on_open_ui(0,Vector3i.ZERO)
