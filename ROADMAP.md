@@ -1,5 +1,19 @@
 # Próximos passos
 
+## Série 0.1.3
+
+Cada fase terá uma subversão e uma rodada de testes antes de avançar.
+
+1. 0.1.3.1 em teste · mãos, inventário 3D e movimento em primeira pessoa.
+2. 0.1.3.2 · combate, escudos com pinturas e luz portátil.
+3. 0.1.3.3 · água, construção, armários, estantes e vilas.
+4. 0.1.3.4 · aparência de jogadores e animais e personalização de skin.
+5. 0.1.3.5 · cavernas, dungeons e progressão de chefes.
+6. 0.1.3.6 · multiplayer local.
+7. 0.1.3.7 · geração, fiação, baterias e consumo de energia.
+8. 0.1.3.8 · expansão das configurações e validação integrada.
+9. 0.1.3.9 · idiomas. Inglês como padrão, com espanhol, português brasileiro e chinês (simplificado proposto). Persistir a escolha e testar glifos, atalhos, nomes de itens, receitas, mensagens formatadas e largura dos textos em todas as telas.
+
 Medir uso de RAM em exploração prolongada com o cache de 4096 MiB e comparar com a leitura do processo no Windows. Repetir a rota de referência com renderização ativa.
 
 Avaliar a preservação da pintura ao transportar quadros.

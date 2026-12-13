@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## 0.1.3.1 em teste
+
+A sessão Xorg falhou na criação dos sockets de exibição. Falta avaliar o retrato renderizado, a rotação pelo mouse, a legibilidade dos itens, o balanço e o FPS no Windows. A combinação Shift + K compartilha Shift com agachar, descer em voo e desmontar. Testar a troca a pé. A interface desta etapa continua em português brasileiro.
+
 A meta de 4 GiB orienta o descarte do cache em RAM. O processo pode excedê-la, especialmente com muitas entidades, recursos do driver ou realocações transitórias. A revisão não atingiu 4 GiB em execução. A validação gráfica, a escuta e o FPS no Windows ficam pendentes.
 
 O desenho pertence à face da parede. Retirar o quadro ou perder o suporte apaga a arte. Falta conferir o ateliê e a densidade das nuvens em sessão gráfica.

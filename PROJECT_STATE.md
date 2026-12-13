@@ -1,3 +1,22 @@
+# Continuidade · Cuboterra 0.1.3.1 em teste
+
+Branch dev/0.1.3.1 a partir de 0ef837b9. A referência publicada continua na 0.1.2. Aguardar teste do jogador antes de concluir esta etapa. Próximas fases e idiomas em ROADMAP.md.
+
+A mão ativa alterna sem troca de pilhas com Shift + K. K conserva a transferência. As poses usam as mesmas malhas em cache para os dois lados. A câmera inclina em torno do eixo de visão e conserva a origem da mira. A animação atualiza os membros visíveis na câmera atual. A prévia isolada reutiliza o avatar e solicita um quadro ao abrir, girar ou mudar equipamento. O cursor usa eventos do mouse.
+
+Godot Standard 4.7.2 em Linux headless. Importação, lint de 57 scripts, algoritmos e oito suítes nos fontes passaram. check_ai_audio executou 74 verificações. check_release registrou 187 entradas e 102 receitas. A primeira prévia buscava nomes automáticos alterados ao duplicar o avatar. A correção usa a ordem dos filhos. As execuções finais terminaram sem erros ou alertas. Em dados isolados, um mundo criado no PCK 0.1.2 foi aberto duas vezes nos fontes com gravação intermediária. Mão esquerda ativa, seleção de índice 3, durabilidade 42 e pilha de 11 blocos preservadas. A sessão Xorg falhou ao abrir sockets. Faltam revisão visual, áudio audível e FPS em Windows.
+
+## Medições nos fontes
+
+Duas rodadas por revisão. Rota de tools/bench_route.gd com seed 121126, raio 8, 1.200 amostras e --fixed-fps 60. Antes das sondas, o ensaio temporário aguardou 600 quadros com o jogador parado em voo e mediu 10.000 chamadas de player._process(0). A coluna de repouso mede só o controlador. Os tempos da rota abrangem as callbacks de processo em CPU. O p99 variou entre rodadas.
+
+| Revisão | Repouso total (ms) | Mediana (µs) | p95 (µs) | p99 (µs) | Máximo (µs) |
+|---|---:|---:|---:|---:|---:|
+| 0.1.2 | 69,171 | 422 | 1359 | 4298 | 7098 |
+| 0.1.2 | 51,119 | 428 | 1334 | 3242 | 8400 |
+| 0.1.3.1 | 36,966 | 422 | 1218 | 4227 | 7771 |
+| 0.1.3.1 | 43,419 | 421 | 1205 | 3342 | 7574 |
+
 # Continuidade · Cuboterra 0.1.2 · 13/12/2026
 
 ## Fechamento e medições
@@ -38,7 +57,7 @@ Shift + clique usa _shift_stack somente nos 36 espaços pessoais. A tecla K cham
 A revisão atual substitui o comportamento anterior de Esc no Criativo. check_ecology testa pausa e retomada. check_ai_audio simula cliques nas dez espécies, mede fuga do cavalo e captura PCM de reação da ovelha. O ZIP completo inclui os fontes e o PCK.
 
 
-## Para colar no próximo chat
+## Instruções históricas da transição da 0.1.2
 
 > Continue o Cuboterra no repositório privado akumazou-builds/cuboterra. Use main como base e confira release/0.1.2. Leia AGENTS.md, PROJECT_STATE.md, README.md, CHANGELOG.md, KNOWN_ISSUES.md e ROADMAP.md. A base é Godot Standard 4.7.2, voxel original em português. Preserve a malha, horizonte em RAM, simulação local e comportamento por eventos. A prioridade para os vídeos é validar Windows, áudio real, estabilidade de quadro e o ciclo completo das colmeias. Não recomece o projeto nem restaure decisões antigas de pulo. Verifique cada item no Criativo antes de finalizar uma build. Registre o que foi testado e o que ficou pendente.
 

@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.3.1 · desenvolvimento
+
+- Shift + K alterna a mão ativa sem transferir itens. Poses de blocos, ferramentas e itens planos espelhadas e animação de equipar nas duas mãos.
+- Mochila com retrato 3D giratório, equipamento e seleção ativa. O cursor acompanha eventos do mouse. A prévia usa uma cena isolada e renderiza sob demanda.
+- Balanço ajustável, passada suavizada e amortecimento visual ao pousar. Atualização de poses limitada à câmera ativa.
+
 ## Fechamento da 0.1.2 · 13 de dezembro de 2026
 
 - Meta de 4 GiB para memória monitorada pelo motor. Fila do horizonte prioriza regiões pendentes e reutiliza superfícies em RAM.

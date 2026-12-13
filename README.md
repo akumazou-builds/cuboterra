@@ -1,4 +1,13 @@
-# Cuboterra 0.1.2
+# Cuboterra 0.1.3.1 · desenvolvimento
+
+## 0.1.3.1 em teste · mãos, inventário e movimento
+
+Para experimentar esta fase, importe project.godot na Godot Standard 4.7.2 e pressione F5. As instruções de pacote abaixo se referem à 0.1.2.
+
+- K transfere a pilha e alterna a mão. Com as duas ocupadas, troca as pilhas. Com a mão ativa vazia, seleciona a outra.
+- Shift + K alterna a mão ativa mantendo cada item no lugar. Se você reconfigurou a troca de mão, use Shift com a nova tecla. A pé, Shift também agacha.
+- Abra a mochila com E. A borda dourada identifica o espaço ativo. Arraste o personagem para girar a prévia de equipamento.
+- Em Configurações → Gráficos, ajuste Balanço em primeira pessoa de 0 a 100%. O padrão é 70%.
 
 ## Memória e desempenho
 
@@ -38,6 +47,7 @@ Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos.
 | Fazer braçadas submerso | Segurar Ctrl com a cabeça debaixo d’água |
 | Quebrar ou atacar, usar ou colocar | Botão esquerdo, direito |
 | Abrir ou fechar inventário, alternar mão | E, K |
+| Alternar a mão sem mover itens | Shift + K |
 | Abrir bancada, baú ou fornalha | Botão direito, sem agachar |
 | Equipar sela e montar | Botão direito com sela, depois botão direito novamente |
 | Cavalgar | WASD em relação à câmera, A/D para os lados, Espaço para saltar, Shift para desmontar |

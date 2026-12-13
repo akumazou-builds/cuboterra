@@ -1,5 +1,15 @@
 # Verificações da build
 
+## 0.1.3.1 · rodada de testes
+
+- [x] Simular K e Shift + K, testar troca com duas pilhas, mão vazia, durabilidade, alforjes e troca de câmera.
+- [x] Conferir rotação, reutilização e suspensão da prévia por código e o controle de balanço zerado.
+- [x] Abrir mundo da 0.1.2, salvar, reabrir e conferir mãos e atributos.
+- [ ] Conferir em tela a prévia com armadura, bloco e ferramenta, inclusive no Criativo e com receitas abertas.
+- [ ] Andar, correr, pular e pousar em FOV 50, 75 e 110 com balanço 0, 70 e 100%. Conferir mira e conforto e medir o tempo de quadro em Windows.
+
+## Histórico e verificações de entrega
+
 - [ ] Conferir linha, quadro e pincel, pintura nas quatro faces laterais e persistência após reabrir o mundo.
 
 - [ ] Conferir Ctrl em voo parado e em movimento, na superfície e totalmente submerso, nas duas câmeras.
