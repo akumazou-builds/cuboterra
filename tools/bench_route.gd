@@ -52,5 +52,7 @@ func run():
     await process_frame
     var audio=root.get_node("Sfx")
     if audio.has_method("stop_playback"): audio.stop_playback()
-    await create_timer(.2).timeout
+    # O relógio de --fixed-fps avança mais rápido que a thread de áudio.
+    OS.delay_msec(200)
+    await process_frame
     quit()

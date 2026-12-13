@@ -43,7 +43,13 @@ var _dlg_info: AcceptDialog = null
 var _pending_id: String = ""
 
 
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
+        Game.quit_game()
+
+
 func _ready() -> void:
+    get_tree().auto_accept_quit = false
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     get_tree().paused = false
     _build_backdrop()
@@ -199,7 +205,7 @@ func _build_main() -> Control:
     box.add_child(UI.spacer(22.0))
     box.add_child(_menu_button("Jogar", _on_play))
     box.add_child(_menu_button("Configurações", func() -> void: _show_screen("settings")))
-    box.add_child(_menu_button("Sair", func() -> void: get_tree().quit()))
+    box.add_child(_menu_button("Sair", Game.quit_game))
     return box
 
 

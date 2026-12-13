@@ -8,7 +8,37 @@ const Item = preload("res://scripts/systems/dropped_item.gd")
 var world: Node3D = null
 var player: Node3D = null
 var inventory = null
-var _activity_timer: float = 0.0
+var _by_chunk := {}
+
+
+func connect_world(local_world: Node3D) -> void:
+    world = local_world
+    world.simulation_activated.connect(_set_active.bind(true))
+    world.simulation_deactivated.connect(_set_active.bind(false))
+
+
+func _set_active(key: Vector2i, active: bool) -> void:
+    if _by_chunk.has(key):
+        for item in _by_chunk[key]:
+            item.visible = active
+            item.set_physics_process(active)
+
+
+func _forget(item) -> void:
+    var key: Vector2i = item.chunk
+    if _by_chunk.has(key):
+        _by_chunk[key].erase(item)
+        if _by_chunk[key].is_empty():
+            _by_chunk.erase(key)
+
+
+func track(item, key: Vector2i) -> void:
+    _forget(item)
+    item.chunk = key
+    if not _by_chunk.has(key):
+        _by_chunk[key] = {}
+    _by_chunk[key][item] = true
+    _refresh_activity(item)
 
 
 func spawn(pos: Vector3, id: int, n: int, dur: int = -1, vel: Vector3 = Vector3.ZERO, protection: int = 0) -> void:
@@ -22,17 +52,8 @@ func spawn(pos: Vector3, id: int, n: int, dur: int = -1, vel: Vector3 = Vector3.
     var it = Item.new()
     add_child(it)
     it.setup(self, world, player, inventory, id, n, dur, pos, v, protection)
-    _refresh_activity(it)
-
-    
-
-func _process(delta: float) -> void:
-    _activity_timer -= delta
-    if world == null or _activity_timer > 0.0:
-        return
-    _activity_timer = 0.2
-    for item in get_children():
-        _refresh_activity(item)
+    it.tree_exiting.connect(_forget.bind(it))
+    track(it, Vector2i(floori(pos.x) >> 4, floori(pos.z) >> 4))
 
 
 func _refresh_activity(item: Node3D) -> void:

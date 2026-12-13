@@ -5,9 +5,10 @@ const Job = preload("res://scripts/voxel/distant_surface_job.gd")
 const Results = preload("res://scripts/voxel/chunk_results.gd")
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const SIZE := 256
+const PAGE_CHUNKS := SIZE >> 4
 const MASK_SIZE := 35
 const EVICT_GPU_AFTER := 1.30
-const ENGINE_MEMORY_TARGET := 440 * 1048576
+const ENGINE_MEMORY_TARGET := 4 * 1024 * 1024 * 1024
 const SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_back;
@@ -52,6 +53,8 @@ var _mask: Image
 var _mask_texture: ImageTexture
 var _wanted: Dictionary = {}
 var _priority: Array[Vector2i] = []
+var _to_upload: Array[Vector2i] = []
+var _drawn_count := 0
 var _settled: bool = false
 var _last_priority_revision: int = -1
 var _priority_chunk := Vector2i(1000000, 1000000)
@@ -110,11 +113,7 @@ func cache_mb() -> float:
 
 
 func draw_count() -> int:
-    var count: int = 0
-    for page in _pages.values():
-        if page.node.visible:
-            count += 1
-    return count
+    return _drawn_count
 
 
 func _process(delta: float) -> void:
@@ -132,12 +131,14 @@ func _process(delta: float) -> void:
         _select_pages()
     if _mask_window_dirty or not _mask_cells.is_empty():
         _update_mask()
-    var light := clampf(float(world.mat_opaque.get_shader_parameter("daylight")),0.18,1.35)
+    var light := clampf(world.light_level,0.18,1.35)
     if absf(light-_sky_light)>0.002:
         _material.set_shader_parameter("light",light)
         _sky_light = light
-    _integrate()
-    _schedule()
+    if not _jobs.is_empty():
+        _integrate()
+    if not _settled:
+        _schedule()
 
 
 func _mark_mask_cell(key: Vector2i) -> void:
@@ -180,8 +181,16 @@ func _select_pages() -> void:
             new_wanted[patch] = Vector3i(patch.x, spacing, patch.y)
     _wanted = new_wanted
     _priority.clear()
+    _to_upload.clear()
+    _drawn_count = 0
     for patch: Vector2i in _wanted:
-        _priority.append(patch)
+        var key: Vector3i = _wanted[patch]
+        if _pages.has(patch) and _pages[patch].key == key:
+            continue
+        if _cache.has(key):
+            _to_upload.append(patch)
+        elif not _building.has(key):
+            _priority.append(patch)
     _sort_priority()
     _settled = false
     for patch: Vector2i in _pages:
@@ -193,6 +202,7 @@ func _select_pages() -> void:
                 if _evict_timer.is_stopped():
                     _evict_timer.start(EVICT_GPU_AFTER)
         else:
+            _drawn_count += 1
             page.node.show()
             page.seen = _elapsed
     _trim_cache()
@@ -207,7 +217,7 @@ static func spacing_for(distance_squared: int) -> int:
 
 
 func _within_view(patch: Vector2i, planes: Array[Plane]) -> bool:
-    var center := Vector3(float(patch.x * SIZE + SIZE / 2), 58.0, float(patch.y * SIZE + SIZE / 2))
+    var center := Vector3(float(patch.x * SIZE + (SIZE >> 1)), 58.0, float(patch.y * SIZE + (SIZE >> 1)))
     var extent := Vector3(142.0, 76.0, 142.0)
     for plane in planes:
         if plane.distance_to(center) > plane.normal.abs().dot(extent):
@@ -226,6 +236,10 @@ func _integrate() -> void:
         _bytes += int(entry.bytes)
         entry.seen = _elapsed
         _cache[entry.key] = entry
+        var patch := Vector2i(entry.key.x, entry.key.z)
+        if _wanted.get(patch) == entry.key:
+            _to_upload.append(patch)
+            _settled = false
     if not ready.is_empty():
         _trim_cache()
 
@@ -234,13 +248,15 @@ func _sort_priority() -> void:
     _last_priority_revision = world.chunk_priority.revision
     _priority_chunk = Vector2i(floori(world.focus.x) >> 4, floori(world.focus.z) >> 4)
     var scores: Dictionary = {}
-    for patch in _priority:
-        var first: Vector2i = patch * (SIZE / 16)
+    for patch in _priority + _to_upload:
+        var first: Vector2i = patch * PAGE_CHUNKS
         var nearest := Vector2i(
-            clampi(_priority_chunk.x, first.x, first.x + SIZE / 16 - 1),
-            clampi(_priority_chunk.y, first.y, first.y + SIZE / 16 - 1))
+            clampi(_priority_chunk.x, first.x, first.x + PAGE_CHUNKS - 1),
+            clampi(_priority_chunk.y, first.y, first.y + PAGE_CHUNKS - 1))
         scores[patch] = world.chunk_priority.chunk_score(nearest - _priority_chunk)
-    _priority.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return scores[a] > scores[b])
+    var by_score := func(a: Vector2i, b: Vector2i) -> bool: return scores[a] < scores[b]
+    _priority.sort_custom(by_score)
+    _to_upload.sort_custom(by_score)
 
 
 func _schedule() -> void:
@@ -251,28 +267,28 @@ func _schedule() -> void:
         _sort_priority()
     var budget: int = [1, 2, 4][world.render_pace]
     var workers: int = [1, 2, 3][world.render_pace]
-    var missing: bool = false
-    # O anel já está ordenado; só o recalculamos quando a câmera muda de região ou direção.
-    for patch in _priority:
+    while budget > 0 and not _to_upload.is_empty():
+        var patch: Vector2i = _to_upload.pop_back()
         var key: Vector3i = _wanted[patch]
-        if _pages.has(patch) and _pages[patch].key == key:
-            continue
-        missing = true
-        if budget > 0 and _cache.has(key):
-            var entry: Dictionary = _cache[key]
-            if _elapsed - float(entry.seen) > 0.45:
-                cache_hits += 1
-            entry.seen = _elapsed
-            _upload(patch, key, entry)
-            budget -= 1
-        elif _jobs.size() < workers and not _cache.has(key) and not _building.has(key):
-            var worker = Job.new()
-            var id: int = WorkerThreadPool.add_task(worker.build.bind(key, world.seed_value, _results, world.biome_scale, world.legacy_biomes), false, "relevo distante")
-            _jobs[id] = {"key": key, "worker": worker}
-            _building[key] = true
-        if budget <= 0 and _jobs.size() >= workers:
-            break
-    _settled = not missing
+        var entry: Dictionary = _cache[key]
+        if _elapsed - float(entry.seen) > 0.45:
+            cache_hits += 1
+        entry.seen = _elapsed
+        # A ordem de inserção mantém a página usada no fim da fila de descarte.
+        _cache.erase(key)
+        _cache[key] = entry
+        _upload(patch, key, entry)
+        budget -= 1
+    while _jobs.size() < workers and not _priority.is_empty():
+        var patch: Vector2i = _priority.pop_back()
+        var key: Vector3i = _wanted[patch]
+        var worker = Job.new()
+        var id: int = WorkerThreadPool.add_task(worker.build.bind(key, world.seed_value, _results, world.biome_scale, world.legacy_biomes), false, "relevo distante")
+        _jobs[id] = {"key": key, "worker": worker}
+        _building[key] = true
+    _settled = _priority.is_empty() and _to_upload.is_empty()
+    if _settled:
+        _trim_cache()
 
 
 func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
@@ -289,6 +305,7 @@ func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
     if _pages.has(patch):
         node = _pages[patch].node
     else:
+        _drawn_count += 1
         node = MeshInstance3D.new()
         node.position = Vector3(patch.x * SIZE, 0, patch.y * SIZE)
         node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -317,13 +334,15 @@ func _trim_cache() -> void:
         limit = mini(limit, maxi(0, _bytes - (engine_bytes - ENGINE_MEMORY_TARGET)))
     if _bytes <= limit:
         return
-    var candidates: Array = _cache.keys()
-    candidates.sort_custom(func(a: Vector3i, b: Vector3i): return _cache[a].seen < _cache[b].seen)
-    for key: Vector3i in candidates:
+    var discard: Array[Vector3i] = []
+    for key: Vector3i in _cache:
         var patch := Vector2i(key.x, key.z)
-        if _wanted.get(patch) == key:
+        # A GPU já tem sua cópia depois do envio. Proteja apenas envios pendentes.
+        if _wanted.get(patch) == key and (not _pages.has(patch) or _pages[patch].key != key):
             continue
+        discard.append(key)
         _bytes -= int(_cache[key].bytes)
-        _cache.erase(key)
         if _bytes <= limit:
             break
+    for key in discard:
+        _cache.erase(key)

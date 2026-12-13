@@ -28,7 +28,8 @@ var borderless: bool = false
 var vsync: bool = true
 var render_distance: int = 6
 var render_pace: int = 1
-var surface_cache_mb: int = 192
+const MAX_CACHE_MIB := 4096
+var surface_cache_mb: int = MAX_CACHE_MIB
 ## 0 = baixa, 1 = média, 2 = alta
 var quality: int = 1
 var ui_scale: float = 1.0
@@ -64,9 +65,10 @@ func load_settings() -> void:
     fullscreen = bool(cf.get_value("video", "fullscreen", false))
     borderless = bool(cf.get_value("video", "borderless", false))
     vsync = bool(cf.get_value("video", "vsync", true))
-    surface_cache_mb = clampi(int(cf.get_value("video", "surface_cache_mb", 192)), 24, 384)
-    if not cf.has_section_key("video", "surface_cache_version") and surface_cache_mb == 96:
-        surface_cache_mb = 192
+    var version := int(cf.get_value("video", "surface_cache_version", 0))
+    surface_cache_mb = clampi(int(cf.get_value("video", "surface_cache_mb", MAX_CACHE_MIB)), 24, MAX_CACHE_MIB)
+    if (version == 0 and surface_cache_mb == 96) or (version < 2 and surface_cache_mb == 192):
+        surface_cache_mb = MAX_CACHE_MIB
     render_pace = clampi(int(cf.get_value("video", "render_pace", 1)), 0, 2)
     render_distance = clampi(int(cf.get_value("video", "render_distance", 6)), 2, 16)
     quality = clampi(int(cf.get_value("video", "quality", 1)), 0, 2)
@@ -103,7 +105,7 @@ func save_settings() -> void:
     cf.set_value("video", "render_distance", render_distance)
     cf.set_value("video", "render_pace", render_pace)
     cf.set_value("video", "surface_cache_mb", surface_cache_mb)
-    cf.set_value("video", "surface_cache_version", 1)
+    cf.set_value("video", "surface_cache_version", 2)
     cf.set_value("video", "quality", quality)
     cf.set_value("video", "ui_scale", ui_scale)
     cf.set_value("controls", "mouse_sens", mouse_sens)
@@ -188,6 +190,7 @@ func apply_video() -> void:
         var res := Vector2i(mini(resolution.x, screen.x), mini(resolution.y, screen.y))
         if DisplayServer.window_get_size() != res:
             DisplayServer.window_set_size(res)
+            @warning_ignore("integer_division")
             DisplayServer.window_set_position((screen - res) / 2)
     get_window().content_scale_factor = ui_scale
     var vp: Viewport = get_viewport()

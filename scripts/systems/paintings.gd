@@ -53,7 +53,7 @@ func hang(key: Vector4i, face: Vector3i, image: Image) -> void:
     mat.albedo_texture = ImageTexture.create_from_image(image)
     canvas.material_override = mat
     frame.add_child(canvas)
-    frames[key] = {"node": frame, "image": image, "texture": mat.albedo_texture}
+    frames[key] = {"node": frame, "image": image, "texture": mat.albedo_texture, "rgb": ""}
 
 
 func take(actor, target: Dictionary) -> bool:
@@ -149,15 +149,18 @@ func draw_stroke(event: InputEvent, view: TextureRect, frame: Dictionary) -> voi
     for i in range(steps + 1):
         var point := Vector2i(Vector2(previous).lerp(Vector2(pixel), float(i) / steps).round())
         frame.image.set_pixelv(point, Color(PALETTE[pigment]))
+    frame.rgb = ""
     frame.texture.update(frame.image)
     previous = pixel
 
 
 func save_to(out: Dictionary) -> void:
     for key in frames:
-        var data: PackedByteArray = frames[key].image.get_data()
-        out["art" + str(key)] = {"type": 7, "wall": [key.x,key.y,key.z,key.w],
-            "rgb": Marshalls.raw_to_base64(data.compress(FileAccess.COMPRESSION_DEFLATE))}
+        var frame: Dictionary = frames[key]
+        if frame.rgb.is_empty():
+            var data: PackedByteArray = frame.image.get_data()
+            frame.rgb = Marshalls.raw_to_base64(data.compress(FileAccess.COMPRESSION_DEFLATE))
+        out["art" + str(key)] = {"type": 7, "wall": [key.x,key.y,key.z,key.w], "rgb": frame.rgb}
 
 
 func restore(entities: Dictionary) -> void:
@@ -175,3 +178,4 @@ func restore(entities: Dictionary) -> void:
         if data.size() == 49152:
             var face := Vector3i(key.w,0,0) if absi(key.w) == 1 else Vector3i(0,0,signi(key.w))
             hang(key, face, Image.create_from_data(128,128,false,Image.FORMAT_RGB8,data))
+            frames[key].rgb = str(entry.rgb)

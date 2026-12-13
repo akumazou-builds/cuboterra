@@ -132,7 +132,7 @@ static func _tool_mesh(id: int) -> ArrayMesh:
     var kind: int = ItemDB.tool_type(id)
     var sword_style: int = clampi(ItemDB.tool_tier(id) - 1, 0, 2)
     if id >= Ids.EXTRA_TOOL_FIRST:
-        sword_style = 3 + (id - Ids.EXTRA_TOOL_FIRST) / 4
+        sword_style = 3 + ((id - Ids.EXTRA_TOOL_FIRST) >> 2)
     var head_tile: int = 209 + sword_style
     var parts: Array = []
     if id == Ids.STICK:

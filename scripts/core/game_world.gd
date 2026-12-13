@@ -43,6 +43,8 @@ var action_stats: Dictionary = {}
 var hunger_games: bool = false
 var spectator: bool = false
 var furnaces: Dictionary = {}
+var _furnaces_by_chunk := {}
+var _active_furnaces := {}
 var _furnace_tick: float = 0.0
 var started: bool = false
 var play_time: float = 0.0
@@ -98,6 +100,8 @@ func _ready() -> void:
     petals.setup(self)
     world.block_changed.connect(interaction.paintings.support_changed)
     world.block_changed.connect(_on_furnace_block_changed)
+    world.simulation_activated.connect(_set_furnace_activity.bind(true))
+    world.simulation_deactivated.connect(_set_furnace_activity.bind(false))
     Settings.changed.connect(_on_settings_changed)
     _on_settings_changed()
     set_gameplay(false)
@@ -185,7 +189,7 @@ func _build_systems() -> void:
     drops = DropManagerScript.new()
     drops.name = "Drops"
     add_child(drops)
-    drops.world = world
+    drops.connect_world(world)
     drops.player = player
     drops.inventory = inventory
     mobs = MobManagerScript.new()
@@ -622,19 +626,41 @@ func spill_chest(pos: Vector3i) -> void:
 func get_furnace(pos: Vector3i):
     if not furnaces.has(pos):
         furnaces[pos] = FurnaceScript.new()
+        var key := Vector2i(pos.x >> 4, pos.z >> 4)
+        if not _furnaces_by_chunk.has(key):
+            _furnaces_by_chunk[key] = {}
+        _furnaces_by_chunk[key][pos] = true
     return furnaces[pos]
 
 
+func _set_furnace_activity(key: Vector2i, active: bool) -> void:
+    if _furnaces_by_chunk.has(key):
+        for pos in _furnaces_by_chunk[key]:
+            if active:
+                wake_furnace(pos)
+            else:
+                _active_furnaces.erase(pos)
+
+
+func wake_furnace(pos: Vector3i) -> void:
+    if furnaces.has(pos) and world.is_simulation_active(pos.x, pos.z) and world.get_block(pos.x, pos.y, pos.z) == Ids.FURNACE:
+        _active_furnaces[pos] = furnaces[pos]
+
+
 func _tick_furnaces(delta: float) -> void:
+    if _active_furnaces.is_empty():
+        return
     _furnace_tick += delta
     if _furnace_tick < 0.20:
         return
     var elapsed: float = _furnace_tick
     _furnace_tick = 0.0
-    for pos: Vector3i in furnaces:
-        if world.is_simulation_active(pos.x, pos.z) and world.get_block(pos.x, pos.y, pos.z) == Ids.FURNACE:
-            if furnaces[pos].advance(elapsed):
-                count_event("Itens fundidos")
+    for pos: Vector3i in _active_furnaces.keys():
+        var furnace = _active_furnaces[pos]
+        if furnace.advance(elapsed):
+            count_event("Itens fundidos")
+        elif furnace.fuel_left <= 0.0 and furnace.progress <= 0.0:
+            _active_furnaces.erase(pos)
     if inv_ui.visible:
         inv_ui.refresh_furnace()
 
@@ -645,6 +671,11 @@ func _on_furnace_block_changed(pos: Vector3i, previous: int, current: int) -> vo
     for stack in furnaces[pos].slots:
         if stack != null:
             drops.spawn(Vector3(pos) + Vector3.ONE * 0.5, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection)
+    _active_furnaces.erase(pos)
+    var key := Vector2i(pos.x >> 4, pos.z >> 4)
+    _furnaces_by_chunk[key].erase(pos)
+    if _furnaces_by_chunk[key].is_empty():
+        _furnaces_by_chunk.erase(key)
     furnaces.erase(pos)
 
 
@@ -732,7 +763,7 @@ func _leave_quit() -> void:
         return
     _leaving = true
     save_game()
-    get_tree().quit()
+    Game.quit_game()
 
 
 func _notification(what: int) -> void:
@@ -746,7 +777,7 @@ func debug_text() -> String:
     var drawn: int = distant_surface.draw_count() if distant_surface != null else 0
     var bi: int = clampi(world.get_biome(floori(p.x), floori(p.z)), 0, Ids.BIOME_NAMES.size() - 1)
     var trend: Vector3 = world.chunk_priority.displacement
-    return "FPS: %d\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s (luz %.2f)\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MB em RAM · %d regiões na GPU\nMemória: %.0f MB" % [
+    return "FPS: %d\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s (luz %.2f)\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\nMemória Godot: %.0f MiB / meta 4096 MiB" % [
         Engine.get_frames_per_second(), p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4, trend.x, trend.y, trend.z,
         Ids.BIOME_NAMES[bi], weather.description(), sky.clock_text(), sky.daylight, world.debug_counts(), mobs.mobs.size(), mobs.animals.size(), cached, drawn,
         float(OS.get_static_memory_usage()) / 1048576.0,

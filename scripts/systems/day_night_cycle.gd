@@ -110,7 +110,7 @@ void fragment() { ALBEDO = tint.rgb * face; }
 
 
 func _process(delta: float) -> void:
-    if camera != null:
+    if camera != null and global_position != camera.global_position:
         global_position = camera.global_position
         _clouds.position.y = 150.0-global_position.y
         _cloud_mat.set_shader_parameter("camera_xz",Vector2(global_position.x,global_position.z))

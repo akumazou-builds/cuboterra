@@ -149,7 +149,7 @@ func _build_video(box: VBoxContainer) -> void:
     _row(box, "Ritmo de carregamento", _option(["Lenta", "Média", "Rápida"], Settings.render_pace, _on_render_pace_selected))
     _row(box, "Campo de visão (FOV)", _slider("fov", 50.0, 110.0, 1.0, "%d"))
     _row(box, "Distância ativa (chunks)", _slider("render_distance", 2.0, 16.0, 1.0, "%d", true))
-    _row(box, "Cache visual em RAM", _slider("surface_cache_mb", 24.0, 384.0, 24.0, "%d MB", true))
+    _row(box, "Cache visual em RAM", _slider("surface_cache_mb", 24.0, Settings.MAX_CACHE_MIB, 8.0, "%d MiB", true))
     _row(box, "Qualidade gráfica", _option(["Baixa", "Média", "Alta"], Settings.quality, _on_quality_selected))
     _note(box, "Qualidade: Baixa = sem suavização e sem oclusão ambiente; Média = 2x MSAA; Alta = 4x MSAA. A oclusão ambiente vale para os próximos chunks carregados.")
 

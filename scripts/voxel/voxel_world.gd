@@ -17,6 +17,7 @@ const Shaders = preload("res://scripts/voxel/world_shaders.gd")
 
 signal surface_changed(key: Vector2i)
 signal surface_window_changed
+signal simulation_deactivated(key: Vector2i)
 signal simulation_activated(key: Vector2i)
 signal block_changed(pos: Vector3i, old_id: int, new_id: int)
 
@@ -57,6 +58,13 @@ var _queue_order_dirty: bool = true
 var _last_priority_revision: int = -1
 var _mesh_queue: Array = []
 var _mesh_uploads: Dictionary = {}
+var _uploads_dirty := true
+var _view_transform := Transform3D.IDENTITY
+var _view_projection := Projection()
+var _modified_chunks := {}
+var _ready_count := 0
+var _meshed_count := 0
+var terrain_revision := 0
 var _view_planes: Array[Plane] = []
 var _results: RefCounted = null
 var _result_buffer: Array = []
@@ -118,7 +126,15 @@ func set_visual_options() -> void:
     mat_trans.set_shader_parameter("visual_style",Settings.shader_quality)
 
 
+var light_level := -1.0
+var _last_tint := Vector3.ZERO
+
+
 func set_lighting(daylight: float, sky_tint: Vector3) -> void:
+    if light_level == daylight and _last_tint == sky_tint:
+        return
+    light_level = daylight
+    _last_tint = sky_tint
     for m in [mat_opaque, mat_trans]:
         m.set_shader_parameter("daylight", daylight)
         m.set_shader_parameter("sky_tint", sky_tint)
@@ -128,17 +144,36 @@ func _process(delta: float) -> void:
     if not _active:
         return
     _update_chunk_set()
-    _reap_tasks()
-    var time_budget: Array[int] = [1000, 2200, 3800]
-    _integrate_results(time_budget[render_pace])
-    var camera: Camera3D = get_viewport().get_camera_3d()
-    _view_planes = camera.get_frustum() if camera != null else []
-    _upload_visible_meshes()
+    if not _task_ids.is_empty() or not _result_buffer.is_empty():
+        _reap_tasks()
+        _integrate_results([1000, 2200, 3800][render_pace])
+    if not _mesh_uploads.is_empty() or not _mesh_queue.is_empty():
+        _refresh_view()
+        if _uploads_dirty and not _mesh_uploads.is_empty():
+            _upload_visible_meshes()
     if _active:
         _resume_simulation()
         _update_water(delta)
         _update_falling_blocks(delta)
-        _dispatch_jobs()
+        if not _pending_gen.is_empty() or not _mesh_queue.is_empty():
+            _dispatch_jobs()
+
+
+func _refresh_view() -> void:
+    var camera := get_viewport().get_camera_3d()
+    if camera == null:
+        if not _view_planes.is_empty():
+            _view_planes.clear()
+            _uploads_dirty = true
+        return
+    var pose := camera.get_camera_transform()
+    var projection := camera.get_camera_projection()
+    if not _view_planes.is_empty() and pose == _view_transform and projection == _view_projection:
+        return
+    _view_transform = pose
+    _view_projection = projection
+    _view_planes = camera.get_frustum()
+    _uploads_dirty = true
 
 
 func _exit_tree() -> void:
@@ -156,6 +191,7 @@ func _update_chunk_set() -> void:
     var fc := Vector2i(floori(focus.x) >> 4, floori(focus.z) >> 4)
     if fc == _last_focus_chunk and not _force_refresh:
         return
+    _uploads_dirty = true
     _last_focus_chunk = fc
     surface_window_changed.emit()
     _force_refresh = false
@@ -197,6 +233,15 @@ func _unload_chunk(key: Vector2i) -> void:
         Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks)
     if ch.root != null:
         ch.root.queue_free()
+    if ch.simulating:
+        ch.simulating = false
+        simulation_deactivated.emit(key)
+    _modified_chunks.erase(key)
+    if ch.state == 1:
+        _ready_count -= 1
+        terrain_revision += 1
+    if ch.meshed:
+        _meshed_count -= 1
     chunks.erase(key)
     _mesh_queue.erase(key)
     _mesh_uploads.erase(key)
@@ -227,8 +272,9 @@ func _update_simulation(ch, key: Vector2i) -> void:
         ch.simulating = true
         _queue_loaded_simulation(ch)
         simulation_activated.emit(key)
-    else:
-        ch.simulating = should_simulate
+    elif not should_simulate and ch.simulating:
+        ch.simulating = false
+        simulation_deactivated.emit(key)
 
 
 func has_surface_uploaded(key: Vector2i) -> bool:
@@ -439,6 +485,8 @@ func _apply_gen(r: Dictionary) -> void:
     ch.flowing = data.flowing
     ch.wet_edges = data.wet_edges
     ch.state = 1
+    _ready_count += 1
+    terrain_revision += 1
     ch.modified = false
     _update_simulation(ch, key)
     var root := Node3D.new()
@@ -465,7 +513,10 @@ func _apply_mesh(r: Dictionary) -> void:
         ch.dirty_mask |= int(r["mask"])
         _try_queue_mesh(key)
         return
+    if not ch.meshed:
+        _meshed_count += 1
     ch.meshed = true
+    _uploads_dirty = true
     ch.surface_only = surface_only
     var pending: Dictionary = _mesh_uploads.get(key, {})
     for section in r["sections"]:
@@ -493,6 +544,7 @@ func _upload_visible_meshes() -> void:
             var section := Vector3i(key.x, section_id, key.y)
             pending_sections.append(section)
             scores[section] = chunk_priority.section_score(key - _last_focus_chunk, section_id * 16 + 8.0 - focus.y)
+    _uploads_dirty = pending_sections.size() > budget
     pending_sections.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return scores[a] > scores[b])
     for i in range(mini(budget, pending_sections.size())):
         var section: Vector3i = pending_sections[i]
@@ -578,7 +630,7 @@ func sky_exposed(wx: int, wy: int, wz: int) -> bool:
 
 ## Troca um bloco e marca apenas as seções afetadas para nova malha.
 func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
-    if wy < 0 or wy > 127:
+    if wy < 0 or wy > 127 or not BlockDB.is_valid(id):
         return false
     var key := Vector2i(wx >> 4, wz >> 4)
     var ch = chunks.get(key)
@@ -607,6 +659,8 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
     ch.index_cell(i)
     ch.index_cell(i+256)
     ch.modified = true
+    terrain_revision += 1
+    _modified_chunks[key] = true
     var oh: int = ch.top_hard[col]
     var os: int = ch.top_soft[col]
     ch.recompute_column(lx, lz)
@@ -1064,22 +1118,15 @@ func save_modified_chunks() -> int:
     if world_dir == "":
         return 0
     var n: int = 0
-    for key in chunks:
+    for key in _modified_chunks.keys():
         var ch = chunks[key]
         if ch.modified and ch.state == 1:
             if Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks):
                 ch.modified = false
+                _modified_chunks.erase(key)
                 n += 1
     return n
 
 
 func debug_counts() -> String:
-    var ready_n: int = 0
-    var meshed_n: int = 0
-    for key in chunks:
-        var ch = chunks[key]
-        if ch.state == 1:
-            ready_n += 1
-        if ch.meshed:
-            meshed_n += 1
-    return "chunks %d (dados %d, malha %d) · aguardando GPU %d" % [chunks.size(), ready_n, meshed_n, _mesh_uploads.size()]
+    return "chunks %d (dados %d, malha %d) · aguardando GPU %d" % [chunks.size(), _ready_count, _meshed_count, _mesh_uploads.size()]

@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## Fechamento da 0.1.2 · 13 de dezembro de 2026
+
+- Meta de 4 GiB para memória monitorada pelo motor. Fila do horizonte prioriza regiões pendentes e reutiliza superfícies em RAM.
+- Câmera e mira reutilizam os resultados enquanto posição, direção e terreno permanecem iguais. Itens e fornalhas respondem à ativação e desativação de chunks. O salvamento escreve os chunks alterados e reaproveita a imagem comprimida de cada quadro.
+- Revisão de divisões inteiras, limites de IDs e desligamento do áudio.
+
 ## Pintura e céu da 0.1.2
 
 Quadros de 128 × 128 com 12 pigmentos, linha e pincel. O céu passou de 48 para 80 grupos de nuvens. Regiões climáticas de 128 × 128 chunks duram dois ciclos.

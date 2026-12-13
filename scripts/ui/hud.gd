@@ -240,6 +240,9 @@ func flash_hurt() -> void:
     _flash_t = 0.35
 
 
+var _bubble_count := -2
+
+
 func _process(delta: float) -> void:
     if game == null:
         return
@@ -252,12 +255,12 @@ func _process(delta: float) -> void:
     var p = game.player
     _water.visible = p.head_in_water
     var st = game.stats
-    if st.enabled:
-        var air: float = st.air
+    var bubbles := ceili(st.air) if st.enabled and (p.head_in_water or st.air < 9.9) else -1
+    if bubbles != _bubble_count:
+        _bubble_count = bubbles
         for i in range(10):
-            _bubbles[i].visible = p.head_in_water or air < 9.9
-            if _bubbles[i].visible:
-                _bubbles[i].modulate.a = 1.0 if float(i) < ceilf(air) else 0.0
+            _bubbles[i].visible = bubbles >= 0
+            _bubbles[i].modulate.a = 1.0 if i < bubbles else 0.0
     if _debug.visible:
         _debug_t -= delta
         if _debug_t <= 0.0:

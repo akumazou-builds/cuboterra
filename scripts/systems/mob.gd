@@ -39,6 +39,10 @@ var world: Node3D = null
 var player: CharacterBody3D = null
 var manager: Node = null
 var body = VoxelBody.new()
+var _strike_origin := Vector3.ZERO
+var _strike_vector := Vector3.ZERO
+var _strike_revision := -1
+var _strike_clear := false
 var _population_cell := Vector2i(1000000,1000000)
 var hp: float = MAX_HP
 var vel: Vector3 = Vector3.ZERO
@@ -234,7 +238,13 @@ func _physics_process(delta: float) -> void:
             _last_seen = target_position
             _aware_time = 5.0
     var chasing: bool = can_target and _aware_time > 0.0 and dist < DETECT_RANGE + 4.0
-    var can_strike: bool = chasing and dist <= ATTACK_RANGE and absf(to_p.y) < 1.25 and world.raycast(eyes, strike, strike.length()).is_empty()
+    var in_range := chasing and dist <= ATTACK_RANGE and absf(to_p.y) < 1.25
+    if in_range and (eyes != _strike_origin or strike != _strike_vector or world.terrain_revision != _strike_revision):
+        _strike_origin = eyes
+        _strike_vector = strike
+        _strike_revision = world.terrain_revision
+        _strike_clear = world.raycast(eyes, strike, strike.length()).is_empty()
+    var can_strike := in_range and _strike_clear
     if chasing:
         if not can_strike or dist > ATTACK_RANGE * 0.8:
             move_dir = _pursuit(delta, _last_seen)

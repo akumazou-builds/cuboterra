@@ -29,6 +29,7 @@ static func profile(seed_value: int, region: Vector2i, index: int) -> Dictionary
     rng.seed = hash([seed_value, region, index])
     var age := "criança" if index%7 == 4 else ("idoso" if index%9 == 6 else "adulto")
     var mood := rng.randi_range(0,3)
+    @warning_ignore("integer_division")
     var family: int = (index / 3 + absi(region.x + region.y + seed_value)) % FAMILY.size()
     var who: String = FIRST[(index + seed_value) % FIRST.size()] + " " + FAMILY[family]
     return {"full_name":who, "index":index, "age":age, "job":"Aprendiz" if age == "criança" else "Lavrador",
@@ -131,7 +132,7 @@ func _spawn(index: int) -> void:
     if who.age != "criança":
         who.job = JOBS.get(info.roles[lot],"Lavrador")
     # Duplas em lados opostos de uma roda. Evita o poço no canto noroeste.
-    var plaza: Vector3i = info.center + Vector3i(index%8-3,0,(index/8)%10-4)
+    var plaza: Vector3i = info.center + Vector3i(index%8-3,0,(index >> 3) % 10-4)
     if plaza.x <= info.center.x - 2 and plaza.z <= info.center.z - 2:
         plaza.x += 7
     var direction: Vector3i = door - info.center

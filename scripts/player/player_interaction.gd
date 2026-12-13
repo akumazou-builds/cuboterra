@@ -151,6 +151,11 @@ func _unhandled_input(event: InputEvent) -> void:
         _drop_selected(Input.is_key_pressed(KEY_CTRL))
 
 
+var _aim_revision := -1
+var _aim_origin := Vector3.ZERO
+var _aim_direction := Vector3.ZERO
+
+
 func _physics_process(delta: float) -> void:
     if world == null or player == null:
         return
@@ -160,13 +165,18 @@ func _physics_process(delta: float) -> void:
         _stop_mining()
         _eat_time = 0.0
         _attack_pending = false
+        _aim_revision = -1
         target = {}
         _outline.visible = false
         return
     var origin: Vector3 = player.eye_position()
     var dir: Vector3 = -player.head.global_transform.basis.z
-    target = world.raycast(origin, dir, REACH)
-    _update_outline()
+    if origin != _aim_origin or dir != _aim_direction or _aim_revision != world.terrain_revision:
+        _aim_origin = origin
+        _aim_direction = dir
+        _aim_revision = world.terrain_revision
+        target = world.raycast(origin, dir, REACH)
+        _update_outline()
     _handle_attack_and_mining(delta, origin, dir)
     _handle_use(delta)
 

@@ -1,12 +1,12 @@
-# Antes de cada build
+# Verificações da build
 
 - [ ] Conferir linha, quadro e pincel, pintura nas quatro faces laterais e persistência após reabrir o mundo.
 
 - [ ] Conferir Ctrl em voo parado e em movimento, na superfície e totalmente submerso, nas duas câmeras.
 
-- [ ] Rodar as oito suítes em PROJECT_STATE.md em dados temporários.
+- [x] Oito suítes de fontes aprovadas em dados temporários na 0.1.2.
 - [ ] Verificar seleção de mundos, crítico, morte única, cortes de carne, filhotes, vilas, clima regional, horizonte e teto de sete pétalas.
-- [ ] Aguardar pedido explícito para gerar ZIP.
+- [x] Fechamento e ZIP da 0.1.2 autorizados.
 
 - [ ] Em Criativo, verificar pausa e retomada, Configurações → Gráficos e reação sonora ao clique esquerdo em animais.
 

@@ -110,7 +110,9 @@ static func place(c: Control, ax: float, ay: float, left: float, top: float, rig
 
 static func format_duration(seconds: float) -> String:
     var s: int = int(seconds)
+    @warning_ignore("integer_division")
     var h: int = s / 3600
+    @warning_ignore("integer_division")
     var m: int = (s % 3600) / 60
     if h > 0:
         return "%dh %02dmin" % [h, m]

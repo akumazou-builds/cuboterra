@@ -1,5 +1,9 @@
 # Cuboterra 0.1.2
 
+## Memória e desempenho
+
+Em Configurações → Gráficos, o cache visual aceita de 24 a 4096 MiB. A meta de memória monitorada pelo Godot é 4 GiB. A alocação cresce conforme você explora o mundo. O cache descarta regiões antigas sob pressão de memória. F3 mostra o consumo monitorado e o tamanho das superfícies distantes. Drivers, GPU e alocações externas podem elevar o total do processo.
+
 ## Pintura
 
 Uma lã rende quatro linhas. Na bancada, cerque uma lã com oito gravetos para criar um quadro. Faça o pincel com duas linhas lado a lado e um graveto sob a primeira. Use o botão direito na lateral de um bloco sólido com o quadro e depois com o pincel. Selecione uma das doze cores e arraste com o botão esquerdo. A primeira cor cobre erros com o tom da tela. Concluir volta ao jogo. A pintura de 128 × 128 fica salva na parede. Retirar o quadro com o botão esquerdo apaga a pintura.

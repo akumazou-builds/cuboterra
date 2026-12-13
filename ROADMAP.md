@@ -1,5 +1,7 @@
 # Próximos passos
 
+Medir uso de RAM em exploração prolongada com o cache de 4096 MiB e comparar com a leitura do processo no Windows. Repetir a rota de referência com renderização ativa.
+
 Avaliar a preservação da pintura ao transportar quadros.
 
 Validar em jogo a aceleração do voo e as braçadas submersas.

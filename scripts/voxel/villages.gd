@@ -22,6 +22,7 @@ static func _lot_offset(index: int) -> Vector2i:
         index -= 8 * ring
         ring += 1
     var edge := index % (2 * ring) - ring
+    @warning_ignore("integer_division")
     var turn := index / (2 * ring)
     return [Vector2i(edge,-ring), Vector2i(ring,edge), Vector2i(-edge,ring), Vector2i(-ring,-edge)][turn]
 

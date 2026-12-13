@@ -122,20 +122,25 @@ static func armor_piece(id: int) -> int:
     return (id - Ids.ARMOR_FIRST) % Ids.ARMOR_PIECES
 
 
+static func _armor_material(id: int) -> int:
+    @warning_ignore("integer_division")
+    return (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES
+
+
 static func armor_protection(id: int) -> float:
     var piece: int = armor_piece(id)
     if piece < 0:
         return 0.0
-    var material: int = (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES
+    var material: int = _armor_material(id)
     return ARMOR_PROTECTION[material] * ARMOR_WEIGHTS[piece]
 
 
 static func enchantability(id: int) -> float:
-    return 1.30 if armor_piece(id) >= 0 and (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES == 5 else 1.0
+    return 1.30 if armor_piece(id) >= 0 and _armor_material(id) == 5 else 1.0
 
 
 static func armor_color(id: int) -> Color:
-    var material: int = (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES
+    var material: int = _armor_material(id)
     return ARMOR_COLORS[material] if armor_piece(id) >= 0 else Color.WHITE
 
 

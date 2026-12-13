@@ -78,7 +78,12 @@ func _process(delta: float) -> void:
     intensity = move_toward(intensity, target, delta * 0.38)
     game.sky.cloud_cover = intensity
     _update_thunder(delta)
-    _particle_clock += delta
+    if kind == Kind.CLEAR or game.player.head_in_water:
+        if _active_count > 0:
+            _batch.visible_instance_count = 0
+            _active_count = 0
+    else:
+        _particle_clock += delta
     if _particle_clock >= PARTICLE_INTERVAL:
         var step: float = minf(_particle_clock, 0.10)
         _particle_clock = 0.0
@@ -188,10 +193,6 @@ func _draw_bolt(ground: Vector3, length: int = 70) -> void:
 
 
 func _draw_precipitation(delta: float) -> void:
-    if kind == Kind.CLEAR or game.player.head_in_water:
-        _batch.visible_instance_count = 0
-        _active_count = 0
-        return
     var caps: Array[int] = [105, 240, PARTICLE_LIMIT]
     var count: int = roundi(float(caps[Settings.quality]) * sqrt(intensity))
     var center: Vector3 = game.player.camera.global_position

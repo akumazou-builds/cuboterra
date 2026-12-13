@@ -1,5 +1,7 @@
 # Limitações e riscos
 
+A meta de 4 GiB orienta o descarte do cache em RAM. O processo pode excedê-la, especialmente com muitas entidades, recursos do driver ou realocações transitórias. A revisão não atingiu 4 GiB em execução. A validação gráfica, a escuta e o FPS no Windows ficam pendentes.
+
 O desenho pertence à face da parede. Retirar o quadro ou perder o suporte apaga a arte. Falta conferir o ateliê e a densidade das nuvens em sessão gráfica.
 
 Pendente a revisão visual das braçadas nas duas câmeras.

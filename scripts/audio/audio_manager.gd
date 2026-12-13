@@ -42,7 +42,11 @@ func _ready() -> void:
     _music_thread.start(_generate_music)
 
 
+var _playback_stopped := false
+
+
 func stop_playback() -> void:
+    _playback_stopped = true
     if is_instance_valid(_music_player):
         _music_player.stop()
     for emitter in _animal_emitters:
@@ -93,7 +97,7 @@ func _make_thunder() -> AudioStreamWAV:
     var rng := RandomNumberGenerator.new()
     rng.seed = 8007
     var rumble: float = 0.0
-    for i in range(data.size() / 2):
+    for i in range(data.size() >> 1):
         var time: float = float(i) / float(rate)
         var noise: float = rng.randf_range(-1.0, 1.0)
         rumble = lerpf(rumble, noise, 0.115)
@@ -273,6 +277,8 @@ func _on_music_ready(stream: AudioStreamWAV) -> void:
     if _music_thread != null:
         _music_thread.wait_to_finish()
         _music_thread = null
+    if _playback_stopped:
+        return
     _music_player = AudioStreamPlayer.new()
     _music_player.stream = stream
     _music_player.bus = "Music"

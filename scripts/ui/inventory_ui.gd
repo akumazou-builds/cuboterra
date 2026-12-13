@@ -30,6 +30,7 @@ var _right: VBoxContainer = null
 var _views: Array = []
 var _extra_views: Array = []
 var _cursor_view = null
+var _furnace_pos := Vector3i.ZERO
 var _furnace = null
 var _fuel_progress: ProgressBar
 var _cook_progress: ProgressBar
@@ -508,6 +509,8 @@ func refresh() -> void:
     for v2 in _extra_views:
         v2.set_stack(v2.container[v2.index])
     _cursor_view.set_stack(cursor)
+    if _furnace != null:
+        game.wake_furnace(_furnace_pos)
     refresh_furnace()
     if _craft_output != null:
         var recipe: Dictionary = Crafting.match_grid(_craft_slots, _craft_width)
@@ -587,6 +590,7 @@ func _on_craft_output(_view, button: int) -> void:
 
 
 func _build_furnace(pos: Vector3i) -> void:
+    _furnace_pos = pos
     _furnace = game.get_furnace(pos)
     _right.add_child(UI.label("Fundição", 18, UI.AMBER))
     var row := HBoxContainer.new()

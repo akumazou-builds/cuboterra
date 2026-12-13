@@ -1,12 +1,29 @@
 # Continuidade · Cuboterra 0.1.2 · 13/12/2026
 
+## Fechamento e medições
+
+A base para a etapa seguinte é main, também registrada em release/0.1.2. Godot Standard 4.7.2 em Linux headless. Importação limpa, lint, algoritmos e oito suítes de fontes aprovados. 187 entradas no catálogo e 102 receitas. O teste de compatibilidade criou um mundo no PCK 0.1.1 e o reabriu duas vezes na 0.1.2 com gravação intermediária, preservando geração, bloco de fornalha e gravetos.
+
+- A fila de envio local acorda quando muda a câmera, a projeção, a área carregada ou chegam malhas. O horizonte usa filas separadas de geração e envio. O F3 consulta contadores de chunks e regiões desenhadas.
+- simulation_activated e simulation_deactivated atualizam itens e fornalhas por chunk. Fornalhas recebem trabalho ao abrir ou alterar a grade e ao reativar a região. Só as ocupadas continuam no passo de 0,2 s. Água e gravidade usam filas limitadas. Entradas, simulação local, tarefas pendentes, animações e clima continuam ligados ao relógio do jogo.
+- A revisão do terreno invalida os resultados de mira, câmera, luz das mãos, contato dos itens em repouso e alcance do ataque dos inimigos. O salvamento usa um índice de chunks modificados e reaproveita o RGB comprimido dos quadros.
+- O valor 4 294 967 296 usa int de 64 bits. Os padrões antigos de 96 MiB sem versão e 192 MiB da configuração anterior migram para 4096 MiB. As outras escolhas válidas são mantidas. A revisão carregou os scripts com avisos de divisão inteira e conversão com perda configurados como erros.
+- Comparação com a integração cacaf30, uma rodada por PCK, seed 121126. Em repouso com 161 chunks e 74 malhas fora de vista, 3.000 chamadas de VoxelWorld._process(0) consumiram 195,85 ms antes e 3,78 ms depois. Memória estática reportada de aproximadamente 146 MiB nos dois casos. A rota de tools/bench_route.gd usou raio 8, 1.200 amostras e --fixed-fps 60. Tempos das callbacks em µs, sujeitos à variação de carga da máquina.
+
+| PCK | Mediana | p95 | p99 | Máximo |
+|---|---:|---:|---:|---:|
+| Antes | 465 | 1736 | 3968 | 7050 |
+| Final | 423 | 1227 | 3607 | 6640 |
+
+O ensaio mede CPU, sem apresentação gráfica. O primeiro encerramento acelerado acusou duas referências WAV. O benchmark passou a aguardar o misturador em tempo real. A repetição terminou sem avisos.
+
 A versão 0.1.2 está em release/0.1.2. Linha, quadro e pincel usam IDs 358–360 e células 202–204. Entidades tipo 7 guardam RGB comprimido por parede e face. check_frontier testa a pintura e a restauração. Godot 4.7.2 Linux headless, 187 entradas no Criativo. O teste de nuvens foi atualizado de 192 para 320 instâncias.
 
 Ctrl acelera o voo em movimento e ativa braçadas submersas. check_ai_audio passou em Godot 4.7.2 Linux headless.
 
 ## Integração de 13/12/2026
 
-Branch dev/0.1.2-ia-som-montaria. O usuário pediu que nenhum ZIP seja gerado até nova instrução. O pacote anterior não contém esta revisão.
+Desenvolvimento realizado em dev/0.1.2-ia-som-montaria. O ZIP final inclui o projeto e FINAL_GAME/Cuboterra.pck.
 
 - A tela Jogar abre worlds. O controlador registra o salto e consome o bônus uma vez na descida. mob_feedback.gd controla a queda por tween após died. Dano, saque e remoção lógica ocorrem imediatamente.
 - IDs 62–85 representam blocos de vila, 86–90 são estados internos e 91–97 representam pétalas. Carnes cruas 342–349, assadas 350–357. A carne genérica continua válida nos saves. Novas células do atlas foram geradas em tools/gen_assets.py.
@@ -23,9 +40,9 @@ A revisão atual substitui o comportamento anterior de Esc no Criativo. check_ec
 
 ## Para colar no próximo chat
 
-> Continue o Cuboterra no repositório privado akumazou-builds/cuboterra. Compare dev/0.1.2-ia-som-montaria com main. A base 0.1.1 está em release/0.1.1. Leia AGENTS.md, PROJECT_STATE.md, README.md, CHANGELOG.md, KNOWN_ISSUES.md e ROADMAP.md. A base é Godot Standard 4.7.2, voxel original em português. Preserve a malha, horizonte em RAM, simulação local e comportamento por eventos. A prioridade para os vídeos é validar Windows, áudio real, estabilidade de quadro e o ciclo completo das colmeias. Não recomece o projeto nem restaure decisões antigas de pulo. Verifique cada item no Criativo antes de finalizar uma build. Registre o que foi testado e o que ficou pendente.
+> Continue o Cuboterra no repositório privado akumazou-builds/cuboterra. Use main como base e confira release/0.1.2. Leia AGENTS.md, PROJECT_STATE.md, README.md, CHANGELOG.md, KNOWN_ISSUES.md e ROADMAP.md. A base é Godot Standard 4.7.2, voxel original em português. Preserve a malha, horizonte em RAM, simulação local e comportamento por eventos. A prioridade para os vídeos é validar Windows, áudio real, estabilidade de quadro e o ciclo completo das colmeias. Não recomece o projeto nem restaure decisões antigas de pulo. Verifique cada item no Criativo antes de finalizar uma build. Registre o que foi testado e o que ficou pendente.
 
-O Git guarda fontes e ferramentas. O ZIP da 0.1.1 inclui os fontes e FINAL_GAME/Cuboterra.pck. Consulte [jogabilidade](README.md), [mudanças](CHANGELOG.md), [pendências](KNOWN_ISSUES.md) e [plano](ROADMAP.md). O pacote foi testado em Linux. Ainda falta homologar a demonstração em Windows.
+O Git guarda fontes e ferramentas. O ZIP da 0.1.2 inclui os fontes e FINAL_GAME/Cuboterra.pck. Consulte [jogabilidade](README.md), [mudanças](CHANGELOG.md), [pendências](KNOWN_ISSUES.md) e [plano](ROADMAP.md). O pacote foi testado em Linux. Ainda falta homologar a demonstração em Windows.
 
 ## Arquitetura
 
@@ -39,7 +56,7 @@ O Git guarda fontes e ferramentas. O ZIP da 0.1.1 inclui os fontes e FINAL_GAME/
 
 - scripts/voxel/voxel_world.gd gerencia chunks 16×128×16 com oito seções. Distância ativa 2–16 controla física, edição, drops e criaturas. Halo adicional para vizinhos, descarte mais afastado para evitar oscilação. gen_job e mesh_job trabalham em WorkerThreadPool, resultados voltam para aplicação na thread principal. Velocidade de geração e raio ativo são independentes.
 - chunk_priority.gd usa níveis 1–6, com 6 mais próximo. Uma amostra por segundo da posição mundial alimenta janela de 60 s. Tendência horizontal favorece chunks adiante, vertical influencia a ordem das seções. Não percorra todas as entidades para isso.
-- distant_surface.gd usa regiões de 256 blocos com passos 4/8/16/32, cache em RAM e envio de superfícies visíveis à GPU. Sem névoa para mascarar a distância. Cache padrão de 192 MiB ajustável entre 24 e 384. Meta aproximada de 500 MB para o jogo, sem garantia. GPU continua desenhando. Nuvens agrupadas em MultiMesh de 192 instâncias.
+- distant_surface.gd usa regiões de 256 blocos com passos 4/8/16/32, cache em RAM e envio de superfícies visíveis à GPU. Sem névoa para mascarar a distância. Cache ajustável de 24 a 4096 MiB. Meta de 4 GiB para a memória monitorada pelo motor. GPU continua desenhando. Nuvens agrupadas em MultiMesh de 320 instâncias.
 - A reativação evitou reler todo o volume usando índices de blocos instáveis, bordas molhadas, flores e colmeias. Retomada com orçamento de cerca de 400 µs. Filas de gravidade e água têm limites de trabalho. Física, clima, som e fornalhas ainda usam atualizações temporais. Evite novas sondagens globais.
 - mob_navigation.gd usa busca A* local limitada com preferência por piso seco e seguro. mob_manager.gd, mob.gd e animal.gd separam criação, alvo e movimento. apiary.gd usa índices próximos e temporizador único por colmeia ocupada. Até três hóspedes, 12 s por visita, cinco entregas. A coleta restaura o tipo original.
 - A última decisão substitui queda fixa e pulo longo. Subida nominal de 1,252 bloco em 0,30 s, queda acelerada com arrasto. Andar 3,2, correr 5 e salto correndo 5,3 blocos/s. Mão não preferida causa 70% do dano, com recarga de 1 s para espada, 1,7 para machado, 1,1 para picareta e 0,8 para pá.

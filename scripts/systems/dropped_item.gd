@@ -4,6 +4,8 @@ extends Node3D
 const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
 const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
 
+var _rest_revision := -1
+var chunk := Vector2i.ZERO
 var item_id: int = 0
 var count: int = 1
 var durability: int = -1
@@ -50,17 +52,22 @@ func _physics_process(delta: float) -> void:
     var attracted: bool = false
     if age >= pickup_delay and player != null and inventory != null:
         var to_p: Vector3 = (player.global_position + Vector3(0.0, 0.9, 0.0)) - global_position
-        var dist: float = to_p.length()
-        if dist < 0.75:
+        var dist_squared: float = to_p.length_squared()
+        if dist_squared < 0.75 * 0.75:
             _collect()
             return
-        if dist < 2.6:
+        if dist_squared < 2.6 * 2.6:
             attracted = true
             vel = vel.lerp(to_p.normalized() * 9.0, minf(1.0, 12.0 * delta))
+    _mesh.rotation.y += delta * 1.6
+    _mesh.position.y = 0.06 * sin(age * 3.0) + 0.06
+    if not attracted and _rest_revision == world.terrain_revision:
+        return
     if not attracted:
         vel.y = maxf(vel.y - 24.0 * delta, -30.0)
     var sample: Vector3 = body.pos + Vector3.UP * body.height * 0.5
-    body.move(world, (vel + world.water_current(sample)) * delta)
+    var current: Vector3 = world.water_current(sample)
+    body.move(world, (vel + current) * delta)
     if body.blocked_y:
         vel.y = 0.0
         vel.x = move_toward(vel.x, 0.0, 12.0 * delta)
@@ -70,8 +77,11 @@ func _physics_process(delta: float) -> void:
     if body.blocked_z:
         vel.z = 0.0
     global_position = body.pos + Vector3(0.0, 0.14, 0.0)
-    _mesh.rotation.y += delta * 1.6
-    _mesh.position.y = 0.06 * sin(age * 3.0) + 0.06
+    var key := Vector2i(floori(global_position.x) >> 4, floori(global_position.z) >> 4)
+    if key != chunk:
+        manager.track(self, key)
+    var resting: bool = body.on_floor and vel == Vector3.ZERO and current == Vector3.ZERO
+    _rest_revision = world.terrain_revision if resting else -1
 
 
 func _collect() -> void:

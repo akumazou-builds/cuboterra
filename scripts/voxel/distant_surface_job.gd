@@ -26,6 +26,8 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     if results.cancelled:
         return
     var spacing: int = key.y
+    var half_spacing := spacing >> 1
+    @warning_ignore("integer_division")
     var grid: int = SIZE / spacing
     var stride: int = grid + 2
     var heights := PackedInt32Array()
@@ -39,13 +41,13 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
         plaza = Vector2i(town.center.x, town.center.z) - Vector2i(key.x,key.z) * SIZE
     for z in range(-1, grid + 1):
         for x in range(-1, grid + 1):
-            var col: Vector2i = gen.column(key.x * SIZE + x * spacing + spacing / 2, key.z * SIZE + z * spacing + spacing / 2)
+            var col: Vector2i = gen.column(key.x * SIZE + x * spacing + half_spacing, key.z * SIZE + z * spacing + half_spacing)
             var i: int = x + 1 + (z + 1) * stride
             heights[i] = maxi(col.x, Terrain.SEA_LEVEL) + 1
             biomes[i] = _cover(col)
             if not town.is_empty():
-                var dx := x * spacing + spacing / 2 - plaza.x
-                var dz := z * spacing + spacing / 2 - plaza.y
+                var dx := x * spacing + half_spacing - plaza.x
+                var dz := z * spacing + half_spacing - plaza.y
                 if maxi(absi(dx), absi(dz)) <= town.radius:
                     heights[i] = town.center.y + Villages._grade(dx, town.slope.x) + Villages._grade(dz, town.slope.y)
                     biomes[i] = 10
@@ -193,6 +195,7 @@ func _mesh_trees(key: Vector3i, gen, heights: PackedInt32Array, grid: int, town:
             var chance: float = gen._tree_chance(col.y, col.x)
             if col.x <= Terrain.SEA_LEVEL + 1 or col.x > 99 or col.y == Ids.BIOME_FUNGI or float((seed_value >> 4) & 1023) / 1023.0 > chance:
                 continue
+            @warning_ignore("integer_division")
             var y: int = heights[(pz / key.y + 1) * (grid + 2) + px / key.y + 1]
             var pine: bool = col.y in [Ids.BIOME_MOUNTAINS, Ids.BIOME_SNOWY]
             var crown: Color = _with_tile(Color("#426137") if pine else Color("#55723a"), Atlas.LEAVES_PINE if pine else Atlas.LEAVES)

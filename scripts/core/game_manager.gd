@@ -34,5 +34,15 @@ func return_to_menu() -> void:
     get_tree().change_scene_to_file(MENU_SCENE)
 
 
+var _quitting := false
+
+
 func quit_game() -> void:
+    if _quitting:
+        return
+    _quitting = true
+    get_tree().paused = true
+    Sfx.stop_playback()
+    # Libera as vozes no próximo ciclo do misturador antes de destruir a árvore.
+    await get_tree().create_timer(0.15, true, false, true).timeout
     get_tree().quit()

@@ -116,7 +116,10 @@ var _equip_left: float = 0.0
 var _swing_style: int = 0
 var _idle_phase: float = 0.0
 var _turn_sway := Vector2.ZERO
-var _light_probe: float = 0.0
+var _eye_cell := Vector3i.ZERO
+var _light_revision := -1
+var _outside := false
+var _hand_light := -1.0
 var _swing: float = 0.0
 var _stride: float = 0.0
 var _stride_weight: float = 0.0
@@ -326,19 +329,26 @@ func _animate_player(delta: float) -> void:
         _left_arm.rotation.x -= (0.34 + stroke * 0.28) * _swim_weight
         _arm_bob += Vector2(recovery * 0.06, -stroke * 0.10) * _swim_weight
         _left_arm_bob += Vector2(recovery * 0.06, stroke * 0.10) * _swim_weight
-    _light_probe -= delta
-    if _light_probe <= 0.0:
-        _light_probe = 0.14
-        var eye_cell := Vector3i(head.global_position.floor())
-        var outside: bool = world.sky_exposed(eye_cell.x, eye_cell.y, eye_cell.z)
-        var daylight: float = float(world.mat_opaque.get_shader_parameter("daylight"))
-        var light: float = clampf(0.47 + daylight * (0.53 if outside else 0.19), 0.47, 1.0)
+    var eye_cell := Vector3i(head.global_position.floor())
+    if eye_cell != _eye_cell or _light_revision != world.terrain_revision:
+        _eye_cell = eye_cell
+        _light_revision = world.terrain_revision
+        _outside = world.sky_exposed(eye_cell.x, eye_cell.y, eye_cell.z)
+    var light := clampf(0.47 + world.light_level * (0.53 if _outside else 0.19), 0.47, 1.0)
+    if absf(light - _hand_light) >= 0.002:
+        _hand_light = light
         for material in _view_materials:
             material.set_shader_parameter("view_light", light)
 
 
+var _camera_revision := -1
+var _camera_origin := Vector3.ZERO
+var _camera_direction := Vector3.ZERO
+
+
 func _update_camera() -> void:
     if camera_view == 0:
+        _camera_revision = -1
         camera.position = Vector3.ZERO
         camera.rotation.y = 0.0
         var view_scale: float = tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(37.5))
@@ -348,7 +358,13 @@ func _update_camera() -> void:
     var side: float = 1.0 if camera_view == 1 else -1.0
     var distance: float = 4.0
     var direction: Vector3 = head.global_transform.basis.z * side
-    var hit: Dictionary = world.raycast(eye_position(), direction, distance)
+    var eye := eye_position()
+    if eye == _camera_origin and direction == _camera_direction and _camera_revision == world.terrain_revision:
+        return
+    _camera_origin = eye
+    _camera_direction = direction
+    _camera_revision = world.terrain_revision
+    var hit: Dictionary = world.raycast(eye, direction, distance)
     if not hit.is_empty():
         distance = clampf(float(hit["dist"]) - 0.18, 0.08, distance)
     camera.position.z = side * distance

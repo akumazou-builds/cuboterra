@@ -6,7 +6,7 @@ const ItemDB = preload("res://scripts/systems/item_database.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 
 static var RECIPES: Array = _build_recipes()
-static var SMELT: Array = _build_smelt()
+static var SMELT: Dictionary = _build_smelt()
 
 
 static func _r(result: int, count: int, pattern: Array, bench: bool = false) -> Dictionary:
@@ -128,18 +128,15 @@ static func available_recipes(slots: Array) -> Array:
     return available
 
 
-static func _build_smelt() -> Array:
-    var s: Array = []
-    s.append({"in": Ids.IRON_ORE, "out": Ids.IRON_INGOT})
-    s.append({"in": Ids.GOLD_ORE, "out": Ids.GOLD_INGOT})
-    s.append({"in": Ids.SAND, "out": Ids.GLASS})
-    s.append({"in": Ids.DIRT, "out": Ids.BRICK})
+static func _build_smelt() -> Dictionary:
+    var results := {
+        Ids.IRON_ORE: Ids.IRON_INGOT, Ids.GOLD_ORE: Ids.GOLD_INGOT,
+        Ids.SAND: Ids.GLASS, Ids.DIRT: Ids.BRICK, Ids.RAW_MEAT: Ids.COOKED_MEAT,
+        Ids.LOG_OAK: Ids.COAL, Ids.LOG_PINE: Ids.COAL,
+    }
     for i in range(Ids.MEAT_NAMES.size()):
-        s.append({"in": Ids.CUT_FIRST+i, "out": Ids.ROAST_FIRST+i})
-    s.append({"in": Ids.RAW_MEAT, "out": Ids.COOKED_MEAT})
-    s.append({"in": Ids.LOG_OAK, "out": Ids.COAL})
-    s.append({"in": Ids.LOG_PINE, "out": Ids.COAL})
-    return s
+        results[Ids.CUT_FIRST + i] = Ids.ROAST_FIRST + i
+    return results
 
 
 ## Desloca a receita dentro da grade, aceitando também o espelho horizontal.
@@ -152,8 +149,10 @@ static func match_grid(slots: Array, width: int) -> Dictionary:
         if slots[i] != null:
             left = mini(left, i % width)
             right = maxi(right, i % width)
-            top = mini(top, i / width)
-            bottom = maxi(bottom, i / width)
+            @warning_ignore("integer_division")
+            var row := i / width
+            top = mini(top, row)
+            bottom = maxi(bottom, row)
     if right < 0:
         return {}
     var w: int = right - left + 1
@@ -219,7 +218,4 @@ static func take_grid(slots: Array, width: int, cursor):
 # ------------------------------------------------------------------ fornalha
 
 static func smelt_result(input_id: int) -> int:
-    for entry: Dictionary in SMELT:
-        if entry["in"] == input_id:
-            return entry["out"]
-    return 0
+    return SMELT.get(input_id, 0)
