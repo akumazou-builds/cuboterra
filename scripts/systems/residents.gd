@@ -7,9 +7,17 @@ const JOBS := {"Casa":"Costureira", "Sobrado":"Tintureiro", "Fazenda":"Lavrador"
     "Ferraria":"Ferreiro", "Mercado":"Mercador", "Taverna":"Taberneira", "Padaria":"Padeira",
     "Celeiro":"Lavrador", "Estábulo":"Tratador", "Carpintaria":"Carpinteiro", "Prefeitura":"Escrivã",
     "Torre":"Vigia", "Apiário":"Apicultor", "Cais":"Pescador"}
+# Pares em torno dos caminhos, fora do poço, bancos e postes.
+const MEETINGS := [
+    Vector3i(-4,0,0), Vector3i(-2,0,1),
+    Vector3i(1,0,-4), Vector3i(2,0,-2),
+    Vector3i(1,0,3), Vector3i(-1,0,4)
+]
 const FIRST := ["Bento", "Malva", "Dália", "Lino", "Nilo", "Quim", "Bel", "Amora", "Tito", "Mira", "Rui", "Amélia", "Ciro"]
 const FAMILY := ["Fagulha", "Pomar", "Serrim", "do Vale", "Trança", "de Melo", "Figo", "Pinhão", "Ribeira", "Candeia", "do Prado"]
 var game: Node
+var knights: Array[Node3D] = []
+var _buckets := {}
 var people: Dictionary = {}
 var info: Dictionary = {}
 var _region := Vector2i(999999,999999)
@@ -44,6 +52,7 @@ static func profile(seed_value: int, region: Vector2i, index: int) -> Dictionary
 
 func setup(session: Node) -> void:
     game = session
+    game.mobs.village = self
     game.world.simulation_activated.connect(_activated)
     game.world.surface_window_changed.connect(_window)
     _voice.bus = "SFX"
@@ -75,15 +84,17 @@ func _process(_delta: float) -> void:
         return
     var hour: float = game.sky.time_of_day * 24.0
     var turn := 0 if game.weather.kind == 3 or hour < 5 or hour >= 21 else (1 if (hour >= 7 and hour < 12) or (hour >= 14 and hour < 18) else 2)
+    if turn == 2 and hour >= 19:
+        turn = 3 if hour < 20 else 4
     if turn != _phase:
         _phase = turn
         for person in people.values():
-            person.choose(turn)
+            _assign_turn(person)
     if not _pending.is_empty():
         _spawn(_pending.pop_back())
         if _pending.is_empty():
             _encounter()
-    elif not _jobs.is_empty():
+    if not _jobs.is_empty():
         var next = _jobs.pop_front()
         if is_instance_valid(next) and not next.is_queued_for_deletion():
             next.plan()
@@ -104,6 +115,8 @@ func _sync(at: Vector3i) -> void:
     if not game.world.is_simulation_active(center.x,center.z) or game.world.get_block(center.x,center.y-1,center.z) != Ids.COBBLE:
         _clear()
         return
+    if knights.is_empty():
+        _post_knights(center)
     _pending.clear()
     for i in range(info.population):
         var door: Vector3i = info.homes[i % info.homes.size()]
@@ -111,18 +124,71 @@ func _sync(at: Vector3i) -> void:
         if people.has(i):
             var cell := Vector3i(people[i].position.floor())
             if not active or not game.world.is_simulation_active(cell.x,cell.z):
+                untrack(people[i])
                 people[i].queue_free()
                 people.erase(i)
         elif active:
             _pending.append(i)
 
 
+func _post_knights(center: Vector3i) -> void:
+    for side in [-1, 1]:
+        var post := center + Vector3i(side * 3, 0, -side)
+        var who := profile(game.world.seed_value, _region, 80 + knights.size())
+        who.age = "adulto"
+        who.height = 1.88
+        who.width = 0.51
+        who.job = "Cavaleiro"
+        who.style = 3
+        who.tunic = Color("#295780") if side < 0 else Color("#943a39")
+        var knight := Resident.new()
+        add_child(knight)
+        knight.setup(self, who, post, post, post, post)
+        knight.choose(1)
+        knights.append(knight)
+
+
 func _clear() -> void:
+    for knight in knights:
+        knight.queue_free()
+    knights.clear()
+    _buckets.clear()
     for actor in people.values():
         actor.queue_free()
     people.clear()
     _jobs.clear()
     _pending.clear()
+
+
+static func _along(door: Vector3i, center: Vector3i) -> Vector3i:
+    return Vector3i.RIGHT if (door.z - center.z) % Villages.LOT != 0 else Vector3i.BACK
+
+
+static func meeting_point(town: Dictionary, index: int) -> Vector3i:
+    var pair := index >> 1
+    var side := index & 1
+    var pairs := (int(town.population) + 1) >> 1
+    var plaza_pairs := mini(MEETINGS.size() >> 1, maxi(1, pairs >> 1))
+    if pair < plaza_pairs:
+        return town.center + MEETINGS[index]
+    # Até duas duplas por fachada nas vilas mais populosas.
+    var slot := pair - plaza_pairs
+    var lots: int = town.homes.size()
+    var door: Vector3i = town.homes[slot % lots]
+    var along := _along(door, town.center)
+    var offset := -3 if slot + lots < pairs - plaza_pairs else -1
+    if slot >= lots:
+        offset = 1
+    return door + along * (offset + 2 * side)
+
+
+func _assign_turn(person: Node3D) -> void:
+    var turn := _phase
+    if turn >= 3:
+        var group: int = (int(person.who.index) >> 1) % 3
+        turn = 0 if group < _phase - 2 else 2
+    if person.phase != turn:
+        person.choose(turn)
 
 
 func _spawn(index: int) -> void:
@@ -131,28 +197,30 @@ func _spawn(index: int) -> void:
     var who := profile(game.world.seed_value,_region,index)
     if who.age != "criança":
         who.job = JOBS.get(info.roles[lot],"Lavrador")
-    # Duplas em lados opostos de uma roda. Evita o poço no canto noroeste.
-    var plaza: Vector3i = info.center + Vector3i(index%8-3,0,(index >> 3) % 10-4)
-    if plaza.x <= info.center.x - 2 and plaza.z <= info.center.z - 2:
-        plaza.x += 7
-    var direction: Vector3i = door - info.center
-    var along := Vector3i.RIGHT if absi(direction.z)%14 != 0 else Vector3i.BACK
-    var work: Vector3i = door + along * (1 if index%2 == 0 else -1)
-    if index >= info.homes.size():
-        door += along * (index / info.homes.size())
+    var plaza := meeting_point(info, index)
+    var along := _along(door, info.center)
+    @warning_ignore("integer_division")
+    var member: int = index / info.homes.size()
+    var work := door + along * (2 if member == 1 else -2 - member)
+    door += along * member
     var actor := Resident.new()
     add_child(actor)
     actor.setup(self,who,door,work,plaza,door)
-    actor.choose(_phase)
+    _assign_turn(actor)
     people[index] = actor
 
 
 func enqueue(actor: Node3D) -> void:
     if not _jobs.has(actor):
-        _jobs.append(actor)
+        if actor.knight or actor._flee > 0.0:
+            _jobs.push_front(actor)
+        else:
+            _jobs.append(actor)
 
 
 func arrival(actor: Node3D) -> void:
+    if actor.knight:
+        return
     if actor.phase == 2 and actor.visible:
         var pair: int = int(actor.who.index) ^ 1
         var friend = people.get(pair)
@@ -165,6 +233,65 @@ func arrival(actor: Node3D) -> void:
         actor.greet(game.player.eye_position())
 
 
+# Índice local de células de 8 blocos. Só muda ao atravessar uma borda.
+func untrack(actor: Node3D) -> void:
+    var bucket: Dictionary = _buckets.get(actor.bucket, {})
+    bucket.erase(actor)
+    if bucket.is_empty():
+        _buckets.erase(actor.bucket)
+    for mob in game.mobs.mobs:
+        if is_instance_valid(mob) and mob._villager == actor:
+            mob.village_dirty = true
+
+
+func track(actor: Node3D) -> void:
+    var cell := Vector2i(floori(actor.position.x) >> 3, floori(actor.position.z) >> 3)
+    if cell != actor.bucket or not _buckets.has(cell) or not _buckets[cell].has(actor):
+        untrack(actor)
+        actor.bucket = cell
+        if not _buckets.has(cell):
+            _buckets[cell] = {}
+        _buckets[cell][actor] = true
+    for mob in game.mobs.mobs:
+        if is_instance_valid(mob) and mob.position.distance_squared_to(actor.position) <= 13 * 13:
+            mob.village_dirty = true
+
+
+func alert(mob: Node3D) -> Node3D:
+    if _buckets.is_empty():
+        return null
+    var nearest: Node3D
+    var best := 12.0 * 12.0
+    var x := floori(mob.position.x)
+    var z := floori(mob.position.z)
+    for bx in range((x - 12) >> 3, ((x + 12) >> 3) + 1):
+        for bz in range((z - 12) >> 3, ((z + 12) >> 3) + 1):
+            var key := Vector2i(bx, bz)
+            if not _buckets.has(key):
+                continue
+            for actor in _buckets[key]:
+                var distance: float = actor.position.distance_squared_to(mob.position)
+                if distance < best:
+                    best = distance
+                    nearest = actor
+                if distance < 49 and not actor.knight:
+                    actor.flee(mob.position)
+    var center: Vector3 = Vector3(info.center)
+    if nearest != null or mob.position.distance_squared_to(center) < 18 * 18:
+        for knight in knights:
+            knight.defend(mob)
+    return nearest
+
+
+func cell_blocked(pos: Vector3i) -> bool:
+    for x in range((pos.x-1) >> 3, ((pos.x+1) >> 3) + 1):
+        for z in range((pos.z-1) >> 3, ((pos.z+1) >> 3) + 1):
+            for actor in _buckets.get(Vector2i(x,z), {}):
+                if actor.body.intersects_cell(pos.x,pos.y,pos.z):
+                    return true
+    return false
+
+
 func _encounter() -> void:
     var nearest: Node3D
     var best := 15.0
@@ -173,11 +300,6 @@ func _encounter() -> void:
         if actor.visible and distance < best:
             nearest = actor
             best = distance
-        if distance < 16*16:
-            for mob in game.mobs.mobs:
-                if is_instance_valid(mob) and mob.position.distance_squared_to(actor.position) < 36:
-                    actor.flee(mob.position)
-                    break
     if nearest != null and game.play_time > _talk_after:
         nearest.greet(game.player.eye_position())
 

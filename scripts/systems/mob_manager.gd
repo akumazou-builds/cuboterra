@@ -14,6 +14,7 @@ var sky: Node3D = null
 var difficulty: int = 2
 var daylight: float = 1.0
 var apiary = preload("res://scripts/systems/apiary.gd").new()
+var village: Node3D
 var guardians: Array[Node3D] = []
 var guardian_revision := 0
 var mobs: Array = []
@@ -370,6 +371,8 @@ func raycast_mob(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
 
 ## Algum mob ocupa a célula (para impedir colocar blocos dentro de criaturas)?
 func cell_blocked(pos: Vector3i) -> bool:
+    if village != null and village.cell_blocked(pos):
+        return true
     for m in mobs + animals:
         if is_instance_valid(m) and m.body.intersects_cell(pos.x, pos.y, pos.z):
             return true

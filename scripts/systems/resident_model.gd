@@ -54,13 +54,21 @@ func make(parent: Node3D, who: Dictionary) -> void:
     var trim := Color("#f0d599")
     var boot := Color("#573635")
     var width: float = who.width
+    var knight: bool = who.job == "Cavaleiro"
+    var steel := Color("#92a9be")
+    var dark := Color("#44576e")
     var apron: bool = who.job in ["Ferreiro", "Padeira", "Carpinteiro", "Taberneira"]
     _box(Vector3(width,0.51,0.35), Vector3(0,0.78,0), tunic)
     _box(Vector3(width+0.06,0.13,0.40), Vector3(0,0.59,0), tunic.darkened(.13))
     _box(Vector3(width+0.03,0.075,0.37), Vector3(0,0.70,0), boot)
     _box(Vector3(0.085,0.08,0.035), Vector3(0,0.70,-0.19), trim)
     _box(Vector3(width+0.04,0.09,0.38), Vector3(0,1.02,0), trim)
-    if apron:
+    if knight:
+        _box(Vector3(width+.04,.31,.42), Vector3(0,.88,0), steel)
+        _box(Vector3(.22,.50,.05), Vector3(0,.76,-.22), tunic)
+        _box(Vector3(.09,.09,.03), Vector3(0,.88,-.26), trim)
+        _box(Vector3(width,.61,.06), Vector3(0,.75,.23), tunic)
+    elif apron:
         _box(Vector3(width*0.72,0.46,0.04), Vector3(0,0.69,-0.21), Color("#eee3c5") if who.job == "Padeira" else Color("#8d5739"))
     else:
         for i in range(3):
@@ -82,7 +90,14 @@ func make(parent: Node3D, who: Dictionary) -> void:
         _box(Vector3(.125,.03,.023), Vector3(.116*side,.355+side*who.brow,-.243), hair)
         _box(Vector3(.077,.033,.014), Vector3(.19*side,.184,-.237), skin.lerp(Color("#cd5853"),.48))
         _box(Vector3(.065,.17,.16), Vector3(.26*side,.39,-.12), hair)
-    if who.style == 0:
+    if knight:
+        _box(Vector3(.66,.22,.62), Vector3(0,.52,0), steel)
+        _box(Vector3(.68,.06,.66), Vector3(0,.42,0), dark)
+        _box(Vector3(.07,.23,.05), Vector3(0,.32,-.31), steel)
+        _box(Vector3(.09,.16,.33), Vector3(0,.69,.06), tunic)
+        for side in [-1,1]:
+            _box(Vector3(.09,.33,.49), Vector3(.30*side,.23,.02), dark)
+    elif who.style == 0:
         _box(Vector3(.46,.13,.11), Vector3(0,.043,-.21), hair)
         _box(Vector3(.29,.10,.095), Vector3(0,-.05,-.22), hair)
     elif who.style == 1:
@@ -108,5 +123,15 @@ func make(parent: Node3D, who: Dictionary) -> void:
         _box(Vector3(.174,.32,.24), Vector3(0,-.136,0), tunic.lightened(.09))
         _box(Vector3(.19,.071,.225), Vector3(0,-.282,0), trim)
         _box(Vector3(.166,.162,.186), Vector3(0,-.39,-.015), skin)
+        if knight:
+            _box(Vector3(.25,.18,.32), Vector3(0,-.04,0), steel)
+            _box(Vector3(.20,.17,.22), Vector3(0,-.36,0), dark)
+            if side < 0:
+                _box(Vector3(.38,.47,.08), Vector3(0,-.32,-.20), trim)
+                _box(Vector3(.31,.40,.05), Vector3(0,-.32,-.26), tunic)
+                _box(Vector3(.12,.12,.04), Vector3(0,-.32,-.30), trim)
+            else:
+                _box(Vector3(.27,.06,.07), Vector3(0,-.38,-.19), trim)
+                _box(Vector3(.09,.045,.53), Vector3(0,-.38,-.48), steel)
         _part(parent, Vector3(side*(width*.5+.07),.982,0)).name = "Braco%d" % side
     parent.scale = Vector3.ONE * (who.height / 1.68)

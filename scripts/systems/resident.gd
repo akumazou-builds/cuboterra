@@ -3,6 +3,12 @@ extends Node3D
 const Body = preload("res://scripts/voxel/voxel_body.gd")
 const Nav = preload("res://scripts/systems/mob_navigation.gd")
 const Model = preload("res://scripts/systems/resident_model.gd")
+var knight := false
+var hp := 12.0
+var bucket := Vector2i.ZERO
+var _enemy: Node3D
+var _cooldown := 0.0
+var _away := Vector3.ZERO
 var body := Body.new()
 var manager: Node3D
 var world: Node3D
@@ -30,6 +36,9 @@ func setup(town: Node3D, identity: Dictionary, door: Vector3i, job: Vector3i, pl
     manager = town
     world = town.game.world
     who = identity
+    knight = who.job == "Cavaleiro"
+    if knight:
+        hp = 32.0
     home = door
     work = job
     square = plaza
@@ -61,6 +70,7 @@ func _changed(cell: Vector3i, old: int, current: int) -> void:
 
 func choose(turn: int) -> void:
     phase = turn
+    route.clear()
     _segments = 0
     _flee = 0.0
     goal = home
@@ -68,21 +78,31 @@ func choose(turn: int) -> void:
         goal = square if who.age == "criança" else work
     elif phase == 2:
         goal = square
+    if goal != home and (not world.is_simulation_active(goal.x, goal.z) or not Nav.stance(world, body, Vector3(goal) + Vector3(.5,.002,.5))):
+        goal = home
+    if hp <= 0.0:
+        return
     if phase != 0:
         show()
+        manager.track(self)
     manager.enqueue(self)
 
 
 func plan() -> void:
+    if hp <= 0.0:
+        return
     route.clear()
     _blocked = 0.0
     var start := Vector3i(body.pos.floor())
     if not world.is_simulation_active(goal.x, goal.z):
-        return
+        if _flee <= 0.0:
+            return
+        goal = start + Vector3i(_away.round()) * 2
     if start != goal and _segments < 7:
         _segments += 1
-        route = Nav.route(world, start, goal, body)
+        route = Nav.route(world, start, goal, body, _away if _flee > 0 else Vector3.ZERO)
     if phase == 0 and start == home and _flee <= 0:
+        manager.untrack(self)
         hide()
     elif start == goal and _flee <= 0:
         manager.arrival(self)
@@ -114,19 +134,99 @@ func flee(from: Vector3) -> void:
     _flee = 3.5
     var away := position - from
     away.y = 0.0
-    goal = Vector3i((position + away.normalized() * 6.0).floor())
+    _away = away.normalized() if away.length_squared() > 0.001 else Vector3.RIGHT
+    goal = Vector3i((position + _away * 7.0).floor())
+    route.clear()
+    _speaking = 0.0
+    _chat = 0.0
+    _label.hide()
     _segments = 0
     manager.enqueue(self)
+
+
+func hurt(amount: float, source: Vector3) -> void:
+    if not visible or hp <= 0.0:
+        return
+    hp = maxf(0.0, hp - amount)
+    if hp == 0.0:
+        route.clear()
+        _enemy = null
+        manager.untrack(self)
+        hide()
+        get_tree().create_timer(30.0, false).timeout.connect(_recover)
+    elif not knight:
+        flee(source)
+
+
+func _recover() -> void:
+    hp = 32.0 if knight else 12.0
+    body.pos = Vector3(home) + Vector3(.5,.002,.5)
+    position = body.pos
+    _rise = 0.0
+    choose(phase)
+
+
+func _in_patrol(at: Vector3i) -> bool:
+    var radius: int = manager.info.radius
+    return world.is_simulation_active(at.x, at.z) and at.distance_squared_to(manager.info.center) <= 2 * radius * radius
+
+
+func defend(mob: Node3D) -> void:
+    if hp <= 0.0 or not visible:
+        return
+    var at := Vector3i(mob.position.floor())
+    if not _in_patrol(at):
+        return
+    if is_instance_valid(_enemy) and _enemy.hp > 0 and _enemy != mob and position.distance_squared_to(_enemy.position) <= position.distance_squared_to(mob.position):
+        return
+    if _enemy != mob or goal != at:
+        _enemy = mob
+        goal = at
+        _segments = 0
+        manager.enqueue(self)
+
+
+func _guard(delta: float) -> void:
+    _cooldown = maxf(0.0, _cooldown - delta)
+    if not is_instance_valid(_enemy) or _enemy.hp <= 0 or _enemy._dead or _enemy.is_queued_for_deletion():
+        if goal != home or is_instance_valid(_enemy):
+            _enemy = null
+            choose(1)
+            for mob in manager.game.mobs.mobs:
+                if is_instance_valid(mob):
+                    mob.village_dirty = true
+        return
+    var at := Vector3i(_enemy.position.floor())
+    if not _in_patrol(at):
+        _enemy = null
+        choose(1)
+        return
+    var gap: Vector3 = _enemy.position - position
+    if gap.length_squared() > 1.65 * 1.65:
+        if goal != at:
+            defend(_enemy)
+        return
+    if _cooldown <= 0.0:
+        _cooldown = 0.95
+        if not world.raycast(position + Vector3.UP, gap, gap.length()).is_empty():
+            return
+        rotation.y = atan2(-gap.x, -gap.z)
+        _enemy.hurt(4.0, position, 0.25)
+        route.clear()
 
 
 func _physics_process(delta: float) -> void:
     if not visible:
         return
+    if knight:
+        _guard(delta)
     _chat = maxf(0.0, _chat-delta)
     if _flee > 0.0:
         _flee = maxf(0.0,_flee-delta)
         if _flee == 0.0:
             choose(phase)
+            if phase == 0:
+                manager.track(self)
     var motion := Vector3.ZERO
     var facing := Vector3.ZERO
     _rise = maxf(-22.0,_rise-20.0*delta)
@@ -144,10 +244,10 @@ func _physics_process(delta: float) -> void:
         facing = Vector3(offset.x,0,offset.z)
         if facing.length_squared() < .012 and absf(offset.y) < .52:
             route.pop_front()
-            if route.is_empty() and _segments < 7:
+            if route.is_empty() and (_segments < 7 or cell == goal):
                 manager.enqueue(self)
         else:
-            motion = facing.limit_length(delta*(3.5 if _flee>0 else _speed))
+            motion = facing.limit_length(delta * (3.5 if _flee > 0 or knight else _speed))
             if offset.y > .31 and body.on_floor:
                 _rise = 7.3
     if absf(facing.x)+absf(facing.z) > .04:
@@ -164,12 +264,18 @@ func _physics_process(delta: float) -> void:
     else:
         _blocked = 0.0
     var distance := Vector2(body.pos.x-position.x,body.pos.z-position.z).length()
+    var moved_cell := Vector3i(position.floor()) != Vector3i(body.pos.floor())
     position = body.pos
+    if moved_cell:
+        manager.track(self)
     _stride += distance*5.6
     var swing := sin(_stride)*.55 if distance > .001 else 0.0
     var now: float = manager.game.play_time + who.index
     var working: bool = phase == 1 and route.is_empty() and who.age != "criança"
     var wave := 1.95 + sin(now*12)*.29 if _speaking > 0 or _chat > 0 else (1.0 + sin(now*4)*.48 if working else 0.0)
+    if knight:
+        wave = 1.3 * sin(PI * clampf((_cooldown - 0.6) / 0.35, 0.0, 1.0))
+        working = false
     if who.age == "criança":
         _model.position.y = absf(sin(now*7.0))*.1 if _chat > 0 or distance > .001 else 0.0
     _model.get_child(1).rotation.x = sin(now*3.0)*.06 - (.14 if working else 0.0)

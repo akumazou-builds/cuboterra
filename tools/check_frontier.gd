@@ -51,6 +51,53 @@ func frame_materials(frame: Dictionary) -> bool:
         canvas.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and canvas.albedo_texture == frame.texture
 
 
+func check_meetings(town: Dictionary) -> void:
+    var destinations := {}
+    var in_square := 0
+    var paired := true
+    for index in range(town.population):
+        var point: Vector3i = g.residents.meeting_point(town, index)
+        destinations[point] = true
+        if point.distance_squared_to(town.center) < 36:
+            in_square += 1
+        if index % 2 == 1:
+            var other: Vector3i = g.residents.meeting_point(town, index - 1)
+            var distance := point.distance_squared_to(other)
+            paired = paired and distance >= 4 and distance <= 6
+    check(destinations.size() == town.population and paired, "duplas com destinos distintos para %d moradores" % town.population)
+    check(in_square <= 6, "ocupação limitada da praça")
+
+
+func village_defense(center: Vector3i) -> void:
+    var town = g.residents
+    check(town.knights.size() == 2, "dois cavaleiros adicionais por vila")
+    if town.knights.size() != 2 or town.people.is_empty():
+        return
+    var civilian = town.people.values()[0]
+    var start := Vector3(center) + Vector3(.5,.002,.5)
+    civilian.body.pos = start
+    civilian.position = start
+    civilian.route.clear()
+    town.track(civilian)
+    var player_hp: float = g.stats.health
+    var zombie = load("res://scripts/systems/mob.gd").new()
+    g.mobs.add_child(zombie)
+    zombie.position = start + Vector3.BACK
+    zombie.setup(g.mobs, g.world, g.player, 2.0)
+    zombie.died.connect(g.mobs._on_mob_died)
+    g.mobs.mobs.append(zombie)
+    await ticks(4)
+    check(civilian.hp < 12.0 and civilian._flee > 0.0, "zumbi ataca civil e dispara fuga com jogador parado")
+    check(town.knights[0]._enemy == zombie and town.knights[1]._enemy == zombie, "dupla intervém")
+    await ticks(90)
+    check(civilian.position.distance_squared_to(start) > 1.0, "civil se afasta do zumbi")
+    await ticks(150)
+    check(not is_instance_valid(zombie) or zombie.hp <= 0.0, "cavaleiros derrotam o invasor")
+    check(g.player.creative and g.stats.health == player_hp, "jogador criativo permanece protegido")
+    for guard in town.knights:
+        check(guard.goal == guard.home and guard.visible, "retoma guarda após o combate")
+
+
 func run() -> void:
     cherry_surface()
     seed(121126)
@@ -114,6 +161,13 @@ func run() -> void:
     check(not g._active_furnaces.has(wall) and not g.furnaces.has(wall), "remoção limpa índice")
     check(not plan.is_empty() and plan == Villages.plan(g.world.generator, Vector2i.ZERO), "vila determinística")
     check(Villages.plan(Terrain.new(121126, 1.0, true), Vector2i.ZERO).is_empty(), "layout antigo preservado")
+    check_meetings(plan)
+    var large := plan.duplicate(true)
+    large.population = 80
+    large.homes.clear()
+    for i in range(31):
+        large.homes.append(plan.center + Vector3i(14 * i, 0, -9))
+    check_meetings(large)
     var center: Vector3i = plan.center
     g.set_command_mode(true)
     g.player.flying = true
@@ -123,6 +177,31 @@ func run() -> void:
         if not g.residents.people.is_empty():
             break
     check(not g.residents.people.is_empty(), "habitantes na praça")
+    var sky_time: float = g.sky.time_of_day
+    var weather_kind: int = g.weather.kind
+    g.weather.kind = 0
+    var difficulty: int = g.mobs.difficulty
+    g.mobs.difficulty = 0
+    g.sky.time_of_day = 18.5 / 24.0
+    await ticks(45)
+    var in_plaza := 0
+    for person in g.residents.people.values():
+        if person.goal.distance_squared_to(center) < 36:
+            in_plaza += 1
+    check(in_plaza > 0 and in_plaza <= 6, "turno social distribui moradores fora da praça")
+    await village_defense(center)
+    for hour in [19, 20, 21]:
+        g.sky.time_of_day = (hour + 0.1) / 24.0
+        await process_frame
+        await process_frame
+        var correct: bool = not g.residents.people.is_empty()
+        for person in g.residents.people.values():
+            var retiring: bool = (int(person.who.index) >> 1) % 3 < hour - 18
+            correct = correct and (person.phase == 0 and person.goal == person.home if retiring else person.phase == 2)
+        check(correct, "retorno em duplas às %dh" % hour)
+    g.mobs.difficulty = difficulty
+    g.sky.time_of_day = sky_time
+    g.weather.kind = weather_kind
     var at := Vector3i(center.x, 112, center.z)
     for dx in range(-4,5):
         for dz in range(-5,6):

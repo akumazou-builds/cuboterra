@@ -56,6 +56,8 @@ var _wander_t: float = 0.0
 var _walk_phase: float = 0.0
 var _groan_t: float = 4.0
 var _burn_acc: float = 0.0
+var village_dirty := true
+var _villager: Node3D
 var _guard_target: Node3D
 var _target_cell := Vector3i(0,-1024,0)
 var _guard_revision := -1
@@ -198,6 +200,9 @@ func _physics_process(delta: float) -> void:
             _apply_tint()
     body.pos = global_position
     var cell := Vector3i(body.pos.floor())
+    if manager.village != null and (village_dirty or _target_cell != cell):
+        village_dirty = false
+        _villager = manager.village.alert(self)
     if _target_cell != cell or _guard_revision != manager.guardian_revision:
         _target_cell = cell
         for guard in manager.guardians:
@@ -210,6 +215,9 @@ func _physics_process(delta: float) -> void:
         prey = player
     if is_instance_valid(_guard_target) and _guard_target.hp > 0 and (prey==null or body.pos.distance_squared_to(_guard_target.position)<body.pos.distance_squared_to(prey.position)):
         prey = _guard_target
+    if is_instance_valid(_villager) and _villager.visible and not _villager.is_queued_for_deletion():
+        if prey == null or body.pos.distance_squared_to(_villager.position) < body.pos.distance_squared_to(prey.position):
+            prey = _villager
     var can_target := prey != null
     var target_position: Vector3 = prey.global_position if can_target else body.pos
     var target_id := prey.get_instance_id() if can_target else 0
