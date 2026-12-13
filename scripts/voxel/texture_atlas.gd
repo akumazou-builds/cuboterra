@@ -110,6 +110,8 @@ const LONG_GRASS := 119
 const LONG_GRASS_TOP := 120
 const TULAMEENITE := 121
 const ARMOR_FIRST := 128
+const CHERRY_LOG := 184
+const CHERRY_LEAVES := 185
 
 const CUSTOM_ATLAS := "user://cuboterra_atlas.png"
 static var _original: Image

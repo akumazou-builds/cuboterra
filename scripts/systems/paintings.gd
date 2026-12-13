@@ -36,6 +36,7 @@ func hang(key: Vector4i, face: Vector3i, image: Image) -> void:
     box.size = Vector3(0.98, 0.98, 0.05)
     frame.mesh = box
     var wood := StandardMaterial3D.new()
+    wood.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
     wood.albedo_color = Color("754326")
     frame.material_override = wood
     frame.position = Vector3(key.x, key.y, key.z) + Vector3.ONE * 0.5 + Vector3(face) * 0.526
@@ -49,6 +50,7 @@ func hang(key: Vector4i, face: Vector3i, image: Image) -> void:
     canvas.position.z = 0.027
     canvas.visibility_range_end = 96.0
     var mat := StandardMaterial3D.new()
+    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
     mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
     mat.albedo_texture = ImageTexture.create_from_image(image)
     canvas.material_override = mat

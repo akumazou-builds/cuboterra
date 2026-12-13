@@ -1,5 +1,8 @@
 extends SceneTree
 const Ids = preload("res://scripts/core/ids.gd")
+const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
+const Mesher = preload("res://scripts/voxel/chunk_mesher.gd")
+const Blocks = preload("res://scripts/voxel/block_database.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 const Items = preload("res://scripts/systems/item_database.gd")
 const Craft = preload("res://scripts/systems/crafting_system.gd")
@@ -19,7 +22,37 @@ func ticks(n: int) -> void:
     for i in range(n):
         await physics_frame
 
+func cherry_surface() -> void:
+    var chunk := Chunk.new(-1, -1)
+    chunk.allocate()
+    for i in range(256):
+        chunk.blocks[i + (62 << 8)] = Ids.GRASS
+        chunk.blocks[i + (68 << 8)] = Ids.CHERRY_LEAVES
+    chunk.compute_heights()
+    check(chunk.top_hard[0] == 62 and chunk.top_soft[0] == 68, "copa de cerejeira preserva altura do solo")
+    check(Blocks.icon_tile(Ids.CHERRY_LOG) == 184 and Blocks.icon_tile(Ids.CHERRY_LEAVES) == 185, "casca e copa nas células do atlas")
+    var b := chunk.blocks
+    var h := chunk.top_hard
+    var t := chunk.top_soft
+    var pad := Mesher.build_padded(b, b, b, b, b)
+    var hard := Mesher.build_padded_heights(h, h, h, h, h)
+    var soft := Mesher.build_padded_heights(t, t, t, t, t)
+    var sections := Mesher.new().mesh_chunk(pad, hard, soft, chunk.biomes, PackedInt32Array(),
+        -16, -16, 0x18, chunk.ymax, false, true)
+    var ground = sections[0].o
+    check(ground != null and ground[0].count(Vector3(0, 15, 0)) > 0 and sections[1].o != null,
+        "malha simplificada mantém chão e copa na borda de chunk negativo")
+
+
+func frame_materials(frame: Dictionary) -> bool:
+    var wood = frame.node.material_override
+    var canvas = frame.node.get_child(0).material_override
+    return wood.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and \
+        canvas.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and canvas.albedo_texture == frame.texture
+
+
 func run() -> void:
+    cherry_surface()
     seed(121126)
     change_scene_to_file("res://scenes/main_menu.tscn")
     await scene_changed
@@ -39,6 +72,7 @@ func run() -> void:
     var target := {"pos":wall,"normal":Vector3i.RIGHT,"id":Ids.STONE}
     g.set_command_mode(true)
     check(art.use(g.interaction,target,Ids.PAINTING), "pendura quadro")
+    check(frame_materials(art.frames.values()[0]), "tela e moldura independem da luz da cena")
     check(art.use(g.interaction,target,Ids.BRUSH) and paused, "abre ateliê")
     var popup = art.get_child(-1)
     var canvas = popup.find_children("*","TextureRect",true,false)[0]
@@ -52,6 +86,7 @@ func run() -> void:
     art.save_to(saved_art)
     check(art.take(g.interaction,target), "retira quadro")
     art.restore(JSON.parse_string(JSON.stringify(saved_art)))
+    check(frame_materials(art.frames.values()[0]), "quadro restaurado mantém textura e materiais")
     check(art.frames.values()[0].image.get_pixel(64,64).to_html(false) == "342622", "pigmento salvo")
     art.take(g.interaction,target)
     check(g.distant_surface.ENGINE_MEMORY_TARGET == 4294967296, "orçamento acima do limite de 32 bits")

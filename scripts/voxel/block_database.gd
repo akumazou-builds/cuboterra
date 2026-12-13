@@ -17,6 +17,7 @@ const TOGGLE := {
     Ids.GATE: Ids.GATE_OPEN, Ids.GATE_OPEN: Ids.GATE,
     Ids.TRAPDOOR: Ids.TRAPDOOR_OPEN, Ids.TRAPDOOR_OPEN: Ids.TRAPDOOR
 }
+const FOLIAGE := [Ids.LEAVES, Ids.LEAVES_PINE, Ids.CHERRY_LEAVES]
 const PASSABLE := [Ids.DOOR_OPEN, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN, Ids.SIGN, Ids.LANTERN, Ids.POT]
 
 
@@ -100,13 +101,13 @@ static func _build_defs() -> Dictionary:
     d[Ids.MUSHROOM_BROWN] = _d("Cogumelo castanho", Atlas.MUSHROOM_BROWN, Atlas.MUSHROOM_BROWN, Atlas.MUSHROOM_BROWN, 0.0, TOOL_NONE, 0, -1, "grass", {"shape": SHAPE_CROSS})
     d[Ids.MUSHROOM_STEM] = _d("Haste de fungo gigante", Atlas.MUSHROOM_STEM, Atlas.MUSHROOM_STEM, Atlas.MUSHROOM_STEM, 0.7, TOOL_AXE, 0, -1, "wood")
     d[Ids.MUSHROOM_CAP] = _d("Chapéu de fungo gigante", Atlas.MUSHROOM_CAP, Atlas.MUSHROOM_STEM, Atlas.MUSHROOM_CAP, 0.45, TOOL_AXE, 0, -1, "grass")
-    d[Ids.CHERRY_LEAVES] = _d("Folhas de cerejeira",184,184,184,0.2,TOOL_NONE,0,0,"grass")
+    d[Ids.CHERRY_LEAVES] = _d("Folhas de cerejeira",Atlas.CHERRY_LEAVES, Atlas.CHERRY_LEAVES, Atlas.CHERRY_LEAVES,0.2,TOOL_NONE,0,0,"grass")
     d[Ids.HIVE] = _d("Colmeia",228,228,227,0.8,TOOL_AXE,0,Ids.HIVE,"wood")
     d[Ids.NATURAL_HIVE] = _d("Ninho de abelhas",228,228,234,0.5,TOOL_AXE,0,Ids.NATURAL_HIVE,"wood")
     d[Ids.FULL_HIVE] = _d("Colmeia cheia",228,228,229,0.8,TOOL_AXE,0,Ids.HIVE,"wood")
     d[Ids.CEMENT] = _d("Cimento em pó",217,217,217,0.55,TOOL_SHOVEL,0,-1,"sand")
     d[Ids.CONCRETE] = _d("Concreto",218,218,218,2.0,TOOL_PICKAXE,1,-1,"stone")
-    d[Ids.CHERRY_LOG] = _d("Tronco de cerejeira",185,185,185,2.0,TOOL_AXE,0,-1,"wood")
+    d[Ids.CHERRY_LOG] = _d("Tronco de cerejeira",Atlas.CHERRY_LOG, Atlas.CHERRY_LOG, Atlas.CHERRY_LOG,2.0,TOOL_AXE,0,-1,"wood")
     d[Ids.PLASTER] = _d("Reboco branco", 235, 235, 235, 1.2, TOOL_PICKAXE, 0, -1, "stone")
     d[Ids.BEIGE_PLASTER] = _d("Reboco bege", 236, 236, 236, 1.2, TOOL_PICKAXE, 0, -1, "stone")
     d[Ids.TIMBER] = _d("Viga de madeira", 237, 237, 237, 1.0, TOOL_AXE, 0, -1, "wood")
@@ -182,7 +183,7 @@ static func _make_hard_block() -> PackedByteArray:
     for id in DEFS:
         var i: int = id
         var shape: int = DEFS[i]["shape"]
-        t[i] = 1 if (shape == SHAPE_CUBE and i != Ids.LEAVES and i != Ids.LEAVES_PINE) else 0
+        t[i] = 1 if (shape == SHAPE_CUBE and i not in FOLIAGE) else 0
     return t
 
 
@@ -190,8 +191,8 @@ static func _make_hard_block() -> PackedByteArray:
 static func _make_soft_block() -> PackedByteArray:
     var t := PackedByteArray()
     t.resize(256)
-    t[Ids.LEAVES] = 1
-    t[Ids.LEAVES_PINE] = 1
+    for leaf in FOLIAGE:
+        t[leaf] = 1
     t[Ids.WATER] = 1
     for id in range(Ids.FLOW_FIRST, Ids.FLOW_FALLING + 1):
         t[id] = 1

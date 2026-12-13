@@ -1,5 +1,11 @@
 # Continuidade · Cuboterra 0.1.3.1 em teste
 
+### Correção de renderização · 0.1.3.1
+
+As copas de cerejeira entravam no índice top_hard e o corte da malha simplificada descartava chão e faces sob as folhas. A tabela de folhagem agora alimenta top_soft também para cerejeiras. O carregamento recalcula essas alturas ao ler chunks existentes. O atlas usa 184 para tronco e 185 para folhas. A tela do quadro e a madeira usam materiais sem iluminação de cena, inclusive na restauração. O RGB salvo permanece no formato anterior.
+
+Cinco verificações de check_frontier falharam antes da correção e passaram depois. Cobrem altura e textura da copa, chão sob a copa em seção distinta na borda de chunk negativo e materiais do quadro novo e restaurado. Falta conferir imagem em tela no local da captura.
+
 Branch dev/0.1.3.1 a partir de 0ef837b9. A referência publicada continua na 0.1.2. Aguardar teste do jogador antes de concluir esta etapa. Próximas fases e idiomas em ROADMAP.md.
 
 A mão ativa alterna sem troca de pilhas com Shift + K. K conserva a transferência. As poses usam as mesmas malhas em cache para os dois lados. A câmera inclina em torno do eixo de visão e conserva a origem da mira. A animação atualiza os membros visíveis na câmera atual. A prévia isolada reutiliza o avatar e solicita um quadro ao abrir, girar ou mudar equipamento. O cursor usa eventos do mouse.

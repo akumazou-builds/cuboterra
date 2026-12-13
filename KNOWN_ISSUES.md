@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+### Revisão visual pendente na 0.1.3.1
+
+Verificar no bosque da captura a passagem entre a malha completa e a simplificada, aproximando e afastando a câmera. Conferir quadros nas quatro orientações antes e depois de reabrir o mundo, durante o dia e à noite. O material mantém brilho constante.
+
 ## 0.1.3.1 em teste
 
 A sessão Xorg falhou na criação dos sockets de exibição. Falta avaliar o retrato renderizado, a rotação pelo mouse, a legibilidade dos itens, o balanço e o FPS no Windows. A combinação Shift + K compartilha Shift com agachar, descer em voo e desmontar. Testar a troca a pé. A interface desta etapa continua em português brasileiro.

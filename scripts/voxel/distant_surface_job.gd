@@ -200,12 +200,14 @@ func _mesh_trees(key: Vector3i, gen, heights: PackedInt32Array, grid: int, town:
             var pine: bool = col.y in [Ids.BIOME_MOUNTAINS, Ids.BIOME_SNOWY]
             var crown: Color = _with_tile(Color("#426137") if pine else Color("#55723a"), Atlas.LEAVES_PINE if pine else Atlas.LEAVES)
             if col.y == Ids.BIOME_CHERRY:
-                crown = _with_tile(Color("#ba7894"), 184)
+                crown = _with_tile(Color("#ba7894"), Atlas.CHERRY_LEAVES)
             elif col.y == Ids.BIOME_AUTUMN:
                 crown = _with_tile(Color("#c3622e"), Atlas.MAPLE_AMBER if seed_value % 2 else Atlas.MAPLE_SCARLET)
             elif col.y == Ids.BIOME_SWAMP:
                 crown = _with_tile(Color("#396449"), Atlas.LEAVES)
             var bark: Color = _with_tile(Color("#614934"), Atlas.PINE_LOG_SIDE if pine else Atlas.OAK_LOG_SIDE)
+            if col.y == Ids.BIOME_CHERRY:
+                bark = _with_tile(Color("#764339"), Atlas.CHERRY_LOG)
             var crown_y: int = y + 3 + ((seed_value >> 15) & 1)
             _box(px, pz, y, 1, crown_y - y, bark)
             _box(px - 1, pz - 1, crown_y - 1, 3, 2, crown)

@@ -1,5 +1,10 @@
 # Histórico do Cuboterra
 
+### Correções em teste na 0.1.3.1
+
+- Recuperado o solo sob as copas de cerejeira na malha simplificada. Corrigidas as texturas de troncos e folhas na área local e no horizonte.
+- Quadros novos e salvos exibem as cores da pintura e da madeira independentemente da iluminação da cena.
+
 ## 0.1.3.1 · desenvolvimento
 
 - Shift + K alterna a mão ativa sem transferir itens. Poses de blocos, ferramentas e itens planos espelhadas e animação de equipar nas duas mãos.
