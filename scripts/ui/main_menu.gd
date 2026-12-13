@@ -198,20 +198,13 @@ func _build_main() -> Control:
     box.add_child(sub)
     box.add_child(UI.spacer(22.0))
     box.add_child(_menu_button("Jogar", _on_play))
-    box.add_child(_menu_button("Criar mundo", func() -> void: _show_screen("create")))
-    box.add_child(_menu_button("Mundos salvos", func() -> void: _show_screen("worlds")))
     box.add_child(_menu_button("Configurações", func() -> void: _show_screen("settings")))
     box.add_child(_menu_button("Sair", func() -> void: get_tree().quit()))
     return box
 
 
 func _on_play() -> void:
-    for w in SaveManager.list_worlds():
-        if not w.has("error"):
-            _start(w["id"])
-            return
-    _show_screen("create")
-    _toast_msg("Nenhum mundo salvo ainda: crie o seu primeiro mundo.")
+    _show_screen("worlds")
 
 
 func _start(id: String) -> void:
@@ -260,8 +253,8 @@ func _build_create() -> Control:
     _mode_opt.focus_mode = Control.FOCUS_NONE
     _row(box, "Modo de jogo", _mode_opt)
     _biomes = OptionButton.new()
-    _biomes.add_item("Normais")
-    _biomes.add_item("Expandidos ×2")
+    _biomes.add_item("Normal · ~32 chunks")
+    _biomes.add_item("Expandido · ~64 chunks")
     _row(box, "Tamanho dos biomas", _biomes)
     _diff_opt = OptionButton.new()
     for j in range(Ids.DIFFICULTY_NAMES.size()):
@@ -292,7 +285,7 @@ func _build_create() -> Control:
     ok.pressed.connect(_on_create_confirm)
     btns.add_child(ok)
     var back: Button = UI.button("Voltar", 160.0, 46.0)
-    back.pressed.connect(func() -> void: _show_screen("main"))
+    back.pressed.connect(func() -> void: _show_screen("worlds"))
     btns.add_child(back)
     box.add_child(btns)
     return panel
@@ -326,9 +319,17 @@ func _build_worlds() -> Control:
     var box := VBoxContainer.new()
     box.add_theme_constant_override("separation", 12)
     panel.add_child(box)
-    box.add_child(UI.label("Mundos salvos", 30, UI.AMBER))
+    var header := HBoxContainer.new()
+    box.add_child(header)
+    var title := UI.label("Jogar", 30, UI.AMBER)
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    header.add_child(title)
+    var create := UI.button("Criar mundo", 200.0, 44.0)
+    create.pressed.connect(func(): _show_screen("create"))
+    header.add_child(create)
+    box.add_child(UI.label("Mundos salvos", 17, UI.TEXT_DIM))
     var sc := ScrollContainer.new()
-    sc.custom_minimum_size = Vector2(700.0, 400.0)
+    sc.custom_minimum_size = Vector2(700.0, 356.0)
     sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(sc)
     _world_list = VBoxContainer.new()

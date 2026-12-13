@@ -66,6 +66,10 @@ var distant_surface: Node3D
 var chat: Control
 
 
+var petals = preload("res://scripts/systems/cherry_petals.gd").new()
+var residents = preload("res://scripts/systems/residents.gd").new()
+
+
 func _ready() -> void:
     meta = Game.current_meta
     world_id = Game.current_id
@@ -88,6 +92,10 @@ func _ready() -> void:
     _build_systems()
     _build_ui()
     _restore_world_entities()
+    add_child(residents)
+    residents.setup(self)
+    add_child(petals)
+    petals.setup(self)
     world.block_changed.connect(_on_furnace_block_changed)
     Settings.changed.connect(_on_settings_changed)
     _on_settings_changed()
@@ -114,7 +122,7 @@ func _build_world() -> void:
     world = VoxelWorldScript.new()
     world.name = "VoxelWorld"
     add_child(world)
-    world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance, Settings.quality > 0,float(meta.get("biome_scale",1.0)))
+    world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance, Settings.quality > 0,float(meta.get("biome_scale",1.0)), int(meta.get("biome_layout", 1)) < 2)
 
 
 func _build_player() -> void:
@@ -478,7 +486,6 @@ func _on_settings_changed() -> void:
     var far: float = float(world.render_distance + 2) * 16.0 * 1.6 + 60.0
     if distant_surface == null:
         player.camera.far = far
-    sky.set_far(far)
     sky.day_length = Settings.day_length_min * 60.0
 
 
@@ -698,6 +705,7 @@ func save_game() -> void:
     meta["spectator"] = spectator
     meta["time_of_day"] = sky.time_of_day
     meta["play_time"] = play_time
+    meta["weather"] = weather.climate.save_state()
     meta["last_played"] = SaveManager.now_unix()
     meta["render_distance"] = Settings.render_distance
     SaveManager.save_meta(world_id, meta)

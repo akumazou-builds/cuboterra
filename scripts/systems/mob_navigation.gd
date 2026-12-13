@@ -22,7 +22,7 @@ static func _supported(world: Node3D, p: Vector3i) -> bool:
 
 static func stance(world: Node3D, body, at: Vector3) -> bool:
     var foot := Vector3i(at.floor())
-    var snow: float = Ids.snow_height(world.get_block(foot.x,foot.y,foot.z))
+    var snow: float = Ids.layer_height(world.get_block(foot.x,foot.y,foot.z))
     if snow > 0.0:
         at.y = maxf(at.y,float(foot.y)+snow+0.002)
     if body.overlaps(world, at):

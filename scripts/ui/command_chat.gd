@@ -108,7 +108,13 @@ func _command(text: String) -> String:
         return "Use /ajuda para listar os comandos."
     match args[0].to_lower():
         "ajuda", "help":
-            return "/pos   /hora <dia|noite|0–23>   /clima <limpo|leve|forte|tempestade|neve>\n/modo <criativo|sobrevivencia>   /dar <id> [quantidade]   /tp <x> <y> <z>   /raio [x z]   /salvar"
+            return "/pos   /vila   /hora <dia|noite|0–23>   /clima <limpo|leve|forte|tempestade|neve>\n/modo <criativo|sobrevivencia>   /dar <id> [quantidade]   /tp <x> <y> <z>   /raio [x z]   /salvar"
+        "vila":
+            var village: Dictionary = preload("res://scripts/voxel/villages.gd").plan(game.world.generator, Vector2i.ZERO)
+            if village.is_empty():
+                return "Este mundo não tem vila inicial. Experimente um mundo novo."
+            var plaza: Vector3i = village.center
+            return "Praça da vila inicial · X %d, Y %d, Z %d · %d moradores" % [plaza.x, plaza.y, plaza.z, village.population]
         "pos":
             var p: Vector3 = game.player.global_position
             return "Posição %.1f, %.1f, %.1f · chunk %d, %d" % [p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4]

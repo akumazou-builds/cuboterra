@@ -810,6 +810,246 @@ def grade_atlas(atlas):
     return graded
 
 
+def regional_meat(species, cooked):
+    """Cortes na ordem ovelha, vaca, boi, cavalo, coelho, veado, abelha, Ness."""
+    c = C()
+    shapes = (
+        [(2,8),(5,5),(9,5),(12,8),(11,12),(8,14),(4,13),(2,11)],
+        [(1,9),(4,6),(9,3),(13,4),(15,7),(12,11),(6,13),(2,12)],
+        [(2,7),(12,3),(15,7),(14,10),(4,14),(2,12)],
+        [(1,8),(7,3),(12,3),(14,5),(14,9),(9,13),(4,13),(1,11)],
+        [(3,8),(5,5),(9,5),(11,7),(10,10),(6,13),(3,12)],
+        [(4,5),(9,3),(13,5),(14,8),(11,11),(7,12),(4,10)],
+        [(2,8),(5,6),(7,3),(11,3),(14,6),(13,10),(9,13),(5,13),(2,11)],
+        [(1,6),(6,3),(11,3),(15,7),(14,12),(11,14),(8,10),(4,12),(1,11)])
+    palette = [(0.90,.45,.41),(.80,.24,.23),(.69,.23,.21),(.62,.18,.23),
+               (.98,.66,.58),(.68,.17,.15),(.98,.76,.28),(.95,.46,.43)]
+    roasts = [(.73,.41,.20),(.65,.32,.14),(.75,.35,.17),(.62,.295,.17),
+              (.84,.51,.26),(.64,.25,.12),(.91,.55,.13),(.81,.39,.22)]
+    flesh = roasts[species] if cooked else palette[species]
+    cream = (.99,.87,.69) if not cooked else (.94,.65,.31)
+    bone = (.98,.91,.75)
+    if species in (0,4,5):
+        x,y = (12,4) if species != 5 else (3,12)
+        c.line(x,y,8,8,bone)
+        c.line(x+1,y,9,8,shade(bone,.8))
+        c.rect(x-1,y-2,x+1,y,bone)
+        c.rect(x+1,y,x+2,y+1,bone)
+    if species == 2:
+        for x in [3,6,9,12]:
+            c.rect(x,6-x//3,x+1,8,bone)
+    c.poly(shapes[species],flesh)
+    mask = np.all(c.a[:,:,:3]==np.array(flesh,np.float32),axis=2)
+    for y,x in zip(*np.where(mask)):
+        if not mask[y+1,x]:
+            c.set(x,y,shade(flesh,.56))
+        elif not mask[y-1,x]:
+            c.set(x,y,cream)
+        elif not mask[y,x-1]:
+            c.set(x,y,shade(flesh,1.22))
+        elif not mask[y,x+1]:
+            c.set(x,y,shade(flesh,.83))
+        elif (x+2*y)%9 == 0:
+            c.set(x,y,shade(flesh,1.12))
+    if species == 7:
+        c.line(1,10,4,11,(.16,.43,.45))
+        c.line(11,13,14,11,(.16,.43,.45))
+        c.disc(8,7,1.5,bone)
+    if species == 0:
+        c.disc(6,9,2.1,bone)
+        c.disc(6,9,1,shade(flesh,.8))
+    if cooked:
+        for x in [5,8,11]:
+            for i in range(4):
+                if mask[6+i,x+i-1]:
+                    c.set(x+i-1,6+i,shade(flesh,.48))
+    elif species in (1,2,3):
+        c.line(4,9,10,6,cream)
+        c.line(10,6,12,7,cream)
+    elif species == 6:
+        c.line(5,7,8,10,shade(flesh,.65))
+        c.line(8,5,11,8,shade(flesh,.65))
+    else:
+        c.line(6,6,8,5,shade(flesh,1.26))
+    return c.a
+
+
+def village_tiles(put):
+    """Vilas. As cores variam com a matéria, o acabamento e a direção das fibras."""
+    ochre = (.79,.53,.26)
+    wood = (.54,.34,.19)
+    oak = (.38,.235,.15)
+    ink = (.22,.15,.12)
+    iron = (.25,.26,.28)
+    brass = (.94,.67,.26)
+    pine = (.20,.41,.36)
+    stone = (.51,.50,.47)
+    clay = (.715,.345,.22)
+    rng = random.Random(235)
+    grain = np.random.default_rng(1640)
+
+    def tile(index, c, roughness=.027):
+        surface = c.a.repeat(2, axis=0).repeat(2, axis=1)
+        surface[:,:,:3] *= grain.normal(1,roughness,(32,32,1))
+        put(index, surface)
+
+    def boards(col, spacing=4):
+        c=C()
+        noisy(c,col,.14,43)
+        for x in range(0,16,spacing):
+            c.line(x,0,x,15,shade(col,.72))
+            for y in (0,6,11):
+                c.line(x+1,y,x+1,y+rng.randint(1,5),shade(col,1.18))
+        return c
+
+    for tid,base in [(235,(.92,.83,.69)),(236,(.81,.66,.49))]:
+        c=C()
+        noisy(c,base,.069,tid,.88)
+        for x,y in [(2,4),(11,13),(8,8)]:
+            c.line(x,y,x+2,y,shade(base,.935))
+            c.set(x+2,y+1,shade(base,1.045))
+        tile(tid,c,.012)
+    c=boards(oak,8)
+    for x,y in [(4,5),(12,11)]:
+        c.line(x,y-4,x-1,y+1,shade(oak,.78))
+        c.line(x-1,y+1,x,y+3,shade(oak,.78))
+        c.line(x+1,y-1,x+1,y+2,shade(oak,1.25))
+    tile(237,c)
+    c=C()
+    c.rect(0,0,15,15,shade(stone,.66))
+    for row, spans in enumerate([[5,7,4],[3,6,7],[6,5,5],[4,4,8]]):
+        x,y=0,row*4
+        for w in spans:
+            col=shade(stone,rng.uniform(.90,1.14))
+            c.rect(x,y,x+w-2,y+2,col)
+            c.line(x+1,y,x+w-2,y,shade(col,1.16))
+            c.set(x,y,shade(col,.77))
+            c.set(x+w-2,y+2,shade(col,.81))
+            x+=w
+    tile(238,c,.045)
+    for tid in (239,240,243):
+        c=C()
+        if tid==239:
+            for y in range(0,16,4):
+                for x in range(16):
+                    u=(x+y//2)%4
+                    col=shade(clay,[.75,1.16,1.03,.93][u])
+                    c.line(x,y,x,y+2,col)
+                    c.set(x,y+3,shade(col,.69 if u in (1,2) else .48))
+        else:
+            noisy(c,ochre,.17,tid)
+            for y in range(0,16,4):
+                for x in range(16):
+                    c.line(x,y,x,y+rng.randrange(1,4),shade(ochre,rng.uniform(.78,1.3)))
+            for y in (4,12):
+                if tid==243:
+                    c.line(0,y,15,y,oak)
+                    c.line(0,y+1,15,y+1,shade(wood,1.3))
+                else:
+                    for x in range(16):
+                        c.set(x,y+rng.randrange(2),shade(wood,1.17))
+        tile(tid,c)
+    c=C()
+    c.rect(0,0,15,15,iron)
+    c.rect(2,2,13,13,brass)
+    c.rect(3,3,12,12,(1,.82,.39))
+    c.rect(5,4,10,11,(1,.96,.69))
+    for x in [1,14]:
+        c.line(x,1,x,14,wood)
+        c.set(x,1,brass)
+        c.set(x,14,brass)
+    tile(241,c,.009)
+    c=boards(wood,3)
+    for y in (2,12):
+        c.rect(0,y,15,y+1,iron)
+        c.line(0,y,15,y,shade(iron,1.52))
+        for x in (3,11):
+            c.set(x,y+1,shade(iron,2.3))
+    tile(242,c)
+    c=C()
+    for x,y in [(1,4),(10,4),(5,1),(13,2),(8,6),(3,7)]:
+        c.line(x,15,x,y,(.61,.56,.22))
+        c.line(x,12,x-3,9,(.78,.68,.25))
+        for h in (1,3,5):
+            c.line(x-1,y+h-1,x,y+h,brass)
+            c.set(x+1,y+h-1,ochre)
+        c.set(x,y-1,(1,.93,.61))
+    tile(244,c)
+    for tid,base in [(245,wood),(248,wood),(249,oak),(254,stone),(255,wood),(124,wood)]:
+        c=boards(base,8 if tid in [245,249] else 4)
+        if tid in (248,254,255,124):
+            c.a=c.a.transpose(1,0,2)
+        tile(tid,c)
+    for tid in (122,123,246,247,253):
+        c=boards(pine if tid==246 else wood)
+        if tid in (122,246,247):
+            for dx in (-1,0,1):
+                c.line(0,13+dx,15,2+dx,oak)
+                if tid==247:
+                    c.line(0,2+dx,15,13+dx,oak)
+        for y in (1,12):
+            c.rect(0,y,15,y+2,iron if tid==123 else oak)
+            c.line(0,y,15,y,shade(iron,1.55) if tid==123 else wood)
+            for x in (1,14):
+                c.set(x,y+1,brass if tid==253 else shade(iron,1.86))
+        if tid in (123,253):
+            c.rect(11,7,13,9,ink)
+            c.rect(11,7,12,8,brass)
+        tile(tid,c)
+    c=C()
+    noisy(c,(.66,.23,.20),.12,250)
+    c.rect(0,0,15,4,(.93,.83,.65))
+    c.line(0,5,15,5,brass)
+    c.line(0,14,15,14,brass)
+    for x in range(2,16,5):
+        c.set(x,9,brass)
+        c.set(x,11,brass)
+        c.line(x-1,10,x+1,10,brass)
+    tile(250,c)
+    c=boards(ochre,8)
+    c.a=c.a.transpose(1,0,2)
+    c.rect(3,7,11,8,oak)
+    c.poly([(9,4),(14,8),(9,12)],oak)
+    tile(251,c)
+    c=C()
+    noisy(c,clay,.14,252)
+    c.rect(0,1,15,3,shade(clay,.74))
+    c.line(0,2,15,2,shade(clay,1.12))
+    c.line(0,8,15,8,ochre)
+    for x in range(0,16,4):
+        c.line(x,9,x+2,11,brass)
+        c.line(x+2,11,x+4,9,brass)
+    tile(252,c)
+
+    # Bosque de outono e campo de lavanda.
+    for tid,base in [(74,(.88,.46,.105)),(75,(.77,.225,.112))]:
+        c=leaves(base,tid)
+        for x,y in [(1,1),(3,8),(6,5),(9,13),(11,2),(13,9)]:
+            c.line(x,y,x+1,y+1,shade(base,.73))
+            c.line(x+1,y,x+2,y,shade(base,1.19))
+        tile(tid,c,.032)
+    c=C()
+    for x,y in [(3,5),(8,1),(13,4)]:
+        c.line(8,15,x,y+4,(.25,.42,.26))
+        c.line(8,15,x,10,(.41,.57,.31))
+        for h in range(6):
+            c.set(x,y+h,(.54,.34,.78))
+            c.set(x+1-2*(h%2),y+h,(.73,.57,.88) if h%2 else (.42,.29,.63))
+        c.set(x,y,(.84,.73,.96))
+    tile(76,c,.012)
+    c=C()
+    noisy(c,(.95,.71,.74),.078,77)
+    for i,(x,y) in enumerate([(1,1),(6,0),(11,2),(14,1),(0,6),(4,4),(8,5),
+                              (13,7),(2,9),(6,9),(10,10),(14,11),(1,14),(5,13),(9,14),(12,14)]):
+        pink=[(.88,.48,.58),(1,.84,.84),(.94,.59,.67),(1,.77,.79)][i%4]
+        sign=1 if i%3 else -1
+        c.line(x,y,x+sign,y+1,pink)
+        c.set(x+sign,y,pink)
+        c.set(x,y+1,shade(pink,.92))
+        c.set(x-sign,y+1,shade(pink,1.08))
+    tile(77,c,.018)
+
+
 def build_atlas():
     atlas = np.zeros((ATLAS_SIZE, ATLAS_SIZE, 4), np.float32)
     for name, index in T.items():
@@ -985,6 +1225,10 @@ def build_atlas():
             facets[(abs(x-16) <= 1) & ((y % 9) < 6)] *= 1.6
         surface[:,:,:3] = np.asarray(color) * facets[:,:,None]
         put(index, surface)
+    village_tiles(put)
+    for species in range(8):
+        put(87+species, regional_meat(species, False))
+        put(102+species, regional_meat(species, True))
     atlas = grade_atlas(atlas)
     img = (np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8)
     return Image.fromarray(img, 'RGBA')

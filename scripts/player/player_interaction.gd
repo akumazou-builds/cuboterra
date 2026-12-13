@@ -266,8 +266,13 @@ func _break_block(pos: Vector3i) -> void:
         tt = ItemDB.tool_type(s.id)
         tier = ItemDB.tool_tier(s.id)
     var center := Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5)
-    if id == Ids.CHEST:
+    if id in [Ids.CHEST, Ids.BARREL, Ids.CRATE]:
         get_parent().spill_chest(pos)
+    if id in [Ids.DOOR, Ids.DOOR_OPEN, Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN]:
+        var dy := -1 if id in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN] else 1
+        var mate: int = world.get_block(pos.x, pos.y + dy, pos.z)
+        if (dy == 1 and mate in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN]) or (dy == -1 and mate in [Ids.DOOR, Ids.DOOR_OPEN]):
+            world.set_block(pos.x, pos.y + dy, pos.z, Ids.AIR)
     world.set_block(pos.x, pos.y, pos.z, Ids.AIR)
     get_parent().count_event("Blocos quebrados")
     Sfx.play_block("break", BlockDB.sound_of(id))
@@ -323,6 +328,10 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
     var s = inventory.get_stack(active_slot())
     var item_id: int = s.id if s != null else Ids.AIR
     var damage := hand_damage(item_id, active_hand)
+    if player.consume_jump_critical():
+        damage *= 1.5
+        message.emit("Golpe crítico! ×1,5")
+        get_parent().count_event("Golpes críticos")
     if mobs.animals.has(res.mob):
         res.mob.hurt(damage, player.global_position, true)
     else:
@@ -371,6 +380,25 @@ func _give_harvest(id: int,n: int) -> void:
         drops.spawn(player.eye_position(),id,remaining)
 
 
+func _toggle_panel(pos: Vector3i, id: int) -> void:
+    var cells: Array[Vector3i] = [pos]
+    if id in [Ids.DOOR, Ids.DOOR_OPEN]:
+        if world.get_block(pos.x, pos.y+1, pos.z) in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN]:
+            cells.append(pos + Vector3i.UP)
+    elif id in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN]:
+        if world.get_block(pos.x, pos.y-1, pos.z) in [Ids.DOOR, Ids.DOOR_OPEN]:
+            cells.append(pos + Vector3i.DOWN)
+    for cell in cells:
+        if BlockDB.is_solid_block(BlockDB.TOGGLE[id]):
+            if player.body.intersects_cell(cell.x, cell.y, cell.z) or (mobs != null and mobs.cell_blocked(cell)):
+                return
+    for cell in cells:
+        var current: int = world.get_block(cell.x,cell.y,cell.z)
+        world.set_block(cell.x,cell.y,cell.z,BlockDB.TOGGLE[current])
+    player.swing_arm(1)
+    Sfx.play("open", -5.0, 0.9 if BlockDB.is_solid_block(id) else 1.15)
+
+
 func _handle_use(delta: float) -> void:
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
@@ -379,6 +407,10 @@ func _handle_use(delta: float) -> void:
     if Input.is_action_just_pressed("use") and _use_vehicle_or_animal(s):
         return
     if Input.is_action_just_pressed("use") and not target.is_empty() and not player.sneaking:
+        if BlockDB.TOGGLE.has(int(target.id)):
+            _toggle_panel(target.pos, int(target.id))
+            _place_cd = 0.25
+            return
         var act: int = BlockDB.interaction_of(int(target["id"]))
         if act != BlockDB.ACT_NONE:
             open_ui.emit(act, target["pos"])
@@ -462,7 +494,10 @@ func _use_vehicle_or_animal(stack) -> bool:
         point = Vector3(target["pos"] + target["normal"]) + Vector3(0.5,0.01,0.5)
     if not world.is_simulation_active(floori(point.x),floori(point.z)):
         return true
-    var animal = mobs.spawn_animal(kind,point,{"persistent":true,"juvenile":kind==5,"growth":game.play_time+120.0})
+    var young: bool = kind == 5 or (egg and player.sneaking and kind != 4)
+    if young and kind == 3:
+        kind = 5
+    var animal = mobs.spawn_animal(kind,point,{"persistent":true,"juvenile":young,"growth":game.play_time+120.0})
     if animal == null:
         message.emit("O Ness precisa de espaço para nadar.")
         return true
@@ -492,9 +527,17 @@ func _try_place(s) -> bool:
             return false
     if not world.supports(id, pos):
         return false
+    if id == Ids.DOOR:
+        var high := pos + Vector3i.UP
+        if world.get_block(high.x,high.y,high.z) != Ids.AIR or player.body.intersects_cell(high.x,high.y,high.z):
+            return false
+        if mobs != null and mobs.cell_blocked(high):
+            return false
     var placed: bool = world.place_long_grass(pos) if id == Ids.LONG_GRASS else world.set_block(pos.x, pos.y, pos.z, id)
     if not placed:
         return false
+    if id == Ids.DOOR:
+        world.set_block(pos.x, pos.y+1, pos.z, Ids.DOOR_TOP)
     get_parent().count_event("Blocos colocados")
     Sfx.play_block("place", BlockDB.sound_of(id), -2.0)
     if not creative:

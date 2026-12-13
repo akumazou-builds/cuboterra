@@ -42,6 +42,34 @@ static func _build_recipes() -> Array:
         {"id": Ids.TULAMEENITE_INGOT, "n": 1, "unordered": [Ids.IRON_INGOT, Ids.COPPER_INGOT, Ids.PLATINUM_INGOT]},
         _r(Ids.BRICKS, 1, [[Ids.BRICK, Ids.BRICK], [Ids.BRICK, Ids.BRICK]], true),
     ]
+    var wheat := Ids.WHEAT
+    var clay := Ids.BRICK
+    r.append_array([
+        _r(Ids.PLASTER, 4, [[Ids.CEMENT, Ids.SAND]]),
+        _r(Ids.BEIGE_PLASTER, 2, [[Ids.PLASTER, Ids.DIRT]]),
+        _r(Ids.TIMBER, 4, [[Ids.LOG_OAK], [Ids.LOG_OAK]]),
+        _r(Ids.COBBLE, 2, [[stone, Ids.GRAVEL]]),
+        _r(Ids.ROOF_TILE, 4, [[clay, clay, clay]], true),
+        _r(Ids.THATCH, 4, [[wheat, wheat], [wheat, wheat]]),
+        _r(Ids.LANTERN, 1, [[Ids.IRON_INGOT], [Ids.TORCH], [Ids.GLASS]], true),
+        _r(Ids.BARREL, 1, [[plank, Ids.IRON_INGOT, plank], [plank, 0, plank], [plank, plank, plank]], true),
+        _r(Ids.HAY, 1, [[wheat, wheat, wheat], [wheat, wheat, wheat], [wheat, wheat, wheat]], true),
+        _r(wheat, 9, [[Ids.HAY]]),
+        _r(Ids.FENCE, 3, [[stick, plank, stick], [stick, plank, stick]], true),
+        _r(Ids.SHUTTER, 2, [[stick, plank], [stick, plank]]),
+        _r(Ids.CRATE, 1, [[stick, plank, stick], [plank, 0, plank], [stick, plank, stick]], true),
+        _r(Ids.TABLE, 1, [[plank, plank, plank], [stick, 0, stick]], true),
+        _r(Ids.CHAIR, 1, [[plank, 0], [plank, plank], [stick, stick]], true),
+        _r(Ids.BED, 1, [[Ids.WOOL, Ids.WOOL], [plank, plank]]),
+        _r(Ids.SIGN, 2, [[plank, plank, plank], [0, stick, 0]], true),
+        _r(Ids.POT, 1, [[clay, 0, clay], [0, clay, 0]], true),
+        _r(Ids.DOOR, 2, [[plank, plank], [plank, plank], [plank, plank]], true),
+        _r(Ids.STAIRS, 4, [[stone, 0, 0], [stone, stone, 0], [stone, stone, stone]], true),
+        _r(Ids.SLAB, 6, [[stone, stone, stone]], true),
+        _r(Ids.GATE, 1, [[plank, stick, plank], [plank, stick, plank]], true),
+        _r(Ids.TRAPDOOR, 2, [[plank, plank, plank], [plank, plank, plank]], true),
+        _r(Ids.BENCH, 1, [[plank, plank], [stick, stick]])
+    ])
     var materials: Array[int] = [plank, stone, Ids.IRON_INGOT]
     for i in range(materials.size()):
         var m: int = materials[i]
@@ -103,6 +131,8 @@ static func _build_smelt() -> Array:
     s.append({"in": Ids.GOLD_ORE, "out": Ids.GOLD_INGOT})
     s.append({"in": Ids.SAND, "out": Ids.GLASS})
     s.append({"in": Ids.DIRT, "out": Ids.BRICK})
+    for i in range(Ids.MEAT_NAMES.size()):
+        s.append({"in": Ids.CUT_FIRST+i, "out": Ids.ROAST_FIRST+i})
     s.append({"in": Ids.RAW_MEAT, "out": Ids.COOKED_MEAT})
     s.append({"in": Ids.LOG_OAK, "out": Ids.COAL})
     s.append({"in": Ids.LOG_PINE, "out": Ids.COAL})

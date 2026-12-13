@@ -1,4 +1,5 @@
 extends Node3D
+const Feedback = preload("res://scripts/systems/mob_feedback.gd")
 ## Inimigo noturno básico ("Sombra"): persegue o jogador, ataca corpo a corpo, recebe dano e morre.
 ## Modelo voxel texturizado; movimento e colisão pela mesma física de voxels do jogador.
 
@@ -180,7 +181,7 @@ func _die(loot: bool) -> void:
     if loot and manager != null:
         manager.drop_loot(global_position + Vector3(0.0, 0.5, 0.0))
     died.emit(self)
-    queue_free()
+    Feedback.fall(self, body.half_w)
 
 
 func _physics_process(delta: float) -> void:

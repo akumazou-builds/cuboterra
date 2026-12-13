@@ -3,6 +3,7 @@ extends RefCounted
 ## cavernas, minérios, árvores, vegetação e rochas. Pode rodar em threads de trabalho.
 
 const Ids = preload("res://scripts/core/ids.gd")
+const Villages = preload("res://scripts/voxel/villages.gd")
 
 const SEA_LEVEL := 40
 
@@ -22,11 +23,21 @@ var n_cave3: FastNoiseLite
 var n_fungi: FastNoiseLite
 
 
+var legacy_biomes := false
 var biome_scale: float = 1.0
 var n_cherry: FastNoiseLite
+var regions: FastNoiseLite
+const REGION_SIZE := 512
+const REGIONS := [
+    Ids.BIOME_PLAINS, Ids.BIOME_FOREST, Ids.BIOME_DENSE_FOREST, Ids.BIOME_DESERT,
+    Ids.BIOME_MOUNTAINS, Ids.BIOME_SAVANNA, Ids.BIOME_FUNGI, Ids.BIOME_CHERRY,
+    Ids.BIOME_MEADOW, Ids.BIOME_SWAMP, Ids.BIOME_AUTUMN, Ids.BIOME_LAVENDER,
+    Ids.BIOME_PLAINS, Ids.BIOME_FOREST, Ids.BIOME_CHERRY, Ids.BIOME_MEADOW
+]
 
 
-func _init(p_seed: int = 0, scale: float = 1.0) -> void:
+func _init(p_seed: int = 0, scale: float = 1.0, legacy_layout: bool = false) -> void:
+    legacy_biomes = legacy_layout
     biome_scale = clampf(scale,1.0,2.0)
     seed_value = p_seed & 0x7fffffff
     n_cont = _make_noise(1, 0.0022, 4)
@@ -43,6 +54,16 @@ func _init(p_seed: int = 0, scale: float = 1.0) -> void:
     n_cave3 = _make_noise(12, 0.011, 2)
     n_fungi = _make_noise(13, 0.0039 / biome_scale, 2)
     n_cherry = _make_noise(14, 0.0043 / biome_scale, 2)
+    if not legacy_biomes:
+        # Uma célula por 32 ou 64 chunks em média. Não muda a altura do terreno.
+        regions = _make_noise(15, 1.0 / (REGION_SIZE * biome_scale), 1)
+        regions.noise_type = FastNoiseLite.TYPE_CELLULAR
+        regions.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN_SQUARED
+        regions.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
+        regions.domain_warp_enabled = true
+        regions.domain_warp_amplitude = 55.0 * biome_scale
+        regions.domain_warp_frequency = 0.004 / biome_scale
+        regions.domain_warp_fractal_octaves = 2
 
 
 func _make_noise(offset: int, freq: float, octaves: int) -> FastNoiseLite:
@@ -91,6 +112,10 @@ func column(wx: int, wz: int) -> Vector2i:
         if h > bed:
             h = lerpf(h, bed, rf * 0.9)
     var hi: int = clampi(roundi(h), 4, 122)
+    if not legacy_biomes:
+        var region := regions.get_noise_2d(x, z)
+        var index := clampi(floori((region + 1.0) * 0.5 * REGIONS.size()), 0, REGIONS.size() - 1)
+        return Vector2i(hi, REGIONS[index])
     var t: float = n_temp.get_noise_2d(x, z)
     var hu: float = n_humid.get_noise_2d(x, z)
     var biome: int = Ids.BIOME_PLAINS
@@ -157,6 +182,8 @@ func generate_chunk(chunk) -> void:
     _place_rocks(blocks, hmap, bio, rng)
     _place_trees(blocks, x0, z0)
     _place_plants(blocks, hmap, bio, x0, z0)
+    if not legacy_biomes:
+        Villages.new().stamp(self, blocks, hmap, Vector2i(x0,z0))
     chunk.blocks = blocks
     chunk.biomes = bio
 
@@ -184,7 +211,9 @@ func _fill_column(blocks: PackedByteArray, lx: int, lz: int, wx: int, wz: int, h
             fill_block = Ids.STONE
             if _hash3(wx, wz, 6) % 6 == 0:
                 top_block = Ids.GRAVEL
-    if h <= SEA_LEVEL + 1 and biome != Ids.BIOME_MOUNTAINS:
+    if biome == Ids.BIOME_SWAMP and h >= SEA_LEVEL - 3:
+        top_block = Ids.DIRT if h < SEA_LEVEL else Ids.GRASS
+    elif h <= SEA_LEVEL + 1 and biome != Ids.BIOME_MOUNTAINS:
         top_block = Ids.SAND
         fill_block = Ids.SAND
         fill_depth = 3
@@ -297,7 +326,13 @@ func _tree_chance(biome: int, h: int) -> float:
     if biome == Ids.BIOME_FUNGI:
         return 0.21
     if biome == Ids.BIOME_CHERRY:
-        return 0.39
+        return 0.39 if legacy_biomes else 0.58
+    if biome == Ids.BIOME_AUTUMN:
+        return 0.52
+    if biome == Ids.BIOME_SWAMP:
+        return 0.29
+    if biome == Ids.BIOME_MEADOW or biome == Ids.BIOME_LAVENDER:
+        return 0.025
     if biome == Ids.BIOME_FOREST:
         return 0.55
     if biome == Ids.BIOME_DENSE_FOREST:
@@ -333,16 +368,22 @@ func _place_trees(blocks: PackedByteArray, x0: int, z0: int) -> void:
             var roll: float = float((h1 >> 4) & 1023) / 1023.0
             if roll > chance:
                 continue
-            if col.x <= SEA_LEVEL + 1 or col.x > 100:
+            var minimum := SEA_LEVEL - 1 if col.y == Ids.BIOME_SWAMP else SEA_LEVEL + 1
+            if col.x <= minimum or col.x > 100:
                 continue
             _build_tree(blocks, x0, z0, tx, tz, col.x + 1, col.y, h1)
-            if col.y in [Ids.BIOME_PLAINS,Ids.BIOME_FOREST,Ids.BIOME_CHERRY] and _hash3(tx,tz,913)%23==0:
+            if col.y in [Ids.BIOME_PLAINS,Ids.BIOME_FOREST,Ids.BIOME_CHERRY,Ids.BIOME_MEADOW,Ids.BIOME_LAVENDER] and _hash3(tx,tz,913)%23==0:
                 _put(blocks,x0,z0,tx+1,col.x+2,tz,Ids.NATURAL_HIVE,false)
 
 
 func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by: int, biome: int, hs: int) -> void:
     if biome == Ids.BIOME_CHERRY:
         var height: int = 4 + (hs & 1)
+        if not legacy_biomes:
+            height += (hs >> 10) & 1
+            for sign_x in [-1, 1]:
+                _put(blocks, x0, z0, tx+sign_x, by+height-2, tz, Ids.CHERRY_LOG, true)
+                _put(blocks, x0, z0, tx+sign_x*2, by+height-1, tz, Ids.CHERRY_LOG, true)
         for y in range(height):
             _put(blocks,x0,z0,tx,by+y,tz,Ids.CHERRY_LOG,true)
         for y in range(height-2,height+2):
@@ -351,6 +392,8 @@ func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by
                 for dx in range(-radius,radius+1):
                     if absi(dx)+absi(dz) < radius+2:
                         _put(blocks,x0,z0,tx+dx,by+y,tz+dz,Ids.CHERRY_LEAVES,false)
+                        if not legacy_biomes and y == height - 2 and maxi(absi(dx),absi(dz)) == 3 and _hash3(tx+dx,tz+dz,201)%3 == 0:
+                            _put(blocks,x0,z0,tx+dx,by+y-1,tz+dz,Ids.CHERRY_LEAVES,false)
         return
     if biome == Ids.BIOME_FUNGI:
         var height: int = 3 + (hs & 3)
@@ -367,7 +410,7 @@ func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by
     var kind: int = 0
     if biome == Ids.BIOME_SNOWY or biome == Ids.BIOME_MOUNTAINS:
         kind = 1
-    elif biome == Ids.BIOME_SAVANNA:
+    elif biome == Ids.BIOME_SAVANNA or biome == Ids.BIOME_SWAMP:
         kind = 2
     var hr: int = (hs >> 14) & 7
     if kind == 0:
@@ -415,6 +458,10 @@ func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by
                     if absi(dx3) == r3 and absi(dz3) == r3:
                         continue
                     _put(blocks, x0, z0, tx + dx3, ly3, tz + dz3, Ids.LEAVES, false)
+                    if biome == Ids.BIOME_SWAMP and ly3 == top3 and maxi(absi(dx3),absi(dz3)) == 3:
+                        var drape := _hash3(tx+dx3,tz+dz3,115) % 4
+                        for below in range(1, drape+1):
+                            _put(blocks, x0, z0, tx+dx3, ly3-below, tz+dz3, Ids.LEAVES, false)
 
 
 func _put(blocks: PackedByteArray, x0: int, z0: int, wx: int, y: int, wz: int, id: int, is_log: bool) -> void:
@@ -434,7 +481,7 @@ func _place_plants(blocks: PackedByteArray, hmap: PackedInt32Array, bio: PackedB
         for lx in range(16):
             var col: int = lx + (lz << 4)
             var h: int = hmap[col]
-            if h <= SEA_LEVEL + 1 or h >= 120:
+            if h >= 120 or h < SEA_LEVEL or (h <= SEA_LEVEL + 1 and bio[col] != Ids.BIOME_SWAMP):
                 continue
             var surf: int = blocks[col + (h << 8)]
             if blocks[col + ((h + 1) << 8)] != Ids.AIR:
@@ -447,7 +494,34 @@ func _place_plants(blocks: PackedByteArray, hmap: PackedInt32Array, bio: PackedB
             if surf == Ids.MYCELIUM and r < 0.19:
                 pid = Ids.MUSHROOM_RED if (hv & 1) == 0 else Ids.MUSHROOM_BROWN
             elif surf == Ids.GRASS:
-                if biome == Ids.BIOME_PLAINS:
+                if biome == Ids.BIOME_MEADOW:
+                    if r < 0.24:
+                        pid = flower
+                    elif r < 0.37:
+                        pid = Ids.TALL_GRASS
+                elif biome == Ids.BIOME_LAVENDER:
+                    # Faixas largas e ligeiramente sinuosas de flores.
+                    var row := posmod(x0 + lx + floori(2.0 * sin((z0 + lz) * 0.11)), 6)
+                    if r < (0.52 if row < 4 else 0.09):
+                        pid = Ids.FLOWER_RED
+                    elif r < 0.18:
+                        pid = Ids.TALL_GRASS
+                elif biome == Ids.BIOME_SWAMP:
+                    if r < 0.25:
+                        pid = Ids.TALL_GRASS
+                    elif r < 0.32:
+                        pid = Ids.MUSHROOM_BROWN
+                elif biome == Ids.BIOME_AUTUMN:
+                    if r < 0.08:
+                        pid = Ids.BERRY_BUSH
+                    elif r < 0.15:
+                        pid = Ids.MUSHROOM_RED
+                elif biome == Ids.BIOME_CHERRY and not legacy_biomes:
+                    if r < 0.11:
+                        pid = flower
+                    elif r < 0.18:
+                        pid = Ids.TALL_GRASS
+                elif biome == Ids.BIOME_PLAINS:
                     if r < 0.14:
                         pid = Ids.TALL_GRASS
                     elif r < 0.17:

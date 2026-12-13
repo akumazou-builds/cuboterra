@@ -52,7 +52,7 @@ func create_world(world_name: String, seed_value: int, mode: int, difficulty: in
     var now: int = now_unix()
     var meta: Dictionary = {
         "version": SAVE_VERSION, "name": world_name.strip_edges(), "seed": seed_value, "mode": mode,
-        "difficulty": difficulty, "render_distance": render_distance, "biome_scale": clampf(biome_scale,1.0,2.0), "created": now, "last_played": now,
+        "difficulty": difficulty, "render_distance": render_distance, "biome_scale": clampf(biome_scale,1.0,2.0), "biome_layout": 2, "created": now, "last_played": now,
         "play_time": 0.0, "time_of_day": 0.3, "day": 1,
     }
     if not save_meta(id, meta):

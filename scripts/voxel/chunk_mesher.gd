@@ -7,6 +7,7 @@ const Ids = preload("res://scripts/core/ids.gd")
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
 const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
 
+const BiomeAtlas = preload("res://scripts/voxel/texture_atlas.gd")
 const PLANE := 324
 const ROW := 18
 const AO_LEVELS: Array = [0.5, 0.68, 0.84, 1.0]
@@ -199,6 +200,12 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                 if b == 0:
                     continue
                 var shape: int = shape_tbl[b]
+                if shape == BlockDB.SHAPE_DETAIL:
+                    var ci_detail := x + 1 + (z + 1) * ROW
+                    var sky_detail := _sky(hard[ci_detail], soft[ci_detail], y)
+                    var light_detail := _block_light(ox+x, y, oz+z) if have_torches else 0.0
+                    _detail(b, Vector3(x,ly,z), sky_detail, light_detail, rects[tiles[b*3+2]], pad, idx)
+                    continue
                 if shape == BlockDB.SHAPE_CROSS:
                     _emit_cross(b, x, y, ly, z, hard, soft, biomes, ox, oz, have_torches, tiles, rects, tinted_tbl)
                     continue
@@ -209,10 +216,10 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                 if is_liquid:
                     ytop = _water_top(pad, idx)
                 elif is_layer:
-                    ytop = Ids.snow_height(b)
+                    ytop = Ids.layer_height(b)
                 var tint: float = 0.0
                 if tinted_tbl[b] == 1:
-                    tint = float(biomes[x + (z << 4)]) / 8.0
+                    tint = float(biomes[x + (z << 4)]) / 16.0
                 for f in range(6):
                     var off: int = f_off[f]
                     var nb: int = pad[idx + off]
@@ -225,8 +232,8 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                         ybottom = _water_top(pad, idx + off)
                         if ybottom >= ytop:
                             continue
-                    elif is_layer and Ids.is_snow_layer(nb) and f != 2 and f != 3:
-                        ybottom = Ids.snow_height(nb)
+                    elif is_layer and Ids.is_layer(nb) and f != 2 and f != 3:
+                        ybottom = Ids.layer_height(nb)
                         if ybottom >= ytop:
                             continue
                     elif trans and not is_liquid and nb == b:
@@ -245,6 +252,8 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                         tile = tiles[b * 3]
                     elif f == 3:
                         tile = tiles[b * 3 + 1]
+                    if b == Ids.LEAVES and biomes[x + (z << 4)] == Ids.BIOME_AUTUMN:
+                        tile = BiomeAtlas.MAPLE_AMBER if (((ox+x) >> 2) + ((oz+z) >> 2)) % 2 == 0 else BiomeAtlas.MAPLE_SCARLET
                     var rect: Rect2 = rects[tile]
                     if trans:
                         var alpha: float = 0.62 if is_liquid else 1.0
@@ -312,11 +321,13 @@ func _emit_cross(b: int, x: int, y: int, local_y: int, z: int, hard: PackedByteA
         blk = _block_light(ox + x, y, oz + z)
     var tint: float = 0.0
     if tinted_tbl[b] == 1:
-        tint = float(biomes[x + (z << 4)]) / 8.0
+        tint = float(biomes[x + (z << 4)]) / 16.0
     var col := Color(sky, blk, 1.0, tint)
     if b == Ids.TORCH:
         col = Color(0.0, 1.0, 1.0, 0.0)
     var rect: Rect2 = rects[tiles[b * 3 + 2]]
+    if b == Ids.FLOWER_RED and biomes[x + (z << 4)] == Ids.BIOME_LAVENDER:
+        rect = rects[BiomeAtlas.LAVENDER]
     var fx: float = float(x)
     var fy: float = float(local_y)
     var fz: float = float(z)
@@ -333,3 +344,54 @@ func _emit_cross(b: int, x: int, y: int, local_y: int, z: int, hard: PackedByteA
             _ouv.push_back(Vector2(rect.position.x + u.x * rect.size.x, rect.position.y + u.y * rect.size.y))
             _oc.push_back(col)
         _oi.append_array(PackedInt32Array([qbase, qbase + 1, qbase + 2, qbase, qbase + 2, qbase + 3, qbase, qbase + 2, qbase + 1, qbase, qbase + 3, qbase + 2]))
+
+# Peças pequenas usam as mesmas texturas e o mesmo lote opaco da seção.
+func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: PackedByteArray, idx: int) -> void:
+    var parts: Array[AABB] = []
+    match b:
+        Ids.TABLE, Ids.CHAIR, Ids.BENCH, Ids.BED:
+            var level := 0.84 if b == Ids.TABLE else 0.5
+            var thickness := 0.32 if b == Ids.BED else 0.15
+            var inset := 0.16 if b == Ids.CHAIR else 0.0
+            var depth := 0.18 if b == Ids.BENCH else inset
+            parts.append(AABB(Vector3(inset,level-thickness,depth),Vector3(1-2*inset,thickness,1-2*depth)))
+            for dx in [inset+0.035, 0.84-inset]:
+                for dz in [depth+0.035, 0.84-depth]:
+                    parts.append(AABB(Vector3(dx,0,dz),Vector3(0.125,level-thickness,0.125)))
+            if b == Ids.CHAIR:
+                parts.append(AABB(Vector3(0.16,0.5,0.16),Vector3(0.68,0.5,0.12)))
+        Ids.LANTERN:
+            parts.append(AABB(Vector3(0.25,0.06,0.25),Vector3(0.5,0.63,0.5)))
+            parts.append(AABB(Vector3(0.2,0.69,0.2),Vector3(0.6,0.1,0.6)))
+            parts.append(AABB(Vector3(0.42,0.79,0.42),Vector3(0.16,0.21,0.16)))
+        Ids.POT:
+            parts.append(AABB(Vector3(0.3,0,0.3),Vector3(0.4,0.37,0.4)))
+            parts.append(AABB(Vector3(0.25,0.37,0.25),Vector3(0.5,0.12,0.5)))
+        Ids.SIGN:
+            parts.append(AABB(Vector3(0.44,0,0.44),Vector3(0.12,0.45,0.12)))
+            parts.append(AABB(Vector3(0,0.45,0.43),Vector3(1,0.54,0.14)))
+        Ids.FENCE:
+            parts.append(AABB(Vector3(0.39,0,0.39),Vector3(0.22,1,0.22)))
+            for f in [0,1,4,5]:
+                var adjacent: int = pad[idx + Geo.FACE_OFF[f]]
+                if adjacent != Ids.GATE_OPEN and not BlockDB.is_solid_block(adjacent):
+                    continue
+                for h in [0.3,0.74]:
+                    if f < 2:
+                        parts.append(AABB(Vector3(0.61 if f == 0 else 0.0,h,0.43),Vector3(0.39,0.13,0.14)))
+                    else:
+                        parts.append(AABB(Vector3(0.43,h,0.61 if f == 4 else 0.0),Vector3(0.14,0.13,0.39)))
+        Ids.STAIRS:
+            parts.append(AABB(Vector3.ZERO,Vector3(1,0.5,1)))
+            parts.append(AABB(Vector3(0,0.5,0),Vector3(1,0.5,0.5)))
+        _:
+            parts.append(BlockDB.selection_box(b))
+    for piece in parts:
+        for face in range(6):
+            var start := _ov.size()
+            var color := Color(sky, light, Geo.FACE_SHADE[face], 0.0)
+            for corner in range(4):
+                _ov.append(at + piece.position + piece.size * Geo.FACE_VERTS[face][corner])
+                _ouv.append(rect.position + rect.size * Geo.FACE_UVS[face][corner])
+                _oc.append(color)
+            _oi.append_array(PackedInt32Array([start,start+1,start+2,start,start+2,start+3]))

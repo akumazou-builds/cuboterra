@@ -92,17 +92,29 @@ func _update_ymax() -> void:
 
 func scan_torches() -> void:
     torches.clear()
-    var i: int = blocks.find(Ids.TORCH)
-    while i >= 0:
-        torches.append(Vector3i(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15)))
-        i = blocks.find(Ids.TORCH, i + 1)
+    for light_id in [Ids.TORCH, Ids.LANTERN]:
+        var i: int = blocks.find(light_id)
+        while i >= 0:
+            torches.append(Vector3i(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15)))
+            i = blocks.find(light_id, i + 1)
 
 # Índices esparsos montados no worker. Durante o jogo, só uma edição altera o índice.
 var flowers: Dictionary = {}
 var bee_homes: Dictionary = {}
+# Por coluna, somente a folha de cerejeira inferior pode soltar pétalas.
+var cherry_columns: Dictionary = {}
 
 func index_habitat(i: int) -> void:
     var id: int = blocks[i]
+    var column := i & 255
+    if id == Ids.CHERRY_LEAVES:
+        cherry_columns[column] = mini(i >> 8, int(cherry_columns.get(column, HEIGHT)))
+    elif cherry_columns.get(column, -1) == (i >> 8):
+        cherry_columns.erase(column)
+        for j in range(i + 256, VOLUME, 256):
+            if blocks[j] == Ids.CHERRY_LEAVES:
+                cherry_columns[column] = j >> 8
+                break
     if id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW]:
         flowers[i]=true
     else:
@@ -134,7 +146,7 @@ func index_cell(i: int) -> void:
         wet_edges[i] = true
 
 func build_simulation_index() -> void:
-    for id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.HIVE,Ids.NATURAL_HIVE,Ids.FULL_HIVE]:
+    for id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.CHERRY_LEAVES,Ids.HIVE,Ids.NATURAL_HIVE,Ids.FULL_HIVE]:
         var i: int = blocks.find(id)
         while i>=0:
             index_habitat(i)

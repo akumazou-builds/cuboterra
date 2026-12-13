@@ -1,5 +1,16 @@
 # Cuboterra 0.1.2 · em desenvolvimento
 
+## Testar as novidades da 0.1.2
+
+Em **Jogar**, escolha um mundo salvo ou selecione **Criar mundo**. Experimente a seed 121126 em escala normal e digite `/vila` para localizar a praça inicial. Em mundos novos, os biomas têm aproximadamente 32 chunks na escala normal e 64 na expandida. O contorno é irregular. Os mundos anteriores mantêm a geração antiga.
+
+- Há pradarias floridas, pântanos, florestas de outono e campos de lavanda. O clima natural é regional, com áreas de 32 × 32 chunks e períodos de dois ciclos completos. Atravessar uma fronteira pode mudar o clima antes do fim do período.
+- Perto das cerejeiras, uma camada de pétalas se deposita em terreno livre a cada 120 segundos de jogo ativo. A sétima encerra a contagem. O limite é o menor entre oito chunks e a distância de simulação. O tempo longe da árvore não se acumula.
+- Nas vilas, aproxime-se dos moradores durante o dia para ver cumprimentos. Use o botão direito para abrir portas, portões, alçapões, barris e caixotes. Procure trigo nas plantações e consulte a estante de receitas.
+- No Criativo, segure Shift no chão ao usar um ovo de animal para criar um filhote. Para Ness, mire na água. Cavalos jovens são pôneis. Alimente dois adultos próximos com maçãs ou frutas silvestres, usando maçãs para cavalos. Os filhotes crescem em 120 segundos de jogo, exceto o pônei anão.
+- Há carnes de ovelha, vaca, boi, cavalo, coelho, veado, abelha e Ness. Cada uma tem sua versão assada na fornalha.
+- Acerte o alvo na descida de um salto para causar 1,5 vez o dano. Só o primeiro acerto da descida ganha o bônus. Cair de uma borda, nadar, voar ou cavalgar não ativa o crítico.
+
 Jogo voxel offline de exploração, sobrevivência e construção em Godot. Para retomar o desenvolvimento, leia [PROJECT_STATE](PROJECT_STATE.md), [AGENTS](AGENTS.md), [mudanças](CHANGELOG.md), [limitações](KNOWN_ISSUES.md) e [próximos passos](ROADMAP.md).
 
 ## Jogar

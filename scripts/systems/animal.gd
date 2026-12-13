@@ -1,4 +1,5 @@
 extends Node3D
+const Feedback = preload("res://scripts/systems/mob_feedback.gd")
 ## Fauna voxel. Animais pastam e fogem; o guardião de neve só reage a inimigos.
 
 signal died(animal)
@@ -117,7 +118,7 @@ func rebuild_model() -> void:
     _head = null
     _visual = Node3D.new()
     add_child(_visual)
-    var ratio: float = [1.0,1.18,1.30,2.0,1.0,1.0,0.37,1.2,0.40,2.8,1.0][kind]
+    var ratio: float = [1.0,1.18,1.30,1.40,1.0,0.84,0.37,1.2,0.40,2.8,1.0][kind]
     if juvenile and kind != Kind.PONY:
         ratio *= 0.52
     _visual.scale = Vector3.ONE * ratio
@@ -128,8 +129,8 @@ func rebuild_model() -> void:
     if kind == Kind.SNOW_GUARDIAN:
         _snow_model()
     elif kind == Kind.NESS:
-        body.height = 1.12
-        body.half_w = 0.67
+        body.height = 0.58 if juvenile else 1.12
+        body.half_w = 0.35 if juvenile else 0.67
         _animal_model()
     elif kind == Kind.BOAT:
         _boat_model()
@@ -169,9 +170,11 @@ void fragment() {
 func _grow_up() -> void:
     if not juvenile or dwarf:
         return
-    juvenile = false
     if kind == Kind.PONY:
         kind = Kind.HORSE
+    juvenile = false
+    _trail.clear()
+    _wander_time = 0.0
     rebuild_model()
 
 
@@ -561,6 +564,7 @@ func hurt(amount: float, from_position: Vector3, player_hit: bool = false) -> vo
         else:
             Sfx.play_animal(clip, global_position, true, get_instance_id(), pitch)
         _voice_time = 4.0
+    Feedback.flash(_visual)
     hp -= amount
     if hp <= 0.0:
         if saddle:
@@ -571,12 +575,14 @@ func hurt(amount: float, from_position: Vector3, player_hit: bool = false) -> vo
                     manager.drops.spawn(global_position, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection)
             cargo.fill(null)
             manager.drops.spawn(global_position, Ids.SADDLE, 1)
-        if kind != Kind.SNOW_GUARDIAN:
-            manager.drops.spawn(global_position + Vector3.UP * 0.4, Ids.RAW_MEAT, 1 + int(kind == Kind.COW or kind == Kind.OX))
+        var cut: int = Ids.CUT_BY_KIND[kind]
+        if cut >= 0:
+            var amount_dropped: int = 1 if juvenile else [1,2,2,2,1,1,1,4][cut]
+            manager.drops.spawn(global_position + Vector3.UP * 0.4, Ids.CUT_FIRST + cut, amount_dropped)
             if kind == Kind.SHEEP:
                 manager.drops.spawn(global_position + Vector3.UP * 0.5, Ids.WOOL, 1)
         died.emit(self)
-        queue_free()
+        Feedback.fall(self, body.half_w)
         return
     if FLEE_SPEED[kind] > 0.0:
         var away: Vector3 = global_position - from_position
@@ -788,7 +794,7 @@ func _swim_ness(delta: float) -> void:
                 global_position = lower
                 return
         return
-    var chasing: bool = not player.creative and player.in_water and offset.length_squared() < 400.0 and not player.spectator
+    var chasing: bool = not juvenile and not player.creative and player.in_water and offset.length_squared() < 400.0 and not player.spectator
     _wander_time -= delta
     if _wander_time <= 0.0:
         var bearing: float = atan2(offset.x, offset.z) if chasing else randf_range(-PI, PI)

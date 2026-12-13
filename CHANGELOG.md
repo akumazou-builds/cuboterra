@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.2 em desenvolvimento · 13 de dezembro de 2026
+
+- Menu Jogar reúne seleção e criação de mundos. Golpe crítico na descida, reação vermelha e queda animada ao morrer.
+- Cavalo com dorso de cerca de 1,7 bloco, filhotes por ovo com Shift, reprodução de Ness e oito cortes de carne com preparo na fornalha.
+- Primeira implementação de vilas medievais com cinco faixas populacionais, caminhos, construções regionais, moradores e horários. Adicionados 24 blocos, 24 receitas e o comando /vila.
+- Novos mundos com quatro biomas adicionais e escalas ampliadas. Clima regional persistente. Cerejeiras com pétalas animadas e sete camadas de solo. Sol e Lua no shader do céu.
+
 Shift + clique esquerdo transfere pilhas entre mochila e barra rápida. K agora transfere o item ao alternar de mão, com troca de pilhas quando ambas estão ocupadas.
 
 ### Correção de pausa e fauna · 0.1.2

@@ -1,4 +1,14 @@
-# Continuidade · Cuboterra 0.1.2 em desenvolvimento · 12/12/2026
+# Continuidade · Cuboterra 0.1.2 em desenvolvimento · 13/12/2026
+
+## Integração de 13/12/2026
+
+Branch dev/0.1.2-ia-som-montaria. O usuário pediu que nenhum ZIP seja gerado até nova instrução. O pacote anterior não contém esta revisão.
+
+- A tela Jogar abre worlds. O controlador registra o salto e consome o bônus uma vez na descida. mob_feedback.gd controla a queda por tween após died. Dano, saque e remoção lógica ocorrem imediatamente.
+- IDs 62–85 representam blocos de vila, 86–90 são estados internos e 91–97 representam pétalas. Carnes cruas 342–349, assadas 350–357. A carne genérica continua válida nos saves. Novas células do atlas foram geradas em tools/gen_assets.py.
+- biome_layout 2 ativa regiões de 512 ou 1024 blocos nos mundos novos. A ausência da chave seleciona o layout anterior. Villages.plan usa regiões de 256 blocos, independente do clima. A malha distante inclui representações simplificadas, sem habitantes. Na área ativa, moradores são derivados da seed e do índice do lote. /vila informa a praça da região inicial.
+- RegionalWeather mantém período e progresso normalizado. CherryPetals usa o índice da folha inferior por coluna feito durante a geração, raio máximo de 8 chunks, fila de até 8 atualizações por quadro, um timer de despertar e até 96 partículas em MultiMesh. Alturas prontas persistem como blocos, prazos parciais são locais.
+- Godot Standard 4.7.2 Linux headless, importação limpa, lint de 55 scripts e selftest_algorithms passaram. Oito suítes nos fontes e no PCK sem falhas. check_frontier teve 40 verificações, check_village_blocks 35, check_weather 11, check_ai_audio 62, check_ecology 27, check_demo 30, check_lake 6. check_release registrou 184 entradas e 99 receitas. O teste de teto foi recalibrado para o cavalo menor. O teste das pétalas avançou o relógio e chamou a atualização por coluna. A tentativa de abrir Xorg falhou ao iniciar o servidor de vídeo. A oclusão dos astros, a qualidade gráfica e o desempenho real ainda precisam de revisão visual.
 
 Shift + clique usa _shift_stack somente nos 36 espaços pessoais. A tecla K chama _switch_hand. A restauração de saves usa set_active_hand sem mover pilhas. A suíte check_ai_audio cobre ida, uso, volta e troca com as duas mãos ocupadas.
 
@@ -31,7 +41,7 @@ O Git guarda fontes e ferramentas. O ZIP da 0.1.1 inclui os fontes e FINAL_GAME/
 - A última decisão substitui queda fixa e pulo longo. Subida nominal de 1,252 bloco em 0,30 s, queda acelerada com arrasto. Andar 3,2, correr 5 e salto correndo 5,3 blocos/s. Mão não preferida causa 70% do dano, com recarga de 1 s para espada, 1,7 para machado, 1,1 para picareta e 0,8 para pá.
 - Tulameenita protege entre ferro e diamante, tem maior durabilidade que diamante e multiplicador de encantabilidade 1,30. Deborita é o topo da progressão. Cavalos adultos correm de 7 a 15 blocos/s e saltam de 1,6 a 6. Herança pela média mais 0,5 com limites. Sorteio único de anão 1/512 no nascimento, velocidade 16,5. Neve é clima, ID de bioma antigo reservado.
 
-## Etapa 0.1.2
+## Histórico da primeira etapa 0.1.2
 
 - Áudio e IA em scripts/audio/audio_manager.gd, scripts/systems/animal.gd, mob.gd e mob_navigation.gd. Oito vozes espaciais identificadas por instância, com substituição da voz de repouso ao receber dano. tools/gen_reactions.py usa NumPy e FFmpeg para gerar nove arquivos Ogg fora do jogo. Licenças em LICENSES.txt.
 - A fuga usa o mesmo limite de 100 expansões locais. A simulação, o horizonte em RAM, o atlas e a física do salto a pé continuam separados do controle da montaria.
@@ -62,7 +72,7 @@ godot --headless --editor --import --quit
 python3 tools/lint_gd.py
 python3 tools/selftest_algorithms.py
 godot --headless --export-pack "Windows Desktop" FINAL_GAME/Cuboterra.pck
-for suite in release demo lake ecology ai_audio; do
+for suite in release demo lake ecology ai_audio weather village_blocks frontier; do
   godot --headless --script "res://tools/check_$suite.gd"
   godot --headless --main-pack FINAL_GAME/Cuboterra.pck --script "$PWD/tools/check_$suite.gd"
 done

@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## Revisão de 13/12
+
+- Ainda falta observar a Lua sobre montanhas, as partículas, o modelo menor do cavalo, os habitantes e os móveis em uma sessão gráfica. O teste automático de morte mede rotação, duração e remoção.
+- Moradores têm identidades determinísticas e rotinas iniciais. Eles somem ao chegar em casa para descansar. Comércio, economia, produção agrícola autônoma e simulação completa de interiores ainda não estão implementados. As pás dos moinhos são estáticas. Móveis, placas e vasos são decorativos. A orientação de portas e escadas é fixa.
+- A geração pode produzir terraços abruptos. A vila inicial só existe no novo layout. As silhuetas no horizonte representam o plano original e podem divergir de construções editadas.
+- Os testes não substituem percursos longos com muitas vilas, escuta humana nem a conferência manual de cada novo item. Não salve mundos desta revisão em builds anteriores.
+
 A reação ao golpe do jogador usa o canal SFX sem atenuação pela câmera. Conferir a escuta no Windows com os volumes Geral e Efeitos ativos.
 
 

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Shaders do terreno: iluminação por vértice (céu / tocha / sombra), cor de bioma e água.
-## Cor do vértice: R = luz do céu, G = luz de bloco, B = sombra de face x oclusão, A = bioma/8 (ou opacidade).
+## Cor do vértice: R = luz do céu, G = luz de bloco, B = sombra de face x oclusão, A = bioma/16 (ou opacidade).
 
 const OPAQUE_CODE := """
 shader_type spatial;
@@ -19,6 +19,10 @@ vec3 biome_tint(int id) {
     if (id == 4) { return vec3(0.85, 0.98, 0.85); }
     if (id == 5) { return vec3(0.78, 0.96, 1.00); }
     if (id == 6) { return vec3(1.45, 1.10, 0.55); }
+    if (id == 9) { return vec3(1.06, 1.12, 0.86); }
+    if (id == 10) { return vec3(0.58, 0.79, 0.78); }
+    if (id == 11) { return vec3(1.15, 0.93, 0.74); }
+    if (id == 12) { return vec3(0.91, 0.96, 1.05); }
     return vec3(1.0);
 }
 
@@ -27,7 +31,7 @@ void fragment() {
     if (tex.a < 0.5) {
         discard;
     }
-    int tid = int(COLOR.a * 8.0 + 0.5);
+    int tid = int(COLOR.a * 16.0 + 0.5);
     vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
     vec3 blk = vec3(COLOR.g) * vec3(1.0, 0.80, 0.55);
     vec3 lit = max(max(sky, blk), vec3(ambient_min));

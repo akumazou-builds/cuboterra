@@ -24,6 +24,7 @@ const DIRS4: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(
 const DIRS6: Array = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 
 var seed_value: int = 0
+var legacy_biomes := false
 var biome_scale: float = 1.0
 ## Pasta do mundo em disco ("" = sem persistência, ex.: fundo do menu).
 var world_dir: String = ""
@@ -80,13 +81,14 @@ var _force_refresh: bool = true
 var _active: bool = false
 
 
-func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multiplier: float = 1.0) -> void:
+func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multiplier: float = 1.0, legacy_layout: bool = false) -> void:
     seed_value = p_seed
     world_dir = p_dir
     render_distance = clampi(p_render, 2, 16)
     use_ao = p_ao
     biome_scale = biome_multiplier
-    generator = Gen.new(p_seed,biome_scale)
+    legacy_biomes = legacy_layout
+    generator = Gen.new(p_seed, biome_scale, legacy_biomes)
     _results = Results.new()
     _solid_tbl = BlockDB.SOLID
     set_render_pace(Settings.render_pace)
@@ -321,6 +323,7 @@ func _start_gen_job(key: Vector2i, ch) -> void:
     job.chunk_id = ch.get_instance_id()
     job.seed_value = seed_value
     job.biome_scale = biome_scale
+    job.legacy_biomes = legacy_biomes
     job.world_dir = world_dir
     job.results = _results
     _gen_inflight += 1
@@ -431,6 +434,7 @@ func _apply_gen(r: Dictionary) -> void:
     ch.torches = data.torches
     ch.flowers = data.flowers
     ch.bee_homes = data.bee_homes
+    ch.cherry_columns = data.cherry_columns
     ch.unstable = data.unstable
     ch.flowing = data.flowing
     ch.wet_edges = data.wet_edges
@@ -598,7 +602,7 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
     if old == id:
         return false
     ch.blocks[i] = id
-    if old in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW] or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW] or Ids.is_hive(old) or Ids.is_hive(id):
+    if old in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.CHERRY_LEAVES] or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.CHERRY_LEAVES] or Ids.is_hive(old) or Ids.is_hive(id):
         ch.index_habitat(i)
     ch.index_cell(i)
     ch.index_cell(i+256)
@@ -614,11 +618,11 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
         var hi: int = maxi(maxi(oh, nh), maxi(os, ns))
         _mark_columns(ch, lx, lz, lo >> 4, hi >> 4)
     var wpos := Vector3i(wx, wy, wz)
-    if old == Ids.TORCH:
+    if BlockDB.EMIT[old] > 0:
         ch.torches.erase(wpos)
-    if id == Ids.TORCH:
+    if BlockDB.EMIT[id] > 0:
         ch.torches.append(wpos)
-    if old == Ids.TORCH or id == Ids.TORCH:
+    if BlockDB.EMIT[old] > 0 or BlockDB.EMIT[id] > 0:
         _mark_light_region(wx, wy, wz)
     if world_dir != "":
         _queue_water_edit(wpos, old, id)
@@ -651,11 +655,21 @@ func place_long_grass(pos: Vector3i) -> bool:
     return set_block(pos.x, pos.y + 1, pos.z, Ids.LONG_GRASS_TOP)
 
 
-func collision_height(x: int, y: int, z: int) -> float:
+func collision_height(x: int, y: int, z: int, front_z: float = -INF) -> float:
     var id: int = get_block(x, y, z)
+    if id >= Ids.TABLE:
+        match id:
+            Ids.SLAB, Ids.BENCH, Ids.BED:
+                return 0.5
+            Ids.TABLE:
+                return 0.84
+            Ids.TRAPDOOR:
+                return 0.1875
+            Ids.STAIRS:
+                return 0.5 if front_z >= z + 0.5 else 1.0
     if id < 0 or _solid_tbl[id] != 0:
         return 1.0
-    return Ids.snow_height(id)
+    return Ids.layer_height(id)
 
 
 ## Altura da primeira superfície vista do céu, usada pela precipitação.
@@ -707,7 +721,7 @@ func _queue_water_area(pos: Vector3i) -> void:
 
 func _queue_water_cell(pos: Vector3i) -> void:
     var id: int = _water_block(pos)
-    if pos.y > 0 and pos.y < 128 and (id == Ids.AIR or Ids.is_flowing_water(id) or Ids.is_snow_layer(id)):
+    if pos.y > 0 and pos.y < 128 and (id == Ids.AIR or Ids.is_flowing_water(id) or Ids.is_layer(id)):
         _water_pending[pos] = true
 
 
@@ -817,7 +831,7 @@ func _update_water_cell(pos: Vector3i) -> void:
     if pos.y < 1 or pos.y > 127 or not is_simulation_active(pos.x, pos.z):
         return
     var current: int = _water_block(pos)
-    if current != Ids.AIR and not Ids.is_flowing_water(current) and not Ids.is_snow_layer(current):
+    if current != Ids.AIR and not Ids.is_flowing_water(current) and not Ids.is_layer(current):
         return
     if Ids.is_water(_water_block(pos + Vector3i.UP)):
         set_block(pos.x, pos.y, pos.z, Ids.FLOW_FALLING)
@@ -925,7 +939,7 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
             return {}
         if not first and id != Ids.AIR and not Ids.is_water(id):
             var cell := Vector3i(x, y, z)
-            if not Ids.is_snow_layer(id) and not Ids.is_grass_plant(id):
+            if not Ids.is_layer(id) and not Ids.is_grass_plant(id) and BlockDB.SHAPE[id] != BlockDB.SHAPE_DETAIL:
                 return {"pos": cell, "normal": nrm, "id": id, "dist": t}
             var bounds: AABB = BlockDB.selection_box(id)
             bounds.position += Vector3(cell)

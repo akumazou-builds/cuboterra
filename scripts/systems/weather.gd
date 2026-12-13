@@ -4,7 +4,8 @@ extends Node3D
 const Ids = preload("res://scripts/core/ids.gd")
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
 
-enum Kind { CLEAR, DRIZZLE, RAIN, STORM, SNOW }
+const Forecast = preload("res://scripts/systems/regional_weather.gd")
+const Kind = Forecast.Kind
 
 const PARTICLE_LIMIT := 400
 const PARTICLE_INTERVAL := 1.0 / 30.0
@@ -14,7 +15,8 @@ const WEATHER_LABELS := ["Limpo", "Chuva leve", "Chuva forte", "Tempestade", "Ne
 var game: Node
 var kind: Kind = Kind.CLEAR
 var intensity: float = 0.0
-var _remaining: float = 0.0
+var climate: Forecast
+var _region := Vector2i(2147483647, 2147483647)
 var _thunder_clock: float = 0.0
 var _thunder_delay: float = -1.0
 var _particle_clock: float = 0.0
@@ -38,7 +40,7 @@ func setup(game_world: Node, seed_value: int) -> void:
     game = game_world
     _rng.seed = seed_value ^ 0x79A30B
     _visual_rng.seed = seed_value ^ 0x3C6E21
-    _remaining = _rng.randf_range(22.0, 38.0)
+    climate = Forecast.new(seed_value, game.meta.get("weather", {}))
     _rain_mesh.size = Vector3(0.021, 0.58, 0.021)
     _snow_mesh.size = Vector3(0.064, 0.064, 0.064)
     _material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -51,7 +53,7 @@ func setup(game_world: Node, seed_value: int) -> void:
     _batch.instance_count = PARTICLE_LIMIT
     _batch.visible_instance_count = 0
     _instance.multimesh = _batch
-    _instance.custom_aabb = AABB(Vector3(-23, -15, -23), Vector3(46, 36, 46))
+    _instance.custom_aabb = AABB(Vector3(-45, -15, -45), Vector3(90, 36, 90))
     _instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(_instance)
     _points.resize(PARTICLE_LIMIT)
@@ -65,9 +67,13 @@ func description() -> String:
 func _process(delta: float) -> void:
     if not game.started:
         return
-    _remaining -= delta
-    if _remaining <= 0.0:
-        _choose_weather()
+    var position_now: Vector3 = game.player.global_position
+    var region := Forecast.region_at(floori(position_now.x), floori(position_now.z))
+    var changed: bool = game.sky.running and climate.advance(delta, game.sky.day_length)
+    if changed or region != _region:
+        _region = region
+        _patch_ticks = 0
+        _set_kind(climate.forecast(region))
     var target: float = _target_intensity()
     intensity = move_toward(intensity, target, delta * 0.38)
     game.sky.cloud_cover = intensity
@@ -89,19 +95,9 @@ func set_from_command(value: String) -> bool:
     var modes := {"limpo": Kind.CLEAR, "leve": Kind.DRIZZLE, "forte": Kind.RAIN, "tempestade": Kind.STORM, "neve": Kind.SNOW}
     if not modes.has(value):
         return false
+    climate.force(modes[value])
     _set_kind(modes[value])
-    _remaining = 120.0
     return true
-
-
-func _choose_weather() -> void:
-    if kind != Kind.CLEAR and _rng.randf() < 0.53:
-        _set_kind(Kind.CLEAR)
-        _remaining = _rng.randf_range(45.0, 105.0)
-        return
-    var roll: float = _rng.randf()
-    _set_kind(Kind.DRIZZLE if roll < 0.33 else (Kind.RAIN if roll < 0.60 else (Kind.SNOW if roll < 0.84 else Kind.STORM)))
-    _remaining = _rng.randf_range(65.0, 120.0)
 
 
 func _set_kind(next: Kind) -> void:
@@ -109,6 +105,8 @@ func _set_kind(next: Kind) -> void:
         return
     var previous: Kind = kind
     kind = next
+    _thunder_delay = -1.0
+    _snow_clock = 0.0
     if kind == Kind.STORM:
         _thunder_clock = _rng.randf_range(16.0, 29.0)
     if kind == Kind.CLEAR or kind == Kind.SNOW or previous == Kind.SNOW:
@@ -203,16 +201,20 @@ func _draw_precipitation(delta: float) -> void:
     _instance.global_position = center
     var snowy: bool = kind == Kind.SNOW
     var speed: float = 3.9 if snowy else lerpf(16.0, 27.0, intensity)
-    var spread: float = 12.0 if snowy else 10.0
+    var near_spread: float = 12.0 if snowy else 10.0
     var slant: float = 0.14 if kind == Kind.STORM else 0.05
     var tilt := Basis(Vector3.FORWARD, slant)
+    var far_tilt := tilt.scaled(Vector3.ONE * 1.65)
     for i in range(count):
+        # Um quarto das partículas forma uma cortina mais distante na mesma MultiMesh.
+        var far_particle := (i & 3) == 3
+        var spread: float = 42.0 if far_particle else near_spread
         var point: Vector3 = _points[i]
         point.y -= speed * delta
         if i >= _active_count or point.y < _floors[i] or point.y < center.y - 10.0 or absf(point.x - center.x) > spread or absf(point.z - center.z) > spread:
             point = _spawn_particle(i, center, spread, i >= _active_count)
         _points[i] = point
-        var shape: Basis = tilt
+        var shape: Basis = far_tilt if far_particle else tilt
         if point.y < _floors[i]:
             shape = Basis.from_scale(Vector3.ZERO)
         _batch.set_instance_transform(i, Transform3D(shape, point - center))
@@ -248,6 +250,9 @@ func _deposit_snow(wx: int, wz: int) -> void:
 
 
 func _deposit_at(x: int, z: int) -> bool:
+    var region := Forecast.region_at(x, z)
+    if region != _region and climate.forecast(region) != Kind.SNOW:
+        return false
     if not game.world.is_simulation_active(x, z):
         return false
     var y: int = game.world.column_top(x, z)

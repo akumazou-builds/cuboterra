@@ -10,6 +10,15 @@ const SHAPE_LIQUID := 2
 const SHAPE_GLASS := 3
 const SHAPE_NONE := 4
 const SHAPE_LAYER := 5
+const SHAPE_DETAIL := 6
+const TOGGLE := {
+    Ids.DOOR: Ids.DOOR_OPEN, Ids.DOOR_OPEN: Ids.DOOR,
+    Ids.DOOR_TOP: Ids.DOOR_TOP_OPEN, Ids.DOOR_TOP_OPEN: Ids.DOOR_TOP,
+    Ids.GATE: Ids.GATE_OPEN, Ids.GATE_OPEN: Ids.GATE,
+    Ids.TRAPDOOR: Ids.TRAPDOOR_OPEN, Ids.TRAPDOOR_OPEN: Ids.TRAPDOOR
+}
+const PASSABLE := [Ids.DOOR_OPEN, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN, Ids.SIGN, Ids.LANTERN, Ids.POT]
+
 
 const TOOL_NONE := 0
 const TOOL_PICKAXE := 1
@@ -98,8 +107,38 @@ static func _build_defs() -> Dictionary:
     d[Ids.CEMENT] = _d("Cimento em pó",217,217,217,0.55,TOOL_SHOVEL,0,-1,"sand")
     d[Ids.CONCRETE] = _d("Concreto",218,218,218,2.0,TOOL_PICKAXE,1,-1,"stone")
     d[Ids.CHERRY_LOG] = _d("Tronco de cerejeira",185,185,185,2.0,TOOL_AXE,0,-1,"wood")
+    d[Ids.PLASTER] = _d("Reboco branco", 235, 235, 235, 1.2, TOOL_PICKAXE, 0, -1, "stone")
+    d[Ids.BEIGE_PLASTER] = _d("Reboco bege", 236, 236, 236, 1.2, TOOL_PICKAXE, 0, -1, "stone")
+    d[Ids.TIMBER] = _d("Viga de madeira", 237, 237, 237, 1.0, TOOL_AXE, 0, -1, "wood")
+    d[Ids.COBBLE] = _d("Pedra rústica", 238, 238, 238, 1.2, TOOL_PICKAXE, 0, -1, "stone")
+    d[Ids.ROOF_TILE] = _d("Telha de barro", 239, 239, 239, 1.2, TOOL_PICKAXE, 0, -1, "stone")
+    d[Ids.THATCH] = _d("Cobertura de palha", 240, 240, 240, 0.25, TOOL_NONE, 0, -1, "grass")
+    d[Ids.LANTERN] = _d("Lanterna", 241, 241, 241, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL, "emit": 14})
+    d[Ids.BARREL] = _d("Barril", 242, 242, 242, 1.0, TOOL_AXE, 0, -1, "wood", {"act": ACT_CHEST})
+    d[Ids.HAY] = _d("Fardo de feno", 243, 243, 243, 0.25, TOOL_NONE, 0, -1, "grass")
+    d[Ids.WHEAT] = _d("Trigo", 244, 244, 244, 0.25, TOOL_NONE, 0, -1, "grass", {"shape": SHAPE_CROSS})
+    d[Ids.FENCE] = _d("Cerca", 245, 245, 245, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.SHUTTER] = _d("Veneziana", 246, 246, 246, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.CRATE] = _d("Caixote", 247, 247, 247, 1.0, TOOL_AXE, 0, -1, "wood", {"act": ACT_CHEST})
+    d[Ids.TABLE] = _d("Mesa", 248, 248, 248, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.CHAIR] = _d("Cadeira", 249, 249, 249, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.BED] = _d("Cama", 250, 250, 250, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.SIGN] = _d("Placa de madeira", 251, 251, 251, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.POT] = _d("Vaso de barro", 252, 252, 252, 1.2, TOOL_PICKAXE, 0, -1, "stone", {"shape": SHAPE_DETAIL})
+    d[Ids.DOOR] = _d("Porta", 253, 253, 253, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.STAIRS] = _d("Escada de pedra", 254, 254, 254, 1.2, TOOL_PICKAXE, 0, -1, "stone", {"shape": SHAPE_DETAIL})
+    d[Ids.SLAB] = _d("Laje de pedra", 255, 255, 255, 1.2, TOOL_PICKAXE, 0, -1, "stone", {"shape": SHAPE_DETAIL})
+    d[Ids.GATE] = _d("Portão", 122, 122, 122, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.TRAPDOOR] = _d("Alçapão", 123, 123, 123, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.BENCH] = _d("Banco", 124, 124, 124, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    for state in [Ids.DOOR_OPEN, Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN]:
+        var base: int = Ids.DOOR if state <= Ids.DOOR_TOP_OPEN else TOGGLE[state]
+        d[state] = d[base].duplicate()
+        d[state]["drop"] = base
     for id in range(Ids.FLOW_FIRST, Ids.FLOW_FALLING + 1):
         d[id] = d[Ids.WATER]
+    for id in range(Ids.PETAL_FIRST, Ids.PETAL_LAST + 1):
+        d[id] = _d("Pétalas de cerejeira · %d/7" % (id - Ids.PETAL_FIRST + 1), 77, 77, 77, 0.08, TOOL_SHOVEL, 0, -1, "grass", {"shape": SHAPE_LAYER})
     for id in range(Ids.SNOW_LAYER_FIRST, Ids.SNOW_LAYER_LAST + 1):
         d[id] = _d("Camada de neve", Atlas.SNOW, Atlas.SNOW, Atlas.SNOW, 0.15, TOOL_SHOVEL, 0, 0, "sand", {"shape": SHAPE_LAYER})
     return d
@@ -132,7 +171,7 @@ static func _make_solid() -> PackedByteArray:
     for id in DEFS:
         var i: int = id
         var shape: int = DEFS[i]["shape"]
-        t[i] = 1 if (shape == SHAPE_CUBE or shape == SHAPE_GLASS) else 0
+        t[i] = 1 if (shape == SHAPE_CUBE or shape == SHAPE_GLASS or (shape == SHAPE_DETAIL and i not in PASSABLE)) else 0
     return t
 
 
@@ -172,7 +211,7 @@ static func _make_tiles() -> PackedInt32Array:
 
 
 static func is_valid(id: int) -> bool:
-    return (id >= 0 and id < Ids.BLOCK_COUNT) or Ids.is_flowing_water(id) or Ids.is_snow_layer(id)
+    return (id >= 0 and id <= Ids.LAST_STATE) or Ids.is_flowing_water(id) or Ids.is_layer(id)
 
 
 static func block_name(id: int) -> String:
@@ -208,12 +247,23 @@ static func is_solid_block(id: int) -> bool:
 
 
 static func is_replaceable(id: int) -> bool:
-    return id == Ids.AIR or Ids.is_water(id) or Ids.is_snow_layer(id) or Ids.is_grass_plant(id)
+    return id == Ids.AIR or Ids.is_water(id) or Ids.is_layer(id) or Ids.is_grass_plant(id)
 
 
 static func selection_box(id: int) -> AABB:
-    if Ids.is_snow_layer(id):
-        return AABB(Vector3.ZERO, Vector3(1.0, Ids.snow_height(id), 1.0))
+    match id:
+        Ids.SLAB, Ids.BENCH, Ids.BED:
+            return AABB(Vector3.ZERO, Vector3(1, 0.5, 1))
+        Ids.TRAPDOOR:
+            return AABB(Vector3.ZERO, Vector3(1, 0.1875, 1))
+        Ids.DOOR_OPEN, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN:
+            return AABB(Vector3.ZERO, Vector3(0.15, 1, 1))
+        Ids.DOOR, Ids.DOOR_TOP, Ids.SHUTTER, Ids.GATE:
+            return AABB(Vector3(0,0,0.40625), Vector3(1,1,0.1875))
+        Ids.POT, Ids.LANTERN:
+            return AABB(Vector3(0.25,0,0.25), Vector3(0.5,0.85,0.5))
+    if Ids.is_layer(id):
+        return AABB(Vector3.ZERO, Vector3(1.0, Ids.layer_height(id), 1.0))
     if Ids.is_grass_plant(id):
         var upper: bool = id == Ids.LONG_GRASS_TOP
         var single: bool = id == Ids.TALL_GRASS

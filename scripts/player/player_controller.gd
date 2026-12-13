@@ -92,6 +92,7 @@ var fall_peak: float = 0.0
 
 var _step_accum: float = 0.0
 var _last_jump_press: int = -10000
+var _critical_jump := false
 var _jump_held: bool = false
 var _drown_timer: float = 0.0
 var _fov_current: float = 75.0
@@ -147,6 +148,7 @@ func teleport(p: Vector3) -> void:
     velocity = Vector3.ZERO
     _sprint_armed = false
     _sprint_moved = false
+    _critical_jump = false
     _launch_speed = 0.0
     sprinting = false
     fall_peak = p.y
@@ -490,6 +492,7 @@ func _physics_process(delta: float) -> void:
         return
     delta = minf(delta, 0.05)
     if is_instance_valid(mount):
+        _critical_jump = false
         mount.ride_step(self, delta)
         return
     body.pos = global_position
@@ -594,6 +597,15 @@ func _physics_process(delta: float) -> void:
         sprinting = false
     global_position = body.pos
     _after_move(delta, was_floor, want_sprint)
+    if body.on_floor or in_water or flying or spectator:
+        _critical_jump = false
+
+
+func consume_jump_critical() -> bool:
+    if not _critical_jump or velocity.y >= 0.0 or body.on_floor or in_water or flying or spectator or is_instance_valid(mount):
+        return false
+    _critical_jump = false
+    return true
 
 
 func _launch_jump(momentum: Vector2) -> void:
@@ -604,6 +616,7 @@ func _launch_jump(momentum: Vector2) -> void:
     velocity.z = impulse.y
     _launch_speed = impulse.length()
     velocity.y = JUMP_V
+    _critical_jump = true
     jumped.emit()
     if stats != null:
         stats.add_exhaustion(0.2 if sprinting else 0.05)

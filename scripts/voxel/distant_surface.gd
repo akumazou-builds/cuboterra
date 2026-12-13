@@ -267,7 +267,7 @@ func _schedule() -> void:
             budget -= 1
         elif _jobs.size() < workers and not _cache.has(key) and not _building.has(key):
             var worker = Job.new()
-            var id: int = WorkerThreadPool.add_task(worker.build.bind(key, world.seed_value, _results, world.biome_scale), false, "relevo distante")
+            var id: int = WorkerThreadPool.add_task(worker.build.bind(key, world.seed_value, _results, world.biome_scale, world.legacy_biomes), false, "relevo distante")
             _jobs[id] = {"key": key, "worker": worker}
             _building[key] = true
         if budget <= 0 and _jobs.size() >= workers:

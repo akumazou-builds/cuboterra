@@ -1,0 +1,179 @@
+extends Node3D
+## O percurso é decidido na mudança de turno ou de terreno, não a cada quadro.
+const Body = preload("res://scripts/voxel/voxel_body.gd")
+const Nav = preload("res://scripts/systems/mob_navigation.gd")
+const Model = preload("res://scripts/systems/resident_model.gd")
+var body := Body.new()
+var manager: Node3D
+var world: Node3D
+var who: Dictionary
+var home: Vector3i
+var work: Vector3i
+var square: Vector3i
+var goal: Vector3i
+var route: Array[Vector3i] = []
+var phase := -1
+var _model := Node3D.new()
+var _label := Label3D.new()
+var _stride := 0.0
+var _rise := 0.0
+var _speed := 1.3
+var _last_greeting := -99.0
+var _speaking := 0.0
+var _segments := 0
+var _blocked := 0.0
+var _flee := 0.0
+var _chat := 0.0
+
+
+func setup(town: Node3D, identity: Dictionary, door: Vector3i, job: Vector3i, plaza: Vector3i, at: Vector3i) -> void:
+    manager = town
+    world = town.game.world
+    who = identity
+    home = door
+    work = job
+    square = plaza
+    body.pos = Vector3(at) + Vector3(.5,.002,.5)
+    position = body.pos
+    body.half_w = .28
+    body.height = who.height
+    _speed = 1.82 if who.age == "criança" else (1.04 if who.age == "idoso" else 1.44)
+    add_child(_model)
+    Model.new().make(_model, who)
+    add_child(_label)
+    _label.position.y = who.height + .37
+    _label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    _label.font_size = 27
+    _label.outline_size = 7
+    _label.pixel_size = .005
+    _label.modulate = Color("#ffebbb")
+    _label.hide()
+    world.block_changed.connect(_changed)
+
+
+func _changed(cell: Vector3i, old: int, current: int) -> void:
+    if not Nav.hazard_changed(old,current):
+        return
+    var foot := Vector3i(body.pos.floor())
+    if cell.distance_squared_to(foot) <= 4 or cell in route or cell+Vector3i.UP in route or cell-Vector3i.UP in route:
+        manager.enqueue(self)
+
+
+func choose(turn: int) -> void:
+    phase = turn
+    _segments = 0
+    _flee = 0.0
+    goal = home
+    if phase == 1:
+        goal = square if who.age == "criança" else work
+    elif phase == 2:
+        goal = square
+    if phase != 0:
+        show()
+    manager.enqueue(self)
+
+
+func plan() -> void:
+    route.clear()
+    _blocked = 0.0
+    var start := Vector3i(body.pos.floor())
+    if not world.is_simulation_active(goal.x, goal.z):
+        return
+    if start != goal and _segments < 7:
+        _segments += 1
+        route = Nav.route(world, start, goal, body)
+    if phase == 0 and start == home and _flee <= 0:
+        hide()
+    elif start == goal and _flee <= 0:
+        manager.arrival(self)
+
+
+func converse(friend: Vector3) -> void:
+    var offset := friend - position
+    rotation.y = atan2(-offset.x,-offset.z)
+    _chat = 4.0
+
+
+func greet(point: Vector3) -> void:
+    if not visible or _flee > 0.0 or manager.game.play_time - _last_greeting < 20.0:
+        return
+    var eye: Vector3 = position + Vector3.UP * who.height * .85
+    var ray: Vector3 = point - eye
+    if not world.raycast(eye,ray,ray.length()).is_empty():
+        return
+    _last_greeting = manager.game.play_time
+    _speaking = 2.5
+    _label.text = "%s · %s\n%s" % [who.full_name, who.job, who.greeting]
+    _label.show()
+    manager.speak(self)
+
+
+func flee(from: Vector3) -> void:
+    if not visible or _flee > 0:
+        return
+    _flee = 3.5
+    var away := position - from
+    away.y = 0.0
+    goal = Vector3i((position + away.normalized() * 6.0).floor())
+    _segments = 0
+    manager.enqueue(self)
+
+
+func _physics_process(delta: float) -> void:
+    if not visible:
+        return
+    _chat = maxf(0.0, _chat-delta)
+    if _flee > 0.0:
+        _flee = maxf(0.0,_flee-delta)
+        if _flee == 0.0:
+            choose(phase)
+    var motion := Vector3.ZERO
+    var facing := Vector3.ZERO
+    _rise = maxf(-22.0,_rise-20.0*delta)
+    if _speaking > 0:
+        _speaking = maxf(0.0,_speaking-delta)
+        facing = manager.game.player.position - position
+        if _speaking == 0.0:
+            _label.hide()
+    if not route.is_empty() and (_speaking <= 0.0 or _flee > 0):
+        var cell: Vector3i = route[0]
+        if not world.is_simulation_active(cell.x,cell.z):
+            route.clear()
+            return
+        var offset := Vector3(cell)+Vector3(.5,0,.5)-body.pos
+        facing = Vector3(offset.x,0,offset.z)
+        if facing.length_squared() < .012 and absf(offset.y) < .52:
+            route.pop_front()
+            if route.is_empty() and _segments < 7:
+                manager.enqueue(self)
+        else:
+            motion = facing.limit_length(delta*(3.5 if _flee>0 else _speed))
+            if offset.y > .31 and body.on_floor:
+                _rise = 7.3
+    if absf(facing.x)+absf(facing.z) > .04:
+        rotation.y = lerp_angle(rotation.y,atan2(-facing.x,-facing.z),minf(1,delta*8.0))
+    motion.y = _rise*delta
+    body.move(world,motion)
+    if body.blocked_y:
+        _rise = 0.0
+    if body.blocked_x or body.blocked_z:
+        _blocked += delta
+        if _blocked > .5:
+            route.clear()
+            manager.enqueue(self)
+    else:
+        _blocked = 0.0
+    var distance := Vector2(body.pos.x-position.x,body.pos.z-position.z).length()
+    position = body.pos
+    _stride += distance*5.6
+    var swing := sin(_stride)*.55 if distance > .001 else 0.0
+    var now: float = manager.game.play_time + who.index
+    var working: bool = phase == 1 and route.is_empty() and who.age != "criança"
+    var wave := 1.95 + sin(now*12)*.29 if _speaking > 0 or _chat > 0 else (1.0 + sin(now*4)*.48 if working else 0.0)
+    if who.age == "criança":
+        _model.position.y = absf(sin(now*7.0))*.1 if _chat > 0 or distance > .001 else 0.0
+    _model.get_child(1).rotation.x = sin(now*3.0)*.06 - (.14 if working else 0.0)
+    _model.get_child(2).rotation.x = swing
+    _model.get_child(3).rotation.x = -swing
+    _model.get_child(4).rotation.x = -swing
+    _model.get_child(5).rotation.x = swing+wave

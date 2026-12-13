@@ -214,12 +214,12 @@ func riding() -> void:
     for x in range(2, 8):
         for z in range(-6, 2):
             g.world.set_block(origin.x+x, origin.y, origin.z+z, Ids.STONE)
-        g.world.set_block(origin.x+x, origin.y+5, origin.z+1, Ids.STONE)
+        g.world.set_block(origin.x+x, origin.y+4, origin.z+1, Ids.STONE)
     Input.action_press("move_forward")
     await ticks(30)
-    check(horse.position.z > origin.z+2.6 and horse.position.y < origin.y+0.1, "teto baixo protege o cavaleiro")
+    check(horse.position.z > origin.z+2.48 and horse.position.y < origin.y+0.1, "teto baixo protege o cavaleiro")
     for x in range(2, 8):
-        g.world.set_block(origin.x+x, origin.y+5, origin.z+1, Ids.AIR)
+        g.world.set_block(origin.x+x, origin.y+4, origin.z+1, Ids.AIR)
     await ticks(26)
     Input.action_release("move_forward")
     await ticks(15)

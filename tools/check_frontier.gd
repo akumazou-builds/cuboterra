@@ -1,0 +1,110 @@
+extends SceneTree
+const Ids = preload("res://scripts/core/ids.gd")
+const Items = preload("res://scripts/systems/item_database.gd")
+const Craft = preload("res://scripts/systems/crafting_system.gd")
+const Villages = preload("res://scripts/voxel/villages.gd")
+const Terrain = preload("res://scripts/voxel/terrain_generator.gd")
+var failures := 0
+var g: Node
+
+func _initialize() -> void:
+    run.call_deferred()
+
+func check(ok: bool, label: String) -> void:
+    failures += int(not ok)
+    print("PASS " if ok else "FAIL ", label)
+
+func ticks(n: int) -> void:
+    for i in range(n):
+        await physics_frame
+
+func run() -> void:
+    seed(121126)
+    change_scene_to_file("res://scenes/main_menu.tscn")
+    await scene_changed
+    current_scene._on_play()
+    check(current_scene._screens.worlds.visible, "Jogar abre lista sem iniciar save")
+    current_scene._seed_random.button_pressed = false
+    current_scene._seed_edit.text = "121126"
+    current_scene._on_create_confirm()
+    await scene_changed
+    g = current_scene
+    while not g.started:
+        await physics_frame
+    var plan := Villages.plan(g.world.generator, Vector2i.ZERO)
+    check(not plan.is_empty() and plan == Villages.plan(g.world.generator, Vector2i.ZERO), "vila determinística")
+    check(Villages.plan(Terrain.new(121126, 1.0, true), Vector2i.ZERO).is_empty(), "layout antigo preservado")
+    var center: Vector3i = plan.center
+    g.set_command_mode(true)
+    g.player.flying = true
+    g.player.teleport(Vector3(center) + Vector3(0.5, 2, 0.5))
+    for count in range(650):
+        await physics_frame
+        if not g.residents.people.is_empty():
+            break
+    check(not g.residents.people.is_empty(), "habitantes na praça")
+    var at := Vector3i(center.x, 112, center.z)
+    for dx in range(-4,5):
+        for dz in range(-5,6):
+            g.world.set_block(at.x+dx,111,at.z+dz,Ids.GRASS)
+    g.player.teleport(Vector3(at)+Vector3(0.5,0.01,0.5))
+    g.player.flying = false
+    g.player.rotation.y = 0
+    g.player.head.rotation.x = -0.55
+    await ticks(6)
+    var point := Vector3(at)+Vector3(0.5,0.01,-2.5)
+    var horse = g.mobs.spawn_animal(3,point)
+    check(absf(horse.body.height-2.38)<0.01, "altura ajustada do cavalo")
+    Input.action_press("jump")
+    await ticks(3)
+    Input.action_release("jump")
+    check(not g.player.consume_jump_critical(), "sem crítico na subida")
+    await ticks(19)
+    var hp: float = horse.hp
+    Input.action_press("attack")
+    await ticks(2)
+    Input.action_release("attack")
+    check(is_equal_approx(hp-horse.hp,1.5) and not g.player.consume_jump_critical(), "um crítico na descida")
+    var mesh = horse._visual.find_children("*","MeshInstance3D",true,false).front()
+    check(mesh.material_overlay != null, "vermelho ao sofrer dano")
+    await ticks(15)
+    check(mesh.material_overlay == null, "cor restaurada")
+    horse.hurt(100,point)
+    var count_before: int = g.drops.get_child_count()
+    horse.hurt(100,point)
+    check(g.drops.get_child_count()==count_before and not g.mobs.animals.has(horse), "morte sem segundo drop")
+    await ticks(10)
+    check(is_instance_valid(horse) and horse.rotation.z > 0.01, "queda gradual")
+    await ticks(40)
+    check(not is_instance_valid(horse), "remoção após animação")
+    var spot := Vector2i(at.x+2, at.z+2)
+    g.world.set_block(spot.x,116,spot.y,Ids.CHERRY_LEAVES)
+    g.petals._update_column(spot)
+    check(g.petals._deadlines.has(spot), "prazo sob cerejeira")
+    for layer in range(7):
+        g.play_time += 120.1
+        g.petals._update_column(spot)
+        g.petals._update_column(spot)
+        check(g.world.get_block(spot.x,112,spot.y)==Ids.PETAL_FIRST+layer,"camada %d" % (layer+1))
+    check(not g.petals._deadlines.has(spot), "sétima remove contador")
+    check(not g.petals._active(g.petals._center+Vector2i(9,0)), "fora de oito chunks")
+    for kind in [0,1,2,3,5,6,7,8,9]:
+        if kind == 9:
+            g.world.set_block(at.x,112,at.z-3,Ids.WATER)
+        var child = g.mobs.spawn_animal(kind,point,{"juvenile":true,"persistent":true,"growth":g.play_time+120})
+        var height: float = child.body.height
+        child._grow_up()
+        check(child.body.height > height, "crescimento %d" % kind)
+        var raw: int = Ids.CUT_FIRST + Ids.CUT_BY_KIND[kind]
+        child.hurt(200,point)
+        var roast: int = Craft.smelt_result(raw)
+        check(g.drops.get_children().any(func(d): return d.item_id == raw) and roast == raw+8 and Items.food_value(roast)>Items.food_value(raw), "drop e forno %d" % kind)
+    var world_id: String = g.world_id
+    g.queue_free()
+    await process_frame
+    await process_frame
+    root.get_node("SaveManager").delete_world(world_id)
+    root.get_node("Sfx").stop_playback()
+    await create_timer(0.25).timeout
+    print("FRONTIER failures=",failures)
+    quit(int(failures>0))

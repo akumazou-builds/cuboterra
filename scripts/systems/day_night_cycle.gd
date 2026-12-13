@@ -14,32 +14,42 @@ var lightning: float = 0.0
 var world: Node3D = null
 var camera: Camera3D = null
 var env: Environment = null
-var _sun: MeshInstance3D = null
-var _moon: MeshInstance3D = null
-var _sun_mat: StandardMaterial3D = null
 var _gradient: ShaderMaterial
 var _last_sky := Color(-1,-1,-1)
 var _clouds: MultiMeshInstance3D
 var _cloud_mat: ShaderMaterial
-var _sky_dist: float = 150.0
+var _last_angle := -100.0
+var _last_clear := false
 
 
 func setup(p_world: Node3D, p_camera: Camera3D, p_env: Environment) -> void:
     world = p_world
     camera = p_camera
     env = p_env
-    _sun = _make_body(Color(1.0, 0.95, 0.75))
-    _sun_mat = _sun.material_override
-    _moon = _make_body(Color(0.85, 0.9, 1.0))
     if env != null:
         var shader := Shader.new()
         shader.code = """
 shader_type sky;
 uniform vec4 horizon : source_color = vec4(0.65,0.80,0.94,1.0);
 uniform vec4 zenith : source_color = vec4(0.25,0.49,0.81,1.0);
+uniform vec3 solar_axis = vec3(1.0,0.0,0.0);
+uniform vec4 solar_color : source_color = vec4(1.0,0.95,0.75,1.0);
+uniform vec4 moon_color : source_color = vec4(0.85,0.90,1.0,1.0);
+uniform bool clear_sky = true;
 void sky() {
     float height = smoothstep(-0.12,0.86,EYEDIR.y);
     COLOR = mix(horizon.rgb,zenith.rgb,height);
+    // Projeção no fundo do céu, sempre atrás de terreno, água e nuvens.
+    float alignment = dot(EYEDIR, solar_axis);
+    if (clear_sky && abs(alignment) > 0.98 && EYEDIR.y > -0.025) {
+        vec3 right_axis = normalize(cross(solar_axis, vec3(0.0,1.0,0.0)));
+        vec3 up_axis = cross(right_axis, solar_axis);
+        vec2 projected = abs(vec2(dot(EYEDIR,right_axis),dot(EYEDIR,up_axis)));
+        float half_size = alignment > 0.0 ? 0.11 : 0.075;
+        if (max(projected.x,projected.y) < half_size * abs(alignment)) {
+            COLOR = alignment > 0.0 ? solar_color.rgb : moon_color.rgb;
+        }
+    }
 }
 """
         _gradient = ShaderMaterial.new()
@@ -52,7 +62,6 @@ void sky() {
         env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
         env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
     _make_clouds()
-    set_far(camera.far)
     update_sky(0.0)
 
 
@@ -99,25 +108,6 @@ void fragment() { ALBEDO = tint.rgb * face; }
     add_child(_clouds)
 
 
-func _make_body(color: Color) -> MeshInstance3D:
-    var mi := MeshInstance3D.new()
-    var q := QuadMesh.new()
-    q.size = Vector2(1.0, 1.0)
-    mi.mesh = q
-    var m := StandardMaterial3D.new()
-    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    m.albedo_color = color
-    m.cull_mode = BaseMaterial3D.CULL_DISABLED
-    mi.material_override = m
-    mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    add_child(mi)
-    return mi
-
-
-func set_far(far: float) -> void:
-    _sky_dist = far * 0.8
-
-
 func _process(delta: float) -> void:
     if camera != null:
         global_position = camera.global_position
@@ -155,17 +145,13 @@ func update_sky(delta: float) -> void:
         var tint: Vector3 = Vector3(0.65, 0.78, 1.0).lerp(Vector3.ONE, daylight)
         var weather_light: float = lerpf(1.0, 0.63, cloud_cover)
         world.set_lighting(lerpf(0.14, 1.0, daylight) * weather_light + lightning * 0.6, tint)
-    if _sun != null:
-        var dir: Vector3 = Vector3(cos(ang), sin(ang), 0.25).normalized()
-        _sun.position = dir * _sky_dist
-        _moon.position = -dir * _sky_dist
-        _sun.scale = Vector3.ONE * (_sky_dist * 0.22)
-        _moon.scale = Vector3.ONE * (_sky_dist * 0.15)
-        _sun.look_at(global_position, Vector3.UP)
-        _moon.look_at(global_position, Vector3.UP)
-        _sun.visible = elev > -0.12 and cloud_cover < 0.60
-        _moon.visible = elev < 0.12 and cloud_cover < 0.60
-        _sun_mat.albedo_color = Color(1.0, 0.95, 0.75).lerp(Color(1.0, 0.6, 0.3), twi)
+    var clear := not underwater and cloud_cover < 0.60
+    if _gradient != null and (absf(ang - _last_angle) > 0.00045 or clear != _last_clear):
+        _last_angle = ang
+        _last_clear = clear
+        _gradient.set_shader_parameter("clear_sky", clear)
+        _gradient.set_shader_parameter("solar_axis", Vector3(cos(ang), elev, 0.25).normalized())
+        _gradient.set_shader_parameter("solar_color", Color(1.0, 0.95, 0.75).lerp(Color(1.0, 0.6, 0.3), twi))
 
 
 ## 0.0 .. 1.0 (1 = pleno dia)

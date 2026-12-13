@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Validação e continuidade das vilas
+
+Revisar em tela as câmeras, Lua, pétalas e sinais de combate. Medir tempo de quadro, memória e geração ao atravessar vilas grandes e bosques. Ampliar rotinas domésticas, trabalho, comércio, orientação dos móveis e continuidade dos moradores. Conferir a mecânica completa de cada item no Criativo antes de fechar a versão.
+
 Conferir em Windows os cliques curtos, a fuga dos cavalos em encostas e a mixagem das vozes em ambas as câmeras.
 
 

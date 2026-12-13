@@ -117,7 +117,7 @@ func _update_animals() -> void:
         if y < 0 or not world.is_simulation_active(x, z) or world.get_block(x, y - 1, z) != Ids.GRASS:
             continue
         var biome: int = world.get_biome(x, z)
-        var variants: Array = [0,1,2,3,6,8] if biome in [Ids.BIOME_PLAINS, Ids.BIOME_SAVANNA] else [0,1,6,7,8]
+        var variants: Array = [0,1,2,3,6,8] if biome in [Ids.BIOME_PLAINS, Ids.BIOME_SAVANNA, Ids.BIOME_MEADOW, Ids.BIOME_LAVENDER] else [0,1,6,7,8]
         var species: int = variants.pick_random()
         spawn_animal(species, Vector3(x + 0.5, y + 0.02, z + 0.5))
         return
@@ -224,7 +224,7 @@ func restore_guardian(data: Dictionary) -> void:
 
 
 func feed_for_breeding(animal: Node3D, food: int, now: float) -> bool:
-    if not animals.has(animal) or animal.juvenile or animal.kind in [Animal.Kind.SNOW_GUARDIAN, Animal.Kind.PONY, Animal.Kind.NESS, Animal.Kind.BOAT]:
+    if not animals.has(animal) or animal.juvenile or animal.kind in [Animal.Kind.SNOW_GUARDIAN, Animal.Kind.PONY, Animal.Kind.BOAT]:
         return false
     if animal.breed_again > now or animal.fed_until > now or (animal.kind == Animal.Kind.HORSE and food != Ids.APPLE):
         return false
@@ -233,10 +233,20 @@ func feed_for_breeding(animal: Node3D, food: int, now: float) -> bool:
     animal.fed_until = now + 24.0
     animal.show_affection()
     for mate in animals:
-        if mate == animal or not is_instance_valid(mate) or mate.kind != animal.kind or mate.juvenile or mate.fed_until <= now:
+        if mate == animal or not is_instance_valid(mate) or mate.juvenile or mate.fed_until <= now:
+            continue
+        var cattle: bool = animal.kind in [Animal.Kind.COW,Animal.Kind.OX] and mate.kind in [Animal.Kind.COW,Animal.Kind.OX]
+        if mate.kind != animal.kind and not cattle:
             continue
         if mate.global_position.distance_squared_to(animal.global_position) > 36.0:
             continue
+        var cradle: Vector3 = (animal.global_position + mate.global_position) * 0.5
+        if animal.kind == Animal.Kind.NESS:
+            cradle = _lake_spawn_position(cradle)
+            if not cradle.is_finite():
+                continue
+        elif animal.kind != Animal.Kind.BEE and not Animal.Navigation.stance(world,animal.body,cradle):
+            cradle = animal.global_position
         mate.fed_until = 0.0
         animal.fed_until = 0.0
         mate.breed_again = now + 60.0
@@ -245,10 +255,10 @@ func feed_for_breeding(animal: Node3D, food: int, now: float) -> bool:
         var birth_roll: int = randi_range(1,512) if horse else 0
         var birth: Dictionary = inherited_traits(animal.run_speed,mate.run_speed,animal.jump_height,mate.jump_height,birth_roll)
         birth.merge({"juvenile": true, "persistent": true, "growth": now + 120.0})
-        var cradle: Vector3 = (animal.global_position+mate.global_position)*0.5
-        if animal.kind != Animal.Kind.BEE and not Animal.Navigation.stance(world,animal.body,cradle):
-            cradle = animal.global_position
-        spawn_animal(Animal.Kind.PONY if horse else animal.kind,cradle,birth)
+        var offspring: int = Animal.Kind.PONY if horse else animal.kind
+        if cattle and animal.kind != mate.kind:
+            offspring = [Animal.Kind.COW, Animal.Kind.OX].pick_random()
+        spawn_animal(offspring, cradle, birth)
         get_parent().count_event("Filhotes nascidos")
         break
     return true

@@ -61,6 +61,10 @@ static func _build_items() -> Dictionary:
     d[Ids.DIAMOND] = _mat("Diamante", Atlas.DIAMOND)
     d[Ids.BRICK] = _mat("Tijolo", Atlas.BRICK)
     d[Ids.APPLE] = _food("Maçã", Atlas.APPLE, 4.0)
+    for i in range(Ids.MEAT_NAMES.size()):
+        var animal: String = Ids.MEAT_NAMES[i]
+        d[Ids.CUT_FIRST+i] = _food("Carne crua de " + animal, 87+i, [3,3,3,3,2,3,1,4][i])
+        d[Ids.ROAST_FIRST+i] = _food("Carne assada de " + animal, 102+i, [7,8,8,7,5,8,3,10][i])
     d[Ids.RAW_MEAT] = _food("Carne crua", Atlas.RAW_MEAT, 3.0)
     d[Ids.COOKED_MEAT] = _food("Carne assada", Atlas.COOKED_MEAT, 8.0)
     d[Ids.BERRIES] = _food("Frutas silvestres", Atlas.BERRIES, 2.0)
@@ -140,7 +144,7 @@ static func is_valid(id: int) -> bool:
     if id <= 0:
         return false
     if id < 256:
-        return id < Ids.BLOCK_COUNT and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
+        return (id < Ids.BLOCK_COUNT or Ids.is_petal(id)) and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
     return ITEMS.has(id)
 
 
