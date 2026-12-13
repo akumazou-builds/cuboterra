@@ -1,5 +1,7 @@
 # Continuidade · Cuboterra 0.1.2 em desenvolvimento · 13/12/2026
 
+Ctrl acelera o voo em movimento e ativa braçadas submersas. check_ai_audio passou em Godot 4.7.2 Linux headless.
+
 ## Integração de 13/12/2026
 
 Branch dev/0.1.2-ia-som-montaria. O usuário pediu que nenhum ZIP seja gerado até nova instrução. O pacote anterior não contém esta revisão.

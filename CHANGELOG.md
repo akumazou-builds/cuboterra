@@ -1,5 +1,7 @@
 # Histórico do Cuboterra
 
+A aceleração do voo responde ao Ctrl durante o deslocamento. Ctrl com a cabeça submersa ativa braçadas nas duas câmeras.
+
 ## 0.1.2 em desenvolvimento · 13 de dezembro de 2026
 
 - Menu Jogar reúne seleção e criação de mundos. Golpe crítico na descida, reação vermelha e queda animada ao morrer.

@@ -1,5 +1,7 @@
 # Antes de cada build
 
+- [ ] Conferir Ctrl em voo parado e em movimento, na superfície e totalmente submerso, nas duas câmeras.
+
 - [ ] Rodar as oito suítes em PROJECT_STATE.md em dados temporários.
 - [ ] Verificar seleção de mundos, crítico, morte única, cortes de carne, filhotes, vilas, clima regional, horizonte e teto de sete pétalas.
 - [ ] Aguardar pedido explícito para gerar ZIP.

@@ -26,6 +26,8 @@ Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos.
 | Andar, correr até parar, agachar | WASD, Ctrl, Shift |
 | Pular, nadar, sair pela margem de um bloco | Espaço, mantendo avanço na água |
 | Voar no Criativo, descer | Espaço duas vezes, Shift |
+| Acelerar o voo | Segurar Ctrl durante o movimento |
+| Fazer braçadas submerso | Segurar Ctrl com a cabeça debaixo d’água |
 | Quebrar ou atacar, usar ou colocar | Botão esquerdo, direito |
 | Abrir ou fechar inventário, alternar mão | E, K |
 | Abrir bancada, baú ou fornalha | Botão direito, sem agachar |

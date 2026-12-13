@@ -1,5 +1,7 @@
 # Limitações e riscos
 
+Pendente a revisão visual das braçadas nas duas câmeras.
+
 ## Revisão de 13/12
 
 - Ainda falta observar a Lua sobre montanhas, as partículas, o modelo menor do cavalo, os habitantes e os móveis em uma sessão gráfica. O teste automático de morte mede rotação, duração e remoção.

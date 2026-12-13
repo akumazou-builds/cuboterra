@@ -82,6 +82,9 @@ var input_enabled: bool = false
 var _water_exit: bool = false
 var in_water: bool = false
 var head_in_water: bool = false
+var _swim_stroke: bool = false
+var _swim_weight: float = 0.0
+var _swim_phase: float = 0.0
 var sneaking: bool = false
 var sprinting: bool = false
 var _sprint_hold: bool = false
@@ -252,7 +255,13 @@ func _process(delta: float) -> void:
 
 func _animate_player(delta: float) -> void:
     var speed: float = Vector2(velocity.x, velocity.z).length()
-    var stepping: bool = not frozen and (body.on_floor or in_water) and speed > 0.08
+    var swimming: bool = _swim_stroke and not frozen and not is_instance_valid(mount)
+    _swim_weight = move_toward(_swim_weight, 1.0 if swimming else 0.0, delta * 6.0)
+    if _swim_weight > 0.0:
+        _swim_phase = fposmod(_swim_phase + delta * 6.0, TAU)
+    else:
+        _swim_phase = 0.0
+    var stepping: bool = not frozen and not swimming and (body.on_floor or in_water) and speed > 0.08
     var target_weight: float = clampf(speed / WALK_SPEED, 0.0, 1.0) if stepping else 0.0
     _stride_weight = move_toward(_stride_weight, target_weight, delta * 7.0)
     if stepping:
@@ -306,6 +315,17 @@ func _animate_player(delta: float) -> void:
     _arm_bob += _turn_sway * 0.25 + Vector2(0, sin(_idle_phase) * 0.009)
     _first_person_arm.rotation = Vector3(0.29 + 0.70 * hit - 0.32 * windup + 0.19 * equip, 0.22 + 0.52 * hit - 0.30 * eat, -0.27 + 0.09 * stride_angle)
     _wrist.rotation = Vector3(-0.17 * hit + 0.32 * eat, 0.38 * hit - 0.21 * windup, -0.35 * hit - (0.58 * slash if not _swing_left else 0.0))
+    if _swim_weight > 0.0:
+        var stroke: float = sin(_swim_phase)
+        var recovery: float = cos(_swim_phase)
+        _avatar_arms[0].rotation.x -= (1.0 + stroke * 0.9) * _swim_weight
+        _avatar_arms[1].rotation.x -= (1.0 - stroke * 0.9) * _swim_weight
+        _avatar_legs[0].rotation.x += recovery * 0.45 * _swim_weight
+        _avatar_legs[1].rotation.x -= recovery * 0.45 * _swim_weight
+        _first_person_arm.rotation.x -= (0.34 - stroke * 0.28) * _swim_weight
+        _left_arm.rotation.x -= (0.34 + stroke * 0.28) * _swim_weight
+        _arm_bob += Vector2(recovery * 0.06, -stroke * 0.10) * _swim_weight
+        _left_arm_bob += Vector2(recovery * 0.06, stroke * 0.10) * _swim_weight
     _light_probe -= delta
     if _light_probe <= 0.0:
         _light_probe = 0.14
@@ -506,6 +526,7 @@ func _physics_process(delta: float) -> void:
         want_jump = Input.is_action_pressed("jump")
         want_sneak = Input.is_action_pressed("crouch")
         want_sprint = Input.is_action_pressed("sprint")
+    var flight_boost: bool = flying and want_sprint and (not dir_in.is_zero_approx() or want_jump != want_sneak)
     var jump_pressed: bool = want_jump and not _jump_held
     _jump_held = want_jump
     _update_sneak(want_sneak and not flying)
@@ -516,7 +537,7 @@ func _physics_process(delta: float) -> void:
     sprinting = _sprint_armed and not flying and not in_water and not sneaking and food_ok
     var speed: float = WALK_SPEED
     if flying:
-        speed = FLY_SPRINT if want_sprint else FLY_SPEED
+        speed = FLY_SPRINT if flight_boost else FLY_SPEED
     elif sneaking:
         speed = SNEAK_SPEED
     elif in_water:
@@ -531,7 +552,7 @@ func _physics_process(delta: float) -> void:
     if on_ground or flying or in_water:
         _water_exit = false
     if on_ground or flying or in_water or _water_exit:
-        var accel: float = 12.0 if in_water else (24.0 if flying else 18.0)
+        var accel: float = (48.0 if flight_boost else 24.0) if flying else (12.0 if in_water else 18.0)
         if desired.is_zero_approx() and not flying and not in_water:
             accel = 14.0
         horizontal = horizontal.move_toward(desired, accel * delta).limit_length(speed)
@@ -596,7 +617,8 @@ func _physics_process(delta: float) -> void:
         _sprint_moved = false
         sprinting = false
     global_position = body.pos
-    _after_move(delta, was_floor, want_sprint)
+    _swim_stroke = want_sprint and not flying and in_water and head_in_water
+    _after_move(delta, was_floor, flight_boost)
     if body.on_floor or in_water or flying or spectator:
         _critical_jump = false
 
@@ -640,7 +662,7 @@ func _gravity_displacement(delta: float) -> float:
     return distance - FALL_TERMINAL_SPEED * delta + speed_above_terminal * (1.0 - retention) / drag_rate
 
 
-func _after_move(delta: float, was_floor: bool, want_sprint: bool) -> void:
+func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
     # queda
     var landed_now: bool = body.on_floor and not was_floor
     if body.on_floor or in_water or flying:
@@ -680,7 +702,7 @@ func _after_move(delta: float, was_floor: bool, want_sprint: bool) -> void:
             _drown_timer = 0.0
     # câmera
     var target_fov: float = Settings.fov
-    if sprinting or (flying and want_sprint):
+    if sprinting or flight_boost:
         target_fov += 8.0
     _fov_current = lerpf(_fov_current, target_fov, minf(1.0, 8.0 * delta))
     camera.fov = _fov_current
