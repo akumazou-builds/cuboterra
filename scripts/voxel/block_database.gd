@@ -11,14 +11,20 @@ const SHAPE_GLASS := 3
 const SHAPE_NONE := 4
 const SHAPE_LAYER := 5
 const SHAPE_DETAIL := 6
+const DOOR_UPPER := {
+    Ids.DOOR: Ids.DOOR_TOP, Ids.DOOR_OPEN: Ids.DOOR_TOP_OPEN,
+    Ids.DOOR_X: Ids.DOOR_X_TOP, Ids.DOOR_X_OPEN: Ids.DOOR_X_TOP_OPEN
+}
 const TOGGLE := {
+    Ids.DOOR_X: Ids.DOOR_X_OPEN, Ids.DOOR_X_OPEN: Ids.DOOR_X,
+    Ids.DOOR_X_TOP: Ids.DOOR_X_TOP_OPEN, Ids.DOOR_X_TOP_OPEN: Ids.DOOR_X_TOP,
     Ids.DOOR: Ids.DOOR_OPEN, Ids.DOOR_OPEN: Ids.DOOR,
     Ids.DOOR_TOP: Ids.DOOR_TOP_OPEN, Ids.DOOR_TOP_OPEN: Ids.DOOR_TOP,
     Ids.GATE: Ids.GATE_OPEN, Ids.GATE_OPEN: Ids.GATE,
     Ids.TRAPDOOR: Ids.TRAPDOOR_OPEN, Ids.TRAPDOOR_OPEN: Ids.TRAPDOOR
 }
 const FOLIAGE := [Ids.LEAVES, Ids.LEAVES_PINE, Ids.CHERRY_LEAVES]
-const PASSABLE := [Ids.DOOR_OPEN, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN, Ids.SIGN, Ids.LANTERN, Ids.POT]
+const PASSABLE := [Ids.DOOR_X_OPEN, Ids.DOOR_X_TOP_OPEN, Ids.DOOR_OPEN, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN, Ids.SIGN, Ids.LANTERN, Ids.POT]
 
 
 const TOOL_NONE := 0
@@ -132,6 +138,9 @@ static func _build_defs() -> Dictionary:
     d[Ids.GATE] = _d("Portão", 122, 122, 122, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.TRAPDOOR] = _d("Alçapão", 123, 123, 123, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.BENCH] = _d("Banco", 124, 124, 124, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    for state in [Ids.DOOR_X, Ids.DOOR_X_OPEN, Ids.DOOR_X_TOP, Ids.DOOR_X_TOP_OPEN]:
+        d[state] = d[Ids.DOOR].duplicate()
+        d[state]["drop"] = Ids.DOOR
     for state in [Ids.DOOR_OPEN, Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN]:
         var base: int = Ids.DOOR if state <= Ids.DOOR_TOP_OPEN else TOGGLE[state]
         d[state] = d[base].duplicate()
@@ -255,6 +264,10 @@ static func selection_box(id: int) -> AABB:
     match id:
         Ids.SLAB, Ids.BENCH, Ids.BED:
             return AABB(Vector3.ZERO, Vector3(1, 0.5, 1))
+        Ids.DOOR_X, Ids.DOOR_X_TOP:
+            return AABB(Vector3(0.40625,0,0), Vector3(0.1875,1,1))
+        Ids.DOOR_X_OPEN, Ids.DOOR_X_TOP_OPEN:
+            return AABB(Vector3.ZERO, Vector3(1,1,0.15))
         Ids.TRAPDOOR:
             return AABB(Vector3.ZERO, Vector3(1, 0.1875, 1))
         Ids.DOOR_OPEN, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN:

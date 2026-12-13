@@ -159,6 +159,45 @@ func _orient(anchor: Vector3i, front: Vector2i) -> void:
     _side = Vector2i(front.y,-front.x)
 
 
+# Consulta apenas o lote do recipiente na primeira abertura ou quebra.
+func storage_role(gen, pos: Vector3i, id: int) -> String:
+    var town := plan(gen, Vector2i(pos.x >> 8, pos.z >> 8))
+    if town.is_empty():
+        return ""
+    var delta: Vector3i = pos - town.center
+    var lot := Vector2i(floori((delta.x + 7) / 14.0), floori((delta.z + 7) / 14.0))
+    if not town.plots.has(lot):
+        return ""
+    var plot: Array = town.plots[lot]
+    var role: String = town.roles[plot[2]]
+    _orient(plot[0], plot[1])
+    var rel := pos - _base
+    var local := Vector3i(rel.x*_side.x + rel.z*_side.y, rel.y, rel.x*_front.x + rel.z*_front.y)
+    var storage := _storage(role, _width(role, plot[3]))
+    return role if storage.get(local) == id else ""
+
+
+static func _width(role: String, style: int) -> int:
+    return 3 if role in ["Moinho","Torre"] else 3 + style%2
+
+
+# Mesmas posições para geração e saque. A consulta não reconstrói o prédio.
+static func _storage(role: String, w: int) -> Dictionary:
+    var result := {}
+    if role in ["Cais", "Mercado"]:
+        for x in [-3,-2,-1,1,2,3]:
+            result[Vector3i(x,0,0)] = Ids.BARREL if role == "Cais" else Ids.CRATE
+    elif role not in ["Fazenda","Apiário"]:
+        result[Vector3i(w-1,0,2)] = Ids.BARREL
+        if role in ["Torre","Moinho","Prefeitura","Sobrado"]:
+            result[Vector3i(w-1,4,1)] = Ids.CHEST
+        elif role == "Casa":
+            result[Vector3i(-w+1,0,-2)] = Ids.CHEST
+        else:
+            result[Vector3i(-w+1,0,1)] = Ids.CRATE
+    return result
+
+
 func _put(x:int,y:int,z:int,id:int) -> void:
     var lx := _base.x + x*_side.x + z*_front.x - _origin.x
     var lz := _base.z + x*_side.y + z*_front.y - _origin.y
@@ -213,17 +252,20 @@ func _build(role:String, biome:int, style:int) -> void:
     if biome == Ids.BIOME_MOUNTAINS:
         wall = Ids.COBBLE
         roof = Ids.LOG_PINE
+    var w := _width(role, style)
+    var storage := _storage(role, w)
+    for pos: Vector3i in storage:
+        _put(pos.x,pos.y,pos.z,storage[pos])
     if role in ["Fazenda","Apiário","Cais","Mercado"]:
         _yard(role,roof)
         return
-    var w := 2 if role in ["Moinho","Torre"] else 3 + style%2
     var top := 4 if role not in ["Sobrado","Prefeitura","Torre","Moinho"] else 7
     var open := role in ["Estábulo","Celeiro"]
     for x in range(-w,w+1):
         for z in range(-3,4):
             _put(x,-1,z,Ids.COBBLE if role=="Ferraria" else Ids.PLANKS)
             if absi(x) < w and absi(z) < 3:
-                if top == 7 and not (x == -w+1 and z == -2):
+                if top == 7:
                     _put(x,3,z,Ids.PLANKS)
                 continue
             for y in range(top):
@@ -237,9 +279,9 @@ func _build(role:String, biome:int, style:int) -> void:
                 elif y in [1,2,5] and (absi(x)==w and z==0 or absi(z)==3 and absi(x)==w-1):
                     id = Ids.GLASS
                 _put(x,y,z,id)
-    if not open and _front.x == 0:
-        _put(0,0,3,Ids.DOOR_OPEN)
-        _put(0,1,3,Ids.DOOR_TOP_OPEN)
+    if not open:
+        _put(0,0,3,Ids.DOOR_OPEN if _front.x == 0 else Ids.DOOR_X_OPEN)
+        _put(0,1,3,Ids.DOOR_TOP_OPEN if _front.x == 0 else Ids.DOOR_X_TOP_OPEN)
     for x in range(-w-1,w+2):
         var ridge := w+1-absi(x)
         for z in range(-4,5):
@@ -253,22 +295,34 @@ func _build(role:String, biome:int, style:int) -> void:
                 for y in range(ridge-1):
                     _put(x,top+y,z,frame if x==0 else wall)
     for side in [-1,1]:
-        if _front.x == 0:
-            _put(side*w,1,4,Ids.SHUTTER)
+        for y in range(4):
+            _put(side*w,y,4,frame)
+        _put(side*w,4,4,roof)
         _put(side*(w-1),0,4,Ids.POT)
         if role == "Prefeitura":
             for level in range(3,6):
                 _put(side*w,level,4,Ids.CHERRY_LEAVES if style%2 else Ids.MUSHROOM_CAP)
-    _put(0,3,4,Ids.LANTERN)
-    _put(-w+1,0,1,Ids.BED if role in ["Casa","Sobrado"] else Ids.CRATE)
-    _put(w-1,0,-1,Ids.TABLE)
-    _put(w-1,0,0,Ids.CHAIR)
-    _put(w-1,0,2,Ids.BARREL)
+    for x in range(-w+1,w):
+        _put(x,3,4,frame)
+    _put(0,2,4,Ids.LANTERN)
     if top == 7:
+        # A parte alta da escada aponta para -Z no mundo em todas as fachadas.
         for step in range(4):
-            _put(-w+1,step,1-step,Ids.STAIRS)
-        _put(w-1,4,-2,Ids.BED)
-        _put(w-1,4,1,Ids.CHEST)
+            var sx := -w+1 if _front.x == 0 else _side.y * (1-step)
+            var sz := _front.y * (1-step) if _front.x == 0 else -2
+            for y in range(step):
+                _put(sx,y,sz,Ids.PLANKS)
+            _put(sx,step,sz,Ids.STAIRS)
+            if step < 3:
+                _put(sx,3,sz,Ids.AIR)
+        _put(w-1,4,2,Ids.BED)
+        _put(w-1,0,0,Ids.TABLE)
+        _put(w-1,0,1,Ids.CHAIR)
+    else:
+        if role == "Casa":
+            _put(-w+1,0,1,Ids.BED)
+        _put(w-1,0,-1,Ids.TABLE)
+        _put(w-1,0,0,Ids.CHAIR)
     if role in ["Ferraria","Padaria","Taverna"]:
         _put(0,0,-2,Ids.FURNACE)
         for y in range(top+w+2):
@@ -287,6 +341,7 @@ func _build(role:String, biome:int, style:int) -> void:
                 if step >= 2:
                     _put(step*side,6+side,5,Ids.PLASTER)
                     _put(-side,6+step*side,5,Ids.PLASTER)
+        _put(0,6,4,frame)
         _put(0,6,5,Ids.COBBLE)
 
 
@@ -308,8 +363,6 @@ func _yard(role:String, roof:int) -> void:
                         _put(x,y,z,Ids.TIMBER)
                 if absi(z)<=2:
                     _put(x,3,z,roof if x%2==0 else Ids.PLASTER)
-                if z==0 and x!=0:
-                    _put(x,0,z,Ids.BARREL if role=="Cais" else Ids.CRATE)
     if _front.x == 0 and role in ["Fazenda","Apiário"]:
         _put(0,0,4,Ids.GATE_OPEN)
     _put(3,1,4,Ids.LANTERN)

@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Validação das vilas em 0.1.3.1
+
+Conferir no Windows o entardecer com vários invasores, afastamento e retorno à vila, saques em casas e mercados e circulação entre fachadas em encostas. Ouvir abertura e fechamento de portas e alçapões.
+
 ## Série 0.1.3
 
 Cada fase terá uma subversão e uma rodada de testes antes de avançar.

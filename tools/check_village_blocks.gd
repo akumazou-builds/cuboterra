@@ -4,6 +4,8 @@ const Ids = preload("res://scripts/core/ids.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 const Blocks = preload("res://scripts/voxel/block_database.gd")
 const Body = preload("res://scripts/voxel/voxel_body.gd")
+const Village = preload("res://scripts/voxel/villages.gd")
+const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
 var failures := 0
 
 func _initialize() -> void:
@@ -15,7 +17,75 @@ func check(ok: bool, title: String) -> void:
     failures += int(not ok)
 
 
+func buildings() -> void:
+    var world = load("res://scripts/voxel/voxel_world.gd").new()
+    world._solid_tbl = Blocks.SOLID
+    var chunk := Chunk.new()
+    chunk.allocate()
+    chunk.state = 1
+    world.chunks[Vector2i.ZERO] = chunk
+    var base := Vector3i(8,64,8)
+    var roles := Village.ROLES.duplicate()
+    roles.append("Cais")
+    for role in roles:
+        var accessible := true
+        for front in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+            for style in [0,1]:
+                chunk.blocks.fill(Ids.AIR)
+                for i in range(256):
+                    chunk.blocks[i+(63<<8)] = Ids.GRASS
+                var builder := Village.new()
+                builder._blocks = chunk.blocks
+                builder._orient(base, front)
+                builder._build(role, Ids.BIOME_CHERRY, style)
+                var direction := Vector3(front.x,0,front.y)
+                var body := Body.new()
+                body.pos = Vector3(base) + Vector3(.5,.001,.5) + direction * 5.0
+                for i in range(72):
+                    body.move(world, Vector3.DOWN * .01 - direction * .05)
+                if body.pos.distance_to(Vector3(base) + Vector3(.5,0,.5)) > 1.55:
+                    accessible = false
+                if role in ["Torre","Moinho","Prefeitura","Sobrado"]:
+                    var first := chunk.blocks.find(Ids.STAIRS)
+                    if first < 0:
+                        accessible = false
+                        continue
+                    body.pos = Vector3((first & 15) + 0.5,64.001,((first >> 4) & 15) + 1.5)
+                    if body.overlaps(world, body.pos):
+                        accessible = false
+                    for i in range(82):
+                        body.move(world, Vector3(0,-.01,-.05))
+                    if body.pos.y < 67.99 or body.overlaps(world, body.pos):
+                        accessible = false
+        check(accessible, "acesso em quatro fachadas e dois estilos · " + role)
+    world.free()
+
+
+func panel_click(action, pos: Vector3i, id: int, opening: bool) -> void:
+    var sound = root.get_node("Sfx")
+    var index: int = sound._next
+    var bounds := Blocks.selection_box(id)
+    var center := Vector3(pos) + bounds.get_center()
+    var dir := Vector3.FORWARD
+    if bounds.size.x < 0.5:
+        dir = Vector3.RIGHT
+    elif bounds.size.y < 0.5:
+        dir = Vector3.DOWN
+    action.target = action.world.raycast(center - dir * 0.8, dir, 2.0)
+    check(action.target.get("id") == id, "mira no painel %d" % id)
+    var click := InputEventMouseButton.new()
+    click.button_index = MOUSE_BUTTON_RIGHT
+    click.pressed = true
+    root.push_input(click, true)
+    click.pressed = false
+    root.push_input(click, true)
+    action._handle_use(0.016)
+    var clip = sound._streams["panel_open" if opening else "panel_close"]
+    check(sound._players[index].stream == clip and clip.data.size() > 0, "clique aciona efeito %d" % id)
+
+
 func run() -> void:
+    buildings()
     change_scene_to_file("res://scenes/main_menu.tscn")
     await scene_changed
     current_scene._seed_random.button_pressed = false
@@ -41,16 +111,27 @@ func run() -> void:
         game.inventory.changed.emit()
         check(action._try_place(item) and w.get_block(p.x,112,p.z) == id, Blocks.block_name(id))
         if Blocks.TOGGLE.has(id):
-            action._toggle_panel(p,id)
+            var hit: Vector3i = p + Vector3i.UP if id == Ids.DOOR else p
+            panel_click(action,hit,w.get_block(hit.x,hit.y,hit.z),true)
             check(w.get_block(p.x,112,p.z) == Blocks.TOGGLE[id] and w.collision_height(p.x,112,p.z) == 0.0, "abre sem colisão")
             if id == Ids.DOOR:
                 check(w.get_block(p.x,113,p.z) == Ids.DOOR_TOP_OPEN, "abre a folha superior")
-            action._toggle_panel(p,Blocks.TOGGLE[id])
+            panel_click(action,p,Blocks.TOGGLE[id],false)
             check(w.get_block(p.x,112,p.z) == id and w.collision_height(p.x,112,p.z) > 0.0, "fecha com colisão")
         if id in [Ids.BARREL, Ids.CRATE]:
             check(Blocks.interaction_of(id) == Blocks.ACT_CHEST and game.get_chest_slots(p).size() == 27, "armazenamento")
         if id == Ids.LANTERN:
             check(p in w.chunks[Vector2i(p.x>>4,p.z>>4)].torches,"lanterna indexada")
+    var door := origin + Vector3i(2, 0, 1)
+    w.set_block(door.x,door.y-1,door.z,Ids.STONE)
+    game.player.rotation.y = PI * 0.5
+    action.target = {"pos": door + Vector3i.DOWN, "normal": Vector3i.UP, "id": Ids.STONE}
+    check(action._try_place(Stack.new(Ids.DOOR,1)) and w.get_block(door.x,door.y,door.z) == Ids.DOOR_X, "porta lateral")
+    panel_click(action, door + Vector3i.UP, Ids.DOOR_X_TOP, true)
+    check(w.get_block(door.x,door.y,door.z) == Ids.DOOR_X_OPEN, "folha superior lateral controla a porta")
+    panel_click(action, door, Ids.DOOR_X_OPEN, false)
+    action._break_block(door + Vector3i.UP)
+    check(w.get_block(door.x,door.y,door.z) == Ids.AIR, "retirada pela metade superior")
     for frame in range(12):
         await physics_frame
     var foot := origin + Vector3i(2,0,3)
@@ -62,7 +143,32 @@ func run() -> void:
     for frame in range(21):
         body.move(w, Vector3(0,-0.01,-0.05))
     check(body.pos.y > 112.99, "sobe os dois degraus sem salto")
+    var town := Village.plan(w.generator, Vector2i.ZERO)
+    var house: Array = town.plots.values().filter(func(plot): return plot[2] == 0)[0]
+    var side := Vector3i(house[1].y,0,-house[1].x)
+    var front := Vector3i(house[1].x,0,house[1].y)
+    var chest: Vector3i = house[0] - side * (2 + house[3] % 2) - front * 2
+    game.player.teleport(Vector3(house[0]) + Vector3.UP * 12.0)
+    game.player.flying = true
+    for i in range(600):
+        if w.get_block(chest.x,chest.y,chest.z) >= 0:
+            break
+        await physics_frame
+    check(w.get_block(chest.x,chest.y,chest.z) == Ids.CHEST, "baú gerado na casa")
+    var slots: Array = game.get_chest_slots(chest)
+    check(slots.count(null) == 24, "três pilhas na casa")
+    slots.fill(null)
+    game.save_game()
     var world_id: String = game.world_id
+    root.get_node("Game").start_world(world_id)
+    await scene_changed
+    game = current_scene
+    while not game.started:
+        await physics_frame
+    check(game.get_chest_slots(chest).count(null) == 27, "saque não reaparece após salvar e reabrir")
+    game.interaction._break_block(chest)
+    game.world.set_block(chest.x,chest.y,chest.z,Ids.CHEST)
+    check(game.get_chest_slots(chest).count(null) == 27, "reposição manual mantém baú vazio")
     game.queue_free()
     await process_frame
     await process_frame

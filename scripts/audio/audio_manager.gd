@@ -24,6 +24,8 @@ func _ready() -> void:
         AudioServer.output_device = Settings.output_device
     _setup_buses()
     _load_clips()
+    _streams["panel_open"] = _panel_sound(true)
+    _streams["panel_close"] = _panel_sound(false)
     _streams["thunder"] = _make_thunder()
     for i in range(POOL):
         var p := AudioStreamPlayer.new()
@@ -88,6 +90,31 @@ func _load_clips() -> void:
         s.stereo = false
         s.data = Marshalls.base64_to_raw(SfxData.CLIPS[clip_name])
         _streams[clip_name] = s
+
+
+# Dobradiça e batente sintetizados uma vez e reutilizados no canal de efeitos.
+func _panel_sound(opening: bool) -> AudioStreamWAV:
+    var rate := 16000
+    var samples := PackedByteArray()
+    var count := 6400 if opening else 4640
+    samples.resize(count * 2)
+    var phase := 0.0
+    for i in range(count):
+        var t := float(i) / rate
+        var progress := float(i) / count
+        var pitch := lerpf(245, 490, progress if opening else 1.0 - progress)
+        phase += TAU * (pitch + 18 * sin(t * 91)) / rate
+        var creak := sin(progress * PI) * (sin(phase) + 0.35 * sin(2.03 * phase))
+        var impact := t if opening else t - 0.16
+        var hit := 0.0
+        if impact >= 0.0:
+            hit = exp(-impact * 38) * (sin(impact * 756) + 0.48 * sin(impact * 1930))
+        samples.encode_s16(i * 2, roundi(5500 * creak + 14500 * hit))
+    var sound := AudioStreamWAV.new()
+    sound.format = AudioStreamWAV.FORMAT_16_BITS
+    sound.mix_rate = rate
+    sound.data = samples
+    return sound
 
 
 func _make_thunder() -> AudioStreamWAV:

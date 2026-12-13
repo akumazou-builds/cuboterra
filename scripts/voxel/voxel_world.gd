@@ -991,14 +991,14 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
         var id: int = get_block(x, y, z)
         if id < 0:
             return {}
-        if not first and id != Ids.AIR and not Ids.is_water(id):
+        if id != Ids.AIR and not Ids.is_water(id) and (not first or BlockDB.TOGGLE.has(id)):
             var cell := Vector3i(x, y, z)
             if not Ids.is_layer(id) and not Ids.is_grass_plant(id) and BlockDB.SHAPE[id] != BlockDB.SHAPE_DETAIL:
                 return {"pos": cell, "normal": nrm, "id": id, "dist": t}
             var bounds: AABB = BlockDB.selection_box(id)
             bounds.position += Vector3(cell)
             var point = bounds.intersects_ray(origin, d)
-            if point != null:
+            if point != null and (not first or not bounds.has_point(origin)):
                 var distance: float = (point - origin).dot(d)
                 if distance >= t - 0.0001 and distance <= max_dist:
                     return {"pos": cell, "normal": _box_normal(bounds, point), "id": id, "dist": distance}

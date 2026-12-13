@@ -1,5 +1,13 @@
 # Cuboterra 0.1.3.1 · desenvolvimento
 
+## Vilas em teste na 0.1.3.1
+
+Use /vila na seed 121126. Os moradores conversam em duplas pela vila e voltam para casa em grupos às 19h, 20h e 21h. Dois cavaleiros a pé defendem a área simulada, inclusive à noite. No Criativo, os zumbis podem perseguir moradores enquanto ignoram o jogador.
+
+Use o botão direito sem agachar para abrir e fechar portas, portões e alçapões. Mire na folha lateral quando a porta estiver aberta. O som de madeira usa o volume de Efeitos. Para uma porta lateral, olhe ao longo do eixo X ao posicionar a porta. Uma porta custa seis tábuas em duas colunas de três e o alçapão usa duas fileiras de três. Cada receita rende duas unidades.
+
+As provisões variam por estabelecimento. Um recipiente saqueado continua vazio ao reabrir o mundo. Teste as novas fachadas e escadas em uma vila gerada nesta revisão.
+
 ## 0.1.3.1 em teste · mãos, inventário e movimento
 
 Para experimentar esta fase, importe project.godot na Godot Standard 4.7.2 e pressione F5. As instruções de pacote abaixo se referem à 0.1.2.

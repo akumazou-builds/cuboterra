@@ -36,6 +36,7 @@ var _mine_progress: float = 0.0
 var _mine_time: float = 1.0
 var _mine_sound_t: float = 0.0
 var _mining_active: bool = false
+var _use_pending := false
 var _attack_pending := false
 var _attack_consumed: bool = false
 var _place_cd: float = 0.0
@@ -134,6 +135,8 @@ func _unhandled_input(event: InputEvent) -> void:
     if mb != null and mb.pressed:
         if mb.button_index == MOUSE_BUTTON_LEFT:
             _attack_pending = true
+        elif mb.button_index == MOUSE_BUTTON_RIGHT:
+            _use_pending = true
         elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
             select((selected + 8) % 9)
         elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -168,6 +171,7 @@ func _physics_process(delta: float) -> void:
         _stop_mining()
         _eat_time = 0.0
         _attack_pending = false
+        _use_pending = false
         _aim_revision = -1
         target = {}
         _outline.visible = false
@@ -283,13 +287,9 @@ func _break_block(pos: Vector3i) -> void:
         tt = ItemDB.tool_type(s.id)
         tier = ItemDB.tool_tier(s.id)
     var center := Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5)
-    if id in [Ids.CHEST, Ids.BARREL, Ids.CRATE]:
-        get_parent().spill_chest(pos)
-    if id in [Ids.DOOR, Ids.DOOR_OPEN, Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN]:
-        var dy := -1 if id in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN] else 1
-        var mate: int = world.get_block(pos.x, pos.y + dy, pos.z)
-        if (dy == 1 and mate in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN]) or (dy == -1 and mate in [Ids.DOOR, Ids.DOOR_OPEN]):
-            world.set_block(pos.x, pos.y + dy, pos.z, Ids.AIR)
+    var mate := _door_mate(pos, id)
+    if mate != pos:
+        world.set_block(mate.x, mate.y, mate.z, Ids.AIR)
     world.set_block(pos.x, pos.y, pos.z, Ids.AIR)
     get_parent().count_event("Blocos quebrados")
     Sfx.play_block("break", BlockDB.sound_of(id))
@@ -397,14 +397,23 @@ func _give_harvest(id: int,n: int) -> void:
         drops.spawn(player.eye_position(),id,remaining)
 
 
+func _door_mate(pos: Vector3i, id: int) -> Vector3i:
+    if BlockDB.DOOR_UPPER.has(id):
+        if world.get_block(pos.x, pos.y + 1, pos.z) == BlockDB.DOOR_UPPER[id]:
+            return pos + Vector3i.UP
+    elif id in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN, Ids.DOOR_X_TOP, Ids.DOOR_X_TOP_OPEN]:
+        if BlockDB.DOOR_UPPER.get(world.get_block(pos.x, pos.y - 1, pos.z)) == id:
+            return pos + Vector3i.DOWN
+    return pos
+
+
 func _toggle_panel(pos: Vector3i, id: int) -> void:
+    if world.get_block(pos.x, pos.y, pos.z) != id:
+        return
     var cells: Array[Vector3i] = [pos]
-    if id in [Ids.DOOR, Ids.DOOR_OPEN]:
-        if world.get_block(pos.x, pos.y+1, pos.z) in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN]:
-            cells.append(pos + Vector3i.UP)
-    elif id in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN]:
-        if world.get_block(pos.x, pos.y-1, pos.z) in [Ids.DOOR, Ids.DOOR_OPEN]:
-            cells.append(pos + Vector3i.DOWN)
+    var mate := _door_mate(pos, id)
+    if mate != pos:
+        cells.append(mate)
     for cell in cells:
         if BlockDB.is_solid_block(BlockDB.TOGGLE[id]):
             if player.body.intersects_cell(cell.x, cell.y, cell.z) or (mobs != null and mobs.cell_blocked(cell)):
@@ -413,20 +422,24 @@ func _toggle_panel(pos: Vector3i, id: int) -> void:
         var current: int = world.get_block(cell.x,cell.y,cell.z)
         world.set_block(cell.x,cell.y,cell.z,BlockDB.TOGGLE[current])
     player.swing_arm(1)
-    Sfx.play("open", -5.0, 0.9 if BlockDB.is_solid_block(id) else 1.15)
+    var opening := BlockDB.is_solid_block(id)
+    var hatch := id == Ids.TRAPDOOR or id == Ids.TRAPDOOR_OPEN
+    Sfx.play("panel_open" if opening else "panel_close", -3.0, 1.22 if hatch else 1.0)
 
 
 func _handle_use(delta: float) -> void:
+    var pressed := _use_pending or Input.is_action_just_pressed("use")
+    _use_pending = false
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
-    if Input.is_action_just_pressed("use") and s != null and not target.is_empty():
+    if pressed and s != null and not target.is_empty():
         if paintings.use(self, target, s.id):
             return
-    if Input.is_action_just_pressed("use") and _harvest_hive(s):
+    if pressed and _harvest_hive(s):
         return
-    if Input.is_action_just_pressed("use") and _use_vehicle_or_animal(s):
+    if pressed and _use_vehicle_or_animal(s):
         return
-    if Input.is_action_just_pressed("use") and not target.is_empty() and not player.sneaking:
+    if pressed and not target.is_empty() and not player.sneaking:
         if BlockDB.TOGGLE.has(int(target.id)):
             _toggle_panel(target.pos, int(target.id))
             _place_cd = 0.25
@@ -553,11 +566,13 @@ func _try_place(s) -> bool:
             return false
         if mobs != null and mobs.cell_blocked(high):
             return false
+    if id == Ids.DOOR and absf(player.head.global_basis.z.x) > absf(player.head.global_basis.z.z):
+        id = Ids.DOOR_X
     var placed: bool = world.place_long_grass(pos) if id == Ids.LONG_GRASS else world.set_block(pos.x, pos.y, pos.z, id)
     if not placed:
         return false
-    if id == Ids.DOOR:
-        world.set_block(pos.x, pos.y+1, pos.z, Ids.DOOR_TOP)
+    if BlockDB.DOOR_UPPER.has(id):
+        world.set_block(pos.x, pos.y+1, pos.z, BlockDB.DOOR_UPPER[id])
     get_parent().count_event("Blocos colocados")
     Sfx.play_block("place", BlockDB.sound_of(id), -2.0)
     if not creative:

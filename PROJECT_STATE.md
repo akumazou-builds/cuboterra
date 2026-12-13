@@ -1,5 +1,13 @@
 # Continuidade · Cuboterra 0.1.3.1 em teste
 
+## Vilas · revisão da 0.1.3.1
+
+Cada povoado ativo recebe dois cavaleiros adicionais. O índice de moradores por áreas de 8 × 8 blocos muda com posição, visibilidade e remoção. A mudança de célula do zumbi ou a aproximação de moradores invalida o alvo local. Um planejamento de rota por quadro, com prioridade para fuga e defesa. A recuperação após esgotar a vida dura 30 segundos na vila ativa. Horário, vida e combate dos moradores são locais à sessão de simulação.
+
+Estados internos 98–101 representam portas laterais e reutilizam o item 80. Os efeitos de dobradiça e batente são sintetizados na inicialização. Os degraus mantêm o lado alto em −Z. O projeto do prédio adapta o lance e deixa o vão livre. A tabela de armazenamento é compartilhada entre geração e primeira consulta do lote. A entidade de tipo 3 guarda as pilhas, inclusive o inventário vazio. Colocação manual cria uma entidade vazia.
+
+Em Linux headless, check_village_blocks exercita 15 tipos de lote nas quatro direções com dois estilos, subida dos lances, mira curta, acionamento dos efeitos e reabertura do mundo. check_frontier testa distribuição de 16 e 80 destinos e o combate com o jogador parado em Criativo. Na primeira rodada, a mira ignorou o painel dentro da própria célula de origem. A correção permite atingir a parte visível quando a câmera está fora da caixa do painel.
+
 ### Correção de renderização · 0.1.3.1
 
 As copas de cerejeira entravam no índice top_hard e o corte da malha simplificada descartava chão e faces sob as folhas. A tabela de folhagem agora alimenta top_soft também para cerejeiras. O carregamento recalcula essas alturas ao ler chunks existentes. O atlas usa 184 para tronco e 185 para folhas. A tela do quadro e a madeira usam materiais sem iluminação de cena, inclusive na restauração. O RGB salvo permanece no formato anterior.

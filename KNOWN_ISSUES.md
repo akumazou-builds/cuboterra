@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Limites da revisão de vilas
+
+Os chunks já gravados preservam construções e edições antigas. Recipientes com inventário registrado preservam o conteúdo, inclusive vazio. O formato antigo não distinguia recipientes sem registro colocados sobre a posição exata de um recipiente previsto no lote. A vida dos habitantes e o tempo de recuperação são reiniciados ao descarregar a vila. Os testes de acesso usam colisão em lotes planos. Ainda falta verificar encostas reais, aparência dos cavaleiros e som em dispositivo físico.
+
 ### Revisão visual pendente na 0.1.3.1
 
 Verificar no bosque da captura a passagem entre a malha completa e a simplificada, aproximando e afastando a câmera. Conferir quadros nas quatro orientações antes e depois de reabrir o mundo, durante o dia e à noite. O material mantém brilho constante.
@@ -17,7 +21,7 @@ Pendente a revisão visual das braçadas nas duas câmeras.
 ## Revisão de 13/12
 
 - Ainda falta observar a Lua sobre montanhas, as partículas, o modelo menor do cavalo, os habitantes e os móveis em uma sessão gráfica. O teste automático de morte mede rotação, duração e remoção.
-- Moradores têm identidades determinísticas e rotinas iniciais. Eles somem ao chegar em casa para descansar. Comércio, economia, produção agrícola autônoma e simulação completa de interiores ainda não estão implementados. As pás dos moinhos são estáticas. Móveis, placas e vasos são decorativos. A orientação de portas e escadas é fixa.
+- Moradores têm identidades determinísticas e rotinas iniciais. Eles somem ao chegar em casa para descansar. Comércio, economia, produção agrícola autônoma e simulação completa de interiores ainda não estão implementados. As pás dos moinhos são estáticas. Móveis, placas e vasos são decorativos. As escadas mantêm orientação fixa.
 - A geração pode produzir terraços abruptos. A vila inicial só existe no novo layout. As silhuetas no horizonte representam o plano original e podem divergir de construções editadas.
 - Os testes não substituem percursos longos com muitas vilas, escuta humana nem a conferência manual de cada novo item. Não salve mundos desta revisão em builds anteriores.
 
@@ -39,7 +43,7 @@ A reação ao golpe do jogador usa o canal SFX sem atenuação pela câmera. Con
 
 ## Limites do comportamento
 
-- Busca terrestre local e limitada. Cercos, passagens estreitas, animais grandes, empurrões e montaria podem escapar das garantias dos trajetos simples. Não existe bloco de alçapão implementado.
+- Busca terrestre local e limitada. Cercos, passagens estreitas, animais grandes, empurrões e montaria podem escapar das garantias dos trajetos simples.
 - Colmeias têm coleta e visitas. Fumaça, agressão na coleta e desgaste da tesoura não fazem parte desta entrega.
 - Chunks antigos não recebem automaticamente a nova geração. Atlas personalizados antigos podem não ter as novas células. Prefira o padrão ao diagnosticar.
 - A distância visual não simula entidades. O teto de memória é uma meta e depende da cena, driver, cache e configurações.

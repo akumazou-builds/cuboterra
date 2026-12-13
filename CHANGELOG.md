@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## Vilas e interações · 0.1.3.1 em teste
+
+- Encontros em duplas, até seis destinos sociais na praça e retorno escalonado. Zumbis perseguem moradores. Civis fogem e dois cavaleiros humanos de armadura defendem a vila.
+- Escadas apoiadas com vão no piso superior, fachadas com pilares, provisões nos recipientes gerados e preservação do saque.
+- Portas nos dois eixos, abertura pelas duas metades, mira de perto em alçapões e sons distintos de abertura e fechamento.
+
 ### Correções em teste na 0.1.3.1
 
 - Recuperado o solo sob as copas de cerejeira na malha simplificada. Corrigidas as texturas de troncos e folhas na área local e no horizonte.

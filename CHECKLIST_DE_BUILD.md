@@ -1,5 +1,12 @@
 # Verificações da build
 
+## Vilas · 0.1.3.1
+
+- [x] Testar destinos sociais, retorno por grupo, fuga, dano e intervenção dos dois cavaleiros no Criativo.
+- [x] Conferir entrada nos 15 tipos de lote em quatro orientações e dois estilos, incluindo subida dos lances.
+- [x] Acionar portas, portão e alçapão, verificar colisão e seleção de áudio, retirar provisões e reabrir o mundo.
+- [ ] Validar em tela a vila completa em relevo, combate, proporção das armaduras e áudio audível.
+
 ## 0.1.3.1 · rodada de testes
 
 - [x] Simular K e Shift + K, testar troca com duas pilhas, mão vazia, durabilidade, alforjes e troca de câmera.

@@ -2,6 +2,16 @@ extends Node3D
 ## Cena de jogo: monta mundo, jogador e interface; cuida de carregamento, salvamento, morte e saída.
 
 const Ids = preload("res://scripts/core/ids.gd")
+const Villages = preload("res://scripts/voxel/villages.gd")
+const Stack = preload("res://scripts/player/item_stack.gd")
+const STORAGE := [Ids.CHEST, Ids.BARREL, Ids.CRATE]
+const GOODS := {
+    "Ferraria": [Ids.COAL, Ids.IRON_INGOT], "Carpintaria": [Ids.PLANKS, Ids.STICK],
+    "Taverna": [Ids.APPLE, Ids.COOKED_MEAT], "Mercado": [Ids.BERRIES, Ids.WOOL],
+    "Padaria": [Ids.WHEAT, Ids.APPLE], "Moinho": [Ids.WHEAT, Ids.PLANKS],
+    "Torre": [Ids.TORCH, Ids.COAL], "Cais": [Ids.PLANKS, Ids.THREAD],
+    "Celeiro": [Ids.WHEAT, Ids.WOOL], "Estábulo": [Ids.APPLE, Ids.WHEAT]
+}
 const VoxelWorldScript = preload("res://scripts/voxel/voxel_world.gd")
 const PlayerScript = preload("res://scripts/player/player_controller.gd")
 const DistantSurfaceScript = preload("res://scripts/voxel/distant_surface.gd")
@@ -100,6 +110,7 @@ func _ready() -> void:
     petals.setup(self)
     world.block_changed.connect(interaction.paintings.support_changed)
     world.block_changed.connect(_on_furnace_block_changed)
+    world.block_changed.connect(_storage_changed)
     world.simulation_activated.connect(_set_furnace_activity.bind(true))
     world.simulation_deactivated.connect(_set_furnace_activity.bind(false))
     Settings.changed.connect(_on_settings_changed)
@@ -602,21 +613,40 @@ func _build_hg_start() -> void:
     save_game.call_deferred()
 
 
-func get_chest_slots(pos: Vector3i) -> Array:
+func _storage_changed(pos: Vector3i, previous: int, current: int) -> void:
+    if previous in STORAGE:
+        spill_chest(pos, previous)
+    if current in STORAGE:
+        # Recipientes colocados manualmente começam vazios, inclusive no mesmo lugar.
+        var empty: Array = []
+        empty.resize(27)
+        chests["%d,%d,%d" % [pos.x,pos.y,pos.z]] = empty
+
+
+func get_chest_slots(pos: Vector3i, original: int = -1) -> Array:
     var key: String = "%d,%d,%d" % [pos.x, pos.y, pos.z]
     if not chests.has(key):
         var arr: Array = []
         arr.resize(27)
+        var block: int = original if original >= 0 else world.get_block(pos.x,pos.y,pos.z)
+        if block in STORAGE:
+            var role := Villages.new().storage_role(world.generator, pos, block)
+            if not role.is_empty():
+                var goods: Array = GOODS.get(role, [Ids.APPLE, Ids.THREAD])
+                var rng := RandomNumberGenerator.new()
+                rng.seed = hash([world.seed_value, pos, block])
+                for i in range(goods.size()):
+                    arr[i * 9 + rng.randi_range(0,8)] = Stack.new(goods[i], rng.randi_range(1,3))
+                if block == Ids.CHEST:
+                    arr[rng.randi_range(18,26)] = Stack.new(Ids.TORCH, rng.randi_range(2,5))
         chests[key] = arr
     return chests[key]
 
 
 ## Solta no mundo o conteúdo de um baú que foi quebrado.
-func spill_chest(pos: Vector3i) -> void:
+func spill_chest(pos: Vector3i, previous: int = -1) -> void:
     var key: String = "%d,%d,%d" % [pos.x, pos.y, pos.z]
-    if not chests.has(key):
-        return
-    var arr: Array = chests[key]
+    var arr := get_chest_slots(pos, previous)
     for s in arr:
         if s != null:
             drops.spawn(Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5), s.id, s.count, s.durability, Vector3.ZERO, s.protection)
