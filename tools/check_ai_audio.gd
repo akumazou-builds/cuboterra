@@ -20,8 +20,9 @@ func ticks(count: int) -> void:
         await physics_frame
 
 
-func key(code: Key) -> void:
+func key(code: Key, shift: bool = false) -> void:
     var event := InputEventKey.new()
+    event.shift_pressed = shift
     event.keycode = code
     event.physical_keycode = code
     event.pressed = true
@@ -276,9 +277,72 @@ func switch_hands() -> void:
     action.set_active_hand(1)
     check(inv.slots[inv.OFF_HAND] == blocks, "restaurar mão ativa não transfere novamente")
     key(KEY_K)
+    key(KEY_K, true)
+    check(action.active_slot() == inv.OFF_HAND and inv.slots[slot] == blocks and inv.slots[inv.OFF_HAND] == armor,
+        "Shift + K muda apenas a mão ativa")
+    key(KEY_K, true)
+    var player = g.player
+    var right_pose: Vector3 = player._held_first_person.position
+    inv.slots[inv.OFF_HAND] = null
+    inv.changed.emit()
+    key(KEY_K)
+    check(player._left_view_item.position.is_equal_approx(right_pose), "bloco na mesma altura nas duas mãos")
+    inv.slots[inv.OFF_HAND] = null
+    inv.slots[slot] = stack.new(Ids.SWORD_IRON, 1, 42)
+    inv.changed.emit()
+    key(KEY_K)
+    check(action.active_slot() == slot and inv.slots[slot].durability == 42 and inv.slots[inv.OFF_HAND] == null,
+        "K com mão ativa vazia preserva ferramenta na outra mão")
+    key(KEY_E)
+    var preview = g.inv_ui._preview
+    check(preview._hands[0].mesh == player._held_world.mesh and preview._hands[1].mesh == null,
+        "retrato 3D acompanha a mão equipada")
+    var model = preview.model
+    var angle: float = model.rotation.y
+    var motion := InputEventMouseMotion.new()
+    motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+    motion.relative = Vector2(20, 0)
+    preview._gui_input(motion)
+    check(angle != model.rotation.y, "arraste gira o retrato")
+    preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+    inv.changed.emit()
+    check(preview.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "sem redesenho com equipamento igual")
+    inv.slots[inv.OFF_HAND] = blocks
+    inv.changed.emit()
+    check(preview._hands[1].mesh != null and preview.viewport.render_target_update_mode == SubViewport.UPDATE_ONCE,
+        "equipar na esquerda solicita um quadro")
+    key(KEY_E)
+    check(preview.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "retrato suspenso ao fechar")
+    key(KEY_E)
+    check(preview.model == model, "reutiliza modelo ao reabrir")
+    key(KEY_E)
     inv.slots[slot] = original
     inv.slots[inv.OFF_HAND] = left
     inv.changed.emit()
+
+
+func view_motion() -> void:
+    var player = g.player
+    var settings = root.get_node("Settings")
+    var previous: float = settings.view_motion
+    var velocity: Vector3 = player.velocity
+    var floor_state: bool = player.body.on_floor
+    var eye: Vector3 = player.eye_position()
+    player.body.on_floor = true
+    player.velocity = Vector3.RIGHT * player.WALK_SPEED
+    settings.view_motion = 100.0
+    player._process(0.15)
+    check(absf(player.camera.rotation.z) > 0.001 and player.eye_position() == eye, "passo preserva a origem da mira")
+    player.cycle_camera()
+    check(is_zero_approx(player.camera.rotation.z), "câmera externa sem inclinação")
+    player.cycle_camera()
+    player.cycle_camera()
+    settings.view_motion = 0.0
+    player._process(0.15)
+    check(is_zero_approx(player.camera.rotation.z), "balanço desativado")
+    settings.view_motion = previous
+    player.body.on_floor = floor_state
+    player.velocity = velocity
 
 
 func shift_items() -> void:
@@ -334,6 +398,7 @@ func run() -> void:
     g.player.teleport(Vector3(origin) + Vector3(0.5, 0.01, 0.5))
     await controls()
     switch_hands()
+    view_motion()
     shift_items()
     await sounds()
     await player_strikes()

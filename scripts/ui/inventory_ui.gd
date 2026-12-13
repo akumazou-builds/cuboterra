@@ -10,6 +10,7 @@ const MODE_CHEST := 3
 const MODE_MOUNT := 4
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
+const AvatarPreview = preload("res://scripts/ui/avatar_preview.gd")
 const SlotView = preload("res://scripts/ui/slot_view.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
@@ -27,6 +28,9 @@ var _book: VBoxContainer
 var _book_list: VBoxContainer
 var _book_signature: Array = []
 var _right: VBoxContainer = null
+var _preview := AvatarPreview.new()
+var _active_label: Label
+var _gear_signature: Array = []
 var _views: Array = []
 var _extra_views: Array = []
 var _cursor_view = null
@@ -183,6 +187,19 @@ func _make_slot(arr: Array, i: int) -> Control:
 
 
 func _build_player_grid() -> void:
+    var profile := HBoxContainer.new()
+    profile.add_theme_constant_override("separation", 16)
+    _left.add_child(profile)
+    var portrait := PanelContainer.new()
+    portrait.add_theme_stylebox_override("panel", UI.box(UI.BG_DARK, UI.BORDER, 2, 4))
+    portrait.add_child(_preview)
+    profile.add_child(portrait)
+    var gear := VBoxContainer.new()
+    gear.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    gear.add_theme_constant_override("separation", 8)
+    profile.add_child(gear)
+    _active_label = UI.label("", 16, UI.AMBER)
+    gear.add_child(_active_label)
     _left.add_child(UI.label("Mochila", 16, UI.TEXT_DIM))
     var grid := GridContainer.new()
     grid.columns = 9
@@ -194,14 +211,15 @@ func _build_player_grid() -> void:
         grid.add_child(sv)
         _views.append(sv)
     _left.add_child(UI.spacer(6.0))
-    _left.add_child(UI.label("Hotbar", 16, UI.TEXT_DIM))
+    _left.add_child(UI.label(self.tr("Barra rápida"), 16, UI.TEXT_DIM))
     var hot := GridContainer.new()
     hot.columns = 9
     hot.add_theme_constant_override("h_separation", 3)
     _left.add_child(hot)
-    var equipment := HBoxContainer.new()
-    equipment.add_theme_constant_override("separation", 8)
-    _left.add_child(equipment)
+    var equipment := GridContainer.new()
+    equipment.columns = 3
+    equipment.add_theme_constant_override("h_separation", 14)
+    gear.add_child(equipment)
     var labels: Array[String] = ["Mão esq.", "Cabeça", "Peitoral", "Pernas", "Botas"]
     for i in range(labels.size()):
         var column := VBoxContainer.new()
@@ -216,12 +234,14 @@ func _build_player_grid() -> void:
         _views.append(sv2)
 
 
-func _process(_delta: float) -> void:
-    if not visible:
-        return
-    _cursor_view.visible = cursor != null
-    if cursor != null:
-        _cursor_view.position = get_local_mouse_position() - Vector2(22.0, 22.0)
+func _update_portrait() -> void:
+    var signature: Array = [game.player._held_item_id, game.player._left_id]
+    for i in range(4):
+        var stack = game.inventory.get_stack(game.inventory.ARMOR_START + i)
+        signature.append(stack.id if stack != null else 0)
+    if signature != _gear_signature:
+        _gear_signature = signature
+        _preview.sync(game.player)
 
 
 # ------------------------------------------------------------------ abrir / fechar
@@ -256,6 +276,9 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
         else:
             _build_craft_grid(2, _right)
     visible = true
+    _active_label.text = self.tr("Mão ativa · esquerda") if game.interaction.active_hand == 1 else self.tr("Mão ativa · direita")
+    _active_label.tooltip_text = self.tr("Shift + %s para alternar sem mover itens em jogo") % Settings.key_label("switch_hand")
+    _gear_signature.clear()
     refresh()
 
 
@@ -275,6 +298,7 @@ func close() -> void:
     cursor = null
     _drag_from = null
     visible = false
+    _preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
     closed.emit()
 
 
@@ -364,7 +388,6 @@ func _on_slot_pressed(view, button: int) -> void:
         _drag_from = null
         if _shift_stack(view.index):
             game.inventory.changed.emit()
-            refresh()
         return
     var starting_drag: bool = button == MOUSE_BUTTON_LEFT and cursor == null
     _click(view.container, view.index, button)
@@ -372,10 +395,11 @@ func _on_slot_pressed(view, button: int) -> void:
         _drag_from = view
         _drag_start = get_global_mouse_position()
     game.inventory.changed.emit()
-    refresh()
 
 
 func _input(event: InputEvent) -> void:
+    if visible and cursor != null and event is InputEventMouseMotion:
+        _cursor_view.position = event.position - Vector2(22, 22)
     if visible and event is InputEventKey and event.pressed and not event.echo:
         var number: int = event.keycode - KEY_1
         if number >= 0 and number < 9:
@@ -385,7 +409,6 @@ func _input(event: InputEvent) -> void:
             if view != null and quick_transfer(view,number):
                 _drag_from = null
                 game.inventory.changed.emit()
-                refresh()
             get_viewport().set_input_as_handled()
             return
     var mouse := event as InputEventMouseButton
@@ -400,7 +423,6 @@ func _input(event: InputEvent) -> void:
         if view != source and view.is_visible_in_tree() and view.get_global_rect().has_point(point):
             _click(view.container, view.index, MOUSE_BUTTON_LEFT)
             game.inventory.changed.emit()
-            refresh()
             get_viewport().set_input_as_handled()
             return
 
@@ -504,10 +526,15 @@ func refresh() -> void:
     if not visible:
         return
     _refresh_book()
+    _update_portrait()
     for v in _views:
+        v.set_selected(v.index == game.interaction.active_slot())
         v.set_stack(v.container[v.index])
     for v2 in _extra_views:
         v2.set_stack(v2.container[v2.index])
+    _cursor_view.visible = cursor != null
+    if cursor != null:
+        _cursor_view.position = get_local_mouse_position() - Vector2(22, 22)
     _cursor_view.set_stack(cursor)
     if _furnace != null:
         game.wake_furnace(_furnace_pos)

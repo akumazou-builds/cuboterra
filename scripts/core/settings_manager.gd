@@ -34,6 +34,7 @@ var surface_cache_mb: int = MAX_CACHE_MIB
 var quality: int = 1
 var ui_scale: float = 1.0
 var mouse_sens: float = 0.12
+var view_motion: float = 70.0
 var fov: float = 75.0
 var invert_y: bool = false
 var auto_jump: bool = true
@@ -74,6 +75,7 @@ func load_settings() -> void:
     quality = clampi(int(cf.get_value("video", "quality", 1)), 0, 2)
     ui_scale = clampf(float(cf.get_value("video", "ui_scale", 1.0)), 0.75, 1.5)
     mouse_sens = clampf(float(cf.get_value("controls", "mouse_sens", 0.12)), 0.02, 0.5)
+    view_motion = clampf(float(cf.get_value("controls", "view_motion", 70.0)), 0.0, 100.0)
     fov = clampf(float(cf.get_value("controls", "fov", 75.0)), 50.0, 110.0)
     invert_y = bool(cf.get_value("controls", "invert_y", false))
     auto_jump = bool(cf.get_value("controls", "auto_jump", true))
@@ -109,6 +111,7 @@ func save_settings() -> void:
     cf.set_value("video", "quality", quality)
     cf.set_value("video", "ui_scale", ui_scale)
     cf.set_value("controls", "mouse_sens", mouse_sens)
+    cf.set_value("controls", "view_motion", view_motion)
     cf.set_value("controls", "fov", fov)
     cf.set_value("controls", "invert_y", invert_y)
     cf.set_value("controls", "auto_jump", auto_jump)

@@ -10,7 +10,7 @@ const TitleLogo = preload("res://scripts/ui/title_logo.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
 const MENU_SEED := 7313377
-const GAME_VERSION := "0.1.2"
+const GAME_VERSION := "0.1.3.1"
 
 var _world: Node3D = null
 var _sky: Node3D = null

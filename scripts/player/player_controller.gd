@@ -112,7 +112,10 @@ var _wrist: Node3D
 var _avatar_wrist: Node3D
 var _view_shader: Shader
 var _view_materials: Array[ShaderMaterial] = []
-var _equip_left: float = 0.0
+var _equip_left := 0.0
+var _landing := 0.0
+var _view_roll := 0.0
+var _equip_right: float = 0.0
 var _swing_style: int = 0
 var _idle_phase: float = 0.0
 var _turn_sway := Vector2.ZERO
@@ -149,6 +152,7 @@ func _ready() -> void:
 
 func teleport(p: Vector3) -> void:
     dismount()
+    _landing = 0.0
     body.pos = p
     global_position = p
     velocity = Vector3.ZERO
@@ -179,6 +183,7 @@ func cycle_camera() -> void:
     _avatar.visible = camera_view != 0
     _first_person_arm.visible = camera_view == 0
     _refresh_left_visibility()
+    _animate_player(0.0)
     _update_camera()
 
 
@@ -194,17 +199,9 @@ func set_held_item(id: int) -> void:
         return
     _held_item_id = id
     _refresh_left_visibility()
-    var mesh: ArrayMesh = Geo.item_mesh(id) if id != Ids.AIR else null
-    _held_world.mesh = mesh
-    _held_first_person.mesh = mesh
-    _held_world.material_override = world.mat_opaque
-    var tool: bool = ItemDB.is_tool_item(id) or id == Ids.STICK
-    _held_first_person.position = Vector3(0.018, 0.012, -0.02) if tool else Vector3(0.0, 0.11, -0.14)
-    _held_first_person.rotation = Vector3(0.12, 0.58, -0.22) if tool else Vector3(0.16, -0.22, -0.15)
-    _held_world.position = Vector3(0.0, 0.02, -0.07) if tool else Vector3(0.015, -0.04, -0.19)
-    _held_world.rotation = Vector3(-0.38, 0.40, -0.11) if tool else Vector3(0.12, -0.35, -0.3)
+    _pose_item(id, _held_first_person, _held_world, 1.0)
     if not frozen:
-        _equip_left = EQUIP_DURATION
+        _equip_right = EQUIP_DURATION
 
 
 func set_active_hand(hand: int) -> void:
@@ -223,9 +220,33 @@ func set_left_item(id: int) -> void:
     if _left_id == id:
         return
     _left_id = id
-    _left_view_item.mesh = Geo.item_mesh(id) if id != Ids.AIR else null
-    _left_world_item.mesh = _left_view_item.mesh
+    _pose_item(id, _left_view_item, _left_world_item, -1.0)
+    if not frozen:
+        _equip_left = EQUIP_DURATION
     _refresh_left_visibility()
+
+
+func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float) -> void:
+    view.mesh = Geo.item_mesh(id) if id != Ids.AIR else null
+    held.mesh = view.mesh
+    held.material_override = world.mat_opaque
+    if id == Ids.AIR:
+        return
+    if ItemDB.is_tool_item(id) or id == Ids.STICK:
+        view.position = Vector3(0.018 * side, 0.012, -0.02)
+        view.rotation = Vector3(0.12, 0.58 * side, -0.22 * side)
+        held.position = Vector3(0, 0.02, -0.07)
+        held.rotation = Vector3(-0.38, 0.40 * side, -0.11 * side)
+    elif ItemDB.is_block(id) and BlockDB.shape_of(id) != BlockDB.SHAPE_CROSS:
+        view.position = Vector3(0, 0.13, -0.15)
+        view.rotation = Vector3(0.16, -0.35 * side, -0.15 * side)
+        held.position = Vector3(0.025 * side, -0.04, -0.19)
+        held.rotation = Vector3(0.12, -0.35 * side, -0.30 * side)
+    else:
+        view.position = Vector3(0, 0.12, -0.08)
+        view.rotation = Vector3(-0.18, -0.44 * side, 0.12 * side)
+        held.position = Vector3(0, 0.06, -0.13)
+        held.rotation = Vector3(-0.36, -0.24 * side, 0.14 * side)
 
 
 func refresh_armor() -> void:
@@ -270,61 +291,80 @@ func _animate_player(delta: float) -> void:
     if stepping:
         _stride = fposmod(_stride + speed * delta * 3.1, TAU)
     var stride_angle: float = sin(_stride) * _stride_weight
-    var lift: float = absf(cos(_stride)) * _stride_weight
+    var step_height := cos(_stride)
+    var lift := step_height * step_height * _stride_weight
+    var motion: float = Settings.view_motion * 0.01
+    var sway := stride_angle * motion
+    _view_roll = -0.009 * sway
+    var dip := 0.0
+    if _landing > 0.0:
+        _landing = maxf(0.0, _landing - delta)
+        dip = sin(PI * _landing / 0.22) * 0.048
+    var bounce := (lift * 0.042 - dip) * motion
     var airborne: bool = not frozen and not body.on_floor and not in_water and not flying
     var jump_pose: float = clampf(velocity.y / JUMP_V, -0.35, 1.0) if airborne else 0.0
     var t: float = 1.0 - _swing / SWING_DURATION
     var swing: float = smoothstep(0.10, 0.43, t) * (1.0 - smoothstep(0.49, 1.0, t))
     var windup: float = smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.16, 0.31, t))
-    var equip: float = smoothstep(0.0, 1.0, _equip_left / EQUIP_DURATION)
+    var equip: float = smoothstep(0.0, 1.0, _equip_right / EQUIP_DURATION)
     _swing = maxf(0.0, _swing - delta)
+    var left_equip := smoothstep(0.0, 1.0, _equip_left / EQUIP_DURATION)
     _equip_left = maxf(0.0, _equip_left - delta)
+    _equip_right = maxf(0.0, _equip_right - delta)
     _idle_phase = fposmod(_idle_phase + delta * 2.8, TAU)
     _turn_sway = _turn_sway.lerp(Vector2.ZERO, minf(delta * 8.0, 1.0))
     var action_size: float = 1.0 if _swing_style == 0 else 0.62
     var swing_item: int = _left_id if _swing_left else _held_item_id
-    var sword_slash: bool = _swing_style == 0 and ItemDB.tool_type(swing_item) == BlockDB.TOOL_SWORD
-    var slash: float = swing * (1.0 if sword_slash else 0.0)
+    var sword_slash: bool = swing > 0.0 and _swing_style == 0 and ItemDB.tool_type(swing_item) == BlockDB.TOOL_SWORD
+    var slash: float = swing if sword_slash else 0.0
     var hit: float = swing * action_size
     var eat: float = swing if _swing_style == 2 else 0.0
 
-    _avatar_legs[0].rotation.x = 0.78 * stride_angle - 0.25 * jump_pose
-    _avatar_legs[1].rotation.x = -0.78 * stride_angle + 0.39 * jump_pose
+    var left_eat := eat if _swing_left else 0.0
     var left_hit: float = hit if _swing_left else 0.0
     var left_windup: float = windup if _swing_left else 0.0
-    _avatar_arms[0].rotation.x = -0.48 * stride_angle + 0.30 * jump_pose + left_hit * 1.18 + (0.42 if _left_id != 0 else 0.0)
-    _left_world_wrist.rotation.x = -0.27 * left_hit
-    _left_arm.rotation = Vector3(0.29 + 0.70 * left_hit, -0.22 - 0.52 * left_hit, 0.27)
-    _left_wrist.rotation = Vector3(-0.17 * left_hit, -0.38 * left_hit, 0.35 * left_hit + (slash * 0.58 if _swing_left else 0.0))
     if _swing_left:
         hit = 0.0
         windup = 0.0
         eat = 0.0
-    var hold: float = 0.42 if _held_item_id != Ids.AIR else 0.0
-    _avatar_arms[1].rotation.x = hold + 0.34 * stride_angle + 1.18 * hit - 0.27 * windup + 0.24 * jump_pose
-    _avatar_wrist.rotation.x = -0.27 * hit + 0.23 * eat
-    _avatar.position.y = -0.23 if sneaking else lift * 0.042
-    _avatar.rotation.z = -0.037 * stride_angle
-    _avatar_head.position.y = head.position.y - _avatar.position.y
-    _avatar_head.rotation.x = head.rotation.x
-    _avatar_head.rotation.z = -_avatar.rotation.z
 
-    _arm_bob = Vector2(stride_angle * 0.055 - 0.19 * hit - 0.09 * eat + 0.06 * windup, lift * 0.052 + 0.060 * hit + 0.14 * eat - 0.23 * equip - 0.057 * jump_pose)
-    _left_arm_bob = Vector2(-stride_angle * 0.055 + left_hit * 0.19 - left_windup * 0.06, lift * 0.052 + left_hit * 0.07 - 0.057 * jump_pose)
+    if camera_view != 0:
+        _avatar_legs[0].rotation.x = 0.78 * stride_angle - 0.25 * jump_pose
+        _avatar_legs[1].rotation.x = -0.78 * stride_angle + 0.39 * jump_pose
+        _avatar_arms[0].rotation.x = -0.48 * stride_angle + 0.30 * jump_pose + left_hit * 1.18 + (0.42 if _left_id != 0 else 0.0)
+        _left_world_wrist.rotation.x = -0.27 * left_hit
+        var hold: float = 0.42 if _held_item_id != Ids.AIR else 0.0
+        _avatar_arms[1].rotation.x = hold + 0.34 * stride_angle + 1.18 * hit - 0.27 * windup + 0.24 * jump_pose
+        _avatar_wrist.rotation.x = -0.27 * hit + 0.23 * eat
+        _avatar.position.y = -0.23 if sneaking else lift * 0.042
+        _avatar.rotation.z = -0.037 * stride_angle
+        _avatar_head.position.y = head.position.y - _avatar.position.y
+        _avatar_head.rotation.x = head.rotation.x
+        _avatar_head.rotation.z = -_avatar.rotation.z
+        if _swim_weight > 0.0:
+            var kick := cos(_swim_phase) * 0.45 * _swim_weight
+            var pull := sin(_swim_phase) * 0.9
+            _avatar_arms[0].rotation.x -= (1.0 + pull) * _swim_weight
+            _avatar_arms[1].rotation.x -= (1.0 - pull) * _swim_weight
+            _avatar_legs[0].rotation.x += kick
+            _avatar_legs[1].rotation.x -= kick
+        return
+
+    _left_arm.rotation = Vector3(0.29 + 0.70 * left_hit - 0.32 * left_windup + 0.19 * left_equip, -0.22 - 0.52 * left_hit + 0.30 * left_eat, 0.27 - 0.09 * sway)
+    _left_wrist.rotation = Vector3(-0.17 * left_hit + 0.32 * left_eat, -0.38 * left_hit + 0.21 * left_windup, 0.35 * left_hit + (slash * 0.58 if _swing_left else 0.0))
+    _arm_bob = Vector2(sway * 0.047 - 0.19 * hit - 0.09 * eat + 0.06 * windup, bounce + 0.060 * hit + 0.14 * eat - 0.23 * equip - 0.057 * jump_pose)
+    _left_arm_bob = Vector2(-sway * 0.047 + left_hit * 0.19 + 0.09 * left_eat - left_windup * 0.06, bounce + left_hit * 0.060 + 0.14 * left_eat - 0.23 * left_equip - 0.057 * jump_pose)
     if in_water and stepping:
         _arm_bob.y += 0.025 * sin(_stride)
         _left_arm_bob.y -= 0.025 * sin(_stride)
-    _left_arm_bob += _turn_sway * 0.25 + Vector2(0, sin(_idle_phase) * 0.009)
-    _arm_bob += _turn_sway * 0.25 + Vector2(0, sin(_idle_phase) * 0.009)
-    _first_person_arm.rotation = Vector3(0.29 + 0.70 * hit - 0.32 * windup + 0.19 * equip, 0.22 + 0.52 * hit - 0.30 * eat, -0.27 + 0.09 * stride_angle)
+    var drift := (_turn_sway * 0.25 + Vector2(0, sin(_idle_phase) * 0.009)) * motion
+    _left_arm_bob += drift
+    _arm_bob += drift
+    _first_person_arm.rotation = Vector3(0.29 + 0.70 * hit - 0.32 * windup + 0.19 * equip, 0.22 + 0.52 * hit - 0.30 * eat, -0.27 + 0.09 * sway)
     _wrist.rotation = Vector3(-0.17 * hit + 0.32 * eat, 0.38 * hit - 0.21 * windup, -0.35 * hit - (0.58 * slash if not _swing_left else 0.0))
     if _swim_weight > 0.0:
         var stroke: float = sin(_swim_phase)
         var recovery: float = cos(_swim_phase)
-        _avatar_arms[0].rotation.x -= (1.0 + stroke * 0.9) * _swim_weight
-        _avatar_arms[1].rotation.x -= (1.0 - stroke * 0.9) * _swim_weight
-        _avatar_legs[0].rotation.x += recovery * 0.45 * _swim_weight
-        _avatar_legs[1].rotation.x -= recovery * 0.45 * _swim_weight
         _first_person_arm.rotation.x -= (0.34 - stroke * 0.28) * _swim_weight
         _left_arm.rotation.x -= (0.34 + stroke * 0.28) * _swim_weight
         _arm_bob += Vector2(recovery * 0.06, -stroke * 0.10) * _swim_weight
@@ -350,7 +390,7 @@ func _update_camera() -> void:
     if camera_view == 0:
         _camera_revision = -1
         camera.position = Vector3.ZERO
-        camera.rotation.y = 0.0
+        camera.rotation = Vector3(0, 0, _view_roll)
         var view_scale: float = tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(37.5))
         _first_person_arm.position = Vector3((0.48 + _arm_bob.x) * view_scale, (-0.45 + _arm_bob.y) * view_scale, -0.68)
         _left_arm.position = Vector3((-0.48 + _left_arm_bob.x) * view_scale, (-0.45 + _left_arm_bob.y) * view_scale, -0.68)
@@ -368,7 +408,7 @@ func _update_camera() -> void:
     if not hit.is_empty():
         distance = clampf(float(hit["dist"]) - 0.18, 0.08, distance)
     camera.position.z = side * distance
-    camera.rotation.y = 0.0 if camera_view == 1 else PI
+    camera.rotation = Vector3(0, 0.0 if camera_view == 1 else PI, 0)
 
 
 func _build_player_model() -> void:
@@ -685,6 +725,7 @@ func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
         if landed_now and not in_water and not flying:
             var dist: float = fall_peak - body.pos.y
             if dist > 0.5:
+                _landing = 0.22
                 landed.emit(dist)
             if dist > 3.0 and stats != null and stats.enabled:
                 if stats.damage(ceilf(dist - 3.0)):

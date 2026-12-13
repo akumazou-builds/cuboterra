@@ -144,7 +144,10 @@ func _unhandled_input(event: InputEvent) -> void:
             select(i)
             return
     if event.is_action_pressed("switch_hand"):
-        _switch_hand()
+        if event is InputEventKey and event.shift_pressed:
+            set_active_hand(1 - active_hand)
+        else:
+            _switch_hand()
         get_viewport().set_input_as_handled()
         return
     if event.is_action_pressed("drop_item"):
