@@ -1,5 +1,7 @@
 # Próximos passos
 
+Avaliar a preservação da pintura ao transportar quadros.
+
 Validar em jogo a aceleração do voo e as braçadas submersas.
 
 ## Validação e continuidade das vilas

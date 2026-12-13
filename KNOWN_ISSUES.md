@@ -1,5 +1,7 @@
 # Limitações e riscos
 
+O desenho pertence à face da parede. Retirar o quadro ou perder o suporte apaga a arte. Falta conferir o ateliê e a densidade das nuvens em sessão gráfica.
+
 Pendente a revisão visual das braçadas nas duas câmeras.
 
 ## Revisão de 13/12
@@ -12,7 +14,7 @@ Pendente a revisão visual das braçadas nas duas câmeras.
 A reação ao golpe do jogador usa o canal SFX sem atenuação pela câmera. Conferir a escuta no Windows com os volumes Geral e Efeitos ativos.
 
 
-## 0.1.2 em desenvolvimento
+## 0.1.2
 
 - Faltam escuta em dispositivo real e revisão da sela e do inventário nas câmeras do jogo. A tentativa de abrir a sessão gráfica local falhou ao iniciar o servidor de vídeo.
 - Validar o pônei anão montado, escadas irregulares, tetos diagonais e trocas de região com alforjes cheios. Abrir e salvar na 0.1.1 pode apagar a carga. Use cópias.

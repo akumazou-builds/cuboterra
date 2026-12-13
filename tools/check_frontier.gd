@@ -32,6 +32,27 @@ func run() -> void:
     while not g.started:
         await physics_frame
     var plan := Villages.plan(g.world.generator, Vector2i.ZERO)
+    var art = g.interaction.paintings
+    var wall := Vector3i(g.player.global_position.floor()) + Vector3i(3,2,0)
+    g.world.set_block(wall.x,wall.y,wall.z,Ids.STONE)
+    var target := {"pos":wall,"normal":Vector3i.RIGHT,"id":Ids.STONE}
+    g.set_command_mode(true)
+    check(art.use(g.interaction,target,Ids.PAINTING), "pendura quadro")
+    check(art.use(g.interaction,target,Ids.BRUSH) and paused, "abre ateliê")
+    var popup = art.get_child(-1)
+    var canvas = popup.find_children("*","TextureRect",true,false)[0]
+    var click := InputEventMouseButton.new()
+    click.button_mask = MOUSE_BUTTON_MASK_LEFT
+    click.position = canvas.size * 0.5
+    canvas.gui_input.emit(click)
+    popup.hide()
+    check(not paused and g.player.input_enabled, "retoma jogo")
+    var saved_art := {}
+    art.save_to(saved_art)
+    check(art.take(g.interaction,target), "retira quadro")
+    art.restore(JSON.parse_string(JSON.stringify(saved_art)))
+    check(art.frames.values()[0].image.get_pixel(64,64).to_html(false) == "342622", "pigmento salvo")
+    art.take(g.interaction,target)
     check(not plan.is_empty() and plan == Villages.plan(g.world.generator, Vector2i.ZERO), "vila determinística")
     check(Villages.plan(Terrain.new(121126, 1.0, true), Vector2i.ZERO).is_empty(), "layout antigo preservado")
     var center: Vector3i = plan.center

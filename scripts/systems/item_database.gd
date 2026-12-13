@@ -50,6 +50,9 @@ static func _build_items() -> Dictionary:
     d[Ids.HONEYCOMB] = _mat("Favo de mel",232)
     d[Ids.SHEARS] = _mat("Tesoura",233)
     d[Ids.SHEARS]["stack"] = 1
+    d[Ids.THREAD] = _mat("Linha", 202)
+    d[Ids.PAINTING] = _mat("Quadro", 203)
+    d[Ids.BRUSH] = _mat("Pincel", 204)
     d[Ids.STICK] = _mat("Graveto", Atlas.STICK)
     d[Ids.COAL] = _mat("Carvão", Atlas.COAL)
     d[Ids.IRON_INGOT] = _mat("Lingote de ferro", Atlas.IRON_INGOT)

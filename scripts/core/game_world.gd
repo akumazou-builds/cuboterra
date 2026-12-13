@@ -96,6 +96,7 @@ func _ready() -> void:
     residents.setup(self)
     add_child(petals)
     petals.setup(self)
+    world.block_changed.connect(interaction.paintings.support_changed)
     world.block_changed.connect(_on_furnace_block_changed)
     Settings.changed.connect(_on_settings_changed)
     _on_settings_changed()
@@ -192,6 +193,7 @@ func _build_systems() -> void:
     add_child(mobs)
     mobs.setup(world, player, drops, sky, difficulty)
     interaction = InteractionScript.new()
+    interaction.add_child(interaction.paintings)
     interaction.name = "Interaction"
     add_child(interaction)
     interaction.setup(world, player, inventory, stats, drops, mobs, creative)
@@ -656,6 +658,7 @@ func _world_entities_to_dict() -> Dictionary:
         out[str(key)] = {"type": 3, "slots": packed}
     for pos: Vector3i in furnaces:
         out["%d,%d,%d" % [pos.x, pos.y, pos.z]] = furnaces[pos].serialize(inventory)
+    interaction.paintings.save_to(out)
     mobs.apiary.save_to(out)
     var guardians: Array = mobs.saved_guardians()
     for i in range(guardians.size()):
@@ -665,6 +668,7 @@ func _world_entities_to_dict() -> Dictionary:
 
 func _restore_world_entities() -> void:
     var ents: Dictionary = SaveManager.load_entities(world_id)
+    interaction.paintings.restore(ents)
     for key in ents:
         var e = ents[key]
         if e is Dictionary and e.get("type",3)==6:

@@ -1,4 +1,6 @@
-# Continuidade · Cuboterra 0.1.2 em desenvolvimento · 13/12/2026
+# Continuidade · Cuboterra 0.1.2 · 13/12/2026
+
+A versão 0.1.2 está em release/0.1.2. Linha, quadro e pincel usam IDs 358–360 e células 202–204. Entidades tipo 7 guardam RGB comprimido por parede e face. check_frontier testa a pintura e a restauração. Godot 4.7.2 Linux headless, 187 entradas no Criativo. O teste de nuvens foi atualizado de 192 para 320 instâncias.
 
 Ctrl acelera o voo em movimento e ativa braçadas submersas. check_ai_audio passou em Godot 4.7.2 Linux headless.
 

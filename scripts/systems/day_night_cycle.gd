@@ -88,10 +88,11 @@ void fragment() { ALBEDO = tint.rgb * face; }
     mm.transform_format = MultiMesh.TRANSFORM_3D
     mm.use_custom_data = true
     mm.mesh = BoxMesh.new()
-    mm.instance_count = 48*4
+    const CLOUD_COUNT := 80
+    mm.instance_count = CLOUD_COUNT * 4
     var rng := RandomNumberGenerator.new()
     rng.seed = 19573
-    for i in range(48):
+    for i in range(CLOUD_COUNT):
         var cx := rng.randf()*1024.0
         var cz := rng.randf()*1024.0
         var y := rng.randf_range(0.0,16.0)

@@ -1,5 +1,7 @@
 # Antes de cada build
 
+- [ ] Conferir linha, quadro e pincel, pintura nas quatro faces laterais e persistência após reabrir o mundo.
+
 - [ ] Conferir Ctrl em voo parado e em movimento, na superfície e totalmente submerso, nas duas câmeras.
 
 - [ ] Rodar as oito suítes em PROJECT_STATE.md em dados temporários.

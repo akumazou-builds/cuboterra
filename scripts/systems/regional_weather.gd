@@ -2,7 +2,7 @@ extends RefCounted
 ## Previsão por região, derivada da seed e do período. Nenhuma tabela de chunks.
 enum Kind { CLEAR, DRIZZLE, RAIN, STORM, SNOW }
 
-const REGION_CHUNKS := 32
+const REGION_CHUNKS := 128
 const REGION_WIDTH := REGION_CHUNKS * 16
 const PERIOD_DAYS := 2.0
 
@@ -27,7 +27,7 @@ func save_state() -> Dictionary:
 
 static func region_at(x: int, z: int) -> Vector2i:
     # A origem fica no meio da região para evitar quatro climas junto ao nascimento.
-    return Vector2i((x + (REGION_WIDTH >> 1)) >> 9, (z + (REGION_WIDTH >> 1)) >> 9)
+    return Vector2i((x + (REGION_WIDTH >> 1)) >> 11, (z + (REGION_WIDTH >> 1)) >> 11)
 
 
 func advance(delta: float, day_length: float) -> bool:

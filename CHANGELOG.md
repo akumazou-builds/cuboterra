@@ -1,8 +1,12 @@
 # Histórico do Cuboterra
 
+## Pintura e céu da 0.1.2
+
+Quadros de 128 × 128 com 12 pigmentos, linha e pincel. O céu passou de 48 para 80 grupos de nuvens. Regiões climáticas de 128 × 128 chunks duram dois ciclos.
+
 A aceleração do voo responde ao Ctrl durante o deslocamento. Ctrl com a cabeça submersa ativa braçadas nas duas câmeras.
 
-## 0.1.2 em desenvolvimento · 13 de dezembro de 2026
+## 0.1.2 · 13 de dezembro de 2026
 
 - Menu Jogar reúne seleção e criação de mundos. Golpe crítico na descida, reação vermelha e queda animada ao morrer.
 - Cavalo com dorso de cerca de 1,7 bloco, filhotes por ovo com Shift, reprodução de Ness e oito cortes de carne com preparo na fornalha.
@@ -16,7 +20,7 @@ Shift + clique esquerdo transfere pilhas entre mochila e barra rápida. K agora 
 Esc pausa também no Criativo. Gráficos fica em Configurações. Cliques rápidos são guardados até a física. Golpes do jogador acionam a voz diretamente no SFX. A mira considera cabeça e garupa dos equinos. Fuga curta de reserva se a rota falhar.
 
 
-## 0.1.2 · em desenvolvimento · 12 de dezembro de 2026
+## 0.1.2 · 12 de dezembro de 2026
 
 - Nove efeitos curtos de reação. O pônei usa a voz do cavalo com altura diferente. O zumbi usa áudio espacial e o golpe fatal dispara apenas a morte. Oito emissores dão preferência às reações.
 - Fuga terrestre considera deslocamento lateral diante de obstáculos e reduz velocidade nas curvas. Zumbis mudam de direção ao encontrar uma borda durante o passeio.

@@ -18,6 +18,9 @@ static func _build_recipes() -> Array:
     var stone: int = Ids.STONE
     var stick: int = Ids.STICK
     var r: Array = [
+        _r(Ids.THREAD, 4, [[Ids.WOOL]]),
+        _r(Ids.PAINTING, 1, [[stick, stick, stick], [stick, Ids.WOOL, stick], [stick, stick, stick]], true),
+        _r(Ids.BRUSH, 1, [[Ids.THREAD, Ids.THREAD], [stick, 0]]),
         _r(plank, 4, [[Ids.LOG_OAK]]),
         _r(plank, 4, [[Ids.LOG_PINE]]),
         _r(plank,4,[[Ids.CHERRY_LOG]]),

@@ -136,7 +136,7 @@ func run():
         expired = expired and not child is Sprite3D
     check(expired,"corações são removidos após a animação")
     check(w.get_block(x-1,107,z-4)==Ids.CONCRETE,"concreto suspenso mantém posição")
-    check(g.sky._clouds.multimesh.instance_count==192,"nuvens em um MultiMesh")
+    check(g.sky._clouds.multimesh.instance_count == 80 * 4,"nuvens em um MultiMesh")
     var audio=root.get_node("Sfx")
     for species in ["horse","cow","ox","sheep","bee","ness"]:
         var bank=audio._recordings.get(species,[])

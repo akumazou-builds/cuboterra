@@ -155,6 +155,9 @@ static func water_distance(id: int) -> int:
     return id - FLOW_FIRST + 1
 
 # --- Itens (>= 256) ---
+const THREAD := 358
+const PAINTING := 359
+const BRUSH := 360
 const STICK := 256
 const COAL := 257
 const IRON_INGOT := 258

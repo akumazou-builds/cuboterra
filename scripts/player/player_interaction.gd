@@ -45,6 +45,10 @@ var _eat_time: float = 0.0
 var _eat_sound_t: float = 0.0
 
 
+const Paintings = preload("res://scripts/systems/paintings.gd")
+var paintings := Paintings.new()
+
+
 func setup(p_world: Node3D, p_player: CharacterBody3D, p_inv, p_stats, p_drops: Node3D, p_mobs: Node, p_creative: bool) -> void:
     world = p_world
     player = p_player
@@ -185,7 +189,7 @@ func _handle_attack_and_mining(delta: float, origin: Vector3, dir: Vector3) -> v
     if _attack_pending or Input.is_action_just_pressed("attack"):
         _attack_pending = false
         player.swing_arm()
-        if _try_attack_mob(origin, dir):
+        if _try_attack_mob(origin, dir) or paintings.take(self, target):
             _attack_consumed = true
             _stop_mining()
     if not held:
@@ -402,6 +406,9 @@ func _toggle_panel(pos: Vector3i, id: int) -> void:
 func _handle_use(delta: float) -> void:
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
+    if Input.is_action_just_pressed("use") and s != null and not target.is_empty():
+        if paintings.use(self, target, s.id):
+            return
     if Input.is_action_just_pressed("use") and _harvest_hive(s):
         return
     if Input.is_action_just_pressed("use") and _use_vehicle_or_animal(s):

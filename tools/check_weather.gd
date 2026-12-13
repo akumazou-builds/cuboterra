@@ -17,8 +17,8 @@ func run() -> void:
     var weather = load("res://scripts/systems/weather.gd").new()
     var climate := Forecast.new(121126)
     weather.climate = climate
-    check(Forecast.region_at(-256, -256) == Forecast.region_at(255, 255), "32 por 32 chunks")
-    check(Forecast.region_at(-257, 256) == Vector2i(-1, 1), "fronteiras negativas e positivas")
+    check(Forecast.region_at(-1024, -1024) == Forecast.region_at(1023, 1023), "128 por 128 chunks")
+    check(Forecast.region_at(-1025, 1024) == Vector2i(-1, 1), "fronteiras negativas e positivas")
     var region := Vector2i(-1, 4)
     var previous := climate.forecast(region)
     var types := {}
