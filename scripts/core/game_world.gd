@@ -602,10 +602,15 @@ func _open_popup(popup: AcceptDialog) -> void:
 
 
 func open_trade(actor, item: int, title: String, price: int) -> void:
+    var question := "Comprar uma unidade de %s?\nPreço em lingotes de cobre: %d\nNa mochila: %d" % [title,price,inventory.count_of(Ids.COPPER_INGOT)]
+    confirm_service(actor,question,"Comprar",residents.production.buy.bind(actor,item))
+
+
+func confirm_service(actor, question: String, action: String, transaction: Callable) -> void:
     var dialog := ConfirmationDialog.new()
     dialog.title = actor.who.full_name + " · " + actor.who.job
-    dialog.dialog_text = "Comprar uma unidade de %s?\nPreço em lingotes de cobre: %d\nNa mochila: %d" % [title,price,inventory.count_of(Ids.COPPER_INGOT)]
-    dialog.ok_button_text = "Comprar"
+    dialog.dialog_text = question
+    dialog.ok_button_text = action
     dialog.cancel_button_text = "Voltar"
     dialog.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(dialog)
@@ -614,11 +619,12 @@ func open_trade(actor, item: int, title: String, price: int) -> void:
     var finish := func(purchase: bool):
         if dialog.is_queued_for_deletion():
             return
+        dialog.hide()
         dialog.queue_free()
         get_tree().paused = false
         set_gameplay(true)
         if purchase:
-            hud.add_message(residents.production.buy(actor,item))
+            hud.add_message(transaction.call())
     dialog.confirmed.connect(finish.bind(true))
     dialog.canceled.connect(finish.bind(false))
     dialog.popup_centered(Vector2i(410,180))
@@ -854,8 +860,13 @@ func debug_text() -> String:
     var drawn: int = distant_surface.draw_count() if distant_surface != null else 0
     var bi: int = clampi(world.get_biome(floori(p.x), floori(p.z)), 0, Ids.BIOME_NAMES.size() - 1)
     var trend: Vector3 = world.chunk_priority.displacement
-    return "FPS: %d\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s · Luz local %d/9\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\n%s / meta 4096 MiB" % [
-        Engine.get_frames_per_second(), p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4, trend.x, trend.y, trend.z,
+    var sync := "desligado" if DisplayServer.window_get_vsync_mode()==DisplayServer.VSYNC_DISABLED else "ligado"
+    var hz := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
+    var rate := " · %.0f Hz" % hz if hz>0 else ""
+    var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+    var primitives := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+    return "FPS: %d · VSync %s%s\nRenderização: %d chamadas · %d primitivas\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s · Luz local %d/9\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\n%s / meta 4096 MiB" % [
+        Engine.get_frames_per_second(), sync, rate, calls, primitives, p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4, trend.x, trend.y, trend.z,
         Ids.BIOME_NAMES[bi], weather.description(), sky.clock_text(), world.local_light(Vector3i(p.floor())), world.debug_counts(), mobs.mobs.size(), mobs.animals.size(), cached, drawn,
         memory,
     ]

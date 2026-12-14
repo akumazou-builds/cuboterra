@@ -146,6 +146,7 @@ func _build_video(box: VBoxContainer) -> void:
         mode_sel = 2
     _row(box, "Modo de tela", _option(["Janela", "Tela cheia", "Janela sem bordas"], mode_sel, _on_mode_selected))
     _row(box, "Sincronização vertical (VSync)", _check("vsync"))
+    _note(box, "O VSync pode limitar o FPS à frequência da tela. Desligue para medir o desempenho livre. Podem aparecer cortes na imagem.")
     _row(box, "Ritmo de carregamento", _option(["Lenta", "Média", "Rápida"], Settings.render_pace, _on_render_pace_selected))
     _row(box, "Campo de visão (FOV)", _slider("fov", 50.0, 110.0, 1.0, "%d"))
     _row(box, self.tr("Balanço em primeira pessoa"), _slider("view_motion", 0.0, 100.0, 5.0, "%d%%"))

@@ -3,7 +3,9 @@ extends RefCounted
 const Ids = preload("res://scripts/core/ids.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 const Items = preload("res://scripts/systems/item_database.gd")
-const PRICE := {Ids.WHEAT:1, Ids.HONEY_BOTTLE:3, Ids.MILK:2}
+const PRICE := {Ids.WHEAT:1, Ids.HONEY_BOTTLE:3, Ids.MILK:2, Ids.SHEARS:4}
+const REPAIR_PRICE := 2
+var forges := {}
 const CAPACITY := 32
 var dairy := -1
 var plots := {}
@@ -14,6 +16,7 @@ var game: Node
 func index(session: Node, town: Dictionary) -> void:
     game = session
     plots.clear()
+    forges.clear()
     hives.clear()
     var adults := []
     for i in range(town.population):
@@ -41,7 +44,16 @@ func index(session: Node, town: Dictionary) -> void:
             plots[owner] = {"apiary":role=="Apiário","entry":at+front*5,"bin":at+side*2+front*5,"tasks":tasks}
 
     if not adults.is_empty():
-        dairy = adults.back()
+        dairy = adults.pop_back()
+    # Preserve os donos das lavouras, apiários e do gado nos mundos existentes.
+    for plot in town.plots.values():
+        if town.roles[plot[2]] != "Ferraria" or adults.is_empty():
+            continue
+        var smith: int = plot[2] if plot[2] in adults else adults.back()
+        adults.erase(smith)
+        var front := Vector3i(plot[1].x,0,plot[1].y)
+        var anchor: Vector3i = plot[0]
+        forges[smith] = [anchor-front*2,anchor-front]
 
 
 func stock(actor) -> Dictionary:
@@ -52,6 +64,8 @@ func stock(actor) -> Dictionary:
 func product(actor) -> int:
     if actor.who.index == dairy:
         return Ids.MILK
+    if forges.has(actor.who.index):
+        return Ids.SHEARS
     if plots.has(actor.who.index):
         return Ids.HONEY_BOTTLE if plots[actor.who.index].apiary else Ids.WHEAT
     return 0
@@ -69,11 +83,18 @@ func deposit(actor, item: int, bin_cell: Vector3i) -> void:
         store_goods(bin_cell,item,actor.position)
 
 
-func buy(actor, item: int) -> String:
+func unavailable(actor) -> String:
     if not is_instance_valid(actor) or actor.is_queued_for_deletion() or actor.hp <= 0 or actor.sleeping or actor._flee > 0 or not actor.visible:
         return "Vendedor indisponível."
     if actor.manager.wanted() or actor.manager.people.get(actor.who.index) != actor or actor.position.distance_squared_to(game.player.position)>36:
         return "Negociação indisponível."
+    return ""
+
+
+func buy(actor, item: int) -> String:
+    var error := unavailable(actor)
+    if not error.is_empty():
+        return error
     if not PRICE.has(item) or product(actor)!=item or amount(actor,item)<=0:
         return "Produto esgotado."
     var inv = game.inventory
@@ -89,6 +110,45 @@ func buy(actor, item: int) -> String:
     return "Compra concluída · " + Items.item_name(item)
 
 
+func at_forge(actor) -> bool:
+    if actor.phase != 1 or not forges.has(actor.who.index):
+        return false
+    var pair: Array = forges[actor.who.index]
+    var p: Vector3i = pair[0]
+    return Vector3i(actor.position.floor()) == pair[1] and game.world.is_simulation_active(p.x,p.z) and game.world.get_block(p.x,p.y,p.z)==Ids.FURNACE
+
+
+func smith_service(actor, held, supply: bool) -> String:
+    var error := unavailable(actor)
+    if not error.is_empty():
+        return error
+    var inv = game.inventory
+    if not at_forge(actor) or held == null or inv.get_stack(game.interaction.active_slot()) != held:
+        return "Volte à ferraria com o item na mão."
+    if supply:
+        if held.id != Ids.IRON_INGOT or inv.count_of(Ids.IRON_INGOT)<2:
+            return "São necessários dois lingotes de ferro na mochila."
+        if amount(actor,Ids.IRON_INGOT)>CAPACITY-2 or not inv.can_add(Ids.COPPER_INGOT,1):
+            return "Não há espaço para a troca."
+        if not inv.remove_item(Ids.IRON_INGOT,2):
+            return "Faltou ferro."
+        stock(actor)[str(Ids.IRON_INGOT)] = amount(actor,Ids.IRON_INGOT)+2
+        inv.add_item(Ids.COPPER_INGOT,1)
+        if not actor.busy and actor.work_queue.is_empty():
+            start(actor)
+            arrive(actor)
+        return "Ferro entregue. Você recebeu um lingote de cobre."
+    var limit := Items.max_durability(held.id)
+    if limit <= 0 or held.durability >= limit:
+        return "Essa peça não precisa de conserto."
+    if not inv.remove_item(Ids.COPPER_INGOT,REPAIR_PRICE):
+        return "Faltam lingotes de cobre."
+    held.durability = limit
+    inv.changed.emit()
+    actor.say("Pronto! Conservei os detalhes da sua peça.")
+    return "Conserto concluído · " + Items.item_name(held.id)
+
+
 func offer(actor) -> void:
     if actor.sleeping or actor._flee>0 or actor.manager.wanted():
         return
@@ -96,6 +156,19 @@ func offer(actor) -> void:
     if item == 0:
         actor.greet(game.player.eye_position())
         return
+    if item == Ids.SHEARS:
+        var held = game.inventory.get_stack(game.interaction.active_slot())
+        if held != null and (held.id == Ids.IRON_INGOT or held.durability < Items.max_durability(held.id)):
+            if not at_forge(actor):
+                actor.say("Faço trocas e consertos junto à fornalha no expediente.")
+                return
+            var give: bool = held.id == Ids.IRON_INGOT
+            var question := "Trocar dois lingotes de ferro por um de cobre?" if give else "Restaurar %s por %d lingotes de cobre?" % [Items.item_name(held.id),REPAIR_PRICE]
+            game.confirm_service(actor,question,"Trocar" if give else "Consertar",smith_service.bind(actor,held,give))
+            return
+        if amount(actor,item) == 0:
+            actor.say("Sem tesouras. Traga dois ferros ou segure uma peça gasta para consertar.")
+            return
     if amount(actor,item) == 0:
         actor.say("Ainda não tenho mercadoria. Volte depois do trabalho.")
         return
@@ -104,6 +177,12 @@ func offer(actor) -> void:
 
 func start(actor) -> void:
     actor.work_queue.clear()
+    if forges.has(actor.who.index):
+        # Uma única provisão inicial por ferreiro. Não retirar nada dos baús do jogador.
+        var iron: int = int(stock(actor).get_or_add(str(Ids.IRON_INGOT),4))
+        if iron >= 2 and amount(actor,Ids.SHEARS)<CAPACITY:
+            actor.work_queue.append(forges[actor.who.index])
+        return
     if actor.who.index == dairy:
         _pasture(actor)
         seek_cow(actor)
@@ -160,7 +239,7 @@ func arrive(actor) -> void:
             cow.pause_grazing()
     actor.busy = true
     actor.rotation.y = atan2(pair[1].x-p.x,pair[1].z-p.z)
-    actor.work_timer.start(1.35)
+    actor.work_timer.start(4.0 if forges.has(actor.who.index) else 1.35)
 
 
 func finish(actor) -> void:
@@ -168,6 +247,13 @@ func finish(actor) -> void:
     if actor.work_queue.is_empty() or actor.phase!=1 or actor._flee>0 or actor.hp<=0 or actor.sleeping:
         return
     var pair: Array = actor.work_queue.pop_front()
+    if forges.has(actor.who.index):
+        var iron := amount(actor,Ids.IRON_INGOT)
+        if at_forge(actor) and iron>=2 and amount(actor,Ids.SHEARS)<CAPACITY:
+            stock(actor)[str(Ids.IRON_INGOT)] = iron-2
+            deposit(actor,Ids.SHEARS,Vector3i.ZERO)
+            actor.say("Tesoura pronta! Também conserto peças gastas.")
+        return
     var p: Vector3i = pair[0]
     if actor.who.index == dairy:
         var cow = pair[2].get_ref()

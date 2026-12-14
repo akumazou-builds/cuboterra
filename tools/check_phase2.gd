@@ -181,6 +181,7 @@ func workday(game) -> void:
     town.people[1].choose(1)
     check(w.get_block(crop.x,crop.y,crop.z)==Ids.WHEAT,"próxima safra")
     var prod = town.production
+    smith_test(game,prod,town)
     var seller = town.people[prod.dairy]
     check(prod.amount(seller,Ids.MILK)>0,"ordenha autônoma no turno")
     for animal in game.mobs.animals:
@@ -266,6 +267,51 @@ func workday(game) -> void:
     check(not town.wanted() and knight._enemy==null,"fim do alerta")
     game.set_command_mode(true)
 
+
+
+func smith_test(game, prod, town) -> void:
+    check(prod.forges.has(3) and town.people.has(3),"ferraria da vila")
+    if not prod.forges.has(3) or not town.people.has(3):
+        return
+    var smith = town.people[3]
+    var furnace: Vector3i = prod.forges[3][0]
+    print("Ferraria ",smith.position," / ",smith.goal," / ",prod.forges[3])
+    check(smith.who.job=="Ferreiro" and prod.at_forge(smith),"ferreiro alcançou a fornalha")
+    check(prod.amount(smith,Ids.SHEARS)==1 and prod.amount(smith,Ids.IRON_INGOT)==2,"forjou uma tesoura com dois lingotes")
+    game.player.teleport(smith.position+Vector3.UP*2)
+    var inv = game.inventory
+    var action = game.interaction
+    var slot: int = action.active_slot()
+    var old = inv.get_stack(slot)
+    var tool := Stack.new(Ids.SHIELD,1,53,2,old.art)
+    inv.slots[slot] = tool
+    inv.add_item(Ids.COPPER_INGOT,6)
+    prod.offer(smith)
+    var dialog = game.get_child(-1)
+    if dialog is ConfirmationDialog:
+        dialog.canceled.emit()
+    check(tool.durability==53 and inv.count_of(Ids.COPPER_INGOT)==6,"cancelar conserto não cobra")
+    prod.offer(smith)
+    dialog = game.get_child(-1)
+    if dialog is ConfirmationDialog:
+        dialog.confirmed.emit()
+    check(tool.durability==160 and tool.art==old.art and tool.protection==2 and inv.count_of(Ids.COPPER_INGOT)==4,"conserto mantém brasão e proteção")
+    prod.smith_service(smith,tool,false)
+    check(inv.count_of(Ids.COPPER_INGOT)==4,"sem cobrança por item intacto")
+    inv.slots[slot] = old
+    prod.buy(smith,Ids.SHEARS)
+    check(inv.count_of(Ids.SHEARS)==1 and inv.count_of(Ids.COPPER_INGOT)==0 and prod.amount(smith,Ids.SHEARS)==0,"compra de tesoura")
+    inv.slots[slot] = Stack.new(Ids.IRON_INGOT,2)
+    prod.smith_service(smith,inv.slots[slot],true)
+    check(prod.amount(smith,Ids.IRON_INGOT)==4 and inv.count_of(Ids.COPPER_INGOT)==1 and smith.busy,"fornecer ferro reinicia a produção")
+    inv.remove_item(Ids.COPPER_INGOT,1)
+    inv.slots[slot] = old
+    inv.changed.emit()
+    smith.work_timer.stop()
+    game.world.set_block(furnace.x,furnace.y,furnace.z,Ids.AIR)
+    prod.finish(smith)
+    check(prod.amount(smith,Ids.SHEARS)==0 and prod.amount(smith,Ids.IRON_INGOT)==4,"fornalha quebrada interrompe o trabalho sem gasto")
+    game.world.set_block(furnace.x,furnace.y,furnace.z,Ids.FURNACE)
 
 
 func shield_test(game, origin: Vector3i) -> String:

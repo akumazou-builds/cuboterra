@@ -127,6 +127,11 @@ func make(parent: Node3D, who: Dictionary) -> void:
         _box(Vector3(.174,.32,.24), Vector3(0,-.136,0), tunic.lightened(.09))
         _box(Vector3(.19,.071,.225), Vector3(0,-.282,0), trim)
         _box(Vector3(.166,.162,.186), Vector3(0,-.39,-.015), skin)
+        if who.job == "Ferreiro" and side == 1:
+            # O martelo usa a superfície e o pivô do braço.
+            _box(Vector3(.06,.06,.41),Vector3(0,-.39,-.15),boot)
+            _box(Vector3(.21,.15,.12),Vector3(0,-.39,-.35),steel)
+            _box(Vector3(.04,.16,.13),Vector3(.08,-.39,-.35),dark)
         if knight:
             _box(Vector3(.25,.18,.32), Vector3(0,-.04,0), steel)
             _box(Vector3(.20,.17,.22), Vector3(0,-.36,0), dark)

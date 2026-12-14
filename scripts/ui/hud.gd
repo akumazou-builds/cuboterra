@@ -28,6 +28,10 @@ var _water: ColorRect = null
 var _flash: ColorRect = null
 var _flash_t: float = 0.0
 var _debug_t: float = 0.0
+var _frame_times := PackedInt64Array()
+var _last_frame_us := 0
+var _window_us := 0
+var _frame_summary := ""
 var _mode_label: Label = null
 
 
@@ -171,6 +175,8 @@ func _build() -> void:
 func _unhandled_input(event: InputEvent) -> void:
     if event.is_action_pressed("debug_info"):
         _debug.visible = not _debug.visible
+        _debug_t = 0.0
+        _reset_timing()
 
 
 func refresh_hotbar() -> void:
@@ -262,7 +268,40 @@ func _process(delta: float) -> void:
             _bubbles[i].visible = bubbles >= 0
             _bubbles[i].modulate.a = 1.0 if i < bubbles else 0.0
     if _debug.visible:
+        if game.player.input_enabled:
+            _measure_frame(Time.get_ticks_usec())
+        elif _last_frame_us != 0:
+            _reset_timing()
         _debug_t -= delta
         if _debug_t <= 0.0:
             _debug_t = 0.25
-            _debug.text = game.debug_text()
+            _debug.text = game.debug_text() + "\n" + _frame_summary
+
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_PAUSED:
+        _reset_timing()
+
+
+func _reset_timing() -> void:
+    _frame_times.clear()
+    _last_frame_us = 0
+    _window_us = 0
+    _frame_summary = "Medindo intervalos entre quadros…"
+
+
+# Apenas com F3 aberto. Tempo real inclui espera por apresentação e sincronização.
+func _measure_frame(now: int) -> void:
+    if _last_frame_us > 0:
+        var elapsed := now - _last_frame_us
+        _window_us += elapsed
+        _frame_times.append(elapsed)
+        if _window_us >= 5000000 or _frame_times.size() >= 4096:
+            _frame_times.sort()
+            var count := _frame_times.size()
+            var p95: int = _frame_times[ceili(count*.95)-1]
+            _frame_summary = "Últimos %.1f s · %.0f FPS · p95 %.2f ms · pico %.2f ms" % [
+                _window_us*.000001, count*1000000.0/_window_us, p95*.001, _frame_times[-1]*.001]
+            _window_us = 0
+            _frame_times.clear()
+    _last_frame_us = now

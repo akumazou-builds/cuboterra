@@ -180,7 +180,7 @@ func choose(turn: int) -> void:
         _label.hide()
     goal = home
     if phase == 1:
-        if not knight and (manager.production.plots.has(who.index) or manager.production.dairy == who.index):
+        if not knight and (manager.production.plots.has(who.index) or manager.production.forges.has(who.index) or manager.production.dairy == who.index):
             manager.production.start(self)
         goal = square if who.age == "criança" else work
         if manager.production.dairy == who.index and not work_queue.is_empty():
@@ -259,6 +259,8 @@ func greet(point: Vector3) -> void:
         lines.append_array(["Você viu o esquilo esconder a noz?","Aposto que chego primeiro ao poço!"])
     elif knight:
         lines.append_array(["Fique perto da vila à noite.","Vou vigiar a estrada."])
+    elif who.job=="Ferreiro":
+        lines.append_array(["Traga dois lingotes de ferro e pago um de cobre.","Seguro o cabo, aqueço o metal e acerto o fio.","Com a peça gasta na mão, fale comigo na fornalha."])
     elif who.job=="Ordenhador":
         lines.append_array(["Só ordenho vacas adultas.","As vacas precisam descansar entre as ordenhas.","Traga cobre se quiser um frasco de leite."])
     elif who.job=="Lavrador":
@@ -522,6 +524,8 @@ func _physics_process(delta: float) -> void:
     var now: float = manager.game.play_time + who.index
     var working: bool = busy or (phase == 1 and route.is_empty() and who.age != "criança" and not manager.production.plots.has(who.index))
     var wave := 1.95 + sin(now*12)*.29 if _speaking > 0 or _chat > 0 else (1.0 + sin(now*4)*.48 if working else 0.0)
+    if who.job == "Ferreiro" and busy:
+        wave = 1.25 + .78*sin(now*11)
     if knight:
         wave = 1.3 * sin(PI * clampf((_cooldown - 0.6) / 0.35, 0.0, 1.0))
         if archer:

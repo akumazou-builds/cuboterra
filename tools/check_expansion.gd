@@ -27,6 +27,13 @@ func run() -> void:
     var game = current_scene
     while not game.started:
         await physics_frame
+    var hud = game.hud
+    hud._reset_timing()
+    for step in range(1001):
+        hud._measure_frame(1+step*5000)
+    check(hud._frame_summary.contains("200 FPS") and hud._frame_summary.contains("p95 5.00 ms"),"F3 mede intervalos reais de 5 ms")
+    hud._reset_timing()
+    check(hud._frame_times.is_empty() and hud._last_frame_us==0,"F3 reinicia a amostra")
     var w = game.world
     var action = game.interaction
     game.set_command_mode(true)

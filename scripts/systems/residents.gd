@@ -306,11 +306,14 @@ func _spawn(index: int) -> void:
     if production.dairy == index:
         who.job = "Ordenhador"
         work = info.center + Vector3i(1,0,4)
+    elif production.forges.has(index):
+        who.job = "Ferreiro"
+        work = production.forges[index][1]
     elif production.plots.has(index):
         var plot: Dictionary = production.plots[index]
         who.job = "Apicultor" if plot.apiary else "Lavrador"
         work = plot.entry
-    elif who.job in ["Lavrador","Apicultor"]:
+    elif who.job in ["Lavrador","Apicultor","Ferreiro"]:
         who.job = "Ajudante"
     door += along * member
     var actor := Resident.new()
