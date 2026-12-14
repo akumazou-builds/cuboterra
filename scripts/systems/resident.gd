@@ -94,7 +94,12 @@ func _changed(cell: Vector3i, old: int, current: int) -> void:
         return
     if sleeping:
         if cell == room.head or cell == room.head+room.dir:
-            _wake()
+            _wake(cell if current == Ids.AIR else room.aisle)
+            # O morador permanece junto à cama quebrada até decidir uma nova rota.
+            _returning = false
+            route.clear()
+            goal = Vector3i(position.floor())
+            return
         else:
             return
     var foot := Vector3i(body.pos.floor())
@@ -105,14 +110,16 @@ func _changed(cell: Vector3i, old: int, current: int) -> void:
         manager.enqueue(self)
 
 
-func _wake() -> void:
+func _wake(at: Vector3i = Vector3i.ZERO) -> void:
     if not sleeping:
         return
     sleeping = false
     _model.rotation = Vector3.ZERO
     _model.position = Vector3.ZERO
     body.height = who.height
-    body.pos = Vector3(room.aisle)+Vector3(.5,.002,.5)
+    show()
+    var stand: Vector3 = Vector3(at if at != Vector3i.ZERO else room.aisle) + Vector3(.5,.002,.5)
+    body.pos = Vector3(room.aisle) + Vector3(.5,.002,.5) if body.overlaps(world,stand) else stand
     world.contacts.place(world,body)
     position = body.pos
     _rise = 0.0
@@ -182,6 +189,10 @@ func choose(turn: int) -> void:
         goal = home
     show()
     manager.track(self)
+    # Espaçar as partidas apenas entre moradores que usam a mesma entrada.
+    if _returning and room.get("order", 0) > 0:
+        _retry = 1.5 * int(room.order)
+        return
     manager.enqueue(self)
 
 

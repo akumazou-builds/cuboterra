@@ -246,6 +246,7 @@ func _build_ui() -> void:
     inv_ui.closed.connect(_on_inventory_closed)
     pause_menu = PauseScript.new()
     _ui_root.add_child(pause_menu)
+    pause_menu.difficulty_changed.connect(set_difficulty)
     pause_menu.statistics_requested.connect(_open_statistics)
     pause_menu.resume_requested.connect(_resume)
     pause_menu.save_menu_requested.connect(_leave_to_menu)
@@ -454,6 +455,8 @@ func _input(event: InputEvent) -> void:
 func _pause() -> void:
     set_gameplay(false)
     get_tree().paused = true
+    pause_menu.difficulty_option.select(difficulty)
+    pause_menu.difficulty_option.disabled = hunger_games and not spectator
     pause_menu.open()
 
 
@@ -483,6 +486,15 @@ func _on_inventory_closed() -> void:
 func _on_chat_closed() -> void:
     if started and not _death.visible and not _leaving:
         set_gameplay(true)
+
+
+func set_difficulty(level: int) -> void:
+    if (hunger_games and not spectator) or level < 0 or level >= Ids.DIFFICULTY_NAMES.size():
+        return
+    difficulty = level
+    mobs.set_level(level)
+    if not creative:
+        hud._mode_label.text = "Sobrevivência · " + Ids.DIFFICULTY_NAMES[level]
 
 
 func set_command_mode(enable_creative: bool) -> void:

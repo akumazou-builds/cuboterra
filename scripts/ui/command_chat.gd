@@ -144,10 +144,7 @@ func _command(text: String) -> String:
                 var name_key: String = args[1].to_lower().replace("í","i").replace("á","a")
                 var level := ["pacifico","facil","normal","complicado","dificil"].find(name_key)
                 if level>=0:
-                    game.difficulty = level
-                    game.mobs.set_level(level)
-                    if not game.creative:
-                        game.hud._mode_label.text = "Sobrevivência · " + Ids.DIFFICULTY_NAMES[level]
+                    game.set_difficulty(level)
                     return "Dificuldade agora em " + Ids.DIFFICULTY_NAMES[level]
             return "Use /dificuldade pacifico, facil, normal, complicado ou dificil."
         "modo", "gamemode":

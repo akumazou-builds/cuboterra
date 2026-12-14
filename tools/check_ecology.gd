@@ -193,6 +193,15 @@ func hive_cycle() -> void:
         check(g.inventory.count_of(product)>previous,"colheita entrega o produto esperado")
         check(apiary.level(pos)==0 and g.world.get_block(pos.x,pos.y,pos.z)==block,
             "colheita esvazia o mel e restaura o tipo original")
+        for i in range(3 - apiary.rows[pos].guests.size()):
+            var visitor = g.mobs.spawn_animal(8, apiary.entrance(pos))
+            visitor.nectar = true
+            check(apiary.enter(visitor,pos), "visitante entra antes da quebra")
+        var before: int = g.mobs.animals.size()
+        g.interaction._break_block(pos)
+        check(not apiary.rows.has(pos) and not apiary._timers.has(pos) and g.mobs.animals.size() == before + 3, "quebra libera as três abelhas uma única vez")
+        for bee in g.mobs.animals.slice(before):
+            check(bee.kind == 8 and bee.visible and bee.nectar and bee.persistent, "abelha liberada mantém néctar")
         pos.x+=2
 
 func natural_visit() -> void:

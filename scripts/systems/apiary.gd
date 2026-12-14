@@ -45,8 +45,17 @@ func _edited(p: Vector3i, old: int, id: int) -> void:
         _blocked.erase(p)
         var occupants: Array=rows[p].guests.duplicate()
         rows.erase(p)
-        for guest in occupants:
-            manager.spawn_animal(BEE,Vector3(p)+Vector3(.5,.2,.5),guest.data)
+        # Usar saídas distintas quando possível. O bloco removido fica como reserva.
+        var exits := [Vector3(p) + Vector3(.5,.2,.5)]
+        for side: Vector3i in SIDES:
+            var face := p + side
+            if world.get_block(face.x,face.y,face.z) == Ids.AIR and not manager.cell_blocked(face):
+                exits.append(Vector3(face) + Vector3(.5,.24,.5))
+        for i in range(occupants.size()):
+            var guest: Dictionary = occupants[i]
+            guest.data["persistent"] = true
+            guest.data["nectar"] = guest.nectar
+            manager.spawn_animal(BEE, exits[i % exits.size()], guest.data)
     if not Ids.is_hive(old) and Ids.is_hive(id):
         _row(p)
     # Uma saída liberada acorda apenas colmeias vizinhas.

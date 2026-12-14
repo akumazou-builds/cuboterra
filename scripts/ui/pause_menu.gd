@@ -1,14 +1,17 @@
 extends Control
 ## Menu de pausa: continuar, configurações, salvar e voltar ao menu, salvar e sair do jogo.
 
+signal difficulty_changed(level: int)
 signal statistics_requested
 signal resume_requested
 signal save_menu_requested
 signal save_quit_requested
 
+const Ids = preload("res://scripts/core/ids.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
+var difficulty_option := OptionButton.new()
 var _menu: PanelContainer = null
 var _settings: PanelContainer = null
 
@@ -38,6 +41,14 @@ func _ready() -> void:
     var b_resume: Button = UI.button("Continuar", 320.0, 44.0)
     b_resume.pressed.connect(func() -> void: resume_requested.emit())
     box.add_child(b_resume)
+    var row := HBoxContainer.new()
+    row.add_child(UI.label("Dificuldade", 17, UI.TEXT_DIM))
+    difficulty_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    for level in range(Ids.DIFFICULTY_NAMES.size()):
+        difficulty_option.add_item(Ids.DIFFICULTY_NAMES[level], level)
+    difficulty_option.item_selected.connect(func(level: int): difficulty_changed.emit(level))
+    row.add_child(difficulty_option)
+    box.add_child(row)
     var b_set: Button = UI.button("Configurações", 320.0, 44.0)
     b_set.pressed.connect(_show_settings)
     box.add_child(b_set)

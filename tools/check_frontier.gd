@@ -198,6 +198,12 @@ func sleep_cycle() -> void:
             runner._physics_process(1.0/60.0)
             escaped = escaped or runner.position.distance_squared_to(start)>1.0
     check(escaped and runner.sleeping,"interrompe o sono, foge e volta à própria cama")
+    for index in [0,1]:
+        var sleeper = town.people[index]
+        var part: Vector3i = sleeper.room.head + sleeper.room.dir * index
+        check(sleeper.sleeping, "cama ocupada antes de quebrar")
+        g.interaction._break_block(part)
+        check(town.people.get(index) == sleeper and sleeper.visible and not sleeper.sleeping and sleeper.is_physics_processing() and sleeper.position.distance_to(Vector3(part)+Vector3(.5,0,.5)) < 1.6, "morador acorda junto à parte quebrada %d" % index)
     g.sky.time_of_day = .35
     town._process(.016)
     check(town.people.values().all(func(a): return a.visible and not a.sleeping and a.is_physics_processing()),"acordam e retomam a rotina")
@@ -343,9 +349,21 @@ func watch_and_wildlife(at: Vector3i) -> void:
     check(squirrel.inside and not squirrel.is_physics_processing() and g.world.get_block(nut.x,nut.y,nut.z)==Ids.AIR,"esquilo recolhe noz e descansa na toca")
     squirrel._visit()
     check(not squirrel.inside and squirrel.is_physics_processing(),"esquilo sai da toca")
-    g.world.set_block(oak.x,oak.y,oak.z,Ids.AIR)
+    squirrel.carrying = true
+    squirrel._goal(squirrel.door)
+    squirrel._graze(.016)
+    check(squirrel.inside, "toca ocupada antes da quebra")
+    action._break_block(oak)
     await ticks(2)
     check(not g.mobs.dens.has(oak),"retirada do tronco libera toca")
+    check(is_instance_valid(squirrel) and g.mobs.animals.has(squirrel) and squirrel._visual.visible and squirrel.is_physics_processing() and not squirrel.inside, "esquilo sobrevive à quebra da toca")
+    if is_instance_valid(squirrel):
+        var state: Dictionary = g.mobs._guard_state(squirrel)
+        var point: Vector3 = squirrel.position
+        g.mobs.animals.erase(squirrel)
+        squirrel.queue_free()
+        var restored = g.mobs.spawn_animal(11, point, state)
+        check(restored.homeless and restored.persistent and not g.mobs.dens.values().has(restored), "esquilo restaurado sem toca fantasma")
 
 
 func run() -> void:
@@ -451,15 +469,16 @@ func run() -> void:
     g.mobs.difficulty = 0
     g.sky.time_of_day = 18.25 / 24.0
     await ticks(45)
+    for load_tick in range(600):
+        if g.residents.people.size() == plan.population:
+            break
+        await physics_frame
+    check(g.residents.people.size() == plan.population, "população carregada antes de avaliar a praça")
     var in_plaza := 0
     for person in g.residents.people.values():
         if person.goal.distance_squared_to(center) < 36:
             in_plaza += 1
     check(in_plaza > 0 and in_plaza <= 6, "turno social distribui moradores fora da praça")
-    for load_tick in range(600):
-        if g.residents.people.size() == plan.population:
-            break
-        await physics_frame
     await village_defense(center)
     for group in [1,2,3]:
         g.sky.time_of_day = (18.3+.25*group) / 24.0

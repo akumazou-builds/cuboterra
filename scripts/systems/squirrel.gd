@@ -3,6 +3,7 @@ extends "res://scripts/systems/animal.gd"
 var oak := Vector3i.ZERO
 var door := Vector3i.ZERO
 var nut := Vector3i.ZERO
+var homeless := false
 var inside := false
 var carrying := false
 var _seeking := false
@@ -12,6 +13,11 @@ var _hole := Node3D.new()
 
 func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void:
     super.setup(owner_node, animal_kind, data)
+    homeless = data.get("homeless", false)
+    if homeless:
+        _hole.free()
+        _timer.free()
+        return
     oak = data.get("root", Vector3i(position.floor()) - Vector3i.RIGHT)
     door = oak + Vector3i.RIGHT
     nut = door + Vector3i.RIGHT
@@ -67,11 +73,13 @@ func _goal(p: Vector3i) -> void:
 
 
 func _visit() -> void:
-    if hp <= 0 or is_queued_for_deletion():
+    if homeless or hp <= 0 or is_queued_for_deletion():
         return
-    if not world.is_simulation_active(oak.x, oak.z) or _block(oak) != Ids.LOG_OAK:
-        manager.animals.erase(self)
-        queue_free()
+    if not world.is_simulation_active(oak.x, oak.z):
+        _timer.start(6.0)
+        return
+    if _block(oak) != Ids.LOG_OAK:
+        _leave_den()
         return
     if inside:
         if _block(door) != Ids.AIR or not world.is_solid(door.x,door.y-1,door.z) or manager.cell_blocked(door):
@@ -114,7 +122,7 @@ func _visit() -> void:
 
 
 func _land() -> void:
-    if hp > 0 and world.is_simulation_active(oak.x, oak.z) and _block(oak) == Ids.LOG_OAK and _block(nut) == Ids.AIR and world.is_solid(nut.x,nut.y-1,nut.z):
+    if not homeless and hp > 0 and world.is_simulation_active(oak.x, oak.z) and _block(oak) == Ids.LOG_OAK and _block(nut) == Ids.AIR and world.is_solid(nut.x,nut.y-1,nut.z):
         world.set_block(nut.x,nut.y,nut.z,Ids.FALLEN_NUT)
         _timer.start(3.0)
 
@@ -145,11 +153,27 @@ func _graze(delta: float) -> void:
     _tail.rotation.x = .18*sin(_phase)
 
 
+func _leave_den() -> void:
+    homeless = true
+    persistent = true
+    _timer.stop()
+    _hole.hide()
+    manager.dens.erase(oak)
+    _seeking = false
+    _trail.clear()
+    _wander_time = 0.0
+    if inside:
+        inside = false
+        body.pos = Vector3(oak) + Vector3(.5,.002,.5)
+        _sync_position()
+        _visual.show()
+        set_physics_process(true)
+
+
 func _terrain_changed(p: Vector3i, old: int, new_id: int) -> void:
-    if p == nut and new_id == Ids.FALLEN_NUT and not inside and not carrying:
-        _timer.start(1.0)
-    if p == oak and new_id != Ids.LOG_OAK:
-        manager.animals.erase(self)
-        queue_free()
-        return
+    if not homeless:
+        if p == nut and new_id == Ids.FALLEN_NUT and not inside and not carrying:
+            _timer.start(1.0)
+        if p == oak and new_id != Ids.LOG_OAK:
+            _leave_den()
     super._terrain_changed(p,old,new_id)

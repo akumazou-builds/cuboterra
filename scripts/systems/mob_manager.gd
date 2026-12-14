@@ -1,5 +1,5 @@
 extends Node3D
-## Gerencia os inimigos: geração noturna na superfície, remoção por distância e raycast de ataque.
+## Gerencia os inimigos: geração noturna na superfície e local em cavernas, remoção por distância e raycast de ataque.
 
 const Ids = preload("res://scripts/core/ids.gd")
 const Animal = preload("res://scripts/systems/animal.gd")
@@ -49,6 +49,7 @@ func setup(p_world: Node3D, p_player: CharacterBody3D, p_drops: Node3D, p_sky: N
     world.surface_window_changed.connect(request_population)
     world.simulation_activated.connect(_active_chunk_added)
     request_population()
+    _schedule_spawn()
 
 func _active_chunk_added(key: Vector2i) -> void:
     var center := Vector2i(floori(player.position.x)>>4,floori(player.position.z)>>4)
@@ -77,13 +78,7 @@ func _process(_delta: float) -> void:
         for m in mobs:
             if is_instance_valid(m):
                 m.set_light(lerpf(0.4,1.0,daylight))
-    var dark := roundi(daylight*8)==0
-    if dark != _night:
-        _night = dark
-        if dark:
-            _schedule_spawn()
-        else:
-            _spawn_timer.stop()
+    _night = roundi(daylight * 8) == 0
 
 
 func set_level(level: int) -> void:
@@ -95,16 +90,21 @@ func set_level(level: int) -> void:
 
 
 func _schedule_spawn() -> void:
-    if _night and difficulty>0 and mobs.size()<SPAWN_LIMIT[difficulty] and _spawn_timer.is_stopped():
+    if difficulty>0 and mobs.size()<SPAWN_LIMIT[difficulty] and _spawn_timer.is_stopped():
         _spawn_timer.start(SPAWN_DELAY[difficulty])
 
 
 func _spawn_tick() -> void:
-    if not _night or difficulty==0:
+    if difficulty == 0:
+        return
+    var at := Vector3i(player.global_position.floor())
+    var underground: bool = world.is_simulation_active(at.x, at.z) and not world.sky_exposed(at.x, at.y + 1, at.z)
+    if player.frozen or (not _night and not underground):
+        _schedule_spawn()
         return
     for attempt in range(3):
         var before := mobs.size()
-        _try_spawn()
+        _try_spawn(at.y if underground else -1)
         if mobs.size()>before:
             break
     _schedule_spawn()
@@ -202,10 +202,12 @@ func spawn_animal(species: int, point: Vector3, data: Dictionary = {}):
     instance.global_position = point
     instance.setup(self, species, data)
     animals.append(instance)
-    if species == Animal.Kind.SQUIRREL:
+    if species == Animal.Kind.SQUIRREL and not instance.homeless:
         var root: Vector3i = instance.oak
         dens[root] = instance
-        instance.tree_exiting.connect(func(): dens.erase(root), CONNECT_ONE_SHOT)
+        instance.tree_exiting.connect(func():
+            if dens.get(root) == instance:
+                dens.erase(root), CONNECT_ONE_SHOT)
     if species == Animal.Kind.SNOW_GUARDIAN:
         guardians.append(instance)
         guardian_revision += 1
@@ -269,6 +271,8 @@ func _guard_state(animal: Node3D) -> Dictionary:
         "kind": animal.kind, "persistent": true, "juvenile": animal.juvenile, "dwarf": animal.dwarf,
         "nectar":animal.nectar,"coat": animal.coat_variant, "saddle": animal.saddle, "speed": animal.run_speed, "jump": animal.jump_height,
         "growth": animal.growth_at, "breed_again": animal.breed_again}
+    if animal is Squirrel:
+        state["homeless"] = animal.homeless
     if animal.saddle:
         var packed: Array = []
         for stack in animal.cargo:
@@ -350,7 +354,7 @@ func try_lake_monster(point: Vector3, played: float) -> bool:
     return spawn_animal(Animal.Kind.NESS,point+Vector3.DOWN*1.5,{"persistent":true}) != null
 
 
-func _try_spawn() -> void:
+func _try_spawn(cave_y: int = -1) -> void:
     if difficulty == 0 or player.frozen:
         return
     if mobs.size() >= SPAWN_LIMIT[difficulty]:
@@ -367,14 +371,28 @@ func _try_spawn() -> void:
             var chunk = world.chunks.get(Vector2i(cx,cz))
             if chunk==null or chunk.state!=1:
                 return
-    var sy: int = world.hostile_spawn_y(wx, wz)
-    if sy >= 0 and world.local_light(Vector3i(wx,sy,wz)) < 2:
-        spawn_hostile(Vector3i(wx,sy,wz),randf() < .3)
+    if cave_y >= 0:
+        # No máximo 13 alturas próximas por tentativa, sem percorrer a coluna.
+        for offset in [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6]:
+            var cell := Vector3i(wx, cave_y + offset, wz)
+            if world.hostile_floor(wx, cell.y - 1, wz) and world.sky_light(cell) == 1 and world.allows_hostile_light(cell):
+                _place_hostile(cell, randf() < .3)
+                return
+    if _night:
+        var sy: int = world.hostile_spawn_y(wx, wz)
+        var surface := Vector3i(wx, sy, wz)
+        if sy >= 0 and world.allows_hostile_light(surface):
+            _place_hostile(surface, randf() < .3)
 
 
+# Os ovos continuam restritos à superfície e independem da luz natural.
 func spawn_hostile(cell: Vector3i, skeleton: bool) -> bool:
     if not world.is_simulation_active(cell.x,cell.z) or cell.y < 1 or world.hostile_spawn_y(cell.x,cell.z) != cell.y:
         return false
+    return _place_hostile(cell, skeleton)
+
+
+func _place_hostile(cell: Vector3i, skeleton: bool) -> bool:
     for h in [cell,cell+Vector3i.UP]:
         if cell_blocked(h) or player.body.intersects_cell(h.x,h.y,h.z):
             return false

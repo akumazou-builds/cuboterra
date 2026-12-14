@@ -679,9 +679,23 @@ func set_portable_light(at: Vector3) -> void:
 
 # Apenas na tentativa de nascimento e no F3. Mesma queda radial da malha.
 func local_light(cell: Vector3i) -> int:
-    var level := clampi(1+roundi(light_level*8),1,9) if sky_exposed(cell.x,cell.y,cell.z) else 1
-    if level==9:
-        return 9
+    var level := sky_light(cell)
+    return 9 if level == 9 else maxi(level, emitter_light(cell))
+
+
+func sky_light(cell: Vector3i) -> int:
+    if not sky_exposed(cell.x,cell.y,cell.z):
+        return 1
+    return clampi(1 + roundi(light_level * 8), 2, 9)
+
+
+# O luar e a borda iluminada por uma tocha podem marcar 2 no F3.
+# A tocha continua protegendo a célula mesmo quando o céu tem o mesmo nível.
+func allows_hostile_light(cell: Vector3i) -> bool:
+    return light_level >= 0.0 and sky_light(cell) <= 2 and emitter_light(cell) == 1
+
+
+func emitter_light(cell: Vector3i) -> int:
     var nearest := 100.0
     if portable_light.is_finite():
         nearest = minf(nearest,portable_light.distance_squared_to(Vector3(cell)+Vector3.ONE*.5))
@@ -691,7 +705,8 @@ func local_light(cell: Vector3i) -> int:
             if chunk!=null and chunk.state==1:
                 for torch: Vector3i in chunk.torches:
                     nearest = minf(nearest,float(torch.distance_squared_to(cell)))
-    return maxi(level,1+roundi(8.0*(1.0-sqrt(nearest)*.1)))
+    # Dentro do raio de dez blocos ainda há contribuição, mesmo abaixo de meio nível.
+    return maxi(2, 1 + roundi(8.0 * (1.0 - sqrt(nearest) * .1))) if nearest < 100.0 else 1
 
 
 func hostile_spawn_y(wx: int, wz: int) -> int:
@@ -700,18 +715,22 @@ func hostile_spawn_y(wx: int, wz: int) -> int:
         return -1
     # A altura opaca já inclui coberturas. Não procurar outro piso sob o telhado.
     var y: int = ch.top_hard[(wx & 15) + ((wz & 15) << 4)]
+    return y + 1 if hostile_floor(wx, y, wz) else -1
+
+
+func hostile_floor(wx: int, y: int, wz: int) -> bool:
     if y < 2 or y > 125:
-        return -1
+        return false
     var floor_id: int = get_block(wx, y, wz)
     if floor_id not in [Ids.GRASS, Ids.DIRT, Ids.STONE, Ids.GRAVEL, Ids.SAND, Ids.SANDSTONE, Ids.SNOW, Ids.MYCELIUM]:
-        return -1
+        return false
     if not is_solid(wx, y - 1, wz):
-        return -1
+        return false
     for h in [y + 1, y + 2]:
         var id: int = get_block(wx, h, wz)
         if id != Ids.AIR and not Ids.is_grass_plant(id) and not Ids.is_petal(id):
-            return -1
-    return y + 1
+            return false
+    return true
 
 
 func sky_exposed(wx: int, wy: int, wz: int) -> bool:

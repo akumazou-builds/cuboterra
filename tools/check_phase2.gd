@@ -34,23 +34,36 @@ func run() -> void:
     w.set_block(origin.x,111,origin.z,Ids.STONE)
     game.player.teleport(Vector3(origin) + Vector3(0.5,0.01,0.5))
     var sun: float = w.light_level
-    w.light_level = 0
-    check(w.local_light(origin)==1,"escuridão total no nível 1")
-    w.light_level = .125
-    check(w.local_light(origin)==2,"nível 2 impede nascimento")
-    w.light_level = 0
+    w.light_level = .14
+    w.set_block(origin.x,115,origin.z,Ids.STONE)
+    check(w.local_light(origin)==1 and w.allows_hostile_light(origin),"escuridão coberta no nível 1")
+    w.set_block(origin.x,115,origin.z,Ids.AIR)
+    check(w.local_light(origin)==2 and w.allows_hostile_light(origin),"luar no nível 2 permite nascimento")
+    w.set_block(origin.x+9,112,origin.z,Ids.TORCH)
+    check(w.local_light(origin)==2 and not w.allows_hostile_light(origin),"tocha no limite do luar protege")
+    w.set_block(origin.x+9,112,origin.z,Ids.AIR)
     for slot in [0,game.inventory.OFF_HAND]:
         game.inventory.slots[slot] = Stack.new(Ids.TORCH)
         game.inventory.changed.emit()
         check(w.local_light(origin)>=8 and w.portable_light.is_finite(),"luz portátil na mão %d"%slot)
         game.inventory.slots[slot] = null
         game.inventory.changed.emit()
-        check(w.local_light(origin)==1,"apaga ao desequipar")
+        check(w.local_light(origin)==2,"volta ao luar ao desequipar")
     w.light_level = sun
     check(Ids.world_difficulty({"difficulty":3})==4 and Ids.world_difficulty({"difficulty":3,"difficulty_v2":true})==3,"migração de Difícil")
     for i in range(5):
         game.chat._command("dificuldade "+Ids.DIFFICULTY_NAMES[i])
         check(game.difficulty==i and game.mobs.difficulty==i,"modo "+Ids.DIFFICULTY_NAMES[i])
+    game._pause()
+    var option = game.pause_menu.difficulty_option
+    check(option.item_count == 5 and option.selected == 4, "cinco dificuldades no menu de pausa")
+    for level in [0, 1, 2, 3, 4]:
+        option.select(level)
+        option.item_selected.emit(level)
+        var timer = game.mobs._spawn_timer
+        var delay_ok: bool = timer.is_stopped() if level == 0 else is_equal_approx(timer.wait_time, [0.0,12.0,8.0,5.5,3.5][level]) and not timer.is_stopped()
+        check(game.difficulty == level and game.mobs.SPAWN_LIMIT[level] == [0,4,6,7,8][level] and delay_ok, "limite e intervalo de " + option.get_item_text(level))
+    game._resume()
     var seat := origin+Vector3i.RIGHT
     var before: Vector3 = game.player.position
     for id in [Ids.CHAIR,Ids.BENCH]:
@@ -87,6 +100,7 @@ func run() -> void:
     game = current_scene
     while not game.started:
         await physics_frame
+    check(game.difficulty == 4 and game.mobs.difficulty == 4, "dificuldade persiste na reabertura")
     var saved = game.inventory.get_stack(0)
     check(saved!=null and saved.id==Ids.SHIELD and saved.art==painted and saved.durability==158,"escudo pintado após salvar e reabrir")
     var world_id: String = game.world_id
@@ -117,11 +131,11 @@ func workday(game) -> void:
     if not town.people.has(1) or not town.people.has(13):
         return
     var sun: float = w.light_level
-    w.light_level = 0
     for tick in range(1000):
         if w.get_block(info.center.x-35,50,info.center.z-35)>=0 and w.get_block(info.center.x+35,50,info.center.z+35)>=0:
             break
         await physics_frame
+    w.light_level = .14
     var dark := 0
     var eligible := 0
     for x in range(info.center.x-info.radius,info.center.x+info.radius+1):
@@ -129,7 +143,7 @@ func workday(game) -> void:
             var y: int = w.hostile_spawn_y(x,z)
             if y>=0:
                 eligible+=1
-                if w.local_light(Vector3i(x,y,z))<2:
+                if w.allows_hostile_light(Vector3i(x,y,z)):
                     dark+=1
                     if dark<=20:
                         print("Escuro ",Vector3i(x,y,z))
