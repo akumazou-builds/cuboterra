@@ -39,7 +39,19 @@ static func hazard_changed(old: int, now: int) -> bool:
         return false
     return true
 
-static func _step(world: Node3D, from: Vector3i, to: Vector3i, body = null) -> bool:
+static func _step(world: Node3D, from: Vector3i, to: Vector3i, body = null, resident: bool = false) -> bool:
+    if resident:
+        var ground: int = world.get_block(to.x,to.y-1,to.z)
+        if ground == Ids.STAIRS and to.y > from.y and to.z != from.z-1:
+            return false
+        if to.y < from.y and world.get_block(from.x,from.y-1,from.z) == Ids.STAIRS and to.z != from.z+1:
+            return false
+        if ground in [Ids.THATCH,Ids.ROOF_TILE,Ids.LOG_PINE,Ids.MUSHROOM_CAP,Ids.LEAVES,Ids.LEAVES_PINE,Ids.CHERRY_LEAVES,Ids.FENCE]:
+            return false
+        var door: int = world.get_block(to.x,to.y,to.z)
+        if door in [Ids.DOOR,Ids.DOOR_X]:
+            var upper := Ids.DOOR_TOP if door == Ids.DOOR else Ids.DOOR_X_TOP
+            return from.y == to.y and world.get_block(to.x,to.y+1,to.z) == upper and _supported(world,to)
     if not _clear(world, to) or not _supported(world, to):
         return false
     if body != null and not stance(world,body,Vector3(to)+Vector3(0.5,0.002,0.5)):
@@ -69,7 +81,7 @@ static func _escape_score(cell: Vector3i, start: Vector3i, away: Vector3) -> flo
     return offset.length() + forward * 0.65
 
 
-static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, away := Vector3.ZERO) -> Array[Vector3i]:
+static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, away := Vector3.ZERO, resident: bool = false, enemy := Vector3.INF) -> Array[Vector3i]:
     var frontier: Array[Vector3i] = [start]
     var previous: Dictionary = {}
     var risks: Dictionary = {}
@@ -90,6 +102,12 @@ static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, a
                 pick_value = value
         var here: Vector3i = frontier.pop_at(pick)
         var distance: int = _score(here, goal)
+        if enemy.is_finite() and here != start and distance <= 20:
+            var pos := Vector3(here)+Vector3(.5,.002,.5)
+            var gap := enemy - pos
+            if gap.length_squared() <= 1.60*1.60 and world.raycast(pos+Vector3.UP,gap,gap.length(),true).is_empty():
+                best = here
+                break
         if here == goal:
             best = here
             break
@@ -107,7 +125,7 @@ static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, a
                 if absi(next.x - start.x) > SEARCH_RADIUS or absi(next.z - start.z) > SEARCH_RADIUS or absi(next.y - start.y) > 5:
                     continue
                 var g: int = int(cost[here]) + 10 + absi(dy) * 6
-                if g >= int(cost.get(next, 1000000000)) or not _step(world, here, next, body):
+                if g >= int(cost.get(next, 1000000000)) or not _step(world, here, next, body, resident):
                     continue
                 if not risks.has(next):
                     var risk := 0

@@ -23,11 +23,18 @@ void vertex() {
 }
 
 void fragment() {
-    vec2 world_uv = UV.x > 1.5 ? world_position.xz
+    bool flower = UV.x > 2.5;
+    vec2 world_uv = !flower && UV.x > 1.5 ? world_position.xz
         : (UV.x < 0.5 ? vec2(world_position.z, -world_position.y) : vec2(world_position.x, -world_position.y));
     // Derivar antes de fract e do descarte evita faixas nas bordas dos blocos.
     float lod = tile_lod(world_uv * 31.0);
-    vec2 column = floor(world_position.xz / 16.0) - mask_center + vec2(17.0);
+    vec2 owner = world_position.xz;
+    if (UV.x < 0.5) {
+        owner.x += UV.x * 0.08;
+    } else if (UV.x < 1.5) {
+        owner.y += (UV.x - 1.0) * 0.08;
+    }
+    vec2 column = floor(owner / 16.0) - mask_center + vec2(17.0);
     if (all(greaterThanEqual(column, vec2(0.0))) && all(lessThan(column, vec2(35.0)))) {
         if (texture(detail_mask, (column + vec2(0.5)) / 35.0).r > 0.5) {
             discard;
@@ -37,17 +44,28 @@ void fragment() {
     int tile = int(COLOR.a * 255.0 + 0.5);
     vec2 atlas_offset = vec2(float(tile % 16), float(tile / 16)) / 16.0;
     vec2 sample_uv = atlas_offset + (vec2(0.5) + projected * 31.0) / 512.0;
-    vec3 texel = textureLod(atlas, sample_uv, lod).rgb;
+    vec4 sample_color = textureLod(atlas, sample_uv, flower ? min(lod,2.0) : lod);
+    if (flower && sample_color.a < 0.35) {
+        discard;
+    }
+    vec3 texel = sample_color.rgb;
+    if (tile == 24) {
+        texel = mix(vec3(0.13,0.20,0.25),texel,sample_color.a);
+    }
     float detail = 1.0 - smoothstep(208.0, 768.0, length(VERTEX));
     float shade = UV.x > 1.5 ? 1.0 : (UV.x < 0.5 ? 0.824 : 0.904);
-    vec3 material = texel * biome_tint(int(UV.y + 0.5)) * shade;
+    shade *= UV.y >= 15.5 ? 0.71 : 1.0;
+    vec3 material = texel * biome_tint(int(UV.y + 0.5) % 16) * shade;
     vec3 col = mix(COLOR.rgb, material, detail * 0.88) * max(vec3(0.22), sky_tint * light);
     if (visual_style == 0) {
         col = mix(COLOR.rgb, texel, detail * 0.88) * mix(0.42, 1.0, clamp(light, 0.0, 1.0));
     } else if (visual_style == 2) {
         col = pow(col, vec3(0.91)) * mix(vec3(0.84,0.93,1.10), vec3(1.08,1.02,0.92), clamp(light,0.0,1.0));
     }
-    ALBEDO = col;
+    if (tile == 241) {
+        col = max(col, texel * vec3(1.0,0.80,0.55));
+    }
+    ALBEDO = aerial(col, length(VERTEX));
 }
 """
 
@@ -55,6 +73,7 @@ var world: Node3D
 var camera: Camera3D
 var _results = Results.new()
 var _material: ShaderMaterial
+var _flower_mesh: ArrayMesh
 var _mask: Image
 var _mask_texture: ImageTexture
 var _wanted: Dictionary = {}
@@ -100,6 +119,8 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
     _material.shader = shader
     _material.set_shader_parameter("detail_mask", _mask_texture)
     _material.set_shader_parameter("atlas", Atlas.get_texture())
+    _material.set_shader_parameter("haze_color",world.haze_color)
+    world.haze_changed.connect(func(c): _material.set_shader_parameter("haze_color",c))
     world.lighting_changed.connect(_set_light)
     _set_light(world.light_level, world._last_tint)
     Settings.changed.connect(_style)
@@ -329,6 +350,24 @@ func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
         node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         add_child(node)
     node.mesh = mesh
+    var plants: MultiMeshInstance3D = node.get_child(0) if node.get_child_count() > 0 else null
+    if not entry.flowers.is_empty():
+        if _flower_mesh == null:
+            _flower_mesh = Job.new().flower_mesh()
+            _flower_mesh.surface_set_material(0,_material)
+        if plants == null:
+            plants = MultiMeshInstance3D.new()
+            plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            node.add_child(plants)
+        var instances := MultiMesh.new()
+        instances.transform_format = MultiMesh.TRANSFORM_3D
+        instances.use_colors = true
+        instances.mesh = _flower_mesh
+        instances.instance_count = entry.flowers.size() >> 4
+        instances.buffer = entry.flowers
+        plants.multimesh = instances
+    elif plants != null:
+        plants.multimesh = null
     node.show()
     _pages[patch] = {"key": key, "node": node, "seen": _elapsed}
 

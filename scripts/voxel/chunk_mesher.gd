@@ -385,10 +385,25 @@ func _emit_cross(b: int, x: int, y: int, local_y: int, z: int, hard: PackedByteA
 # Peças pequenas usam as mesmas texturas e o mesmo lote opaco da seção.
 func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: PackedByteArray, idx: int) -> void:
     var parts: Array[AABB] = []
+    var bed_direction := -1
+    var foot := b >= Ids.BED_END and b <= Ids.LAST_STATE
+    if foot:
+        bed_direction = b - Ids.BED_END
+    elif b == Ids.BED:
+        for i in range(4):
+            if pad[idx+Geo.FACE_OFF[[0,1,4,5][i]]] == Ids.BED_END+i:
+                bed_direction = i
+                break
     match b:
         Ids.FALLEN_NUT:
             parts.append(AABB(Vector3(.42,0,.42),Vector3(.16,.13,.16)))
             parts.append(AABB(Vector3(.39,.13,.39),Vector3(.22,.06,.22)))
+        Ids.BED_END, Ids.BED_END+1, Ids.BED_END+2, Ids.BED_END+3:
+            parts.append(AABB(Vector3(.06,.13,0),Vector3(.88,.10,.97)))
+            for dx in [.09,.80]:
+                parts.append(AABB(Vector3(dx,0,.80),Vector3(.11,.13,.11)))
+            parts.append(AABB(Vector3(.08,.23,0),Vector3(.84,.18,.97)))
+            parts.append(AABB(Vector3(.06,0,.93),Vector3(.88,.43,.07)))
         Ids.BED:
             # Estrado, cabeceira, quatro pés, colcha e travesseiro dentro da colisão antiga.
             parts.append(AABB(Vector3(.06,.13,.03),Vector3(.88,.10,.94)))
@@ -396,7 +411,7 @@ func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: Pa
             for dx in [.09,.80]:
                 for dz in [.09,.80]:
                     parts.append(AABB(Vector3(dx,0,dz),Vector3(.11,.13,.11)))
-            parts.append(AABB(Vector3(.08,.23,.08),Vector3(.84,.18,.89)))
+            parts.append(AABB(Vector3(.08,.23,.08),Vector3(.84,.18,.92 if bed_direction >= 0 else .89)))
             parts.append(AABB(Vector3(.18,.41,.11),Vector3(.64,.09,.21)))
         Ids.TABLE, Ids.CHAIR, Ids.BENCH:
             var level := 0.84 if b == Ids.TABLE else 0.5
@@ -440,8 +455,14 @@ func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: Pa
         var uv := rect
         if b == Ids.FALLEN_NUT and part_index == 0:
             uv = Geo.tile_rect(BiomeAtlas.PLANKS)
-        if b == Ids.BED and part_index != 6:
-            uv = Geo.tile_rect(BiomeAtlas.WOOL if part_index == 7 else BiomeAtlas.PLANKS)
+        if (b == Ids.BED and part_index != 6) or (foot and part_index != 3):
+            uv = Geo.tile_rect(BiomeAtlas.SNOW if part_index == 7 else BiomeAtlas.PLANKS)
+        if bed_direction >= 0:
+            if bed_direction in [1,3]:
+                piece.position.z = 1.0 - piece.end.z
+            if bed_direction < 2:
+                piece = AABB(Vector3(piece.position.z,piece.position.y,piece.position.x),
+                    Vector3(piece.size.z,piece.size.y,piece.size.x))
         for face in range(6):
             var start := _ov.size()
             var color := Color(sky, light, Geo.FACE_SHADE[face], 0.0)

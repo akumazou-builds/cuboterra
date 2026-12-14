@@ -15,6 +15,7 @@ const MeshJob = preload("res://scripts/voxel/mesh_job.gd")
 const Gen = preload("res://scripts/voxel/terrain_generator.gd")
 const Shaders = preload("res://scripts/voxel/world_shaders.gd")
 
+signal haze_changed(color: Vector3)
 signal lighting_changed(level: float, tint: Vector3)
 signal surface_changed(key: Vector2i)
 signal surface_window_changed
@@ -130,6 +131,16 @@ func set_visual_options() -> void:
 
 var light_level := -1.0
 var _last_tint := Vector3.ZERO
+
+
+var haze_color := Vector3(0.63,0.79,0.95)
+
+
+func set_haze(color: Vector3) -> void:
+    haze_color = color
+    for material in [mat_opaque,mat_trans]:
+        material.set_shader_parameter("haze_color",color)
+    haze_changed.emit(color)
 
 
 func set_lighting(daylight: float, sky_tint: Vector3) -> void:
@@ -765,7 +776,7 @@ func collision_height(x: int, y: int, z: int, front_z: float = -INF) -> float:
     var id: int = get_block(x, y, z)
     if id >= Ids.TABLE:
         match id:
-            Ids.SLAB, Ids.BENCH, Ids.BED:
+            Ids.SLAB, Ids.BENCH, Ids.BED, Ids.BED_END, Ids.BED_END+1, Ids.BED_END+2, Ids.BED_END+3:
                 return 0.5
             Ids.TABLE:
                 return 0.84
@@ -1012,7 +1023,7 @@ func _mark_light_region(wx: int, wy: int, wz: int) -> void:
 # ------------------------------------------------------------------ consultas
 
 ## Raycast por voxels (Amanatides & Woo). Retorna {} ou {"pos","normal","id","dist"}.
-func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
+func raycast(origin: Vector3, dir: Vector3, max_dist: float, combat: bool = false) -> Dictionary:
     var d: Vector3 = dir.normalized()
     var x: int = floori(origin.x)
     var y: int = floori(origin.y)
@@ -1043,7 +1054,7 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
         var id: int = get_block(x, y, z)
         if id < 0:
             return {}
-        if id != Ids.AIR and not Ids.is_water(id) and (not first or BlockDB.TOGGLE.has(id)):
+        if id != Ids.AIR and not Ids.is_water(id) and (not combat or BlockDB.SHAPE[id] != BlockDB.SHAPE_CROSS) and (not first or BlockDB.TOGGLE.has(id)):
             var cell := Vector3i(x, y, z)
             if not Ids.is_layer(id) and not Ids.is_grass_plant(id) and BlockDB.SHAPE[id] != BlockDB.SHAPE_DETAIL:
                 return {"pos": cell, "normal": nrm, "id": id, "dist": t}

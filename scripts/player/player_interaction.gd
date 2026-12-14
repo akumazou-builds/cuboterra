@@ -287,7 +287,7 @@ func _break_block(pos: Vector3i) -> void:
         tt = ItemDB.tool_type(s.id)
         tier = ItemDB.tool_tier(s.id)
     var center := Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5)
-    var mate := _door_mate(pos, id)
+    var mate := _bed_mate(pos,id) if id == Ids.BED or (id >= Ids.BED_END and id <= Ids.LAST_STATE) else _door_mate(pos,id)
     if mate != pos:
         world.set_block(mate.x, mate.y, mate.z, Ids.AIR)
     world.set_block(pos.x, pos.y, pos.z, Ids.AIR)
@@ -397,6 +397,19 @@ func _give_harvest(id: int,n: int) -> void:
         drops.spawn(player.eye_position(),id,remaining)
 
 
+func _bed_mate(pos: Vector3i, id: int) -> Vector3i:
+    if id == Ids.BED:
+        for i in range(4):
+            var foot: Vector3i = pos + Ids.BED_DIR[i]
+            if world.get_block(foot.x,foot.y,foot.z) == Ids.BED_END+i:
+                return foot
+    else:
+        var head: Vector3i = pos - Ids.BED_DIR[id-Ids.BED_END]
+        if world.get_block(head.x,head.y,head.z) == Ids.BED:
+            return head
+    return pos
+
+
 func _door_mate(pos: Vector3i, id: int) -> Vector3i:
     if BlockDB.DOOR_UPPER.has(id):
         if world.get_block(pos.x, pos.y + 1, pos.z) == BlockDB.DOOR_UPPER[id]:
@@ -407,7 +420,7 @@ func _door_mate(pos: Vector3i, id: int) -> Vector3i:
     return pos
 
 
-func _toggle_panel(pos: Vector3i, id: int) -> void:
+func _toggle_panel(pos: Vector3i, id: int, by_player: bool = true) -> void:
     if world.get_block(pos.x, pos.y, pos.z) != id:
         return
     var cells: Array[Vector3i] = [pos]
@@ -421,7 +434,8 @@ func _toggle_panel(pos: Vector3i, id: int) -> void:
     for cell in cells:
         var current: int = world.get_block(cell.x,cell.y,cell.z)
         world.set_block(cell.x,cell.y,cell.z,BlockDB.TOGGLE[current])
-    player.swing_arm(1)
+    if by_player:
+        player.swing_arm(1)
     var opening := BlockDB.is_solid_block(id)
     var hatch := id == Ids.TRAPDOOR or id == Ids.TRAPDOOR_OPEN
     Sfx.play("panel_open" if opening else "panel_close", -3.0, 1.22 if hatch else 1.0)
@@ -511,9 +525,46 @@ func _handle_use(delta: float) -> void:
         _place_cd = 0.2
 
 
+func _use_wildlife(id: int) -> bool:
+    if target.is_empty():
+        return false
+    var cell: Vector3i = target.pos + target.normal
+    if id == Ids.SQUIRREL_EGG:
+        var oak: Vector3i = target.pos
+        if target.id != Ids.LOG_OAK:
+            return false
+        for h in range(10):
+            if world.get_block(oak.x,oak.y-1,oak.z) != Ids.LOG_OAK:
+                break
+            oak.y -= 1
+        var door := oak + Vector3i.RIGHT
+        if mobs.dens.has(oak) or not world.is_simulation_active(door.x,door.z) or mobs.cell_blocked(door):
+            return false
+        if world.get_block(door.x,door.y,door.z) != Ids.AIR or not world.is_solid(door.x,door.y-1,door.z) or player.body.intersects_cell(door.x,door.y,door.z):
+            return false
+        return mobs.spawn_animal(11,Vector3(door)+Vector3(.5,.002,.5),{"root":oak}) != null
+    if Ids.is_grass_plant(target.id):
+        cell = target.pos
+    if id == Ids.NUT:
+        return world.is_simulation_active(cell.x,cell.z) and world.get_block(cell.x,cell.y,cell.z) == Ids.AIR and world.supports(Ids.FALLEN_NUT,cell) and world.set_block(cell.x,cell.y,cell.z,Ids.FALLEN_NUT)
+    return mobs.spawn_hostile(cell,id == Ids.SKELETON_EGG)
+
+
 func _use_vehicle_or_animal(stack) -> bool:
     var id: int = stack.id if stack != null else Ids.AIR
     var game: Node = get_parent()
+    if id in [Ids.NUT,Ids.SQUIRREL_EGG,Ids.ZOMBIE_EGG,Ids.SKELETON_EGG]:
+        if _use_wildlife(id):
+            if not creative:
+                inventory.consume_from_slot(active_slot(),1)
+            player.swing_arm(1)
+        elif id == Ids.SQUIRREL_EGG:
+            message.emit("Use no tronco de um carvalho com espaço livre a leste.")
+        elif id == Ids.NUT:
+            message.emit("Escolha um piso livre para a noz.")
+        else:
+            message.emit("Escolha um chão natural livre, sem teto.")
+        return true
     if id == Ids.HG_BOOK:
         game.read_intro()
         return true

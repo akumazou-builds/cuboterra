@@ -146,6 +146,8 @@ func _graze(delta: float) -> void:
 
 
 func _terrain_changed(p: Vector3i, old: int, new_id: int) -> void:
+    if p == nut and new_id == Ids.FALLEN_NUT and not inside and not carrying:
+        _timer.start(1.0)
     if p == oak and new_id != Ids.LOG_OAK:
         manager.animals.erase(self)
         queue_free()

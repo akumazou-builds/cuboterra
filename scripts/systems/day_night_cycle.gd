@@ -141,6 +141,8 @@ func update_sky(delta: float) -> void:
         if underwater:
             horizon = col
         _gradient.set_shader_parameter("horizon",horizon)
+        if world != null:
+            world.set_haze(Vector3(horizon.r,horizon.g,horizon.b))
         _gradient.set_shader_parameter("zenith",col.darkened(0.15))
     if world != null:
         var tint: Vector3 = Vector3(0.65, 0.78, 1.0).lerp(Vector3.ONE, daylight)

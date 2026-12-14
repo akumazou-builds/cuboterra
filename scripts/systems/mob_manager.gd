@@ -329,16 +329,25 @@ func _try_spawn() -> void:
     if not world.is_simulation_active(wx, wz):
         return
     var sy: int = world.hostile_spawn_y(wx, wz)
-    if sy < 0 or cell_blocked(Vector3i(wx, sy, wz)):
-        return
+    if sy >= 0:
+        spawn_hostile(Vector3i(wx,sy,wz),randf() < .3)
+
+
+func spawn_hostile(cell: Vector3i, skeleton: bool) -> bool:
+    if not world.is_simulation_active(cell.x,cell.z) or cell.y < 1 or world.hostile_spawn_y(cell.x,cell.z) != cell.y:
+        return false
+    for h in [cell,cell+Vector3i.UP]:
+        if cell_blocked(h) or player.body.intersects_cell(h.x,h.y,h.z):
+            return false
     var m = Mob.new()
-    m.skeleton = randf() < 0.3
+    m.skeleton = skeleton
     add_child(m)
-    m.global_position = Vector3(float(wx) + 0.5, float(sy) + 0.01, float(wz) + 0.5)
+    m.global_position = Vector3(cell) + Vector3(.5,.01,.5)
     m.setup(self, world, player, _damage_for_difficulty())
     m.set_light(lerpf(0.4,1.0,daylight))
     m.died.connect(_on_mob_died)
     mobs.append(m)
+    return true
 
 
 # O dano é resolvido na ação. O traço visual só existe durante o voo.

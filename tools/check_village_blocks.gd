@@ -50,8 +50,13 @@ func buildings() -> void:
                 builder._blocks = chunk.blocks
                 builder._orient(base, front)
                 builder._build(role, Ids.BIOME_CHERRY, style)
-                if role in ["Casa","Sobrado","Taverna"]:
-                    furnished = furnished and chunk.blocks.count(Ids.BED) == (2 if role == "Sobrado" else 1)
+                if role in ["Casa","Sobrado","Taverna","Torre","Moinho","Prefeitura"]:
+                    var feet := 0
+                    for direction in range(4):
+                        feet += chunk.blocks.count(Ids.BED_END+direction)
+                    furnished = furnished and chunk.blocks.count(Ids.BED) == 3 and feet == 3
+                    if role in ["Sobrado","Torre","Moinho","Prefeitura"]:
+                        furnished = furnished and chunk.blocks.count(Ids.TABLE) == 2 and chunk.blocks.count(Ids.LANTERN) >= 2
                 chunk.compute_heights()
                 for i in range(256):
                     if chunk.blocks[i + (chunk.top_hard[i] << 8)] in [Ids.ROOF_TILE, Ids.THATCH]:
@@ -76,7 +81,7 @@ func buildings() -> void:
                         body.move(world, Vector3(0,-.01,-.05))
                     if body.pos.y < 67.99 or body.overlaps(world, body.pos):
                         accessible = false
-        if role in ["Casa","Sobrado","Taverna"]:
+        if role in ["Casa","Sobrado","Taverna","Torre","Moinho","Prefeitura"]:
             check(furnished, "camas nas oito combinações · " + role)
         check(accessible, "acesso em quatro fachadas e dois estilos · " + role)
     world.free()

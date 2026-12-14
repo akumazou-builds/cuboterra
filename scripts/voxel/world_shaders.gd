@@ -6,6 +6,13 @@ extends RefCounted
 const SAMPLE_CODE := """
 uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 
+uniform vec3 haze_color = vec3(0.63, 0.79, 0.95);
+
+vec3 aerial(vec3 col, float dist) {
+    float transmission = exp(-max(dist - 36.0, 0.0) * 0.0018);
+    return mix(haze_color, col, transmission);
+}
+
 float tile_lod(vec2 pixel_uv) {
     vec2 dx = dFdx(pixel_uv);
     vec2 dy = dFdy(pixel_uv);
@@ -55,7 +62,7 @@ void fragment() {
         vec3 cool = vec3(0.84,0.93,1.10);
         col = pow(max(col,vec3(0.0)),vec3(0.91)) * mix(cool,warm,clamp(COLOR.r * daylight,0.0,1.0));
     }
-    ALBEDO = col;
+    ALBEDO = aerial(col, length(VERTEX));
 }
 """
 
@@ -84,7 +91,7 @@ void fragment() {
         vec3 cool = vec3(0.84,0.93,1.10);
         col = pow(max(col,vec3(0.0)),vec3(0.91)) * mix(cool,warm,clamp(COLOR.r * daylight,0.0,1.0));
     }
-    ALBEDO = col;
+    ALBEDO = aerial(col, length(VERTEX));
     ALPHA = tex.a * COLOR.a;
 }
 """

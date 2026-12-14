@@ -130,6 +130,8 @@ static func _build_defs() -> Dictionary:
     d[Ids.TABLE] = _d("Mesa", 248, 248, 248, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.CHAIR] = _d("Cadeira", 249, 249, 249, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.FALLEN_NUT] = _d("Noz", 15, 15, 15, 0.05, TOOL_NONE, 0, 0, "grass", {"shape": SHAPE_DETAIL})
+    for i in range(4):
+        d[Ids.BED_END+i] = _d("Pé de cama",250,250,250,1.0,TOOL_AXE,0,Ids.BED,"wood",{"shape": SHAPE_DETAIL})
     d[Ids.BED] = _d("Cama", 250, 250, 250, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.SIGN] = _d("Placa de madeira", 251, 251, 251, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.POT] = _d("Vaso de barro", 252, 252, 252, 1.2, TOOL_PICKAXE, 0, -1, "stone", {"shape": SHAPE_DETAIL})
@@ -262,6 +264,8 @@ static func is_replaceable(id: int) -> bool:
 
 
 static func selection_box(id: int) -> AABB:
+    if id >= Ids.BED_END and id <= Ids.LAST_STATE:
+        return AABB(Vector3.ZERO,Vector3(1,.5,1))
     match id:
         Ids.FALLEN_NUT:
             return AABB(Vector3(.39,0,.39),Vector3(.22,.19,.22))

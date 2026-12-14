@@ -110,6 +110,11 @@ func run():
     var ui=g.inv_ui
     ui.open(0)
     var cached=ui._palette_group
+    var shown := []
+    for view in cached.find_children("*","Control",true,false):
+        if view.has_meta("palette_id") and view.is_visible_in_tree():
+            shown.append(view.stack.id)
+    check(shown == Items.creative_list() and shown.has(Ids.NUT) and shown.has(Ids.SQUIRREL_EGG) and shown.has(Ids.ZOMBIE_EGG) and shown.has(Ids.SKELETON_EGG),"slots do Criativo aberto, inclusive noz e ovos")
     var source = ui._views[0]
     g.inventory.slots[9]=Stack.new(Ids.SWORD_IRON,1,18,2)
     g.inventory.slots[0]=Stack.new(Ids.APPLE,4)

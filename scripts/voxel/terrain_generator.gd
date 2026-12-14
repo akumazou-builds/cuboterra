@@ -521,73 +521,79 @@ func _place_plants(blocks: PackedByteArray, hmap: PackedInt32Array, bio: PackedB
                 continue
             var biome: int = bio[col]
             var hv: int = _hash3(x0 + lx, z0 + lz, 77)
-            var r: float = float(hv & 0xffff) / 65535.0
-            var flower: int = Ids.FLOWER_RED if ((hv >> 16) & 1) == 0 else Ids.FLOWER_YELLOW
-            var pid: int = 0
-            if surf == Ids.MYCELIUM and r < 0.19:
-                pid = Ids.MUSHROOM_RED if (hv & 1) == 0 else Ids.MUSHROOM_BROWN
-            elif surf == Ids.GRASS:
-                if biome == Ids.BIOME_MEADOW:
-                    if r < 0.24:
-                        pid = flower
-                    elif r < 0.37:
-                        pid = Ids.TALL_GRASS
-                elif biome == Ids.BIOME_LAVENDER:
-                    # Faixas largas e ligeiramente sinuosas de flores.
-                    var row := posmod(x0 + lx + floori(2.0 * sin((z0 + lz) * 0.11)), 6)
-                    if r < (0.52 if row < 4 else 0.09):
-                        pid = Ids.FLOWER_RED
-                    elif r < 0.18:
-                        pid = Ids.TALL_GRASS
-                elif biome == Ids.BIOME_SWAMP:
-                    if r < 0.25:
-                        pid = Ids.TALL_GRASS
-                    elif r < 0.32:
-                        pid = Ids.MUSHROOM_BROWN
-                elif biome == Ids.BIOME_AUTUMN:
-                    if r < 0.08:
-                        pid = Ids.BERRY_BUSH
-                    elif r < 0.15:
-                        pid = Ids.MUSHROOM_RED
-                elif biome == Ids.BIOME_CHERRY and not legacy_biomes:
-                    if r < 0.11:
-                        pid = flower
-                    elif r < 0.18:
-                        pid = Ids.TALL_GRASS
-                elif biome == Ids.BIOME_PLAINS:
-                    if r < 0.14:
-                        pid = Ids.TALL_GRASS
-                    elif r < 0.17:
-                        pid = flower
-                    elif r < 0.172:
-                        pid = Ids.BERRY_BUSH
-                elif biome == Ids.BIOME_FOREST:
-                    if r < 0.08:
-                        pid = Ids.TALL_GRASS
-                    elif r < 0.09:
-                        pid = flower
-                    elif r < 0.105:
-                        pid = Ids.BERRY_BUSH
-                elif biome == Ids.BIOME_DENSE_FOREST:
-                    if r < 0.04:
-                        pid = Ids.TALL_GRASS
-                    elif r < 0.055:
-                        pid = Ids.BERRY_BUSH
-                elif biome == Ids.BIOME_SAVANNA:
-                    if r < 0.10:
-                        pid = Ids.TALL_GRASS
-                    elif r < 0.108:
-                        pid = Ids.DEAD_BUSH
-                    elif r < 0.110:
-                        pid = flower
-                elif biome == Ids.BIOME_MOUNTAINS:
-                    if r < 0.03:
-                        pid = Ids.TALL_GRASS
-            elif surf == Ids.SAND and biome == Ids.BIOME_DESERT:
-                if r < 0.008:
-                    pid = Ids.DEAD_BUSH
+            var pid := plant_for(biome,surf,hv,x0+lx,z0+lz)
             if pid == Ids.TALL_GRASS and ((hv >> 17) & 3) == 0 and blocks[col + ((h + 2) << 8)] == Ids.AIR:
                 pid = Ids.LONG_GRASS
                 blocks[col + ((h + 2) << 8)] = Ids.LONG_GRASS_TOP
             if pid != 0:
                 blocks[col + ((h + 1) << 8)] = pid
+
+
+
+func plant_for(biome: int, surf: int, hv: int, wx: int, wz: int) -> int:
+    var r: float = float(hv & 0xffff) / 65535.0
+    var flower: int = Ids.FLOWER_RED if ((hv >> 16) & 1) == 0 else Ids.FLOWER_YELLOW
+    var pid: int = 0
+    if surf == Ids.MYCELIUM and r < 0.19:
+        pid = Ids.MUSHROOM_RED if (hv & 1) == 0 else Ids.MUSHROOM_BROWN
+    elif surf == Ids.GRASS:
+        if biome == Ids.BIOME_MEADOW:
+            if r < 0.24:
+                pid = flower
+            elif r < 0.37:
+                pid = Ids.TALL_GRASS
+        elif biome == Ids.BIOME_LAVENDER:
+            # Faixas largas e ligeiramente sinuosas de flores.
+            var row := posmod(wx + floori(2.0 * sin(wz * 0.11)), 6)
+            if r < (0.52 if row < 4 else 0.09):
+                pid = Ids.FLOWER_RED
+            elif r < 0.18:
+                pid = Ids.TALL_GRASS
+        elif biome == Ids.BIOME_SWAMP:
+            if r < 0.25:
+                pid = Ids.TALL_GRASS
+            elif r < 0.32:
+                pid = Ids.MUSHROOM_BROWN
+        elif biome == Ids.BIOME_AUTUMN:
+            if r < 0.08:
+                pid = Ids.BERRY_BUSH
+            elif r < 0.15:
+                pid = Ids.MUSHROOM_RED
+        elif biome == Ids.BIOME_CHERRY and not legacy_biomes:
+            if r < 0.11:
+                pid = flower
+            elif r < 0.18:
+                pid = Ids.TALL_GRASS
+        elif biome == Ids.BIOME_PLAINS:
+            if r < 0.14:
+                pid = Ids.TALL_GRASS
+            elif r < 0.17:
+                pid = flower
+            elif r < 0.172:
+                pid = Ids.BERRY_BUSH
+        elif biome == Ids.BIOME_FOREST:
+            if r < 0.08:
+                pid = Ids.TALL_GRASS
+            elif r < 0.09:
+                pid = flower
+            elif r < 0.105:
+                pid = Ids.BERRY_BUSH
+        elif biome == Ids.BIOME_DENSE_FOREST:
+            if r < 0.04:
+                pid = Ids.TALL_GRASS
+            elif r < 0.055:
+                pid = Ids.BERRY_BUSH
+        elif biome == Ids.BIOME_SAVANNA:
+            if r < 0.10:
+                pid = Ids.TALL_GRASS
+            elif r < 0.108:
+                pid = Ids.DEAD_BUSH
+            elif r < 0.110:
+                pid = flower
+        elif biome == Ids.BIOME_MOUNTAINS:
+            if r < 0.03:
+                pid = Ids.TALL_GRASS
+    elif surf == Ids.SAND and biome == Ids.BIOME_DESERT:
+        if r < 0.008:
+            pid = Ids.DEAD_BUSH
+    return pid

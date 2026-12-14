@@ -24,6 +24,7 @@ var info: Dictionary = {}
 var _region := Vector2i(999999,999999)
 var _zone := Vector2i(999999,999999)
 var _near := Vector3i(999999,999999,999999)
+var _rooms: Array[Dictionary] = []
 var _pending: Array[int] = []
 var _jobs: Array[Node3D] = []
 var _refresh := true
@@ -118,10 +119,11 @@ func _sync(at: Vector3i) -> void:
         return
     if knights.is_empty():
         _post_knights(center)
+        _assign_rooms()
     _sync_archers(center)
     _pending.clear()
     for i in range(info.population):
-        var door: Vector3i = info.homes[i % info.homes.size()]
+        var door: Vector3i = _rooms[i].door if i < _rooms.size() else info.homes[i % info.homes.size()]
         var active: bool = game.world.is_simulation_active(door.x,door.z) and door.distance_squared_to(at) < 72*72
         if people.has(i):
             var cell := Vector3i(people[i].position.floor())
@@ -184,6 +186,7 @@ func _clear() -> void:
     for archer in archers:
         archer.queue_free()
     archers.clear()
+    _rooms.clear()
     for knight in knights:
         knight.queue_free()
     knights.clear()
@@ -226,6 +229,22 @@ func _assign_turn(person: Node3D) -> void:
         person.choose(turn)
 
 
+# Uma vaga por cama, calculada na ativação da vila. Nunca procurar camas no mapa.
+func _assign_rooms() -> void:
+    _rooms.clear()
+    for plot in info.plots.values():
+        var anchor: Vector3i = plot[0]
+        var front := Vector3i(plot[1].x,0,plot[1].y)
+        var side := Vector3i(front.z,0,-front.x)
+        var role: String = info.roles[plot[2]]
+        for bed: Vector3i in Villages.beds_for(role,Villages._width(role,plot[3])):
+            var head := anchor + side*bed.x + front*bed.z + Vector3i.UP*bed.y
+            var dir := -side*signi(bed.x)
+            _rooms.append({"door":anchor+front*5,"entry":anchor+front*3,"head":head,"dir":dir,"aisle":head+dir*2})
+            if _rooms.size() >= info.population:
+                return
+
+
 func _spawn(index: int) -> void:
     var lot: int = index % info.homes.size()
     var door: Vector3i = info.homes[lot]
@@ -240,6 +259,9 @@ func _spawn(index: int) -> void:
     door += along * member
     var actor := Resident.new()
     add_child(actor)
+    if index < _rooms.size():
+        actor.room = _rooms[index]
+        door = actor.room.door
     actor.setup(self,who,door,work,plaza,door)
     _assign_turn(actor)
     people[index] = actor
@@ -312,6 +334,9 @@ func alert(mob: Node3D) -> Node3D:
                     best = distance
                     nearest = actor
                 if distance < 49 and not actor.knight:
+                    var ray: Vector3 = actor.position - mob.position
+                    if actor.sleeping and not game.world.raycast(mob.position+Vector3.UP,ray,ray.length(),true).is_empty():
+                        continue
                     actor.flee(mob.position)
     var center: Vector3 = Vector3(info.center)
     if nearest != null or mob.position.distance_squared_to(center) < 18 * 18:
@@ -334,7 +359,7 @@ func _encounter() -> void:
     var best := 15.0
     for actor in people.values():
         var distance: float = actor.position.distance_squared_to(game.player.position)
-        if actor.visible and distance < best:
+        if actor.visible and not actor.sleeping and distance < best:
             nearest = actor
             best = distance
     if nearest != null and game.play_time > _talk_after:

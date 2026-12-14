@@ -120,11 +120,35 @@ static var _texture: ImageTexture = null
 static var _icons: Dictionary = {}
 
 
-# Duas células livres nos pacotes antigos. Respeita desenhos fornecidos pelo jogador.
+# Células livres nos pacotes antigos. Respeita desenhos fornecidos pelo jogador.
 static func _icons_013(image: Image) -> void:
-    for tile in [205, 206]:
+    for tile in [205,206,207,208,183,186]:
         var start := Vector2i((tile & 15)*32, (tile >> 4)*32)
         if image.get_region(Rect2i(start, Vector2i(32,32))).get_used_rect().has_area():
+            continue
+        if tile not in [205,206]:
+            var shell: Color = {207:Color("#74a348"),208:Color("#dedbd0"),183:Color("#d57d43"),186:Color("#c9853d")}[tile]
+            var outline := Color("#422635")
+            for y in range(1,15):
+                var width: int = [2,3,4,4,5,5,6,6,6,6,6,5,4,2][y-1]
+                if tile == 186:
+                    width = [1,1,4,6,6,5,5,5,5,4,4,3,2,1][y-1]
+                for x in range(8-width,8+width):
+                    var color := shell.lightened(.24) if x < 6 else shell.darkened(.22 if x > 9 else .0)
+                    if x in [8-width,7+width] or y in [1,14]:
+                        color = outline
+                    elif tile == 186:
+                        if y <= 5:
+                            color = Color("#76422c")
+                    elif (x in [4,5,9,10] and y in [7,8]) or (x in [7,8] and y == 10):
+                        color = outline
+                    elif tile == 208 and y in [11,12] and x in [5,7,9]:
+                        color = outline
+                    elif tile == 183 and y >= 10:
+                        color = Color("#ffe2af")
+                    elif tile == 207 and y <= 4:
+                        color = Color("#324e38")
+                    image.fill_rect(Rect2i(start+Vector2i(x,y)*2,Vector2i(2,2)),color)
             continue
         for i in range(14):
             if tile == 205:

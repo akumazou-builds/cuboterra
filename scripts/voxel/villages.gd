@@ -85,7 +85,24 @@ static func plan(generator, region: Vector2i) -> Dictionary:
             coast = i
     if coast >= 0 and center.y <= 48:
         roles[coast] = "Cais"
-    return {"center":center,"homes":homes,"population":rng.randi_range(POP[size].x,POP[size].y),
+    var population := rng.randi_range(POP[size].x,POP[size].y)
+    # Só ocupar lotes livres quando faltam dormitórios. Não deslocar prédios antigos.
+    var capacity := 0
+    for role in roles:
+        capacity += beds_for(role,3).size()
+    var ring := (radius-7) / float(LOT)
+    var limit := int((2*ring+1)*(2*ring+1))-1
+    while capacity < population and roles.size() < limit:
+        var lot := _lot_offset(roles.size())
+        for turn in range(rotation):
+            lot = Vector2i(-lot.y,lot.x)
+        var front := Vector2i(-signi(lot.x),0) if absi(lot.x)>absi(lot.y) else Vector2i(0,-signi(lot.y))
+        var anchor := center + Vector3i(lot.x*LOT,lot.x*slope.x+lot.y*slope.y,lot.y*LOT)
+        plots[lot] = [anchor,front,roles.size(),salt%10000]
+        homes.append(anchor + Vector3i(front.x*5,0,front.y*5))
+        roles.append("Casa")
+        capacity += 3
+    return {"center":center,"homes":homes,"population":population,
         "biome":surface.y,"size":size,"radius":radius,"roles":roles,"plots":plots,"slope":slope}
 
 
@@ -93,6 +110,53 @@ static func _grade(distance: int, rise: int) -> int:
     var cell := floori((distance + 7) / 14.0)
     var local := distance - cell * LOT
     return cell * rise + roundi(clampf((absf(local)-5.0)/4.0,0.0,0.5) * signi(local) * rise)
+
+
+# A mesma decisão produz a via, o quintal e a transição para o relevo nos dois níveis.
+static func surface(gen, center: Vector3i, slope: Vector2i, plots: Dictionary, radius: int, biome: int, x: int, z: int, h: int) -> Vector2i:
+    var cell := Vector2i(floori((x+7)/14.0),floori((z+7)/14.0))
+    var dist := maxi(absi(x),absi(z))
+    var cross := maxi(absi(x-cell.x*LOT),absi(z-cell.y*LOT))
+    var road := cross >= 6
+    var plaza := cell == Vector2i.ZERO
+    var y := center.y - 1 + _grade(x,slope.x) + _grade(z,slope.y)
+    if dist > radius:
+        var skirt: int = 5 + gen._hash3((x+center.x)>>2,(z+center.z)>>2,716)%4
+        if dist > radius+skirt or h < gen.SEA_LEVEL:
+            return Vector2i(-1, Ids.AIR)
+        y = roundi(lerpf(y,h,float(dist-radius)/float(skirt+1)))
+        road = false
+    elif not plaza and not plots.has(cell) and cross < 5:
+        # Quintais com relevo natural, sem apagar toda a vegetação da região.
+        if cross < 3 and absi(h-y) < 3:
+            return Vector2i(-1, Ids.AIR)
+        y += clampi(h-y, cross-5, 5-cross)
+    var paving := Ids.SAND if biome == Ids.BIOME_DESERT else Ids.GRASS
+    var bridge: bool = h < gen.SEA_LEVEL and y > gen.SEA_LEVEL and not plaza
+    if road or plaza:
+        paving = Ids.COBBLE if plaza or gen._hash3(x,z,98)%5 == 0 else Ids.DIRT
+    if bridge:
+        paving = Ids.PLANKS
+    return Vector2i(y, paving)
+
+
+# Captura em coordenadas da página. Não cria blocos de simulação nem entidades.
+var _capture := false
+var _pieces := {}
+
+func skyline(info: Dictionary, origin: Vector2i) -> Dictionary:
+    _capture = true
+    _origin = origin
+    _pieces = {}
+    _orient(info.center,Vector2i.DOWN)
+    _plaza()
+    if info["size"] >= 3:
+        _watch_posts()
+    for plot in info.plots.values():
+        _orient(plot[0],plot[1])
+        _build(info.roles[plot[2]],info.biome,plot[3])
+    _capture = false
+    return _pieces
 
 
 func stamp(gen, blocks: PackedByteArray, heights: PackedInt32Array, origin: Vector2i) -> void:
@@ -111,30 +175,13 @@ func stamp(gen, blocks: PackedByteArray, heights: PackedInt32Array, origin: Vect
     for col in range(256):
         var x := offset.x + (col & 15)
         var z := offset.y + (col >> 4)
-        var cell := Vector2i(floori((x+7)/14.0),floori((z+7)/14.0))
-        var dist := maxi(absi(x),absi(z))
-        var cross := maxi(absi(x-cell.x*LOT),absi(z-cell.y*LOT))
-        var road := cross >= 6
-        var plaza := cell == Vector2i.ZERO
-        var y := center.y - 1 + _grade(x,slope.x) + _grade(z,slope.y)
         var h: int = heights[col]
-        if dist > radius:
-            var skirt: int = 5 + gen._hash3((x+center.x)>>2,(z+center.z)>>2,716)%4
-            if dist > radius+skirt or h < gen.SEA_LEVEL:
-                continue
-            y = roundi(lerpf(y,h,float(dist-radius)/float(skirt+1)))
-            road = false
-        elif not plaza and not plots.has(cell) and cross < 5:
-            # Quintais com relevo natural, sem apagar toda a vegetação da região.
-            if cross < 3 and absi(h-y) < 3:
-                continue
-            y += clampi(h-y, cross-5, 5-cross)
-        var paving := Ids.SAND if info.biome == Ids.BIOME_DESERT else Ids.GRASS
-        var bridge: bool = h < gen.SEA_LEVEL and y > gen.SEA_LEVEL and not plaza
-        if road or plaza:
-            paving = Ids.COBBLE if plaza or gen._hash3(x,z,98)%5 == 0 else Ids.DIRT
-        if bridge:
-            paving = Ids.PLANKS
+        var floor_cell := surface(gen,center,slope,plots,radius,info.biome,x,z,h)
+        var y := floor_cell.x
+        if y < 0:
+            continue
+        var paving := floor_cell.y
+        var bridge := paving == Ids.PLANKS
         if not bridge or (x%4 == 0 and z%4 == 0):
             for layer in range(maxi(1,mini(y,h)-2),y):
                 blocks[col+(layer<<8)] = Ids.TIMBER if bridge else Ids.DIRT
@@ -204,6 +251,13 @@ func _put(x:int,y:int,z:int,id:int) -> void:
     var lx := _base.x + x*_side.x + z*_front.x - _origin.x
     var lz := _base.z + x*_side.y + z*_front.y - _origin.y
     var height := _base.y + y
+    if _capture:
+        var pos := Vector3i(lx,height,lz)
+        if id == Ids.AIR:
+            _pieces.erase(pos)
+        else:
+            _pieces[pos] = id
+        return
     if lx >= 0 and lx < 16 and lz >= 0 and lz < 16 and height > 0 and height < 128:
         _blocks[lx+(lz<<4)+(height<<8)] = id
 
@@ -238,6 +292,23 @@ func _plaza() -> void:
             _put(side*5,3,z,Ids.LANTERN)
         _put(side*4,0,2,Ids.BENCH)
         _put(side*4,0,3,Ids.BENCH)
+
+
+# Cabeceiras em coordenadas do lote. Os pés apontam para o corredor central.
+static func beds_for(role: String, w: int) -> Array:
+    if role in ["Fazenda","Apiário","Cais","Mercado"]:
+        return []
+    if role in ["Torre","Moinho","Prefeitura","Sobrado"]:
+        return [Vector3i(w-1,4,2),Vector3i(w-1,4,0),Vector3i(w-1,0,1)]
+    if role in ["Celeiro","Estábulo"]:
+        return [Vector3i(w-1,0,1)]
+    return [Vector3i(1-w,0,2),Vector3i(w-1,0,1),Vector3i(w-1,0,-1)]
+
+
+func _bed(x: int, y: int, z: int, toward: int) -> void:
+    var direction := Vector3i(_side.x,0,_side.y) * toward
+    _put(x,y,z,Ids.BED)
+    _put(x+toward,y,z,Ids.BED_END+Ids.BED_DIR.find(direction))
 
 
 func _build(role:String, biome:int, style:int) -> void:
@@ -332,18 +403,22 @@ func _build(role:String, biome:int, style:int) -> void:
             _put(sx,step,sz,Ids.STAIRS)
             if step < 3:
                 _put(sx,3,sz,Ids.AIR)
-        _put(w-1,4,2,Ids.BED)
-        if role == "Sobrado":
-            _put(w-1,4,-1,Ids.BED)
-        _put(w-1,0,0,Ids.TABLE)
-        _put(w-1,0,1,Ids.CHAIR)
+        # Alas de dormir e de escrita. A faixa central liga escada e baú.
+        _put(w-1,4,-1,Ids.POT)
+        _put(-1,4,0,Ids.TABLE)
+        _put(-1,4,1,Ids.CHAIR)
+        for x in range(1-w,w):
+            _put(x,7,0,frame)
+        _put(0,6,0,Ids.LANTERN)
+        for z in range(-1,3):
+            _put(0,3,z,Ids.BRICKS if z in [-1,2] else Ids.TIMBER)
+        _put(-1,0,0,Ids.TABLE)
+        _put(-1,0,1,Ids.CHAIR)
     else:
-        if role == "Casa":
-            _put(-w+1,0,1,Ids.BED)
-        elif role == "Taverna":
-            _put(-w+1,0,2,Ids.BED)
-        _put(w-1,0,-1,Ids.TABLE)
-        _put(w-1,0,0,Ids.CHAIR)
+        _put(-1,0,0,Ids.TABLE)
+        _put(-1,0,-1,Ids.CHAIR)
+    for bed: Vector3i in beds_for(role,w):
+        _bed(bed.x,bed.y,bed.z,-signi(bed.x))
     if role in ["Ferraria","Padaria","Taverna"]:
         _put(0,0,-2,Ids.FURNACE)
         for y in range(top+w+2):

@@ -62,6 +62,39 @@ func _check_horizon() -> void:
     check(mismatch == 0 and rivers > 0 and expected == trunks and not trunks.is_empty(), "Geometria distante divergente")
 
 
+# Contrato de IDs públicos, independente das tabelas que geram a paleta.
+# Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
+func _audit_palette(catalog: Array) -> void:
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(256,367)
+    var assigned := {}
+    var constants: Dictionary = (Ids as Script).get_script_constant_map()
+    for name in constants:
+        var value = constants[name]
+        if typeof(value) != TYPE_INT or value < 256:
+            continue
+        check(not assigned.has(value),"Constantes duplicadas para %d" % value)
+        assigned[value] = name
+        check(value in expected,"Atualize o contrato para o item %s" % name)
+    check([Ids.ZOMBIE_EGG,Ids.SKELETON_EGG,Ids.SQUIRREL_EGG,Ids.NUT] == [363,364,365,366],"IDs de ovos ou noz alterados")
+    var ui = load("res://scripts/ui/inventory_ui.gd").new()
+    var panel := VBoxContainer.new()
+    ui.add_child(panel)
+    ui._build_palette(panel)
+    var slots := []
+    for node in panel.find_children("*","Control",true,false):
+        if node.has_meta("palette_id"):
+            var id: int = node.get_meta("palette_id")
+            check(node.stack != null and node.stack.id == id and node.stack.count == Items.max_stack(id) and node.visible,"Slot inválido %d" % id)
+            slots.append(id)
+    slots.sort()
+    check(slots == expected and catalog == expected,"IDs ausentes, internos ou duplicados na paleta")
+    for id: int in expected:
+        check(Items.is_valid(id) and Items.item_name(id).strip_edges() not in ["","?"] and Items.max_stack(id) > 0 and id in slots,"Item sem registro ou slot %d" % id)
+    print("Auditoria do Criativo · ",expected.size()," IDs previstos · ",slots.size()," slots")
+    ui._preview.free()
+    ui.free()
+
+
 func _check_release() -> void:
     _check_horizon()
     var sample := Image.create(512, 512, false, Image.FORMAT_RGBA8)
@@ -77,6 +110,7 @@ func _check_release() -> void:
     check(Atlas.get_image().has_mipmaps() and Atlas.get_texture() == texture
         and Atlas.get_image().get_data().slice(0, source.size()) == source, "Atlas compartilhado e nível original intacto")
     var catalog: Array = Items.creative_list()
+    _audit_palette(catalog)
     var image: Image = Atlas.get_image()
     for block: int in preload("res://scripts/voxel/block_database.gd").DEFS:
         if block >= Ids.BLOCK_COUNT and block != Ids.PETAL:
@@ -108,7 +142,7 @@ func _check_release() -> void:
     for id in catalog:
         var tile: int = Items.icon_tile(id)
         var rect := Rect2i((tile & 15) * 32, (tile >> 4) * 32, 32, 32)
-        check(tile >= 0 and image.get_region(rect).get_used_rect().has_area(),
+        check(tile >= 0 and tile < 256 and image.get_region(rect).get_used_rect().has_area(),
             "Ícone vazio: %s (%d)" % [Items.item_name(id), id])
     for id in [Ids.COPPER_ORE, Ids.PLATINUM_ORE]:
         var result: Dictionary = Craft.match_grid([Stack.new(id,1),null,Stack.new(id,1),null],2)

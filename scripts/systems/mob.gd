@@ -12,6 +12,12 @@ const Navigation = preload("res://scripts/systems/mob_navigation.gd")
 const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
 
 var skeleton := false
+var _bow: MeshInstance3D
+var _move_cell := Vector3i(0,-1024,0)
+var _move_target := Vector3i.ZERO
+var _retreat := false
+var _dodge := Vector3.ZERO
+var _side := 1.0
 const SPEED := 1.75
 const CHASE_SPEED := 1.92
 const ATTACK_INTERVAL := 1.85
@@ -150,28 +156,53 @@ func _build_model() -> void:
 
 
 func _skeleton_model() -> void:
-    _box(self, Vector3(.43,.40,.40), Vector3(0,1.63,0), Atlas.WOOL)
+    _box(self, Vector3(.43,.40,.40), Vector3(0,1.63,0), Atlas.SNOW)
     _box(self, Vector3(.26,.09,.24), Vector3(0,1.41,-.07), Atlas.SAND)
-    _box(self, Vector3(.10,.63,.09), Vector3(0,1.09,.05), Atlas.WOOL)
+    _box(self, Vector3(.10,.63,.09), Vector3(0,1.09,.05), Atlas.SNOW)
     for y in [.83, 1.04, 1.17, 1.30]:
-        _box(self, Vector3(.44,.076,.23),Vector3(0,y,0), Atlas.WOOL)
+        _box(self, Vector3(.44,.076,.23),Vector3(0,y,0), Atlas.SNOW)
     for side in [-1,1]:
         var suffix := "_l" if side < 0 else "_r"
         _box(self,Vector3(.103,.104,.025),Vector3(side*.10,1.63,-.203),Atlas.MOB_BOOT)
         var arm := _limb(Vector3(side*.29,1.31,0))
         var leg := _limb(Vector3(side*.13,.79,0))
-        _box(arm,Vector3(.10,.62,.11),Vector3(0,-.31,0),Atlas.WOOL)
-        _box(leg,Vector3(.11,.77,.12),Vector3(0,-.39,0),Atlas.WOOL)
+        _box(arm,Vector3(.10,.62,.11),Vector3(0,-.31,0),Atlas.SNOW)
+        _box(leg,Vector3(.11,.77,.12),Vector3(0,-.39,0),Atlas.SNOW)
         _parts["arm"+suffix] = arm
         _parts["leg"+suffix] = leg
-        if side == 1:
-            var bow := MeshInstance3D.new()
-            bow.mesh = Geo.item_mesh(Ids.BOW)
-            bow.material_override = _material
-            bow.position.y = -.56
-            bow.rotation.x = -1.4
-            bow.scale = Vector3.ONE * 1.5
-            arm.add_child(bow)
+    _bow = MeshInstance3D.new()
+    _bow.mesh = Geo.item_mesh(Ids.BOW)
+    _bow.material_override = _material
+    _bow.scale = Vector3.ONE * 1.65
+    add_child(_bow)
+    _hold_bow(false,0.0)
+
+
+func _hold_bow(aim: bool, swing: float) -> void:
+    var hand: Node3D = _parts.arm_r
+    var draw: Node3D = _parts.arm_l
+    var kick := maxf(0.0,1.0-(ATTACK_INTERVAL-_attack_cd)/.24)
+    hand.rotation = Vector3(1.53-kick*.13 if aim else .75+swing*.23,.35 if aim else .0,0)
+    draw.rotation = Vector3(1.40 if aim else .38-swing*.45,-.92+kick*.27 if aim else .0,0)
+    _bow.position = hand.transform * Vector3(0,-.58,0)
+    _bow.rotation = Vector3(0,-PI*.5,.08+kick*.11 if aim else -.38)
+
+
+func _reposition(flat: Vector3, target: Vector3i) -> Vector3:
+    var cell := Vector3i(body.pos.floor())
+    var retreat := flat.length_squared() < 4.5*4.5
+    if _move_cell != cell or _move_target != target or retreat != _retreat:
+        _move_cell = cell
+        _move_target = target
+        _retreat = retreat
+        var forward := flat.normalized() if not flat.is_zero_approx() else Vector3.FORWARD
+        var side := forward.cross(Vector3.UP) * _side
+        _dodge = Vector3.ZERO
+        for option: Vector3 in ([-forward,side,-side] if retreat else [side,-side]):
+            if Navigation.direct(world,body,body.pos,option,1.25):
+                _dodge = option
+                break
+    return _dodge
 
 
 func set_light(l: float) -> void:
@@ -273,7 +304,7 @@ func _physics_process(delta: float) -> void:
         if here != _sense_from or there != _sense_to:
             _sense_from = here
             _sense_to = there
-            _sensed = (dist < 9.0 and absf(to_p.y)<3.0) or world.raycast(eyes,strike,strike.length()).is_empty()
+            _sensed = (dist < 9.0 and absf(to_p.y)<3.0) or world.raycast(eyes,strike,strike.length(),true).is_empty()
         if _sensed:
             _last_seen = target_position
             _aware_time = 5.0
@@ -284,14 +315,18 @@ func _physics_process(delta: float) -> void:
         _strike_origin = eyes
         _strike_vector = strike
         _strike_revision = world.terrain_revision
-        _strike_clear = world.raycast(eyes, strike, strike.length()).is_empty()
+        _strike_clear = world.raycast(eyes, strike, strike.length(),true).is_empty()
     var can_strike := in_range and _strike_clear
     if chasing:
-        if not can_strike or dist > reach_limit * 0.8:
+        if not can_strike or dist > (9.0 if skeleton else reach_limit * .8):
             move_dir = _pursuit(delta, _last_seen)
+        elif skeleton and (dist < 4.5 or _attack_cd > .32):
+            move_dir = _reposition(flat,Vector3i(target_position.floor()))
         if can_strike and _attack_cd <= 0.0:
             _attack_cd = ATTACK_INTERVAL
             if skeleton:
+                _side = -_side
+                _move_cell.y = -1024
                 manager.trace_shot(eyes, eyes + strike)
             if prey == player:
                 player.take_damage(damage_amount, body.pos, 6.0)
@@ -317,7 +352,7 @@ func _physics_process(delta: float) -> void:
                         move_dir = option
                         break
     var accel: float = 20.0 if body.on_floor else 9.0
-    var speed: float = CHASE_SPEED if chasing else SPEED
+    var speed: float = (3.65 if skeleton else CHASE_SPEED) if chasing else SPEED
     vel.x = move_toward(vel.x, move_dir.x * speed, accel * delta)
     vel.z = move_toward(vel.z, move_dir.z * speed, accel * delta)
     vel.y = maxf(vel.y - 22.0 * delta, -34.0)
@@ -353,6 +388,8 @@ func _physics_process(delta: float) -> void:
     _parts["leg_r"].rotation.x = -swing
     _parts["arm_l"].rotation.x = reach - swing * 0.6
     _parts["arm_r"].rotation.x = reach + swing * 0.6
+    if skeleton:
+        _hold_bow(can_strike,swing)
     _update_air(delta)
     if _dead:
         return
@@ -383,6 +420,7 @@ func _terrain_changed(p: Vector3i, old: int, new_id: int) -> void:
     var cell := Vector3i(body.pos.floor())
     if p.distance_squared_to(cell) < DETECT_RANGE*DETECT_RANGE:
         _sense_from.y = -1024
+        _move_cell.y = -1024
     if _dirty_route:
         return
     if absi(p.y-cell.y) <= 4 and absi(p.x-cell.x) <= 5 and absi(p.z-cell.z) <= 5:

@@ -152,6 +152,84 @@ func manual_petals(pos: Vector3i) -> void:
     actor.target = {}
 
 
+func sleep_cycle() -> void:
+    var town = g.residents
+    var heads := {}
+    var closed := 0
+    for room in town._rooms:
+        heads[room.head] = true
+        var p: Vector3i = room.entry
+        var door: int = g.world.get_block(p.x,p.y,p.z)
+        if door in [Ids.DOOR_OPEN,Ids.DOOR_X_OPEN]:
+            g.interaction._toggle_panel(p,door,false)
+            closed += int(Blocks.is_solid_block(g.world.get_block(p.x,p.y,p.z)))
+    check(heads.size() == town.info.population and closed > 0,"vagas individuais e portas fechadas")
+    # Passos fixos na mesma fila de decisões e na física do jogo, sem acelerar o relógio.
+    for tick in range(3100):
+        town._process(1.0/60.0)
+        for actor in town.people.values():
+            if not actor.sleeping:
+                actor._physics_process(1.0/60.0)
+    var resting := 0
+    for actor in town.people.values():
+        if actor.sleeping and actor.visible and not actor.is_physics_processing() and actor.position.distance_to(Vector3(actor.room.head)+Vector3(.5,.42,.5)) < .6:
+            resting += 1
+        else:
+            print("Fora da cama ",actor.who.index," ",actor.position," → ",actor.room)
+    check(resting == town.info.population,"moradores deitados após atravessar as portas e escadas · %d" % resting)
+    if not town.people.has(0):
+        check(false,"morador de referência não carregado")
+        return
+    var runner = town.people[0]
+    runner.flee(runner.position-Vector3.BACK)
+    var start: Vector3 = runner.position
+    var escaped := false
+    for tick in range(1500):
+        town._process(1.0/60.0)
+        if not runner.sleeping:
+            runner._physics_process(1.0/60.0)
+            escaped = escaped or runner.position.distance_squared_to(start)>1.0
+    check(escaped and runner.sleeping,"interrompe o sono, foge e volta à própria cama")
+    g.sky.time_of_day = .35
+    town._process(.016)
+    check(town.people.values().all(func(a): return a.visible and not a.sleeping and a.is_physics_processing()),"acordam e retomam a rotina")
+
+
+func use_at(id: int, pos: Vector3i) -> void:
+    var a = g.interaction
+    a.inventory.slots[a.active_slot()] = Stack.new(id,2)
+    a.target = {"pos":pos,"normal":Vector3i.UP,"id":g.world.get_block(pos.x,pos.y,pos.z),"dist":2.0}
+    a._use_pending = true
+    a._handle_use(.016)
+
+
+func creature_items(at: Vector3i) -> void:
+    var a = g.interaction
+    var saved: Array = a.inventory.serialize()
+    var floor_cell := at + Vector3i(3,-1,-3)
+    var total: int = g.mobs.mobs.size()
+    a.creative = false
+    g.world.set_block(floor_cell.x,at.y-2,floor_cell.z,Ids.DIRT)
+    g.world.set_block(floor_cell.x,at.y-1,floor_cell.z,Ids.THATCH)
+    use_at(Ids.SKELETON_EGG,floor_cell)
+    check(g.mobs.mobs.size()==total and a.inventory.slots[a.active_slot()].count==2,"ovo recusa telhado sem consumo")
+    g.world.set_block(floor_cell.x,at.y-1,floor_cell.z,Ids.GRASS)
+    for egg in [Ids.ZOMBIE_EGG,Ids.SKELETON_EGG]:
+        use_at(egg,floor_cell)
+        var ok: bool = g.mobs.mobs.size()==total+1
+        check(ok and g.mobs.mobs.back().skeleton == (egg==Ids.SKELETON_EGG) and a.inventory.slots[a.active_slot()].count==1,"ovo no solo · %d"%egg)
+        if ok:
+            var mob = g.mobs.mobs.back()
+            g.mobs.mobs.erase(mob)
+            mob.free()
+    a.creative = true
+    use_at(Ids.NUT,floor_cell)
+    check(g.world.get_block(floor_cell.x,at.y,floor_cell.z)==Ids.FALLEN_NUT and a.inventory.slots[a.active_slot()].count==2,"noz criativa vira uma única célula")
+    g.world.set_block(floor_cell.x,at.y,floor_cell.z,Ids.AIR)
+    a.inventory.deserialize(saved)
+    a.target = {}
+
+
 func watch_and_wildlife(at: Vector3i) -> void:
     var town = g.residents
     check(town.archers.is_empty(), "vila inicial sem posto")
@@ -184,6 +262,12 @@ func watch_and_wildlife(at: Vector3i) -> void:
         var before: float = guard.hp
         enemy._physics_process(.016)
         check(guard.hp < before or town.archers.back().hp < before,"esqueleto ataca à distância")
+        var grip: Vector3 = enemy._parts.arm_r.transform * Vector3(0,-.58,0)
+        check(grip.distance_to(enemy._bow.position) < .001 and enemy._bow.basis.y.normalized().y > .96,"arco vertical fixado à mão")
+        var before_move: Vector3 = enemy.position
+        for step in range(12):
+            enemy._physics_process(1.0/60.0)
+        check(enemy.position.distance_to(before_move) > .12,"esqueleto se reposiciona durante a recarga")
         var life: float = enemy.hp
         guard.defend(enemy)
         guard._guard(.016)
@@ -224,7 +308,13 @@ func watch_and_wildlife(at: Vector3i) -> void:
     grove.blocks[base+2] = Ids.FALLEN_NUT
     grove.build_simulation_index()
     check(grove.oak_root == base, "índice de toca reconhece uma noz salva")
-    var squirrel = g.mobs.spawn_animal(11, Vector3(oak)+Vector3(1.5,.01,.5), {"root":oak})
+    use_at(Ids.SQUIRREL_EGG,oak)
+    var squirrel = g.mobs.dens.get(oak)
+    check(squirrel != null,"ovo de esquilo vinculado ao carvalho")
+    inv.deserialize(saved)
+    action.target = {}
+    if squirrel == null:
+        return
     squirrel._visit()
     await ticks(52)
     check(g.world.get_block(nut.x,nut.y,nut.z)==Ids.FALLEN_NUT,"noz cai da copa")
@@ -353,6 +443,10 @@ func run() -> void:
         if person.goal.distance_squared_to(center) < 36:
             in_plaza += 1
     check(in_plaza > 0 and in_plaza <= 6, "turno social distribui moradores fora da praça")
+    for load_tick in range(600):
+        if g.residents.people.size() == plan.population:
+            break
+        await physics_frame
     await village_defense(center)
     for hour in [19, 20, 21]:
         g.sky.time_of_day = (hour + 0.1) / 24.0
@@ -363,6 +457,7 @@ func run() -> void:
             var retiring: bool = (int(person.who.index) >> 1) % 3 < hour - 18
             correct = correct and (person.phase == 0 and person.goal == person.home if retiring else person.phase == 2)
         check(correct, "retorno em duplas às %dh" % hour)
+    sleep_cycle()
     g.mobs.difficulty = difficulty
     g.sky.time_of_day = sky_time
     g.weather.kind = weather_kind
@@ -427,6 +522,7 @@ func run() -> void:
         child.hurt(200,point)
         var roast: int = Craft.smelt_result(raw)
         check(g.drops.get_children().any(func(d): return d.item_id == raw) and roast == raw+8 and Items.food_value(roast)>Items.food_value(raw), "drop e forno %d" % kind)
+    creature_items(at)
     await watch_and_wildlife(at)
     var world_id: String = g.world_id
     g.queue_free()
