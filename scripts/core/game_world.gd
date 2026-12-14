@@ -409,6 +409,8 @@ func _resolve_ground_spawn() -> void:
 func _input(event: InputEvent) -> void:
     if not started or _death.visible or _leaving or pause_menu.visible:
         return
+    if interaction.resting_head.y >= 0:
+        return
     if chat.visible:
         if chat.handle_key(event):
             get_viewport().set_input_as_handled()

@@ -42,9 +42,14 @@ static func hazard_changed(old: int, now: int) -> bool:
 static func _step(world: Node3D, from: Vector3i, to: Vector3i, body = null, resident: bool = false) -> bool:
     if resident:
         var ground: int = world.get_block(to.x,to.y-1,to.z)
+        # A meia altura de uma cama ou mesa não é um patamar de um bloco.
+        if ground in [Ids.TABLE,Ids.BED] or (ground >= Ids.BED_END and ground <= Ids.LAST_STATE):
+            return false
         if ground == Ids.STAIRS and to.y > from.y and to.z != from.z-1:
             return false
         if to.y < from.y and world.get_block(from.x,from.y-1,from.z) == Ids.STAIRS and to.z != from.z+1:
+            return false
+        if to.y > from.y and world.get_block(from.x,from.y-1,from.z) == Ids.STAIRS and ground != Ids.STAIRS:
             return false
         if ground in [Ids.THATCH,Ids.ROOF_TILE,Ids.LOG_PINE,Ids.MUSHROOM_CAP,Ids.LEAVES,Ids.LEAVES_PINE,Ids.CHERRY_LEAVES,Ids.FENCE]:
             return false

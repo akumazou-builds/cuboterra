@@ -75,6 +75,18 @@ func buildings() -> void:
                         accessible = false
                         continue
                     body.pos = Vector3((first & 15) + 0.5,64.001,((first >> 4) & 15) + 1.5)
+                    var nav = preload("res://scripts/systems/mob_navigation.gd")
+                    for bed in Village.beds_for(role,Village._width(role,style)):
+                        if bed.y != 4:
+                            continue
+                        var entry := base+Vector3i(direction)*3
+                        var aisle: Vector3i = base+Vector3i(direction)*bed.z+Vector3i(front.y,0,-front.x)*(bed.x-2)+Vector3i.UP*4
+                        var approach := Vector3i(first & 15,64,((first >> 4) & 15)+1)
+                        var route = nav.route(world,entry,approach,body,Vector3.ZERO,true)
+                        route.append_array(nav.route(world,approach,aisle,body,Vector3.ZERO,true))
+                        if route.is_empty() or route.back()!=aisle:
+                            accessible = false
+                            print("MISS ",role,front,style,entry,aisle,route)
                     if body.overlaps(world, body.pos):
                         accessible = false
                     for i in range(82):
@@ -131,10 +143,31 @@ func run() -> void:
         var i := id - Ids.PLASTER
         var p := origin + Vector3i(i % 6 - 3, 0, -2 - i / 6)
         w.set_block(p.x,111,p.z,Ids.STONE)
+        if id == Ids.BED:
+            p = origin + Vector3i(2,0,1)
+            game.player.rotation.y = 0.0
+            w.set_block(p.x,111,p.z,Ids.STONE)
+            w.set_block(p.x,111,p.z-1,Ids.STONE)
         action.target = {"pos":p + Vector3i.DOWN,"normal":Vector3i.UP,"id":Ids.STONE}
         var item = Stack.new(id,1)
         game.inventory.slots[action.active_slot()] = item
         game.inventory.changed.emit()
+        if id == Ids.BED:
+            w.set_block(p.x,112,p.z-1,Ids.STONE)
+            check(not action._try_place(item) and w.get_block(p.x,112,p.z)==Ids.AIR,"sem meia cama ao bloquear a cabeceira")
+            w.set_block(p.x,112,p.z-1,Ids.AIR)
+            check(action._try_place(item) and w.get_block(p.x,112,p.z)==Ids.BED_END+2 and w.get_block(p.x,112,p.z-1)==Ids.BED,"cama completa")
+            for cell: Vector3i in [p,p+Vector3i.FORWARD]:
+                game.sky.time_of_day = .9
+                action.target = {"pos":cell,"id":w.get_block(cell.x,112,cell.z)}
+                action._use_pending = true
+                action._handle_use(.016)
+                check(game.player.frozen and action.resting_head==p+Vector3i.FORWARD,"deita pelo clique nas duas pontas")
+                await create_timer(1.8).timeout
+                check(game.sky.time_of_day >= .29 and game.sky.time_of_day < .31 and not game.player.frozen,"acorda de manhã")
+            action._break_block(p)
+            check(w.get_block(p.x,112,p.z-1)==Ids.AIR,"remove a outra metade")
+            continue
         check(action._try_place(item) and w.get_block(p.x,112,p.z) == id, Blocks.block_name(id))
         if Blocks.TOGGLE.has(id):
             var hit: Vector3i = p + Vector3i.UP if id == Ids.DOOR else p

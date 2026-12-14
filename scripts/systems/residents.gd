@@ -240,7 +240,12 @@ func _assign_rooms() -> void:
         for bed: Vector3i in Villages.beds_for(role,Villages._width(role,plot[3])):
             var head := anchor + side*bed.x + front*bed.z + Vector3i.UP*bed.y
             var dir := -side*signi(bed.x)
-            _rooms.append({"door":anchor+front*5,"entry":anchor+front*3,"head":head,"dir":dir,"aisle":head+dir*2})
+            var approach := anchor+Vector3i.BACK*2
+            if front.x == 0:
+                approach += side*(1-Villages._width(role,plot[3]))
+            else:
+                approach -= front*2
+            _rooms.append({"approach":approach,"door":anchor+front*5,"entry":anchor+front*3,"head":head,"dir":dir,"aisle":head+dir*2})
             if _rooms.size() >= info.population:
                 return
 

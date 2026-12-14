@@ -33,6 +33,7 @@ var _blocked := 0.0
 var _flee := 0.0
 var _chat := 0.0
 var room := {}
+var _stairs_pending := false
 var sleeping := false
 var _returning := false
 var _entered := false
@@ -110,6 +111,8 @@ func _sleep() -> void:
         return
     if world.is_solid(head.x,head.y+1,head.z) or world.is_solid(foot.x,foot.y+1,foot.z):
         return
+    if manager.game.interaction.resting_head == head:
+        return
     sleeping = true
     _label.hide()
     _speaking = 0.0
@@ -136,6 +139,7 @@ func choose(turn: int) -> void:
     _stalls = 0
     _retry = 0.0
     _flee = 0.0
+    _stairs_pending = room.has("approach") and room.head.y > room.entry.y
     _entered = false
     _returning = turn == 0 and not room.is_empty()
     goal = home
@@ -165,6 +169,11 @@ func plan() -> void:
         if start == room.entry or start == room.aisle:
             _entered = true
         destination = room.aisle if _entered else room.entry
+        if _entered and _stairs_pending:
+            if start == room.approach or start.y > room.entry.y:
+                _stairs_pending = false
+            else:
+                destination = room.approach
     if start == destination and _flee <= 0:
         if _returning:
             _returning = false

@@ -468,11 +468,72 @@ func _shoot() -> void:
         _use_tool_durability(1)
 
 
+var resting_head := Vector3i(0,-1,0)
+var _rest_pose: Transform3D
+var _rest_camera: Transform3D
+var _rest_health := 0.0
+
+
+func _rest(cell: Vector3i, id: int) -> void:
+    var mate := _bed_mate(cell,id)
+    if cell == mate:
+        message.emit("Cama incompleta. Quebre e coloque de novo em um espaço de dois blocos.")
+        return
+    var head := cell if id == Ids.BED else mate
+    var foot := mate if id == Ids.BED else cell
+    var game := get_parent()
+    if game.sky.time_of_day >= .25 and game.sky.time_of_day < .75:
+        message.emit("Você só pode dormir à noite.")
+        return
+    if world.is_solid(head.x,head.y+1,head.z) or world.is_solid(foot.x,foot.y+1,foot.z):
+        message.emit("Falta espaço sobre a cama.")
+        return
+    for actor in game.residents.people.values():
+        if actor.sleeping and actor.room.head == head:
+            message.emit("Esta cama está ocupada.")
+            return
+    resting_head = head
+    _rest_health = stats.health
+    player.frozen = true
+    player.input_enabled = false
+    player.set_process(false)
+    _rest_pose = player._avatar.transform
+    _rest_camera = player.camera.transform
+    var dir := Vector3(foot-head)
+    var center := Vector3(head)+Vector3(.5,.70,.5)+dir*.5
+    player._avatar.global_transform = Transform3D(Basis(Vector3.UP,atan2(-dir.x,-dir.z))*Basis(Vector3.RIGHT,PI*.5),center+dir*.9)
+    player._avatar.show()
+    player._first_person_arm.hide()
+    player._left_arm.hide()
+    player.camera.global_position = center+Vector3.UP*1.85+dir*.55
+    player.camera.look_at(center,-dir)
+    message.emit("Dormindo…")
+    await get_tree().create_timer(1.6,false).timeout
+    player._avatar.transform = _rest_pose
+    player._avatar.visible = player.camera_view != 0
+    player.camera.transform = _rest_camera
+    player._refresh_left_visibility()
+    player.set_process(true)
+    player.frozen = false
+    player.input_enabled = not stats.dead
+    resting_head = Vector3i(0,-1,0)
+    if stats.dead or stats.health < _rest_health or world.get_block(head.x,head.y,head.z) != Ids.BED or _bed_mate(head,Ids.BED) != foot:
+        message.emit("Sono interrompido.")
+        return
+    game.sky.time_of_day = 7.0/24.0
+    game.sky.update_sky(0.0)
+    message.emit("Bom dia!")
+
+
 func _handle_use(delta: float) -> void:
     var pressed := _use_pending or Input.is_action_just_pressed("use")
     _use_pending = false
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
+    if not target.is_empty() and not player.sneaking and (target.id == Ids.BED or (target.id >= Ids.BED_END and target.id <= Ids.LAST_STATE)):
+        if pressed:
+            _rest(target.pos,target.id)
+        return
     if pressed and s != null and s.id == Ids.BOW:
         _shoot()
         return
@@ -638,16 +699,34 @@ func _try_place(s) -> bool:
     if pos.y < 1 or pos.y > 126:
         return false
     var id: int = s.id
-    if id == Ids.PETAL:
+    if id == Ids.BED:
+        var back: Vector3 = player.global_basis.z
+        var dir := Vector3i(signi(roundi(back.x)),0,0) if absf(back.x)>absf(back.z) else Vector3i(0,0,signi(roundi(back.z)))
+        var head := pos-dir
+        for cell: Vector3i in [pos,head]:
+            if not world.is_simulation_active(cell.x,cell.z) or not world.is_solid(cell.x,cell.y-1,cell.z):
+                return false
+            var old: int = world.get_block(cell.x,cell.y,cell.z)
+            if (old != Ids.AIR and not Ids.is_grass_plant(old)) or world.is_solid(cell.x,cell.y+1,cell.z):
+                return false
+            if player.body.intersects_cell(cell.x,cell.y,cell.z) or mobs.cell_blocked(cell):
+                return false
+        var previous: int = world.get_block(head.x,head.y,head.z)
+        if not world.set_block(head.x,head.y,head.z,Ids.BED):
+            return false
+        if not world.set_block(pos.x,pos.y,pos.z,Ids.BED_END+Ids.BED_DIR.find(dir)):
+            world.set_block(head.x,head.y,head.z,previous)
+            return false
+    elif id == Ids.PETAL:
         id = Ids.add_petal(cur)
         if id == cur:
             return false
-    if BlockDB.is_solid_block(id):
+    if id != Ids.BED and BlockDB.is_solid_block(id):
         if player.body.intersects_cell(pos.x, pos.y, pos.z):
             return false
         if mobs != null and mobs.cell_blocked(pos):
             return false
-    if not world.supports(id, pos):
+    if id != Ids.BED and not world.supports(id, pos):
         return false
     if id == Ids.DOOR:
         var high := pos + Vector3i.UP
@@ -657,7 +736,7 @@ func _try_place(s) -> bool:
             return false
     if id == Ids.DOOR and absf(player.head.global_basis.z.x) > absf(player.head.global_basis.z.z):
         id = Ids.DOOR_X
-    var placed: bool = world.place_long_grass(pos) if id == Ids.LONG_GRASS else world.set_block(pos.x, pos.y, pos.z, id)
+    var placed: bool = id == Ids.BED or (world.place_long_grass(pos) if id == Ids.LONG_GRASS else world.set_block(pos.x, pos.y, pos.z, id))
     if not placed:
         return false
     if BlockDB.DOOR_UPPER.has(id):
