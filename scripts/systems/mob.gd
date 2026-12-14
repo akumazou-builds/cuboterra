@@ -106,6 +106,8 @@ func setup(p_manager: Node, p_world: Node3D, p_player: CharacterBody3D, p_damage
     body.half_w = 0.3
     body.height = 1.8
     body.pos = global_position
+    world.contacts.track(body)
+    tree_exiting.connect(world.contacts.remove.bind(body))
     _population_cell = Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
     _groan_t = randf_range(3.0, 9.0)
     _build_model()
@@ -243,6 +245,7 @@ func _die(loot: bool) -> void:
     if _dead:
         return
     _dead = true
+    world.contacts.remove(body)
     Sfx.play_hostile("mob_die", global_position, get_instance_id())
     if loot and manager != null:
         if skeleton and manager.drops != null:
@@ -362,7 +365,7 @@ func _physics_process(delta: float) -> void:
     if _jump and body.on_floor:
         vel.y = 7.85
     var previous_position: Vector3 = body.pos
-    body.move(world, (vel + world.water_current(sample)) * delta)
+    body.move(world, (vel + world.water_current(sample)) * delta,true,true)
     if body.blocked_x or body.blocked_z:
         _direct_clear = false
     if body.blocked_x:

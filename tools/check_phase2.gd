@@ -53,6 +53,13 @@ func run() -> void:
         Input.action_release("use")
         check(game.stats.hunger>1 and game.inventory.get_stack(action.active_slot())==null,"comer %d"%id)
     game.set_command_mode(true)
+    var obstacle := Body.new()
+    obstacle.pos = game.player.body.pos+Vector3.RIGHT
+    w.contacts.track(obstacle)
+    game.player.body.move(w,Vector3.RIGHT*2,true)
+    check(game.player.body.pos.distance_to(obstacle.pos)>=.599,"jogador não atravessa corpo hostil em movimento rápido")
+    w.contacts.remove(obstacle)
+    game.player.teleport(before)
     await workday(game)
     var world_id: String = game.world_id
     game.queue_free()
@@ -91,11 +98,16 @@ func workday(game) -> void:
     game.sky.time_of_day = .62
     for tick in range(4500):
         town._process(.016)
-        for actor in [town.people[1],town.people[13]]:
+        for actor in town.people.values():
             actor._physics_process(1.0/60.0)
             if actor.busy:
                 actor.work_timer.stop()
                 town.production.finish(actor)
+    var distinct := true
+    for actor in town.people.values():
+        if w.contacts.contact(actor.body,actor.body.pos)!=null:
+            distinct = false
+    check(distinct,"moradores sem sobreposição ao fim do expediente")
     for actor in [town.people[1],town.people[13]]:
         print(actor.who.job," ",actor.position," destino ",actor.goal," tarefas ",actor.work_queue.size())
     check(w.get_block(crop.x,crop.y,crop.z)==Ids.AIR and game.get_chest_slots(farm.bin).any(func(s): return s!=null and s.id==Ids.WHEAT),"trigo retirado e entregue")

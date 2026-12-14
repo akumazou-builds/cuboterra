@@ -167,6 +167,7 @@ func sit(cell: Vector3i) -> bool:
     rotation.y = PI
     body.pos = Vector3(cell)+Vector3(.5,.53,.56)
     global_position = body.pos
+    world.contacts.track(body)
     head.position.y = .93
     world.block_changed.connect(_seat_changed)
     return true
@@ -187,6 +188,7 @@ func stand_up() -> void:
     _avatar.position.y = 0
     body.pos = seat_exit
     global_position = seat_exit
+    world.contacts.track(body)
     fall_peak = seat_exit.y
     velocity = Vector3.ZERO
     _animate_player(0)
@@ -205,6 +207,8 @@ func teleport(p: Vector3) -> void:
     _launch_speed = 0.0
     sprinting = false
     fall_peak = p.y
+    if not spectator:
+        world.contacts.track(body)
     teleported.emit(p)
 
 
@@ -702,9 +706,10 @@ func _physics_process(delta: float) -> void:
     if ballistic:
         displacement.y = vertical_step
     if spectator:
+        world.contacts.remove(body)
         body.pos += displacement
     else:
-        body.move(world, displacement)
+        body.move(world, displacement,true)
     if body.blocked_x:
         velocity.x = 0.0
     if body.blocked_z:

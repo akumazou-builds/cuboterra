@@ -67,6 +67,9 @@ func setup(town: Node3D, identity: Dictionary, door: Vector3i, job: Vector3i, pl
     position = body.pos
     body.half_w = .28
     body.height = who.height
+    world.contacts.place(world,body)
+    position = body.pos
+    tree_exiting.connect(world.contacts.remove.bind(body))
     _speed = 1.82 if who.age == "criança" else (1.04 if who.age == "idoso" else 1.44)
     add_child(_model)
     Model.new().make(_model, who)
@@ -105,6 +108,7 @@ func _wake() -> void:
     _model.position = Vector3.ZERO
     body.height = who.height
     body.pos = Vector3(room.aisle)+Vector3(.5,.002,.5)
+    world.contacts.place(world,body)
     position = body.pos
     _rise = 0.0
     set_physics_process(true)
@@ -127,6 +131,7 @@ func _sleep() -> void:
     _chat = 0.0
     body.height = .59
     body.pos = Vector3(head)+Vector3(.5,.42,.5)+Vector3(dir)*.50
+    world.contacts.track(body)
     position = body.pos
     rotation.y = atan2(-dir.x,-dir.z)
     _model.position = Vector3(0,.28,-(who.height-.86))
@@ -279,6 +284,7 @@ func hurt(amount: float, source: Vector3) -> void:
         route.clear()
         _enemy = null
         manager.untrack(self)
+        world.contacts.remove(body)
         hide()
         get_tree().create_timer(30.0, false).timeout.connect(_recover)
     elif not knight:
@@ -288,6 +294,7 @@ func hurt(amount: float, source: Vector3) -> void:
 func _recover() -> void:
     hp = 18.0 if archer else (32.0 if knight else 12.0)
     body.pos = Vector3(home) + Vector3(.5,.002,.5)
+    world.contacts.place(world,body)
     position = body.pos
     _rise = 0.0
     choose(phase)
@@ -426,7 +433,10 @@ func _physics_process(delta: float) -> void:
             _door = cell
         var offset := Vector3(cell)+Vector3(.5,0,.5)-body.pos
         facing = Vector3(offset.x,0,offset.z)
-        if facing.length_squared() < .012 and absf(offset.y) < .52:
+        var reached := facing.length_squared() < .012
+        if not reached and absf(offset.y)<.2 and facing.length_squared()<.52 and world.contacts.contact(body,Vector3(cell)+Vector3(.5,.002,.5))!=null:
+            reached = route.size()>1 and route[1].y==cell.y and world.get_block(cell.x,cell.y-1,cell.z)!=Ids.STAIRS
+        if reached and absf(offset.y) < .52:
             route.pop_front()
             if route.is_empty() and (_segments < 12 or cell == goal):
                 manager.enqueue(self)
@@ -437,7 +447,7 @@ func _physics_process(delta: float) -> void:
     if absf(facing.x)+absf(facing.z) > .04:
         rotation.y = lerp_angle(rotation.y,atan2(-facing.x,-facing.z),minf(1,delta*8.0))
     motion.y = _rise*delta
-    body.move(world,motion)
+    body.move(world,motion,true,true)
     if body.blocked_y:
         _rise = 0.0
     if body.blocked_x or body.blocked_z:

@@ -15,7 +15,7 @@ var blocked_y: bool = false
 var blocked_z: bool = false
 
 
-func move(world, motion: Vector3) -> void:
+func move(world, motion: Vector3, actor := false, steer := false) -> void:
     blocked_x = false
     blocked_y = false
     blocked_z = false
@@ -24,9 +24,12 @@ func move(world, motion: Vector3) -> void:
     var steps: int = maxi(1, ceili(m / 0.4))
     var step: Vector3 = motion / float(steps)
     for i in range(steps):
+        var old := pos
         _axis(world, 1, step.y)
         _axis(world, 0, step.x)
         _axis(world, 2, step.z)
+        if actor:
+            world.contacts.resolve(world,self,old,steer)
 
 
 func _axis(world, axis: int, amount: float) -> void:

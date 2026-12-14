@@ -3,6 +3,7 @@ extends Node3D
 ## A geração e a montagem dos arrays de malha rodam em threads de trabalho; a criação de recursos
 ## gráficos e a SceneTree são tocadas apenas na thread principal.
 
+var contacts = preload("res://scripts/voxel/actor_contacts.gd").new()
 const Ids = preload("res://scripts/core/ids.gd")
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
