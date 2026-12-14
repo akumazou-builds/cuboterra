@@ -10,6 +10,15 @@ const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
 const BiomeAtlas = preload("res://scripts/voxel/texture_atlas.gd")
 const PLANE := 324
 const ROW := 18
+const PETAL_CENTERS := [
+    Vector2(.45,.44), Vector2(.81,.71), Vector2(.19,.20), Vector2(.24,.81),
+    Vector2(.74,.19), Vector2(.14,.51), Vector2(.55,.83)
+]
+const PETAL_CORNERS := [
+    Vector2(-.5,0), Vector2(-.1,-.5), Vector2(.4,-.5),
+    Vector2(.5,.1), Vector2(.15,.5), Vector2(-.22,.4)
+]
+const PETAL_TRIANGLES := [0,1,2, 0,2,3, 0,3,4, 0,4,5]
 const AO_LEVELS: Array = [0.5, 0.68, 0.84, 1.0]
 
 static var SKY_HARD: PackedFloat32Array = _make_sky_table(0.5, 0.07, 0.03)
@@ -200,6 +209,12 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                 if b == 0:
                     continue
                 var shape: int = shape_tbl[b]
+                if Ids.is_petal(b):
+                    var column := x + 1 + (z + 1) * ROW
+                    var sun := _sky(hard[column], soft[column], y)
+                    var light := _block_light(ox+x, y, oz+z) if have_torches else 0.0
+                    _petals(b, Vector3(x,ly,z), ox+x, oz+z, rects[tiles[b*3]], Color(sun,light,1,0))
+                    continue
                 if shape == BlockDB.SHAPE_DETAIL:
                     var ci_detail := x + 1 + (z + 1) * ROW
                     var sky_detail := _sky(hard[ci_detail], soft[ci_detail], y)
@@ -273,6 +288,28 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                     else:
                         var cn := Color(sky, blk, shade, tint)
                         _emit_face(false, f, x, ly, z, rect, cn, cn, cn, cn, ytop, false, ybottom)
+
+
+# A ordem é estável. Cada estágio acrescenta só uma folha à superfície.
+func _petals(id: int, at: Vector3, wx: int, wz: int, rect: Rect2, color: Color) -> void:
+    var pattern := (wx * 73) ^ (wz * 151)
+    for i in range(id - Ids.PETAL_FIRST + 1):
+        var center: Vector2 = PETAL_CENTERS[i]
+        if pattern & 1:
+            center.x = 1.0 - center.x
+        if pattern & 2:
+            center.y = 1.0 - center.y
+        var angle := float((pattern + i * 5) & 15) * TAU / 16.0
+        var axis := Vector2.from_angle(angle) * 0.20
+        var across := Vector2(-axis.y, axis.x) * 0.65
+        var start := _ov.size()
+        for corner: Vector2 in PETAL_CORNERS:
+            var point := center + axis * corner.x + across * corner.y
+            _ov.append(at + Vector3(point.x, 0.009, point.y))
+            _ouv.append(rect.position + rect.size * (corner + Vector2(.5,.5)))
+            _oc.append(color)
+        for index: int in PETAL_TRIANGLES:
+            _oi.append(start + index)
 
 
 func _water_top(pad: PackedByteArray, index: int) -> float:

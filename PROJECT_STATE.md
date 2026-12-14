@@ -1,5 +1,11 @@
 # Continuidade · Cuboterra 0.1.3.1 em teste
 
+## Cerejeiras e memória · 0.1.3.1
+
+Os IDs 91 a 97 representam uma a sete pétalas no mesmo plano. A malha usa seis vértices por pétala, rotação determinística e colisão nula. O intervalo continua em 120 segundos. Em 4.096 células candidatas da seed 121126 com bioma e altura fixados, o filtro selecionou 319 árvores antes de considerar terreno e vilas. A geração local e o horizonte compartilham a regra.
+
+Quando a leitura estática é zero ou menor que os dados conhecidos, o F3 exibe o subtotal do horizonte, dos vetores básicos dos chunks e das malhas à espera de envio. O orçamento de descarte compara a maior das leituras com a meta de 4 GiB. As filas atualizam a contagem ao inserir, substituir, enviar ou descartar seções. check_frontier exercita a leitura zero, espaçamento e contagem de pétalas.
+
 ## Vilas · revisão da 0.1.3.1
 
 Cada povoado ativo recebe dois cavaleiros adicionais. O índice de moradores por áreas de 8 × 8 blocos muda com posição, visibilidade e remoção. A mudança de célula do zumbi ou a aproximação de moradores invalida o alvo local. Um planejamento de rota por quadro, com prioridade para fuga e defesa. A recuperação após esgotar a vida dura 30 segundos na vila ativa. Horário, vida e combate dos moradores são locais à sessão de simulação.

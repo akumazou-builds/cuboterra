@@ -804,11 +804,12 @@ func _notification(what: int) -> void:
 func debug_text() -> String:
     var p: Vector3 = player.global_position
     var cached: float = distant_surface.cache_mb() if distant_surface != null else 0.0
+    var memory: String = distant_surface.memory_label(OS.get_static_memory_usage()) if distant_surface != null else "RAM indisponível"
     var drawn: int = distant_surface.draw_count() if distant_surface != null else 0
     var bi: int = clampi(world.get_biome(floori(p.x), floori(p.z)), 0, Ids.BIOME_NAMES.size() - 1)
     var trend: Vector3 = world.chunk_priority.displacement
-    return "FPS: %d\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s (luz %.2f)\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\nMemória Godot: %.0f MiB / meta 4096 MiB" % [
+    return "FPS: %d\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s (luz %.2f)\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\n%s / meta 4096 MiB" % [
         Engine.get_frames_per_second(), p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4, trend.x, trend.y, trend.z,
         Ids.BIOME_NAMES[bi], weather.description(), sky.clock_text(), sky.daylight, world.debug_counts(), mobs.mobs.size(), mobs.animals.size(), cached, drawn,
-        float(OS.get_static_memory_usage()) / 1048576.0,
+        memory,
     ]

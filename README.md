@@ -1,5 +1,9 @@
 # Cuboterra 0.1.3.1 · desenvolvimento
 
+## Cerejeiras e F3 na 0.1.3.1
+
+Em terreno novo do layout atual, as cerejeiras têm espaçamento mínimo de sete blocos entre troncos. Pétalas no chão aparecem individualmente até sete por bloco, sem aumentar a altura do piso. A leitura parcial do F3 soma os dados básicos de chunks, as malhas pendentes e o cache do horizonte. O horizonte já está incluído nesse subtotal.
+
 ## Vilas em teste na 0.1.3.1
 
 Use /vila na seed 121126. Os moradores conversam em duplas pela vila e voltam para casa em grupos às 19h, 20h e 21h. Dois cavaleiros a pé defendem a área simulada, inclusive à noite. No Criativo, os zumbis podem perseguir moradores enquanto ignoram o jogador.
@@ -30,7 +34,7 @@ Uma lã rende quatro linhas. Na bancada, cerque uma lã com oito gravetos para c
 Em **Jogar**, escolha um mundo salvo ou selecione **Criar mundo**. Experimente a seed 121126 em escala normal e digite `/vila` para localizar a praça inicial. Em mundos novos, os biomas têm aproximadamente 32 chunks na escala normal e 64 na expandida. O contorno é irregular. Os mundos anteriores mantêm a geração antiga.
 
 - Há pradarias floridas, pântanos, florestas de outono e campos de lavanda. O clima natural é regional, com áreas de 128 × 128 chunks e períodos de dois ciclos completos. Atravessar uma fronteira pode mudar o clima antes do fim do período.
-- Perto das cerejeiras, uma camada de pétalas se deposita em terreno livre a cada 120 segundos de jogo ativo. A sétima encerra a contagem. O limite é o menor entre oito chunks e a distância de simulação. O tempo longe da árvore não se acumula.
+- Perto das cerejeiras, uma pétala se deposita em terreno livre a cada 120 segundos de jogo ativo. A sétima encerra a contagem. O limite é o menor entre oito chunks e a distância de simulação. O tempo longe da árvore não se acumula.
 - Nas vilas, aproxime-se dos moradores durante o dia para ver cumprimentos. Use o botão direito para abrir portas, portões, alçapões, barris e caixotes. Procure trigo nas plantações e consulte a estante de receitas.
 - No Criativo, segure Shift no chão ao usar um ovo de animal para criar um filhote. Para Ness, mire na água. Cavalos jovens são pôneis. Alimente dois adultos próximos com maçãs ou frutas silvestres, usando maçãs para cavalos. Os filhotes crescem em 120 segundos de jogo, exceto o pônei anão.
 - Há carnes de ovelha, vaca, boi, cavalo, coelho, veado, abelha e Ness. Cada uma tem sua versão assada na fornalha.

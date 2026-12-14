@@ -276,6 +276,8 @@ static func selection_box(id: int) -> AABB:
             return AABB(Vector3(0,0,0.40625), Vector3(1,1,0.1875))
         Ids.POT, Ids.LANTERN:
             return AABB(Vector3(0.25,0,0.25), Vector3(0.5,0.85,0.5))
+    if Ids.is_petal(id):
+        return AABB(Vector3.ZERO, Vector3(1,0.025,1))
     if Ids.is_layer(id):
         return AABB(Vector3.ZERO, Vector3(1.0, Ids.layer_height(id), 1.0))
     if Ids.is_grass_plant(id):

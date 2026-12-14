@@ -136,6 +136,23 @@ func run() -> void:
     check(frame_materials(art.frames.values()[0]), "quadro restaurado mantém textura e materiais")
     check(art.frames.values()[0].image.get_pixel(64,64).to_html(false) == "342622", "pigmento salvo")
     art.take(g.interaction,target)
+    check(g.world.tracked_bytes() > 0 and g.distant_surface.memory_label(0).contains("parcial"), "memória parcial sem contador do motor")
+    check(g.debug_text().contains("meta 4096 MiB"), "F3 mantém a meta de memória")
+    var generator := Terrain.new(121126, 1.0, false)
+    var spacing := true
+    var trees := {}
+    for x in range(-32,32):
+        for z in range(-32,32):
+            var value := generator._hash3(x,z,101)
+            var tx := x*4 + (value & 3)
+            var tz := z*4 + ((value >> 2) & 3)
+            if float((value >> 4) & 1023) / 1023.0 <= generator._tree_chance(Ids.BIOME_CHERRY,65) and generator.cherry_spacing(tx,tz,value):
+                var tree := Vector2i(tx,tz)
+                for other: Vector2i in trees:
+                    if tree.distance_squared_to(other) < 49:
+                        spacing = false
+                trees[tree] = true
+    check(spacing and trees.size() > 0 and trees.size() < 512, "bosque esparso · %d candidatos em 256 chunks" % trees.size())
     check(g.distant_surface.ENGINE_MEMORY_TARGET == 4294967296, "orçamento acima do limite de 32 bits")
     check(not g.world.set_block(wall.x, wall.y, wall.z, Ids.BRUSH) and g.world.get_block(wall.x,wall.y,wall.z) == Ids.STONE, "item não vira bloco por truncamento")
     g.world.set_block(wall.x, wall.y, wall.z, Ids.FURNACE)
@@ -244,7 +261,11 @@ func run() -> void:
         g.play_time += 120.1
         g.petals._update_column(spot)
         g.petals._update_column(spot)
-        check(g.world.get_block(spot.x,112,spot.y)==Ids.PETAL_FIRST+layer,"camada %d" % (layer+1))
+        var id: int = g.world.get_block(spot.x,112,spot.y)
+        var petal_mesh := Mesher.new()
+        petal_mesh._petals(id, Vector3.ZERO, spot.x, spot.y, Rect2(0,0,1,1), Color.WHITE)
+        check(id == Ids.PETAL_FIRST + layer and petal_mesh._ov.size() == 6 * (layer + 1)
+            and is_zero_approx(g.world.collision_height(spot.x,112,spot.y)), "%d pétalas sem empilhamento" % (layer+1))
     check(not g.petals._deadlines.has(spot), "sétima remove contador")
     check(not g.petals._active(g.petals._center+Vector2i(9,0)), "fora de oito chunks")
     for kind in [0,1,2,3,5,6,7,8,9]:

@@ -110,7 +110,7 @@ static func is_layer(id: int) -> bool:
 
 static func layer_height(id: int) -> float:
     if is_petal(id):
-        return float(id - PETAL_FIRST + 1) / 16.0
+        return 0.0
     return snow_height(id)
 
 

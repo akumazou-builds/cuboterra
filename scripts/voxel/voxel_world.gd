@@ -58,6 +58,7 @@ var _queue_order_dirty: bool = true
 var _last_priority_revision: int = -1
 var _mesh_queue: Array = []
 var _mesh_uploads: Dictionary = {}
+var _pending_bytes := 0
 var _uploads_dirty := true
 var _view_transform := Transform3D.IDENTITY
 var _view_projection := Projection()
@@ -244,7 +245,15 @@ func _unload_chunk(key: Vector2i) -> void:
         _meshed_count -= 1
     chunks.erase(key)
     _mesh_queue.erase(key)
-    _mesh_uploads.erase(key)
+    if _mesh_uploads.has(key):
+        for section in _mesh_uploads[key].values():
+            _pending_bytes -= int(section.bytes)
+        _mesh_uploads.erase(key)
+
+
+func tracked_bytes() -> int:
+    # Volume de blocos, três alturas e bioma por coluna, mais malhas na fila.
+    return _ready_count * (Chunk.VOLUME + 4 * Chunk.SIZE * Chunk.SIZE) + _pending_bytes
 
 
 func _neighbors_ready(key: Vector2i) -> bool:
@@ -520,7 +529,16 @@ func _apply_mesh(r: Dictionary) -> void:
     ch.surface_only = surface_only
     var pending: Dictionary = _mesh_uploads.get(key, {})
     for section in r["sections"]:
-        pending[section["sy"]] = section
+        var sy: int = section.sy
+        if pending.has(sy):
+            _pending_bytes -= int(pending[sy].bytes)
+        var size := 0
+        for data in [section.o, section.t]:
+            if data != null:
+                size += data[0].size() * 36 + data[3].size() * 4
+        section.bytes = size
+        _pending_bytes += size
+        pending[sy] = section
     var first_pending: bool = not _mesh_uploads.has(key)
     _mesh_uploads[key] = pending
     if first_pending:
@@ -551,6 +569,7 @@ func _upload_visible_meshes() -> void:
         var key := Vector2i(section.x, section.z)
         var pending: Dictionary = _mesh_uploads[key]
         _apply_section(chunks[key], pending[section.y])
+        _pending_bytes -= int(pending[section.y].bytes)
         pending.erase(section.y)
         if pending.is_empty():
             _mesh_uploads.erase(key)

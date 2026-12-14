@@ -326,7 +326,7 @@ func _tree_chance(biome: int, h: int) -> float:
     if biome == Ids.BIOME_FUNGI:
         return 0.21
     if biome == Ids.BIOME_CHERRY:
-        return 0.39 if legacy_biomes else 0.58
+        return 0.39 if legacy_biomes else 0.12
     if biome == Ids.BIOME_AUTUMN:
         return 0.52
     if biome == Ids.BIOME_SWAMP:
@@ -348,6 +348,27 @@ func _tree_chance(biome: int, h: int) -> float:
     return 0.0
 
 
+# Mantém o candidato de menor sorteio em um raio de sete blocos.
+# A mesma decisão vale nas bordas dos chunks e na malha do horizonte.
+func cherry_spacing(tx: int, tz: int, candidate: int) -> bool:
+    if legacy_biomes:
+        return true
+    var rank := (candidate >> 4) & 1023
+    for cz in range((tz - 7) >> 2, ((tz + 7) >> 2) + 1):
+        for cx in range((tx - 7) >> 2, ((tx + 7) >> 2) + 1):
+            var other := _hash3(cx, cz, 101)
+            var priority := (other >> 4) & 1023
+            if priority > rank:
+                continue
+            var dx := cx * 4 + (other & 3) - tx
+            var dz := cz * 4 + ((other >> 2) & 3) - tz
+            if dx * dx + dz * dz >= 49:
+                continue
+            if priority < rank or dx < 0 or (dx == 0 and dz < 0):
+                return false
+    return true
+
+
 ## Árvores por células de 4x4: determinísticas e consistentes entre chunks vizinhos.
 func _place_trees(blocks: PackedByteArray, x0: int, z0: int) -> void:
     var c0x: int = floori(float(x0 - 3) / 4.0)
@@ -367,6 +388,8 @@ func _place_trees(blocks: PackedByteArray, x0: int, z0: int) -> void:
                 continue
             var roll: float = float((h1 >> 4) & 1023) / 1023.0
             if roll > chance:
+                continue
+            if col.y == Ids.BIOME_CHERRY and not cherry_spacing(tx, tz, h1):
                 continue
             var minimum := SEA_LEVEL - 1 if col.y == Ids.BIOME_SWAMP else SEA_LEVEL + 1
             if col.x <= minimum or col.x > 100:

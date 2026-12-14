@@ -327,9 +327,20 @@ func _evict_hidden() -> void:
     if is_finite(remaining):
         _evict_timer.start(remaining)
 
+func tracked_bytes() -> int:
+    return _bytes + world.tracked_bytes()
+
+
+func memory_label(engine_bytes: int) -> String:
+    var tracked := tracked_bytes()
+    if engine_bytes > 0 and engine_bytes >= tracked:
+        return "Memória Godot: %.1f MiB" % (float(engine_bytes) / 1048576.0)
+    return "RAM contabilizada (parcial): %.1f MiB" % (float(tracked) / 1048576.0)
+
+
 func _trim_cache() -> void:
     var limit: int = Settings.surface_cache_mb * 1048576
-    var engine_bytes: int = OS.get_static_memory_usage()
+    var engine_bytes := maxi(OS.get_static_memory_usage(), tracked_bytes())
     if engine_bytes > ENGINE_MEMORY_TARGET:
         limit = mini(limit, maxi(0, _bytes - (engine_bytes - ENGINE_MEMORY_TARGET)))
     if _bytes <= limit:

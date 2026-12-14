@@ -195,6 +195,8 @@ func _mesh_trees(key: Vector3i, gen, heights: PackedInt32Array, grid: int, town:
             var chance: float = gen._tree_chance(col.y, col.x)
             if col.x <= Terrain.SEA_LEVEL + 1 or col.x > 99 or col.y == Ids.BIOME_FUNGI or float((seed_value >> 4) & 1023) / 1023.0 > chance:
                 continue
+            if col.y == Ids.BIOME_CHERRY and not gen.cherry_spacing(base_x + px, base_z + pz, seed_value):
+                continue
             @warning_ignore("integer_division")
             var y: int = heights[(pz / key.y + 1) * (grid + 2) + px / key.y + 1]
             var pine: bool = col.y in [Ids.BIOME_MOUNTAINS, Ids.BIOME_SNOWY]

@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Memória e geração
+
+A RAM parcial exclui o custo de outros objetos, áudio, memória do driver e GPU. Falta confrontar a leitura da versão de distribuição com o processo no Windows. A densidade nova vale para a geração do layout atual. Árvores de chunks gravados continuam no mundo. A borda entre trechos gerados em versões distintas pode ter copas incompletas.
+
 ## Limites da revisão de vilas
 
 Os chunks já gravados preservam construções e edições antigas. Recipientes com inventário registrado preservam o conteúdo, inclusive vazio. O formato antigo não distinguia recipientes sem registro colocados sobre a posição exata de um recipiente previsto no lote. A vida dos habitantes e o tempo de recuperação são reiniciados ao descarregar a vila. Os testes de acesso usam colisão em lotes planos. Ainda falta verificar encostas reais, aparência dos cavaleiros e som em dispositivo físico.

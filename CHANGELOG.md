@@ -1,5 +1,10 @@
 # Histórico do Cuboterra
 
+## Bosques e diagnóstico na 0.1.3.1
+
+- Redução de densidade e espaçamento de cerejeiras. Os sete estados antigos agora desenham pétalas separadas no chão.
+- F3 usa contadores de memória dos dados do mundo quando a medição estática do motor é insuficiente.
+
 ## Vilas e interações · 0.1.3.1 em teste
 
 - Encontros em duplas, até seis destinos sociais na praça e retorno escalonado. Zumbis perseguem moradores. Civis fogem e dois cavaleiros humanos de armadura defendem a vila.
