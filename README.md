@@ -2,6 +2,8 @@
 
 ## Cerejeiras e F3 na 0.1.3.1
 
+No Criativo, procure **Pétala de cerejeira**. Clique com o botão direito no chão para colocar uma e clique na mesma pilha para acrescentar outra, até sete. Segurar o botão não repete a ação. No Sobrevivência, quebrar a pilha devolve as pétalas.
+
 Em terreno novo do layout atual, as cerejeiras têm espaçamento mínimo de sete blocos entre troncos. Pétalas no chão aparecem individualmente até sete por bloco, sem aumentar a altura do piso. A leitura parcial do F3 soma os dados básicos de chunks, as malhas pendentes e o cache do horizonte. O horizonte já está incluído nesse subtotal.
 
 ## Vilas em teste na 0.1.3.1

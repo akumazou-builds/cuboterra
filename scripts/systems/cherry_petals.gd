@@ -133,13 +133,13 @@ func _update_column(at: Vector2i) -> void:
     if ground < 0:
         return
     var id: int = game.world.get_block(at.x, ground, at.y)
-    if id == Ids.PETAL_LAST or (id != Ids.AIR and not Ids.is_petal(id)):
+    var next := Ids.add_petal(id)
+    if next == id:
         _deadlines.erase(at)
         return
     if not _deadlines.has(at):
         _deadlines[at] = game.play_time + INTERVAL
     elif game.play_time >= _deadlines[at]:
-        var next := Ids.PETAL_FIRST if id == Ids.AIR else id + 1
         _deadlines.erase(at)
         game.world.set_block(at.x, ground, at.y, next)
 

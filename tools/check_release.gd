@@ -20,7 +20,7 @@ func _check_release() -> void:
     var catalog: Array = Items.creative_list()
     var image: Image = Atlas.get_image()
     for block: int in preload("res://scripts/voxel/block_database.gd").DEFS:
-        if block >= Ids.BLOCK_COUNT and not Ids.is_petal(block):
+        if block >= Ids.BLOCK_COUNT and block != Ids.PETAL:
             check(block not in catalog and not Items.is_valid(block), "Estado interno disponível %d" % block)
             continue
         if block not in [Ids.AIR,Ids.LONG_GRASS_TOP,Ids.FULL_HIVE] and not Ids.is_flowing_water(block):

@@ -293,7 +293,7 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
 # A ordem é estável. Cada estágio acrescenta só uma folha à superfície.
 func _petals(id: int, at: Vector3, wx: int, wz: int, rect: Rect2, color: Color) -> void:
     var pattern := (wx * 73) ^ (wz * 151)
-    for i in range(id - Ids.PETAL_FIRST + 1):
+    for i in range(Ids.petal_count(id)):
         var center: Vector2 = PETAL_CENTERS[i]
         if pattern & 1:
             center.x = 1.0 - center.x

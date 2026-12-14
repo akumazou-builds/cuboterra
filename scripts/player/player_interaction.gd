@@ -468,6 +468,10 @@ func _handle_use(delta: float) -> void:
     if _eat_time > 0.0:
         _eat_time = 0.0
         progress_changed.emit(0.0, "")
+    if s != null and s.id == Ids.PETAL:
+        if pressed and not target.is_empty() and _try_place(s):
+            player.swing_arm(1)
+        return
     if not held:
         return
     if _place_cd > 0.0 or s == null or target.is_empty() or not ItemDB.is_block(s.id):
@@ -545,7 +549,7 @@ func _try_place(s) -> bool:
     var normal: Vector3i = target["normal"]
     var tid: int = target["id"]
     var pos: Vector3i = tpos + normal
-    if Ids.is_grass_plant(tid):
+    if Ids.is_grass_plant(tid) or (s.id == Ids.PETAL and Ids.is_petal(tid)):
         pos = tpos
     var cur: int = world.get_block(pos.x, pos.y, pos.z)
     if cur < 0 or not BlockDB.is_replaceable(cur):
@@ -553,6 +557,10 @@ func _try_place(s) -> bool:
     if pos.y < 1 or pos.y > 126:
         return false
     var id: int = s.id
+    if id == Ids.PETAL:
+        id = Ids.add_petal(cur)
+        if id == cur:
+            return false
     if BlockDB.is_solid_block(id):
         if player.body.intersects_cell(pos.x, pos.y, pos.z):
             return false

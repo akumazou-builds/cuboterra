@@ -2,6 +2,8 @@
 
 ## Memória e geração
 
+Mundos anteriores podem ter várias pilhas de pétalas em espaços distintos. A conversão preserva cada espaço e sua quantidade, sem reorganizar o inventário.
+
 A RAM parcial exclui o custo de outros objetos, áudio, memória do driver e GPU. Falta confrontar a leitura da versão de distribuição com o processo no Windows. A densidade nova vale para a geração do layout atual. Árvores de chunks gravados continuam no mundo. A borda entre trechos gerados em versões distintas pode ter copas incompletas.
 
 ## Limites da revisão de vilas

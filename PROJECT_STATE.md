@@ -2,6 +2,8 @@
 
 ## Cerejeiras e memória · 0.1.3.1
 
+O único item é 91. O catálogo passa a 181 entradas. Ao carregar inventários, baús e alforjes antigos, os itens 92–97 viram 91 com a quantidade original do espaço. O terreno conserva a contagem antiga no próprio byte. Clique e queda natural compartilham o limite inteiro 7.
+
 Os IDs 91 a 97 representam uma a sete pétalas no mesmo plano. A malha usa seis vértices por pétala, rotação determinística e colisão nula. O intervalo continua em 120 segundos. Em 4.096 células candidatas da seed 121126 com bioma e altura fixados, o filtro selecionou 319 árvores antes de considerar terreno e vilas. A geração local e o horizonte compartilham a regra.
 
 Quando a leitura estática é zero ou menor que os dados conhecidos, o F3 exibe o subtotal do horizonte, dos vetores básicos dos chunks e das malhas à espera de envio. O orçamento de descarte compara a maior das leituras com a meta de 4 GiB. As filas atualizam a contagem ao inserir, substituir, enviar ou descartar seções. check_frontier exercita a leitura zero, espaçamento e contagem de pétalas.

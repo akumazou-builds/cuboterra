@@ -83,8 +83,11 @@ const DOOR_TOP := 87
 const DOOR_TOP_OPEN := 88
 const GATE_OPEN := 89
 const TRAPDOOR_OPEN := 90
-const PETAL_FIRST := 91
-const PETAL_LAST := 97
+# Apenas PETAL aparece no inventário. A grade codifica a quantidade no byte antigo.
+const PETAL := 91
+const MAX_PETALS := 7
+const PETAL_FIRST := PETAL
+const PETAL_LAST := PETAL + MAX_PETALS - 1
 const DOOR_X := 98
 const DOOR_X_OPEN := 99
 const DOOR_X_TOP := 100
@@ -102,6 +105,18 @@ const CUT_BY_KIND := [0, 1, 2, 3, -1, 3, 4, 5, 6, 7, -1]
 
 static func is_petal(id: int) -> bool:
     return id >= PETAL_FIRST and id <= PETAL_LAST
+
+
+static func petal_count(id: int) -> int:
+    return id - PETAL + 1 if is_petal(id) else 0
+
+
+static func add_petal(id: int) -> int:
+    if id == AIR:
+        return PETAL
+    if is_petal(id) and petal_count(id) < MAX_PETALS:
+        return id + 1
+    return id
 
 
 static func is_layer(id: int) -> bool:
@@ -229,7 +244,7 @@ const DIFFICULTY_NAMES := ["Pacífico", "Fácil", "Normal", "Difícil"]
 static func creative_catalog(block_ids: Array, item_ids: Array) -> Array:
     var result: Array = []
     for id: int in block_ids:
-        if (id < BLOCK_COUNT or is_petal(id)) and id != FULL_HIVE and id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
+        if (id < BLOCK_COUNT or id == PETAL) and id != FULL_HIVE and id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
             result.append(id)
     result.append_array(item_ids)
     result.sort()

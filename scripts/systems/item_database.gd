@@ -152,7 +152,7 @@ static func is_valid(id: int) -> bool:
     if id <= 0:
         return false
     if id < 256:
-        return (id < Ids.BLOCK_COUNT or Ids.is_petal(id)) and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
+        return (id < Ids.BLOCK_COUNT or id == Ids.PETAL) and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
     return ITEMS.has(id)
 
 

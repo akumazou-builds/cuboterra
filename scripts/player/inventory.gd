@@ -37,6 +37,8 @@ func _first_empty() -> int:
 
 ## Adiciona itens; retorna a quantidade que NÃO coube.
 func add_item(id: int, count: int, durability: int = -1, protection: int = 0) -> int:
+    if Ids.is_petal(id):
+        id = Ids.PETAL
     var left: int = count
     var maxs: int = ItemDB.max_stack(id)
     if maxs <= 0:
@@ -128,6 +130,8 @@ func unpack_slot(e) -> Variant:
     if not (e is Array) or e.size() < 3:
         return null
     var id: int = int(e[0])
+    if Ids.is_petal(id):
+        id = Ids.PETAL
     if not ItemDB.is_valid(id):
         return null
     var cnt: int = clampi(int(e[1]), 1, maxi(1, ItemDB.max_stack(id)))

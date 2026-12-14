@@ -2,6 +2,7 @@
 
 ## Bosques e diagnóstico na 0.1.3.1
 
+- Um item de pétala para todas as quantidades. Cada clique acrescenta uma até sete e a quebra no Sobrevivência devolve o total.
 - Redução de densidade e espaçamento de cerejeiras. Os sete estados antigos agora desenham pétalas separadas no chão.
 - F3 usa contadores de memória dos dados do mundo quando a medição estática do motor é insuficiente.
 

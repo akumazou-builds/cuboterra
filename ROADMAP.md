@@ -2,6 +2,8 @@
 
 ## 0.1.3.1 · próxima revisão do inventário
 
+Conferir em tela o ícone único de pétala e testar a mira na mesma pilha com a mão principal e a secundária.
+
 Fazer o personagem 3D acompanhar automaticamente o cursor em toda a mochila, com olhos e cabeça voltados ao ponteiro e giro menor do tronco. Conservar o arraste para inspeção em 360°. Limitar ângulos e restaurar a pose ao sair. Usar eventos de movimento e solicitar uma renderização por mudança visível. Verificar os cantos da interface, armadura, alforjes e ociosidade com inventário aberto e fechado.
 
 ## Validação das vilas em 0.1.3.1

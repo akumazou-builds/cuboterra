@@ -148,7 +148,7 @@ static func _build_defs() -> Dictionary:
     for id in range(Ids.FLOW_FIRST, Ids.FLOW_FALLING + 1):
         d[id] = d[Ids.WATER]
     for id in range(Ids.PETAL_FIRST, Ids.PETAL_LAST + 1):
-        d[id] = _d("Pétalas de cerejeira · %d/7" % (id - Ids.PETAL_FIRST + 1), 77, 77, 77, 0.08, TOOL_SHOVEL, 0, -1, "grass", {"shape": SHAPE_LAYER})
+        d[id] = _d("Pétala de cerejeira", 77, 77, 77, 0.08, TOOL_SHOVEL, 0, -1, "grass", {"shape": SHAPE_LAYER})
     for id in range(Ids.SNOW_LAYER_FIRST, Ids.SNOW_LAYER_LAST + 1):
         d[id] = _d("Camada de neve", Atlas.SNOW, Atlas.SNOW, Atlas.SNOW, 0.15, TOOL_SHOVEL, 0, 0, "sand", {"shape": SHAPE_LAYER})
     return d
@@ -327,6 +327,8 @@ static func mine_time(id: int, tool_type: int, tool_tier: int, tool_speed: float
 
 ## Retorna [id_do_item, quantidade] ou [] se não houver drop.
 static func drop_for(id: int, tool_type: int, tool_tier: int) -> Array:
+    if Ids.is_petal(id):
+        return [Ids.PETAL, Ids.petal_count(id)]
     if not DEFS.has(id):
         return []
     var d: Dictionary = DEFS[id]

@@ -98,6 +98,52 @@ func village_defense(center: Vector3i) -> void:
         check(guard.goal == guard.home and guard.visible, "retoma guarda após o combate")
 
 
+func manual_petals(pos: Vector3i) -> void:
+    var actor = g.interaction
+    var inv = actor.inventory
+    var old_hand: int = actor.active_hand
+    var old_mode: bool = actor.creative
+    var saved: Array = inv.serialize()
+    var origin := Vector3(pos) + Vector3(0.5, 2, 0.5)
+    actor.creative = false
+    actor.active_hand = 1
+    var slot: int = actor.active_slot()
+    inv.slots[slot] = inv.unpack_slot([97, 9, 0])
+    check(inv.slots[slot].id == Ids.PETAL and inv.slots[slot].count == 9, "pilha antiga conserva unidades")
+    for n in range(1, 9):
+        actor.target = g.world.raycast(origin, Vector3.DOWN, 4)
+        actor._use_pending = true
+        actor._handle_use(0.016)
+        var id: int = g.world.get_block(pos.x, pos.y, pos.z)
+        var count := mini(n, 7)
+        check(Ids.petal_count(id) == count and inv.slots[slot].count == 9 - count
+            and g.world.get_block(pos.x, pos.y + 1, pos.z) == Ids.AIR
+            and Blocks.drop_for(id, 0, 0) == [Ids.PETAL, count], "clique e devolução de pétalas %d" % n)
+    g.world.set_block(pos.x, pos.y, pos.z, Ids.AIR)
+    actor.creative = true
+    actor.active_hand = 0
+    inv.slots[actor.active_slot()] = Stack.new(Ids.PETAL, 1)
+    var aim: Vector3 = Vector3(pos) + Vector3(0.5, 0, 0.5) - g.player.eye_position()
+    var previous_yaw: float = g.player.rotation.y
+    var previous_pitch: float = g.player.head.rotation.x
+    g.player.rotation.y = atan2(-aim.x, -aim.z)
+    g.player.head.rotation.x = asin(aim.normalized().y)
+    Input.action_press("use")
+    await ticks(20)
+    Input.action_release("use")
+    g.player.rotation.y = previous_yaw
+    g.player.head.rotation.x = previous_pitch
+    check(g.world.get_block(pos.x, pos.y, pos.z) == Ids.PETAL and inv.get_stack(actor.active_slot()) != null, "segurar no criativo coloca só uma, sem consumo")
+    g.world.set_block(pos.x, pos.y-1, pos.z, Ids.AIR)
+    check(pos in g.world.unsupported_neighbors(pos + Vector3i.DOWN), "pétalas perdem suporte")
+    g.world.set_block(pos.x, pos.y, pos.z, Ids.AIR)
+    g.world.set_block(pos.x, pos.y-1, pos.z, Ids.GRASS)
+    inv.deserialize(saved)
+    actor.active_hand = old_hand
+    actor.creative = old_mode
+    actor.target = {}
+
+
 func run() -> void:
     cherry_surface()
     seed(121126)
@@ -253,6 +299,7 @@ func run() -> void:
     check(is_instance_valid(horse) and horse.rotation.z > 0.01, "queda gradual")
     await ticks(40)
     check(not is_instance_valid(horse), "remoção após animação")
+    await manual_petals(at + Vector3i(-2, 0, 2))
     var spot := Vector2i(at.x+2, at.z+2)
     g.world.set_block(spot.x,116,spot.y,Ids.CHERRY_LEAVES)
     g.petals._update_column(spot)

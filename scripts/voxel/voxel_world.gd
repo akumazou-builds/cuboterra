@@ -1104,6 +1104,8 @@ func area_progress(center: Vector3, radius: int) -> float:
 
 ## Plantas precisam de chão; tochas precisam de qualquer bloco sólido adjacente.
 func supports(id: int, p: Vector3i) -> bool:
+    if Ids.is_petal(id):
+        return is_solid(p.x, p.y - 1, p.z) and collision_height(p.x, p.y - 1, p.z) == 1.0
     if BlockDB.shape_of(id) != BlockDB.SHAPE_CROSS:
         return true
     if id == Ids.LONG_GRASS_TOP:
@@ -1126,7 +1128,7 @@ func unsupported_neighbors(p: Vector3i) -> Array:
         var off: Vector3i = o
         var q: Vector3i = p + off
         var id: int = get_block(q.x, q.y, q.z)
-        if id > 0 and BlockDB.shape_of(id) == BlockDB.SHAPE_CROSS and not supports(id, q):
+        if id > 0 and (BlockDB.shape_of(id) == BlockDB.SHAPE_CROSS or Ids.is_petal(id)) and not supports(id, q):
             out.append(q)
     return out
 

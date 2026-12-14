@@ -2,6 +2,8 @@
 
 ## Bosques e memória
 
+- [x] Testar item único, conversão de pilha antiga, oitavo clique sem consumo, devolução e perda do suporte.
+- [ ] Conferir em tela a seleção de pétalas nas duas mãos.
 - [x] Exercitar leitura estática zero, espaçamento entre candidatos e sete estados de pétalas sem colisão.
 - [ ] Observar a distribuição em tela, as bordas com chunks antigos e a leitura do F3 na versão de distribuição.
 - [ ] Na próxima revisão da mochila, conferir acompanhamento do cursor pela prévia e ausência de atualizações em repouso.
