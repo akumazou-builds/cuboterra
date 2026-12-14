@@ -127,7 +127,7 @@ static func _build_defs() -> Dictionary:
     d[Ids.FENCE] = _d("Cerca", 245, 245, 245, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.SHUTTER] = _d("Veneziana", 246, 246, 246, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.CRATE] = _d("Caixote", 247, 247, 247, 1.0, TOOL_AXE, 0, -1, "wood", {"act": ACT_CHEST})
-    d[Ids.TABLE] = _d("Mesa", 248, 248, 248, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.TABLE] = _d("Mesa", 248, 248, 248, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL,"act":ACT_WORKBENCH})
     d[Ids.CHAIR] = _d("Cadeira", 249, 249, 249, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.FALLEN_NUT] = _d("Noz", 15, 15, 15, 0.05, TOOL_NONE, 0, 0, "grass", {"shape": SHAPE_DETAIL})
     for i in range(4):

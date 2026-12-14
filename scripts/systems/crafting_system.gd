@@ -50,6 +50,10 @@ static func _build_recipes() -> Array:
     var wheat := Ids.WHEAT
     var clay := Ids.BRICK
     r.append_array([
+        _r(Ids.BREAD, 1, [[wheat,wheat,wheat]], true),
+        _r(Ids.APPLE_PIE, 1, [[Ids.APPLE,Ids.APPLE],[wheat,wheat]]),
+        _r(Ids.BERRY_TART, 1, [[Ids.BERRIES,Ids.BERRIES],[wheat,wheat]]),
+        {"id":Ids.MUSHROOM_STEW,"n":1,"unordered":[Ids.MUSHROOM_RED,Ids.MUSHROOM_BROWN,Ids.WHEAT]},
         _r(Ids.PLASTER, 4, [[Ids.CEMENT, Ids.SAND]]),
         _r(Ids.BEIGE_PLASTER, 2, [[Ids.PLASTER, Ids.DIRT]]),
         _r(Ids.TIMBER, 4, [[Ids.LOG_OAK], [Ids.LOG_OAK]]),

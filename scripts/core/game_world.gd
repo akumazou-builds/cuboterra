@@ -415,6 +415,10 @@ func _input(event: InputEvent) -> void:
         if chat.handle_key(event):
             get_viewport().set_input_as_handled()
         return
+    if player.seated and not inv_ui.visible and (event.is_action_pressed("jump") or event.is_action_pressed("crouch") or event.is_action_pressed("use")):
+        player.stand_up()
+        get_viewport().set_input_as_handled()
+        return
     var key := event as InputEventKey
     var slash: bool = key != null and key.pressed and not key.echo and (key.unicode == 47 or key.keycode == KEY_SLASH or key.physical_keycode == KEY_SLASH or key.keycode == KEY_KP_DIVIDE)
     if not inv_ui.visible and (event.is_action_pressed("command_chat") or slash):
@@ -511,6 +515,7 @@ func _on_settings_changed() -> void:
 # ------------------------------------------------------------------ morte e reaparecimento
 
 func _on_died() -> void:
+    player.stand_up()
     Sfx.play("death")
     count_event("Mortes")
     if hunger_games:
@@ -759,7 +764,7 @@ func save_game() -> void:
     if world == null or player == null:
         return
     if started:
-        var p: Vector3 = player.global_position
+        var p: Vector3 = player.seat_exit if player.seated else player.global_position
         meta["player"] = {
             "pos": [p.x, p.y, p.z], "yaw": player.rotation.y, "pitch": player.head.rotation.x,
             "health": stats.health, "hunger": stats.hunger, "air": stats.air,

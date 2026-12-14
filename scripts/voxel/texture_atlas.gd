@@ -121,13 +121,21 @@ static var _icons: Dictionary = {}
 
 
 # Células livres nos pacotes antigos. Respeita desenhos fornecidos pelo jogador.
-static func _icons_013(image: Image) -> void:
-    for tile in [205,206,207,208,183,186]:
+static func _icons_013(image: Image, original := false) -> void:
+    var shells := {207:"74a348",208:"dedbd0",183:"d57d43",186:"c9853d",
+        173:"eee2c5",174:"b77b58",175:"725242",176:"a35b32",177:"d6f3ff",
+        178:"c49062",179:"b7a3a0",180:"ad6435",181:"ffc43e",182:"439789"}
+    for tile: int in shells.keys()+[205,206,187,188,189,190]:
         var start := Vector2i((tile & 15)*32, (tile >> 4)*32)
+        if original and tile in range(173,183):
+            image.fill_rect(Rect2i(start,Vector2i(32,32)),Color.TRANSPARENT)
         if image.get_region(Rect2i(start, Vector2i(32,32))).get_used_rect().has_area():
             continue
+        if tile in [187,188,189,190]:
+            _meal(image,start,tile)
+            continue
         if tile not in [205,206]:
-            var shell: Color = {207:Color("#74a348"),208:Color("#dedbd0"),183:Color("#d57d43"),186:Color("#c9853d")}[tile]
+            var shell: Color = Color(shells[tile])
             var outline := Color("#422635")
             for y in range(1,15):
                 var width: int = [2,3,4,4,5,5,6,6,6,6,6,5,4,2][y-1]
@@ -142,6 +150,27 @@ static func _icons_013(image: Image) -> void:
                             color = Color("#76422c")
                     elif (x in [4,5,9,10] and y in [7,8]) or (x in [7,8] and y == 10):
                         color = outline
+                    elif tile in [173,174,175,176,178,179,180,181,182,177]:
+                        if tile == 181 and y in [5,11,12]:
+                            color = outline
+                        elif tile == 177 and y == 9 and x in [7,8,9]:
+                            color = Color("ed742d")
+                        elif tile == 174 and ((x<7 and y<6) or (x>8 and y>10)):
+                            color = Color("fff1cd")
+                        elif tile == 175 and y in [4,5] and abs(2*x-15)>4:
+                            color = Color("ebcd94")
+                        elif tile in [176,178] and y<=6 and x in [6,7,8]:
+                            color = Color("fff1cd" if tile==176 else "693d33")
+                        elif tile == 180 and y<7 and (x+2*y)%4==0:
+                            color = Color("ffe4ab")
+                        elif tile == 179 and x in [6,9] and y<6:
+                            color = Color("f9a7ad")
+                        elif tile == 182 and y>10:
+                            color = Color("a7daba")
+                        elif tile == 173 and y in [6,7,8,9,10] and x in range(4,12):
+                            color = Color("a57661")
+                        elif tile in [174,175,176,178,179,180] and y in [10,11,12] and x in range(5,11):
+                            color = Color("edb69a" if tile in [174,175,179] else "f7d299")
                     elif tile == 208 and y in [11,12] and x in [5,7,9]:
                         color = outline
                     elif tile == 183 and y >= 10:
@@ -164,6 +193,29 @@ static func _icons_013(image: Image) -> void:
                     image.fill_rect(Rect2i(start+Vector2i(i*2,2),Vector2i(30-i*2,2*(i-9))),Color("#a8dada"))
 
 
+static func _meal(image: Image, start: Vector2i, tile: int) -> void:
+    var edge := Color("512b28")
+    for y in range(3,14):
+        var width: int = [2,4,5,6,7,7,7,7,6,5,4][y-3]
+        if tile != 187:
+            width = [0,0,3,6,7,7,7,6,6,5,4][y-3]
+        for x in range(8-width,8+width):
+            var c := Color("dc8238") if y<11 else Color("ab5028")
+            if tile==187 and (x+y)%5<2 and y<10:
+                c = Color("ffda84")
+            if tile!=187 and y<10:
+                c = Color("f7c75b")
+                if y>=6 and y<=8 and x>2 and x<13:
+                    c = Color(["bd3826","88345e","99512e"][tile-188])
+                    if (3*x+y)%5==1:
+                        c = Color("ffb050" if tile!=190 else "add161")
+            if tile==190 and y>=10:
+                c = Color("589495" if y==10 else "326070")
+            if x in [8-width,7+width] or y==13 or y==(3 if tile==187 else 5):
+                c = edge
+            image.fill_rect(Rect2i(start+Vector2i(x,y)*2,Vector2i(2,2)),c)
+
+
 static func get_image() -> Image:
     if _image == null:
         var img := Image.new()
@@ -177,7 +229,7 @@ static func get_image() -> Image:
             img.set_data(ATLAS_SIZE, ATLAS_SIZE, false, Image.FORMAT_RGBA8, data)
         if img.get_format() != Image.FORMAT_RGBA8:
             img.convert(Image.FORMAT_RGBA8)
-        _icons_013(img)
+        _icons_013(img,true)
         _original = img
         _image = img
         if FileAccess.file_exists(CUSTOM_ATLAS):

@@ -150,7 +150,50 @@ func _ready() -> void:
     body.height = 1.8
 
 
+var seated := false
+var seat_cell := Vector3i.ZERO
+var seat_exit := Vector3.ZERO
+var _seat_yaw := 0.0
+
+
+func sit(cell: Vector3i) -> bool:
+    if seated or is_instance_valid(mount) or world.is_solid(cell.x,cell.y+1,cell.z) or world.is_solid(cell.x,cell.y+2,cell.z):
+        return false
+    seat_cell = cell
+    seat_exit = global_position
+    _seat_yaw = rotation.y
+    seated = true
+    velocity = Vector3.ZERO
+    rotation.y = PI
+    body.pos = Vector3(cell)+Vector3(.5,.53,.56)
+    global_position = body.pos
+    head.position.y = .93
+    world.block_changed.connect(_seat_changed)
+    return true
+
+
+func _seat_changed(cell: Vector3i, _old: int, _new: int) -> void:
+    if cell == seat_cell:
+        stand_up()
+
+
+func stand_up() -> void:
+    if not seated:
+        return
+    seated = false
+    world.block_changed.disconnect(_seat_changed)
+    rotation.y = _seat_yaw
+    head.position.y = EYE_STAND
+    _avatar.position.y = 0
+    body.pos = seat_exit
+    global_position = seat_exit
+    fall_peak = seat_exit.y
+    velocity = Vector3.ZERO
+    _animate_player(0)
+
+
 func teleport(p: Vector3) -> void:
+    stand_up()
     dismount()
     _landing = 0.0
     body.pos = p
@@ -337,6 +380,10 @@ func _animate_player(delta: float) -> void:
         _avatar_arms[1].rotation.x = hold + 0.34 * stride_angle + 1.18 * hit - 0.27 * windup + 0.24 * jump_pose
         _avatar_wrist.rotation.x = -0.27 * hit + 0.23 * eat
         _avatar.position.y = -0.23 if sneaking else lift * 0.042
+        if seated:
+            _avatar.position.y = -.72
+            for leg in _avatar_legs:
+                leg.rotation.x = 1.46
         _avatar.rotation.z = -0.037 * stride_angle
         _avatar_head.position.y = head.position.y - _avatar.position.y
         _avatar_head.rotation.x = head.rotation.x
@@ -510,6 +557,8 @@ func _unhandled_input(event: InputEvent) -> void:
             _turn_sway = _turn_sway.clamp(Vector2(-0.32, -0.32), Vector2(0.32, 0.32))
             var sens: float = Settings.mouse_sens * 0.0175
             rotate_y(-mm.relative.x * sens)
+            if seated:
+                rotation.y = PI+clampf(wrapf(rotation.y-PI,-PI,PI),-1.1,1.1)
             var dy: float = mm.relative.y * sens
             if Settings.invert_y:
                 dy = -dy
@@ -528,6 +577,7 @@ func take_damage(amount: float, source_pos: Vector3 = Vector3.ZERO, knock: float
         return
     var reduction: float = inventory.armor_reduction() if inventory != null else 0.0
     if stats.damage(amount * (1.0 - reduction)):
+        stand_up()
         if inventory != null:
             inventory.wear_armor(amount)
         if knock > 0.0:
@@ -564,7 +614,7 @@ func _update_sneak(want: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
-    if world == null or frozen:
+    if world == null or frozen or seated:
         return
     delta = minf(delta, 0.05)
     if is_instance_valid(mount):

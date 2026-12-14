@@ -167,7 +167,7 @@ func _physics_process(delta: float) -> void:
         return
     _place_cd = maxf(0.0, _place_cd - delta)
     _creative_cd = maxf(0.0, _creative_cd - delta)
-    if not player.input_enabled or player.frozen or player.spectator or is_instance_valid(player.mount):
+    if not player.input_enabled or player.frozen or player.spectator or player.seated or is_instance_valid(player.mount):
         _stop_mining()
         _eat_time = 0.0
         _attack_pending = false
@@ -530,6 +530,13 @@ func _handle_use(delta: float) -> void:
     _use_pending = false
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
+    if not target.is_empty() and not player.sneaking and target.id in [Ids.CHAIR,Ids.BENCH]:
+        if pressed:
+            if not mobs.cell_blocked(target.pos) and player.sit(target.pos):
+                message.emit("Espaço ou Shift para levantar.")
+            else:
+                message.emit("Assento ocupado ou sem espaço.")
+        return
     if not target.is_empty() and not player.sneaking and (target.id == Ids.BED or (target.id >= Ids.BED_END and target.id <= Ids.LAST_STATE)):
         if pressed:
             _rest(target.pos,target.id)
