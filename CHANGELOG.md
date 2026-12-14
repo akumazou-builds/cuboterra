@@ -1,5 +1,14 @@
 # Histórico do Cuboterra
 
+## 0.1.3.2 · fase 2 em desenvolvimento
+
+- Cama manual com dois blocos, sono até as 7h, mesas de fabricação e assentos. Moradores usam a aproximação da escada, fecham as portas após a passagem e começam a voltar às 18h30.
+- Colisão local entre jogador, humanos e hostis, reação visual ao dano, fuga a 5,2 blocos/s e retorno a 3,25. Arco dos arqueiros com pivô próprio no punho.
+- Lavradores e apicultores com lotes, coleta e barris de produção. Falas e conversas contextuais. Os dez ovos antigos seguem a estética dos três novos.
+- Comidas 367–370 e escudo 371. Defesa frontal, brasão RGB8 copiado do quadro, desgaste, animação e transporte entre pilhas. Esqueletos têm recarga de 2,25 s e recuo menor no alvo que zumbis.
+- Luz portátil no material do terreno, postes de rua e dificuldade Complicado. Dificuldade antiga 3 migra para Difícil 4. O novo campo difficulty_v2 distingue os formatos.
+- 192 itens no Criativo e 109 receitas estáticas. Nove suítes de fontes. Sem pacote de publicação.
+
 ## Correções após testes da 0.1.3.1
 
 - Noz e três ovos na paleta, com ícones próprios e auditoria independente de registros e slots.

@@ -1,4 +1,28 @@
-# Continuidade · Cuboterra 0.1.3.1 · fase 1 concluída nos fontes
+# Continuidade · Cuboterra 0.1.3.2 · fase 2 em desenvolvimento
+
+## Estado da fase 2 · dev/0.1.3.2
+
+Base 5070f4b2 da fase 1. Código em 9e53fbb2. Continuar pela ponta da branch de desenvolvimento. A publicação continua na 0.1.2. Não houve exportação, ZIP ou atualização de main. O pedido de aprovação do plano em FASE_2.md é histórico.
+
+Godot Standard 4.7.2 Linux headless, importação, lint de 61 scripts sem avisos, algoritmos e nove suítes aprovados nos fontes. A suíte lake esperava a versão anterior. Após atualizar o teste, as seis verificações passaram. O ensopado exigiu a ordem canônica dos IDs. A colisão expôs bloqueios na porta e no trajeto do apicultor. A solução inclui desvio local e replanejamento limitado. O nascimento natural aguarda dados dos chunks vizinhos após a detecção de áreas aparentemente escuras durante o carregamento.
+
+- `actor_contacts.gd` indexa corpos por setores de 2×2. A física usa subpassos. A navegação mantém busca local e fila de planos.
+- `village_work.gd` calcula os pontos por lote, usa o turno, um temporizador de ação e o evento de colmeia cheia. world.json preserva village_crops, village_rows e village_bees. O tipo 6 continua com o apiário. Os quadros de tipo 7 não são consumidos.
+- Pilhas antigas mantêm o formato de quatro campos. Apenas escudos pintados usam o quinto, RGB8 de 128×128 comprimido. Cache de 16 pinturas. Um mundo criado nos fontes 0.1.3.1 foi reaberto duas vezes com gravação intermediária. Preservou nove nozes, arco com durabilidade 37, mão esquerda ativa e Difícil.
+- `local_light` combina céu e emissores locais na tentativa de nascimento e no F3. A luz portátil atualiza parâmetros de material sem refazer malhas. O horizonte permanece separado da simulação com meta gerenciada de 4 GiB.
+
+### Rota de CPU na semente 121126
+
+Raio 8, 1.200 amostras por rodada. Tempos das callbacks em microssegundos. A dispersão dos máximos impede concluir ganho geral. O parâmetro `--fixed-fps 60` só foi usado no benchmark.
+
+| Fontes | Mediana | p95 | p99 | Máximo |
+|---|---:|---:|---:|---:|
+| 0.1.3.1 A | 363 | 1385 | 4071 | 17376 |
+| 0.1.3.2 A | 398 | 1225 | 4278 | 9728 |
+| 0.1.3.1 B | 377 | 1528 | 4660 | 13708 |
+| 0.1.3.2 B | 369 | 1315 | 4251 | 18300 |
+
+Veja CHECKLIST_DE_BUILD.md e KNOWN_ISSUES.md para os retestes. As seções abaixo registram as etapas anteriores.
 
 ## Revisão da fase 1 · b74b41e6
 

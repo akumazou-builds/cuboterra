@@ -1,5 +1,13 @@
 # Limitações e riscos
 
+## Fase 2 · validação pendente
+
+- Linux headless não comprova a aparência das poses e da iluminação, a leitura dos ícones, o som audível nem o FPS no Windows. O Xorg local não abriu os sockets. Conferir os dois lados do escudo, a mão do arqueiro em repouso e na mira, o recuo dos moradores e o enquadramento ao dormir.
+- A luz local usa distância radial, sem sombras por parede. Os postes e barris são gerados em terreno novo. Chunks antigos preservam construções existentes. Uma cama antiga incompleta precisa ser recolocada. Ruas sem iluminação podem exigir lanternas.
+- Os testes de trabalho usaram uma colmeia levada ao nível 5 e prazo de trabalho adiantado. O ciclo natural de abelhas é coberto separadamente. Confirmar um turno completo em tempo real. Rotas muito congestionadas, entradas bloqueadas e vilas grandes em declive ainda exigem observação.
+- O teste da vila iluminada cobre a semente 1. A luz só impede nascimento natural no ponto avaliado. Monstros vindos de fora ainda podem entrar.
+- O ensaio de CPU não mede VRAM, consumo total do processo nem transições visuais no voo. Conferir savana, lavanda, rios e vilas atravessando fronteiras em ambos os sentidos.
+
 ## Revisão pós-jogatina
 
 A geração não reescreve chunks já salvos. Quartos antigos podem não ter as camas necessárias. Caminhos completamente bloqueados ou camas removidas impedem o sono. O teste de noite cobre a vila inicial da seed 121126. Faltam trajetos longos em vilas grandes. A página de lavanda da seed 1 em (0,0) passou de 9,1 MB para 14,2 MB e depois 12,3 MB com instâncias. A comparação externa em OpenGL foi parcial, antes da troca para instâncias. Ainda falta a conferência visual em movimento e a validação dos scripts com executável exportado.

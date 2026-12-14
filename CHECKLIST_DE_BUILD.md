@@ -1,10 +1,19 @@
 # Verificações da build
 
+## 0.1.3.2 · verificação nos fontes
+
+- [x] Godot Standard 4.7.2 Linux headless, importação, lint e algoritmos. Nove suítes em dados descartáveis, sem tempo fixo.
+- [x] check_release com 192 entradas e 192 slots, 109 receitas, nomes, duplicatas, estados internos, ícones, 65.536 alturas, 5.398 colunas com água e 875 troncos sem divergência.
+- [x] demo 31, lake 6, ecology 27, ai_audio 76, weather 11, village_blocks 97, frontier 117 e phase2 41 verificações. Incluir phase2 nas próximas rodadas de fontes e pacote.
+- [x] Testar dano frontal e traseiro, obstáculos, brasão após troca, descarte, coleta e reabertura, refeições, assentos, lavoura, mel, luz e dificuldade. A rodada da semente 1 encontrou 3.057 pisos elegíveis e zero no nível 1 com a vila carregada.
+- [ ] Conferir no Windows a vila em tempo real, duração da fuga, mão do arqueiro, poses de defesa e sono, colisões em multidões, tochas e inventário em diferentes FOVs. Ouvir o áudio e medir tempos de quadro e RAM em voo.
+- [ ] Aguardar pedido de build antes de exportar ou testar o pacote.
+
 ## Obrigatório em cada build
 
 - [x] Nos fontes, cruzar o contrato independente de IDs com registros, nomes, ícones, pilhas e slots. Exercitar noz e ovos. Testar a ausência de um registro em cópia descartável.
 - [ ] Atualizar o contrato em tools/check_release.gd com cada novo item público. Impedir duplicatas e exposição de estados internos.
-- [ ] Exigir saída bem-sucedida de check_release nos fontes e no pacote incorporado. Repetir as oito suítes no PCK extraído do artefato final, conferir logs, testar o uso dos novos itens e registrar contagens antes da entrega.
+- [ ] Exigir saída bem-sucedida de check_release nos fontes e no pacote incorporado. Repetir as nove suítes no PCK extraído do artefato final, conferir logs, testar o uso dos novos itens e registrar contagens antes da entrega.
 
 ## Fase 1 · fontes
 
@@ -54,7 +63,7 @@
 
 - [ ] Conferir versão do projeto, menu, documentação e licenças.
 - [ ] Conferir cada ID novo no Criativo, inclusive ícone, pilha, mãos, descarte, obtenção, fabricação e uso. Conferir estados internos excluídos.
-- [ ] Rodar importação limpa, lint, algoritmos e oito suítes conforme PROJECT_STATE.md. Repetir as suítes no PCK exportado.
+- [ ] Rodar importação limpa, lint, algoritmos e nove suítes conforme PROJECT_STATE.md. Repetir as suítes no PCK exportado.
 - [ ] Conferir E, Tab, botão direito, transferência e recuperação da carga, subida de degraus e reações de dano em áudio espacial.
 - [ ] Abrir mundos novos e cópias de antigos, salvar, reabrir e conferir inventário, entidades, configurações e colmeias.
 - [ ] Testar interface, câmeras, iluminação, som e controles em Windows. Comparar tempos de quadro, memória e pausas na mesma rota.

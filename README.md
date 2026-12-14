@@ -1,4 +1,31 @@
-# Cuboterra 0.1.3.1 · fase 1 nos fontes
+# Cuboterra 0.1.3.2 · fontes de desenvolvimento
+
+## Fase 2 em desenvolvimento
+
+**Combate.** Na bancada, faça o escudo com uma fileira de tábua, lingote de ferro e tábua, três tábuas na segunda fileira e uma tábua central na última. Segure R para defender com qualquer mão. Com o escudo ativo, também vale segurar o botão direito. A defesa cobre 120° à frente, reduz a velocidade e desgasta o escudo no Sobrevivência. O escudo tem 160 pontos de durabilidade. Para aplicar um brasão, clique com ele na face pintada de um quadro. A cópia não muda quando você edita o quadro depois.
+
+**Luz e dificuldade.** Uma tocha equipada em qualquer mão ilumina a área próxima. Duas tochas usam a mesma fonte. Consulte o nível de luz no F3. Só o nível 1 permite nascimento natural de hostis em piso elegível. Ovos do Criativo continuam manuais. Escolha a dificuldade na criação do mundo ou use `/dificuldade complicado`. A escolha é gravada ao salvar.
+
+| Dificuldade | Intervalo entre rodadas de nascimento | Limite natural de hostis |
+|---|---:|---:|
+| Pacífico | Desativado | 0 |
+| Fácil | 12 s | 4 |
+| Normal | 8 s | 6 |
+| Complicado | 5,5 s | 7 |
+| Difícil | 3,5 s | 8 |
+
+Cada rodada tenta até três posições e acrescenta no máximo um hostil. Mudar para Pacífico interrompe os nascimentos naturais. Criaturas já presentes permanecem.
+
+**Dormir e sentar.** Coloque uma cama olhando para a direção da cabeceira, sobre dois espaços livres e apoiados. Clique com o botão direito em uma das pontas à noite para dormir até as 7h. Camas ocupadas ou obstruídas recusam o uso. Quebre e recoloque camas antigas de uma parte. O botão direito também serve para sentar em cadeiras e bancos ou abrir a fabricação na mesa. Espaço, Shift ou novo clique direito levantam o jogador.
+
+**Vilas.** Experimente `/vila` na semente 1. Os turnos de trabalho vão das 7h às 12h e das 14h às 18h. Um adulto por lote produtivo visita a plantação ou o apiário. A lavoura rende até seis unidades por turno e volta a crescer no próximo turno elegível depois de 120 segundos de jogo. O apicultor espera a colmeia encher. O barril junto à entrada recebe a produção. Se estiver cheio ou ausente, o produto cai no local. Nem toda vila tem apiário.
+
+| Comida | Receita | Fome recuperada |
+|---|---|---:|
+| Pão camponês | Três trigos em linha na bancada | 5 |
+| Torta de maçã | Duas maçãs acima de dois trigos | 9 |
+| Tortinha silvestre | Duas frutas silvestres acima de dois trigos | 7 |
+| Ensopado de cogumelos | Cogumelo vermelho, castanho e trigo em qualquer ordem | 8 |
 
 ## Itens criativos da revisão
 
@@ -10,7 +37,7 @@ Abra a mochila com E. Mova o cursor para o personagem acompanhar a mira e arrast
 
 Os dois maiores portes de vila, de 18 a 48 lotes, recebem dois postos de arqueiros na praça, além dos cavaleiros. A vila inicial é média. Procure esquilos em carvalhos com chão livre. Cada toca permite uma noz no chão até a coleta. O esquilo volta ao tronco, descansa e sai outra vez.
 
-O horizonte próximo usa uma amostra por bloco. A distância de simulação continua independente. Ver [FASE_2.md](FASE_2.md) para retomar o trabalho.
+O horizonte próximo usa uma amostra por bloco. A distância de simulação continua independente. Veja o histórico em [FASE_2.md](FASE_2.md).
 
 O terreno mantém os desenhos de 32 px de perto e filtra as texturas ao longe. Casas têm cama no térreo, sobrados têm duas no andar superior e tavernas têm uma no térreo.
 
@@ -22,7 +49,7 @@ Em terreno novo do layout atual, as cerejeiras têm espaçamento mínimo de sete
 
 ## Vilas em teste na 0.1.3.1
 
-Use /vila na seed 121126. Os moradores conversam em duplas pela vila e voltam para casa em grupos às 19h, 20h e 21h. Dois cavaleiros a pé defendem a área simulada, inclusive à noite. No Criativo, os zumbis podem perseguir moradores enquanto ignoram o jogador.
+Use /vila na seed 121126. Os moradores conversam em duplas pela vila e voltam para casa em grupos às 18h30, 18h45 e 19h. Dois cavaleiros a pé defendem a área simulada, inclusive à noite. No Criativo, os zumbis podem perseguir moradores enquanto ignoram o jogador.
 
 Use o botão direito sem agachar para abrir e fechar portas, portões e alçapões. Mire na folha lateral quando a porta estiver aberta. O som de madeira usa o volume de Efeitos. Para uma porta lateral, olhe ao longo do eixo X ao posicionar a porta. Uma porta custa seis tábuas em duas colunas de três e o alçapão usa duas fileiras de três. Cada receita rende duas unidades.
 
