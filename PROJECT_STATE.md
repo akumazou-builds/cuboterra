@@ -1,4 +1,19 @@
-# Continuidade · Cuboterra 0.1.3.3 · fase 3 em desenvolvimento
+# Continuidade · Cuboterra 0.1.3.3 · fase 3 concluída nos fontes
+
+## Fechamento nos fontes · dev/0.1.3.3
+
+A main permanece na 0.1.2. Próxima fase prevista no ROADMAP, sem exportação. IDs de bloco 107 e 108 para armário e estante, separados dos estados de cama até 106. Itens 372 e 373 para balde vazio e cheio. Texturas nas células livres 78, 79, 95 e 110, geradas na carga do atlas. Os móveis usam entidades tipo 3, sem alterar o formato das pilhas. A coleta consulta o raio de mira apenas na ação. As casas usam a planta compartilhada e preservam os chunks salvos.
+
+Godot Standard 4.7.2 Linux headless, dados descartáveis. Importação, lint de 61 scripts, algoritmos, release com 196 IDs e slots e 112 receitas, demo 31, lake 6, ecology 40, ai_audio 76, weather 11, village_blocks 115, frontier 125, phase2 49, phase3 23 e spawn 7. O teste de mobiliário usou inicialmente texto inválido para o brasão. A repetição usa RGB8 comprimido. A auditoria de pilhas exigiu declarar Variant explicitamente. Uma cópia de mundo criada nos fontes 0.1.3.2 foi reaberta, salva e reaberta na 0.1.3.3. Escudo com durabilidade 98, caixote em (2,105,-1) e nove nozes no espaço de índice 23 preservados.
+
+Rota 121126, raio 8, 1.200 amostras de callbacks em CPU, uma rodada por versão com tempo fixo apenas no benchmark. Tempos em microssegundos.
+
+| Fontes | Mediana | p95 | p99 | Máximo |
+|---|---:|---:|---:|---:|
+| 0.1.3.2 | 625 | 5632 | 12335 | 68478 |
+| 0.1.3.3 | 617 | 5089 | 8105 | 38582 |
+
+Uma rodada não demonstra ganho geral nem mede FPS, GPU ou RAM total.
 
 ## 0.1.3.3 · primeiro incremento
 

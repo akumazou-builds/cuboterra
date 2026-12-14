@@ -1,14 +1,14 @@
 # Próximos passos
 
-## Fase 3 em andamento
+## Continuidade
 
-Primeiro passo de água em teste nos fontes. Próximas decisões com o jogador incluem novas regras da água, construção, comportamento e capacidade de armários e estantes. Manter a sequência de nove fases abaixo.
+A próxima fase planejada é a 0.1.3.4. Antes de publicar, revisar em jogo a interação dos móveis, o fluxo da água, a iluminação e os percursos dos moradores.
 
 ## Reteste da fase 2
 
 Conferir a vila em jogo ao anoitecer, a saída pela manhã, a fuga e o retorno. Voar sobre os campos de lavanda e cruzar uma margem de rio. Validar a paleta e o executável na próxima build autorizada.
 
-Iniciar a fase 3 em dev/0.1.3.3 seguindo [FASE_3.md](FASE_3.md). Validar iluminação das ruas, turnos de trabalho, colisões nos trajetos, escudos pintados, arco do arqueiro e transição do horizonte.
+Consultar o histórico em [FASE_3.md](FASE_3.md). Validar iluminação das ruas, turnos de trabalho, colisões nos trajetos, escudos pintados, arco do arqueiro e transição do horizonte.
 
 Conferir a transição do horizonte ao sobrevoar uma savana de dia e ao anoitecer.
 
@@ -28,7 +28,7 @@ Cada fase terá uma subversão e uma rodada de testes antes de avançar.
 
 1. 0.1.3.1 concluída nos fontes · mãos, inventário 3D, movimento em primeira pessoa, vilas, fauna e horizonte.
 2. 0.1.3.2 encerrada nos fontes · combate, escudos com pinturas, luz portátil, dificuldades, vilas e alimentação.
-3. 0.1.3.3 · água, construção, armários, estantes e vilas.
+3. 0.1.3.3 concluída nos fontes · água, construção, armários, estantes e vilas.
 4. 0.1.3.4 · aparência de jogadores e animais e personalização de skin.
 5. 0.1.3.5 · cavernas, dungeons e progressão de chefes.
 6. 0.1.3.6 · multiplayer local.

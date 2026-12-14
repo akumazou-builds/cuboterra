@@ -1,6 +1,13 @@
 # Verificações da build
 
-## 0.1.3.3 · em desenvolvimento
+## 0.1.3.3 · fontes
+
+- [x] Importação, lint, algoritmos e onze suítes. Catálogo com 196 IDs e slots, ícones, nomes, pilhas e 112 receitas.
+- [x] Coleta e reposição da fonte, recusa de corrente, união de lajes, móveis de vila, receitas da estante, conteúdo pintado após reabertura e queda única.
+- [x] Mundo 0.1.3.2 reaberto duas vezes com gravação intermediária. Rota de CPU nas duas versões.
+- [ ] Inspeção visual e manual do catálogo, desempenho, som e estabilidade no Windows. Exportação apenas mediante solicitação.
+
+## 0.1.3.3 · primeiro incremento
 
 - [x] Repetir as nove suítes originais, `check_phase3.gd` e `check_spawn.gd` em dados descartáveis, sem tempo fixo. Revisar falhas intermitentes em portas e dormitórios.
 - [ ] Testar visualmente queda, correnteza, margens e reabertura em terreno editado. Comparar custo de leitura de chunks com rios na rota de referência.

@@ -1,10 +1,24 @@
-# Cuboterra 0.1.3.3 · fase 3 em desenvolvimento
+# Cuboterra 0.1.3.3 · fase 3 concluída nos fontes
+
+## Novidades da fase 3
+
+Use o botão direito com o balde de ferro para recolher uma fonte. Correntes e quedas não enchem o balde. Com o balde cheio, mire numa face livre para devolver a fonte. O balde permanece na mão ativa. Para construir um bloco de pedra, coloque uma segunda laje sobre a face superior da primeira.
+
+O armário abre 27 espaços. A estante abre as receitas disponíveis com os ingredientes da mochila. Clique em **Conteúdo** para acessar os 27 espaços da estante. Ambos devolvem o conteúdo ao quebrar. Procure os dois em casas recém-geradas, acima do baú e do barril.
+
+| Fabricação na bancada | Fileira superior | Fileira central | Fileira inferior |
+|---|---|---|---|
+| Balde de ferro | Ferro, vazio, ferro | Vazio, ferro, vazio | Vazia |
+| Armário | Três tábuas | Tábua, baú, tábua | Graveto, vazio, graveto |
+| Estante | Três tábuas | Graveto, caixote, graveto | Três tábuas |
+
+Use lingotes para a receita do balde.
 
 ## Água na 0.1.3.3
 
 Para testar em uma cópia de mundo, abra um canal plano, coloque uma fonte e salve imediatamente. Ao reabrir a região, a água deve percorrer até sete blocos sobre piso sólido. Retire a fonte para observar o recuo. A versão publicada continua na 0.1.2.
 
-A fase 3 prossegue em [FASE_3.md](FASE_3.md).
+Consulte o histórico da fase em [FASE_3.md](FASE_3.md).
 
 Ao quebrar uma cama ocupada, o morador acorda perto da parte removida. Destruir uma colmeia libera os hóspedes com seu néctar. O esquilo sobrevive à retirada do tronco e continua andando sem toca.
 

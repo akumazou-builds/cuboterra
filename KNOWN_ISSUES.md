@@ -1,6 +1,10 @@
 # Limitações e riscos
 
-## 0.1.3.3 em desenvolvimento
+## 0.1.3.3 · revisão humana pendente
+
+Verificar a leitura dos ícones dos baldes e a troca entre receitas e conteúdo da estante em diferentes resoluções. Os móveis são cubos de faces laterais iguais, sem animação de portas. Casas já gravadas não recebem móveis retroativamente. A união das lajes produz pedra comum. Conferir transições no voo, turnos completos, áudio, FPS e RAM do processo no Windows.
+
+## 0.1.3.3 · primeiro incremento
 
 - Confirmar visualmente a saída da cama, do ninho e da toca em locais apertados. Sem saídas disponíveis, as abelhas podem compartilhar a célula liberada. Esquilos que perderam o tronco não constroem uma nova toca.
 - A verificação de cobertura usa a altura opaca da coluna. O jogo pode considerar uma área coberta pelo jogador como caverna se houver piso natural e espaço livre. A iluminação de tochas continua radial, sem oclusão por paredes.

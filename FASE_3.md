@@ -1,8 +1,12 @@
-# Cuboterra 0.1.3.3 · transição para o Codex
+# Cuboterra 0.1.3.3 · fase 3 concluída nos fontes
+
+## Conclusão nos fontes
+
+O escopo implementado e as receitas estão no README. O catálogo passou a 196 itens e 112 receitas. A seção de transição abaixo documenta a base da fase 2. O roteiro de onze suítes segue válido. Consulte PROJECT_STATE.md para medições e KNOWN_ISSUES.md para os testes humanos pendentes.
 
 ## Primeiro incremento · água
 
-A etapa de diagnóstico começou após aprovação do plano. A lista de testes abaixo inclui agora `phase3` e `spawn`. A escala de luz foi revisada a pedido do jogador. O nível 2 de luar permite nascimento sem iluminação artificial. A nova suíte usa chunks descartáveis e chama o processamento de lotes diretamente. As expansões de jogabilidade permanecem em discussão.
+A etapa de diagnóstico começou após aprovação do plano. A lista de testes abaixo inclui agora `phase3` e `spawn`. A escala de luz foi revisada a pedido do jogador. O nível 2 de luar permite nascimento sem iluminação artificial. A nova suíte usa chunks descartáveis e chama o processamento de lotes diretamente. As escolhas finais estão no README.
 
 ## Registro original da transição
 

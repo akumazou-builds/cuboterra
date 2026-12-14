@@ -1,6 +1,12 @@
 # Histórico do Cuboterra
 
-## 0.1.3.3 · em desenvolvimento
+## 0.1.3.3 · conclusão nos fontes
+
+- Transporte de fontes com balde de ferro e união de duas lajes em pedra.
+- Armário e estante com 27 espaços individuais, acesso a receitas pela estante e integração em casas novas.
+- 196 espaços no Criativo e 112 receitas. Auditoria de gravação e leitura das pilhas, retirada de conteúdo e reabertura dos móveis.
+
+## 0.1.3.3 · primeiro incremento
 
 - Luz de 1 a 9, nascimento em cavernas escuras e sob luar, proteção por emissores locais e cinco dificuldades no menu de pausa. O bloqueio do Hunger Games permanece até a morte.
 - Moradores da mesma casa escalonam a partida. Quebrar a cama acorda o ocupante no local. Abelhas saem por posições distintas quando possível. Esquilos sem toca permanecem no mundo.
