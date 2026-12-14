@@ -234,7 +234,11 @@ func riding() -> void:
     g = current_scene
     while not g.started:
         await physics_frame
-    await ticks(18)
+    # A população é restaurada por temporizador (0,4 s) após ativar os chunks.
+    for frame in range(180):
+        if g.mobs.animals.any(func(a): return a.kind == 3 and a.saddle and a.cargo[0] != null):
+            break
+        await physics_frame
     var restored := false
     for animal in g.mobs.animals:
         if animal.kind == 3 and animal.saddle and animal.cargo[0] != null:
