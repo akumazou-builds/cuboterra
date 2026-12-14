@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.3.3 · ampliação de construção e vilas
+
+- 297 itens no Criativo e 210 receitas estáticas. Filtros de catálogo, busca por nome ou ID e livro de receitas com tábuas misturadas.
+- Lajes, escadas orientáveis, pilares, cercas e pisos em oito materiais. Dez pigmentos, lã tingível, concreto e vidro coloridos.
+- Bétula, nogueira, centáurea e margarida. Portas, alçapões e barcos de quatro espécies adicionais. Remos animados e direção persistente.
+- Novas falas, ordenha, colheita, coleta de mel, estoques individuais, compra por cobre e defesa da vila contra agressões do jogador. Ajuste da passagem compartilhada na volta às camas.
+
 ## 0.1.3.3 · conclusão nos fontes
 
 - Transporte de fontes com balde de ferro e união de duas lajes em pedra.

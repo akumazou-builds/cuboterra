@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## 0.1.3.3 · ampliação
+
+- Testar em tela os filtros e o foco de teclado, o contraste dos pigmentos, a transparência dos vidros, os remos nas duas câmeras e pacotes de textura personalizados. O atlas gerado em RAM tem 512 × 1024 pixels. O PNG de entrada continua em 512 × 512.
+- Observar turnos inteiros em tempo real com vacas em movimento e várias famílias usando a mesma porta. Em uma execução anterior ao ajuste da soleira, três moradores se bloquearam na entrada. Os testes automatizados aceleram o expediente por passos e concluem os temporizadores de serviço diretamente.
+- A ordenha depende de um adulto disponível, espaço para a vaca e caminho livre. O ordenhador busca animais ativos num raio de 24 blocos. O alerta da guarda é local e temporário, sem histórico de reputação no save.
+- Há apenas dois IDs de bloco livres no byte atual, 254 e 255. Planejar a próxima ampliação antes de criar novos estados persistentes. Evitar abrir mundos atualizados numa versão mais antiga.
+
 ## 0.1.3.3 · revisão humana pendente
 
 Verificar a leitura dos ícones dos baldes e a troca entre receitas e conteúdo da estante em diferentes resoluções. Os móveis são cubos de faces laterais iguais, sem animação de portas. Casas já gravadas não recebem móveis retroativamente. A união das lajes produz pedra comum. Conferir transições no voo, turnos completos, áudio, FPS e RAM do processo no Windows.

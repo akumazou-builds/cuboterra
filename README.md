@@ -1,5 +1,28 @@
 # Cuboterra 0.1.3.3 · fase 3 concluída nos fontes
 
+## Trabalho e comércio nas vilas
+
+Experimente `/vila` na semente 1 durante o expediente, das 7h às 12h ou das 14h às 18h. Mire em um produtor acordado e use o botão direito com a mão vazia. A compra é de uma unidade. Deixe espaço na mochila e leve lingotes de cobre.
+
+| Produtor | Condição para produzir | Preço |
+|---|---|---|
+| Lavrador | Chegar à plantação e colher trigo sobre terra | 1 lingote |
+| Ordenhador | Alcançar uma vaca adulta em repouso, sem parede entre os dois | 2 lingotes por frasco |
+| Apicultor | Chegar ao apiário e esvaziar uma colmeia cheia | 3 lingotes por frasco |
+
+Cada produtor guarda até 32 unidades em seu estoque privado, salvo por vila e morador. A oferta mostra o produto, o preço e seu saldo de cobre. A vaca precisa de 120 segundos de jogo entre ordenhas. Beber leite recupera quatro pontos de fome e devolve o frasco. Uma vila com ordenhador pode receber uma vaca inicial quando houver espaço livre e a fauna local permitir. Se ela morrer, será preciso encontrar outra.
+
+Atingir um humano da vila interrompe as vendas e alerta os defensores por 45 segundos de jogo a partir da última agressão. Cavaleiros perseguem na área da vila e arqueiros presentes nas torres atiram se tiverem visão do alvo. Os moradores derrotados se recuperam após 30 segundos, mantendo tudo o que guardaram. Não há saque nem crédito de abate.
+
+## Catálogo, materiais e barcos
+
+Abra o inventário no Criativo e selecione um dos 16 filtros, incluindo **Todos**. Busque por nome sem acentos ou por ID. A opção **Construção** também reúne madeiras, vidros, lãs, escadas, lajes, pisos e pilares. A mochila mantém a posição dos itens.
+
+- **40 peças** em tábuas, tijolos, pedra lisa, pedregulho, telhas, madeira estrutural, reboco bege e concreto. Faça pisos com duas peças lado a lado. Na bancada, use três em linha para lajes, três na vertical para pilares e uma escada de uma, duas e três peças para degraus. Para cercas, faça duas colunas de dois materiais e ponha um graveto entre os dois blocos de cima. Junte duas lajes iguais para recuperar o bloco inteiro.
+- **10 pigmentos** para lã, vidro e concreto. Flores vermelhas, amarelas, centáureas azuis, margaridas brancas e carvão dão dois pigmentos da cor correspondente. Misture vermelho e amarelo para laranja, amarelo e azul para verde, vermelho e azul para violeta, vermelho e branco para rosa ou azul e branco para azul-claro. Combine uma unidade do material com um pigmento em qualquer posição. A lã pode ser tingida de novo.
+- **Madeiras** de carvalho, pinheiro, cerejeira, bétula e nogueira. Dois troncos iguais lado a lado produzem oito tábuas específicas de pinheiro, cerejeira, bétula ou nogueira. Um tronco de bétula ou nogueira também produz quatro tábuas próprias. Um tronco de pinheiro ou cerejeira sozinho mantém a receita antiga de tábuas comuns. Procure as novas árvores e flores em terreno recém-gerado.
+- **Na bancada**, use tábuas da mesma espécie em duas colunas de três para portas, duas linhas de três para alçapões ou cinco em U para o barco. As ferramentas aceitam tábuas misturadas. Use o botão direito sobre a água e depois sobre o barco para embarcar.
+
 ## Novidades da fase 3
 
 Use o botão direito com o balde de ferro para recolher uma fonte. Correntes e quedas não enchem o balde. Com o balde cheio, mire numa face livre para devolver a fonte. O balde permanece na mão ativa. Para construir um bloco de pedra, coloque uma segunda laje sobre a face superior da primeira.
@@ -40,7 +63,7 @@ Cada rodada tenta até três posições e acrescenta no máximo um hostil. Mudar
 
 **Dormir e sentar.** Coloque uma cama olhando para a direção da cabeceira, sobre dois espaços livres e apoiados. Clique com o botão direito em uma das pontas à noite para dormir até as 7h. Camas ocupadas ou obstruídas recusam o uso. Quebre e recoloque camas antigas de uma parte. O botão direito também serve para sentar em cadeiras e bancos ou abrir a fabricação na mesa. Espaço, Shift ou novo clique direito levantam o jogador.
 
-**Vilas.** Experimente `/vila` na semente 1. Os turnos de trabalho vão das 7h às 12h e das 14h às 18h. Um adulto por lote produtivo visita a plantação ou o apiário. A lavoura rende até seis unidades por turno e volta a crescer no próximo turno elegível depois de 120 segundos de jogo. O apicultor espera a colmeia encher. O barril junto à entrada recebe a produção. Se estiver cheio ou ausente, o produto cai no local. Nem toda vila tem apiário.
+**Vilas.** Experimente `/vila` na semente 1. Os turnos de trabalho vão das 7h às 12h e das 14h às 18h. Um adulto por lote produtivo visita a plantação ou o apiário. A lavoura rende até seis unidades por turno e volta a crescer no próximo turno elegível depois de 120 segundos de jogo. O apicultor espera a colmeia encher. O barril junto à entrada recebe apenas o excedente de trigo e mel. Se estiver cheio ou ausente, o excedente cai no local durante a coleta. Nem toda vila tem apiário.
 
 | Comida | Receita | Fome recuperada |
 |---|---|---:|
@@ -132,7 +155,7 @@ Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos.
 | Soltar unidade ou pilha | Q ou Ctrl+Q |
 | Câmera, diagnóstico, menu | F5 ou V, F3, Esc |
 | Chat, comandos, enviar e fechar | T, /, Enter |
-| Barco | W/S para mover, A/D para virar, Shift para sair |
+| Barco | A ou D para remar e virar, A + D para avançar, W/S para avançar ou recuar, Shift para sair |
 
 A pé, E abre seu inventário mesmo de frente para uma bancada, baú ou fornalha. Tab deixou de abrir o inventário. Montado a cavalo ou em pônei anão, E mostra sua mochila e os nove espaços de carga do animal lado a lado. Clique ou arraste para transferir pilhas. Feche com E antes de desmontar. A montaria sobe degraus de um bloco quando há espaço livre. Ao morrer, o animal deixa cair a sela e a carga.
 

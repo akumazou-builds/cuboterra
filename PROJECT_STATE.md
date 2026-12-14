@@ -1,6 +1,22 @@
 # Continuidade · Cuboterra 0.1.3.3 · fase 3 concluída nos fontes
 
-## Fechamento nos fontes · dev/0.1.3.3
+## Ampliação nos fontes · 0aafb32
+
+Na dev/0.1.3.3, sem exportação. As contagens desta seção substituem as do fechamento anterior. Godot Standard 4.7.2 Linux headless, dados descartáveis, importação, lint de 61 scripts sem avisos e algoritmos aprovados. Doze suítes sem falhas na rodada final. Auditoria de 297 IDs e slots com 210 receitas estáticas. Contagens de verificações aprovadas por suíte abaixo.
+
+| expansion | phase2 | frontier | village_blocks | ai_audio | ecology | demo | lake | weather | phase3 | spawn |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 33 | 68 | 125 | 115 | 76 | 40 | 31 | 6 | 11 | 23 | 7 |
+
+A nova rodada de compatibilidade preservou o escudo 371 com durabilidade 98, o caixote 74 e as nove nozes 366 no espaço 23 em duas leituras do mundo da 0.1.3.2 com gravação intermediária. Na rota 121126, raio 8 e 1.200 amostras, a mediana foi de 659 µs, p95 de 5.163 µs, p99 de 8.239 µs e máximo de 32.192 µs. Uma execução de callbacks de CPU com tempo fixo, sem medição de GPU, FPS ou memória no Windows.
+
+Blocos 109–148 para as peças, 149–175 para orientações internas, 176–205 para materiais coloridos, 206–209 para troncos e flores, 210–213 para tábuas e 214–253 para portas e alçapões. Só os deslocamentos 0 e 8 de cada grupo de dez painéis entram no catálogo. Itens 374–383 para pigmentos, 384–387 para barcos e 388 para leite. Atlas ampliado em memória, sem modificar os dados gerados. O catálogo reutiliza espaços e filtra por sinal.
+
+O mundo guarda `village_stock` por centro e índice de morador e `village_herds` para impedir duplicação da vaca inicial. Entidades tipo 5 preservam `cargo` e aceitam `milk_ready`, `pasture`, `boat_item` e `heading`. A ordenha usa a fila local, uma referência fraca e um temporizador de 12 segundos do ordenhador. O acesso ao comércio valida vendedor, distância, alerta, produto, saldo e espaço antes da cobrança.
+
+Uma rodada de frontier teve congestionamento na porta. O retorno agora reconhece a entrada assim que cruza a soleira. Duas rodadas seguintes ao ajuste colocaram os 16 moradores na cama. O teste de comércio passou a comparar quantidades numéricas por vendedor após a leitura do JSON e a usar a mão livre para preservar a durabilidade do escudo no cenário de agressão. Consultar KNOWN_ISSUES.md para revisão manual.
+
+## Registro anterior à ampliação · dev/0.1.3.3
 
 A main permanece na 0.1.2. Próxima fase prevista no ROADMAP, sem exportação. IDs de bloco 107 e 108 para armário e estante, separados dos estados de cama até 106. Itens 372 e 373 para balde vazio e cheio. Texturas nas células livres 78, 79, 95 e 110, geradas na carga do atlas. Os móveis usam entidades tipo 3, sem alterar o formato das pilhas. A coleta consulta o raio de mira apenas na ação. As casas usam a planta compartilhada e preservam os chunks salvos.
 

@@ -2,7 +2,10 @@
 
 ## 0.1.3.3 · fontes
 
-- [x] Importação, lint, algoritmos e onze suítes. Catálogo com 196 IDs e slots, ícones, nomes, pilhas e 112 receitas.
+- [x] Importação, lint, algoritmos e doze suítes. Catálogo com 297 IDs e slots, ícones, nomes, pilhas e 210 receitas estáticas.
+- [x] `check_expansion.gd` com busca, categorias, retingimento, ferramentas, livro de receitas, quatro sentidos de escadas, portas, alçapões e remadas.
+- [x] `check_phase2.gd` com produção, descanso da vaca, compra dos três produtos, falta de cobre, estoque individual após reabertura, alerta, ação dos dois tipos de guarda e ausência de saque.
+- [ ] Acompanhar produção sem adiantar temporizadores. Testar preços, caminhos obstruídos, lotação de barris e embarque nos dois modos de câmera.
 - [x] Coleta e reposição da fonte, recusa de corrente, união de lajes, móveis de vila, receitas da estante, conteúdo pintado após reabertura e queda única.
 - [x] Mundo 0.1.3.2 reaberto duas vezes com gravação intermediária. Rota de CPU nas duas versões.
 - [ ] Inspeção visual e manual do catálogo, desempenho, som e estabilidade no Windows. Exportação apenas mediante solicitação.

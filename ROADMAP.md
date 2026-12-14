@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Revisão da ampliação da 0.1.3.3
+
+Antes da 0.1.3.4, acompanhar um dia de produção, compra e fechamento das casas em vilas de diferentes tamanhos. Revisar equilíbrio dos preços, navegação do barco e catálogo no Windows. Planejar uma migração do formato de blocos antes de ultrapassar o byte dos chunks. O plano das nove fases permanece em vigor.
+
 ## Continuidade
 
 A próxima fase planejada é a 0.1.3.4. Antes de publicar, revisar em jogo a interação dos móveis, o fluxo da água, a iluminação e os percursos dos moradores.

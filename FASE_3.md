@@ -2,7 +2,7 @@
 
 ## Conclusão nos fontes
 
-O escopo implementado e as receitas estão no README. O catálogo passou a 196 itens e 112 receitas. A seção de transição abaixo documenta a base da fase 2. O roteiro de onze suítes segue válido. Consulte PROJECT_STATE.md para medições e KNOWN_ISSUES.md para os testes humanos pendentes.
+O escopo implementado e as receitas estão no README. O catálogo chegou a 297 itens e 210 receitas estáticas após a ampliação de construção, tingimento, embarcações e comércio. A seção de transição abaixo documenta a base da fase 2. As doze suítes incluem `expansion` para os novos materiais e controles e `phase2` para comércio, persistência e guarda. Consulte PROJECT_STATE.md para medições e KNOWN_ISSUES.md para os testes humanos pendentes.
 
 ## Primeiro incremento · água
 
@@ -40,7 +40,7 @@ godot --version
 godot --headless --editor --import --quit
 python3 tools/lint_gd.py
 python3 tools/selftest_algorithms.py
-for suite in release demo lake ecology ai_audio weather village_blocks frontier phase2 phase3 spawn; do
+for suite in release demo lake ecology ai_audio weather village_blocks frontier phase2 phase3 spawn expansion; do
     godot --headless --script "res://tools/check_${suite}.gd"
 done
 ```
