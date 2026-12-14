@@ -177,6 +177,14 @@ func sleep_cycle() -> void:
         else:
             print("Fora da cama ",actor.who.index," ",actor.position," → ",actor.room)
     check(resting == town.info.population,"moradores deitados após atravessar as portas e escadas · %d" % resting)
+    check(not town.closing.is_empty(),"portas agendadas após passagem")
+    await create_timer(.85).timeout
+    var shut := true
+    for door_room in town._rooms:
+        var cell: Vector3i = door_room.entry
+        if g.world.get_block(cell.x,cell.y,cell.z) in [Ids.DOOR_OPEN,Ids.DOOR_X_OPEN]:
+            shut = false
+    check(shut,"moradores fecham as portas ao deitar")
     if not town.people.has(0):
         check(false,"morador de referência não carregado")
         return
@@ -457,7 +465,7 @@ func run() -> void:
             var retiring: bool = (int(person.who.index) >> 1) % 3 < hour - 18
             correct = correct and (person.phase == 0 and person.goal == person.home if retiring else person.phase == 2)
         check(correct, "retorno em duplas às %dh" % hour)
-    sleep_cycle()
+    await sleep_cycle()
     g.mobs.difficulty = difficulty
     g.sky.time_of_day = sky_time
     g.weather.kind = weather_kind

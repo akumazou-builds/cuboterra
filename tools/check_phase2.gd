@@ -20,7 +20,7 @@ func run() -> void:
     change_scene_to_file("res://scenes/main_menu.tscn")
     await scene_changed
     current_scene._seed_random.button_pressed = false
-    current_scene._seed_edit.text = "121126"
+    current_scene._seed_edit.text = "1"
     current_scene._on_create_confirm()
     await scene_changed
     var game = current_scene
@@ -53,6 +53,7 @@ func run() -> void:
         Input.action_release("use")
         check(game.stats.hunger>1 and game.inventory.get_stack(action.active_slot())==null,"comer %d"%id)
     game.set_command_mode(true)
+    await workday(game)
     var world_id: String = game.world_id
     game.queue_free()
     await process_frame
@@ -62,3 +63,43 @@ func run() -> void:
     await create_timer(.6).timeout
     print("PHASE2 failures=",failures)
     quit(int(failures>0))
+
+
+func workday(game) -> void:
+    var town = game.residents
+    var w = game.world
+    var info := Village.plan(w.generator,Vector2i.ZERO)
+    game.mobs.difficulty = 0
+    game.weather.kind = 0
+    game.sky.time_of_day = .55
+    game.player.flying = true
+    game.player.teleport(Vector3(info.center)+Vector3(.5,3,.5))
+    for tick in range(750):
+        await physics_frame
+        if town.people.size()==info.population:
+            break
+    check(town.people.has(1) and town.people.has(13),"lavrador e apicultor na vila")
+    if not town.people.has(1) or not town.people.has(13):
+        return
+    var farm: Dictionary = town.production.plots[1]
+    var yard: Dictionary = town.production.plots[13]
+    var hive: Vector3i = yard.tasks[0][0]
+    var crop: Vector3i = farm.tasks[0][0]
+    check(w.get_block(hive.x,hive.y,hive.z)==Ids.HIVE and w.get_block(crop.x,crop.y,crop.z)==Ids.WHEAT,"lotes de produção")
+    game.mobs.apiary._row(hive).level = 5
+    w.set_block(hive.x,hive.y,hive.z,Ids.FULL_HIVE)
+    game.sky.time_of_day = .62
+    for tick in range(4500):
+        town._process(.016)
+        for actor in [town.people[1],town.people[13]]:
+            actor._physics_process(1.0/60.0)
+            if actor.busy:
+                actor.work_timer.stop()
+                town.production.finish(actor)
+    for actor in [town.people[1],town.people[13]]:
+        print(actor.who.job," ",actor.position," destino ",actor.goal," tarefas ",actor.work_queue.size())
+    check(w.get_block(crop.x,crop.y,crop.z)==Ids.AIR and game.get_chest_slots(farm.bin).any(func(s): return s!=null and s.id==Ids.WHEAT),"trigo retirado e entregue")
+    check(w.get_block(hive.x,hive.y,hive.z)==Ids.HIVE and game.get_chest_slots(yard.bin).any(func(s): return s!=null and s.id==Ids.HONEY_BOTTLE),"colmeia esvaziada e mel entregue")
+    game.play_time+=121
+    town.people[1].choose(1)
+    check(w.get_block(crop.x,crop.y,crop.z)==Ids.WHEAT,"próxima safra")

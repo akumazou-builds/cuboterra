@@ -459,6 +459,8 @@ func _yard(role:String, roof:int) -> void:
                         _put(x,y,z,Ids.TIMBER)
                 if absi(z)<=2:
                     _put(x,3,z,roof if x%2==0 else Ids.PLASTER)
+    if role in ["Fazenda","Apiário"]:
+        _put(2,0,5,Ids.BARREL)
     if _front.x == 0 and role in ["Fazenda","Apiário"]:
         _put(0,0,4,Ids.GATE_OPEN)
     _put(3,1,4,Ids.LANTERN)

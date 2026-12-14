@@ -24,6 +24,8 @@ var info: Dictionary = {}
 var _region := Vector2i(999999,999999)
 var _zone := Vector2i(999999,999999)
 var _near := Vector3i(999999,999999,999999)
+var production = preload("res://scripts/systems/village_work.gd").new()
+var closing := {}
 var _rooms: Array[Dictionary] = []
 var _pending: Array[int] = []
 var _jobs: Array[Node3D] = []
@@ -55,6 +57,7 @@ static func profile(seed_value: int, region: Vector2i, index: int) -> Dictionary
 func setup(session: Node) -> void:
     game = session
     game.mobs.village = self
+    game.world.block_changed.connect(_production_changed)
     game.world.simulation_activated.connect(_activated)
     game.world.surface_window_changed.connect(_window)
     _voice.bus = "SFX"
@@ -62,6 +65,33 @@ func setup(session: Node) -> void:
     _voice.max_distance = 9
     _voice.volume_db = -6
     add_child(_voice)
+
+
+func _production_changed(p: Vector3i, _old: int, id: int) -> void:
+    if id != Ids.FULL_HIVE or not production.hives.has(p):
+        return
+    var actor = people.get(production.hives[p])
+    if actor != null and actor.phase==1 and not actor.busy and actor._flee<=0 and actor.work_queue.is_empty() and actor.hp>0:
+        actor.choose(1)
+
+
+func close_later(p: Vector3i, attempts := 6) -> void:
+    if closing.has(p):
+        return
+    closing[p] = true
+    get_tree().create_timer(.65,false).timeout.connect(_close_door.bind(p,attempts))
+
+
+func _close_door(p: Vector3i, attempts: int) -> void:
+    closing.erase(p)
+    if not game.world.is_simulation_active(p.x,p.z):
+        return
+    var id: int = game.world.get_block(p.x,p.y,p.z)
+    if id not in [Ids.DOOR_OPEN,Ids.DOOR_X_OPEN]:
+        return
+    game.interaction._toggle_panel(p,id,false)
+    if attempts>0 and game.world.get_block(p.x,p.y,p.z)==id:
+        close_later(p,attempts-1)
 
 
 func _window() -> void:
@@ -120,6 +150,7 @@ func _sync(at: Vector3i) -> void:
     if knights.is_empty():
         _post_knights(center)
         _assign_rooms()
+        production.index(game,info)
     _sync_archers(center)
     _pending.clear()
     for i in range(info.population):
@@ -186,6 +217,8 @@ func _clear() -> void:
     for archer in archers:
         archer.queue_free()
     archers.clear()
+    production.plots.clear()
+    production.hives.clear()
     _rooms.clear()
     for knight in knights:
         knight.queue_free()
@@ -261,6 +294,12 @@ func _spawn(index: int) -> void:
     @warning_ignore("integer_division")
     var member: int = index / info.homes.size()
     var work := door + along * (2 if member == 1 else -2 - member)
+    if production.plots.has(index):
+        var plot: Dictionary = production.plots[index]
+        who.job = "Apicultor" if plot.apiary else "Lavrador"
+        work = plot.entry
+    elif who.job in ["Lavrador","Apicultor"]:
+        who.job = "Ajudante"
     door += along * member
     var actor := Resident.new()
     add_child(actor)
@@ -283,10 +322,16 @@ func enqueue(actor: Node3D) -> void:
 func arrival(actor: Node3D) -> void:
     if actor.knight:
         return
+    if actor.phase == 1 and not actor.work_queue.is_empty():
+        production.arrive(actor)
+        return
     if actor.phase == 2 and actor.visible:
         var pair: int = int(actor.who.index) ^ 1
         var friend = people.get(pair)
         if is_instance_valid(friend) and friend.visible and friend.position.distance_squared_to(actor.position) < 6.25:
+            if actor.who.index < friend.who.index and actor._chat <= 0 and friend._chat <= 0 and not friend.sleeping:
+                actor.say("Vai à praça depois do almoço?" if game.sky.time_of_day<.6 else "Já acenderam as lanternas?")
+                friend.say("Se a chuva der trégua!" if game.weather.kind!=0 else "Já vou com você.")
             actor.converse(friend.position)
             friend.converse(actor.position)
             if actor.position.distance_squared_to(game.player.position) < 49 and game.play_time >= _talk_after:

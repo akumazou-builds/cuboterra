@@ -34,6 +34,11 @@ var _flee := 0.0
 var _chat := 0.0
 var room := {}
 var _stairs_pending := false
+var work_queue := []
+var busy := false
+var work_timer := Timer.new()
+var _door := Vector3i(0,-1,0)
+var _line := 0
 var sleeping := false
 var _returning := false
 var _entered := false
@@ -46,6 +51,9 @@ var _last_origin := Vector3.INF
 
 func setup(town: Node3D, identity: Dictionary, door: Vector3i, job: Vector3i, plaza: Vector3i, at: Vector3i) -> void:
     manager = town
+    work_timer.one_shot = true
+    add_child(work_timer)
+    work_timer.timeout.connect(func(): manager.production.finish(self))
     world = town.game.world
     who = identity
     archer = who.job == "Arqueiro"
@@ -129,7 +137,14 @@ func _sleep() -> void:
     set_physics_process(false)
 
 
+func stop_work() -> void:
+    work_queue.clear()
+    work_timer.stop()
+    busy = false
+
+
 func choose(turn: int) -> void:
+    stop_work()
     phase = turn
     if hp <= 0.0:
         return
@@ -144,6 +159,8 @@ func choose(turn: int) -> void:
     _returning = turn == 0 and not room.is_empty()
     goal = home
     if phase == 1:
+        if not knight and manager.production.plots.has(who.index):
+            manager.production.start(self)
         goal = square if who.age == "criança" else work
     elif phase == 2:
         goal = square
@@ -208,16 +225,35 @@ func greet(point: Vector3) -> void:
     if not world.raycast(eye,ray,ray.length()).is_empty():
         return
     _last_greeting = manager.game.play_time
-    _speaking = 2.5
-    _label.text = "%s · %s\n%s" % [who.full_name, who.job, who.greeting]
-    _label.show()
+    var lines := [who.greeting,"O pão sai cedo da padaria.","A praça fica bonita ao entardecer."]
+    if who.age=="criança":
+        lines.append_array(["Você viu o esquilo esconder a noz?","Aposto que chego primeiro ao poço!"])
+    elif knight:
+        lines.append_array(["Fique perto da vila à noite.","Vou vigiar a estrada."])
+    elif who.job=="Lavrador":
+        lines.append_array(["Guardei trigo para a próxima fornada.","A chuva faz bem à lavoura."])
+    elif who.job=="Apicultor":
+        lines.append_array(["Sem flores não há mel.","Só recolho o mel quando a colmeia enche."])
+    if manager.game.weather.kind!=0:
+        lines.append("Melhor procurar abrigo.")
+    if manager.game.sky.time_of_day>.75:
+        lines.append("Já é tarde. Hora de voltar.")
+    say(lines[_line%lines.size()])
+    _line += 1
     manager.speak(self)
+
+
+func say(line: String) -> void:
+    _speaking = 2.5
+    _label.text = "%s · %s\n%s" % [who.full_name, who.job, line]
+    _label.show()
 
 
 func flee(from: Vector3) -> void:
     if not visible or _flee > 0:
         return
     _wake()
+    stop_work()
     _returning = false
     _retry = 0.0
     _flee = 3.5
@@ -239,6 +275,7 @@ func hurt(amount: float, source: Vector3) -> void:
     _wake()
     hp = maxf(0.0, hp - amount)
     if hp == 0.0:
+        stop_work()
         route.clear()
         _enemy = null
         manager.untrack(self)
@@ -385,6 +422,8 @@ func _physics_process(delta: float) -> void:
         var panel: int = world.get_block(cell.x,cell.y,cell.z)
         if panel in [Ids.DOOR,Ids.DOOR_X] and position.distance_squared_to(Vector3(cell)+Vector3(.5,0,.5)) < 2.25:
             manager.game.interaction._toggle_panel(cell,panel,false)
+        if panel in [Ids.DOOR,Ids.DOOR_X,Ids.DOOR_OPEN,Ids.DOOR_X_OPEN] and position.distance_squared_to(Vector3(cell)+Vector3(.5,0,.5))<2.25:
+            _door = cell
         var offset := Vector3(cell)+Vector3(.5,0,.5)-body.pos
         facing = Vector3(offset.x,0,offset.z)
         if facing.length_squared() < .012 and absf(offset.y) < .52:
@@ -413,10 +452,13 @@ func _physics_process(delta: float) -> void:
     position = body.pos
     if moved_cell:
         manager.track(self)
+        if _door.y>=0 and Vector3i(position.floor())!=_door and _door not in route:
+            manager.close_later(_door)
+            _door.y = -1
     _stride += distance*5.6
     var swing := sin(_stride)*.55 if distance > .001 else 0.0
     var now: float = manager.game.play_time + who.index
-    var working: bool = phase == 1 and route.is_empty() and who.age != "criança"
+    var working: bool = busy or (phase == 1 and route.is_empty() and who.age != "criança" and not manager.production.plots.has(who.index))
     var wave := 1.95 + sin(now*12)*.29 if _speaking > 0 or _chat > 0 else (1.0 + sin(now*4)*.48 if working else 0.0)
     if knight:
         wave = 1.3 * sin(PI * clampf((_cooldown - 0.6) / 0.35, 0.0, 1.0))
