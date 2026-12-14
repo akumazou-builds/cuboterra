@@ -1,12 +1,14 @@
 # Próximos passos
 
+A fase 2 começa a partir de dev/0.1.3.1. Ver [FASE_2.md](FASE_2.md). Priorizar a conferência gráfica da transição do horizonte antes de ampliar o combate.
+
 Conferir a transição do horizonte ao sobrevoar uma savana de dia e ao anoitecer.
 
-## 0.1.3.1 · próxima revisão do inventário
+## 0.1.3.1 · validação gráfica do inventário
 
 Conferir em tela o ícone único de pétala e testar a mira na mesma pilha com a mão principal e a secundária.
 
-Fazer o personagem 3D acompanhar automaticamente o cursor em toda a mochila, com olhos e cabeça voltados ao ponteiro e giro menor do tronco. Conservar o arraste para inspeção em 360°. Limitar ângulos e restaurar a pose ao sair. Usar eventos de movimento e solicitar uma renderização por mudança visível. Verificar os cantos da interface, armadura, alforjes e ociosidade com inventário aberto e fechado.
+Validar o acompanhamento do mouse na mochila, o giro por arraste e a pose após reabrir. Conferir mãos, armadura e alforjes.
 
 ## Validação das vilas em 0.1.3.1
 
@@ -16,7 +18,7 @@ Conferir no Windows o entardecer com vários invasores, afastamento e retorno à
 
 Cada fase terá uma subversão e uma rodada de testes antes de avançar.
 
-1. 0.1.3.1 em teste · mãos, inventário 3D e movimento em primeira pessoa.
+1. 0.1.3.1 concluída nos fontes · mãos, inventário 3D, movimento em primeira pessoa, vilas, fauna e horizonte.
 2. 0.1.3.2 · combate, escudos com pinturas e luz portátil.
 3. 0.1.3.3 · água, construção, armários, estantes e vilas.
 4. 0.1.3.4 · aparência de jogadores e animais e personalização de skin.

@@ -1,5 +1,12 @@
 # Verificações da build
 
+## Fase 1 · fontes
+
+- [x] Linux headless 4.7.2, importação, lint de 58 scripts e algoritmos.
+- [x] check_frontier 102, check_village_blocks 88, check_ai_audio 76, check_ecology 27, check_demo 30, check_weather 11 e check_lake 6 verificações.
+- [x] check_release com 183 entradas, 104 receitas, 65.536 alturas incluindo 5.398 colunas de água e 875 troncos na região (-2,2) da seed 121126.
+- [ ] Repetir voo pela savana com rios, mudança de direção e fronteira de região. Gravar tempo de quadro, fila da GPU, RAM e distância ativa. Conferir os dois postos, o arco, a saída da toca e a reação das criaturas ao anoitecer em tela.
+
 - [x] Conferir isolamento dos materiais nos mipmaps, rejeição dos telhados, defesa na rua e camas nas oito combinações de fachada e estilo.
 - [ ] Medir FPS e observar grama, copas e água em movimento no Windows.
 
@@ -9,7 +16,7 @@
 - [ ] Conferir em tela a seleção de pétalas nas duas mãos.
 - [x] Exercitar leitura estática zero, espaçamento entre candidatos e sete estados de pétalas sem colisão.
 - [ ] Observar a distribuição em tela, as bordas com chunks antigos e a leitura do F3 na versão de distribuição.
-- [ ] Na próxima revisão da mochila, conferir acompanhamento do cursor pela prévia e ausência de atualizações em repouso.
+- [ ] Na sessão gráfica, conferir acompanhamento do cursor pela prévia e ausência de atualizações em repouso.
 
 ## Vilas · 0.1.3.1
 

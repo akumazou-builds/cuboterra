@@ -1,5 +1,11 @@
 # Limitações e riscos
 
+## Limites da fase 1
+
+A comparação automatizada cobre uma região natural sem vila. O horizonte representa a seed. Copas, entradas de cavernas, interiores, modificações do jogador e construções ainda podem diferir na troca. O custo das páginas próximas cresceu. É necessário repetir o voo do vídeo no Windows para avaliar os saltos visuais e o FPS.
+
+Os postos exigem geração nova do trecho da praça. O disparo aplica o resultado imediatamente e o rastro é visual. Esquilos são fauna local temporária. A noz no chão é salva, a viagem do esquilo e o tempo restante na toca não são. A voz do esquilo reutiliza a do coelho.
+
 O horizonte continua simplificado. Camas de casas antigas recebem a nova aparência. Móveis adicionais só aparecem em trechos gerados agora. A cama ainda é um móvel decorativo.
 
 ## Memória e geração

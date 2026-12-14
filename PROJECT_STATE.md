@@ -1,4 +1,16 @@
-# Continuidade · Cuboterra 0.1.3.1 em teste
+# Continuidade · Cuboterra 0.1.3.1 · fase 1 concluída nos fontes
+
+## Transição para 0.1.3.2
+
+Ponto de partida em dev/0.1.3.1, fontes e4848bd. A main continua em 0ef837b. Consultar FASE_2.md. Sem exportação ou publicação de versão.
+
+O vídeo de voo mostrava mudanças de encosta, rio e vegetação durante a chegada de chunks. Nas nove páginas centrais, o horizonte agora amostra cada coluna. O worker reaproveita os pares de altura e bioma ao decidir os troncos na grade de 4 × 4. O gerador local compartilha os critérios e alturas. A primeira exibição espera as seções preenchidas. Uma troca posterior preserva a máscara enquanto há envios. A simulação continua limitada ao raio ativo.
+
+Medição pontual em Linux headless com seed 121126, região (-1,1). O passo anterior de quatro blocos produziu 1.802.136 bytes em cerca de 40 ms. O passo atual de um bloco produziu 10.582.488 bytes em cerca de 324 ms no script de medição. São custos de geração de uma página em CPU. O agendador interrompe o lote após enviar uma página fina. Conferir tempo de quadro em GPU real, memória e giro rápido. O cache segue sob a meta gerenciada de 4 GiB.
+
+IDs 361 e 362 para arco e flecha, ícones 205 e 206 preenchidos ao carregar se vazios. A simulação resolve acerto imediato com obstáculo e mostra o trajeto por tempo limitado. Esqueletos têm 30% de chance por nascimento hostil elegível. Dois postos adicionais por vila das categorias 3 e 4. Cavaleiros preservados. Esquilo é o tipo 11 da fauna. Até três tocas ativas, com uma raiz por chunk indexada no worker. A noz usa o estado interno 102 em uma célula de solo livre sob folhas. Sem inventário próprio, física contínua da noz ou lista crescente. Dentro da toca, a física do esquilo fica desligada até o temporizador de saída.
+
+Godot Standard 4.7.2 Linux headless, importação, lint de 58 scripts sem avisos, algoritmos e oito suítes aprovados nos fontes. Houve falhas intermediárias na referência Ids, atualização repetida do retrato e conferência da noz numa célula invadida pelo teste de água. Corrigimos o preload, a comparação da pose e a separação dos cenários. O teste de catálogo encerra a reprodução antes de sair. Verificações finais sem erros ou avisos nos logs. Não houve teste gráfico, audição real nem novo teste de PCK.
 
 ## Terreno, defesa e mobiliário · 0.1.3.1
 

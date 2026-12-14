@@ -1,4 +1,12 @@
-# Cuboterra 0.1.3.1 · desenvolvimento
+# Cuboterra 0.1.3.1 · fase 1 nos fontes
+
+## Como testar a fase 1
+
+Abra a mochila com E. Mova o cursor para o personagem acompanhar a mira e arraste o retrato para inspecioná-lo. Para usar o arco, selecione a mão com o item e clique com o botão direito. No Sobrevivência, cada disparo consome uma flecha da mochila. A bancada oferece o arco e a grade aceita cascalho acima de graveto para seis flechas. Esqueletos podem deixar flechas.
+
+Os dois maiores portes de vila, de 18 a 48 lotes, recebem dois postos de arqueiros na praça, além dos cavaleiros. A vila inicial é média. Procure esquilos em carvalhos com chão livre. Cada toca permite uma noz no chão até a coleta. O esquilo volta ao tronco, descansa e sai outra vez.
+
+O horizonte próximo usa uma amostra por bloco. A distância de simulação continua independente. Ver [FASE_2.md](FASE_2.md) para retomar o trabalho.
 
 O terreno mantém os desenhos de 32 px de perto e filtra as texturas ao longe. Casas têm cama no térreo, sobrados têm duas no andar superior e tavernas têm uma no térreo.
 

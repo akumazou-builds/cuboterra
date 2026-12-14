@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## Fase 1 concluída nos fontes · 0.1.3.1
+
+- O retrato acompanha o cursor e conserva o arraste. Arco e flechas têm receitas, modelos e uso em combate. Esqueletos podem surgir à noite. Vilas grandes ganham dois arqueiros.
+- Esquilos recolhem uma noz por toca. O terreno conserva a noz ao salvar.
+- Horizonte com colunas de um bloco na faixa próxima e regras compartilhadas de vegetação. A exibição do chunk aguarda a primeira malha e mantém a cobertura durante reenvios.
+
 ## Texturas e casas · 0.1.3.1
 
 - Filtragem por distância, escala de um bloco no horizonte e savana menos saturada. Nascimento em solo natural, defesa contra alvos acessíveis e camas com estrado e travesseiro.
