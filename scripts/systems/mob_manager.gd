@@ -293,8 +293,10 @@ func _try_spawn() -> void:
     var d: float = randf_range(18.0, 30.0)
     var wx: int = floori(player.global_position.x + cos(a) * d)
     var wz: int = floori(player.global_position.z + sin(a) * d)
-    var sy: int = world.find_standing_y(wx, wz)
-    if sy < 0 or not world.is_simulation_active(wx, wz) or not world.sky_exposed(wx, sy, wz):
+    if not world.is_simulation_active(wx, wz):
+        return
+    var sy: int = world.hostile_spawn_y(wx, wz)
+    if sy < 0 or cell_blocked(Vector3i(wx, sy, wz)):
         return
     var m = Mob.new()
     add_child(m)

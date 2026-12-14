@@ -82,6 +82,14 @@ func village_defense(center: Vector3i) -> void:
     var player_hp: float = g.stats.health
     var zombie = load("res://scripts/systems/mob.gd").new()
     g.mobs.add_child(zombie)
+    var roof := center + Vector3i(0, 5, 1)
+    var previous: int = g.world.get_block(roof.x, roof.y, roof.z)
+    g.world.set_block(roof.x, roof.y, roof.z, Ids.THATCH)
+    zombie.position = Vector3(roof) + Vector3(.5,1.01,.5)
+    for knight in town.knights:
+        knight.defend(zombie)
+        check(knight._enemy != zombie, "ignora invasor no telhado")
+    g.world.set_block(roof.x, roof.y, roof.z, previous)
     zombie.position = start + Vector3.BACK
     zombie.setup(g.mobs, g.world, g.player, 2.0)
     zombie.died.connect(g.mobs._on_mob_died)

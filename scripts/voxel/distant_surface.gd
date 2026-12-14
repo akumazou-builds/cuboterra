@@ -1,6 +1,7 @@
 extends Node3D
 ## Regiões distantes sem entidades, colisões ou simulação. Cache reutilizável em RAM.
 
+const Shaders = preload("res://scripts/voxel/world_shaders.gd")
 const Job = preload("res://scripts/voxel/distant_surface_job.gd")
 const Results = preload("res://scripts/voxel/chunk_results.gd")
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
@@ -9,14 +10,12 @@ const PAGE_CHUNKS := SIZE >> 4
 const MASK_SIZE := 35
 const EVICT_GPU_AFTER := 1.30
 const ENGINE_MEMORY_TARGET := 4 * 1024 * 1024 * 1024
-const SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_back;
-
+const SHADER := Shaders.OPAQUE_HEADER + """
 uniform sampler2D detail_mask : filter_nearest, repeat_disable;
-uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
 uniform vec2 mask_center = vec2(0.0);
 uniform float light = 1.0;
+uniform vec3 sky_tint = vec3(1.0);
+uniform int visual_style = 1;
 varying vec3 world_position;
 
 void vertex() {
@@ -24,24 +23,31 @@ void vertex() {
 }
 
 void fragment() {
+    vec2 world_uv = UV.x > 1.5 ? world_position.xz
+        : (UV.x < 0.5 ? vec2(world_position.z, -world_position.y) : vec2(world_position.x, -world_position.y));
+    // Derivar antes de fract e do descarte evita faixas nas bordas dos blocos.
+    float lod = tile_lod(world_uv * 31.0);
     vec2 column = floor(world_position.xz / 16.0) - mask_center + vec2(17.0);
     if (all(greaterThanEqual(column, vec2(0.0))) && all(lessThan(column, vec2(35.0)))) {
         if (texture(detail_mask, (column + vec2(0.5)) / 35.0).r > 0.5) {
             discard;
         }
     }
-    vec2 world_uv = UV.x > 1.5 ? world_position.xz
-        : (UV.x < 0.5 ? vec2(world_position.z, -world_position.y) : vec2(world_position.x, -world_position.y));
-    vec2 projected = fract(world_uv * 0.5);
+    vec2 projected = fract(world_uv);
     int tile = int(COLOR.a * 255.0 + 0.5);
     vec2 atlas_offset = vec2(float(tile % 16), float(tile / 16)) / 16.0;
     vec2 sample_uv = atlas_offset + (vec2(0.5) + projected * 31.0) / 512.0;
-    vec3 texel = texture(atlas, sample_uv).rgb;
-    float detail = 1.0 - smoothstep(160.0, 565.0, length(VERTEX));
-    float brightness = dot(texel, vec3(0.299, 0.587, 0.114));
-    vec3 grain = COLOR.rgb * (0.76 + brightness * 0.48);
-    vec3 material = mix(grain, texel, UV.x > 1.5 ? 0.45 : 0.30);
-    ALBEDO = mix(COLOR.rgb, material, detail) * light;
+    vec3 texel = textureLod(atlas, sample_uv, lod).rgb;
+    float detail = 1.0 - smoothstep(208.0, 768.0, length(VERTEX));
+    float shade = UV.x > 1.5 ? 1.0 : (UV.x < 0.5 ? 0.824 : 0.904);
+    vec3 material = texel * biome_tint(int(UV.y + 0.5)) * shade;
+    vec3 col = mix(COLOR.rgb, material, detail * 0.88) * max(vec3(0.22), sky_tint * light);
+    if (visual_style == 0) {
+        col = mix(COLOR.rgb, texel, detail * 0.88) * mix(0.42, 1.0, clamp(light, 0.0, 1.0));
+    } else if (visual_style == 2) {
+        col = pow(col, vec3(0.91)) * mix(vec3(0.84,0.93,1.10), vec3(1.08,1.02,0.92), clamp(light,0.0,1.0));
+    }
+    ALBEDO = col;
 }
 """
 
@@ -71,7 +77,6 @@ var _mask_window_dirty := true
 var _mask_cells: Dictionary = {}
 var _mask_center := Vector2i.ZERO
 var _evict_timer: Timer
-var _sky_light := -1.0
 var _elapsed: float = 0.0
 var cache_hits: int = 0
 
@@ -95,6 +100,19 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
     _material.shader = shader
     _material.set_shader_parameter("detail_mask", _mask_texture)
     _material.set_shader_parameter("atlas", Atlas.get_texture())
+    world.lighting_changed.connect(_set_light)
+    _set_light(world.light_level, world._last_tint)
+    Settings.changed.connect(_style)
+    _style()
+
+
+func _style() -> void:
+    _material.set_shader_parameter("visual_style", Settings.shader_quality)
+
+
+func _set_light(level: float, tint: Vector3) -> void:
+    _material.set_shader_parameter("light", clampf(level, 0.0, 1.35))
+    _material.set_shader_parameter("sky_tint", tint)
 
 
 func _exit_tree() -> void:
@@ -131,10 +149,6 @@ func _process(delta: float) -> void:
         _select_pages()
     if _mask_window_dirty or not _mask_cells.is_empty():
         _update_mask()
-    var light := clampf(world.light_level,0.18,1.35)
-    if absf(light-_sky_light)>0.002:
-        _material.set_shader_parameter("light",light)
-        _sky_light = light
     if not _jobs.is_empty():
         _integrate()
     if not _settled:

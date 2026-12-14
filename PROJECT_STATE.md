@@ -1,5 +1,9 @@
 # Continuidade · Cuboterra 0.1.3.1 em teste
 
+## Terreno, defesa e mobiliário · 0.1.3.1
+
+Atlas compartilhado com mipmaps até nível 5 na amostragem. Custo adicional de 349.524 bytes na imagem. Página (-1,8,1) da seed 121126 com 548.856 bytes de malha antes e depois. O horizonte usa UV.y para o bioma e recebe luz por sinal. A altura opaca em cache orienta o nascimento noturno, com teste de solo e espaço. Oito suítes Linux headless passaram após corrigir o preload de Ids no cavaleiro.
+
 ## Cerejeiras e memória · 0.1.3.1
 
 O único item é 91. O catálogo passa a 181 entradas. Ao carregar inventários, baús e alforjes antigos, os itens 92–97 viram 91 com a quantidade original do espaço. O terreno conserva a contagem antiga no próprio byte. Clique e queda natural compartilham o limite inteiro 7.

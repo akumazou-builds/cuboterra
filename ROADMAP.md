@@ -1,5 +1,7 @@
 # Próximos passos
 
+Conferir a transição do horizonte ao sobrevoar uma savana de dia e ao anoitecer.
+
 ## 0.1.3.1 · próxima revisão do inventário
 
 Conferir em tela o ícone único de pétala e testar a mira na mesma pilha com a mão principal e a secundária.

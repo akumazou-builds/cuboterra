@@ -17,6 +17,18 @@ func check(ok: bool, label: String) -> void:
         printerr(label)
 
 func _check_release() -> void:
+    var sample := Image.create(512, 512, false, Image.FORMAT_RGBA8)
+    sample.fill(Color.BLUE)
+    sample.fill_rect(Rect2i(32, 0, 32, 32), Color.RED)
+    Atlas._filtered(sample)
+    var offset := sample.get_mipmap_offset(5)
+    var data := sample.get_data()
+    check(data[offset + 2] == 255 and data[offset + 4] == 255 and data[offset + 6] == 0,
+        "Último nível de textura isolado por bloco")
+    var source := Atlas.get_image().get_data()
+    var texture := Atlas.get_texture()
+    check(Atlas.get_image().has_mipmaps() and Atlas.get_texture() == texture
+        and Atlas.get_image().get_data().slice(0, source.size()) == source, "Atlas compartilhado e nível original intacto")
     var catalog: Array = Items.creative_list()
     var image: Image = Atlas.get_image()
     for block: int in preload("res://scripts/voxel/block_database.gd").DEFS:

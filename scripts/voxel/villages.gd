@@ -316,11 +316,15 @@ func _build(role:String, biome:int, style:int) -> void:
             if step < 3:
                 _put(sx,3,sz,Ids.AIR)
         _put(w-1,4,2,Ids.BED)
+        if role == "Sobrado":
+            _put(w-1,4,-1,Ids.BED)
         _put(w-1,0,0,Ids.TABLE)
         _put(w-1,0,1,Ids.CHAIR)
     else:
         if role == "Casa":
             _put(-w+1,0,1,Ids.BED)
+        elif role == "Taverna":
+            _put(-w+1,0,2,Ids.BED)
         _put(w-1,0,-1,Ids.TABLE)
         _put(w-1,0,0,Ids.CHAIR)
     if role in ["Ferraria","Padaria","Taverna"]:

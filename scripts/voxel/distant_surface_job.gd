@@ -16,6 +16,9 @@ const TILES: Array[int] = [Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.LEAVES, Atlas
     Atlas.STONE, Atlas.SNOW, Atlas.GRASS_TOP, Atlas.MYCELIUM, Atlas.WATER, Atlas.GRASS_TOP, Atlas.GRASS_TOP,
     Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.GRASS_TOP]
 
+# Mesmo índice de tonalidade do terreno próximo no componente UV livre.
+const TINT := [0, 1, 2, 0, 0, 0, 6, 0, 0, 4, 8, 9, 10, 11, 12]
+
 var _vertices := PackedVector3Array()
 var _colors := PackedColorArray()
 var _uv := PackedVector2Array()
@@ -115,7 +118,7 @@ func _mesh_tops(grid: int, cell: int, heights: PackedInt32Array, biomes: PackedB
             var r: int = (x + width) * cell
             var n: int = z * cell
             var f: int = (z + depth) * cell
-            _quad(Vector3(l,y,n), Vector3(r,y,n), Vector3(r,y,f), Vector3(l,y,f), _with_tile(COLORS[cover], TILES[cover]))
+            _quad(Vector3(l,y,n), Vector3(r,y,n), Vector3(r,y,f), Vector3(l,y,f), _with_tile(COLORS[cover], TILES[cover]), 2, TINT[cover])
 
 
 func _sides(x: int, z: int, grid: int, spacing: int, y: int, neighbors: Array, cover: int) -> void:
@@ -154,12 +157,12 @@ func _wall(start: Vector2, end: Vector2, low: int, high: int, cover: int, axis: 
         _wall_face(start, end, low, cap, _with_tile(lower_color.darkened(shade), lower_tile), axis)
     if cap < high:
         var tile: int = Atlas.GRASS_SIDE if grassy else Atlas.SNOW_SIDE
-        _wall_face(start, end, cap, high, _with_tile(COLORS[cover].darkened(shade), tile), axis)
+        _wall_face(start, end, cap, high, _with_tile(COLORS[cover].darkened(shade), tile), axis, TINT[cover] if grassy else 0)
 
 
-func _wall_face(start: Vector2, end: Vector2, low: int, high: int, color: Color, axis: int) -> void:
+func _wall_face(start: Vector2, end: Vector2, low: int, high: int, color: Color, axis: int, tint: int = 0) -> void:
     _quad(Vector3(start.x,low,start.y), Vector3(start.x,high,start.y),
-        Vector3(end.x,high,end.y), Vector3(end.x,low,end.y), color, axis)
+        Vector3(end.x,high,end.y), Vector3(end.x,low,end.y), color, axis, tint)
 
 
 ## Copas leves apenas na faixa visual próxima. A posição deriva da mesma semente das árvores completas.
@@ -212,30 +215,31 @@ func _mesh_trees(key: Vector3i, gen, heights: PackedInt32Array, grid: int, town:
                 bark = _with_tile(Color("#764339"), Atlas.CHERRY_LOG)
             var crown_y: int = y + 3 + ((seed_value >> 15) & 1)
             _box(px, pz, y, 1, crown_y - y, bark)
-            _box(px - 1, pz - 1, crown_y - 1, 3, 2, crown)
-            _box(px, pz, crown_y + 1, 1 if pine else 2, 2 if pine else 1, crown)
+            var tint := 0 if col.y == Ids.BIOME_CHERRY else col.y
+            _box(px - 1, pz - 1, crown_y - 1, 3, 2, crown, tint)
+            _box(px, pz, crown_y + 1, 1 if pine else 2, 2 if pine else 1, crown, tint)
 
 
-func _box(x: int, z: int, y: int, size: int, height: int, color: Color) -> void:
+func _box(x: int, z: int, y: int, size: int, height: int, color: Color, tint: int = 0) -> void:
     var right: int = x + size
     var far: int = z + size
     var top: int = y + height
-    _quad(Vector3(x,top,z), Vector3(right,top,z), Vector3(right,top,far), Vector3(x,top,far), color)
+    _quad(Vector3(x,top,z), Vector3(right,top,z), Vector3(right,top,far), Vector3(x,top,far), color, 2, tint)
     var dark: Color = Color(color.r * 0.78, color.g * 0.78, color.b * 0.78, color.a)
-    _wall_face(Vector2(x,z), Vector2(x,far), y, top, dark, 0)
-    _wall_face(Vector2(right,far), Vector2(right,z), y, top, dark, 0)
-    _wall_face(Vector2(right,z), Vector2(x,z), y, top, dark, 1)
-    _wall_face(Vector2(x,far), Vector2(right,far), y, top, dark, 1)
+    _wall_face(Vector2(x,z), Vector2(x,far), y, top, dark, 0, tint)
+    _wall_face(Vector2(right,far), Vector2(right,z), y, top, dark, 0, tint)
+    _wall_face(Vector2(right,z), Vector2(x,z), y, top, dark, 1, tint)
+    _wall_face(Vector2(x,far), Vector2(right,far), y, top, dark, 1, tint)
 
 
 func _with_tile(color: Color, tile: int) -> Color:
     return Color(color.r, color.g, color.b, float(tile) / 255.0)
 
 
-func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, axis: int = 2) -> void:
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, axis: int = 2, tint: int = 0) -> void:
     var i: int = _vertices.size()
     _vertices.append_array(PackedVector3Array([a,b,c,d]))
     _colors.append_array(PackedColorArray([color,color,color,color]))
-    var face := Vector2(axis, 0.0)
+    var face := Vector2(axis, tint)
     _uv.append_array(PackedVector2Array([face,face,face,face]))
     _indices.append_array(PackedInt32Array([i,i+1,i+2,i,i+2,i+3]))

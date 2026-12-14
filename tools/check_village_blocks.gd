@@ -25,10 +25,22 @@ func buildings() -> void:
     chunk.state = 1
     world.chunks[Vector2i.ZERO] = chunk
     var base := Vector3i(8,64,8)
+    var col := 8 + (8 << 4)
+    chunk.blocks[col + (62 << 8)] = Ids.DIRT
+    for surface in [Ids.GRASS, Ids.DIRT, Ids.STONE, Ids.SAND, Ids.THATCH, Ids.ROOF_TILE, Ids.LOG_PINE, Ids.MUSHROOM_CAP, Ids.PLANKS, Ids.LEAVES, Ids.GLASS]:
+        chunk.blocks[col + (63 << 8)] = surface
+        chunk.compute_heights()
+        var valid: bool = surface in [Ids.GRASS, Ids.DIRT, Ids.STONE, Ids.SAND]
+        check(world.hostile_spawn_y(8, 8) == (64 if valid else -1), "solo de monstros %d" % surface)
+    chunk.blocks[col + (63 << 8)] = Ids.GRASS
+    chunk.blocks[col + (64 << 8)] = Ids.WATER
+    chunk.compute_heights()
+    check(world.hostile_spawn_y(8, 8) == -1, "monstro não nasce na água")
     var roles := Village.ROLES.duplicate()
     roles.append("Cais")
     for role in roles:
         var accessible := true
+        var furnished := true
         for front in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
             for style in [0,1]:
                 chunk.blocks.fill(Ids.AIR)
@@ -38,6 +50,13 @@ func buildings() -> void:
                 builder._blocks = chunk.blocks
                 builder._orient(base, front)
                 builder._build(role, Ids.BIOME_CHERRY, style)
+                if role in ["Casa","Sobrado","Taverna"]:
+                    furnished = furnished and chunk.blocks.count(Ids.BED) == (2 if role == "Sobrado" else 1)
+                chunk.compute_heights()
+                for i in range(256):
+                    if chunk.blocks[i + (chunk.top_hard[i] << 8)] in [Ids.ROOF_TILE, Ids.THATCH]:
+                        if world.hostile_spawn_y(i & 15, i >> 4) != -1:
+                            accessible = false
                 var direction := Vector3(front.x,0,front.y)
                 var body := Body.new()
                 body.pos = Vector3(base) + Vector3(.5,.001,.5) + direction * 5.0
@@ -57,6 +76,8 @@ func buildings() -> void:
                         body.move(world, Vector3(0,-.01,-.05))
                     if body.pos.y < 67.99 or body.overlaps(world, body.pos):
                         accessible = false
+        if role in ["Casa","Sobrado","Taverna"]:
+            check(furnished, "camas nas oito combinações · " + role)
         check(accessible, "acesso em quatro fachadas e dois estilos · " + role)
     world.free()
 

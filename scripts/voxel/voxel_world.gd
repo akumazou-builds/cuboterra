@@ -15,6 +15,7 @@ const MeshJob = preload("res://scripts/voxel/mesh_job.gd")
 const Gen = preload("res://scripts/voxel/terrain_generator.gd")
 const Shaders = preload("res://scripts/voxel/world_shaders.gd")
 
+signal lighting_changed(level: float, tint: Vector3)
 signal surface_changed(key: Vector2i)
 signal surface_window_changed
 signal simulation_deactivated(key: Vector2i)
@@ -136,6 +137,7 @@ func set_lighting(daylight: float, sky_tint: Vector3) -> void:
         return
     light_level = daylight
     _last_tint = sky_tint
+    lighting_changed.emit(daylight, sky_tint)
     for m in [mat_opaque, mat_trans]:
         m.set_shader_parameter("daylight", daylight)
         m.set_shader_parameter("sky_tint", sky_tint)
@@ -638,6 +640,26 @@ func get_biome(wx: int, wz: int) -> int:
     if ch == null or ch.state != 1:
         return generator.column(wx, wz).y
     return ch.biomes[(wx & 15) + ((wz & 15) << 4)]
+
+
+func hostile_spawn_y(wx: int, wz: int) -> int:
+    var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
+    if ch == null or ch.state != 1:
+        return -1
+    # A altura opaca já inclui coberturas. Não procurar outro piso sob o telhado.
+    var y: int = ch.top_hard[(wx & 15) + ((wz & 15) << 4)]
+    if y < 2 or y > 125:
+        return -1
+    var floor_id: int = get_block(wx, y, wz)
+    if floor_id not in [Ids.GRASS, Ids.DIRT, Ids.STONE, Ids.GRAVEL, Ids.SAND, Ids.SANDSTONE, Ids.SNOW, Ids.MYCELIUM]:
+        return -1
+    if not is_solid(wx, y - 1, wz):
+        return -1
+    for h in [y + 1, y + 2]:
+        var id: int = get_block(wx, h, wz)
+        if id != Ids.AIR and not Ids.is_grass_plant(id) and not Ids.is_petal(id):
+            return -1
+    return y + 1
 
 
 func sky_exposed(wx: int, wy: int, wz: int) -> bool:

@@ -1,5 +1,6 @@
 extends Node3D
 ## O percurso é decidido na mudança de turno ou de terreno, não a cada quadro.
+const Ids = preload("res://scripts/core/ids.gd")
 const Body = preload("res://scripts/voxel/voxel_body.gd")
 const Nav = preload("res://scripts/systems/mob_navigation.gd")
 const Model = preload("res://scripts/systems/resident_model.gd")
@@ -171,11 +172,22 @@ func _in_patrol(at: Vector3i) -> bool:
     return world.is_simulation_active(at.x, at.z) and at.distance_squared_to(manager.info.center) <= 2 * radius * radius
 
 
+func _can_defend(at: Vector3i) -> bool:
+    if not _in_patrol(at):
+        return false
+    var floor_id: int = world.get_block(at.x, at.y - 1, at.z)
+    if floor_id in [Ids.THATCH, Ids.ROOF_TILE, Ids.LOG_PINE, Ids.MUSHROOM_CAP]:
+        return false
+    var dx := at.x - floori(position.x)
+    var dz := at.z - floori(position.z)
+    return absi(at.y - floori(position.y)) <= 2 or dx * dx + dz * dz > 9
+
+
 func defend(mob: Node3D) -> void:
     if hp <= 0.0 or not visible:
         return
     var at := Vector3i(mob.position.floor())
-    if not _in_patrol(at):
+    if not _can_defend(at):
         return
     if is_instance_valid(_enemy) and _enemy.hp > 0 and _enemy != mob and position.distance_squared_to(_enemy.position) <= position.distance_squared_to(mob.position):
         return
@@ -197,11 +209,12 @@ func _guard(delta: float) -> void:
                     mob.village_dirty = true
         return
     var at := Vector3i(_enemy.position.floor())
-    if not _in_patrol(at):
+    var gap: Vector3 = _enemy.position - position
+    var separated := absf(gap.y) > 2.0 and gap.x * gap.x + gap.z * gap.z <= 9.0
+    if separated or not _in_patrol(at) or (at != goal and not _can_defend(at)):
         _enemy = null
         choose(1)
         return
-    var gap: Vector3 = _enemy.position - position
     if gap.length_squared() > 1.65 * 1.65:
         if goal != at:
             defend(_enemy)

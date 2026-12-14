@@ -1,5 +1,9 @@
 # Histórico do Cuboterra
 
+## Texturas e casas · 0.1.3.1
+
+- Filtragem por distância, escala de um bloco no horizonte e savana menos saturada. Nascimento em solo natural, defesa contra alvos acessíveis e camas com estrado e travesseiro.
+
 ## Bosques e diagnóstico na 0.1.3.1
 
 - Um item de pétala para todas as quantidades. Cada clique acrescenta uma até sete e a quebra no Sobrevivência devolve o total.

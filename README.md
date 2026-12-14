@@ -1,5 +1,7 @@
 # Cuboterra 0.1.3.1 · desenvolvimento
 
+O terreno mantém os desenhos de 32 px de perto e filtra as texturas ao longe. Casas têm cama no térreo, sobrados têm duas no andar superior e tavernas têm uma no térreo.
+
 ## Cerejeiras e F3 na 0.1.3.1
 
 No Criativo, procure **Pétala de cerejeira**. Clique com o botão direito no chão para colocar uma e clique na mesma pilha para acrescentar outra, até sete. Segurar o botão não repete a ação. No Sobrevivência, quebrar a pilha devolve as pétalas.

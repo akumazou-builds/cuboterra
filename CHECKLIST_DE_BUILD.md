@@ -1,5 +1,8 @@
 # Verificações da build
 
+- [x] Conferir isolamento dos materiais nos mipmaps, rejeição dos telhados, defesa na rua e camas nas oito combinações de fachada e estilo.
+- [ ] Medir FPS e observar grama, copas e água em movimento no Windows.
+
 ## Bosques e memória
 
 - [x] Testar item único, conversão de pilha antiga, oitavo clique sem consumo, devolução e perda do suporte.

@@ -143,9 +143,16 @@ static func get_image() -> Image:
     return _image
 
 
+# Geração única por imagem. O nível zero permanece idêntico para os ícones.
+static func _filtered(image: Image) -> Image:
+    if not image.has_mipmaps():
+        image.generate_mipmaps()
+    return image
+
+
 static func get_texture() -> ImageTexture:
     if _texture == null:
-        _texture = ImageTexture.create_from_image(get_image())
+        _texture = ImageTexture.create_from_image(_filtered(get_image()))
     return _texture
 
 
@@ -158,7 +165,7 @@ static func import_pack(path: String) -> bool:
         return false
     var atlas: ImageTexture = get_texture()
     _image = candidate
-    atlas.update(candidate)
+    atlas.update(_filtered(candidate))
     return true
 
 
@@ -167,7 +174,7 @@ static func reset_pack() -> void:
     if FileAccess.file_exists(CUSTOM_ATLAS):
         DirAccess.remove_absolute(CUSTOM_ATLAS)
     _image = _original
-    atlas.update(_original)
+    atlas.update(_filtered(_original))
 
 
 ## Retorna a textura de um tile (para ícones de interface).

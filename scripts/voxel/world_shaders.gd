@@ -2,23 +2,26 @@ extends RefCounted
 ## Shaders do terreno: iluminação por vértice (céu / tocha / sombra), cor de bioma e água.
 ## Cor do vértice: R = luz do céu, G = luz de bloco, B = sombra de face x oclusão, A = bioma/16 (ou opacidade).
 
-const OPAQUE_CODE := """
-shader_type spatial;
-render_mode unshaded, cull_back;
+# Limite de 1 texel por célula. Níveis menores misturariam materiais vizinhos.
+const SAMPLE_CODE := """
+uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 
-uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
-uniform float daylight = 1.0;
-uniform float ambient_min = 0.22;
-uniform int visual_style = 1;
-uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
+float tile_lod(vec2 pixel_uv) {
+    vec2 dx = dFdx(pixel_uv);
+    vec2 dy = dFdy(pixel_uv);
+    float footprint = max(dot(dx, dx), dot(dy, dy));
+    return clamp(0.5 * log2(max(1.0, footprint)) - 0.20, 0.0, 5.0);
+}
+"""
 
+const BIOME_CODE := """
 vec3 biome_tint(int id) {
     if (id == 1) { return vec3(0.80, 0.95, 0.72); }
     if (id == 2) { return vec3(0.62, 0.84, 0.55); }
     if (id == 3) { return vec3(1.35, 1.05, 0.62); }
     if (id == 4) { return vec3(0.85, 0.98, 0.85); }
     if (id == 5) { return vec3(0.78, 0.96, 1.00); }
-    if (id == 6) { return vec3(1.45, 1.10, 0.55); }
+    if (id == 6) { return vec3(1.26, 1.02, 0.74); }
     if (id == 9) { return vec3(1.06, 1.12, 0.86); }
     if (id == 10) { return vec3(0.58, 0.79, 0.78); }
     if (id == 11) { return vec3(1.15, 0.93, 0.74); }
@@ -26,8 +29,17 @@ vec3 biome_tint(int id) {
     return vec3(1.0);
 }
 
+"""
+
+const OPAQUE_HEADER := "shader_type spatial;\nrender_mode unshaded, cull_back;\n" + SAMPLE_CODE + BIOME_CODE
+const OPAQUE_CODE := OPAQUE_HEADER + """
+uniform float daylight = 1.0;
+uniform float ambient_min = 0.22;
+uniform int visual_style = 1;
+uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
+
 void fragment() {
-    vec4 tex = texture(atlas, UV);
+    vec4 tex = textureLod(atlas, UV, tile_lod(UV * 512.0));
     if (tex.a < 0.5) {
         discard;
     }
@@ -47,18 +59,15 @@ void fragment() {
 }
 """
 
-const TRANS_CODE := """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
-
-uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+const TRANS_HEADER := "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_disabled;\n"
+const TRANS_CODE := TRANS_HEADER + SAMPLE_CODE + """
 uniform float daylight = 1.0;
 uniform float ambient_min = 0.22;
 uniform int visual_style = 1;
 uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
 
 void fragment() {
-    vec4 tex = texture(atlas, UV);
+    vec4 tex = textureLod(atlas, UV, tile_lod(UV * 512.0));
     vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
     vec3 blk = vec3(COLOR.g) * vec3(1.0, 0.80, 0.55);
     vec3 lit = max(max(sky, blk), vec3(ambient_min));

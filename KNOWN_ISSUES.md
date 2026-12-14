@@ -1,5 +1,7 @@
 # Limitações e riscos
 
+O horizonte continua simplificado. Camas de casas antigas recebem a nova aparência. Móveis adicionais só aparecem em trechos gerados agora. A cama ainda é um móvel decorativo.
+
 ## Memória e geração
 
 Mundos anteriores podem ter várias pilhas de pétalas em espaços distintos. A conversão preserva cada espaço e sua quantidade, sem reorganizar o inventário.

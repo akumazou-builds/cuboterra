@@ -386,9 +386,18 @@ func _emit_cross(b: int, x: int, y: int, local_y: int, z: int, hard: PackedByteA
 func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: PackedByteArray, idx: int) -> void:
     var parts: Array[AABB] = []
     match b:
-        Ids.TABLE, Ids.CHAIR, Ids.BENCH, Ids.BED:
+        Ids.BED:
+            # Estrado, cabeceira, quatro pés, colcha e travesseiro dentro da colisão antiga.
+            parts.append(AABB(Vector3(.06,.13,.03),Vector3(.88,.10,.94)))
+            parts.append(AABB(Vector3(.06,0,.01),Vector3(.88,.50,.07)))
+            for dx in [.09,.80]:
+                for dz in [.09,.80]:
+                    parts.append(AABB(Vector3(dx,0,dz),Vector3(.11,.13,.11)))
+            parts.append(AABB(Vector3(.08,.23,.08),Vector3(.84,.18,.89)))
+            parts.append(AABB(Vector3(.18,.41,.11),Vector3(.64,.09,.21)))
+        Ids.TABLE, Ids.CHAIR, Ids.BENCH:
             var level := 0.84 if b == Ids.TABLE else 0.5
-            var thickness := 0.32 if b == Ids.BED else 0.15
+            var thickness := 0.15
             var inset := 0.16 if b == Ids.CHAIR else 0.0
             var depth := 0.18 if b == Ids.BENCH else inset
             parts.append(AABB(Vector3(inset,level-thickness,depth),Vector3(1-2*inset,thickness,1-2*depth)))
@@ -423,12 +432,16 @@ func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: Pa
             parts.append(AABB(Vector3(0,0.5,0),Vector3(1,0.5,0.5)))
         _:
             parts.append(BlockDB.selection_box(b))
-    for piece in parts:
+    for part_index in range(parts.size()):
+        var piece: AABB = parts[part_index]
+        var uv := rect
+        if b == Ids.BED and part_index != 6:
+            uv = Geo.tile_rect(BiomeAtlas.WOOL if part_index == 7 else BiomeAtlas.PLANKS)
         for face in range(6):
             var start := _ov.size()
             var color := Color(sky, light, Geo.FACE_SHADE[face], 0.0)
             for corner in range(4):
                 _ov.append(at + piece.position + piece.size * Geo.FACE_VERTS[face][corner])
-                _ouv.append(rect.position + rect.size * Geo.FACE_UVS[face][corner])
+                _ouv.append(uv.position + uv.size * Geo.FACE_UVS[face][corner])
                 _oc.append(color)
             _oi.append_array(PackedInt32Array([start,start+1,start+2,start,start+2,start+3]))
