@@ -99,6 +99,9 @@ func _refresh_held_item() -> void:
     var left = inventory.get_stack(inventory.OFF_HAND)
     player.set_held_item(int(stack.id) if stack != null else Ids.AIR)
     player.set_left_item(int(left.id) if left != null else Ids.AIR)
+    player.sync_art(stack.art if stack!=null else "",left.art if left!=null else "")
+    if player.guard_slot>=0 and (inventory.get_stack(player.guard_slot)==null or inventory.get_stack(player.guard_slot).id!=Ids.SHIELD or player.guard_slot not in [selected,inventory.OFF_HAND]):
+        player.guard_slot = -1
     player.refresh_torch()
     player.refresh_armor()
 
@@ -166,6 +169,7 @@ var _aim_direction := Vector3.ZERO
 func _physics_process(delta: float) -> void:
     if world == null or player == null:
         return
+    player.guard_slot = -1
     _place_cd = maxf(0.0, _place_cd - delta)
     _creative_cd = maxf(0.0, _creative_cd - delta)
     if not player.input_enabled or player.frozen or player.spectator or player.seated or is_instance_valid(player.mount):
@@ -185,8 +189,23 @@ func _physics_process(delta: float) -> void:
         _aim_revision = world.terrain_revision
         target = world.raycast(origin, dir, REACH)
         _update_outline()
+    var guard := shield_slot()
+    if guard>=0 and (Input.is_physical_key_pressed(KEY_R) or (guard==active_slot() and Input.is_action_pressed("use") and not _use_pending and not Input.is_action_just_pressed("use"))):
+        player.guard_slot = guard
+        _attack_pending = false
+        _use_pending = false
+        _stop_mining()
+        return
     _handle_attack_and_mining(delta, origin, dir)
     _handle_use(delta)
+
+
+func shield_slot() -> int:
+    if active_hand==1 and player._left_id==Ids.SHIELD:
+        return inventory.OFF_HAND
+    if player._held_item_id==Ids.SHIELD:
+        return selected
+    return inventory.OFF_HAND if player._left_id==Ids.SHIELD else -1
 
 
 func _update_outline() -> void:
@@ -561,6 +580,9 @@ func _handle_use(delta: float) -> void:
         if act != BlockDB.ACT_NONE:
             open_ui.emit(act, target["pos"])
             return
+    if s!=null and s.id==Ids.SHIELD and held:
+        player.guard_slot = active_slot()
+        return
     if held and s != null and ItemDB.food_value(s.id) > 0.0 and not creative:
         if stats.hunger < 20.0:
             _eat_time += delta
@@ -767,4 +789,4 @@ func _drop_selected(whole: bool) -> void:
     var protection: int = s.protection
     inventory.consume_from_slot(active_slot(), n)
     var dir: Vector3 = -player.head.global_transform.basis.z
-    drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection)
+    drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection, s.art)

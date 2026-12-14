@@ -79,7 +79,16 @@ func run() -> void:
     check(game.player.body.pos.distance_to(obstacle.pos)>=.599,"jogador não atravessa corpo hostil em movimento rápido")
     w.contacts.remove(obstacle)
     game.player.teleport(before)
+    var painted := shield_test(game,origin)
     await workday(game)
+    game.save_game()
+    root.get_node("Game").start_world(game.world_id)
+    await scene_changed
+    game = current_scene
+    while not game.started:
+        await physics_frame
+    var saved = game.inventory.get_stack(0)
+    check(saved!=null and saved.id==Ids.SHIELD and saved.art==painted and saved.durability==158,"escudo pintado após salvar e reabrir")
     var world_id: String = game.world_id
     game.queue_free()
     await process_frame
@@ -153,3 +162,57 @@ func workday(game) -> void:
     game.play_time+=121
     town.people[1].choose(1)
     check(w.get_block(crop.x,crop.y,crop.z)==Ids.WHEAT,"próxima safra")
+
+
+func shield_test(game, origin: Vector3i) -> String:
+    var actor = game.interaction
+    var inv = game.inventory
+    var player = game.player
+    var w = game.world
+    var wall := origin+Vector3i.RIGHT*3
+    w.set_block(wall.x,wall.y,wall.z,Ids.STONE)
+    var target := {"pos":wall,"normal":Vector3i.LEFT,"id":Ids.STONE}
+    check(actor.paintings.use(actor,target,Ids.PAINTING),"pendurar quadro para brasão")
+    var frame: Dictionary = actor.paintings.frames[Vector4i(wall.x,wall.y,wall.z,-1)]
+    frame.image.set_pixel(8,8,Color.RED)
+    var shield := Stack.new(Ids.SHIELD)
+    inv.slots[0] = shield
+    inv.changed.emit()
+    check(actor.paintings.use(actor,target,Ids.SHIELD) and not shield.art.is_empty(),"imprimir pintura")
+    var art: String = shield.art
+    frame.image.set_pixel(8,8,Color.BLUE)
+    frame.rgb = ""
+    var tex = player.Art.texture(art)
+    check(tex!=null and tex==player.Art.texture(art) and tex.get_image().get_pixel(8,8).r>.9,"cópia independente em cache")
+    check(player._held_world.has_node("Brasao") and inv.unpack_slot(inv.pack_slot(shield)).art==art,"modelo e pilha com brasão")
+    actor._switch_hand()
+    check(actor.shield_slot()==inv.OFF_HAND and player.left_art==art,"escudo na mão esquerda")
+    game.set_command_mode(false)
+    player.rotation.y = 0
+    player.guard_slot = actor.shield_slot()
+    var hp: float = game.stats.health
+    for ranged in [false,true]:
+        var mob = load("res://scripts/systems/mob.gd").new()
+        game.mobs.add_child(mob)
+        mob.skeleton = ranged
+        mob.position = player.position+Vector3.FORWARD*(4.0 if ranged else 1.1)
+        mob.setup(game.mobs,w,player,2.0)
+        mob._physics_process(.016)
+        check(game.stats.health==hp and shield.durability==(158 if ranged else 159),"bloqueia "+("flecha" if ranged else "golpe"))
+        if ranged:
+            w.set_block(origin.x,origin.y+1,origin.z-2,Ids.STONE)
+            mob._attack_cd = 0
+            mob._physics_process(.016)
+            check(shield.durability==158 and mob._attack_cd==0,"parede intercepta a flecha")
+            w.set_block(origin.x,origin.y+1,origin.z-2,Ids.AIR)
+        mob.free()
+    player.take_damage(2,player.position+Vector3.BACK,4)
+    check(game.stats.health<hp and shield.durability==158,"costas expostas")
+    actor._switch_hand()
+    actor._drop_selected(false)
+    var drop = game.drops.get_child(-1)
+    check(drop.art==art,"brasão no descarte")
+    drop._collect()
+    check(inv.slots[0]!=null and inv.slots[0].art==art,"brasão recuperado")
+    game.set_command_mode(true)
+    return art

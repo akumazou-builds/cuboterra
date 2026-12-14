@@ -241,6 +241,25 @@ func swing_arm(style: int = 0) -> void:
         _swing = SWING_DURATION
 
 
+const Art = preload("res://scripts/player/shield_art.gd")
+var right_art := ""
+var left_art := ""
+var guard_slot := -1
+var _guard_raise := 0.0
+var _guard_hit := 0.0
+
+
+func sync_art(right: String, left: String) -> void:
+    if right != right_art:
+        right_art = right
+        Art.apply(_held_world,right)
+        Art.apply(_held_first_person,right)
+    if left != left_art:
+        left_art = left
+        Art.apply(_left_world_item,left)
+        Art.apply(_left_view_item,left)
+
+
 func set_held_item(id: int) -> void:
     if id == _held_item_id:
         return
@@ -279,7 +298,17 @@ func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float
     held.material_override = world.mat_opaque
     if id == Ids.AIR:
         return
-    if ItemDB.is_tool_item(id) or id == Ids.STICK:
+    if id==Ids.SHIELD:
+        view.position = Vector3(.04*side,-.03,-.14)
+        view.rotation = Vector3(-.25,-.38*side,.14*side)
+        held.position = Vector3(0,0,-.16)
+        held.rotation = Vector3(-.4,-.4*side,0)
+    elif id==Ids.BOW:
+        view.position = Vector3(0,.06,-.1)
+        view.rotation = Vector3(-.2,-PI*.5,.12*side)
+        held.position = Vector3(0,0,-.07)
+        held.rotation = Vector3(-.4,-PI*.5,.08*side)
+    elif ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH]:
         view.position = Vector3(0.018 * side, 0.012, -0.02)
         view.rotation = Vector3(0.12, 0.58 * side, -0.22 * side)
         held.position = Vector3(0, 0.02, -0.07)
@@ -387,6 +416,11 @@ func _animate_player(delta: float) -> void:
         windup = 0.0
         eat = 0.0
 
+    var guarding := guard_slot>=0 and input_enabled and not frozen and not seated
+    _guard_raise = move_toward(_guard_raise,1.0 if guarding else 0.0,delta*7.0)
+    _guard_hit = maxf(0,_guard_hit-5*delta)
+    var left_guard: bool = _left_id==Ids.SHIELD and (guard_slot==inventory.OFF_HAND or _held_item_id!=Ids.SHIELD)
+    var lift_guard := _guard_raise*(1.0-.2*_guard_hit)
     if camera_view != 0:
         _avatar_legs[0].rotation.x = 0.78 * stride_angle - 0.25 * jump_pose
         _avatar_legs[1].rotation.x = -0.78 * stride_angle + 0.39 * jump_pose
@@ -395,6 +429,13 @@ func _animate_player(delta: float) -> void:
         var hold: float = 0.42 if _held_item_id != Ids.AIR else 0.0
         _avatar_arms[1].rotation.x = hold + 0.34 * stride_angle + 1.18 * hit - 0.27 * windup + 0.24 * jump_pose
         _avatar_wrist.rotation.x = -0.27 * hit + 0.23 * eat
+        if _guard_raise>0:
+            var idx := 0 if left_guard else 1
+            _avatar_arms[idx].rotation.x = lerpf(_avatar_arms[idx].rotation.x,1.36,lift_guard)
+        if _held_item_id==Ids.SHIELD:
+            _held_world.rotation.x = -_avatar_arms[1].rotation.x
+        if _left_id==Ids.SHIELD:
+            _left_world_item.rotation.x = -_avatar_arms[0].rotation.x
         _avatar.position.y = -0.23 if sneaking else lift * 0.042
         if seated:
             _avatar.position.y = -.72
@@ -432,6 +473,10 @@ func _animate_player(delta: float) -> void:
         _left_arm.rotation.x -= (0.34 + stroke * 0.28) * _swim_weight
         _arm_bob += Vector2(recovery * 0.06, -stroke * 0.10) * _swim_weight
         _left_arm_bob += Vector2(recovery * 0.06, stroke * 0.10) * _swim_weight
+    if left_guard:
+        _left_arm_bob += Vector2(.26,.21)*lift_guard
+    elif _held_item_id==Ids.SHIELD:
+        _arm_bob += Vector2(-.26,.21)*lift_guard
     var eye_cell := Vector3i(head.global_position.floor())
     if eye_cell != _eye_cell or _light_revision != world.terrain_revision:
         _eye_cell = eye_cell
@@ -591,6 +636,21 @@ func _unhandled_input(event: InputEvent) -> void:
 func take_damage(amount: float, source_pos: Vector3 = Vector3.ZERO, knock: float = 0.0) -> void:
     if stats == null:
         return
+    if guard_slot>=0 and knock>0 and amount>0 and input_enabled and not frozen and not seated and not spectator and not is_instance_valid(mount):
+        var shield = inventory.get_stack(guard_slot)
+        var incoming: Vector3 = source_pos-body.pos
+        incoming.y = 0
+        if shield!=null and shield.id==Ids.SHIELD and incoming.normalized().dot(-global_basis.z)>=.5:
+            _guard_hit = 1.0
+            Sfx.play_block("place","wood",-2.0)
+            if not creative:
+                shield.durability -= maxi(1,ceili(amount*.5))
+                if shield.durability<=0:
+                    inventory.slots[guard_slot] = null
+                    guard_slot = -1
+                    Sfx.play("hurt",-8.0,1.7)
+                inventory.changed.emit()
+            return
     var reduction: float = inventory.armor_reduction() if inventory != null else 0.0
     if stats.damage(amount * (1.0 - reduction)):
         stand_up()
@@ -668,6 +728,8 @@ func _physics_process(delta: float) -> void:
         speed = SPRINT_SPEED
     var wish: Vector3 = global_transform.basis * Vector3(dir_in.x, 0.0, dir_in.y)
     wish.y = 0.0
+    if guard_slot>=0:
+        speed *= .52
     var desired := Vector2(wish.x, wish.z).limit_length() * speed
     var horizontal := Vector2(velocity.x, velocity.z)
     var on_ground: bool = body.on_floor

@@ -117,7 +117,7 @@ static func item_mesh(id: int) -> ArrayMesh:
     if _item_meshes.has(id):
         return _item_meshes[id]
     var m: ArrayMesh
-    if ItemDB.is_tool_item(id) or id == Ids.STICK:
+    if ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH]:
         m = _tool_mesh(id)
     elif ItemDB.is_block(id) and BlockDB.shape_of(id) != BlockDB.SHAPE_CROSS:
         m = cube_mesh(BlockDB.tile_for_face(id, 2), BlockDB.tile_for_face(id, 3), BlockDB.tile_for_face(id, 0), 0.28, 0.35)
@@ -135,7 +135,19 @@ static func _tool_mesh(id: int) -> ArrayMesh:
         sword_style = 3 + ((id - Ids.EXTRA_TOOL_FIRST) >> 2)
     var head_tile: int = 209 + sword_style
     var parts: Array = []
-    if id == Ids.BOW:
+    if id == Ids.SHIELD:
+        parts.append([Vector3(.56,.56,.065),Vector3(0,.05,0),Atlas.PLANKS])
+        parts.append([Vector3(.30,.14,.06),Vector3(0,-.30,0),Atlas.PLANKS,Vector2(1.8,1)])
+        for side in [-1,1]:
+            parts.append([Vector3(.035,.59,.085),Vector3(side*.285,.05,0),210])
+        parts.append([Vector3(.60,.035,.085),Vector3(0,.33,0),210])
+        parts.append([Vector3(.06,.24,.095),Vector3(0,0,.07),Atlas.OAK_LOG_SIDE])
+    elif id == Ids.TORCH:
+        parts.append([Vector3(.062,.42,.062),Vector3(0,.08,0),Atlas.OAK_LOG_SIDE])
+        parts.append([Vector3(.086,.09,.086),Vector3(0,.29,0),216])
+        parts.append([Vector3(.095,.12,.095),Vector3(0,.38,0),211])
+        parts.append([Vector3(.05,.06,.05),Vector3(0,.47,0),Atlas.SNOW])
+    elif id == Ids.BOW:
         for i in range(-4, 5):
             parts.append([Vector3(.052,.066,.052), Vector3(.008*i*i, i*.058, 0), 216 if absi(i)<2 else Atlas.PLANKS])
         parts.append([Vector3(.009,.46,.009),Vector3(.135,0,0),Atlas.SNOW])

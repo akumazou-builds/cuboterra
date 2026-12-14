@@ -41,7 +41,7 @@ func start(actor) -> void:
     actor.work_queue.clear()
     var crops: Dictionary = game.meta.get_or_add("village_crops",{})
     var offsets: Dictionary = game.meta.get_or_add("village_rows",{})
-    var offset := int(offsets.get(str(plot.entry),0))
+    var offset: int = int(offsets.get(str(plot.entry),0))
     for i in plot.tasks.size():
         var pair: Array = plot.tasks[(i+offset)%plot.tasks.size()]
         var p: Vector3i = pair[0]

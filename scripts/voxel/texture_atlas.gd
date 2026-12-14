@@ -125,11 +125,24 @@ static func _icons_013(image: Image, original := false) -> void:
     var shells := {207:"74a348",208:"dedbd0",183:"d57d43",186:"c9853d",
         173:"eee2c5",174:"b77b58",175:"725242",176:"a35b32",177:"d6f3ff",
         178:"c49062",179:"b7a3a0",180:"ad6435",181:"ffc43e",182:"439789"}
-    for tile: int in shells.keys()+[205,206,187,188,189,190]:
+    for tile: int in shells.keys()+[205,206,187,188,189,190,191]:
         var start := Vector2i((tile & 15)*32, (tile >> 4)*32)
         if original and tile in range(173,183):
             image.fill_rect(Rect2i(start,Vector2i(32,32)),Color.TRANSPARENT)
         if image.get_region(Rect2i(start, Vector2i(32,32))).get_used_rect().has_area():
+            continue
+        if tile==191:
+            for y in range(1,15):
+                var w := mini(6,16-y)
+                for x in range(8-w,8+w):
+                    var c := Color("98532b" if x%3==0 else "c47b36")
+                    if x in [8-w,7+w] or y in [1,14]:
+                        c = Color("343144")
+                    elif x in [9-w,6+w] or y==2:
+                        c = Color("adb3bc")
+                    elif x in [7,8] or y in [6,7]:
+                        c = Color("f7cc67")
+                    image.fill_rect(Rect2i(start+Vector2i(x,y)*2,Vector2i(2,2)),c)
             continue
         if tile in [187,188,189,190]:
             _meal(image,start,tile)

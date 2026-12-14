@@ -20,6 +20,7 @@ static func _build_recipes() -> Array:
     var r: Array = [
         _r(Ids.THREAD, 4, [[Ids.WOOL]]),
         _r(Ids.PAINTING, 1, [[stick, stick, stick], [stick, Ids.WOOL, stick], [stick, stick, stick]], true),
+        _r(Ids.SHIELD,1,[[plank,Ids.IRON_INGOT,plank],[plank,plank,plank],[0,plank,0]],true),
         _r(Ids.BOW, 1, [[0, stick, Ids.THREAD], [stick, 0, Ids.THREAD], [0, stick, Ids.THREAD]], true),
         _r(Ids.ARROW, 6, [[Ids.GRAVEL], [stick]]),
         _r(Ids.BRUSH, 1, [[Ids.THREAD, Ids.THREAD], [stick, 0]]),

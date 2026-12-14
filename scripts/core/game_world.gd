@@ -656,7 +656,7 @@ func spill_chest(pos: Vector3i, previous: int = -1) -> void:
     var arr := get_chest_slots(pos, previous)
     for s in arr:
         if s != null:
-            drops.spawn(Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5), s.id, s.count, s.durability, Vector3.ZERO, s.protection)
+            drops.spawn(Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5), s.id, s.count, s.durability, Vector3.ZERO, s.protection, s.art)
     chests.erase(key)
 
 
@@ -707,7 +707,7 @@ func _on_furnace_block_changed(pos: Vector3i, previous: int, current: int) -> vo
         return
     for stack in furnaces[pos].slots:
         if stack != null:
-            drops.spawn(Vector3(pos) + Vector3.ONE * 0.5, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection)
+            drops.spawn(Vector3(pos) + Vector3.ONE * 0.5, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection, stack.art)
     _active_furnaces.erase(pos)
     var key := Vector2i(pos.x >> 4, pos.z >> 4)
     _furnaces_by_chunk[key].erase(pos)

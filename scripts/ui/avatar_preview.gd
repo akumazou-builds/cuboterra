@@ -74,6 +74,7 @@ func sync(player: Node) -> void:
         var copy: MeshInstance3D = _hands[index]
         copy.mesh = item.mesh
         copy.transform = item.transform
+        preload("res://scripts/player/shield_art.gd").apply(copy,player.right_art if index==0 else player.left_art)
         var arm: Node3D = copy.get_parent().get_parent()
         arm.rotation = Vector3(0.48 if item.mesh != null else 0.0, 0, 0.14 if index == 0 else -0.14)
         index += 1

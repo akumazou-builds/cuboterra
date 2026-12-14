@@ -191,6 +191,7 @@ const BREAD := 367
 const APPLE_PIE := 368
 const BERRY_TART := 369
 const MUSHROOM_STEW := 370
+const SHIELD := 371
 const STICK := 256
 const COAL := 257
 const IRON_INGOT := 258
@@ -255,7 +256,7 @@ const DIFFICULTY_NAMES := ["Pacífico", "Fácil", "Normal", "Complicado", "Difí
 
 
 static func world_difficulty(data: Dictionary) -> int:
-    var level := clampi(int(data.get("difficulty",2)),0,4)
+    var level: int = clampi(int(data.get("difficulty",2)),0,4)
     return 4 if level==3 and not data.has("difficulty_v2") else level
 
 

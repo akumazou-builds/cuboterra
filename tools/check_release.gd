@@ -65,7 +65,7 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(256,371)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(256,372)
     var assigned := {}
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for name in constants:

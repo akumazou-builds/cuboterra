@@ -267,6 +267,9 @@ func watch_and_wildlife(at: Vector3i) -> void:
     g.mobs.mobs.append(enemy)
     if not town.archers.is_empty():
         var guard = town.archers.front()
+        var hand: Node3D = guard._model.get_node("Braco1")
+        var bow: Node3D = guard._model.get_node("Arco")
+        check(bow.position.is_equal_approx(hand.transform*Vector3(0,-.41,-.045)) and bow.basis.y.y>.95,"arco vertical no punho do arqueiro")
         var before: float = guard.hp
         enemy._physics_process(.016)
         check(guard.hp < before or town.archers.back().hp < before,"esqueleto ataca à distância")
@@ -279,6 +282,8 @@ func watch_and_wildlife(at: Vector3i) -> void:
         var life: float = enemy.hp
         guard.defend(enemy)
         guard._guard(.016)
+        guard._aim_bow(0)
+        check(bow.position.is_equal_approx(hand.transform*Vector3(0,-.41,-.045)) and bow.basis.y.y>.95,"arco no punho durante o disparo")
         check(enemy.hp < life and guard.goal == guard.home,"arqueiro defende sem abandonar posto")
     var action = g.interaction
     var inv = action.inventory

@@ -14,6 +14,7 @@ var selected: bool = false
 ## Espaços só de saída (não aceitam itens colocados).
 var output_only: bool = false
 var stack = null
+var _art := ""
 var _shown := Vector4i(-2,0,0,0)
 
 var _icon: TextureRect = null
@@ -113,8 +114,10 @@ func set_selected(v: bool) -> void:
 func set_stack(s) -> void:
     stack = s
     var next := Vector4i(-1,0,0,0) if s == null else Vector4i(s.id,s.count,s.durability,s.protection)
-    if next == _shown:
+    var art: String = s.art if s!=null else ""
+    if next == _shown and art==_art:
         return
+    _art = art
     _shown = next
     if s == null:
         _icon.texture = null
@@ -124,6 +127,10 @@ func set_stack(s) -> void:
         tooltip_text = ""
         return
     _icon.texture = Atlas.icon(ItemDB.icon_tile(s.id))
+    if not art.is_empty():
+        var painted = preload("res://scripts/player/shield_art.gd").texture(art)
+        if painted!=null:
+            _icon.texture = painted
     _count.text = str(s.count) if s.count > 1 else ""
     tooltip_text = ItemDB.item_name(s.id)
     if s.protection > 0:

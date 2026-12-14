@@ -7,9 +7,12 @@ var id: int = 0
 var count: int = 0
 var durability: int = 0
 var protection: int = 0
+var art := ""
 
 
-func _init(p_id: int = 0, p_count: int = 1, p_dur: int = -1, enchant: int = 0) -> void:
+func _init(p_id: int = 0, p_count: int = 1, p_dur: int = -1, enchant: int = 0, painting := "") -> void:
+    if p_id==preload("res://scripts/core/ids.gd").SHIELD and painting.length()<=66000:
+        art = painting
     protection = clampi(enchant, 0, 4)
     id = p_id
     count = p_count
@@ -17,7 +20,7 @@ func _init(p_id: int = 0, p_count: int = 1, p_dur: int = -1, enchant: int = 0) -
 
 
 func clone():
-    return get_script().new(id, count, durability, protection)
+    return get_script().new(id, count, durability, protection, art)
 
 
 func max_count() -> int:

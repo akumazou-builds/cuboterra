@@ -235,7 +235,7 @@ func _build_player_grid() -> void:
 
 
 func _update_portrait() -> void:
-    var signature: Array = [game.player._held_item_id, game.player._left_id]
+    var signature: Array = [game.player._held_item_id, game.player._left_id,game.player.right_art,game.player.left_art]
     for i in range(4):
         var stack = game.inventory.get_stack(game.inventory.ARMOR_START + i)
         signature.append(stack.id if stack != null else 0)
@@ -316,7 +316,7 @@ func recovery_stacks() -> Array:
 func _return_stack(stack) -> void:
     if stack == null:
         return
-    var left: int = game.inventory.add_item(stack.id, stack.count, stack.durability, stack.protection)
+    var left: int = game.inventory.add_item(stack.id, stack.count, stack.durability, stack.protection, stack.art)
     if left > 0:
         _drop_stack(stack, left)
 
@@ -324,7 +324,7 @@ func _return_stack(stack) -> void:
 func _drop_stack(stack, n: int) -> void:
     var p = game.player
     var dir: Vector3 = -p.head.global_transform.basis.z
-    game.drops.spawn(p.eye_position() + dir * 0.5, stack.id, n, stack.durability, dir * 4.0 + Vector3(0.0, 2.0, 0.0), stack.protection)
+    game.drops.spawn(p.eye_position() + dir * 0.5, stack.id, n, stack.durability, dir * 4.0 + Vector3(0.0, 2.0, 0.0), stack.protection, stack.art)
 
 
 func _on_dim_input(event: InputEvent) -> void:
@@ -510,13 +510,13 @@ func _click(arr: Array, i: int, button: int) -> void:
         if cursor == null:
             if s != null:
                 var take: int = (s.count + 1) >> 1
-                cursor = Stack.new(s.id, take, s.durability, s.protection)
+                cursor = Stack.new(s.id, take, s.durability, s.protection, s.art)
                 s.count -= take
                 if s.count <= 0:
                     arr[i] = null
         else:
             if s == null:
-                arr[i] = Stack.new(cursor.id, 1, cursor.durability, cursor.protection)
+                arr[i] = Stack.new(cursor.id, 1, cursor.durability, cursor.protection, cursor.art)
                 cursor.count -= 1
             elif s.id == cursor.id and s.count < ItemDB.max_stack(s.id):
                 s.count += 1

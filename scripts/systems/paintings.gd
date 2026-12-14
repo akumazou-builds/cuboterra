@@ -14,6 +14,15 @@ func use(actor, target: Dictionary, item: int) -> bool:
     if face.y != 0 or face == Vector3i.ZERO:
         return false
     var key := Vector4i(pos.x, pos.y, pos.z, face.x + 2 * face.z)
+    if item == Ids.SHIELD and frames.has(key):
+        var stack = actor.inventory.get_stack(actor.active_slot())
+        var frame: Dictionary = frames[key]
+        if frame.rgb.is_empty():
+            frame.rgb = Marshalls.raw_to_base64(frame.image.get_data().compress(FileAccess.COMPRESSION_DEFLATE))
+        stack.art = frame.rgb
+        actor.inventory.changed.emit()
+        actor.message.emit("Pintura copiada para o escudo.")
+        return true
     if item == Ids.BRUSH and frames.has(key):
         edit(frames[key])
         return true

@@ -72,7 +72,7 @@ func setup(town: Node3D, identity: Dictionary, door: Vector3i, job: Vector3i, pl
     body.height = who.height
     world.contacts.place(world,body)
     position = body.pos
-    tree_exiting.connect(world.contacts.remove.bind(body))
+    self.tree_exiting.connect(world.contacts.remove.bind(body))
     _speed = 1.82 if who.age == "criança" else (1.04 if who.age == "idoso" else 1.44)
     add_child(_model)
     Model.new().make(_model, who)

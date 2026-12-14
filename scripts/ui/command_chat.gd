@@ -141,7 +141,7 @@ func _command(text: String) -> String:
             return "O raio despertou um guardião de neve." if guardian else "Raio lançado."
         "dificuldade":
             if args.size()==2:
-                var name_key := args[1].to_lower().replace("í","i").replace("á","a")
+                var name_key: String = args[1].to_lower().replace("í","i").replace("á","a")
                 var level := ["pacifico","facil","normal","complicado","dificil"].find(name_key)
                 if level>=0:
                     game.difficulty = level

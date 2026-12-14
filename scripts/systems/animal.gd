@@ -572,7 +572,7 @@ func hurt(amount: float, from_position: Vector3, player_hit: bool = false) -> vo
                 rider.dismount()
             for stack in cargo:
                 if stack != null:
-                    manager.drops.spawn(global_position, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection)
+                    manager.drops.spawn(global_position, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection, stack.art)
             cargo.fill(null)
             manager.drops.spawn(global_position, Ids.SADDLE, 1)
         var cut: int = Ids.CUT_BY_KIND[kind]

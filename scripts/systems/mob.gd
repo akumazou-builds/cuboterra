@@ -21,6 +21,7 @@ var _side := 1.0
 const SPEED := 1.75
 const CHASE_SPEED := 1.92
 const ATTACK_INTERVAL := 1.85
+const BOW_INTERVAL := 2.25
 const MAX_HP := 10.0
 const ATTACK_RANGE := 1.35
 const DETECT_RANGE := 22.0
@@ -107,7 +108,7 @@ func setup(p_manager: Node, p_world: Node3D, p_player: CharacterBody3D, p_damage
     body.height = 1.8
     body.pos = global_position
     world.contacts.track(body)
-    tree_exiting.connect(world.contacts.remove.bind(body))
+    self.tree_exiting.connect(world.contacts.remove.bind(body))
     _population_cell = Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
     _groan_t = randf_range(3.0, 9.0)
     _build_model()
@@ -183,7 +184,7 @@ func _skeleton_model() -> void:
 func _hold_bow(aim: bool, swing: float) -> void:
     var hand: Node3D = _parts.arm_r
     var draw: Node3D = _parts.arm_l
-    var kick := maxf(0.0,1.0-(ATTACK_INTERVAL-_attack_cd)/.24)
+    var kick := maxf(0.0,1.0-(BOW_INTERVAL-_attack_cd)/.24)
     hand.rotation = Vector3(1.53-kick*.13 if aim else .75+swing*.23,.35 if aim else .0,0)
     draw.rotation = Vector3(1.40 if aim else .38-swing*.45,-.92+kick*.27 if aim else .0,0)
     _bow.position = hand.transform * Vector3(0,-.58,0)
@@ -326,13 +327,13 @@ func _physics_process(delta: float) -> void:
         elif skeleton and (dist < 4.5 or _attack_cd > .32):
             move_dir = _reposition(flat,Vector3i(target_position.floor()))
         if can_strike and _attack_cd <= 0.0:
-            _attack_cd = ATTACK_INTERVAL
+            _attack_cd = BOW_INTERVAL if skeleton else ATTACK_INTERVAL
             if skeleton:
                 _side = -_side
                 _move_cell.y = -1024
                 manager.trace_shot(eyes, eyes + strike)
             if prey == player:
-                player.take_damage(damage_amount, body.pos, 6.0)
+                player.take_damage(damage_amount,body.pos,3.2 if skeleton else 5.0)
             else:
                 prey.hurt(damage_amount,body.pos)
     else:
@@ -355,7 +356,7 @@ func _physics_process(delta: float) -> void:
                         move_dir = option
                         break
     var accel: float = 20.0 if body.on_floor else 9.0
-    var speed: float = (3.65 if skeleton else CHASE_SPEED) if chasing else SPEED
+    var speed: float = (2.9 if skeleton else CHASE_SPEED) if chasing else SPEED
     vel.x = move_toward(vel.x, move_dir.x * speed, accel * delta)
     vel.z = move_toward(vel.z, move_dir.z * speed, accel * delta)
     vel.y = maxf(vel.y - 22.0 * delta, -34.0)

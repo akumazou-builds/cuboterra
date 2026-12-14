@@ -10,6 +10,7 @@ var item_id: int = 0
 var count: int = 1
 var durability: int = -1
 var protection: int = 0
+var art := ""
 var body = VoxelBody.new()
 var vel: Vector3 = Vector3.ZERO
 var age: float = 0.0
@@ -21,7 +22,8 @@ var manager: Node = null
 var _mesh: MeshInstance3D = null
 
 
-func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n: int, dur: int, pos: Vector3, v: Vector3, protection_level: int) -> void:
+func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n: int, dur: int, pos: Vector3, v: Vector3, protection_level: int, painting := "") -> void:
+    art = painting
     manager = p_manager
     world = p_world
     player = p_player
@@ -40,6 +42,8 @@ func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n
     _mesh.material_override = world.mat_opaque
     _mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(_mesh)
+    if not art.is_empty():
+        preload("res://scripts/player/shield_art.gd").apply(_mesh,art)
 
 
 func _physics_process(delta: float) -> void:
@@ -85,7 +89,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _collect() -> void:
-    var left: int = inventory.add_item(item_id, count, durability, protection)
+    var left: int = inventory.add_item(item_id, count, durability, protection, art)
     if left < count:
         Sfx.play("pickup", -6.0, randf_range(0.9, 1.25))
         if manager != null:
