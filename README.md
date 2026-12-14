@@ -1,12 +1,18 @@
-# Cuboterra 0.1.3.2 · fase 2 encerrada nos fontes
+# Cuboterra 0.1.3.3 · fase 3 em desenvolvimento
+
+## Água na 0.1.3.3
+
+Para testar em uma cópia de mundo, abra um canal plano, coloque uma fonte e salve imediatamente. Ao reabrir a região, a água deve percorrer até sete blocos sobre piso sólido. Retire a fonte para observar o recuo. A versão publicada continua na 0.1.2.
 
 A fase 3 prossegue em [FASE_3.md](FASE_3.md).
 
-## Como jogar a fase 2
+Ao quebrar uma cama ocupada, o morador acorda perto da parte removida. Destruir uma colmeia libera os hóspedes com seu néctar. O esquilo sobrevive à retirada do tronco e continua andando sem toca.
+
+## Controles herdados e mudanças da fase 3
 
 **Combate.** Na bancada, faça o escudo com uma fileira de tábua, lingote de ferro e tábua, três tábuas na segunda fileira e uma tábua central na última. Segure R para defender com qualquer mão. Com o escudo ativo, também vale segurar o botão direito. A defesa cobre 120° à frente, reduz a velocidade e desgasta o escudo no Sobrevivência. O escudo tem 160 pontos de durabilidade. Para aplicar um brasão, clique com ele na face pintada de um quadro. A cópia não muda quando você edita o quadro depois.
 
-**Luz e dificuldade.** Uma tocha equipada em qualquer mão ilumina a área próxima. Duas tochas usam a mesma fonte. Consulte o nível de luz no F3. Só o nível 1 permite nascimento natural de hostis em piso elegível. Ovos do Criativo continuam manuais. Escolha a dificuldade na criação do mundo ou use `/dificuldade complicado`. A escolha é gravada ao salvar.
+**Luz e dificuldade.** Uma tocha equipada em qualquer mão ilumina a área próxima. Duas tochas usam a mesma fonte. Consulte o nível de luz no F3. Na fase 3, o nível 1 representa escuridão sob cobertura. O luar marca 2 e permite nascimento natural à noite em piso elegível. Uma tocha ou lanterna a menos de dez blocos do ponto impede o nascimento mesmo que o F3 ainda marque 2. Sob cobertura, há tentativas em pisos escuros próximos à altura do jogador também de dia. Ovos do Criativo continuam manuais. Escolha a dificuldade na criação do mundo, em Esc → Dificuldade ou use `/dificuldade complicado`. A escolha é gravada ao salvar.
 
 | Dificuldade | Intervalo entre rodadas de nascimento | Limite natural de hostis |
 |---|---:|---:|

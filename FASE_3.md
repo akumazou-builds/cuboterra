@@ -1,5 +1,11 @@
 # Cuboterra 0.1.3.3 · transição para o Codex
 
+## Primeiro incremento · água
+
+A etapa de diagnóstico começou após aprovação do plano. A lista de testes abaixo inclui agora `phase3` e `spawn`. A escala de luz foi revisada a pedido do jogador. O nível 2 de luar permite nascimento sem iluminação artificial. A nova suíte usa chunks descartáveis e chama o processamento de lotes diretamente. As expansões de jogabilidade permanecem em discussão.
+
+## Registro original da transição
+
 A fase 2 foi encerrada nos fontes da dev/0.1.3.2. O último commit de código é 9e53fbb2a116af663ffb4319186dbcd6219da740, seguido pela documentação e esta transição. A versão publicada em main e release/0.1.2 continua 0.1.2. A fase 3 ainda não teve implementação.
 
 ## Início da sessão
@@ -30,7 +36,7 @@ godot --version
 godot --headless --editor --import --quit
 python3 tools/lint_gd.py
 python3 tools/selftest_algorithms.py
-for suite in release demo lake ecology ai_audio weather village_blocks frontier phase2; do
+for suite in release demo lake ecology ai_audio weather village_blocks frontier phase2 phase3 spawn; do
     godot --headless --script "res://tools/check_${suite}.gd"
 done
 ```

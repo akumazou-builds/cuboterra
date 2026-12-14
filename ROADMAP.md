@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Fase 3 em andamento
+
+Primeiro passo de água em teste nos fontes. Próximas decisões com o jogador incluem novas regras da água, construção, comportamento e capacidade de armários e estantes. Manter a sequência de nove fases abaixo.
+
 ## Reteste da fase 2
 
 Conferir a vila em jogo ao anoitecer, a saída pela manhã, a fuga e o retorno. Voar sobre os campos de lavanda e cruzar uma margem de rio. Validar a paleta e o executável na próxima build autorizada.

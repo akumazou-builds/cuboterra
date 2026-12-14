@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## 0.1.3.3 em desenvolvimento
+
+- Confirmar visualmente a saída da cama, do ninho e da toca em locais apertados. Sem saídas disponíveis, as abelhas podem compartilhar a célula liberada. Esquilos que perderam o tronco não constroem uma nova toca.
+- A verificação de cobertura usa a altura opaca da coluna. O jogo pode considerar uma área coberta pelo jogador como caverna se houver piso natural e espaço livre. A iluminação de tochas continua radial, sem oclusão por paredes.
+- Na semente 121126 houve congestionamento de dois a três moradores na mesma porta. Repetir turnos reais em vilas maiores após o escalonamento por moradia.
+- Uma execução de lake apontou duas instâncias ObjectDB ao encerrar. A repetição com saída detalhada terminou sem o aviso. Conferir áudio e encerramento no Windows.
+
 ## Pendências transferidas da fase 2 para a fase 3
 
 - Linux headless não comprova a aparência das poses e da iluminação, a leitura dos ícones, o som audível nem o FPS no Windows. O Xorg local não abriu os sockets. Conferir os dois lados do escudo, a mão do arqueiro em repouso e na mira, o recuo dos moradores e o enquadramento ao dormir.

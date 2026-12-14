@@ -1,4 +1,16 @@
-# Continuidade · Cuboterra 0.1.3.2 · fase 2 encerrada nos fontes
+# Continuidade · Cuboterra 0.1.3.3 · fase 3 em desenvolvimento
+
+## 0.1.3.3 · primeiro incremento
+
+Base 21885e89, branch dev/0.1.3.3. A publicação continua na 0.1.2. Consulte FASE_3.md para os comandos atuais. As instruções de exportação no histórico não fazem parte desta etapa.
+
+O teste do canal entre os chunks −1 e 0 reproduziu uma fonte imóvel ao salvar antes do primeiro passo. O carregamento agora indexa saídas abertas durante a leitura de fontes no worker. Edições atualizam o índice local e a reativação usa a fila existente. Expansão em 8 passos, pico de 6 células. Retração em 6, pico de 17. Lote de 129 células únicas consumido em dois passos. O formato do chunk permanece igual.
+
+O céu envia 0,14 à meia-noite e o antigo corte abaixo de 2 impedia nascimentos na superfície. F3 combina céu e emissores, e o nascimento consulta as duas contribuições. Tentativas em caverna examinam até 13 alturas por coluna perto do jogador coberto. Cada rodada continua limitada a três tentativas e um nascimento. O teste spawn usa o ciclo do céu e chama a rodada diretamente, sem ovos. A vila da semente 1 tinha quatro pisos desprotegidos na borda do raio de iluminação. A luz artificial passou a contribuir até a distância estritamente inferior a dez blocos. Na repetição, 3.052 pisos elegíveis e nenhum desprotegido.
+
+A espera da montaria no teste agora acompanha a restauração em vez de consultar após 18 quadros. A população tem temporizador de 0,4 s. O teste da praça aguarda o carregamento da população. A ordem das camas no lote espaça partidas em 1,5 s. Esquilos sem toca usam o campo opcional homeless no tipo 5. Colmeias mantêm o tipo 6.
+
+Godot Standard 4.7.2 em Linux headless com dados descartáveis. Importação, lint de 61 scripts e algoritmos passaram. As nove suítes herdadas e as duas novas passaram ao longo das rodadas, com repetição das afetadas. Catálogo com 192 slots e 109 receitas. Últimos resultados de phase3 com 23 verificações, spawn com 7, phase2 com 49 e frontier com 125. Sem validação gráfica ou sonora no Windows.
 
 ## Estado da fase 2 · dev/0.1.3.2
 

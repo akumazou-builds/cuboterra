@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.3.3 · em desenvolvimento
+
+- Luz de 1 a 9, nascimento em cavernas escuras e sob luar, proteção por emissores locais e cinco dificuldades no menu de pausa. O bloqueio do Hunger Games permanece até a morte.
+- Moradores da mesma casa escalonam a partida. Quebrar a cama acorda o ocupante no local. Abelhas saem por posições distintas quando possível. Esquilos sem toca permanecem no mundo.
+- Fontes com saída livre retomam o fluxo mesmo ao salvar antes da primeira atualização. O formato dos chunks e os IDs da água permanecem iguais.
+- Nova suíte de água e verificação independente dos IDs 23 e 34–41. A suíte de montarias aguarda a restauração da sela e da carga por até 180 quadros de física.
+
 ## 0.1.3.2 · fase 2 encerrada nos fontes
 
 - Cama manual com dois blocos, sono até as 7h, mesas de fabricação e assentos. Moradores usam a aproximação da escada, fecham as portas após a passagem e começam a voltar às 18h30.

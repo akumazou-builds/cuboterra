@@ -1,5 +1,11 @@
 # Verificações da build
 
+## 0.1.3.3 · em desenvolvimento
+
+- [x] Repetir as nove suítes originais, `check_phase3.gd` e `check_spawn.gd` em dados descartáveis, sem tempo fixo. Revisar falhas intermitentes em portas e dormitórios.
+- [ ] Testar visualmente queda, correnteza, margens e reabertura em terreno editado. Comparar custo de leitura de chunks com rios na rota de referência.
+- [ ] Auditar o uso de todos os itens no fechamento da subversão. Aguardar autorização para exportar.
+
 ## 0.1.3.2 · encerramento nos fontes
 
 - [x] Documentar a continuidade da fase 3 sem exportar ou publicar.
