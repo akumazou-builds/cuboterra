@@ -412,6 +412,8 @@ func _input(event: InputEvent) -> void:
         return
     if interaction.resting_head.y >= 0:
         return
+    if inv_ui.visible and inv_ui.searching() and event is InputEventKey:
+        return
     if chat.visible:
         if chat.handle_key(event):
             get_viewport().set_input_as_handled()
@@ -597,6 +599,29 @@ func _open_popup(popup: AcceptDialog) -> void:
     popup.confirmed.connect(popup.queue_free)
     popup.canceled.connect(popup.queue_free)
     popup.popup_centered(Vector2i(480,420))
+
+
+func open_trade(actor, item: int, title: String, price: int) -> void:
+    var dialog := ConfirmationDialog.new()
+    dialog.title = actor.who.full_name + " · " + actor.who.job
+    dialog.dialog_text = "Comprar uma unidade de %s?\nPreço em lingotes de cobre: %d\nNa mochila: %d" % [title,price,inventory.count_of(Ids.COPPER_INGOT)]
+    dialog.ok_button_text = "Comprar"
+    dialog.cancel_button_text = "Voltar"
+    dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(dialog)
+    set_gameplay(false)
+    get_tree().paused = true
+    var finish := func(purchase: bool):
+        if dialog.is_queued_for_deletion():
+            return
+        dialog.queue_free()
+        get_tree().paused = false
+        set_gameplay(true)
+        if purchase:
+            hud.add_message(residents.production.buy(actor,item))
+    dialog.confirmed.connect(finish.bind(true))
+    dialog.canceled.connect(finish.bind(false))
+    dialog.popup_centered(Vector2i(410,180))
 
 
 func read_intro() -> void:

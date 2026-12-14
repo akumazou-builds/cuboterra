@@ -1,6 +1,7 @@
 extends RefCounted
 ## Atlas de texturas 512x512 (tiles de 32x32) decodificado do PNG embutido em atlas_data.gd.
 
+const Ids = preload("res://scripts/core/ids.gd")
 const TILE_SIZE := 32
 const ATLAS_SIZE := TILE_SIZE * 16
 
@@ -267,6 +268,78 @@ static func _meal(image: Image, start: Vector2i, tile: int) -> void:
             image.fill_rect(Rect2i(start+Vector2i(x,y)*2,Vector2i(2,2)),c)
 
 
+# Mantém o formato dos pacotes de entrada. Só a textura em memória ganha linhas.
+static func _expanded(base: Image) -> Image:
+    var out := Image.create(512,1024,false,Image.FORMAT_RGBA8)
+    out.blit_rect(base,Rect2i(0,0,512,512),Vector2i.ZERO)
+    for y in range(4,29):
+        for x in range(7,25):
+            var neck := y < 12
+            if neck and (x < 12 or x > 19):
+                continue
+            var ink := Color("faf4de" if y > 14 else "b6dce3")
+            if x in [7,24] or y == 28 or (neck and x in [12,19]):
+                ink = Color("557183")
+            if y < 8:
+                ink = Color("966036")
+            out.set_pixel(256+x,608+y,ink)
+    for tile: int in [111,125,126,127] + range(256,312):
+        var dst := Vector2i((tile & 15)*32,(tile >> 4)*32)
+        if tile < 256 and base.get_region(Rect2i(dst,Vector2i(32,32))).get_used_rect().has_area():
+            continue
+        var wood := tile >= 296
+        var variant: int = (tile-296)%4 if wood else (tile-256)%10
+        var tone := Color(Ids.WOOD_TONES[variant]) if wood else Color(Ids.PAINTS[maxi(0,variant)])
+        var source := PLANKS
+        if tile == 111 or tile == 125:
+            source = OAK_LOG_SIDE
+            tone = Color("e0d8c0" if tile == 111 else "523529")
+        elif tile == 126 or tile == 127:
+            source = FLOWER_RED
+            tone = Color("608afe" if tile == 126 else "fff5de")
+        elif tile >= 308:
+            source = 171
+        elif tile >= 304:
+            source = 123
+        elif tile >= 300:
+            source = 253
+        elif tile < 266:
+            source = WOOL
+        elif tile < 276:
+            source = GLASS
+        elif tile < 286:
+            source = STONE
+        var src := Vector2i((source & 15)*32,(source >> 4)*32)
+        for y in range(32):
+            for x in range(32):
+                var c := base.get_pixelv(src+Vector2i(x,y))
+                var pixel := tone * (.64 + c.v*.57)
+                pixel.a = c.a
+                if tile == 126 or tile == 127:
+                    if c.g > c.r:
+                        pixel = c
+                elif tile == 111 and (x+3*y)%21 < 6 and y%9 < 2:
+                    pixel = Color("453833")
+                elif tile >= 266 and tile < 276:
+                    pixel.a = .42 + c.a*.44
+                    if c.a > .6:
+                        pixel = pixel.lightened(.26)
+                elif tile >= 286 and tile < 296:
+                    var dx := absi(x-16)
+                    if y < 7 or y > 26 or dx > mini(13, 3 + y - 7):
+                        continue
+                    pixel = tone.lightened(.24) if x+y < 27 else tone
+                    if y >= 23 or dx >= 12:
+                        pixel = tone.darkened(.35)
+                elif tile >= 300 and tile < 308:
+                    if x in [1,2,29,30] or y in [2,29] or (variant == 1 and absi(x-y)<2) or (variant == 2 and x%8==0) or (variant == 3 and y in [8,23]):
+                        pixel = tone.darkened(.45)
+                    if x in [24,25,26] and y in [16,17,18]:
+                        pixel = Color("ffcc65")
+                out.set_pixelv(dst+Vector2i(x,y),pixel)
+    return out
+
+
 static func get_image() -> Image:
     if _image == null:
         var img := Image.new()
@@ -281,6 +354,7 @@ static func get_image() -> Image:
         if img.get_format() != Image.FORMAT_RGBA8:
             img.convert(Image.FORMAT_RGBA8)
         _icons_013(img,true)
+        img = _expanded(img)
         _original = img
         _image = img
         if FileAccess.file_exists(CUSTOM_ATLAS):
@@ -288,7 +362,7 @@ static func get_image() -> Image:
             if custom != null and custom.get_size() == Vector2i(ATLAS_SIZE,ATLAS_SIZE):
                 custom.convert(Image.FORMAT_RGBA8)
                 _icons_013(custom)
-                _image = custom
+                _image = _expanded(custom)
     return _image
 
 
@@ -314,8 +388,8 @@ static func import_pack(path: String) -> bool:
         return false
     var atlas: ImageTexture = get_texture()
     _icons_013(candidate)
-    _image = candidate
-    atlas.update(_filtered(candidate))
+    _image = _expanded(candidate)
+    atlas.update(_filtered(_image))
     return true
 
 
@@ -325,6 +399,33 @@ static func reset_pack() -> void:
         DirAccess.remove_absolute(CUSTOM_ATLAS)
     _image = _original
     atlas.update(_filtered(_original))
+
+
+# Silhuetas recortadas da textura do material, compartilhadas entre os slots.
+static var _pieces := {}
+static var _piece_source: Image
+
+
+static func piece_icon(index: int, tile: int) -> Texture2D:
+    var source := get_image()
+    if source != _piece_source:
+        _pieces.clear()
+        _piece_source = source
+    if _pieces.has(index):
+        return _pieces[index]
+    var image := Image.create(32,32,false,Image.FORMAT_RGBA8)
+    var origin := Vector2i((tile & 15)*32,(tile >> 4)*32)
+    var shapes := [
+        [Rect2i(1,10,30,15)],
+        [Rect2i(1,15,30,14),Rect2i(1,2,15,13)],
+        [Rect2i(3,1,26,5),Rect2i(8,6,16,20),Rect2i(3,26,26,5)],
+        [Rect2i(3,1,6,30),Rect2i(23,1,6,30),Rect2i(1,6,30,5),Rect2i(1,19,30,5)],
+        [Rect2i(1,17,30,6),Rect2i(4,14,27,3),Rect2i(7,11,24,3)]
+    ]
+    for rect: Rect2i in shapes[index >> 3]:
+        image.blit_rect(source,Rect2i(origin+rect.position,rect.size),rect.position)
+    _pieces[index] = ImageTexture.create_from_image(image)
+    return _pieces[index]
 
 
 ## Retorna a textura de um tile (para ícones de interface).

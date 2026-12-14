@@ -44,7 +44,7 @@ void fragment() {
     int tile = int(COLOR.a * 255.0 + 0.5);
     vec2 atlas_offset = vec2(float(tile % 16), float(tile / 16)) / 16.0;
     vec2 sample_uv = atlas_offset + (vec2(0.5) + projected * 31.0) / 512.0;
-    vec4 sample_color = textureLod(atlas, sample_uv, flower ? min(lod,2.0) : lod);
+    vec4 sample_color = textureLod(atlas, sample_uv * vec2(1.0,0.5), flower ? min(lod,2.0) : lod);
     if (flower && sample_color.a < 0.35) {
         discard;
     }

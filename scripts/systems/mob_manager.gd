@@ -271,6 +271,13 @@ func _guard_state(animal: Node3D) -> Dictionary:
         "kind": animal.kind, "persistent": true, "juvenile": animal.juvenile, "dwarf": animal.dwarf,
         "nectar":animal.nectar,"coat": animal.coat_variant, "saddle": animal.saddle, "speed": animal.run_speed, "jump": animal.jump_height,
         "growth": animal.growth_at, "breed_again": animal.breed_again}
+    if animal.kind == Animal.Kind.COW:
+        state["milk_ready"] = animal.milk_ready
+        if animal.pasture.is_finite():
+            state["pasture"] = [animal.pasture.x,animal.pasture.y,animal.pasture.z]
+    if animal.kind == Animal.Kind.BOAT:
+        state["boat_item"] = animal.boat_item
+        state["heading"] = animal.rotation.y
     if animal is Squirrel:
         state["homeless"] = animal.homeless
     if animal.saddle:
@@ -492,6 +499,20 @@ func raycast_mob(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
         if t >= 0.0 and t <= best_t:
             best_t = t
             best = {"mob": m, "dist": t}
+    if village != null:
+        # Consulta apenas os setores que o raio pode atravessar.
+        var end := origin + dn*best_t
+        for bx in range(floori(minf(origin.x,end.x)-1)>>3,(floori(maxf(origin.x,end.x)+1)>>3)+1):
+            for bz in range(floori(minf(origin.z,end.z)-1)>>3,(floori(maxf(origin.z,end.z)+1)>>3)+1):
+                for human in village._buckets.get(Vector2i(bx,bz),{}):
+                    if human.hp <= 0 or not human.visible or human.is_queued_for_deletion():
+                        continue
+                    var w: float = human.body.half_w
+                    var point: Vector3 = human.position
+                    var hit := _ray_aabb(origin,dn,point-Vector3(w,0,w),point+Vector3(w,human.body.height,w))
+                    if hit >= 0.0 and hit < best_t:
+                        best_t = hit
+                        best = {"mob":human, "dist":hit, "human":true}
     return best
 
 

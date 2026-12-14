@@ -3,6 +3,7 @@ extends Control
 
 signal slot_pressed(view, button: int)
 
+const Ids = preload("res://scripts/core/ids.gd")
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
@@ -126,7 +127,7 @@ func set_stack(s) -> void:
         _bar_fill.visible = false
         tooltip_text = ""
         return
-    _icon.texture = Atlas.icon(ItemDB.icon_tile(s.id))
+    _icon.texture = Atlas.piece_icon(s.id-Ids.SLABS,ItemDB.icon_tile(s.id)) if s.id >= Ids.SLABS and s.id < Ids.TURNED else Atlas.icon(ItemDB.icon_tile(s.id))
     if not art.is_empty():
         var painted = preload("res://scripts/player/shield_art.gd").texture(art)
         if painted!=null:

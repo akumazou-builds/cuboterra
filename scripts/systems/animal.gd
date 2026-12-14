@@ -24,6 +24,12 @@ var _land_goal := Vector3i.ZERO
 var _reroute := false
 const FLEE_SPEED := [3.25,3.55,3.4,6.3,0.0,4.7,3.6,5.8,3.4,0.0,0.0,4.2]
 var nectar := false
+var pasture := Vector3.INF
+var milk_ready := 0.0
+var boat_item := Ids.BOAT
+var _oars: Array[Node3D] = []
+var _stroke := 0.0
+var _yaw_speed := 0.0
 var _forage_cell := Vector3i(0,-999,0)
 var _flight_target := Vector3.ZERO
 var _flight_planned := false
@@ -74,6 +80,14 @@ func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void
     world = manager.world
     _voice_time = randf_range(1.1, 4.0)
     kind = animal_kind
+    if kind == Kind.COW and data.has("pasture"):
+        var cell: Array = data.pasture
+        pasture = Vector3(cell[0],cell[1],cell[2])
+    milk_ready = float(data.get("milk_ready",0.0))
+    if kind == Kind.BOAT:
+        var saved: int = int(data.get("boat_item",Ids.BOAT))
+        boat_item = saved if Ids.boat_item(saved) else Ids.BOAT
+        rotation.y = float(data.get("heading",0.0))
     nectar = bool(data.get("nectar",false))
     world.block_changed.connect(_terrain_changed)
     if kind == Kind.NESS:
@@ -210,6 +224,10 @@ func start_ride(player: Node3D) -> bool:
 func end_ride() -> void:
     rider = null
     _ride_jump = false
+    _yaw_speed = 0
+    for oar in _oars:
+        oar.rotation.x = 0
+        oar.rotation.y = 0
     if kind != Kind.BOAT:
         _velocity.x = 0.0
         _velocity.z = 0.0
@@ -237,8 +255,25 @@ func ride_step(player: Node3D, delta: float) -> void:
     var boat := kind == Kind.BOAT
     if boat:
         speed = 7.3 if water else 0.9
-        rotation.y -= steering.x * 2.0 * delta
-        direction = global_basis.z * steering.y * speed
+        var left := enabled and Input.is_action_pressed("move_left")
+        var right := enabled and Input.is_action_pressed("move_right")
+        var ahead := enabled and Input.is_action_pressed("move_forward")
+        var reverse := enabled and Input.is_action_pressed("move_back")
+        var turn := float(left) - float(right)
+        _yaw_speed = move_toward(_yaw_speed,turn*1.95,delta*6.0)
+        rotation.y += _yaw_speed * delta
+        var thrust := 1.0 if ahead or (left and right) else absf(turn)*.28
+        if reverse:
+            thrust = -.55
+        if thrust != 0:
+            _stroke = fposmod(_stroke + delta*6.0,TAU)
+        for i in range(2):
+            var rowing := ahead or reverse or (right if i == 0 else left)
+            var side := -1.0 if i == 0 else 1.0
+            var oar: Node3D = _oars[i]
+            oar.rotation.y = lerp_angle(oar.rotation.y,side*signf(thrust)*sin(_stroke)*.65 if rowing else 0.0,minf(1,delta*18))
+            oar.rotation.z = -side*(.36 + (.24*cos(_stroke) if rowing else 0.0))
+        direction = -global_basis.z * thrust * speed
     else:
         rotation.y = lerp_angle(rotation.y, player.rotation.y, minf(1.0, delta * 13.0))
         direction = player.global_basis * Vector3(steering.x, 0.0, steering.y) * speed
@@ -272,7 +307,16 @@ func ride_step(player: Node3D, delta: float) -> void:
 
 
 func _boat_model() -> void:
-    var wood := Color("#916643")
+    var wood := Color("#916643") if boat_item == Ids.BOAT else Color(Ids.WOOD_TONES[boat_item-Ids.BOATS])
+    _oars.clear()
+    for side in [-1,1]:
+        var pivot := Node3D.new()
+        _visual.add_child(pivot)
+        _oars.append(pivot)
+        pivot.position = Vector3(side*.6,.47,.04)
+        pivot.rotation.z = -side*.36
+        _box(pivot,Vector3(1.1,.06,.06),Vector3(side*.28,0,0),wood.lightened(.22))
+        _box(pivot,Vector3(.44,.075,.21),Vector3(side*.97,0,0),wood.darkened(.15))
     _box(self, Vector3(1.25,0.18,1.95), Vector3(0,0.12,0), wood)
     for side in [-1,1]:
         _box(self, Vector3(0.14,0.39,1.86), Vector3(side*0.59,0.32,0), wood.lightened(0.14))
@@ -567,6 +611,10 @@ func hurt(amount: float, from_position: Vector3, player_hit: bool = false) -> vo
     Feedback.flash(_visual)
     hp -= amount
     if hp <= 0.0:
+        if kind == Kind.BOAT:
+            if is_instance_valid(rider):
+                rider.dismount()
+            manager.drops.spawn(global_position,boat_item,1)
         if saddle:
             if is_instance_valid(rider):
                 rider.dismount()
@@ -858,6 +906,13 @@ func _animate_legs(delta: float) -> void:
         _legs[i].rotation.x = sin(_phase) * sign_value * minf(moving * 0.52, 0.8)
 
 
+func pause_grazing() -> void:
+    _wander_time = maxf(_wander_time,1.6)
+    _trail.clear()
+    _reroute = false
+    _direction = Vector3.ZERO
+
+
 func _graze(delta: float) -> void:
     _flee_time = maxf(0, _flee_time - delta)
     _wander_time -= delta
@@ -867,6 +922,8 @@ func _graze(delta: float) -> void:
         _direction = Vector3.ZERO
         if randf() > 0.32:
             var heading := Vector3.FORWARD.rotated(Vector3.UP,randf()*TAU)
+            if pasture.is_finite() and pasture.distance_squared_to(body.pos)>36:
+                heading = (pasture-body.pos).normalized()
             _land_goal = Vector3i((body.pos + heading*randf_range(3.0,6.0)).floor())
             _reroute = true
     if _reroute:

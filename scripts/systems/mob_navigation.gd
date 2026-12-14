@@ -45,17 +45,20 @@ static func _step(world: Node3D, from: Vector3i, to: Vector3i, body = null, resi
         # A meia altura de uma cama ou mesa não é um patamar de um bloco.
         if ground in [Ids.TABLE,Ids.BED] or (ground >= Ids.BED_END and ground <= Ids.LAST_STATE):
             return false
-        if ground == Ids.STAIRS and to.y > from.y and to.z != from.z-1:
+        if ground >= Ids.PILLARS and ground < Ids.TURNED:
             return false
-        if to.y < from.y and world.get_block(from.x,from.y-1,from.z) == Ids.STAIRS and to.z != from.z+1:
+        var previous: int = world.get_block(from.x,from.y-1,from.z)
+        if Ids.is_stair(ground) and to.y > from.y and to-from-Vector3i.UP != Ids.stair_direction(ground):
             return false
-        if to.y > from.y and world.get_block(from.x,from.y-1,from.z) == Ids.STAIRS and ground != Ids.STAIRS:
+        if to.y < from.y and Ids.is_stair(previous) and from-to-Vector3i.UP != Ids.stair_direction(previous):
+            return false
+        if to.y > from.y and Ids.is_stair(previous) and not Ids.is_stair(ground):
             return false
         if ground in [Ids.THATCH,Ids.ROOF_TILE,Ids.LOG_PINE,Ids.MUSHROOM_CAP,Ids.LEAVES,Ids.LEAVES_PINE,Ids.CHERRY_LEAVES,Ids.FENCE]:
             return false
         var door: int = world.get_block(to.x,to.y,to.z)
-        if door in [Ids.DOOR,Ids.DOOR_X]:
-            var upper := Ids.DOOR_TOP if door == Ids.DOOR else Ids.DOOR_X_TOP
+        if Ids.panel_base(door) in [Ids.DOOR,Ids.DOOR_X]:
+            var upper: int = preload("res://scripts/voxel/block_database.gd").DOOR_UPPER[door]
             return from.y == to.y and world.get_block(to.x,to.y+1,to.z) == upper and _supported(world,to)
     if not _clear(world, to) or not _supported(world, to):
         return false

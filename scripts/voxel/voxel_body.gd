@@ -56,7 +56,7 @@ func _axis(world, axis: int, amount: float) -> void:
     for by in range(y0, y1 + 1):
         for bz in range(z0, z1 + 1):
             for bx in range(x0, x1 + 1):
-                var block_height: float = world.collision_height(bx, by, bz, p.z - half_w)
+                var block_height: float = world.collision_height(bx, by, bz, p.z - half_w, p.x - half_w, 2.0 * half_w)
                 if block_height <= 0.0 or (axis != 1 and p.y >= float(by) + block_height):
                     continue
                 var coord: float = float(bx)
@@ -66,10 +66,13 @@ func _axis(world, axis: int, amount: float) -> void:
                     extent = block_height
                 elif axis == 2:
                     coord = float(bz)
-                if axis != 1 and p.y > by + 0.49 and block_height == 1.0 and world.get_block(bx, by, bz) == Ids.STAIRS:
+                if axis != 1 and p.y > by + 0.49 and block_height == 1.0 and Ids.is_stair(world.get_block(bx, by, bz)):
                     # O espelho do segundo degrau fica no meio da célula.
-                    if axis == 2:
+                    var high := Ids.stair_direction(world.get_block(bx, by, bz))
+                    if high[axis] != 0:
                         extent = 0.5
+                        if high[axis] > 0:
+                            coord += 0.5
                     step_up = maxf(step_up, float(by) + block_height + EPS - pos.y)
                 elif axis != 1 and block_height < 1.0:
                     step_up = maxf(step_up, float(by) + block_height + EPS - pos.y)
@@ -119,7 +122,7 @@ func overlaps(world, at: Vector3) -> bool:
     for by in range(y0, y1 + 1):
         for bz in range(z0, z1 + 1):
             for bx in range(x0, x1 + 1):
-                var block_height: float = world.collision_height(bx, by, bz, at.z - half_w)
+                var block_height: float = world.collision_height(bx, by, bz, at.z - half_w, at.x - half_w, 2.0 * half_w)
                 if block_height > 0.0 and at.y + EPS < float(by) + block_height:
                     return true
     return false

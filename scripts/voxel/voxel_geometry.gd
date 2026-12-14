@@ -45,10 +45,10 @@ static var RECTS: Array = _make_rects()
 
 static func _make_rects() -> Array:
     var out: Array = []
-    for t in range(256):
+    for t in range(512):
         var x: float = float(t & 15) * TILE_UV
         var y: float = float(t >> 4) * TILE_UV
-        out.append(Rect2(x + UV_INSET, y + UV_INSET, TILE_UV - 2.0 * UV_INSET, TILE_UV - 2.0 * UV_INSET))
+        out.append(Rect2(x + UV_INSET, (y + UV_INSET)*.5, TILE_UV - 2.0 * UV_INSET, (TILE_UV - 2.0 * UV_INSET)*.5))
     return out
 
 

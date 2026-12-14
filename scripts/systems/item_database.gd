@@ -75,6 +75,12 @@ static func _build_items() -> Dictionary:
     d[Ids.COPPER_INGOT] = _mat("Lingote de cobre", Atlas.COPPER_INGOT)
     d[Ids.DEBORITE] = _mat("Deborita", Atlas.DEBORITE)
     d[Ids.PLATINUM_INGOT] = _mat("Lingote de platina", Atlas.PLATINUM_INGOT)
+    for i in range(10):
+        d[Ids.DYE+i] = _mat("Pigmento " + Ids.COLORS[i],286+i)
+    for i in range(4):
+        d[Ids.BOATS+i] = _mat("Barco de " + Ids.WOODS[i],308+i)
+    d[Ids.MILK] = _food("Frasco de leite",312,4.0)
+    d[Ids.MILK].stack = 16
     d[Ids.WOOL] = _mat("Lã", Atlas.WOOL)
     d[Ids.DIAMOND] = _mat("Diamante", Atlas.DIAMOND)
     d[Ids.BRICK] = _mat("Tijolo", Atlas.BRICK)
@@ -123,7 +129,7 @@ static func _build_items() -> Dictionary:
     d[Ids.DEBORITE_INGOT] = _mat("Lingote de deborita", 168)
     d[Ids.PROTECTION_RUNE] = _mat("Runa de Proteção", 169)
     d[Ids.SADDLE] = _mat("Sela", 170)
-    d[Ids.BOAT] = _mat("Barco de madeira", 171)
+    d[Ids.BOAT] = _mat("Barco de carvalho", 171)
     d[Ids.HG_BOOK] = _mat("Livro de introdução", 172)
     var animals: Array[String] = ["ovelha","vaca","boi","cavalo","guardião de neve","pônei","coelho","veado","abelha","Monstro do Lago Ness"]
     for i in range(animals.size()):
@@ -167,7 +173,7 @@ static func is_valid(id: int) -> bool:
     if id <= 0:
         return false
     if id < 256:
-        return (id < Ids.BLOCK_COUNT or id in [Ids.PETAL, Ids.CABINET, Ids.BOOKCASE]) and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
+        return (id < Ids.BLOCK_COUNT or id == Ids.PETAL or (id >= Ids.CABINET and id < Ids.TURNED) or Ids.decor_item(id)) and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
     return ITEMS.has(id)
 
 

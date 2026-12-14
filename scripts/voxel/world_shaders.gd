@@ -47,7 +47,7 @@ uniform int visual_style = 1;
 uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
 
 void fragment() {
-    vec4 tex = textureLod(atlas, UV, tile_lod(UV * 512.0));
+    vec4 tex = textureLod(atlas, UV, tile_lod(UV * vec2(512.0,1024.0)));
     if (tex.a < 0.5) {
         discard;
     }
@@ -81,7 +81,7 @@ uniform int visual_style = 1;
 uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
 
 void fragment() {
-    vec4 tex = textureLod(atlas, UV, tile_lod(UV * 512.0));
+    vec4 tex = textureLod(atlas, UV, tile_lod(UV * vec2(512.0,1024.0)));
     vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
     float lamp = COLOR.g;
     if (portable.w > 0.0) {

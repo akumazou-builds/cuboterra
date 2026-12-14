@@ -37,8 +37,8 @@ func _check_horizon() -> void:
             for z in range(int(a.z),int(b.z)):
                 for x in range(int(a.x),int(b.x)):
                     tops[x+256*z] = a.y
-        elif roundi(page.colors[i].a * 255) == Atlas.OAK_LOG_SIDE:
-            trunks[Vector2i(int(a.x),int(a.z))] = int(a.y)
+        elif roundi(page.colors[i].a * 255) in [Atlas.OAK_LOG_SIDE,111,125]:
+            trunks[Vector2i(int(a.x),int(a.z))] = Vector2i(int(a.y),roundi(page.colors[i].a*255))
     var mismatch := 0
     var rivers := 0
     var expected := {}
@@ -57,7 +57,7 @@ func _check_horizon() -> void:
                 var tz := point.y+512
                 var tree: Vector2i = terrain.column(tx,tz)
                 if terrain.tree_allowed(tx,tz,tree,hs):
-                    expected[point] = tree.x + 1 + terrain.tree_height(tree.y,hs)
+                    expected[point] = Vector2i(tree.x + 1 + terrain.tree_height(tree.y,hs),Items.icon_tile(terrain.forest_log(tree.y,hs)))
     print("Horizonte · 65536 colunas, ",rivers," com água, ",trunks.size()," troncos, ",mismatch," alturas divergentes")
     check(mismatch == 0 and rivers > 0 and expected == trunks and not trunks.is_empty(), "Geometria distante divergente")
 
@@ -65,9 +65,10 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91,107,108] + range(256,374)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,389)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
     check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
+    check(Ids.MILK == 388, "ID do leite alterado")
     var assigned := {}
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for name in constants:
@@ -120,13 +121,13 @@ func _check_release() -> void:
     _audit_palette(catalog)
     var image: Image = Atlas.get_image()
     for block: int in preload("res://scripts/voxel/block_database.gd").DEFS:
-        if block >= Ids.BLOCK_COUNT and block not in [91,107,108]:
+        if block >= Ids.BLOCK_COUNT and block != 91 and not (block >= 107 and block <= 148) and not Ids.decor_item(block):
             check(block not in catalog and not Items.is_valid(block), "Estado interno disponível %d" % block)
             continue
         if block not in [Ids.AIR,Ids.LONG_GRASS_TOP,Ids.FULL_HIVE] and not Ids.is_flowing_water(block):
             check(block in catalog,"Bloco ausente do Criativo %d"%block)
     check(Ids.FULL_HIVE not in catalog,"Estado interno de mel exposto")
-    var required := [Ids.CABINET, Ids.BOOKCASE, Ids.BUCKET]
+    var required := [Ids.CABINET, Ids.BOOKCASE, Ids.BUCKET] + range(109,149) + range(176,206) + range(210,214) + [214,222,224,232,234,242,244,252] + range(374,388)
     for recipe: Dictionary in Craft.RECIPES:
         required.erase(recipe.id)
         check(Items.is_valid(recipe.id), "Resultado sem registro %d" % recipe.id)
@@ -153,7 +154,7 @@ func _check_release() -> void:
     for id in catalog:
         var tile: int = Items.icon_tile(id)
         var rect := Rect2i((tile & 15) * 32, (tile >> 4) * 32, 32, 32)
-        check(tile >= 0 and tile < 256 and image.get_region(rect).get_used_rect().has_area(),
+        check(tile >= 0 and tile < 512 and image.get_region(rect).get_used_rect().has_area(),
             "Ícone vazio: %s (%d)" % [Items.item_name(id), id])
     for id in [Ids.COPPER_ORE, Ids.PLATINUM_ORE]:
         var result: Dictionary = Craft.match_grid([Stack.new(id,1),null,Stack.new(id,1),null],2)

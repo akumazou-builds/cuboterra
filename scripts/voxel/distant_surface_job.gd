@@ -228,7 +228,7 @@ func _buildings(pieces: Dictionary, heights: PackedInt32Array, stride: int, spac
 func _flower(gen, wx: int, wz: int, biome: int, origin: Vector3) -> void:
     var hv: int = gen._hash3(wx,wz,77)
     var id: int = gen.plant_for(biome,Ids.GRASS,hv,wx,wz)
-    if id not in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW]:
+    if id not in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER]:
         return
     var tile := Atlas.LAVENDER if biome == Ids.BIOME_LAVENDER else DB.icon_tile(id)
     # Transform3D em linhas e cor da instância. Um único lote para toda a página.
@@ -290,7 +290,7 @@ func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town:
                 crown = _with_tile(Color("#c3622e"), Atlas.MAPLE_AMBER if seed_value % 2 else Atlas.MAPLE_SCARLET)
             elif col.y == Ids.BIOME_SWAMP:
                 crown = _with_tile(Color("#396449"), Atlas.LEAVES)
-            var bark: Color = _with_tile(Color("#614934"), Atlas.PINE_LOG_SIDE if pine else Atlas.OAK_LOG_SIDE)
+            var bark: Color = _with_tile(Color("#614934"), Atlas.PINE_LOG_SIDE if pine else DB.icon_tile(gen.forest_log(col.y,seed_value)))
             if col.y == Ids.BIOME_CHERRY:
                 bark = _with_tile(Color("#764339"), Atlas.CHERRY_LOG)
             var height: int = gen.tree_height(col.y, seed_value)

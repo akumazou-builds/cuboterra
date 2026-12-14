@@ -766,7 +766,7 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
     if old == id:
         return false
     ch.blocks[i] = id
-    if old in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.CHERRY_LEAVES] or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.CHERRY_LEAVES] or Ids.is_hive(old) or Ids.is_hive(id):
+    if old in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER,Ids.CHERRY_LEAVES] or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER,Ids.CHERRY_LEAVES] or Ids.is_hive(old) or Ids.is_hive(id):
         ch.index_habitat(i)
     ch.index_cell(i)
     ch.index_cell(i+256)
@@ -823,9 +823,22 @@ func place_long_grass(pos: Vector3i) -> bool:
     return set_block(pos.x, pos.y + 1, pos.z, Ids.LONG_GRASS_TOP)
 
 
-func collision_height(x: int, y: int, z: int, front_z: float = -INF) -> float:
+func collision_height(x: int, y: int, z: int, front_z: float = -INF, front_x: float = -INF, width: float = 0.0) -> float:
     var id: int = get_block(x, y, z)
     if id >= Ids.TABLE:
+        id = Ids.panel_base(id)
+        if Ids.is_stair(id):
+            var high := Ids.stair_direction(id)
+            var edge := front_z if high.x == 0 else front_x
+            if not is_finite(edge):
+                return 1.0
+            var middle := (z if high.x == 0 else x) + .5
+            var upper := edge < middle if high.x + high.z < 0 else edge + width > middle
+            return 1.0 if upper else .5
+        if Ids.is_slab(id):
+            return .5
+        if id >= Ids.FLOORS and id < Ids.TURNED:
+            return .125
         match id:
             Ids.SLAB, Ids.BENCH, Ids.BED, Ids.BED_END, Ids.BED_END+1, Ids.BED_END+2, Ids.BED_END+3:
                 return 0.5
@@ -833,8 +846,6 @@ func collision_height(x: int, y: int, z: int, front_z: float = -INF) -> float:
                 return 0.84
             Ids.TRAPDOOR:
                 return 0.1875
-            Ids.STAIRS:
-                return 0.5 if front_z >= z + 0.5 else 1.0
     if id < 0 or _solid_tbl[id] != 0:
         return 1.0
     return Ids.layer_height(id)

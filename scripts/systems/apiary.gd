@@ -59,7 +59,7 @@ func _edited(p: Vector3i, old: int, id: int) -> void:
     if not Ids.is_hive(old) and Ids.is_hive(id):
         _row(p)
     # Uma saída liberada acorda apenas colmeias vizinhas.
-    if not _blocked.is_empty() and (id==Ids.AIR or Ids.is_grass_plant(id) or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW]):
+    if not _blocked.is_empty() and (id==Ids.AIR or Ids.is_grass_plant(id) or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER]):
         for d: Vector3i in SIDES:
             var home:=p-d
             if _blocked.erase(home):
@@ -71,7 +71,7 @@ func entrance(p: Vector3i, origin:=Vector3.INF) -> Vector3:
     for d: Vector3i in SIDES:
         var face:=p+d
         var id: int=world.get_block(face.x,face.y,face.z)
-        if id==Ids.AIR or Ids.is_grass_plant(id) or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW]:
+        if id==Ids.AIR or Ids.is_grass_plant(id) or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER]:
             var candidate:=Vector3(face)+Vector3(.5,.24,.5)
             if not origin.is_finite():
                 return candidate

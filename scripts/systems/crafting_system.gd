@@ -83,6 +83,33 @@ static func _build_recipes() -> Array:
         _r(Ids.TRAPDOOR, 2, [[plank, plank, plank], [plank, plank, plank]], true),
         _r(Ids.BENCH, 1, [[plank, plank], [stick, stick]])
     ])
+    for i in range(Ids.BUILD_MATERIALS.size()):
+        var base: int = Ids.BUILD_MATERIALS[i]
+        r.append(_r(Ids.SLABS+i,6,[[base,base,base]],true))
+        r.append(_r(Ids.STEPS+i,4,[[base,0,0],[base,base,0],[base,base,base]],true))
+        r.append(_r(Ids.PILLARS+i,3,[[base],[base],[base]],true))
+        r.append(_r(Ids.RAILS+i,4,[[base,stick,base],[base,0,base]],true))
+        r.append(_r(Ids.FLOORS+i,8,[[base,base]]))
+    for i in range(4):
+        var log_id: int = [Ids.LOG_PINE,Ids.CHERRY_LOG,Ids.BIRCH,Ids.WALNUT][i]
+        var board := Ids.BOARDS+i
+        r.append(_r(board,8,[[log_id,log_id]]))
+        if i >= 2:
+            r.append(_r(board,4,[[log_id]]))
+        r.append(_r(Ids.PANELS+10*i,2,[[board,board],[board,board],[board,board]],true))
+        r.append(_r(Ids.PANELS+10*i+8,2,[[board,board,board],[board,board,board]],true))
+        r.append(_r(Ids.BOATS+i,1,[[board,0,board],[board,board,board]],true))
+    for i in range(10):
+        var dye := Ids.DYE+i
+        if i < 5:
+            var pigment: int = [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER,Ids.COAL][i]
+            r.append(_r(dye,2,[[pigment]]))
+        else:
+            var mix: Array = [[0,1],[1,2],[0,2],[0,3],[2,3]][i-5]
+            r.append({"id":dye,"n":2,"unordered":[Ids.DYE+mix[0],Ids.DYE+mix[1]]})
+        for base: int in [Ids.WOOL,Ids.GLASS,Ids.CONCRETE]:
+            var first := Ids.COLOR_WOOL if base == Ids.WOOL else (Ids.COLOR_GLASS if base == Ids.GLASS else Ids.COLOR_STONE)
+            r.append({"id":first+i,"n":1,"unordered":[base,dye]})
     var materials: Array[int] = [plank, stone, Ids.IRON_INGOT]
     for i in range(materials.size()):
         var m: int = materials[i]
@@ -125,13 +152,35 @@ static func available_recipes(slots: Array) -> Array:
         owned[s.id]=int(owned.get(s.id,0))+s.count
         if ItemDB.armor_piece(s.id)>=0 and s.protection<4:
             armor[Vector2i(s.id,s.protection+1)]=true
+    var boards := []
+    for id in [Ids.PLANKS,Ids.BOARDS,Ids.BOARDS+1,Ids.BOARDS+2,Ids.BOARDS+3]:
+        for i in range(mini(9,owned.get(id,0))):
+            boards.append(id)
     for recipe: Dictionary in RECIPES:
+        var substitute := false
         var enough := true
         for id: int in recipe.need:
             if int(owned.get(id,0))<int(recipe.need[id]):
+                if id==Ids.PLANKS and recipe.id not in [Ids.DOOR,Ids.TRAPDOOR,Ids.BOAT] and boards.size()>=recipe.need[id]:
+                    substitute = true
+                    continue
                 enough=false
                 break
-        if enough: available.append(recipe)
+        if not enough:
+            continue
+        if substitute:
+            var shown := recipe.duplicate(true)
+            var index := 0
+            shown.need.erase(Ids.PLANKS)
+            for row in shown.pattern:
+                for x in row.size():
+                    if row[x]==Ids.PLANKS:
+                        row[x] = boards[index]
+                        shown.need[row[x]] = int(shown.need.get(row[x],0))+1
+                        index += 1
+            available.append(shown)
+        else:
+            available.append(recipe)
     if owned.has(Ids.PROTECTION_RUNE):
         for piece: Vector2i in armor:
             available.append({"id":piece.x,"n":1,"protection":piece.y,"unordered":[piece.x,Ids.PROTECTION_RUNE],"need":{piece.x:1,Ids.PROTECTION_RUNE:1}})
@@ -167,13 +216,18 @@ static func match_grid(slots: Array, width: int) -> Dictionary:
         return {}
     var w: int = right - left + 1
     var h: int = bottom - top + 1
+    var ingredients: Array = []
+    var wood_grid := false
+    for stack in slots:
+        if stack != null:
+            ingredients.append(stack.id)
+            if stack.id >= Ids.BOARDS and stack.id < Ids.BOARDS+4:
+                wood_grid = true
+    ingredients.sort()
+    if ingredients.size() == 2 and ingredients[0] >= Ids.COLOR_WOOL and ingredients[0] < Ids.COLOR_GLASS and ingredients[1] >= Ids.DYE and ingredients[1] < Ids.DYE+10:
+        return {"id":Ids.COLOR_WOOL+ingredients[1]-Ids.DYE,"n":1}
     for recipe: Dictionary in RECIPES:
         if recipe.has("unordered"):
-            var ingredients: Array = []
-            for stack in slots:
-                if stack != null:
-                    ingredients.append(stack.id)
-            ingredients.sort()
             if ingredients == recipe["unordered"]:
                 return recipe
             continue
@@ -190,6 +244,15 @@ static func match_grid(slots: Array, width: int) -> Dictionary:
                 mirrored = mirrored and id == int(pattern[y][w - 1 - x])
         if forward or mirrored:
             return recipe
+    if wood_grid:
+        # Preserva as receitas específicas antes de aceitar outras tábuas em usos comuns.
+        var generic := slots.duplicate()
+        for i in range(generic.size()):
+            if generic[i] != null and generic[i].id >= Ids.BOARDS and generic[i].id < Ids.BOARDS+4:
+                generic[i] = Stack.new(Ids.PLANKS)
+        var fallback := match_grid(generic,width)
+        if fallback.get("id",0) not in [Ids.DOOR,Ids.TRAPDOOR,Ids.BOAT]:
+            return fallback
     var piece = null
     var rune: bool = false
     var count: int = 0

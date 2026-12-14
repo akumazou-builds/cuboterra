@@ -394,7 +394,18 @@ func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: Pa
             if pad[idx+Geo.FACE_OFF[[0,1,4,5][i]]] == Ids.BED_END+i:
                 bed_direction = i
                 break
-    match b:
+    var form := b
+    if Ids.is_stair(b):
+        form = Ids.STAIRS
+    elif b >= Ids.RAILS and b < Ids.FLOORS:
+        form = Ids.FENCE
+    elif b >= Ids.PILLARS and b < Ids.RAILS:
+        form = Ids.PILLARS
+    match form:
+        Ids.PILLARS:
+            parts.append(AABB(Vector3(.05,0,.05),Vector3(.9,.15,.9)))
+            parts.append(AABB(Vector3(.17,.15,.17),Vector3(.66,.7,.66)))
+            parts.append(AABB(Vector3(.05,.85,.05),Vector3(.9,.15,.9)))
         Ids.FALLEN_NUT:
             parts.append(AABB(Vector3(.42,0,.42),Vector3(.16,.13,.16)))
             parts.append(AABB(Vector3(.39,.13,.39),Vector3(.22,.06,.22)))
@@ -447,7 +458,9 @@ func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: Pa
                         parts.append(AABB(Vector3(0.43,h,0.61 if f == 4 else 0.0),Vector3(0.14,0.13,0.39)))
         Ids.STAIRS:
             parts.append(AABB(Vector3.ZERO,Vector3(1,0.5,1)))
-            parts.append(AABB(Vector3(0,0.5,0),Vector3(1,0.5,0.5)))
+            var high := Ids.stair_direction(b)
+            var size := Vector3(.5,.5,1) if high.x != 0 else Vector3(1,.5,.5)
+            parts.append(AABB(Vector3(maxi(0,high.x)*.5,.5,maxi(0,high.z)*.5),size))
         _:
             parts.append(BlockDB.selection_box(b))
     for part_index in range(parts.size()):

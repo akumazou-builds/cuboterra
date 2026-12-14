@@ -180,9 +180,11 @@ func choose(turn: int) -> void:
         _label.hide()
     goal = home
     if phase == 1:
-        if not knight and manager.production.plots.has(who.index):
+        if not knight and (manager.production.plots.has(who.index) or manager.production.dairy == who.index):
             manager.production.start(self)
         goal = square if who.age == "criança" else work
+        if manager.production.dairy == who.index and not work_queue.is_empty():
+            goal = work_queue.front()[1]
     elif phase == 2:
         goal = square
     if goal != home and (not world.is_simulation_active(goal.x, goal.z) or not Nav.stance(world, body, Vector3(goal) + Vector3(.5,.002,.5))):
@@ -257,10 +259,12 @@ func greet(point: Vector3) -> void:
         lines.append_array(["Você viu o esquilo esconder a noz?","Aposto que chego primeiro ao poço!"])
     elif knight:
         lines.append_array(["Fique perto da vila à noite.","Vou vigiar a estrada."])
+    elif who.job=="Ordenhador":
+        lines.append_array(["Só ordenho vacas adultas.","As vacas precisam descansar entre as ordenhas.","Traga cobre se quiser um frasco de leite."])
     elif who.job=="Lavrador":
-        lines.append_array(["Guardei trigo para a próxima fornada.","A chuva faz bem à lavoura."])
+        lines.append_array(["Guardei trigo para a próxima fornada.","A chuva faz bem à lavoura.","Troco uma espiga por um lingote de cobre.","Depois da colheita, é hora de semear."])
     elif who.job=="Apicultor":
-        lines.append_array(["Sem flores não há mel.","Só recolho o mel quando a colmeia enche."])
+        lines.append_array(["Sem flores não há mel.","Só recolho o mel quando a colmeia enche.","O mel custa três lingotes de cobre."])
     if manager.game.weather.kind!=0:
         lines.append("Melhor procurar abrigo.")
     if manager.game.sky.time_of_day>.75:
@@ -343,6 +347,9 @@ func _can_defend(at: Vector3i) -> bool:
 func defend(mob: Node3D) -> void:
     if hp <= 0.0 or not visible:
         return
+    var player_target: bool = mob == manager.game.player
+    if not player_target and _enemy == manager.game.player and manager.wanted():
+        return
     var at := Vector3i(mob.position.floor())
     if archer:
         if _enemy == mob:
@@ -350,12 +357,12 @@ func defend(mob: Node3D) -> void:
         var gap: Vector3 = mob.position - position
         if gap.length_squared() > 22*22 or not world.raycast(position + Vector3.UP, gap, gap.length(),true).is_empty():
             return
-        if not is_instance_valid(_enemy) or _enemy.hp <= 0 or position.distance_squared_to(_enemy.position) > gap.length_squared():
+        if player_target or not is_instance_valid(_enemy) or _enemy == manager.game.player or _enemy.hp <= 0 or position.distance_squared_to(_enemy.position) > gap.length_squared():
             _enemy = mob
         return
     if not _can_defend(at):
         return
-    if is_instance_valid(_enemy) and _enemy.hp > 0 and _enemy != mob and position.distance_squared_to(_enemy.position) <= position.distance_squared_to(mob.position):
+    if not player_target and is_instance_valid(_enemy) and _enemy != manager.game.player and _enemy.hp > 0 and _enemy != mob and position.distance_squared_to(_enemy.position) <= position.distance_squared_to(mob.position):
         return
     if _enemy != mob or goal != at:
         _enemy = mob
@@ -369,7 +376,11 @@ func defend(mob: Node3D) -> void:
 
 func _guard(delta: float) -> void:
     _cooldown = maxf(0.0, _cooldown - delta)
-    if not is_instance_valid(_enemy) or _enemy.hp <= 0 or _enemy._dead or _enemy.is_queued_for_deletion():
+    var player_target: bool = _enemy == manager.game.player
+    var lost: bool = not is_instance_valid(_enemy) or _enemy.is_queued_for_deletion()
+    if not lost:
+        lost = not manager.wanted() if player_target else (_enemy.hp <= 0 or _enemy._dead)
+    if lost:
         if goal != home or is_instance_valid(_enemy):
             _enemy = null
             choose(1)
@@ -390,7 +401,10 @@ func _guard(delta: float) -> void:
         rotation.y = atan2(-aim.x, -aim.z)
         _cooldown = 1.65
         manager.game.mobs.trace_shot(position + Vector3.UP, _enemy.position + Vector3.UP)
-        _enemy.hurt(3.0, position, .10)
+        if player_target:
+            _enemy.take_damage(3.0, position, .10)
+        else:
+            _enemy.hurt(3.0, position, .10)
         return
     var at := Vector3i(_enemy.position.floor())
     var gap: Vector3 = _enemy.position - position
@@ -417,7 +431,10 @@ func _guard(delta: float) -> void:
     rotation.y = atan2(-gap.x,-gap.z)
     if _cooldown <= 0.0:
         _cooldown = .95
-        _enemy.hurt(4.0, position, 0.25)
+        if player_target:
+            _enemy.take_damage(4.0, position, 0.25)
+        else:
+            _enemy.hurt(4.0, position, 0.25)
 
 
 func _physics_process(delta: float) -> void:
@@ -451,15 +468,18 @@ func _physics_process(delta: float) -> void:
             route.clear()
             return
         var panel: int = world.get_block(cell.x,cell.y,cell.z)
-        if panel in [Ids.DOOR,Ids.DOOR_X] and position.distance_squared_to(Vector3(cell)+Vector3(.5,0,.5)) < 2.25:
+        if Ids.panel_base(panel) in [Ids.DOOR,Ids.DOOR_X] and position.distance_squared_to(Vector3(cell)+Vector3(.5,0,.5)) < 2.25:
             manager.game.interaction._toggle_panel(cell,panel,false)
-        if panel in [Ids.DOOR,Ids.DOOR_X,Ids.DOOR_OPEN,Ids.DOOR_X_OPEN] and position.distance_squared_to(Vector3(cell)+Vector3(.5,0,.5))<2.25:
+        if Ids.panel_base(panel) in [Ids.DOOR,Ids.DOOR_X,Ids.DOOR_OPEN,Ids.DOOR_X_OPEN] and position.distance_squared_to(Vector3(cell)+Vector3(.5,0,.5))<2.25:
             _door = cell
         var offset := Vector3(cell)+Vector3(.5,0,.5)-body.pos
         facing = Vector3(offset.x,0,offset.z)
         var reached := facing.length_squared() < .012
+        # Ao atravessar a soleira, libere o centro da porta para o próximo morador.
+        if _returning and not _entered and cell == room.entry and Vector3i(body.pos.floor()) == cell:
+            reached = true
         if not reached and absf(offset.y)<.2 and facing.length_squared()<.52 and world.contacts.contact(body,Vector3(cell)+Vector3(.5,.002,.5))!=null:
-            reached = route.size()>1 and route[1].y==cell.y and world.get_block(cell.x,cell.y-1,cell.z)!=Ids.STAIRS
+            reached = route.size()>1 and route[1].y==cell.y and not Ids.is_stair(world.get_block(cell.x,cell.y-1,cell.z))
         if reached and absf(offset.y) < .52:
             _leg_time = 0
             route.pop_front()
@@ -473,7 +493,7 @@ func _physics_process(delta: float) -> void:
                 manager.enqueue(self)
             var pace := 5.2 if _flee>0 else (3.5 if knight else (3.25 if _returning else _speed))
             motion = facing.limit_length(delta*pace)
-            if offset.y > .51 and body.on_floor and world.get_block(cell.x,cell.y-1,cell.z) != Ids.STAIRS:
+            if offset.y > .51 and body.on_floor and not Ids.is_stair(world.get_block(cell.x,cell.y-1,cell.z)):
                 _rise = 7.3
     if absf(facing.x)+absf(facing.z) > .04:
         rotation.y = lerp_angle(rotation.y,atan2(-facing.x,-facing.z),minf(1,delta*8.0))

@@ -94,6 +94,7 @@ func run() -> void:
     game.player.teleport(before)
     var painted := shield_test(game,origin)
     await workday(game)
+    var stock: Dictionary = game.meta.get("village_stock",{}).duplicate(true)
     game.save_game()
     root.get_node("Game").start_world(game.world_id)
     await scene_changed
@@ -101,6 +102,9 @@ func run() -> void:
     while not game.started:
         await physics_frame
     check(game.difficulty == 4 and game.mobs.difficulty == 4, "dificuldade persiste na reabertura")
+    for owner in stock:
+        for product in stock[owner]:
+            check(int(game.meta.get("village_stock",{}).get(owner,{}).get(product,-1))==stock[owner][product],"estoque após reabrir "+owner)
     var saved = game.inventory.get_stack(0)
     check(saved!=null and saved.id==Ids.SHIELD and saved.art==painted and saved.durability==158,"escudo pintado após salvar e reabrir")
     var world_id: String = game.world_id
@@ -171,11 +175,97 @@ func workday(game) -> void:
     check(distinct,"moradores sem sobreposição ao fim do expediente")
     for actor in [town.people[1],town.people[13]]:
         print(actor.who.job," ",actor.position," destino ",actor.goal," tarefas ",actor.work_queue.size()," rota ",actor.route.slice(0,4)," seg ",actor._segments," stalls ",actor._stalls)
-    check(w.get_block(crop.x,crop.y,crop.z)==Ids.AIR and game.get_chest_slots(farm.bin).any(func(s): return s!=null and s.id==Ids.WHEAT),"trigo retirado e entregue")
-    check(w.get_block(hive.x,hive.y,hive.z)==Ids.HIVE and game.get_chest_slots(yard.bin).any(func(s): return s!=null and s.id==Ids.HONEY_BOTTLE),"colmeia esvaziada e mel entregue")
+    check(w.get_block(crop.x,crop.y,crop.z)==Ids.AIR and town.production.amount(town.people[1],Ids.WHEAT)>0,"trigo retirado e entregue")
+    check(w.get_block(hive.x,hive.y,hive.z)==Ids.HIVE and town.production.amount(town.people[13],Ids.HONEY_BOTTLE)>0,"colmeia esvaziada e mel entregue")
     game.play_time+=121
     town.people[1].choose(1)
     check(w.get_block(crop.x,crop.y,crop.z)==Ids.WHEAT,"próxima safra")
+    var prod = town.production
+    var seller = town.people[prod.dairy]
+    check(prod.amount(seller,Ids.MILK)>0,"ordenha autônoma no turno")
+    for animal in game.mobs.animals:
+        if animal.kind==1:
+            animal.milk_ready = game.play_time+120
+    var base: Vector3i = info.center + Vector3i.UP*8
+    for x in range(-4,5):
+        for z in range(-3,4):
+            w.set_block(base.x+x,base.y-1,base.z+z,Ids.STONE)
+    var place := Vector3(base)+Vector3(.5,.002,.5)
+    var cow = game.mobs.spawn_animal(1,place+Vector3.RIGHT,{"persistent":true})
+    seller.position = place
+    seller.body.pos = place
+    town.track(seller)
+    seller.stop_work()
+    seller.phase = 1
+    seller._returning = false
+    var prior: int = prod.amount(seller,Ids.MILK)
+    town._dairy_round(seller)
+    check(not seller.work_queue.is_empty(),"ordenhador encontra a vaca")
+    if seller.work_queue.is_empty():
+        return
+    seller.position = Vector3(seller.goal)+Vector3(.5,.002,.5)
+    seller.body.pos = seller.position
+    town.track(seller)
+    town.arrival(seller)
+    check(seller.busy,"trabalho junto à vaca")
+    seller.work_timer.stop()
+    prod.finish(seller)
+    check(prod.amount(seller,Ids.MILK)==prior+1 and cow.milk_ready>game.play_time,"ordenha com intervalo")
+    town._dairy_round(seller)
+    check(seller.work_queue.is_empty(),"vaca em descanso")
+    var inv = game.inventory
+    game.player.teleport(seller.position+Vector3.BACK*2)
+    prod.buy(seller,Ids.MILK)
+    check(prod.amount(seller,Ids.MILK)==prior+1,"sem cobre não retira mercadoria")
+    inv.add_item(Ids.COPPER_INGOT,2)
+    prod.offer(seller)
+    var dialog = game.get_child(-1)
+    check(dialog is ConfirmationDialog and paused,"confirmação de compra")
+    if dialog is ConfirmationDialog:
+        dialog.confirmed.emit()
+    check(not paused and inv.count_of(Ids.MILK)==1 and inv.count_of(Ids.COPPER_INGOT)==0 and prod.amount(seller,Ids.MILK)==prior,"pagamento e baixa de uma unidade")
+    for merchant in [town.people[1],town.people[13]]:
+        var item: int = prod.product(merchant)
+        var price: int = prod.PRICE[item]
+        var quantity: int = prod.amount(merchant,item)
+        var owned: int = inv.count_of(item)
+        inv.add_item(Ids.COPPER_INGOT,price)
+        game.player.teleport(merchant.position+Vector3.BACK)
+        prod.buy(merchant,item)
+        check(inv.count_of(item)==owned+1 and prod.amount(merchant,item)==quantity-1 and inv.count_of(Ids.COPPER_INGOT)==0,"compra de "+merchant.who.job)
+    var victim = town.people[1]
+    victim.position = place+Vector3.LEFT*2
+    victim.body.pos = victim.position
+    town.track(victim)
+    game.player.teleport(victim.position+Vector3.BACK*2)
+    var knight = town.knights.front()
+    knight.position = game.player.position+Vector3.RIGHT
+    var archer = town.Resident.new()
+    town.add_child(archer)
+    var who = town.profile(w.seed_value,town._region,84)
+    who.job = "Arqueiro"
+    archer.setup(town,who,base,base,base,base)
+    archer.position = game.player.position+Vector3.RIGHT*4
+    town.archers.append(archer)
+    game.set_command_mode(false)
+    game.interaction.target = {}
+    game.interaction.active_hand = 1
+    var drops: int = game.drops.get_child_count()
+    var before: int = prod.amount(victim,Ids.WHEAT)
+    game.interaction._try_attack_mob(game.player.position+Vector3.UP,Vector3.FORWARD)
+    check(town.wanted() and victim.hp<12,"agressão real alerta a guarda")
+    for guard in [knight,archer]:
+        game.stats.invuln = 0
+        var life: float = game.stats.health
+        guard._guard(.02)
+        check(guard._enemy==game.player and game.stats.health<life,"defesa por "+guard.who.job)
+    victim.hurt(100,game.player.position)
+    check(game.drops.get_child_count()==drops and prod.amount(victim,Ids.WHEAT)==before,"sem saque do estoque pessoal")
+    game.play_time+=46
+    knight._guard(.02)
+    check(not town.wanted() and knight._enemy==null,"fim do alerta")
+    game.set_command_mode(true)
+
 
 
 func shield_test(game, origin: Vector3i) -> String:

@@ -137,7 +137,7 @@ func index_habitat(i: int) -> void:
             if blocks[j] == Ids.CHERRY_LEAVES:
                 cherry_columns[column] = j >> 8
                 break
-    if id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW]:
+    if id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER]:
         flowers[i]=true
     else:
         flowers.erase(i)
@@ -191,7 +191,7 @@ func _open(i: int) -> bool:
 
 func build_simulation_index(from_disk: bool = false) -> void:
     _index_oak()
-    for id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.CHERRY_LEAVES,Ids.HIVE,Ids.NATURAL_HIVE,Ids.FULL_HIVE]:
+    for id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER,Ids.CHERRY_LEAVES,Ids.HIVE,Ids.NATURAL_HIVE,Ids.FULL_HIVE]:
         var i: int = blocks.find(id)
         while i>=0:
             index_habitat(i)

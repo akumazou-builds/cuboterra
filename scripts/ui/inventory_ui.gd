@@ -414,6 +414,11 @@ func _input(event: InputEvent) -> void:
         _preview.follow(event.position)
     if visible and cursor != null and event is InputEventMouseMotion:
         _cursor_view.position = event.position - Vector2(22, 22)
+    if visible and event is InputEventKey and searching():
+        if event.is_action_pressed("pause"):
+            _query.release_focus()
+            get_viewport().set_input_as_handled()
+        return
     if visible and event is InputEventKey and event.pressed and not event.echo:
         var number: int = event.keycode - KEY_1
         if number >= 0 and number < 9:
@@ -715,13 +720,100 @@ func _show_craft_tab(show_crafting: bool) -> void:
     _palette_group.visible = not show_crafting
 
 
+const CATALOGS := ["Todos", "Construção", "Mobiliário", "Natureza", "Recursos", "Ferramentas", "Combate", "Alimentos", "Criaturas", "Utilidades", "Cores e tintas", "Madeiras", "Vidros", "Lãs", "Escadas e lajes", "Pisos e pilares"]
+var _category: OptionButton
+var _query: LineEdit
+var _catalog_count: Label
+var _catalog_scroll: ScrollContainer
+var _catalog_grid: GridContainer
+
+
+static func catalog_of(id: int) -> int:
+    if (id >= Ids.DYE and id < Ids.DYE+10) or (id >= Ids.COLOR_STONE and id < Ids.BIRCH):
+        return 10
+    if id == Ids.WOOL or (id >= Ids.COLOR_WOOL and id < Ids.COLOR_GLASS):
+        return 13
+    if id == Ids.GLASS or (id >= Ids.COLOR_GLASS and id < Ids.COLOR_STONE):
+        return 12
+    if id in [Ids.BLUE_FLOWER,Ids.WHITE_FLOWER]:
+        return 3
+    if Ids.boat_item(id):
+        return 9
+    if id in [Ids.LOG_OAK,Ids.LOG_PINE,Ids.CHERRY_LOG,Ids.PLANKS,Ids.WOOD_BLOCK,Ids.TIMBER] or (id >= Ids.BIRCH and id < 256):
+        return 11
+    if Ids.is_slab(id) or Ids.is_stair(id):
+        return 14
+    if (id >= Ids.PILLARS and id < Ids.RAILS) or (id >= Ids.FLOORS and id < Ids.TURNED):
+        return 15
+    if id in [Ids.CHEST,Ids.BARREL,Ids.CRATE,Ids.TABLE,Ids.CHAIR,Ids.BED,Ids.SIGN,Ids.POT,Ids.BENCH,Ids.CABINET,Ids.BOOKCASE,Ids.PAINTING,Ids.LANTERN]:
+        return 2
+    if id in [Ids.TORCH,Ids.WORKBENCH,Ids.FURNACE,Ids.HIVE,Ids.NATURAL_HIVE,Ids.BOAT,Ids.SADDLE,Ids.HG_BOOK,Ids.GLASS_BOTTLE,Ids.BUCKET,Ids.WATER_BUCKET]:
+        return 9
+    if id < 256:
+        if id in [8,9,10,11,12,46,47,Ids.WHEAT]:
+            return 4
+        if id in [Ids.STONE,Ids.PLANKS,Ids.POLISHED_STONE,Ids.BRICKS,Ids.GLASS,Ids.WOOD_BLOCK,Ids.SAND_BLOCK] or (id >= Ids.CEMENT and id <= Ids.BENCH) or id >= Ids.SLABS:
+            return 1
+        return 3
+    if (id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST+Ids.EGG_COUNT) or id in [Ids.ZOMBIE_EGG,Ids.SKELETON_EGG,Ids.SQUIRREL_EGG]:
+        return 8
+    if ItemDB.food_value(id) > 0:
+        return 7
+    if ItemDB.armor_piece(id) >= 0 or id in [Ids.BOW,Ids.ARROW,Ids.SHIELD,Ids.PROTECTION_RUNE] or (id >= Ids.SWORD_WOOD and id <= Ids.SWORD_IRON) or (id >= Ids.EXTRA_TOOL_FIRST and id < Ids.DEBORITE_INGOT and (id-Ids.EXTRA_TOOL_FIRST)%4 == 3):
+        return 6
+    if ItemDB.is_tool_item(id) or id in [Ids.SHEARS,Ids.BRUSH]:
+        return 5
+    return 4
+
+
+static func _normalize(text: String) -> String:
+    var result := text.to_lower().strip_edges()
+    for pair in ["áa","àa","âa","ãa","ée","êe","íi","óo","ôo","õo","úu","çc"]:
+        result = result.replace(pair[0],pair[1])
+    return result
+
+
+func searching() -> bool:
+    return is_instance_valid(_query) and _query.has_focus()
+
+
+func _filter_catalog() -> void:
+    var term := _normalize(_query.text)
+    var count := 0
+    for slot in _catalog_grid.get_children():
+        var group: int = slot.get_meta("category")
+        var matches: bool = _category.selected == 0 or group == _category.selected or (_category.selected == 1 and group in [11,12,13,14,15])
+        slot.visible = matches and (term.is_empty() or term in slot.get_meta("search"))
+        count += int(slot.visible)
+    _catalog_count.text = "Nenhum resultado" if count == 0 else ("%d item" if count == 1 else "%d itens") % count
+    _catalog_scroll.scroll_vertical = 0
+
+
 func _build_palette(parent: VBoxContainer) -> void:
+    var bar := HBoxContainer.new()
+    parent.add_child(bar)
+    _category = OptionButton.new()
+    for title in CATALOGS:
+        _category.add_item(title)
+    _category.custom_minimum_size.x = 165
+    bar.add_child(_category)
+    _query = LineEdit.new()
+    _query.placeholder_text = "Buscar por nome ou ID"
+    _query.clear_button_enabled = true
+    _query.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    bar.add_child(_query)
+    _category.item_selected.connect(func(_i): _filter_catalog())
+    _query.text_changed.connect(func(_t): _filter_catalog())
+    _query.text_submitted.connect(func(_t): _query.release_focus())
+    _catalog_count = UI.label("",14,UI.AMBER)
+    parent.add_child(_catalog_count)
     var hint: Label = UI.label("Clique para adicionar uma pilha ao inventário. Clique direito para uma unidade. Use 1 a 9 para enviar à barra.", 14, UI.TEXT_DIM)
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     hint.custom_minimum_size.x = 420.0
     parent.add_child(hint)
     var sc := ScrollContainer.new()
-    sc.custom_minimum_size = Vector2(430.0, 330.0)
+    _catalog_scroll = sc
+    sc.custom_minimum_size = Vector2(430.0, 268.0)
     sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     parent.add_child(sc)
     var grid := GridContainer.new()
@@ -729,14 +821,18 @@ func _build_palette(parent: VBoxContainer) -> void:
     grid.add_theme_constant_override("h_separation", 3)
     grid.add_theme_constant_override("v_separation", 3)
     sc.add_child(grid)
+    _catalog_grid = grid
     for id in ItemDB.creative_list():
         var item_id: int = id
         var sv = SlotView.new(46.0)
         sv.set_meta("palette_id", item_id)
+        sv.set_meta("category", catalog_of(item_id))
+        sv.set_meta("search", _normalize(ItemDB.item_name(item_id)) + " " + str(item_id))
         sv.output_only = true
         sv.set_stack(Stack.new(item_id, ItemDB.max_stack(item_id)))
         sv.slot_pressed.connect(_on_palette_pressed.bind(item_id))
         grid.add_child(sv)
+    _filter_catalog()
 
 
 func _on_palette_pressed(_view, button: int, item_id: int) -> void:

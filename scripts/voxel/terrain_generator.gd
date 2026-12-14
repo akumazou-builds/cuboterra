@@ -451,8 +451,9 @@ func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by
     if kind == 0:
         var th := tree_height(biome, hs)
         var top: int = by + th - 1
+        var trunk := forest_log(biome,hs)
         for y in range(by, top + 1):
-            _put(blocks, x0, z0, tx, y, tz, Ids.LOG_OAK, true)
+            _put(blocks, x0, z0, tx, y, tz, trunk, true)
         for ly in range(top - 2, top + 2):
             var r: int = 2 if ly < top else 1
             for dz in range(-r, r + 1):
@@ -530,9 +531,17 @@ func _place_plants(blocks: PackedByteArray, hmap: PackedInt32Array, bio: PackedB
 
 
 
+static func forest_log(biome: int, hs: int) -> int:
+    if biome in [Ids.BIOME_FOREST,Ids.BIOME_DENSE_FOREST,Ids.BIOME_AUTUMN]:
+        match (hs >> 12) & 3:
+            1: return Ids.BIRCH
+            2: return Ids.WALNUT
+    return Ids.LOG_OAK
+
+
 func plant_for(biome: int, surf: int, hv: int, wx: int, wz: int) -> int:
     var r: float = float(hv & 0xffff) / 65535.0
-    var flower: int = Ids.FLOWER_RED if ((hv >> 16) & 1) == 0 else Ids.FLOWER_YELLOW
+    var flower: int = [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER][(hv >> 16) & 3]
     var pid: int = 0
     if surf == Ids.MYCELIUM and r < 0.19:
         pid = Ids.MUSHROOM_RED if (hv & 1) == 0 else Ids.MUSHROOM_BROWN

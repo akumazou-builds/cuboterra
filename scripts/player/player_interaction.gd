@@ -369,11 +369,16 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
         damage *= 1.5
         message.emit("Golpe crítico! ×1,5")
         get_parent().count_event("Golpes críticos")
-    if mobs.animals.has(res.mob):
+    if res.get("human",false):
+        if res.mob.sleeping and target.get("id",-1) in [Ids.BED,Ids.BED_END,Ids.BED_END+1,Ids.BED_END+2,Ids.BED_END+3]:
+            return false
+        res.mob.hurt(damage,player.position)
+        mobs.village.report_attack(res.mob)
+    elif mobs.animals.has(res.mob):
         res.mob.hurt(damage, player.global_position, true)
     else:
         res.mob.hurt(damage, player.global_position)
-    if res["mob"].hp <= 0.0:
+    if not res.get("human",false) and res["mob"].hp <= 0.0:
         get_parent().count_event("Criaturas abatidas")
     _attack_ready_at[active_hand] = Time.get_ticks_msec() + roundi(hand_cooldown(item_id, active_hand) * 1000.0)
     if not creative:
@@ -434,7 +439,7 @@ func _door_mate(pos: Vector3i, id: int) -> Vector3i:
     if BlockDB.DOOR_UPPER.has(id):
         if world.get_block(pos.x, pos.y + 1, pos.z) == BlockDB.DOOR_UPPER[id]:
             return pos + Vector3i.UP
-    elif id in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN, Ids.DOOR_X_TOP, Ids.DOOR_X_TOP_OPEN]:
+    elif Ids.panel_base(id) in [Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN, Ids.DOOR_X_TOP, Ids.DOOR_X_TOP_OPEN]:
         if BlockDB.DOOR_UPPER.get(world.get_block(pos.x, pos.y - 1, pos.z)) == id:
             return pos + Vector3i.DOWN
     return pos
@@ -457,7 +462,7 @@ func _toggle_panel(pos: Vector3i, id: int, by_player: bool = true) -> void:
     if by_player:
         player.swing_arm(1)
     var opening := BlockDB.is_solid_block(id)
-    var hatch := id == Ids.TRAPDOOR or id == Ids.TRAPDOOR_OPEN
+    var hatch := Ids.panel_base(id) in [Ids.TRAPDOOR,Ids.TRAPDOOR_OPEN]
     Sfx.play("panel_open" if opening else "panel_close", -3.0, 1.22 if hatch else 1.0)
 
 
@@ -475,11 +480,14 @@ func _shoot() -> void:
     var hit: Dictionary = mobs.raycast_mob(origin, aim, distance)
     if not hit.is_empty():
         distance = hit.dist
-        if mobs.animals.has(hit.mob):
+        if hit.get("human",false):
+            hit.mob.hurt(5.0,player.position)
+            mobs.village.report_attack(hit.mob)
+        elif mobs.animals.has(hit.mob):
             hit.mob.hurt(5.0, player.position, true)
         else:
             hit.mob.hurt(5.0, player.position)
-        if hit.mob.hp <= 0:
+        if not hit.get("human",false) and hit.mob.hp <= 0:
             get_parent().count_event("Criaturas abatidas")
     mobs.trace_shot(origin + Vector3.DOWN * .18, origin + aim * distance)
     player.swing_arm(1)
@@ -598,7 +606,7 @@ func _handle_use(delta: float) -> void:
             progress_changed.emit(clampf(_eat_time / 1.6, 0.0, 1.0), "")
             if _eat_time >= 1.6:
                 stats.eat(ItemDB.food_value(s.id))
-                var honey: bool=s.id==Ids.HONEY_BOTTLE
+                var honey: bool=s.id in [Ids.HONEY_BOTTLE,Ids.MILK]
                 inventory.consume_from_slot(active_slot(), 1)
                 if honey: _give_harvest(Ids.GLASS_BOTTLE,1)
                 _eat_time = 0.0
@@ -667,6 +675,9 @@ func _use_vehicle_or_animal(stack) -> bool:
     var facing: Vector3 = -player.head.global_basis.z
     var sight: float = minf(REACH, float(target["dist"])) if not target.is_empty() else REACH
     var hit: Dictionary = mobs.raycast_mob(origin,facing,sight)
+    if hit.get("human",false) and not player.sneaking and not hit.mob.sleeping:
+        mobs.village.production.offer(hit.mob)
+        return true
     if not hit.is_empty() and mobs.animals.has(hit.mob):
         var animal = hit.mob
         if id == Ids.SADDLE and not animal.saddle and ((animal.kind == 3 and not animal.juvenile) or (animal.kind == 5 and animal.dwarf)):
@@ -683,17 +694,17 @@ func _use_vehicle_or_animal(stack) -> bool:
                 message.emit("Falta espaço para montar.")
             return true
     var egg: bool = id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST + Ids.EGG_COUNT
-    if not egg and id != Ids.BOAT:
+    if not egg and not Ids.boat_item(id):
         return false
     var kind: int = id - Ids.EGG_FIRST if egg else 10
     var point: Vector3
-    if id == Ids.BOAT or kind == 9:
+    if Ids.boat_item(id) or kind == 9:
         var found: bool = false
         for step in range(1, floori(sight * 8.0) + 1):
             point = origin + facing * (float(step) * 0.125)
             if world.water_contains(point):
                 var cell := Vector3i(point.floor())
-                if id == Ids.BOAT:
+                if Ids.boat_item(id):
                     point.y = cell.y + Ids.water_height(world.get_block(cell.x,cell.y,cell.z))
                 found = true
                 break
@@ -710,7 +721,11 @@ func _use_vehicle_or_animal(stack) -> bool:
     var young: bool = kind == 5 or (egg and player.sneaking and kind != 4)
     if young and kind == 3:
         kind = 5
-    var animal = mobs.spawn_animal(kind,point,{"persistent":true,"juvenile":young,"growth":game.play_time+120.0})
+    var data := {"persistent":true,"juvenile":young,"growth":game.play_time+120.0}
+    if kind == 10:
+        data["boat_item"] = id
+        data["heading"] = player.rotation.y
+    var animal = mobs.spawn_animal(kind,point,data)
     if animal == null:
         message.emit("O Ness precisa de espaço para nadar.")
         return true
@@ -746,15 +761,21 @@ func _try_place(s) -> bool:
     var normal: Vector3i = target["normal"]
     var tid: int = target["id"]
     var pos: Vector3i = tpos + normal
-    var join_slab: bool = tid == Ids.SLAB and s.id == Ids.SLAB and normal == Vector3i.UP
+    var join_slab: bool = tid == s.id and Ids.is_slab(tid) and normal == Vector3i.UP
     if join_slab or Ids.is_grass_plant(tid) or (s.id == Ids.PETAL and Ids.is_petal(tid)):
         pos = tpos
     var cur: int = world.get_block(pos.x, pos.y, pos.z)
-    if (cur != Ids.SLAB if join_slab else cur < 0 or not BlockDB.is_replaceable(cur)):
+    if (cur != tid if join_slab else cur < 0 or not BlockDB.is_replaceable(cur)):
         return false
     if pos.y < 1 or pos.y > 126:
         return false
-    var id: int = Ids.STONE if join_slab else s.id
+    var id: int = s.id
+    if join_slab:
+        id = Ids.STONE if tid == Ids.SLAB else Ids.BUILD_MATERIALS[tid - Ids.SLABS]
+    if Ids.is_stair(id):
+        var aim := -player.global_basis.z
+        var turn := (1 if aim.x > 0 else 3) if absf(aim.x) > absf(aim.z) else (2 if aim.z > 0 else 0)
+        id = Ids.turn_stair(id, turn)
     if id == Ids.BED:
         var back: Vector3 = player.global_basis.z
         var dir := Vector3i(signi(roundi(back.x)),0,0) if absf(back.x)>absf(back.z) else Vector3i(0,0,signi(roundi(back.z)))
@@ -784,14 +805,14 @@ func _try_place(s) -> bool:
             return false
     if id != Ids.BED and not world.supports(id, pos):
         return false
-    if id == Ids.DOOR:
+    if Ids.panel_base(id) == Ids.DOOR:
         var high := pos + Vector3i.UP
         if world.get_block(high.x,high.y,high.z) != Ids.AIR or player.body.intersects_cell(high.x,high.y,high.z):
             return false
         if mobs != null and mobs.cell_blocked(high):
             return false
-    if id == Ids.DOOR and absf(player.head.global_basis.z.x) > absf(player.head.global_basis.z.z):
-        id = Ids.DOOR_X
+    if Ids.panel_base(id) == Ids.DOOR and absf(player.head.global_basis.z.x) > absf(player.head.global_basis.z.z):
+        id = Ids.DOOR_X if id == Ids.DOOR else id + 4
     var placed: bool = id == Ids.BED or (world.place_long_grass(pos) if id == Ids.LONG_GRASS else world.set_block(pos.x, pos.y, pos.z, id))
     if not placed:
         return false

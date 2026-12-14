@@ -196,6 +196,67 @@ const BUCKET := 372
 const WATER_BUCKET := 373
 const CABINET := 107
 const BOOKCASE := 108
+# Oito variantes por família. Os três outros sentidos são estados internos.
+const BUILD_MATERIALS := [PLANKS, BRICKS, POLISHED_STONE, COBBLE, ROOF_TILE, TIMBER, BEIGE_PLASTER, CONCRETE]
+const BUILD_NAMES := ["tábuas", "tijolos", "pedra lisa", "pedregulho", "telhas", "madeira estrutural", "reboco bege", "concreto"]
+const SLABS := 109
+const STEPS := 117
+const PILLARS := 125
+const RAILS := 133
+const FLOORS := 141
+const TURNED := 149
+const LAST_TURNED := 175
+const COLOR_WOOL := 176
+const COLOR_GLASS := 186
+const COLOR_STONE := 196
+const BIRCH := 206
+const WALNUT := 207
+const BLUE_FLOWER := 208
+const WHITE_FLOWER := 209
+const BOARDS := 210
+const PANELS := 214
+const DYE := 374
+const BOATS := 384
+const MILK := 388
+const COLORS := ["vermelho", "amarelo", "azul", "branco", "preto", "laranja", "verde", "violeta", "rosa", "azul-claro"]
+const PAINTS := ["c7443f","eab731","3158b8","eeeae2","393746","df702a","44965a","8443b6","e783a5","63bddc"]
+const WOODS := ["pinheiro", "cerejeira", "bétula", "nogueira"]
+const WOOD_TONES := ["976442","d38b78","e5c586","654032"]
+const PANEL_BASE := [DOOR,DOOR_OPEN,DOOR_TOP,DOOR_TOP_OPEN,DOOR_X,DOOR_X_OPEN,DOOR_X_TOP,DOOR_X_TOP_OPEN,TRAPDOOR,TRAPDOOR_OPEN]
+
+
+static func panel_base(id: int) -> int:
+    return PANEL_BASE[(id-PANELS)%10] if id >= PANELS and id < PANELS+40 else id
+
+
+static func decor_item(id: int) -> bool:
+    return (id >= COLOR_WOOL and id < PANELS) or (id >= PANELS and id < PANELS+40 and (id-PANELS)%10 in [0,8])
+
+
+static func boat_item(id: int) -> bool:
+    return id == BOAT or (id >= BOATS and id < BOATS+4)
+
+const UPHILL := [Vector3i.FORWARD, Vector3i.RIGHT, Vector3i.BACK, Vector3i.LEFT]
+
+
+static func is_stair(id: int) -> bool:
+    return id == STAIRS or (id >= STEPS and id < PILLARS) or (id >= TURNED and id <= LAST_TURNED)
+
+
+static func stair_direction(id: int) -> Vector3i:
+    return UPHILL[1 + (id - TURNED) % 3] if id >= TURNED else Vector3i.FORWARD
+
+
+static func turn_stair(id: int, turn: int) -> int:
+    if turn == 0:
+        return id
+    var family := 0 if id == STAIRS else id - STEPS + 1
+    return TURNED + family * 3 + turn - 1
+
+
+static func is_slab(id: int) -> bool:
+    return id == SLAB or (id >= SLABS and id < STEPS)
+
 const STICK := 256
 const COAL := 257
 const IRON_INGOT := 258
@@ -268,7 +329,7 @@ static func world_difficulty(data: Dictionary) -> int:
 static func creative_catalog(block_ids: Array, item_ids: Array) -> Array:
     var result: Array = []
     for id: int in block_ids:
-        if (id < BLOCK_COUNT or id in [PETAL, CABINET, BOOKCASE]) and id != FULL_HIVE and id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
+        if (id < BLOCK_COUNT or id == PETAL or (id >= CABINET and id < TURNED) or decor_item(id)) and id != FULL_HIVE and id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
             result.append(id)
     result.append_array(item_ids)
     result.sort()

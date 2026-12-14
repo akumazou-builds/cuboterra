@@ -26,6 +26,7 @@ var _zone := Vector2i(999999,999999)
 var _near := Vector3i(999999,999999,999999)
 var production = preload("res://scripts/systems/village_work.gd").new()
 var closing := {}
+var alarm_until := 0.0
 var _rooms: Array[Dictionary] = []
 var _pending: Array[int] = []
 var _jobs: Array[Node3D] = []
@@ -87,7 +88,7 @@ func _close_door(p: Vector3i, attempts: int) -> void:
     if not game.world.is_simulation_active(p.x,p.z):
         return
     var id: int = game.world.get_block(p.x,p.y,p.z)
-    if id not in [Ids.DOOR_OPEN,Ids.DOOR_X_OPEN]:
+    if Ids.panel_base(id) not in [Ids.DOOR_OPEN,Ids.DOOR_X_OPEN]:
         return
     game.interaction._toggle_panel(p,id,false)
     if attempts>0 and game.world.get_block(p.x,p.y,p.z)==id:
@@ -130,6 +131,12 @@ func _process(_delta: float) -> void:
         var next = _jobs.pop_front()
         if is_instance_valid(next) and not next.is_queued_for_deletion():
             next.plan()
+    if alarm_until > 0.0:
+        if not wanted():
+            alarm_until = 0.0
+        elif at != _near:
+            for guard in knights + archers:
+                guard.defend(game.player)
     if at != _near:
         _near = at
         _encounter()
@@ -138,6 +145,7 @@ func _process(_delta: float) -> void:
 func _sync(at: Vector3i) -> void:
     var region := Vector2i(at.x >> 8, at.z >> 8)
     if region != _region:
+        alarm_until = 0.0
         _region = region
         info = Villages.plan(game.world.generator, region)
         _clear()
@@ -295,7 +303,10 @@ func _spawn(index: int) -> void:
     @warning_ignore("integer_division")
     var member: int = index / info.homes.size()
     var work := door + along * (2 if member == 1 else -2 - member)
-    if production.plots.has(index):
+    if production.dairy == index:
+        who.job = "Ordenhador"
+        work = info.center + Vector3i(1,0,4)
+    elif production.plots.has(index):
         var plot: Dictionary = production.plots[index]
         who.job = "Apicultor" if plot.apiary else "Lavrador"
         work = plot.entry
@@ -310,6 +321,24 @@ func _spawn(index: int) -> void:
     actor.setup(self,who,door,work,plaza,door)
     _assign_turn(actor)
     people[index] = actor
+    if index == production.dairy:
+        var timer := Timer.new()
+        actor.add_child(timer)
+        timer.timeout.connect(_dairy_round.bind(actor))
+        timer.start(12.0)
+
+
+func _dairy_round(actor) -> void:
+    if actor.phase != 1 or actor.hp <= 0 or actor.sleeping or actor._flee>0 or actor.busy or actor._returning:
+        return
+    actor.work_queue.clear()
+    production.seek_cow(actor)
+    if not actor.work_queue.is_empty():
+        actor.route.clear()
+        actor._segments = 0
+        actor._stalls = 0
+        actor.goal = actor.work_queue.front()[1]
+        enqueue(actor)
 
 
 func enqueue(actor: Node3D) -> void:
@@ -363,6 +392,20 @@ func track(actor: Node3D) -> void:
     for mob in game.mobs.mobs:
         if is_instance_valid(mob) and mob.position.distance_squared_to(actor.position) <= 13 * 13:
             mob.village_dirty = true
+
+
+func wanted() -> bool:
+    return game.play_time < alarm_until and not game.spectator and not game.stats.dead
+
+
+func report_attack(victim) -> void:
+    alarm_until = game.play_time + 45.0
+    for guard in knights + archers:
+        if guard.hp > 0:
+            guard.defend(game.player)
+    if victim.hp > 0:
+        victim.say("Socorro! Chamem a guarda!" if not victim.knight else "Pare! A vila está sob nossa proteção.")
+    game.hud.add_message("A guarda da vila foi alertada.")
 
 
 func alert(mob: Node3D) -> Node3D:
