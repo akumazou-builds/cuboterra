@@ -1,5 +1,9 @@
 # Continuidade · Cuboterra 0.1.3.1 · fase 1 concluída nos fontes
 
+## Revisão da fase 1 · b74b41e6
+
+A ponta de dev/0.1.3.1 substitui o primeiro fechamento. Os oito testes nos fontes passaram em Godot Standard 4.7.2, Linux headless, no ritmo normal, com importação, lint e algoritmos. A execução experimental com --fixed-fps 60 antecipou leituras de chunks e áudio e falhou. Usar os comandos das suítes sem essa opção. Sem exportação. O Criativo agora tem 187 entradas. A remoção de teste da Noz retornou erro para o ID 366 e 186 slots. Os scripts de build exigem check_release antes e depois da exportação.
+
 ## Transição para 0.1.3.2
 
 Ponto de partida em dev/0.1.3.1, fontes e4848bd. A main continua em 0ef837b. Consultar FASE_2.md. Sem exportação ou publicação de versão.

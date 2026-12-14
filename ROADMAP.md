@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Reteste antes da fase 2
+
+Conferir a vila em jogo ao anoitecer, a saída pela manhã, a fuga e o retorno. Voar sobre os campos de lavanda e cruzar uma margem de rio. Validar a paleta e o executável na próxima build autorizada.
+
 A fase 2 começa a partir de dev/0.1.3.1. Ver [FASE_2.md](FASE_2.md). Priorizar a conferência gráfica da transição do horizonte antes de ampliar o combate.
 
 Conferir a transição do horizonte ao sobrevoar uma savana de dia e ao anoitecer.

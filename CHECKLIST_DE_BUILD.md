@@ -1,10 +1,16 @@
 # Verificações da build
 
+## Obrigatório em cada build
+
+- [x] Nos fontes, cruzar o contrato independente de IDs com registros, nomes, ícones, pilhas e slots. Exercitar noz e ovos. Testar a ausência de um registro em cópia descartável.
+- [ ] Atualizar o contrato em tools/check_release.gd com cada novo item público. Impedir duplicatas e exposição de estados internos.
+- [ ] Exigir saída bem-sucedida de check_release nos fontes e no pacote incorporado. Repetir as oito suítes no PCK extraído do artefato final, conferir logs, testar o uso dos novos itens e registrar contagens antes da entrega.
+
 ## Fase 1 · fontes
 
 - [x] Linux headless 4.7.2, importação, lint de 58 scripts e algoritmos.
-- [x] check_frontier 102, check_village_blocks 88, check_ai_audio 76, check_ecology 27, check_demo 30, check_weather 11 e check_lake 6 verificações.
-- [x] check_release com 183 entradas, 104 receitas, 65.536 alturas incluindo 5.398 colunas de água e 875 troncos na região (-2,2) da seed 121126.
+- [x] check_frontier 113, check_village_blocks 91, check_ai_audio 76, check_ecology 27, check_demo 31, check_weather 11 e check_lake 6 verificações.
+- [x] check_release com 187 entradas, 104 receitas, 65.536 alturas incluindo 5.398 colunas de água e 875 troncos na região (-2,2) da seed 121126.
 - [ ] Repetir voo pela savana com rios, mudança de direção e fronteira de região. Gravar tempo de quadro, fila da GPU, RAM e distância ativa. Conferir os dois postos, o arco, a saída da toca e a reação das criaturas ao anoitecer em tela.
 
 - [x] Conferir isolamento dos materiais nos mipmaps, rejeição dos telhados, defesa na rua e camas nas oito combinações de fachada e estilo.

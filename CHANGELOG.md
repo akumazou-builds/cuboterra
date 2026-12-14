@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## Correções após testes da 0.1.3.1
+
+- Noz e três ovos na paleta, com ícones próprios e auditoria independente de registros e slots.
+- Rotas até portas, camas de duas células com estados internos 103–106, quartos mobiliados, sono visível, despertar e volta após fuga. Novas casas em lotes livres quando faltam vagas.
+- Cavaleiros retomam perseguição e buscam alcance adjacente. Esqueleto com arco preso à mão e deslocamento na recarga.
+- Horizonte próximo reutiliza plantas, pisos e prédios da vila. Flores em MultiMesh, perspectiva atmosférica e ajuste de propriedade das faces na borda.
+
 ## Fase 1 concluída nos fontes · 0.1.3.1
 
 - O retrato acompanha o cursor e conserva o arraste. Arco e flechas têm receitas, modelos e uso em combate. Esqueletos podem surgir à noite. Vilas grandes ganham dois arqueiros.

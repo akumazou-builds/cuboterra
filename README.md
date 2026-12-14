@@ -1,5 +1,9 @@
 # Cuboterra 0.1.3.1 · fase 1 nos fontes
 
+## Itens criativos da revisão
+
+Em E → Itens criativos, role até o fim. Use o botão direito no mundo. Ovos de zumbi (363) e esqueleto (364) exigem chão natural livre e sem teto. Use o ovo de esquilo (365) em um tronco de carvalho com espaço a leste. Coloque a Noz (366) em piso livre, dois blocos a leste do tronco para o esquilo da toca recolher. Esses itens são do Criativo, sem receita. A noz caída mantém o estado 102. Para testar dormitórios completos, visite uma vila recém-gerada.
+
 ## Como testar a fase 1
 
 Abra a mochila com E. Mova o cursor para o personagem acompanhar a mira e arraste o retrato para inspecioná-lo. Para usar o arco, selecione a mão com o item e clique com o botão direito. No Sobrevivência, cada disparo consome uma flecha da mochila. A bancada oferece o arco e a grade aceita cascalho acima de graveto para seis flechas. Esqueletos podem deixar flechas.

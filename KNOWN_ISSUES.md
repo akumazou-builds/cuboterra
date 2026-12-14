@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Revisão pós-jogatina
+
+A geração não reescreve chunks já salvos. Quartos antigos podem não ter as camas necessárias. Caminhos completamente bloqueados ou camas removidas impedem o sono. O teste de noite cobre a vila inicial da seed 121126. Faltam trajetos longos em vilas grandes. A página de lavanda da seed 1 em (0,0) passou de 9,1 MB para 14,2 MB e depois 12,3 MB com instâncias. A comparação externa em OpenGL foi parcial, antes da troca para instâncias. Ainda falta a conferência visual em movimento e a validação dos scripts com executável exportado.
+
 ## Limites da fase 1
 
 A comparação automatizada cobre uma região natural sem vila. O horizonte representa a seed. Copas, entradas de cavernas, interiores, modificações do jogador e construções ainda podem diferir na troca. O custo das páginas próximas cresceu. É necessário repetir o voo do vídeo no Windows para avaliar os saltos visuais e o FPS.
