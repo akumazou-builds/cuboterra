@@ -1,0 +1,99 @@
+extends SceneTree
+## Canal isolado que cruza x = 0. Cada passo consome um lote real da água.
+const Ids = preload("res://scripts/core/ids.gd")
+const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
+const Storage = preload("res://scripts/voxel/chunk_storage.gd")
+var failures := 0
+var folder := "user://phase3_%d" % Time.get_ticks_usec()
+
+func _initialize() -> void:
+    run.call_deferred()
+
+
+func check(ok: bool, title: String) -> void:
+    print("PASS " if ok else "FAIL ", title)
+    failures += int(not ok)
+
+
+func channel(saved: bool):
+    var w = load("res://scripts/voxel/voxel_world.gd").new()
+    w.world_dir = folder
+    w._solid_tbl = preload("res://scripts/voxel/block_database.gd").SOLID
+    for x in [-1, 0]:
+        var ch := Chunk.new(x, 0)
+        ch.allocate()
+        if saved:
+            ch.blocks = Storage.read_chunk(folder, x, 0)
+        else:
+            ch.blocks.fill(Ids.STONE)
+            for dx in range(16):
+                if x * 16 + dx >= -4:
+                    for y in range(64, 68):
+                        ch.blocks[dx + (8 << 4) + (y << 8)] = Ids.AIR
+        ch.compute_heights()
+        ch.build_simulation_index(saved)
+        ch.state = 1
+        ch.simulating = true
+        w.chunks[Vector2i(x, 0)] = ch
+        w._queue_loaded_simulation(ch)
+    return w
+
+
+func settle(w, title: String) -> void:
+    var peak := 0
+    for step in range(100):
+        w._resume_simulation()
+        peak = maxi(peak, w._water_pending.size())
+        if w._resume_jobs.is_empty() and w._water_pending.is_empty():
+            check(true, "%s em %d passos, pico de %d células" % [title, step, peak])
+            return
+        w._update_water(w.WATER_TICK)
+    check(false, title)
+
+
+func run() -> void:
+    var w = channel(false)
+    w.set_block(-4, 64, 8, Ids.WATER)
+    for ch in w.chunks.values():
+        check(Storage.write_chunk(folder, ch.cx, 0, ch.blocks), "gravação antes do primeiro passo")
+    settle(w, "expansão")
+    check(w.get_block(3,64,8) == Ids.FLOW_LAST and w.get_block(4,64,8) == Ids.AIR, "alcance de sete blocos")
+    check(w.water_current(Vector3(-0.5,64.1,8.5)).x > 0, "corrente na borda negativa")
+    check(not w.water_contains(Vector3(3.5,64.2,8.5)), "acima do fluxo raso")
+    w.set_block(-4,64,8,Ids.AIR)
+    settle(w, "retração")
+    for ch in w.chunks.values():
+        check(ch.flowing.is_empty(), "sem fluxo residual no chunk %d" % ch.cx)
+    w.set_block(-4,67,8,Ids.WATER)
+    settle(w, "queda")
+    check(w.water_current(Vector3(-3.5,66.2,8.5)).y < 0, "corrente vertical")
+    w.free()
+    w = channel(true)
+    settle(w, "retomada após leitura")
+    check(w.get_block(3,64,8) == Ids.FLOW_LAST, "fonte salva antes do primeiro passo volta a fluir")
+    var key := Vector2i(-1, 0)
+    var ch = w.chunks[key]
+    check(ch.open_sources.is_empty(), "fonte estabilizada sai do índice")
+    ch.simulating = false
+    w.set_block(-4,63,8,Ids.AIR)
+    settle(w, "chunk suspenso")
+    check(w.get_block(-4,63,8) == Ids.AIR, "sem simulação fora da área ativa")
+    ch.simulating = true
+    w._queue_loaded_simulation(ch)
+    settle(w, "reativação")
+    check(w.get_block(-4,63,8) == Ids.FLOW_FALLING, "queda retomada após retirar o apoio")
+    w.set_block(-4,63,8,Ids.CEMENT)
+    check(w.get_block(-4,63,8) == Ids.CONCRETE, "cimento endurece na queda")
+    settle(w, "após concretagem")
+    for i in range(w.WATER_UPDATES_PER_TICK + 1):
+        var cell := Vector3i(i & 15, 80, i >> 4)
+        w.set_block(cell.x, cell.y, cell.z, Ids.AIR)
+        w._queue_water_cell(cell)
+        w._queue_water_cell(cell)
+    check(w._water_pending.size() == 129, "fila sem duplicatas")
+    w._update_water(w.WATER_TICK)
+    check(w._water_pending.size() == 1, "limite de 128 células por passo")
+    w._update_water(w.WATER_TICK)
+    check(w._water_pending.is_empty(), "processamento do lote restante")
+    w.free()
+    quit(int(failures > 0))

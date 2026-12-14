@@ -149,6 +149,7 @@ func index_habitat(i: int) -> void:
 var unstable: Dictionary = {}
 var flowing: Dictionary = {}
 var wet_edges: Dictionary = {}
+var open_sources: Dictionary = {}
 
 static func falls(id: int) -> bool:
     return id in [Ids.SAND, Ids.GRAVEL, Ids.SAND_BLOCK, Ids.CEMENT]
@@ -167,7 +168,28 @@ func index_cell(i: int) -> void:
     if Ids.is_water(id) and ((i & 15) in [0,15] or ((i >> 4) & 15) in [0,15]):
         wet_edges[i] = true
 
-func build_simulation_index() -> void:
+# A borda externa é tratada por wet_edges quando o vizinho entra na simulação.
+func index_source(i: int) -> void:
+    open_sources.erase(i)
+    if i < 256 or blocks[i] != Ids.WATER:
+        return
+    var below: int = blocks[i - 256]
+    if i >= 512 and (below == Ids.AIR or Ids.is_layer(below)):
+        open_sources[i] = true
+        return
+    if not BlockDB.is_solid_block(below):
+        return
+    var x := i & 15
+    var z := (i >> 4) & 15
+    if (x > 0 and _open(i - 1)) or (x < 15 and _open(i + 1)) or (z > 0 and _open(i - 16)) or (z < 15 and _open(i + 16)):
+        open_sources[i] = true
+
+
+func _open(i: int) -> bool:
+    return blocks[i] == Ids.AIR or Ids.is_layer(blocks[i])
+
+
+func build_simulation_index(from_disk: bool = false) -> void:
     _index_oak()
     for id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.CHERRY_LEAVES,Ids.HIVE,Ids.NATURAL_HIVE,Ids.FULL_HIVE]:
         var i: int = blocks.find(id)
@@ -180,6 +202,8 @@ func build_simulation_index() -> void:
         var i: int = blocks.find(id,256)
         while i >= 0:
             index_cell(i)
+            if from_disk and id == Ids.WATER:
+                index_source(i)
             i = blocks.find(id,i+1)
 
 func world_cell(i: int) -> Vector3i:

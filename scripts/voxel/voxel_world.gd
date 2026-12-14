@@ -772,6 +772,8 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
     if BlockDB.EMIT[old] > 0 or BlockDB.EMIT[id] > 0:
         _mark_light_region(wx, wy, wz)
     if world_dir != "":
+        if old == Ids.WATER or id == Ids.WATER:
+            ch.index_source(i)
         _queue_water_edit(wpos, old, id)
         _queue_falling(wpos)
         _queue_falling(wpos + Vector3i.UP)
@@ -877,7 +879,11 @@ func _queue_water_edit(pos: Vector3i, old: int, id: int) -> void:
         _queue_water_area(pos)
     for direction: Vector3i in DIRS6:
         var neighbor: Vector3i = pos + direction
-        if Ids.is_water(_water_block(neighbor)):
+        var adjacent := _water_block(neighbor)
+        if adjacent == Ids.WATER and direction != Vector3i.DOWN:
+            var ch = chunks[Vector2i(neighbor.x >> 4, neighbor.z >> 4)]
+            ch.index_source((neighbor.x & 15) + ((neighbor.z & 15) << 4) + (neighbor.y << 8))
+        if Ids.is_water(adjacent):
             _queue_water_area(neighbor)
 
 
@@ -885,6 +891,7 @@ func _queue_loaded_simulation(chunk) -> void:
     for i: int in chunk.unstable:
         _falling_blocks[chunk.world_cell(i)] = true
     _add_resume_job(chunk, chunk.flowing, false)
+    _add_resume_job(chunk, chunk.open_sources, false)
     _add_resume_job(chunk, chunk.wet_edges, true)
     for d: Vector2i in DIRS4:
         var n = chunks.get(Vector2i(chunk.cx,chunk.cz) + d)

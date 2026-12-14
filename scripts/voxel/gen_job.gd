@@ -33,6 +33,6 @@ func run() -> void:
     chunk.compute_heights()
     chunk.scan_torches()
     if world_dir != "":
-        chunk.build_simulation_index()
+        chunk.build_simulation_index(loaded)
     results.push({"type": 0, "key": key, "chunk_id": chunk_id, "chunk": chunk, "loaded": loaded})
     finished = true
