@@ -16,6 +16,7 @@ const MEETINGS := [
 const FIRST := ["Bento", "Malva", "Dália", "Lino", "Nilo", "Quim", "Bel", "Amora", "Tito", "Mira", "Rui", "Amélia", "Ciro"]
 const FAMILY := ["Fagulha", "Pomar", "Serrim", "do Vale", "Trança", "de Melo", "Figo", "Pinhão", "Ribeira", "Candeia", "do Prado"]
 var game: Node
+var archers: Array[Node3D] = []
 var knights: Array[Node3D] = []
 var _buckets := {}
 var people: Dictionary = {}
@@ -117,6 +118,7 @@ func _sync(at: Vector3i) -> void:
         return
     if knights.is_empty():
         _post_knights(center)
+    _sync_archers(center)
     _pending.clear()
     for i in range(info.population):
         var door: Vector3i = info.homes[i % info.homes.size()]
@@ -148,7 +150,40 @@ func _post_knights(center: Vector3i) -> void:
         knights.append(knight)
 
 
+func _sync_archers(center: Vector3i) -> void:
+    if int(info.get("size",0)) < 3:
+        return
+    for side in [-1, 1]:
+        var post := center + Vector3i(side * 5, 4, 0)
+        var present := false
+        var active: bool = game.world.is_simulation_active(post.x, post.z) and game.world.get_block(post.x, post.y-1, post.z) == Ids.PLANKS
+        for actor in archers:
+            if actor.home != post:
+                continue
+            present = true
+            if not active:
+                untrack(actor)
+                actor.queue_free()
+                archers.erase(actor)
+            break
+        if not active or present or game.world.is_solid(post.x,post.y,post.z) or game.world.is_solid(post.x,post.y+1,post.z):
+            continue
+        var who := profile(game.world.seed_value, _region, 83 + side)
+        who.job = "Arqueiro"
+        who.age = "adulto"
+        who.height = 1.78
+        who.tunic = Color("#33755b")
+        var archer := Resident.new()
+        add_child(archer)
+        archer.setup(self, who, post, post, post, post)
+        archer.choose(1)
+        archers.append(archer)
+
+
 func _clear() -> void:
+    for archer in archers:
+        archer.queue_free()
+    archers.clear()
     for knight in knights:
         knight.queue_free()
     knights.clear()
@@ -260,6 +295,8 @@ func track(actor: Node3D) -> void:
 func alert(mob: Node3D) -> Node3D:
     if _buckets.is_empty():
         return null
+    for archer in archers:
+        archer.defend(mob)
     var nearest: Node3D
     var best := 12.0 * 12.0
     var x := floori(mob.position.x)

@@ -386,6 +386,9 @@ func _emit_cross(b: int, x: int, y: int, local_y: int, z: int, hard: PackedByteA
 func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: PackedByteArray, idx: int) -> void:
     var parts: Array[AABB] = []
     match b:
+        Ids.FALLEN_NUT:
+            parts.append(AABB(Vector3(.42,0,.42),Vector3(.16,.13,.16)))
+            parts.append(AABB(Vector3(.39,.13,.39),Vector3(.22,.06,.22)))
         Ids.BED:
             # Estrado, cabeceira, quatro pés, colcha e travesseiro dentro da colisão antiga.
             parts.append(AABB(Vector3(.06,.13,.03),Vector3(.88,.10,.94)))
@@ -435,6 +438,8 @@ func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: Pa
     for part_index in range(parts.size()):
         var piece: AABB = parts[part_index]
         var uv := rect
+        if b == Ids.FALLEN_NUT and part_index == 0:
+            uv = Geo.tile_rect(BiomeAtlas.PLANKS)
         if b == Ids.BED and part_index != 6:
             uv = Geo.tile_rect(BiomeAtlas.WOOL if part_index == 7 else BiomeAtlas.PLANKS)
         for face in range(6):

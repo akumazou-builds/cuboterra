@@ -114,6 +114,10 @@ func make(parent: Node3D, who: Dictionary) -> void:
     elif who.job in ["Mercador", "Padeira", "Escrivã"]:
         _box(Vector3(.59,.138,.53), Vector3(.045,.59,0), Color("#fff1d5") if apron else tunic)
         _box(Vector3(.36,.086,.39), Vector3(.11,.68,0), trim)
+    if who.job == "Arqueiro":
+        _box(Vector3(.54,.14,.52),Vector3(0,.57,.02),tunic)
+        _box(Vector3(.37,.12,.37),Vector3(0,.68,.03),tunic.darkened(.18))
+        _box(Vector3(.065,.22,.065),Vector3(.19,.74,.04),trim)
     _part(parent, Vector3(0,1.064,0)).name = "Rosto"
     for side in [-1,1]:
         _box(Vector3(.17,.40,.18), Vector3(0,-.195,0), boot.darkened(.22))
@@ -133,5 +137,9 @@ func make(parent: Node3D, who: Dictionary) -> void:
             else:
                 _box(Vector3(.27,.06,.07), Vector3(0,-.38,-.19), trim)
                 _box(Vector3(.09,.045,.53), Vector3(0,-.38,-.48), steel)
+        if who.job == "Arqueiro" and side > 0:
+            for n in range(-4,5):
+                _box(Vector3(.055,.06,.097),Vector3(.014*n*n,-.42,n*.09),boot)
+            _box(Vector3(.015,.015,.73),Vector3(.22,-.42,0),trim)
         _part(parent, Vector3(side*(width*.5+.07),.982,0)).name = "Braco%d" % side
     parent.scale = Vector3.ONE * (who.height / 1.68)

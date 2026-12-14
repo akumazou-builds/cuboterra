@@ -12,7 +12,7 @@ const COLORS: Array[Color] = [
     Color("#90a44a"), Color("#42674d"), Color("#9b793b"), Color("#9679ae"),
 ]
 
-const TILES: Array[int] = [Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.LEAVES, Atlas.SAND,
+const TILES: Array[int] = [Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.SAND,
     Atlas.STONE, Atlas.SNOW, Atlas.GRASS_TOP, Atlas.MYCELIUM, Atlas.WATER, Atlas.GRASS_TOP, Atlas.GRASS_TOP,
     Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.GRASS_TOP]
 
@@ -37,15 +37,22 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     var biomes := PackedByteArray()
     heights.resize(stride * stride)
     biomes.resize(stride * stride)
+    var samples := PackedInt32Array()
+    if spacing == 1:
+        samples.resize(stride * stride)
     var gen = Terrain.new(seed_value, biome_scale, legacy_layout)
     var town := Villages.plan(gen, Vector2i(key.x, key.z))
     var plaza := Vector2i.ZERO
     if not town.is_empty():
         plaza = Vector2i(town.center.x, town.center.z) - Vector2i(key.x,key.z) * SIZE
     for z in range(-1, grid + 1):
+        if results.cancelled:
+            return
         for x in range(-1, grid + 1):
             var col: Vector2i = gen.column(key.x * SIZE + x * spacing + half_spacing, key.z * SIZE + z * spacing + half_spacing)
             var i: int = x + 1 + (z + 1) * stride
+            if spacing == 1:
+                samples[i] = (col.y << 8) | col.x
             heights[i] = maxi(col.x, Terrain.SEA_LEVEL) + 1
             biomes[i] = _cover(col)
             if not town.is_empty():
@@ -56,11 +63,17 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
                     biomes[i] = 10
     _mesh_tops(grid, spacing, heights, biomes)
     for z in range(grid):
+        if results.cancelled:
+            return
         for x in range(grid):
             var i: int = x + 1 + (z + 1) * stride
-            _sides(x, z, grid, spacing, heights[i], [heights[i - 1], heights[i + 1], heights[i - stride], heights[i + stride]], biomes[i])
+            var level: int = heights[i]
+            if (x > 0 and z > 0 and x < grid-1 and z < grid-1 and heights[i-1] >= level
+                    and heights[i+1] >= level and heights[i-stride] >= level and heights[i+stride] >= level):
+                continue
+            _sides(x, z, grid, spacing, level, [heights[i - 1], heights[i + 1], heights[i - stride], heights[i + stride]], biomes[i])
     if spacing <= 4 and not results.cancelled:
-        _mesh_trees(key, gen, heights, grid, town, plaza)
+        _mesh_trees(key, gen, samples, grid, town, plaza)
     if not town.is_empty() and not results.cancelled:
         _town_roofs(town, Vector2i(key.x,key.z) * SIZE, spacing)
     if not results.cancelled:
@@ -118,7 +131,8 @@ func _mesh_tops(grid: int, cell: int, heights: PackedInt32Array, biomes: PackedB
             var r: int = (x + width) * cell
             var n: int = z * cell
             var f: int = (z + depth) * cell
-            _quad(Vector3(l,y,n), Vector3(r,y,n), Vector3(r,y,f), Vector3(l,y,f), _with_tile(COLORS[cover], TILES[cover]), 2, TINT[cover])
+            var level := float(y) - (1.0 - Ids.water_height(Ids.WATER) if cover == 8 else 0.0)
+            _quad(Vector3(l,level,n), Vector3(r,level,n), Vector3(r,level,f), Vector3(l,level,f), _with_tile(COLORS[cover], TILES[cover]), 2, TINT[cover])
 
 
 func _sides(x: int, z: int, grid: int, spacing: int, y: int, neighbors: Array, cover: int) -> void:
@@ -182,11 +196,11 @@ func _town_roofs(town: Dictionary, origin: Vector2i, spacing: int) -> void:
             _box(x-2, z-2, anchor.y+height+2, 5, 2, roof)
 
 
-func _mesh_trees(key: Vector3i, gen, heights: PackedInt32Array, grid: int, town: Dictionary, plaza: Vector2i) -> void:
+func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town: Dictionary, plaza: Vector2i) -> void:
     var base_x: int = key.x * SIZE
     var base_z: int = key.z * SIZE
-    for z in range(0, SIZE, 8):
-        for x in range(0, SIZE, 8):
+    for z in range(0, SIZE, 4):
+        for x in range(0, SIZE, 4):
             var cell_x: int = (base_x + x) >> 2
             var cell_z: int = (base_z + z) >> 2
             var seed_value: int = gen._hash3(cell_x, cell_z, 101)
@@ -194,14 +208,15 @@ func _mesh_trees(key: Vector3i, gen, heights: PackedInt32Array, grid: int, town:
             var pz: int = z + ((seed_value >> 2) & 3)
             if not town.is_empty() and maxi(absi(px-plaza.x), absi(pz-plaza.y)) <= town.radius:
                 continue
-            var col: Vector2i = gen.column(base_x + px, base_z + pz)
-            var chance: float = gen._tree_chance(col.y, col.x)
-            if col.x <= Terrain.SEA_LEVEL + 1 or col.x > 99 or col.y == Ids.BIOME_FUNGI or float((seed_value >> 4) & 1023) / 1023.0 > chance:
+            var col: Vector2i
+            if not samples.is_empty():
+                var sample: int = samples[(pz+1)*(grid+2)+px+1]
+                col = Vector2i(sample & 255, sample >> 8)
+            else:
+                col = gen.column(base_x + px, base_z + pz)
+            if not gen.tree_allowed(base_x+px, base_z+pz, col, seed_value):
                 continue
-            if col.y == Ids.BIOME_CHERRY and not gen.cherry_spacing(base_x + px, base_z + pz, seed_value):
-                continue
-            @warning_ignore("integer_division")
-            var y: int = heights[(pz / key.y + 1) * (grid + 2) + px / key.y + 1]
+            var y := col.x + 1
             var pine: bool = col.y in [Ids.BIOME_MOUNTAINS, Ids.BIOME_SNOWY]
             var crown: Color = _with_tile(Color("#426137") if pine else Color("#55723a"), Atlas.LEAVES_PINE if pine else Atlas.LEAVES)
             if col.y == Ids.BIOME_CHERRY:
@@ -213,11 +228,29 @@ func _mesh_trees(key: Vector3i, gen, heights: PackedInt32Array, grid: int, town:
             var bark: Color = _with_tile(Color("#614934"), Atlas.PINE_LOG_SIDE if pine else Atlas.OAK_LOG_SIDE)
             if col.y == Ids.BIOME_CHERRY:
                 bark = _with_tile(Color("#764339"), Atlas.CHERRY_LOG)
-            var crown_y: int = y + 3 + ((seed_value >> 15) & 1)
-            _box(px, pz, y, 1, crown_y - y, bark)
+            var height: int = gen.tree_height(col.y, seed_value)
+            var top := y + height
             var tint := 0 if col.y == Ids.BIOME_CHERRY else col.y
-            _box(px - 1, pz - 1, crown_y - 1, 3, 2, crown, tint)
-            _box(px, pz, crown_y + 1, 1 if pine else 2, 2 if pine else 1, crown, tint)
+            if col.y == Ids.BIOME_FUNGI:
+                bark = _with_tile(Color("#d1b69c"), Atlas.MUSHROOM_STEM)
+                crown = _with_tile(Color("#a63835"), Atlas.MUSHROOM_CAP)
+            _box(px, pz, y, 1, height, bark)
+            if pine:
+                _box(px-2,pz-2,y+2,5,height-4,crown,tint)
+                _box(px-1,pz-1,top-2,3,2,crown,tint)
+                _box(px,pz,top,1,1,crown,tint)
+            elif col.y in [Ids.BIOME_SAVANNA, Ids.BIOME_SWAMP]:
+                _box(px-3,pz-3,top-1,7,1,crown,tint)
+                _box(px-2,pz-2,top,5,1,crown,tint)
+            elif col.y == Ids.BIOME_CHERRY:
+                _box(px-3,pz-3,top-2,7,3,crown)
+                _box(px-1,pz-1,top+1,3,1,crown)
+            elif col.y == Ids.BIOME_FUNGI:
+                _box(px-2,pz-2,top,5,1,crown)
+                _box(px-1,pz-1,top+1,3,1,crown)
+            else:
+                _box(px-2,pz-2,top-3,5,2,crown,tint)
+                _box(px-1,pz-1,top-1,3,2,crown,tint)
 
 
 func _box(x: int, z: int, y: int, size: int, height: int, color: Color, tint: int = 0) -> void:

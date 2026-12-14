@@ -24,7 +24,7 @@ const TOGGLE := {
     Ids.TRAPDOOR: Ids.TRAPDOOR_OPEN, Ids.TRAPDOOR_OPEN: Ids.TRAPDOOR
 }
 const FOLIAGE := [Ids.LEAVES, Ids.LEAVES_PINE, Ids.CHERRY_LEAVES]
-const PASSABLE := [Ids.DOOR_X_OPEN, Ids.DOOR_X_TOP_OPEN, Ids.DOOR_OPEN, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN, Ids.SIGN, Ids.LANTERN, Ids.POT]
+const PASSABLE := [Ids.FALLEN_NUT, Ids.DOOR_X_OPEN, Ids.DOOR_X_TOP_OPEN, Ids.DOOR_OPEN, Ids.DOOR_TOP_OPEN, Ids.GATE_OPEN, Ids.TRAPDOOR_OPEN, Ids.SIGN, Ids.LANTERN, Ids.POT]
 
 
 const TOOL_NONE := 0
@@ -129,6 +129,7 @@ static func _build_defs() -> Dictionary:
     d[Ids.CRATE] = _d("Caixote", 247, 247, 247, 1.0, TOOL_AXE, 0, -1, "wood", {"act": ACT_CHEST})
     d[Ids.TABLE] = _d("Mesa", 248, 248, 248, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.CHAIR] = _d("Cadeira", 249, 249, 249, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.FALLEN_NUT] = _d("Noz", 15, 15, 15, 0.05, TOOL_NONE, 0, 0, "grass", {"shape": SHAPE_DETAIL})
     d[Ids.BED] = _d("Cama", 250, 250, 250, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.SIGN] = _d("Placa de madeira", 251, 251, 251, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.POT] = _d("Vaso de barro", 252, 252, 252, 1.2, TOOL_PICKAXE, 0, -1, "stone", {"shape": SHAPE_DETAIL})
@@ -262,6 +263,8 @@ static func is_replaceable(id: int) -> bool:
 
 static func selection_box(id: int) -> AABB:
     match id:
+        Ids.FALLEN_NUT:
+            return AABB(Vector3(.39,0,.39),Vector3(.22,.19,.22))
         Ids.SLAB, Ids.BENCH, Ids.BED:
             return AABB(Vector3.ZERO, Vector3(1, 0.5, 1))
         Ids.DOOR_X, Ids.DOOR_X_TOP:
@@ -327,6 +330,8 @@ static func mine_time(id: int, tool_type: int, tool_tier: int, tool_speed: float
 
 ## Retorna [id_do_item, quantidade] ou [] se não houver drop.
 static func drop_for(id: int, tool_type: int, tool_tier: int) -> Array:
+    if id == Ids.FALLEN_NUT:
+        return []
     if Ids.is_petal(id):
         return [Ids.PETAL, Ids.petal_count(id)]
     if not DEFS.has(id):

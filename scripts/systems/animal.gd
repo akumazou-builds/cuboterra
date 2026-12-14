@@ -8,7 +8,7 @@ const Ids = preload("res://scripts/core/ids.gd")
 const Navigation = preload("res://scripts/systems/mob_navigation.gd")
 const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
 
-enum Kind { SHEEP, COW, OX, HORSE, SNOW_GUARDIAN, PONY, RABBIT, DEER, BEE, NESS, BOAT }
+enum Kind { SHEEP, COW, OX, HORSE, SNOW_GUARDIAN, PONY, RABBIT, DEER, BEE, NESS, BOAT, SQUIRREL }
 
 var body = VoxelBody.new()
 var _population_cell := Vector2i(1000000,1000000)
@@ -22,7 +22,7 @@ var _wander_time: float = 1.0
 var _trail: Array[Vector3i] = []
 var _land_goal := Vector3i.ZERO
 var _reroute := false
-const FLEE_SPEED := [3.25,3.55,3.4,6.3,0.0,4.7,3.6,5.8,3.4,0.0,0.0]
+const FLEE_SPEED := [3.25,3.55,3.4,6.3,0.0,4.7,3.6,5.8,3.4,0.0,0.0,4.2]
 var nectar := false
 var _forage_cell := Vector3i(0,-999,0)
 var _flight_target := Vector3.ZERO
@@ -33,7 +33,7 @@ var _escape_heading := Vector3.ZERO
 var _phase: float = 0.0
 var _guard_dirty := true
 var _attack_time: float = 0.0
-const VOICES := ["sheep", "cow", "ox", "horse", "", "horse", "rabbit", "deer", "bee", "ness", ""]
+const VOICES := ["sheep", "cow", "ox", "horse", "", "horse", "rabbit", "deer", "bee", "ness", "", "rabbit"]
 var _voice_time: float = 0.0
 var _hop_time: float = 0.0
 var _wings: Array[Node3D] = []
@@ -78,7 +78,7 @@ func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void
     world.block_changed.connect(_terrain_changed)
     if kind == Kind.NESS:
         _wander_time = 0.0
-    hp = float(data.get("hp", [8,12,18,16,38,16,5,14,6,90,12][kind]))
+    hp = float(data.get("hp", [8,12,18,16,38,16,5,14,6,90,12,4][kind]))
     body.pos = global_position
     _population_cell = Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
     juvenile = bool(data.get("juvenile", false))
@@ -118,7 +118,7 @@ func rebuild_model() -> void:
     _head = null
     _visual = Node3D.new()
     add_child(_visual)
-    var ratio: float = [1.0,1.18,1.30,1.40,1.0,0.84,0.37,1.2,0.40,2.8,1.0][kind]
+    var ratio: float = [1.0,1.18,1.30,1.40,1.0,0.84,0.37,1.2,0.40,2.8,1.0,.38][kind]
     if juvenile and kind != Kind.PONY:
         ratio *= 0.52
     _visual.scale = Vector3.ONE * ratio

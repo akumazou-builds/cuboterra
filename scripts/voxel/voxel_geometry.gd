@@ -135,7 +135,11 @@ static func _tool_mesh(id: int) -> ArrayMesh:
         sword_style = 3 + ((id - Ids.EXTRA_TOOL_FIRST) >> 2)
     var head_tile: int = 209 + sword_style
     var parts: Array = []
-    if id == Ids.STICK:
+    if id == Ids.BOW:
+        for i in range(-4, 5):
+            parts.append([Vector3(.052,.066,.052), Vector3(.008*i*i, i*.058, 0), 216 if absi(i)<2 else Atlas.PLANKS])
+        parts.append([Vector3(.009,.46,.009),Vector3(.135,0,0),Atlas.WOOL])
+    elif id == Ids.STICK:
         parts.append([Vector3(0.063, 0.38, 0.058), Vector3(0, 0.08, 0), Atlas.OAK_LOG_SIDE])
     else:
         var handle_height: float = 0.24 if kind == BlockDB.TOOL_SWORD else 0.45

@@ -92,7 +92,8 @@ const DOOR_X := 98
 const DOOR_X_OPEN := 99
 const DOOR_X_TOP := 100
 const DOOR_X_TOP_OPEN := 101
-const LAST_STATE := DOOR_X_TOP_OPEN
+const FALLEN_NUT := 102
+const LAST_STATE := FALLEN_NUT
 const GLASS_BOTTLE := 338
 const HONEY_BOTTLE := 339
 const HONEYCOMB := 340
@@ -101,7 +102,7 @@ const CUT_FIRST := 342
 const ROAST_FIRST := 350
 const MEAT_NAMES := ["ovelha", "vaca", "boi", "cavalo", "coelho", "veado", "abelha", "Ness"]
 # Índices por Animal.Kind. Pônei e cavalo compartilham a mesma carne.
-const CUT_BY_KIND := [0, 1, 2, 3, -1, 3, 4, 5, 6, 7, -1]
+const CUT_BY_KIND := [0, 1, 2, 3, -1, 3, 4, 5, 6, 7, -1, -1]
 
 static func is_petal(id: int) -> bool:
     return id >= PETAL_FIRST and id <= PETAL_LAST
@@ -177,6 +178,8 @@ static func water_distance(id: int) -> int:
 const THREAD := 358
 const PAINTING := 359
 const BRUSH := 360
+const BOW := 361
+const ARROW := 362
 const STICK := 256
 const COAL := 257
 const IRON_INGOT := 258

@@ -189,7 +189,7 @@ func _select_pages() -> void:
             if d > _view_radius * _view_radius:
                 continue
             var patch: Vector2i = _origin + offset
-            if not _within_view(patch, planes):
+            if d > 2 and not _within_view(patch, planes):
                 continue
             var spacing: int = spacing_for(d)
             new_wanted[patch] = Vector3i(patch.x, spacing, patch.y)
@@ -224,6 +224,8 @@ func _select_pages() -> void:
 
 static func spacing_for(distance_squared: int) -> int:
     if distance_squared <= 2:
+        return 1
+    if distance_squared <= 5:
         return 4
     if distance_squared <= 16:
         return 8
@@ -293,6 +295,8 @@ func _schedule() -> void:
         _cache[key] = entry
         _upload(patch, key, entry)
         budget -= 1
+        if key.y == 1:
+            break
     while _jobs.size() < workers and not _priority.is_empty():
         var patch: Vector2i = _priority.pop_back()
         var key: Vector3i = _wanted[patch]

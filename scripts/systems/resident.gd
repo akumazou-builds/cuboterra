@@ -5,6 +5,7 @@ const Body = preload("res://scripts/voxel/voxel_body.gd")
 const Nav = preload("res://scripts/systems/mob_navigation.gd")
 const Model = preload("res://scripts/systems/resident_model.gd")
 var knight := false
+var archer := false
 var hp := 12.0
 var bucket := Vector2i.ZERO
 var _enemy: Node3D
@@ -37,9 +38,10 @@ func setup(town: Node3D, identity: Dictionary, door: Vector3i, job: Vector3i, pl
     manager = town
     world = town.game.world
     who = identity
-    knight = who.job == "Cavaleiro"
+    archer = who.job == "Arqueiro"
+    knight = archer or who.job == "Cavaleiro"
     if knight:
-        hp = 32.0
+        hp = 18.0 if archer else 32.0
     home = door
     work = job
     square = plaza
@@ -160,7 +162,7 @@ func hurt(amount: float, source: Vector3) -> void:
 
 
 func _recover() -> void:
-    hp = 32.0 if knight else 12.0
+    hp = 18.0 if archer else (32.0 if knight else 12.0)
     body.pos = Vector3(home) + Vector3(.5,.002,.5)
     position = body.pos
     _rise = 0.0
@@ -187,6 +189,15 @@ func defend(mob: Node3D) -> void:
     if hp <= 0.0 or not visible:
         return
     var at := Vector3i(mob.position.floor())
+    if archer:
+        if _enemy == mob:
+            return
+        var gap: Vector3 = mob.position - position
+        if gap.length_squared() > 22*22 or not world.raycast(position + Vector3.UP, gap, gap.length()).is_empty():
+            return
+        if not is_instance_valid(_enemy) or _enemy.hp <= 0 or position.distance_squared_to(_enemy.position) > gap.length_squared():
+            _enemy = mob
+        return
     if not _can_defend(at):
         return
     if is_instance_valid(_enemy) and _enemy.hp > 0 and _enemy != mob and position.distance_squared_to(_enemy.position) <= position.distance_squared_to(mob.position):
@@ -207,6 +218,21 @@ func _guard(delta: float) -> void:
             for mob in manager.game.mobs.mobs:
                 if is_instance_valid(mob):
                     mob.village_dirty = true
+        return
+    if archer:
+        if _cooldown > 0.0:
+            return
+        var aim: Vector3 = _enemy.position - position
+        if aim.length_squared() > 22*22 or not world.raycast(position + Vector3.UP, aim, aim.length()).is_empty():
+            _enemy = null
+            for other in manager.game.mobs.mobs:
+                if is_instance_valid(other):
+                    other.village_dirty = true
+            return
+        rotation.y = atan2(-aim.x, -aim.z)
+        _cooldown = 1.65
+        manager.game.mobs.trace_shot(position + Vector3.UP, _enemy.position + Vector3.UP)
+        _enemy.hurt(3.0, position, .10)
         return
     var at := Vector3i(_enemy.position.floor())
     var gap: Vector3 = _enemy.position - position
@@ -288,6 +314,8 @@ func _physics_process(delta: float) -> void:
     var wave := 1.95 + sin(now*12)*.29 if _speaking > 0 or _chat > 0 else (1.0 + sin(now*4)*.48 if working else 0.0)
     if knight:
         wave = 1.3 * sin(PI * clampf((_cooldown - 0.6) / 0.35, 0.0, 1.0))
+        if archer:
+            wave = 1.35 if is_instance_valid(_enemy) else .35
         working = false
     if who.age == "criança":
         _model.position.y = absf(sin(now*7.0))*.1 if _chat > 0 or distance > .001 else 0.0

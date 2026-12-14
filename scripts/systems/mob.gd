@@ -11,6 +11,7 @@ const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
 const Navigation = preload("res://scripts/systems/mob_navigation.gd")
 const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
 
+var skeleton := false
 const SPEED := 1.75
 const CHASE_SPEED := 1.92
 const ATTACK_INTERVAL := 1.85
@@ -131,6 +132,9 @@ func _build_model() -> void:
     _material = ShaderMaterial.new()
     _material.shader = _shared_shader
     _material.set_shader_parameter("atlas", Atlas.get_texture())
+    if skeleton:
+        _skeleton_model()
+        return
     _box(self, Vector3(0.52, 0.63, 0.30), Vector3(0, 1.09, 0), Atlas.MOB_COAT, Atlas.MOB_COAT_FRONT)
     _box(self, Vector3(0.45, 0.45, 0.42), Vector3(0, 1.65, -0.025), Atlas.MOB_SKIN, Atlas.MOB_FACE)
     for side in [-1.0, 1.0]:
@@ -143,6 +147,31 @@ func _build_model() -> void:
         _box(leg, Vector3(0.25, 0.58, 0.25), Vector3(0, -0.29, 0), Atlas.MOB_CLOTH)
         _box(leg, Vector3(0.24, 0.19, 0.32), Vector3(0, -0.68, -0.041), Atlas.MOB_BOOT)
         _parts["leg" + suffix] = leg
+
+
+func _skeleton_model() -> void:
+    _box(self, Vector3(.43,.40,.40), Vector3(0,1.63,0), Atlas.WOOL)
+    _box(self, Vector3(.26,.09,.24), Vector3(0,1.41,-.07), Atlas.SAND)
+    _box(self, Vector3(.10,.63,.09), Vector3(0,1.09,.05), Atlas.WOOL)
+    for y in [.83, 1.04, 1.17, 1.30]:
+        _box(self, Vector3(.44,.076,.23),Vector3(0,y,0), Atlas.WOOL)
+    for side in [-1,1]:
+        var suffix := "_l" if side < 0 else "_r"
+        _box(self,Vector3(.103,.104,.025),Vector3(side*.10,1.63,-.203),Atlas.MOB_BOOT)
+        var arm := _limb(Vector3(side*.29,1.31,0))
+        var leg := _limb(Vector3(side*.13,.79,0))
+        _box(arm,Vector3(.10,.62,.11),Vector3(0,-.31,0),Atlas.WOOL)
+        _box(leg,Vector3(.11,.77,.12),Vector3(0,-.39,0),Atlas.WOOL)
+        _parts["arm"+suffix] = arm
+        _parts["leg"+suffix] = leg
+        if side == 1:
+            var bow := MeshInstance3D.new()
+            bow.mesh = Geo.item_mesh(Ids.BOW)
+            bow.material_override = _material
+            bow.position.y = -.56
+            bow.rotation.x = -1.4
+            bow.scale = Vector3.ONE * 1.5
+            arm.add_child(bow)
 
 
 func set_light(l: float) -> void:
@@ -185,7 +214,10 @@ func _die(loot: bool) -> void:
     _dead = true
     Sfx.play_hostile("mob_die", global_position, get_instance_id())
     if loot and manager != null:
-        manager.drop_loot(global_position + Vector3(0.0, 0.5, 0.0))
+        if skeleton and manager.drops != null:
+            manager.drops.spawn(global_position + Vector3.UP * .5, Ids.ARROW, randi_range(1, 4))
+        else:
+            manager.drop_loot(global_position + Vector3(0.0, 0.5, 0.0))
     died.emit(self)
     Feedback.fall(self, body.half_w)
 
@@ -246,7 +278,8 @@ func _physics_process(delta: float) -> void:
             _last_seen = target_position
             _aware_time = 5.0
     var chasing: bool = can_target and _aware_time > 0.0 and dist < DETECT_RANGE + 4.0
-    var in_range := chasing and dist <= ATTACK_RANGE and absf(to_p.y) < 1.25
+    var reach_limit := 14.0 if skeleton else ATTACK_RANGE
+    var in_range := chasing and dist <= reach_limit and absf(to_p.y) < (7.0 if skeleton else 1.25)
     if in_range and (eyes != _strike_origin or strike != _strike_vector or world.terrain_revision != _strike_revision):
         _strike_origin = eyes
         _strike_vector = strike
@@ -254,10 +287,12 @@ func _physics_process(delta: float) -> void:
         _strike_clear = world.raycast(eyes, strike, strike.length()).is_empty()
     var can_strike := in_range and _strike_clear
     if chasing:
-        if not can_strike or dist > ATTACK_RANGE * 0.8:
+        if not can_strike or dist > reach_limit * 0.8:
             move_dir = _pursuit(delta, _last_seen)
         if can_strike and _attack_cd <= 0.0:
             _attack_cd = ATTACK_INTERVAL
+            if skeleton:
+                manager.trace_shot(eyes, eyes + strike)
             if prey == player:
                 player.take_damage(damage_amount, body.pos, 6.0)
             else:
@@ -332,6 +367,8 @@ func _physics_process(delta: float) -> void:
             if hp <= 0.0:
                 _die(false)
                 return
+    if skeleton:
+        return
     _groan_t -= delta
     if _groan_t <= 0.0:
         _groan_t = randf_range(6.0, 14.0)

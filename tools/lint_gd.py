@@ -23,7 +23,7 @@ print print_rich printerr prints push_error push_warning rad_to_deg randf randf_
 round roundf roundi seed sign signf signi sin sinh smoothstep snapped snappedf snappedi sqrt step_decimals str str_to_var tan
 tanh to_string typeof var_to_str weakref wrap wrapf wrapi range len load int float bool""".split())
 # membros herdados (Node, Node3D, Control, CharacterBody3D, Object...) usados sem prefixo
-INHERITED = set("""get_instance_id global_basis is_queued_for_deletion add_theme_stylebox_override set_anchors_and_offsets_preset get_global_mouse_position draw_style_box
+INHERITED = set("""set_physics_process get_instance_id global_basis is_queued_for_deletion add_theme_stylebox_override set_anchors_and_offsets_preset get_global_mouse_position draw_style_box
 name position rotation scale visible global_position global_transform transform basis size theme
 mouse_filter custom_minimum_size modulate texture velocity add_child remove_child queue_free get_tree get_viewport get_parent
 get_child get_children get_child_count connect disconnect emit_signal is_inside_tree set_process get_window get_script
@@ -154,7 +154,8 @@ def lint_file(path):
         depth = depth_after(l, depth)
         prev_opens = depth == 0 and l.rstrip().endswith(":")
         cont = l.rstrip().endswith("\\")
-    if not re.search(r"^extends\s+\w+", src, re.M): warn(rel, 1, "sem 'extends' (usa RefCounted por padrão)")
+    base_script = re.search(r'^extends\s+"res://([^"]+)"', raw, re.M)
+    if not base_script and not re.search(r"^extends\s+\w+", src, re.M): warn(rel, 1, "sem 'extends' (usa RefCounted por padrão)")
     if re.search(r"^class_name\b", src, re.M): err(rel, 1, "class_name não é usado neste projeto (evita dependência do cache de classes)")
 
     # constantes de preload
@@ -171,6 +172,17 @@ def lint_file(path):
         return decl_cache[p]
 
     mine = top_level_decls(path)
+    if base_script:
+        parent = os.path.join(ROOT, base_script.group(1))
+        if os.path.isfile(parent):
+            inherited = decls(parent)
+            for key in mine:
+                if key == "func":
+                    mine[key] = {**inherited[key], **mine[key]}
+                else:
+                    mine[key].update(inherited[key])
+        else:
+            err(rel, 1, "script base inexistente: %s" % parent)
     # acesso Const.membro e Const.func(...)
     for m in re.finditer(r"(?<![\w.])([A-Z]\w*)\.(\w+)(\s*\()?", src):
         cname, member, paren = m.group(1), m.group(2), m.group(3)

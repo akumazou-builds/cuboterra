@@ -370,6 +370,29 @@ func cherry_spacing(tx: int, tz: int, candidate: int) -> bool:
 
 
 ## Árvores por células de 4x4: determinísticas e consistentes entre chunks vizinhos.
+# A superfície distante e os blocos locais usam o mesmo candidato de cada célula 4 × 4.
+func tree_allowed(tx: int, tz: int, col: Vector2i, hs: int) -> bool:
+    var chance := _tree_chance(col.y, col.x)
+    var minimum := SEA_LEVEL - 1 if col.y == Ids.BIOME_SWAMP else SEA_LEVEL + 1
+    if col.x <= minimum or col.x > 100 or chance <= 0.0 or float((hs >> 4) & 1023) / 1023.0 > chance:
+        return false
+    return col.y != Ids.BIOME_CHERRY or cherry_spacing(tx, tz, hs)
+
+
+func tree_height(biome: int, hs: int) -> int:
+    var hr := (hs >> 14) & 7
+    match biome:
+        Ids.BIOME_CHERRY:
+            return 4 + (hs & 1) + (0 if legacy_biomes else ((hs >> 10) & 1))
+        Ids.BIOME_FUNGI:
+            return 3 + (hs & 3)
+        Ids.BIOME_SNOWY, Ids.BIOME_MOUNTAINS:
+            return 6 + hr % 4
+        Ids.BIOME_SAVANNA, Ids.BIOME_SWAMP:
+            return 4 + hr % 2
+    return 4 + hr % 3 + int(biome == Ids.BIOME_DENSE_FOREST)
+
+
 func _place_trees(blocks: PackedByteArray, x0: int, z0: int) -> void:
     var c0x: int = floori(float(x0 - 3) / 4.0)
     var c1x: int = floori(float(x0 + 19) / 4.0)
@@ -383,16 +406,7 @@ func _place_trees(blocks: PackedByteArray, x0: int, z0: int) -> void:
             if tx < x0 - 3 or tx > x0 + 18 or tz < z0 - 3 or tz > z0 + 18:
                 continue
             var col: Vector2i = column(tx, tz)
-            var chance: float = _tree_chance(col.y, col.x)
-            if chance <= 0.0:
-                continue
-            var roll: float = float((h1 >> 4) & 1023) / 1023.0
-            if roll > chance:
-                continue
-            if col.y == Ids.BIOME_CHERRY and not cherry_spacing(tx, tz, h1):
-                continue
-            var minimum := SEA_LEVEL - 1 if col.y == Ids.BIOME_SWAMP else SEA_LEVEL + 1
-            if col.x <= minimum or col.x > 100:
+            if not tree_allowed(tx, tz, col, h1):
                 continue
             _build_tree(blocks, x0, z0, tx, tz, col.x + 1, col.y, h1)
             if col.y in [Ids.BIOME_PLAINS,Ids.BIOME_FOREST,Ids.BIOME_CHERRY,Ids.BIOME_MEADOW,Ids.BIOME_LAVENDER] and _hash3(tx,tz,913)%23==0:
@@ -401,9 +415,8 @@ func _place_trees(blocks: PackedByteArray, x0: int, z0: int) -> void:
 
 func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by: int, biome: int, hs: int) -> void:
     if biome == Ids.BIOME_CHERRY:
-        var height: int = 4 + (hs & 1)
+        var height := tree_height(biome, hs)
         if not legacy_biomes:
-            height += (hs >> 10) & 1
             for sign_x in [-1, 1]:
                 _put(blocks, x0, z0, tx+sign_x, by+height-2, tz, Ids.CHERRY_LOG, true)
                 _put(blocks, x0, z0, tx+sign_x*2, by+height-1, tz, Ids.CHERRY_LOG, true)
@@ -419,7 +432,7 @@ func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by
                             _put(blocks,x0,z0,tx+dx,by+y-1,tz+dz,Ids.CHERRY_LEAVES,false)
         return
     if biome == Ids.BIOME_FUNGI:
-        var height: int = 3 + (hs & 3)
+        var height := tree_height(biome, hs)
         for y in range(height):
             _put(blocks, x0, z0, tx, by + y, tz, Ids.MUSHROOM_STEM, true)
         for z in range(-2, 3):
@@ -435,11 +448,8 @@ func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by
         kind = 1
     elif biome == Ids.BIOME_SAVANNA or biome == Ids.BIOME_SWAMP:
         kind = 2
-    var hr: int = (hs >> 14) & 7
     if kind == 0:
-        var th: int = 4 + (hr % 3)
-        if biome == Ids.BIOME_DENSE_FOREST:
-            th += 1
+        var th := tree_height(biome, hs)
         var top: int = by + th - 1
         for y in range(by, top + 1):
             _put(blocks, x0, z0, tx, y, tz, Ids.LOG_OAK, true)
@@ -454,7 +464,7 @@ func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by
                             continue
                     _put(blocks, x0, z0, tx + dx, ly, tz + dz, Ids.LEAVES, false)
     elif kind == 1:
-        var th2: int = 6 + (hr % 4)
+        var th2 := tree_height(biome, hs)
         var top2: int = by + th2 - 1
         for y2 in range(by, top2 + 1):
             _put(blocks, x0, z0, tx, y2, tz, Ids.LOG_PINE, true)
@@ -470,7 +480,7 @@ func _build_tree(blocks: PackedByteArray, x0: int, z0: int, tx: int, tz: int, by
             ly2 -= 1
             k += 1
     else:
-        var th3: int = 4 + (hr % 2)
+        var th3 := tree_height(biome, hs)
         var top3: int = by + th3 - 1
         for y3 in range(by, top3 + 1):
             _put(blocks, x0, z0, tx, y3, tz, Ids.LOG_OAK, true)

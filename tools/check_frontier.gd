@@ -152,6 +152,99 @@ func manual_petals(pos: Vector3i) -> void:
     actor.target = {}
 
 
+func watch_and_wildlife(at: Vector3i) -> void:
+    var town = g.residents
+    check(town.archers.is_empty(), "vila inicial sem posto")
+    var generated := Chunk.new(0,0)
+    generated.allocate()
+    var builder := Villages.new()
+    builder._blocks = generated.blocks
+    builder._orient(Vector3i(8,64,8), Vector2i.DOWN)
+    builder._watch_posts()
+    for side in [-1,1]:
+        var deck: int = (8+side*5) + (8<<4) + (67<<8)
+        check(generated.blocks[deck] == Ids.PLANKS and generated.blocks[deck+256] == Ids.AIR
+            and generated.blocks[deck+512] == Ids.AIR, "plataforma com altura livre")
+    var old_size: int = town.info["size"]
+    town.info["size"] = 3
+    for side in [-1,1]:
+        g.world.set_block(at.x+side*5,at.y+3,at.z,Ids.PLANKS)
+    town._sync_archers(at)
+    town._sync_archers(at)
+    check(town.archers.size() == 2, "dois postos sem duplicação na vila grande")
+    var enemy = load("res://scripts/systems/mob.gd").new()
+    enemy.skeleton = true
+    g.mobs.add_child(enemy)
+    enemy.position = Vector3(at)+Vector3(.5,.01,-4.5)
+    enemy.setup(g.mobs,g.world,g.player,2.0)
+    enemy.died.connect(g.mobs._on_mob_died)
+    g.mobs.mobs.append(enemy)
+    if not town.archers.is_empty():
+        var guard = town.archers.front()
+        var before: float = guard.hp
+        enemy._physics_process(.016)
+        check(guard.hp < before or town.archers.back().hp < before,"esqueleto ataca à distância")
+        var life: float = enemy.hp
+        guard.defend(enemy)
+        guard._guard(.016)
+        check(enemy.hp < life and guard.goal == guard.home,"arqueiro defende sem abandonar posto")
+    var action = g.interaction
+    var inv = action.inventory
+    var saved: Array = inv.serialize()
+    inv.clear()
+    inv.slots[action.active_slot()] = Stack.new(Ids.BOW,1)
+    inv.add_item(Ids.ARROW,2)
+    action.creative = false
+    var aim: Vector3 = enemy.position + Vector3.UP - g.player.eye_position()
+    g.player.rotation.y = atan2(-aim.x,-aim.z)
+    g.player.head.rotation.x = asin(aim.normalized().y)
+    action._attack_ready_at[action.active_hand] = 0
+    var prior: float = enemy.hp
+    action._shoot()
+    action._shoot()
+    check(enemy.hp < prior and inv.count_of(Ids.ARROW)==1 and inv.get_stack(action.active_slot()).durability==127,"arco, intervalo e consumo")
+    action.creative = true
+    inv.deserialize(saved)
+    if enemy.hp > 0:
+        enemy.hurt(100, g.player.position)
+    town.info["size"] = old_size
+    var oak := at + Vector3i(-3,0,4)
+    var nut := oak + Vector3i(2,0,0)
+    for h in range(4):
+        g.world.set_block(oak.x,oak.y+h,oak.z,Ids.LOG_OAK)
+    g.world.set_block(nut.x,nut.y+3,nut.z,Ids.LEAVES)
+    var grove := Chunk.new(-2,-1)
+    grove.allocate()
+    var base := (48<<8)+18
+    for i in range(3):
+        grove.blocks[base-256+i] = Ids.GRASS
+    grove.blocks[base] = Ids.LOG_OAK
+    grove.blocks[base+256] = Ids.LOG_OAK
+    grove.blocks[base+2+768] = Ids.LEAVES
+    grove.blocks[base+2] = Ids.FALLEN_NUT
+    grove.build_simulation_index()
+    check(grove.oak_root == base, "índice de toca reconhece uma noz salva")
+    var squirrel = g.mobs.spawn_animal(11, Vector3(oak)+Vector3(1.5,.01,.5), {"root":oak})
+    squirrel._visit()
+    await ticks(52)
+    check(g.world.get_block(nut.x,nut.y,nut.z)==Ids.FALLEN_NUT,"noz cai da copa")
+    var store = load("res://scripts/voxel/chunk_storage.gd")
+    var key := Vector2i(nut.x>>4,nut.z>>4)
+    g.world.save_modified_chunks()
+    var disk: PackedByteArray = store.read_chunk(g.world.world_dir,key.x,key.y)
+    check(disk.size() == 32768 and disk[(nut.x&15)+((nut.z&15)<<4)+(nut.y<<8)] == Ids.FALLEN_NUT, "noz persistida no byte do bloco")
+    squirrel._land()
+    check(g.world.get_block(nut.x,nut.y,nut.z)==Ids.FALLEN_NUT and g.world.get_block(nut.x,nut.y+1,nut.z)==Ids.AIR,"noz única por toca")
+    squirrel._visit()
+    await ticks(165)
+    check(squirrel.inside and not squirrel.is_physics_processing() and g.world.get_block(nut.x,nut.y,nut.z)==Ids.AIR,"esquilo recolhe noz e descansa na toca")
+    squirrel._visit()
+    check(not squirrel.inside and squirrel.is_physics_processing(),"esquilo sai da toca")
+    g.world.set_block(oak.x,oak.y,oak.z,Ids.AIR)
+    await ticks(2)
+    check(not g.mobs.dens.has(oak),"retirada do tronco libera toca")
+
+
 func run() -> void:
     cherry_surface()
     seed(121126)
@@ -334,6 +427,7 @@ func run() -> void:
         child.hurt(200,point)
         var roast: int = Craft.smelt_result(raw)
         check(g.drops.get_children().any(func(d): return d.item_id == raw) and roast == raw+8 and Items.food_value(roast)>Items.food_value(raw), "drop e forno %d" % kind)
+    await watch_and_wildlife(at)
     var world_id: String = g.world_id
     g.queue_free()
     await process_frame

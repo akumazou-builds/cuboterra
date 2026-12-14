@@ -221,7 +221,7 @@ func _update_chunk_set() -> void:
     for key: Vector2i in chunks:
         var ch = chunks[key]
         if ch.root != null:
-            ch.root.visible = _in_render_range(key)
+            ch.root.visible = ch.surface_ready and _in_render_range(key)
         _update_simulation(ch, key)
         _try_queue_mesh(key)
     _mesh_queue = _mesh_queue.filter(_in_render_range)
@@ -290,7 +290,7 @@ func _update_simulation(ch, key: Vector2i) -> void:
 
 func has_surface_uploaded(key: Vector2i) -> bool:
     var ch = chunks.get(key)
-    return ch != null and ch.meshed and _in_render_range(key) and not _mesh_uploads.has(key)
+    return ch != null and ch.surface_ready and _in_render_range(key)
 
 
 func _want_surface_only(key: Vector2i, chunk) -> bool:
@@ -490,6 +490,7 @@ func _apply_gen(r: Dictionary) -> void:
     ch.ymax = data.ymax
     ch.torches = data.torches
     ch.flowers = data.flowers
+    ch.oak_root = data.oak_root
     ch.bee_homes = data.bee_homes
     ch.cherry_columns = data.cherry_columns
     ch.unstable = data.unstable
@@ -503,7 +504,7 @@ func _apply_gen(r: Dictionary) -> void:
     var root := Node3D.new()
     root.name = "Chunk_%d_%d" % [key.x, key.y]
     root.position = Vector3(float(key.x * 16), 0.0, float(key.y * 16))
-    root.visible = _in_render_range(key)
+    root.visible = false
     add_child(root)
     ch.root = root
     _try_queue_mesh(key)
@@ -534,6 +535,9 @@ func _apply_mesh(r: Dictionary) -> void:
         var sy: int = section.sy
         if pending.has(sy):
             _pending_bytes -= int(pending[sy].bytes)
+        if section.o == null and section.t == null and ch.section_nodes[sy] == null:
+            pending.erase(sy)
+            continue
         var size := 0
         for data in [section.o, section.t]:
             if data != null:
@@ -541,11 +545,19 @@ func _apply_mesh(r: Dictionary) -> void:
         section.bytes = size
         _pending_bytes += size
         pending[sy] = section
-    var first_pending: bool = not _mesh_uploads.has(key)
-    _mesh_uploads[key] = pending
-    if first_pending:
-        surface_changed.emit(key)
+    if pending.is_empty():
+        _finish_surface(key, ch)
+    else:
+        _mesh_uploads[key] = pending
     _try_queue_mesh(key)
+
+
+func _finish_surface(key: Vector2i, ch) -> void:
+    _mesh_uploads.erase(key)
+    if not ch.surface_ready:
+        ch.surface_ready = true
+        ch.root.visible = _in_render_range(key)
+        surface_changed.emit(key)
 
 
 ## Envia à GPU somente seções que podem entrar na imagem. O restante fica em RAM.
@@ -574,8 +586,7 @@ func _upload_visible_meshes() -> void:
         _pending_bytes -= int(pending[section.y].bytes)
         pending.erase(section.y)
         if pending.is_empty():
-            _mesh_uploads.erase(key)
-            surface_changed.emit(key)
+            _finish_surface(key, chunks[key])
 
 
 func _surface_from(data: Array, material: Material, mesh: ArrayMesh) -> void:
@@ -1126,7 +1137,7 @@ func area_progress(center: Vector3, radius: int) -> float:
 
 ## Plantas precisam de chão; tochas precisam de qualquer bloco sólido adjacente.
 func supports(id: int, p: Vector3i) -> bool:
-    if Ids.is_petal(id):
+    if Ids.is_petal(id) or id == Ids.FALLEN_NUT:
         return is_solid(p.x, p.y - 1, p.z) and collision_height(p.x, p.y - 1, p.z) == 1.0
     if BlockDB.shape_of(id) != BlockDB.SHAPE_CROSS:
         return true
@@ -1150,7 +1161,7 @@ func unsupported_neighbors(p: Vector3i) -> Array:
         var off: Vector3i = o
         var q: Vector3i = p + off
         var id: int = get_block(q.x, q.y, q.z)
-        if id > 0 and (BlockDB.shape_of(id) == BlockDB.SHAPE_CROSS or Ids.is_petal(id)) and not supports(id, q):
+        if id > 0 and (BlockDB.shape_of(id) == BlockDB.SHAPE_CROSS or Ids.is_petal(id) or id == Ids.FALLEN_NUT) and not supports(id, q):
             out.append(q)
     return out
 

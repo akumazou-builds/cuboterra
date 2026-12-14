@@ -16,7 +16,54 @@ func check(ok: bool, label: String) -> void:
         failures += 1
         printerr(label)
 
+func _check_horizon() -> void:
+    var terrain = preload("res://scripts/voxel/terrain_generator.gd").new(121126)
+    var result = preload("res://scripts/voxel/chunk_results.gd").new()
+    var job = preload("res://scripts/voxel/distant_surface_job.gd").new()
+    var spacing: int = load("res://scripts/voxel/distant_surface.gd").spacing_for(2)
+    job.build(Vector3i(-2,spacing,2),121126,result)
+    var page: Dictionary = result.take_all()[0]
+    var tops := PackedFloat32Array()
+    tops.resize(65536)
+    var trunks := {}
+    var first := true
+    for i in range(0,page.v.size(),4):
+        if page.uv[i].x != 2:
+            first = false
+            continue
+        var a: Vector3 = page.v[i]
+        var b: Vector3 = page.v[i+2]
+        if first:
+            for z in range(int(a.z),int(b.z)):
+                for x in range(int(a.x),int(b.x)):
+                    tops[x+256*z] = a.y
+        elif roundi(page.colors[i].a * 255) == Atlas.OAK_LOG_SIDE:
+            trunks[Vector2i(int(a.x),int(a.z))] = int(a.y)
+    var mismatch := 0
+    var rivers := 0
+    var expected := {}
+    for z in range(256):
+        for x in range(256):
+            var col: Vector2i = terrain.column(x-512,z+512)
+            var target := float(col.x+1)
+            if col.x < terrain.SEA_LEVEL:
+                rivers += 1
+                target = terrain.SEA_LEVEL + Ids.water_height(Ids.WATER)
+            mismatch += int(tops[x+256*z] != target)
+            if (x&3)==0 and (z&3)==0:
+                var hs: int = terrain._hash3((x-512)>>2,(z+512)>>2,101)
+                var point := Vector2i(x+(hs&3),z+((hs>>2)&3))
+                var tx := point.x-512
+                var tz := point.y+512
+                var tree: Vector2i = terrain.column(tx,tz)
+                if terrain.tree_allowed(tx,tz,tree,hs):
+                    expected[point] = tree.x + 1 + terrain.tree_height(tree.y,hs)
+    print("Horizonte · 65536 colunas, ",rivers," com água, ",trunks.size()," troncos, ",mismatch," alturas divergentes")
+    check(mismatch == 0 and rivers > 0 and expected == trunks and not trunks.is_empty(), "Geometria distante divergente")
+
+
 func _check_release() -> void:
+    _check_horizon()
     var sample := Image.create(512, 512, false, Image.FORMAT_RGBA8)
     sample.fill(Color.BLUE)
     sample.fill_rect(Rect2i(32, 0, 32, 32), Color.RED)
@@ -77,4 +124,6 @@ func _check_release() -> void:
     check(bonus.get("protection") == 3 and bonus.get("durability") == 45
         and is_equal_approx(Items.enchantability(chestplate),1.30), "Proteção de tulameenita incorreta")
     print("Cuboterra · %d entradas no Criativo · %d falhas" % [catalog.size(), failures])
+    root.get_node("Sfx").stop_playback()
+    await create_timer(0.25).timeout
     quit(1 if failures else 0)

@@ -28,6 +28,7 @@ var dirty_mask: int = 0
 var meshing: bool = false
 var meshing_mask: int = 0
 var meshed: bool = false
+var surface_ready := false
 var surface_only: bool = false
 var modified: bool = false
 ## Posições (mundo) de tochas neste chunk.
@@ -99,6 +100,27 @@ func scan_torches() -> void:
             i = blocks.find(light_id, i + 1)
 
 # Índices esparsos montados no worker. Durante o jogo, só uma edição altera o índice.
+# Um único ponto de coleta por chunk. O índice é calculado no worker.
+var oak_root := -1
+
+func _index_oak() -> void:
+    oak_root = -1
+    var i := blocks.find(Ids.LOG_OAK, 256)
+    while i >= 0 and i < VOLUME - 8 * 256:
+        if (i & 15) <= 13 and blocks[i-256] in [Ids.GRASS, Ids.DIRT] and blocks[i+256] == Ids.LOG_OAK:
+            if (blocks[i+1] == Ids.AIR and blocks[i+2] in [Ids.AIR, Ids.FALLEN_NUT]
+                    and blocks[i+257] == Ids.AIR and blocks[i+258] == Ids.AIR
+                    and blocks[i-255] in [Ids.GRASS, Ids.DIRT] and blocks[i-254] in [Ids.GRASS, Ids.DIRT]):
+                for h in range(2,8):
+                    var above: int = blocks[i+2+(h<<8)]
+                    if above == Ids.LEAVES:
+                        oak_root = i
+                        return
+                    if above != Ids.AIR:
+                        break
+        i = blocks.find(Ids.LOG_OAK, i+1)
+
+
 var flowers: Dictionary = {}
 var bee_homes: Dictionary = {}
 # Por coluna, somente a folha de cerejeira inferior pode soltar pétalas.
@@ -146,6 +168,7 @@ func index_cell(i: int) -> void:
         wet_edges[i] = true
 
 func build_simulation_index() -> void:
+    _index_oak()
     for id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.CHERRY_LEAVES,Ids.HIVE,Ids.NATURAL_HIVE,Ids.FULL_HIVE]:
         var i: int = blocks.find(id)
         while i>=0:

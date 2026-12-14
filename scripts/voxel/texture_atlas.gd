@@ -120,6 +120,26 @@ static var _texture: ImageTexture = null
 static var _icons: Dictionary = {}
 
 
+# Duas células livres nos pacotes antigos. Respeita desenhos fornecidos pelo jogador.
+static func _icons_013(image: Image) -> void:
+    for tile in [205, 206]:
+        var start := Vector2i((tile & 15)*32, (tile >> 4)*32)
+        if image.get_region(Rect2i(start, Vector2i(32,32))).get_used_rect().has_area():
+            continue
+        for i in range(14):
+            if tile == 205:
+                var x := 4 + absi(2*i-13)*absi(2*i-13)/20.0
+                image.fill_rect(Rect2i(start + Vector2i(24,2+i*2),Vector2i(1,2)), Color("#f3d59a"))
+                image.fill_rect(Rect2i(start + Vector2i(int(x)*2-4,2+i*2),Vector2i(6,3)),Color("#502631"))
+                image.fill_rect(Rect2i(start + Vector2i(int(x)*2-3,2+i*2),Vector2i(3,2)),Color("#59c3bc" if i in [6,7] else "#dc9248"))
+            else:
+                image.fill_rect(Rect2i(start+Vector2i(2+i*2,27-i*2),Vector2i(3,3)), Color("#c99056"))
+                if i < 4:
+                    image.fill_rect(Rect2i(start+Vector2i(1+i*2,23-i*2),Vector2i(3,6)),Color("#aa3635"))
+                if i >= 10:
+                    image.fill_rect(Rect2i(start+Vector2i(i*2,2),Vector2i(30-i*2,2*(i-9))),Color("#a8dada"))
+
+
 static func get_image() -> Image:
     if _image == null:
         var img := Image.new()
@@ -133,12 +153,14 @@ static func get_image() -> Image:
             img.set_data(ATLAS_SIZE, ATLAS_SIZE, false, Image.FORMAT_RGBA8, data)
         if img.get_format() != Image.FORMAT_RGBA8:
             img.convert(Image.FORMAT_RGBA8)
+        _icons_013(img)
         _original = img
         _image = img
         if FileAccess.file_exists(CUSTOM_ATLAS):
             var custom: Image = Image.load_from_file(CUSTOM_ATLAS)
             if custom != null and custom.get_size() == Vector2i(ATLAS_SIZE,ATLAS_SIZE):
                 custom.convert(Image.FORMAT_RGBA8)
+                _icons_013(custom)
                 _image = custom
     return _image
 
@@ -164,6 +186,7 @@ static func import_pack(path: String) -> bool:
     if candidate.save_png(CUSTOM_ATLAS) != OK:
         return false
     var atlas: ImageTexture = get_texture()
+    _icons_013(candidate)
     _image = candidate
     atlas.update(_filtered(candidate))
     return true

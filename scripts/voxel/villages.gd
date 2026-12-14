@@ -144,6 +144,8 @@ func stamp(gen, blocks: PackedByteArray, heights: PackedInt32Array, origin: Vect
     if maxi(absi(offset.x+8),absi(offset.y+8)) <= 15:
         _orient(center,Vector2i.DOWN)
         _plaza()
+        if info["size"] >= 3:
+            _watch_posts()
     for cell: Vector2i in plots:
         var d := cell * LOT - offset
         if d.x < -6 or d.y < -6 or d.x > 21 or d.y > 21:
@@ -204,6 +206,21 @@ func _put(x:int,y:int,z:int,id:int) -> void:
     var height := _base.y + y
     if lx >= 0 and lx < 16 and lz >= 0 and lz < 16 and height > 0 and height < 128:
         _blocks[lx+(lz<<4)+(height<<8)] = id
+
+
+func _watch_posts() -> void:
+    for side in [-1,1]:
+        var px: int = side * 5
+        for x in range(px-1, px+2):
+            for z in range(-1,2):
+                if x != px and z != 0:
+                    for y in range(-1,3):
+                        _put(x,y,z,Ids.TIMBER)
+                _put(x,3,z,Ids.PLANKS)
+        _put(px,2,0,Ids.LANTERN)
+        for z in [-1,1]:
+            _put(px,4,z,Ids.FENCE)
+            _put(px+side,4,z,Ids.FENCE)
 
 
 func _plaza() -> void:

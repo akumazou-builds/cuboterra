@@ -5,6 +5,9 @@ const Ids = preload("res://scripts/core/ids.gd")
 const Animal = preload("res://scripts/systems/animal.gd")
 const Mob = preload("res://scripts/systems/mob.gd")
 
+const Squirrel = preload("res://scripts/systems/squirrel.gd")
+const MAX_DENS := 3
+var dens := {}
 const MAX_MOBS := 8
 
 var world: Node3D = null
@@ -107,7 +110,8 @@ func _update_animals() -> void:
         if point.distance_squared_to(player.global_position) < 48.0 * 48.0 and _in_active_area(point):
             if spawn_animal(int(saved.get("kind", Animal.Kind.SNOW_GUARDIAN)), point, saved) != null:
                 _stored_guardians.remove_at(i)
-    if animals.size() >= 13:
+    _populate_oaks()
+    if animals.size() - dens.size() >= 13 or animals.size() >= 16:
         return
     for _attempt in range(4):
         var angle: float = randf_range(0.0, TAU)
@@ -124,6 +128,31 @@ func _update_animals() -> void:
         return
 
 
+# Somente na atualização de população. Nove consultas de índice, no máximo.
+func _populate_oaks() -> void:
+    if dens.size() >= MAX_DENS or animals.size() >= 16:
+        return
+    var key := Vector2i(floori(player.position.x) >> 4, floori(player.position.z) >> 4)
+    for dx in range(-1,2):
+        for dz in range(-1,2):
+            var chunk = world.chunks.get(key + Vector2i(dx,dz))
+            if chunk == null or chunk.state != 1 or chunk.oak_root < 0:
+                continue
+            var root: Vector3i = chunk.world_cell(chunk.oak_root)
+            if dens.has(root) or not world.is_simulation_active(root.x,root.z):
+                continue
+            if world.get_block(root.x,root.y,root.z) != Ids.LOG_OAK or world.get_block(root.x+1,root.y,root.z) != Ids.AIR:
+                continue
+            var point := Vector3(root) + Vector3(1.5,.002,.5)
+            if world.get_block(root.x+2,root.y,root.z) not in [Ids.AIR,Ids.FALLEN_NUT]:
+                continue
+            if not world.is_solid(root.x+1,root.y-1,root.z) or cell_blocked(root+Vector3i.RIGHT):
+                continue
+            spawn_animal(Animal.Kind.SQUIRREL, point, {"root":root})
+            if dens.size() >= MAX_DENS or animals.size() >= 16:
+                return
+
+
 func _in_active_area(point: Vector3) -> bool:
     return world.is_simulation_active(floori(point.x), floori(point.z))
 
@@ -135,11 +164,15 @@ func spawn_animal(species: int, point: Vector3, data: Dictionary = {}):
         if not water_seat.is_finite():
             return null
         point = water_seat
-    var instance = Animal.new()
+    var instance = Squirrel.new() if species == Animal.Kind.SQUIRREL else Animal.new()
     add_child(instance)
     instance.global_position = point
     instance.setup(self, species, data)
     animals.append(instance)
+    if species == Animal.Kind.SQUIRREL:
+        var root: Vector3i = instance.oak
+        dens[root] = instance
+        instance.tree_exiting.connect(func(): dens.erase(root), CONNECT_ONE_SHOT)
     if species == Animal.Kind.SNOW_GUARDIAN:
         guardians.append(instance)
         guardian_revision += 1
@@ -225,7 +258,7 @@ func restore_guardian(data: Dictionary) -> void:
 
 
 func feed_for_breeding(animal: Node3D, food: int, now: float) -> bool:
-    if not animals.has(animal) or animal.juvenile or animal.kind in [Animal.Kind.SNOW_GUARDIAN, Animal.Kind.PONY, Animal.Kind.BOAT]:
+    if not animals.has(animal) or animal.juvenile or animal.kind in [Animal.Kind.SNOW_GUARDIAN, Animal.Kind.PONY, Animal.Kind.BOAT, Animal.Kind.SQUIRREL]:
         return false
     if animal.breed_again > now or animal.fed_until > now or (animal.kind == Animal.Kind.HORSE and food != Ids.APPLE):
         return false
@@ -299,12 +332,37 @@ func _try_spawn() -> void:
     if sy < 0 or cell_blocked(Vector3i(wx, sy, wz)):
         return
     var m = Mob.new()
+    m.skeleton = randf() < 0.3
     add_child(m)
     m.global_position = Vector3(float(wx) + 0.5, float(sy) + 0.01, float(wz) + 0.5)
     m.setup(self, world, player, _damage_for_difficulty())
     m.set_light(lerpf(0.4,1.0,daylight))
     m.died.connect(_on_mob_died)
     mobs.append(m)
+
+
+# O dano é resolvido na ação. O traço visual só existe durante o voo.
+static var _trail_mesh: BoxMesh
+
+func trace_shot(origin: Vector3, end: Vector3) -> void:
+    if origin.distance_squared_to(end) < 0.01:
+        return
+    if _trail_mesh == null:
+        _trail_mesh = BoxMesh.new()
+        _trail_mesh.size = Vector3(.032, .032, .46)
+        var mat := StandardMaterial3D.new()
+        mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+        mat.albedo_color = Color("#ffdf94")
+        _trail_mesh.material = mat
+    var trail := MeshInstance3D.new()
+    trail.mesh = _trail_mesh
+    add_child(trail)
+    trail.global_position = origin
+    var up := Vector3.RIGHT if absf((end-origin).normalized().y) > .99 else Vector3.UP
+    trail.look_at(end, up)
+    var tween := trail.create_tween()
+    tween.tween_property(trail, "global_position", end, clampf(origin.distance_to(end)*.015, .07, .36))
+    tween.tween_callback(trail.queue_free)
 
 
 func _on_mob_died(m) -> void:
@@ -348,7 +406,7 @@ func raycast_mob(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
     var best_t: float = max_dist
     var dn: Vector3 = dir.normalized()
     for m in mobs + animals:
-        if not is_instance_valid(m) or m.hp <= 0.0:
+        if not is_instance_valid(m) or m.hp <= 0.0 or (m is Squirrel and m.inside):
             continue
         var p: Vector3 = m.global_position
         var w: float = m.body.half_w + 0.10
@@ -376,7 +434,7 @@ func cell_blocked(pos: Vector3i) -> bool:
     if village != null and village.cell_blocked(pos):
         return true
     for m in mobs + animals:
-        if is_instance_valid(m) and m.body.intersects_cell(pos.x, pos.y, pos.z):
+        if is_instance_valid(m) and not (m is Squirrel and m.inside) and m.body.intersects_cell(pos.x, pos.y, pos.z):
             return true
     return false
 

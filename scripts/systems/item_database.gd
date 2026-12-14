@@ -52,6 +52,8 @@ static func _build_items() -> Dictionary:
     d[Ids.SHEARS]["stack"] = 1
     d[Ids.THREAD] = _mat("Linha", 202)
     d[Ids.PAINTING] = _mat("Quadro", 203)
+    d[Ids.BOW] = _tool("Arco de freixo", 205, 0, 0, 1.0, 128, 1.0)
+    d[Ids.ARROW] = _mat("Flecha", 206)
     d[Ids.BRUSH] = _mat("Pincel", 204)
     d[Ids.STICK] = _mat("Graveto", Atlas.STICK)
     d[Ids.COAL] = _mat("Carvão", Atlas.COAL)

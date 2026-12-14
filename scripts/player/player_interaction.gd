@@ -427,11 +427,41 @@ func _toggle_panel(pos: Vector3i, id: int) -> void:
     Sfx.play("panel_open" if opening else "panel_close", -3.0, 1.22 if hatch else 1.0)
 
 
+func _shoot() -> void:
+    var now := Time.get_ticks_msec()
+    if now < _attack_ready_at[active_hand]:
+        return
+    if not creative and not inventory.remove_item(Ids.ARROW, 1):
+        message.emit("Sem flechas")
+        return
+    var origin: Vector3 = player.eye_position()
+    var aim: Vector3 = -player.head.global_basis.z
+    var wall: Dictionary = world.raycast(origin, aim, 32.0)
+    var distance: float = wall.get("dist", 32.0)
+    var hit: Dictionary = mobs.raycast_mob(origin, aim, distance)
+    if not hit.is_empty():
+        distance = hit.dist
+        if mobs.animals.has(hit.mob):
+            hit.mob.hurt(5.0, player.position, true)
+        else:
+            hit.mob.hurt(5.0, player.position)
+        if hit.mob.hp <= 0:
+            get_parent().count_event("Criaturas abatidas")
+    mobs.trace_shot(origin + Vector3.DOWN * .18, origin + aim * distance)
+    player.swing_arm(1)
+    _attack_ready_at[active_hand] = now + 850
+    if not creative:
+        _use_tool_durability(1)
+
+
 func _handle_use(delta: float) -> void:
     var pressed := _use_pending or Input.is_action_just_pressed("use")
     _use_pending = false
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
+    if pressed and s != null and s.id == Ids.BOW:
+        _shoot()
+        return
     if pressed and s != null and not target.is_empty():
         if paintings.use(self, target, s.id):
             return
