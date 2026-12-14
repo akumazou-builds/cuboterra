@@ -65,8 +65,9 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(256,372)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91,107,108] + range(256,374)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
+    check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
     var assigned := {}
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for name in constants:
@@ -89,7 +90,12 @@ func _audit_palette(catalog: Array) -> void:
             slots.append(id)
     slots.sort()
     check(slots == expected and catalog == expected,"IDs ausentes, internos ou duplicados na paleta")
+    var inventory := preload("res://scripts/player/inventory.gd").new()
     for id: int in expected:
+        var original := Stack.new(id, Items.max_stack(id))
+        var packed: Variant = inventory.pack_slot(original)
+        var restored = inventory.unpack_slot(packed)
+        check(restored != null and inventory.pack_slot(restored) == packed, "Pilha alterada ao reabrir %d" % id)
         check(Items.is_valid(id) and Items.item_name(id).strip_edges() not in ["","?"] and Items.max_stack(id) > 0 and id in slots,"Item sem registro ou slot %d" % id)
     print("Auditoria do Criativo · ",expected.size()," IDs previstos · ",slots.size()," slots")
     ui._preview.free()
@@ -114,13 +120,16 @@ func _check_release() -> void:
     _audit_palette(catalog)
     var image: Image = Atlas.get_image()
     for block: int in preload("res://scripts/voxel/block_database.gd").DEFS:
-        if block >= Ids.BLOCK_COUNT and block != Ids.PETAL:
+        if block >= Ids.BLOCK_COUNT and block not in [91,107,108]:
             check(block not in catalog and not Items.is_valid(block), "Estado interno disponível %d" % block)
             continue
         if block not in [Ids.AIR,Ids.LONG_GRASS_TOP,Ids.FULL_HIVE] and not Ids.is_flowing_water(block):
             check(block in catalog,"Bloco ausente do Criativo %d"%block)
     check(Ids.FULL_HIVE not in catalog,"Estado interno de mel exposto")
+    var required := [Ids.CABINET, Ids.BOOKCASE, Ids.BUCKET]
     for recipe: Dictionary in Craft.RECIPES:
+        required.erase(recipe.id)
+        check(Items.is_valid(recipe.id), "Resultado sem registro %d" % recipe.id)
         var grid: Array=[]
         var width:=3 if recipe.get("bench",false) else 2
         grid.resize(width*width)
@@ -134,6 +143,7 @@ func _check_release() -> void:
                     if ingredient!=0: grid[y*width+x]=Stack.new(ingredient,1)
         var output=Craft.take_grid(grid,width,null)
         check(output!=null and output.id==recipe.id and output.count==recipe.n and grid.count(null)==grid.size(),"Receita inválida %d"%recipe.id)
+    check(required.is_empty(), "Receitas da fase 3 ausentes")
     print("Receitas estáticas testadas ",Craft.RECIPES.size())
     check(Ids.BEDROCK in catalog, "Bedrock ausente do Criativo")
     for id in range(Ids.SNOW_LAYER_FIRST, Ids.SNOW_LAYER_LAST + 1):

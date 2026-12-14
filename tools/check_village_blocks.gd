@@ -139,6 +139,22 @@ func run() -> void:
     var origin := Vector3i(floori(game.player.position.x),112,floori(game.player.position.z))
     w.set_block(origin.x,111,origin.z,Ids.STONE)
     game.player.teleport(Vector3(origin) + Vector3(0.5,0.01,0.5))
+    var pool := origin + Vector3i(0,0,-1)
+    w.set_block(pool.x,111,pool.z,Ids.STONE)
+    w.set_block(pool.x,112,pool.z,Ids.WATER)
+    game.player.rotation.y = 0
+    game.player.head.rotation.x = -1.0
+    var bucket := Stack.new(Ids.BUCKET)
+    game.inventory.slots[action.active_slot()] = bucket
+    check(action._use_bucket(bucket) and bucket.id == Ids.WATER_BUCKET and w.get_block(pool.x,112,pool.z) == Ids.AIR,"balde recolhe a fonte")
+    check(action._use_bucket(bucket) and bucket.id == Ids.BUCKET and w.get_block(pool.x,112,pool.z) == Ids.WATER,"balde devolve a fonte")
+    w.set_block(pool.x,112,pool.z,Ids.FLOW_FIRST)
+    check(not action._use_bucket(bucket) and bucket.id == Ids.BUCKET,"corrente não cria fonte")
+    game.player.head.rotation.x = 0
+    w.set_block(pool.x,112,pool.z,Ids.SLAB)
+    action.target = {"pos":pool,"normal":Vector3i.UP,"id":Ids.SLAB}
+    check(action._try_place(Stack.new(Ids.SLAB)) and w.get_block(pool.x,112,pool.z) == Ids.STONE,"lajes unidas")
+    action._break_block(pool)
     for id in range(Ids.PLASTER, Ids.BENCH + 1):
         var i := id - Ids.PLASTER
         var p := origin + Vector3i(i % 6 - 3, 0, -2 - i / 6)
@@ -214,6 +230,24 @@ func run() -> void:
             break
         await physics_frame
     check(w.get_block(chest.x,chest.y,chest.z) == Ids.CHEST, "baú gerado na casa")
+    var pixels := PackedByteArray()
+    pixels.resize(128*128*3)
+    pixels.fill(117)
+    var art := Marshalls.raw_to_base64(pixels.compress(FileAccess.COMPRESSION_DEFLATE))
+    var cabinet := chest + Vector3i.UP
+    var shelf: Vector3i = house[0] + side * (2 + house[3] % 2) + front * 2 + Vector3i.UP
+    for cell: Vector3i in [cabinet,shelf]:
+        var expected := Ids.CABINET if cell == cabinet else Ids.BOOKCASE
+        check(w.get_block(cell.x,cell.y,cell.z) == expected, "móvel na casa " + Blocks.block_name(expected))
+        check(Blocks.interaction_of(expected) == Blocks.ACT_CHEST, "interação de armazenamento")
+        game._on_open_ui(Blocks.interaction_of(expected),cell)
+        check(game.inv_ui._chest_slots.size() == 27 and game.inv_ui._title.text == Blocks.block_name(expected),"27 espaços e título")
+        if cell == shelf:
+            check(game.inv_ui._book.visible,"estante abre receitas")
+            game.inv_ui._shelf_button.button_pressed = false
+            check(game.inv_ui._right.visible,"estante alterna para conteúdo")
+        game.inv_ui.close()
+        game.get_chest_slots(cell)[26] = Stack.new(Ids.SHIELD,1,71,0,art)
     var slots: Array = game.get_chest_slots(chest)
     check(slots.count(null) == 24, "três pilhas na casa")
     slots.fill(null)
@@ -225,6 +259,15 @@ func run() -> void:
     while not game.started:
         await physics_frame
     check(game.get_chest_slots(chest).count(null) == 27, "saque não reaparece após salvar e reabrir")
+    for cell: Vector3i in [cabinet,shelf]:
+        var stored = game.get_chest_slots(cell)[26]
+        check(stored != null and stored.id == Ids.SHIELD and stored.durability == 71 and stored.art == art, "persistência do móvel")
+        var count: int = game.drops.get_child_count()
+        game.interaction._break_block(cell)
+        check(game.drops.get_child_count() == count + 1, "queda única do conteúdo")
+        var furniture := Ids.CABINET if cell == cabinet else Ids.BOOKCASE
+        game.interaction.target = {"pos":cell+Vector3i.DOWN,"id":Ids.STONE,"normal":Vector3i.UP}
+        check(game.interaction._try_place(Stack.new(furniture)) and game.get_chest_slots(cell).count(null)==27,"móvel recolocado vazio")
     game.interaction._break_block(chest)
     game.world.set_block(chest.x,chest.y,chest.z,Ids.CHEST)
     check(game.get_chest_slots(chest).count(null) == 27, "reposição manual mantém baú vazio")

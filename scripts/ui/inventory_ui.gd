@@ -9,6 +9,7 @@ const MODE_FURNACE := 2
 const MODE_CHEST := 3
 const MODE_MOUNT := 4
 
+const Ids = preload("res://scripts/core/ids.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const AvatarPreview = preload("res://scripts/ui/avatar_preview.gd")
 const SlotView = preload("res://scripts/ui/slot_view.gd")
@@ -23,6 +24,7 @@ var cursor = null
 var _dim: ColorRect = null
 var _title: Label = null
 var _left: VBoxContainer = null
+var _at_bookcase := false
 var _shelf_button: Button
 var _book: VBoxContainer
 var _book_list: VBoxContainer
@@ -113,6 +115,8 @@ func setup(g: Node) -> void:
 
 
 func _show_book(on: bool) -> void:
+    if _at_bookcase:
+        _shelf_button.text = "Conteúdo" if on else "Receitas"
     _right.visible=not on
     _book.visible=on
     if on:
@@ -247,6 +251,8 @@ func _update_portrait() -> void:
 # ------------------------------------------------------------------ abrir / fechar
 
 func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
+    _at_bookcase = false
+    _shelf_button.text = "Receitas"
     _shelf_button.set_pressed_no_signal(false)
     _show_book(false)
     mode = kind
@@ -259,8 +265,13 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
         _title.text = "Fornalha"
         _build_furnace(pos)
     elif kind == MODE_CHEST:
-        _title.text = "Baú"
-        _build_storage(game.get_chest_slots(pos), "Conteúdo do baú")
+        var block: int = game.world.get_block(pos.x,pos.y,pos.z)
+        _title.text = ItemDB.item_name(block)
+        _build_storage(game.get_chest_slots(pos), "Conteúdo")
+        if block == Ids.BOOKCASE:
+            _at_bookcase = true
+            _shelf_button.set_pressed_no_signal(true)
+            _show_book(true)
     elif kind == MODE_MOUNT:
         var mount = game.player.mount
         _title.text = "Inventário e montaria"

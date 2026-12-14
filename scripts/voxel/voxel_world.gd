@@ -1079,7 +1079,7 @@ func _mark_light_region(wx: int, wy: int, wz: int) -> void:
 # ------------------------------------------------------------------ consultas
 
 ## Raycast por voxels (Amanatides & Woo). Retorna {} ou {"pos","normal","id","dist"}.
-func raycast(origin: Vector3, dir: Vector3, max_dist: float, combat: bool = false) -> Dictionary:
+func raycast(origin: Vector3, dir: Vector3, max_dist: float, combat: bool = false, collect_source: bool = false) -> Dictionary:
     var d: Vector3 = dir.normalized()
     var x: int = floori(origin.x)
     var y: int = floori(origin.y)
@@ -1110,6 +1110,8 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float, combat: bool = fals
         var id: int = get_block(x, y, z)
         if id < 0:
             return {}
+        if collect_source and id == Ids.WATER:
+            return {"pos":Vector3i(x,y,z),"normal":nrm,"id":id,"dist":t}
         if id != Ids.AIR and not Ids.is_water(id) and (not combat or BlockDB.SHAPE[id] != BlockDB.SHAPE_CROSS) and (not first or BlockDB.TOGGLE.has(id)):
             var cell := Vector3i(x, y, z)
             if not Ids.is_layer(id) and not Ids.is_grass_plant(id) and BlockDB.SHAPE[id] != BlockDB.SHAPE_DETAIL:

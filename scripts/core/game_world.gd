@@ -4,7 +4,7 @@ extends Node3D
 const Ids = preload("res://scripts/core/ids.gd")
 const Villages = preload("res://scripts/voxel/villages.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
-const STORAGE := [Ids.CHEST, Ids.BARREL, Ids.CRATE]
+const STORAGE := [Ids.CHEST, Ids.BARREL, Ids.CRATE, Ids.CABINET, Ids.BOOKCASE]
 const GOODS := {
     "Ferraria": [Ids.COAL, Ids.IRON_INGOT], "Carpintaria": [Ids.PLANKS, Ids.STICK],
     "Taverna": [Ids.APPLE, Ids.COOKED_MEAT], "Mercado": [Ids.BERRIES, Ids.WOOL],

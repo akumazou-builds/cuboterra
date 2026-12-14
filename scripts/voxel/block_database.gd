@@ -126,6 +126,8 @@ static func _build_defs() -> Dictionary:
     d[Ids.WHEAT] = _d("Trigo", 244, 244, 244, 0.25, TOOL_NONE, 0, -1, "grass", {"shape": SHAPE_CROSS})
     d[Ids.FENCE] = _d("Cerca", 245, 245, 245, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
     d[Ids.SHUTTER] = _d("Veneziana", 246, 246, 246, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
+    d[Ids.CABINET] = _d("Armário", Atlas.PLANKS, Atlas.PLANKS, 78, 1.4, TOOL_AXE, 0, -1, "wood", {"act": ACT_CHEST})
+    d[Ids.BOOKCASE] = _d("Estante", Atlas.PLANKS, Atlas.PLANKS, 79, 1.2, TOOL_AXE, 0, -1, "wood", {"act": ACT_CHEST})
     d[Ids.CRATE] = _d("Caixote", 247, 247, 247, 1.0, TOOL_AXE, 0, -1, "wood", {"act": ACT_CHEST})
     d[Ids.TABLE] = _d("Mesa", 248, 248, 248, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL,"act":ACT_WORKBENCH})
     d[Ids.CHAIR] = _d("Cadeira", 249, 249, 249, 1.0, TOOL_AXE, 0, -1, "wood", {"shape": SHAPE_DETAIL})
@@ -224,7 +226,7 @@ static func _make_tiles() -> PackedInt32Array:
 
 
 static func is_valid(id: int) -> bool:
-    return (id >= 0 and id <= Ids.LAST_STATE) or Ids.is_flowing_water(id) or Ids.is_layer(id)
+    return (id >= 0 and id <= Ids.BOOKCASE) or Ids.is_flowing_water(id) or Ids.is_layer(id)
 
 
 static func block_name(id: int) -> String:

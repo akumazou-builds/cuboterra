@@ -52,6 +52,10 @@ static func _build_items() -> Dictionary:
     d[Ids.SHEARS]["stack"] = 1
     d[Ids.THREAD] = _mat("Linha", 202)
     d[Ids.PAINTING] = _mat("Quadro", 203)
+    d[Ids.BUCKET] = _mat("Balde de ferro",95)
+    d[Ids.BUCKET].stack = 1
+    d[Ids.WATER_BUCKET] = _mat("Balde de água",110)
+    d[Ids.WATER_BUCKET].stack = 1
     d[Ids.SHIELD] = _tool("Escudo de carvalho",191,0,0,1.0,160,1.0)
     d[Ids.BOW] = _tool("Arco de freixo", 205, 0, 0, 1.0, 128, 1.0)
     d[Ids.ARROW] = _mat("Flecha", 206)
@@ -163,7 +167,7 @@ static func is_valid(id: int) -> bool:
     if id <= 0:
         return false
     if id < 256:
-        return (id < Ids.BLOCK_COUNT or id == Ids.PETAL) and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
+        return (id < Ids.BLOCK_COUNT or id in [Ids.PETAL, Ids.CABINET, Ids.BOOKCASE]) and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
     return ITEMS.has(id)
 
 

@@ -122,6 +122,7 @@ static var _icons: Dictionary = {}
 
 # Células livres nos pacotes antigos. Respeita desenhos fornecidos pelo jogador.
 static func _icons_013(image: Image, original := false) -> void:
+    _phase3_tiles(image)
     var shells := {207:"74a348",208:"dedbd0",183:"d57d43",186:"c9853d",
         173:"eee2c5",174:"b77b58",175:"725242",176:"a35b32",177:"d6f3ff",
         178:"c49062",179:"b7a3a0",180:"ad6435",181:"ffc43e",182:"439789"}
@@ -204,6 +205,43 @@ static func _icons_013(image: Image, original := false) -> void:
                     image.fill_rect(Rect2i(start+Vector2i(1+i*2,23-i*2),Vector2i(3,6)),Color("#aa3635"))
                 if i >= 10:
                     image.fill_rect(Rect2i(start+Vector2i(i*2,2),Vector2i(30-i*2,2*(i-9))),Color("#a8dada"))
+
+
+static func _phase3_tiles(image: Image) -> void:
+    var books := ["934039","508486","d49b46","495373","709052","b76045"]
+    for tile in [78,79,95,110]:
+        var base := Vector2i((tile & 15)*32,(tile >> 4)*32)
+        if image.get_region(Rect2i(base,Vector2i(32,32))).get_used_rect().has_area():
+            continue
+        for y in range(16):
+            for x in range(16):
+                var ink := Color("40271f")
+                if tile == 78:
+                    if x not in [0,7,8,15] and y not in [0,15]:
+                        ink = Color("8f502f" if x in [1,6,9,14] or y in [1,7,14] else ("b57640" if x%3 else "a86838"))
+                    if x in [6,9] and y in [8,9]:
+                        ink = Color("ffca62")
+                elif tile == 79:
+                    if y in [0,7,14,15] or x in [0,15]:
+                        ink = Color("be834b" if y in [0,7,14] else "74412a")
+                    elif x%5 != 0 and y%7 >= 1+(x+(1 if y>7 else 0))%3:
+                        ink = Color(books[(x + (3 if y>7 else 0))%6])
+                        if y%7 == 5:
+                            ink = ink.lightened(.32)
+                else:
+                    if y < 2 or y > 14 or x < 2 or x > 13:
+                        continue
+                    var edge := 2 + (y >> 3)
+                    if x < edge or x > 15-edge:
+                        continue
+                    ink = Color("394455")
+                    if x > edge and x < 15-edge and y in range(3,14):
+                        ink = Color("647386" if y < 6 else ("deebef" if x < 6 else "95aaba"))
+                        if tile == 110 and y < 6:
+                            ink = Color("6eddfa" if y == 3 else "2676c4")
+                    if y == 7 or (x in [3,12] and y in [5,6]):
+                        ink = Color("536279")
+                image.fill_rect(Rect2i(base+Vector2i(x,y)*2,Vector2i(2,2)),ink)
 
 
 static func _meal(image: Image, start: Vector2i, tile: int) -> void:

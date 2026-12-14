@@ -550,6 +550,10 @@ func _handle_use(delta: float) -> void:
     _use_pending = false
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
+    if s != null and s.id in [Ids.BUCKET, Ids.WATER_BUCKET]:
+        if pressed and _use_bucket(s):
+            player.swing_arm(1)
+        return
     if not target.is_empty() and not player.sneaking and target.id in [Ids.CHAIR,Ids.BENCH]:
         if pressed:
             if not mobs.cell_blocked(target.pos) and player.sit(target.pos):
@@ -716,19 +720,41 @@ func _use_vehicle_or_animal(stack) -> bool:
     return true
 
 
+func _use_bucket(stack) -> bool:
+    var fill: bool = stack.id == Ids.BUCKET
+    var hit: Dictionary = world.raycast(player.eye_position(), -player.head.global_basis.z, REACH, false, true)
+    if hit.is_empty():
+        return false
+    var cell: Vector3i = hit.pos
+    if fill:
+        if hit.id != Ids.WATER:
+            return false
+    else:
+        cell += hit.normal
+        var old: int = world.get_block(cell.x,cell.y,cell.z)
+        if old != Ids.AIR and not Ids.is_flowing_water(old):
+            return false
+    if not world.is_simulation_active(cell.x,cell.z) or not world.set_block(cell.x,cell.y,cell.z,Ids.AIR if fill else Ids.WATER):
+        return false
+    stack.id = Ids.WATER_BUCKET if fill else Ids.BUCKET
+    inventory.changed.emit()
+    return true
+
+
 func _try_place(s) -> bool:
     var tpos: Vector3i = target["pos"]
     var normal: Vector3i = target["normal"]
     var tid: int = target["id"]
     var pos: Vector3i = tpos + normal
-    if Ids.is_grass_plant(tid) or (s.id == Ids.PETAL and Ids.is_petal(tid)):
+    var join_slab: bool = tid == Ids.SLAB and s.id == Ids.SLAB and normal == Vector3i.UP
+    if join_slab or Ids.is_grass_plant(tid) or (s.id == Ids.PETAL and Ids.is_petal(tid)):
         pos = tpos
     var cur: int = world.get_block(pos.x, pos.y, pos.z)
-    if cur < 0 or not BlockDB.is_replaceable(cur):
+    if (cur != Ids.SLAB if join_slab else cur < 0 or not BlockDB.is_replaceable(cur)):
         return false
     if pos.y < 1 or pos.y > 126:
         return false
-    var id: int = s.id
+    var id: int = Ids.STONE if join_slab else s.id
     if id == Ids.BED:
         var back: Vector3 = player.global_basis.z
         var dir := Vector3i(signi(roundi(back.x)),0,0) if absf(back.x)>absf(back.z) else Vector3i(0,0,signi(roundi(back.z)))

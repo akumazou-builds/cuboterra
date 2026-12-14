@@ -192,6 +192,10 @@ const APPLE_PIE := 368
 const BERRY_TART := 369
 const MUSHROOM_STEW := 370
 const SHIELD := 371
+const BUCKET := 372
+const WATER_BUCKET := 373
+const CABINET := 107
+const BOOKCASE := 108
 const STICK := 256
 const COAL := 257
 const IRON_INGOT := 258
@@ -264,7 +268,7 @@ static func world_difficulty(data: Dictionary) -> int:
 static func creative_catalog(block_ids: Array, item_ids: Array) -> Array:
     var result: Array = []
     for id: int in block_ids:
-        if (id < BLOCK_COUNT or id == PETAL) and id != FULL_HIVE and id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
+        if (id < BLOCK_COUNT or id in [PETAL, CABINET, BOOKCASE]) and id != FULL_HIVE and id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
             result.append(id)
     result.append_array(item_ids)
     result.sort()

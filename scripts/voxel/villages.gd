@@ -446,6 +446,9 @@ func _build(role:String, biome:int, style:int) -> void:
     else:
         _put(-1,0,0,Ids.TABLE)
         _put(-1,0,-1,Ids.CHAIR)
+    if role == "Casa":
+        _put(-w+1,1,-2,Ids.CABINET)
+        _put(w-1,1,2,Ids.BOOKCASE)
     for bed: Vector3i in beds_for(role,w):
         _bed(bed.x,bed.y,bed.z,-signi(bed.x))
     if role in ["Ferraria","Padaria","Taverna"]:
