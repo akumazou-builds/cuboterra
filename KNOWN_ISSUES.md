@@ -1,6 +1,6 @@
 # Limitações e riscos
 
-## Fase 2 · validação pendente
+## Pendências transferidas da fase 2 para a fase 3
 
 - Linux headless não comprova a aparência das poses e da iluminação, a leitura dos ícones, o som audível nem o FPS no Windows. O Xorg local não abriu os sockets. Conferir os dois lados do escudo, a mão do arqueiro em repouso e na mira, o recuo dos moradores e o enquadramento ao dormir.
 - A luz local usa distância radial, sem sombras por parede. Os postes e barris são gerados em terreno novo. Chunks antigos preservam construções existentes. Uma cama antiga incompleta precisa ser recolocada. Ruas sem iluminação podem exigir lanternas.

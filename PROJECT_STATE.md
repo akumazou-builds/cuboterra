@@ -1,8 +1,8 @@
-# Continuidade · Cuboterra 0.1.3.2 · fase 2 em desenvolvimento
+# Continuidade · Cuboterra 0.1.3.2 · fase 2 encerrada nos fontes
 
 ## Estado da fase 2 · dev/0.1.3.2
 
-Base 5070f4b2 da fase 1. Código em 9e53fbb2. Continuar pela ponta da branch de desenvolvimento. A publicação continua na 0.1.2. Não houve exportação, ZIP ou atualização de main. O pedido de aprovação do plano em FASE_2.md é histórico.
+Base 5070f4b2 da fase 1. Código em 9e53fbb2. Continuar em dev/0.1.3.3 seguindo [FASE_3.md](FASE_3.md). A publicação continua na 0.1.2. Não houve exportação, ZIP ou atualização de main. O pedido de aprovação do plano em FASE_2.md é histórico.
 
 Godot Standard 4.7.2 Linux headless, importação, lint de 61 scripts sem avisos, algoritmos e nove suítes aprovados nos fontes. A suíte lake esperava a versão anterior. Após atualizar o teste, as seis verificações passaram. O ensopado exigiu a ordem canônica dos IDs. A colisão expôs bloqueios na porta e no trajeto do apicultor. A solução inclui desvio local e replanejamento limitado. O nascimento natural aguarda dados dos chunks vizinhos após a detecção de áreas aparentemente escuras durante o carregamento.
 

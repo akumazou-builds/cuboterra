@@ -1,6 +1,8 @@
-# Cuboterra 0.1.3.2 · fontes de desenvolvimento
+# Cuboterra 0.1.3.2 · fase 2 encerrada nos fontes
 
-## Fase 2 em desenvolvimento
+A fase 3 prossegue em [FASE_3.md](FASE_3.md).
+
+## Como jogar a fase 2
 
 **Combate.** Na bancada, faça o escudo com uma fileira de tábua, lingote de ferro e tábua, três tábuas na segunda fileira e uma tábua central na última. Segure R para defender com qualquer mão. Com o escudo ativo, também vale segurar o botão direito. A defesa cobre 120° à frente, reduz a velocidade e desgasta o escudo no Sobrevivência. O escudo tem 160 pontos de durabilidade. Para aplicar um brasão, clique com ele na face pintada de um quadro. A cópia não muda quando você edita o quadro depois.
 

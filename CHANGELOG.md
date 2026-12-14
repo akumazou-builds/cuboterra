@@ -1,6 +1,6 @@
 # Histórico do Cuboterra
 
-## 0.1.3.2 · fase 2 em desenvolvimento
+## 0.1.3.2 · fase 2 encerrada nos fontes
 
 - Cama manual com dois blocos, sono até as 7h, mesas de fabricação e assentos. Moradores usam a aproximação da escada, fecham as portas após a passagem e começam a voltar às 18h30.
 - Colisão local entre jogador, humanos e hostis, reação visual ao dano, fuga a 5,2 blocos/s e retorno a 3,25. Arco dos arqueiros com pivô próprio no punho.

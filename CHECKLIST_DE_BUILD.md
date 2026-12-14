@@ -1,6 +1,8 @@
 # Verificações da build
 
-## 0.1.3.2 · verificação nos fontes
+## 0.1.3.2 · encerramento nos fontes
+
+- [x] Documentar a continuidade da fase 3 sem exportar ou publicar.
 
 - [x] Godot Standard 4.7.2 Linux headless, importação, lint e algoritmos. Nove suítes em dados descartáveis, sem tempo fixo.
 - [x] check_release com 192 entradas e 192 slots, 109 receitas, nomes, duplicatas, estados internos, ícones, 65.536 alturas, 5.398 colunas com água e 875 troncos sem divergência.
