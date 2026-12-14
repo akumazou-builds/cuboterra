@@ -39,6 +39,7 @@ var busy := false
 var work_timer := Timer.new()
 var _door := Vector3i(0,-1,0)
 var _line := 0
+var _hurt_time := 0.0
 var sleeping := false
 var _returning := false
 var _entered := false
@@ -73,6 +74,8 @@ func setup(town: Node3D, identity: Dictionary, door: Vector3i, job: Vector3i, pl
     _speed = 1.82 if who.age == "criança" else (1.04 if who.age == "idoso" else 1.44)
     add_child(_model)
     Model.new().make(_model, who)
+    if archer:
+        _aim_bow(0.0)
     add_child(_label)
     _label.position.y = who.height + .37
     _label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -162,6 +165,10 @@ func choose(turn: int) -> void:
     _stairs_pending = room.has("approach") and room.head.y > room.entry.y
     _entered = false
     _returning = turn == 0 and not room.is_empty()
+    if _returning:
+        _speaking = 0
+        _chat = 0
+        _label.hide()
     goal = home
     if phase == 1:
         if not knight and manager.production.plots.has(who.index):
@@ -223,7 +230,7 @@ func converse(friend: Vector3) -> void:
 
 
 func greet(point: Vector3) -> void:
-    if sleeping or not visible or _flee > 0.0 or manager.game.play_time - _last_greeting < 20.0:
+    if sleeping or _returning or not visible or _flee > 0.0 or manager.game.play_time - _last_greeting < 20.0:
         return
     var eye: Vector3 = position + Vector3.UP * who.height * .85
     var ray: Vector3 = point - eye
@@ -261,11 +268,11 @@ func flee(from: Vector3) -> void:
     stop_work()
     _returning = false
     _retry = 0.0
-    _flee = 3.5
+    _flee = 2.4
     var away := position - from
     away.y = 0.0
     _away = away.normalized() if away.length_squared() > 0.001 else Vector3.RIGHT
-    goal = Vector3i((position + _away * 7.0).floor())
+    goal = Vector3i((position + _away * 9.0).floor())
     route.clear()
     _speaking = 0.0
     _chat = 0.0
@@ -279,6 +286,8 @@ func hurt(amount: float, source: Vector3) -> void:
         return
     _wake()
     hp = maxf(0.0, hp - amount)
+    _hurt_time = .32
+    preload("res://scripts/systems/mob_feedback.gd").flash(_model)
     if hp == 0.0:
         stop_work()
         route.clear()
@@ -441,7 +450,8 @@ func _physics_process(delta: float) -> void:
             if route.is_empty() and (_segments < 12 or cell == goal):
                 manager.enqueue(self)
         else:
-            motion = facing.limit_length(delta * (3.5 if _flee > 0 or knight else _speed))
+            var pace := 5.2 if _flee>0 else (3.5 if knight else (3.25 if _returning else _speed))
+            motion = facing.limit_length(delta*pace)
             if offset.y > .51 and body.on_floor and world.get_block(cell.x,cell.y-1,cell.z) != Ids.STAIRS:
                 _rise = 7.3
     if absf(facing.x)+absf(facing.z) > .04:
@@ -482,3 +492,23 @@ func _physics_process(delta: float) -> void:
     _model.get_child(3).rotation.x = -swing
     _model.get_child(4).rotation.x = -swing
     _model.get_child(5).rotation.x = swing+wave
+    if archer:
+        _aim_bow(swing)
+    if _hurt_time>0:
+        _hurt_time = maxf(0,_hurt_time-delta)
+        var flinch := sin(PI*_hurt_time/.32)
+        _model.rotation.x = -.22*flinch
+        _model.rotation.z = .13*flinch
+        _model.get_child(1).rotation.x += .24*flinch
+
+
+func _aim_bow(swing: float) -> void:
+    var aim := is_instance_valid(_enemy)
+    var grip: Node3D = _model.get_child(5)
+    var draw: Node3D = _model.get_child(4)
+    var bow: Node3D = _model.get_child(6)
+    var release := clampf((_cooldown-1.42)/.23,0,1)
+    grip.rotation = Vector3(1.50-.12*release if aim else .68+swing*.22,.56 if aim else -.12,0)
+    draw.rotation = Vector3(1.38 if aim else .25-swing*.5,-1.04+.28*release if aim else 0.0,0)
+    bow.position = grip.transform*Vector3(0,-.41,-.045)
+    bow.rotation = Vector3(0,0,.06+release*.12 if aim else -.18)

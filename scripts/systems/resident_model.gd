@@ -137,9 +137,11 @@ func make(parent: Node3D, who: Dictionary) -> void:
             else:
                 _box(Vector3(.27,.06,.07), Vector3(0,-.38,-.19), trim)
                 _box(Vector3(.09,.045,.53), Vector3(0,-.38,-.48), steel)
-        if who.job == "Arqueiro" and side > 0:
-            for n in range(-4,5):
-                _box(Vector3(.055,.06,.097),Vector3(.014*n*n,-.42,n*.09),boot)
-            _box(Vector3(.015,.015,.73),Vector3(.22,-.42,0),trim)
         _part(parent, Vector3(side*(width*.5+.07),.982,0)).name = "Braco%d" % side
+    if who.job == "Arqueiro":
+        # O punho é o pivô. As pontas se curvam para o arqueiro (+Z).
+        for n in range(-5,6):
+            _box(Vector3(.052,.082,.060),Vector3(0,n*.076,.007*n*n),trim if absi(n)<2 else boot)
+        _box(Vector3(.012,.77,.012),Vector3(0,0,.175),Color("f1dfbd"))
+        _part(parent,Vector3.ZERO).name = "Arco"
     parent.scale = Vector3.ONE * (who.height / 1.68)

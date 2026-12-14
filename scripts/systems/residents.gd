@@ -115,9 +115,9 @@ func _process(_delta: float) -> void:
     if info.is_empty():
         return
     var hour: float = game.sky.time_of_day * 24.0
-    var turn := 0 if game.weather.kind == 3 or hour < 5 or hour >= 21 else (1 if (hour >= 7 and hour < 12) or (hour >= 14 and hour < 18) else 2)
-    if turn == 2 and hour >= 19:
-        turn = 3 if hour < 20 else 4
+    var turn := 0 if game.weather.kind == 3 or hour < 5 or hour >= 19 else (1 if (hour >= 7 and hour < 12) or (hour >= 14 and hour < 18) else 2)
+    if turn == 2 and hour >= 18.5:
+        turn = 3 if hour < 18.75 else 4
     if turn != _phase:
         _phase = turn
         for person in people.values():
@@ -313,7 +313,7 @@ func _spawn(index: int) -> void:
 
 func enqueue(actor: Node3D) -> void:
     if not _jobs.has(actor):
-        if actor.knight or actor._flee > 0.0:
+        if actor.knight or actor._flee > 0.0 or actor._returning:
             _jobs.push_front(actor)
         else:
             _jobs.append(actor)

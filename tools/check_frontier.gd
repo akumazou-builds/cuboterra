@@ -444,7 +444,7 @@ func run() -> void:
     g.weather.kind = 0
     var difficulty: int = g.mobs.difficulty
     g.mobs.difficulty = 0
-    g.sky.time_of_day = 18.5 / 24.0
+    g.sky.time_of_day = 18.25 / 24.0
     await ticks(45)
     var in_plaza := 0
     for person in g.residents.people.values():
@@ -456,15 +456,15 @@ func run() -> void:
             break
         await physics_frame
     await village_defense(center)
-    for hour in [19, 20, 21]:
-        g.sky.time_of_day = (hour + 0.1) / 24.0
+    for group in [1,2,3]:
+        g.sky.time_of_day = (18.3+.25*group) / 24.0
         await process_frame
         await process_frame
         var correct: bool = not g.residents.people.is_empty()
         for person in g.residents.people.values():
-            var retiring: bool = (int(person.who.index) >> 1) % 3 < hour - 18
+            var retiring: bool = (int(person.who.index) >> 1) % 3 < group
             correct = correct and (person.phase == 0 and person.goal == person.home if retiring else person.phase == 2)
-        check(correct, "retorno em duplas às %dh" % hour)
+        check(correct, "retorno em duplas até 19h, grupo %d" % group)
     await sleep_cycle()
     g.mobs.difficulty = difficulty
     g.sky.time_of_day = sky_time
