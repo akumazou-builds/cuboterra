@@ -21,9 +21,13 @@ func reset(position: Vector3) -> void:
     _next_sample = SAMPLE_SECONDS
     _times = PackedFloat64Array([0.0])
     _positions = PackedVector3Array([position])
+    # Reiniciar a janela também é válido para teletransportes sem mudança de rumo.
+    # Só invalide as filas se as pontuações puderem mudar.
+    var ranked := _vertical != 0 or not _horizontal.is_zero_approx() or not _ranked_horizontal.is_zero_approx()
     _update_trend(Vector3.ZERO)
     _ranked_horizontal = Vector2.ZERO
-    revision += 1
+    if ranked:
+        revision += 1
 
 
 func record(position: Vector3, delta: float) -> void:

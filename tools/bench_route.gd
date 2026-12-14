@@ -27,6 +27,7 @@ func run():
     var p=game.player
     p.creative=true
     p.flying=true
+    var flight := "--flight" in OS.get_cmdline_user_args()
     var start: Vector3=p.position+Vector3.UP*50.0
     var early:=Probe.new()
     early.process_priority=-1000
@@ -37,13 +38,29 @@ func run():
         if recording: callbacks.append(Time.get_ticks_usec()-stamp)
     root.add_child(early)
     root.add_child(late)
+    if flight:
+        p.teleport(start)
+        p.rotation.y = 0
+        p.input_enabled = true
     for i in range(2400):
         recording=i>=1200
         var offset := maxf(i-1199,0.0)*.12
-        p.teleport(start+Vector3(offset,0,offset*.32))
+        if flight:
+            if i==1200:
+                Input.action_press("move_forward")
+        else:
+            p.teleport(start+Vector3(offset,0,offset*.32))
         # Reserva tempo de parede idêntico para geração no worker em ambos os testes.
         OS.delay_usec(2500)
         await process_frame
+    if flight:
+        Input.action_release("move_forward")
+        var travel: float = start.distance_to(p.position)
+        print("FLIGHT distance=",travel)
+        if travel < 150 or travel > 161:
+            push_error("Trajeto de voo fora do intervalo esperado")
+            quit(1)
+            return
     recording=false
     callbacks.sort()
     print("ROUTE seed=121126 radius=8 samples=",callbacks.size()," p50_us=",callbacks[callbacks.size()/2],

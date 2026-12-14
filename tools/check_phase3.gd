@@ -51,7 +51,26 @@ func settle(w, title: String) -> void:
     check(false, title)
 
 
+func check_streaming() -> void:
+    var w = load("res://scripts/voxel/voxel_world.gd").new()
+    w.render_distance = 6
+    for i in range(40):
+        w.focus = Vector3(-1200 if i%2==0 else 1200,64,1200)
+        w._update_chunk_set()
+    check(w._pending_gen.size()==w.chunks.size() and w._pending_gen.size()<200,"40 saltos sem acumular pedidos de geração abandonados")
+    w._order_jobs()
+    var first: Vector2i = w._pending_gen.front()
+    check(first == w._last_focus_chunk,"prioridade do centro preservada")
+    var revision: int = w.chunk_priority.revision
+    w.chunk_priority.reset(w.focus)
+    check(w.chunk_priority.revision==revision,"sem reordenação se o rumo já é neutro")
+    w.chunk_priority.record(w.focus+Vector3.RIGHT*12,1.0)
+    check(w.chunk_priority.revision>revision,"mudança de rumo atualiza prioridade")
+    w.free()
+
+
 func run() -> void:
+    check_streaming()
     var w = channel(false)
     w.set_block(-4, 64, 8, Ids.WATER)
     for ch in w.chunks.values():

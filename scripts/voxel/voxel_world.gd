@@ -58,6 +58,7 @@ var _solid_tbl: PackedByteArray = PackedByteArray()
 var _pending_gen: Array = []
 var chunk_priority := ChunkPriority.new()
 var _queue_order_dirty: bool = true
+var _generation_order_dirty := true
 var _last_priority_revision: int = -1
 var _mesh_queue: Array = []
 var _mesh_uploads: Dictionary = {}
@@ -167,7 +168,8 @@ func _process(delta: float) -> void:
         if _uploads_dirty and not _mesh_uploads.is_empty():
             _upload_visible_meshes()
     if _active:
-        _resume_simulation()
+        if not _resume_jobs.is_empty():
+            _resume_simulation()
         _update_water(delta)
         _update_falling_blocks(delta)
         if not _pending_gen.is_empty() or not _mesh_queue.is_empty():
@@ -230,12 +232,17 @@ func _update_chunk_set() -> void:
             to_remove.append(k)
     for k2 in to_remove:
         _unload_chunk(k2)
+    # Sem essa compactação, chaves distantes acumulam no fim da fila quando
+    # o jogador avança mais depressa que a geração ou alterna teletransportes.
+    if not to_remove.is_empty() and not _pending_gen.is_empty():
+        _pending_gen = _pending_gen.filter(func(p: Vector2i): return chunks.has(p))
     for key: Vector2i in chunks:
         var ch = chunks[key]
         if ch.root != null:
             ch.root.visible = ch.surface_ready and _in_render_range(key)
         _update_simulation(ch, key)
         _try_queue_mesh(key)
+    _generation_order_dirty = true
     _mesh_queue = _mesh_queue.filter(_in_render_range)
     _queue_order_dirty = true
 
@@ -337,14 +344,23 @@ func _chunk_in_view(key: Vector2i, ymax: int, planes: Array[Plane]) -> bool:
 
 
 func _order_jobs() -> void:
-    if not _queue_order_dirty and _last_priority_revision == chunk_priority.revision:
-        return
-    _queue_order_dirty = false
+    var changed := _last_priority_revision != chunk_priority.revision
+    if changed or _generation_order_dirty:
+        _sort_chunks(_pending_gen)
+        _generation_order_dirty = false
+    if changed or _queue_order_dirty:
+        _sort_chunks(_mesh_queue)
+        _queue_order_dirty = false
     _last_priority_revision = chunk_priority.revision
-    var first: Callable = func(a: Vector2i, b: Vector2i) -> bool:
-        return chunk_priority.chunk_score(a - _last_focus_chunk) > chunk_priority.chunk_score(b - _last_focus_chunk)
-    _pending_gen.sort_custom(first)
-    _mesh_queue.sort_custom(first)
+
+
+func _sort_chunks(queue: Array) -> void:
+    if queue.size() < 2:
+        return
+    var scores := {}
+    for key: Vector2i in queue:
+        scores[key] = chunk_priority.chunk_score(key - _last_focus_chunk)
+    queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return scores[a] > scores[b])
 
 
 func _dispatch_jobs() -> void:

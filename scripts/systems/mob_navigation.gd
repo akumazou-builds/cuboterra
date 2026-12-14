@@ -18,7 +18,7 @@ static func _clear(world: Node3D, p: Vector3i) -> bool:
 
 static func _supported(world: Node3D, p: Vector3i) -> bool:
     var ground: int = world.get_block(p.x,p.y-1,p.z)
-    return ground >= 0 and _solid(world,p+Vector3i.DOWN) and not Ids.is_water(world.get_block(p.x,p.y,p.z))
+    return preload("res://scripts/voxel/block_database.gd").is_solid_block(ground) and not Ids.is_water(world.get_block(p.x,p.y,p.z))
 
 static func stance(world: Node3D, body, at: Vector3) -> bool:
     var foot := Vector3i(at.floor())
@@ -39,7 +39,7 @@ static func hazard_changed(old: int, now: int) -> bool:
         return false
     return true
 
-static func _step(world: Node3D, from: Vector3i, to: Vector3i, body = null, resident: bool = false) -> bool:
+static func _step(world: Node3D, from: Vector3i, to: Vector3i, body = null, resident: bool = false, stances: Dictionary = {}) -> bool:
     if resident:
         var ground: int = world.get_block(to.x,to.y-1,to.z)
         # A meia altura de uma cama ou mesa não é um patamar de um bloco.
@@ -60,9 +60,10 @@ static func _step(world: Node3D, from: Vector3i, to: Vector3i, body = null, resi
         if Ids.panel_base(door) in [Ids.DOOR,Ids.DOOR_X]:
             var upper: int = preload("res://scripts/voxel/block_database.gd").DOOR_UPPER[door]
             return from.y == to.y and world.get_block(to.x,to.y+1,to.z) == upper and _supported(world,to)
-    if not _clear(world, to) or not _supported(world, to):
-        return false
-    if body != null and not stance(world,body,Vector3(to)+Vector3(0.5,0.002,0.5)):
+    # Só a postura independe da direção. Degraus, portas e altura continuam por aresta.
+    if not stances.has(to):
+        stances[to] = _clear(world,to) and _supported(world,to) and (body == null or stance(world,body,Vector3(to)+Vector3(.5,.002,.5)))
+    if not stances[to]:
         return false
     if to.y > from.y:
         return not _solid(world, from + Vector3i.UP * 2)
@@ -93,6 +94,8 @@ static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, a
     var frontier: Array[Vector3i] = [start]
     var previous: Dictionary = {}
     var risks: Dictionary = {}
+    var stances := {}
+    var rank: Array[int] = [_score(start,goal)]
     var cost: Dictionary = {start: 0}
     var best: Vector3i = start
     var best_distance: int = _score(start, goal)
@@ -103,11 +106,11 @@ static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, a
         var pick: int = 0
         var pick_value: int = 1000000000
         for i in range(frontier.size()):
-            var candidate: Vector3i = frontier[i]
-            var value: int = int(cost[candidate]) + _score(candidate, goal)
+            var value: int = rank[i]
             if value < pick_value:
                 pick = i
                 pick_value = value
+        rank.remove_at(pick)
         var here: Vector3i = frontier.pop_at(pick)
         var distance: int = _score(here, goal)
         if enemy.is_finite() and here != start and distance <= 20:
@@ -133,7 +136,7 @@ static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, a
                 if absi(next.x - start.x) > SEARCH_RADIUS or absi(next.z - start.z) > SEARCH_RADIUS or absi(next.y - start.y) > 5:
                     continue
                 var g: int = int(cost[here]) + 10 + absi(dy) * 6
-                if g >= int(cost.get(next, 1000000000)) or not _step(world, here, next, body, resident):
+                if g >= int(cost.get(next, 1000000000)) or not _step(world, here, next, body, resident, stances):
                     continue
                 if avoid and next!=goal and world.contacts.contact(body,Vector3(next)+Vector3(.5,.002,.5))!=null:
                     continue
@@ -149,8 +152,13 @@ static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, a
                     continue
                 cost[next] = g
                 previous[next] = here
-                if not frontier.has(next):
+                var place := frontier.find(next)
+                var priority := g + _score(next,goal)
+                if place == -1:
                     frontier.append(next)
+                    rank.append(priority)
+                else:
+                    rank[place] = priority
     var result: Array[Vector3i] = []
     var step: Vector3i = best
     while previous.has(step):

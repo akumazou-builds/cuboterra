@@ -28,6 +28,7 @@ void fragment() {
         : (UV.x < 0.5 ? vec2(world_position.z, -world_position.y) : vec2(world_position.x, -world_position.y));
     // Derivar antes de fract e do descarte evita faixas nas bordas dos blocos.
     float lod = tile_lod(world_uv * 31.0);
+#ifndef OUTSIDE_MASK
     vec2 owner = world_position.xz;
     if (UV.x < 0.5) {
         owner.x += UV.x * 0.08;
@@ -40,19 +41,26 @@ void fragment() {
             discard;
         }
     }
+#endif
     vec2 projected = fract(world_uv);
     int tile = int(COLOR.a * 255.0 + 0.5);
     vec2 atlas_offset = vec2(float(tile % 16), float(tile / 16)) / 16.0;
     vec2 sample_uv = atlas_offset + (vec2(0.5) + projected * 31.0) / 512.0;
-    vec4 sample_color = textureLod(atlas, sample_uv * vec2(1.0,0.5), flower ? min(lod,2.0) : lod);
+    float dist = length(VERTEX);
+    float detail = 1.0 - smoothstep(208.0, 768.0, dist);
+    vec4 sample_color = vec4(1.0);
+    if (detail > 0.0 || tile == 241 || flower) {
+        sample_color = textureLod(atlas, sample_uv * vec2(1.0,0.5), flower ? min(lod,2.0) : lod);
+    }
+#ifndef OUTSIDE_MASK
     if (flower && sample_color.a < 0.35) {
         discard;
     }
+#endif
     vec3 texel = sample_color.rgb;
     if (tile == 24) {
         texel = mix(vec3(0.13,0.20,0.25),texel,sample_color.a);
     }
-    float detail = 1.0 - smoothstep(208.0, 768.0, length(VERTEX));
     float shade = UV.x > 1.5 ? 1.0 : (UV.x < 0.5 ? 0.824 : 0.904);
     shade *= UV.y >= 15.5 ? 0.71 : 1.0;
     vec3 material = texel * biome_tint(int(UV.y + 0.5) % 16) * shade;
@@ -65,7 +73,7 @@ void fragment() {
     if (tile == 241) {
         col = max(col, texel * vec3(1.0,0.80,0.55));
     }
-    ALBEDO = aerial(col, length(VERTEX));
+    ALBEDO = aerial(col, dist);
 }
 """
 
@@ -73,12 +81,14 @@ var world: Node3D
 var camera: Camera3D
 var _results = Results.new()
 var _material: ShaderMaterial
+var _outside := ShaderMaterial.new()
 var _flower_mesh: ArrayMesh
 var _mask: Image
 var _mask_texture: ImageTexture
 var _wanted: Dictionary = {}
 var _priority: Array[Vector2i] = []
 var _to_upload: Array[Vector2i] = []
+var _staging := {}
 var _drawn_count := 0
 var _settled: bool = false
 var _last_priority_revision: int = -1
@@ -118,22 +128,32 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
     _material = ShaderMaterial.new()
     _material.shader = shader
     _material.set_shader_parameter("detail_mask", _mask_texture)
-    _material.set_shader_parameter("atlas", Atlas.get_texture())
-    _material.set_shader_parameter("haze_color",world.haze_color)
-    world.haze_changed.connect(func(c): _material.set_shader_parameter("haze_color",c))
+    _outside.shader = Shader.new()
+    _outside.shader.code = "#define OUTSIDE_MASK\n" + SHADER
+    for material in [_material, _outside]:
+        material.set_shader_parameter("atlas", Atlas.get_texture())
+    _set_haze(world.haze_color)
+    world.haze_changed.connect(_set_haze)
     world.lighting_changed.connect(_set_light)
     _set_light(world.light_level, world._last_tint)
     Settings.changed.connect(_style)
     _style()
 
 
+func _set_haze(color: Vector3) -> void:
+    for material in [_material, _outside]:
+        material.set_shader_parameter("haze_color",color)
+
+
 func _style() -> void:
-    _material.set_shader_parameter("visual_style", Settings.shader_quality)
+    for material in [_material, _outside]:
+        material.set_shader_parameter("visual_style", Settings.shader_quality)
 
 
 func _set_light(level: float, tint: Vector3) -> void:
-    _material.set_shader_parameter("light", clampf(level, 0.0, 1.35))
-    _material.set_shader_parameter("sky_tint", tint)
+    for material in [_material, _outside]:
+        material.set_shader_parameter("light", clampf(level, 0.0, 1.35))
+        material.set_shader_parameter("sky_tint", tint)
 
 
 func _exit_tree() -> void:
@@ -188,6 +208,9 @@ func _update_mask() -> void:
                 _write_mask_cell(key,true)
         _material.set_shader_parameter("mask_center",Vector2(_mask_center))
         _mask_window_dirty = false
+        for page in _pages.values():
+            if page.node.visible:
+                _check_bounds(page.node)
     else:
         for key: Vector2i in _mask_cells:
             _write_mask_cell(key,world.has_surface_uploaded(key))
@@ -214,6 +237,10 @@ func _select_pages() -> void:
                 continue
             var spacing: int = spacing_for(d)
             new_wanted[patch] = Vector3i(patch.x, spacing, patch.y)
+    for patch in _staging.keys():
+        if new_wanted.get(patch) != _staging[patch].key:
+            _staging[patch].node.queue_free()
+            _staging.erase(patch)
     _wanted = new_wanted
     _priority.clear()
     _to_upload.clear()
@@ -238,6 +265,8 @@ func _select_pages() -> void:
                     _evict_timer.start(EVICT_GPU_AFTER)
         else:
             _drawn_count += 1
+            if not page.node.visible:
+                _check_bounds(page.node)
             page.node.show()
             page.seen = _elapsed
     _trim_cache()
@@ -308,6 +337,9 @@ func _schedule() -> void:
         var patch: Vector2i = _to_upload.pop_back()
         var key: Vector3i = _wanted[patch]
         var entry: Dictionary = _cache[key]
+        if not entry.sectors.is_empty() and not _prepare(patch,key,entry.sectors):
+            _to_upload.append(patch)
+            break
         if _elapsed - float(entry.seen) > 0.45:
             cache_hits += 1
         entry.seen = _elapsed
@@ -322,7 +354,7 @@ func _schedule() -> void:
         var patch: Vector2i = _priority.pop_back()
         var key: Vector3i = _wanted[patch]
         var worker = Job.new()
-        var id: int = WorkerThreadPool.add_task(worker.build.bind(key, world.seed_value, _results, world.biome_scale, world.legacy_biomes), false, "relevo distante")
+        var id: int = WorkerThreadPool.add_task(worker.build.bind(key, world.seed_value, _results, world.biome_scale, world.legacy_biomes, true), false, "relevo distante")
         _jobs[id] = {"key": key, "worker": worker}
         _building[key] = true
     _settled = _priority.is_empty() and _to_upload.is_empty()
@@ -330,7 +362,7 @@ func _schedule() -> void:
         _trim_cache()
 
 
-func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
+func _surface(entry) -> ArrayMesh:
     var arrays: Array = []
     arrays.resize(Mesh.ARRAY_MAX)
     arrays[Mesh.ARRAY_VERTEX] = entry.v
@@ -340,25 +372,58 @@ func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
     var mesh := ArrayMesh.new()
     mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
     mesh.surface_set_material(0, _material)
+    return mesh
+
+
+# Preparar em partes, preservando a página anterior até a troca completa.
+func _prepare(patch: Vector2i, key: Vector3i, sectors: Array) -> bool:
+    if not _staging.has(patch):
+        var holder := MeshInstance3D.new()
+        holder.hide()
+        add_child(holder)
+        _staging[patch] = {"key":key,"node":holder,"index":0}
+    var state: Dictionary = _staging[patch]
+    var end: int = Time.get_ticks_usec() + [700,1400,2600][world.render_pace]
+    while state.index < sectors.size():
+        var sector = sectors[state.index]
+        state.index += 1
+        if sector.v.is_empty():
+            continue
+        var part := MeshInstance3D.new()
+        part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        part.mesh = _surface(sector)
+        state.node.add_child(part)
+        if Time.get_ticks_usec() >= end:
+            break
+    return state.index == sectors.size()
+
+
+func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
     var node: MeshInstance3D
+    if _staging.has(patch):
+        node = _staging[patch].node
+        _staging.erase(patch)
+    else:
+        node = MeshInstance3D.new()
+        node.mesh = _surface(entry)
+        add_child(node)
     if _pages.has(patch):
-        node = _pages[patch].node
+        var old: Node3D = _pages[patch].node
+        old.hide()
+        old.queue_free()
     else:
         _drawn_count += 1
-        node = MeshInstance3D.new()
-        node.position = Vector3(patch.x * SIZE, 0, patch.y * SIZE)
-        node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        add_child(node)
-    node.mesh = mesh
-    var plants: MultiMeshInstance3D = node.get_child(0) if node.get_child_count() > 0 else null
+    node.position = Vector3(patch.x * SIZE, 0, patch.y * SIZE)
+    node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _check_bounds(node)
+    var plants: MultiMeshInstance3D
     if not entry.flowers.is_empty():
         if _flower_mesh == null:
             _flower_mesh = Job.new().flower_mesh()
             _flower_mesh.surface_set_material(0,_material)
-        if plants == null:
-            plants = MultiMeshInstance3D.new()
-            plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-            node.add_child(plants)
+        plants = MultiMeshInstance3D.new()
+        plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        node.add_child(plants)
         var instances := MultiMesh.new()
         instances.transform_format = MultiMesh.TRANSFORM_3D
         instances.use_colors = true
@@ -366,10 +431,31 @@ func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
         instances.instance_count = entry.flowers.size() >> 4
         instances.buffer = entry.flowers
         plants.multimesh = instances
-    elif plants != null:
-        plants.multimesh = null
     node.show()
     _pages[patch] = {"key": key, "node": node, "seen": _elapsed}
+
+
+# O raio da simulação delimita todos os pixels brancos da máscara. Fora dele,
+# o relevo opaco pode usar o teste de profundidade antecipado. Flores mantêm alpha.
+func _check_bounds(node: MeshInstance3D) -> void:
+    var center := Vector2(_mask_center*16)+Vector2(8,8)
+    var radius := float(world.render_distance*16+10)
+    if node.mesh != null:
+        _check_part(node,node.position,center,radius)
+    else:
+        for part in node.get_children():
+            if part is MeshInstance3D:
+                _check_part(part,node.position,center,radius)
+
+
+func _check_part(part: MeshInstance3D, origin: Vector3, center: Vector2, radius: float) -> void:
+    var bounds := part.get_aabb()
+    var lo := origin + bounds.position
+    var hi := origin + bounds.end
+    var masked := hi.x>=center.x-radius and lo.x<=center.x+radius and hi.z>=center.y-radius and lo.z<=center.y+radius
+    var desired: Material = null if masked else _outside
+    if part.material_override != desired:
+        part.material_override = desired
 
 
 func _evict_hidden() -> void:

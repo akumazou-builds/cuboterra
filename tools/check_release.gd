@@ -23,6 +23,7 @@ func _check_horizon() -> void:
     var spacing: int = load("res://scripts/voxel/distant_surface.gd").spacing_for(2)
     job.build(Vector3i(-2,spacing,2),121126,result)
     var page: Dictionary = result.take_all()[0]
+    _compare_sectors(page,spacing,result)
     var tops := PackedFloat32Array()
     tops.resize(65536)
     var trunks := {}
@@ -173,3 +174,27 @@ func _check_release() -> void:
     root.get_node("Sfx").stop_playback()
     await create_timer(0.25).timeout
     quit(1 if failures else 0)
+
+
+func _compare_sectors(page: Dictionary, spacing: int, result) -> void:
+    var job = preload("res://scripts/voxel/distant_surface_job.gd").new()
+    job.build(Vector3i(-2,spacing,2),121126,result,1.0,false,true)
+    var split: Dictionary = result.take_all()[0]
+    check(split.sectors.size()==16 and split.bytes==page.bytes and split.flowers==page.flowers,"Setores alteraram a quantidade de dados")
+    var cursor := PackedInt32Array()
+    cursor.resize(16)
+    for i in range(0,page.v.size(),4):
+        var center: Vector3 = (page.v[i]+page.v[i+2])*.5
+        var slot := clampi(floori(center.x/64),0,3)+4*clampi(floori(center.z/64),0,3)
+        var part = split.sectors[slot]
+        var at := cursor[slot]
+        for n in range(4):
+            if at+n>=part.v.size() or page.v[i+n]!=part.v[at+n] or page.colors[i+n]!=part.colors[at+n] or page.uv[i+n]!=part.uv[at+n]:
+                check(false,"Face perdida ou alterada no horizonte")
+                return
+        for n in range(6):
+            if page.indices[(i>>2)*6+n]-i != part.indices[(at>>2)*6+n]-at:
+                check(false,"Triângulo alterado no horizonte")
+                return
+        cursor[slot] += 4
+    print("Setores · ",page.v.size()>>2," faces idênticas, inclusive cor, UV e índices")

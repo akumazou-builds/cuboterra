@@ -22,6 +22,15 @@ const TILES: Array[int] = [Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.GRASS_TOP, At
 # Mesmo índice de tonalidade do terreno próximo no componente UV livre.
 const TINT := [0, 1, 2, 0, 0, 0, 6, 0, 0, 4, 8, 9, 10, 11, 12, 0, 0, 0]
 
+# Cada setor contém faces inteiras. As caixas de visibilidade incluem copas e
+# superfícies que atravessam o limite. As coordenadas continuam relativas à página.
+class Sector:
+    var v := PackedVector3Array()
+    var colors := PackedColorArray()
+    var uv := PackedVector2Array()
+    var indices := PackedInt32Array()
+
+var sectors: Array[Sector] = []
 var _flowers := PackedFloat32Array()
 var _vertices := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -29,10 +38,13 @@ var _uv := PackedVector2Array()
 var _indices := PackedInt32Array()
 
 
-func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: float = 1.0, legacy_layout: bool = false) -> void:
+func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: float = 1.0, legacy_layout: bool = false, partition: bool = false) -> void:
     if results.cancelled:
         return
     var spacing: int = key.y
+    if partition and spacing == 1:
+        for n in range(16):
+            sectors.append(Sector.new())
     var half_spacing := spacing >> 1
     @warning_ignore("integer_division")
     var grid: int = SIZE / spacing
@@ -95,8 +107,11 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     if not pieces.is_empty() and not results.cancelled:
         _buildings(pieces,heights,stride,spacing)
     if not results.cancelled:
+        var bytes := _flowers.size()*4 + _vertices.size()*36 + _indices.size()*4
+        for part in sectors:
+            bytes += part.v.size()*36 + part.indices.size()*4
         results.push({"key": key, "v": _vertices, "colors": _colors, "uv": _uv, "indices": _indices,
-            "flowers": _flowers, "bytes": _flowers.size()*4 + _vertices.size() * 12 + _colors.size() * 16 + _uv.size() * 8 + _indices.size() * 4})
+            "flowers": _flowers, "bytes": bytes, "sectors":sectors})
 
 
 func _cover(col: Vector2i) -> int:
@@ -337,13 +352,34 @@ func _with_tile(color: Color, tile: int) -> Color:
 
 
 func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, axis: int = 2, tint: int = 0) -> void:
-    var i: int = _vertices.size()
-    _vertices.append_array(PackedVector3Array([a,b,c,d]))
-    _colors.append_array(PackedColorArray([color,color,color,color]))
     var face := Vector2(axis, tint)
     # Normais internas para manter a face vertical no chunk que a emitiu.
     if axis < 2:
         var inward := (b-a).cross(c-a)
         face.x += 0.125 * signf(inward.x if axis == 0 else inward.z)
-    _uv.append_array(PackedVector2Array([face,face,face,face]))
-    _indices.append_array(PackedInt32Array([i,i+1,i+2,i,i+2,i+3]))
+    if sectors.is_empty():
+        _append_face(_vertices,_colors,_uv,_indices,a,b,c,d,color,face)
+    else:
+        var x := clampi(int(a.x+c.x) >> 7,0,3)
+        var z := clampi(int(a.z+c.z) >> 7,0,3)
+        var part: Sector = sectors[x+4*z]
+        _append_face(part.v,part.colors,part.uv,part.indices,a,b,c,d,color,face)
+
+
+# Sem construir quatro Arrays e quatro PackedArrays temporários a cada face.
+func _append_face(v: PackedVector3Array, colors: PackedColorArray, uv: PackedVector2Array,
+        indices: PackedInt32Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, face: Vector2) -> void:
+    var i := v.size()
+    v.append(a)
+    v.append(b)
+    v.append(c)
+    v.append(d)
+    for corner in range(4):
+        colors.append(color)
+        uv.append(face)
+    indices.append(i)
+    indices.append(i+1)
+    indices.append(i+2)
+    indices.append(i)
+    indices.append(i+2)
+    indices.append(i+3)
