@@ -298,6 +298,7 @@ func close() -> void:
     cursor = null
     _drag_from = null
     visible = false
+    _preview.reset_pose()
     _preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
     closed.emit()
 
@@ -398,6 +399,8 @@ func _on_slot_pressed(view, button: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+    if visible and event is InputEventMouseMotion and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+        _preview.follow(event.position)
     if visible and cursor != null and event is InputEventMouseMotion:
         _cursor_view.position = event.position - Vector2(22, 22)
     if visible and event is InputEventKey and event.pressed and not event.echo:

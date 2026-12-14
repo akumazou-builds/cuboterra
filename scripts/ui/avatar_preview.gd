@@ -4,6 +4,8 @@ const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 
 var viewport: SubViewport
 var model: Node3D
+var face: Node3D
+var _last_look := Vector2.INF
 var _hands: Array[MeshInstance3D] = []
 var _armor: Array[MeshInstance3D] = []
 var _atlas_material := StandardMaterial3D.new()
@@ -50,7 +52,7 @@ func _build(player: Node) -> void:
             part.material_override = _atlas_material
     for leg in player._avatar_legs:
         _counterpart(player._avatar, leg).rotation = Vector3.ZERO
-    var face: Node3D = _counterpart(player._avatar, player._avatar_head)
+    face = _counterpart(player._avatar, player._avatar_head)
     face.position.y = player.EYE_STAND
     face.rotation = Vector3.ZERO
     for item in [player._held_world, player._left_world_item]:
@@ -84,8 +86,33 @@ func sync(player: Node) -> void:
     viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+func follow(pointer: Vector2) -> void:
+    if model == null:
+        return
+    var diff := pointer - (global_position + size * Vector2(.5,.23))
+    var yaw := atan(diff.x / 210.0)
+    var pitch := -atan(diff.y / 260.0)
+    var turn := PI + yaw * .30
+    var look := Vector3(clampf(pitch,-.52,.50), yaw * .65, 0)
+    var pose := Vector2(look.x,look.y)
+    if pose == _last_look:
+        return
+    _last_look = pose
+    model.rotation.y = turn
+    face.rotation = look
+    viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func reset_pose() -> void:
+    _last_look = Vector2.INF
+    if model != null:
+        model.rotation.y = PI - .32
+        face.rotation = Vector3.ZERO
+
+
 func _gui_input(event: InputEvent) -> void:
     if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+        _last_look = Vector2.INF
         model.rotation.y = wrapf(model.rotation.y + event.relative.x * 0.018, 0.0, TAU)
         viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
         accept_event()

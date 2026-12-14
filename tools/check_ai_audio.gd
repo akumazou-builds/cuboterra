@@ -298,6 +298,12 @@ func switch_hands() -> void:
     check(preview._hands[0].mesh == player._held_world.mesh and preview._hands[1].mesh == null,
         "retrato 3D acompanha a mão equipada")
     var model = preview.model
+    var pointer: Vector2 = preview.global_position + Vector2(450,350)
+    preview.follow(pointer)
+    check(preview.face.rotation.y > .1 and preview.face.rotation.x < 0, "rosto acompanha cursor")
+    preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+    preview.follow(pointer)
+    check(preview.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "cursor parado não redesenha prévia")
     var angle: float = model.rotation.y
     var motion := InputEventMouseMotion.new()
     motion.button_mask = MOUSE_BUTTON_MASK_LEFT
