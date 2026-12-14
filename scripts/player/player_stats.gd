@@ -65,7 +65,7 @@ func add_exhaustion(v: float) -> void:
         exhaustion += v
 
 
-## difficulty: 0 pacífico, 1 fácil, 2 normal, 3 difícil.
+## difficulty: 0 pacífico, 1 fácil, 2 normal, 3 complicado, 4 difícil.
 func tick(delta: float, difficulty: int) -> void:
     if not enabled or dead:
         return
@@ -93,7 +93,7 @@ func tick(delta: float, difficulty: int) -> void:
         starve_timer += delta
         if starve_timer >= 4.0:
             starve_timer = 0.0
-            var min_hp: float = 0.0 if difficulty >= 3 else 1.0
+            var min_hp: float = 0.0 if difficulty >= 4 else 1.0
             if health > min_hp:
                 damage(1.0, true)
     else:

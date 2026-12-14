@@ -383,7 +383,7 @@ func _world_card(w: Dictionary) -> Control:
         info.add_child(e)
     else:
         var mode: int = clampi(int(w.get("mode", 0)), 0, Ids.MODE_NAMES.size() - 1)
-        var diff: int = clampi(int(w.get("difficulty", 2)), 0, Ids.DIFFICULTY_NAMES.size() - 1)
+        var diff: int = Ids.world_difficulty(w)
         info.add_child(UI.label(str(w["name"]), 21, UI.AMBER))
         info.add_child(UI.label("Semente: %d · %s · %s" % [int(w["seed"]), Ids.MODE_NAMES[mode], Ids.DIFFICULTY_NAMES[diff]], 14, UI.TEXT_DIM))
         info.add_child(UI.label("Criado em %s · Última sessão: %s" % [UI.format_date(int(w.get("created", 0))), UI.format_date(int(w.get("last_played", 0)))], 14, UI.TEXT_DIM))
@@ -438,7 +438,7 @@ func _on_rename_confirmed() -> void:
 func _show_info(w: Dictionary) -> void:
     var id: String = w["id"]
     var mode: int = clampi(int(w.get("mode", 0)), 0, Ids.MODE_NAMES.size() - 1)
-    var diff: int = clampi(int(w.get("difficulty", 2)), 0, Ids.DIFFICULTY_NAMES.size() - 1)
+    var diff: int = Ids.world_difficulty(w)
     var kb: float = float(SaveManager.world_size_bytes(id)) / 1024.0
     var t: String = "Nome: %s\nSemente: %d\nModo: %s\nDificuldade: %s\n" % [str(w["name"]), int(w["seed"]), Ids.MODE_NAMES[mode], Ids.DIFFICULTY_NAMES[diff]]
     t += "Distância de renderização: %d chunks\n" % int(w.get("render_distance", 6))

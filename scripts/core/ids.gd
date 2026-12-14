@@ -251,7 +251,12 @@ const MODE_SURVIVAL := 0
 const MODE_CREATIVE := 1
 const MODE_HG := 2
 const MODE_NAMES := ["Sobrevivência", "Criativo", "Hunger Games"]
-const DIFFICULTY_NAMES := ["Pacífico", "Fácil", "Normal", "Difícil"]
+const DIFFICULTY_NAMES := ["Pacífico", "Fácil", "Normal", "Complicado", "Difícil"]
+
+
+static func world_difficulty(data: Dictionary) -> int:
+    var level := clampi(int(data.get("difficulty",2)),0,4)
+    return 4 if level==3 and not data.has("difficulty_v2") else level
 
 
 ## O catálogo usa diretamente todas as chaves cadastradas nas duas bases.

@@ -21,6 +21,7 @@ func run() -> void:
     await scene_changed
     current_scene._seed_random.button_pressed = false
     current_scene._seed_edit.text = "1"
+    current_scene._rd_slider.value = 6
     current_scene._on_create_confirm()
     await scene_changed
     var game = current_scene
@@ -32,6 +33,24 @@ func run() -> void:
     var origin := Vector3i(floori(game.player.position.x),112,floori(game.player.position.z))
     w.set_block(origin.x,111,origin.z,Ids.STONE)
     game.player.teleport(Vector3(origin) + Vector3(0.5,0.01,0.5))
+    var sun: float = w.light_level
+    w.light_level = 0
+    check(w.local_light(origin)==1,"escuridão total no nível 1")
+    w.light_level = .125
+    check(w.local_light(origin)==2,"nível 2 impede nascimento")
+    w.light_level = 0
+    for slot in [0,game.inventory.OFF_HAND]:
+        game.inventory.slots[slot] = Stack.new(Ids.TORCH)
+        game.inventory.changed.emit()
+        check(w.local_light(origin)>=8 and w.portable_light.is_finite(),"luz portátil na mão %d"%slot)
+        game.inventory.slots[slot] = null
+        game.inventory.changed.emit()
+        check(w.local_light(origin)==1,"apaga ao desequipar")
+    w.light_level = sun
+    check(Ids.world_difficulty({"difficulty":3})==4 and Ids.world_difficulty({"difficulty":3,"difficulty_v2":true})==3,"migração de Difícil")
+    for i in range(5):
+        game.chat._command("dificuldade "+Ids.DIFFICULTY_NAMES[i])
+        check(game.difficulty==i and game.mobs.difficulty==i,"modo "+Ids.DIFFICULTY_NAMES[i])
     var seat := origin+Vector3i.RIGHT
     var before: Vector3 = game.player.position
     for id in [Ids.CHAIR,Ids.BENCH]:
@@ -88,6 +107,25 @@ func workday(game) -> void:
     check(town.people.has(1) and town.people.has(13),"lavrador e apicultor na vila")
     if not town.people.has(1) or not town.people.has(13):
         return
+    var sun: float = w.light_level
+    w.light_level = 0
+    for tick in range(1000):
+        if w.get_block(info.center.x-35,50,info.center.z-35)>=0 and w.get_block(info.center.x+35,50,info.center.z+35)>=0:
+            break
+        await physics_frame
+    var dark := 0
+    var eligible := 0
+    for x in range(info.center.x-info.radius,info.center.x+info.radius+1):
+        for z in range(info.center.z-info.radius,info.center.z+info.radius+1):
+            var y: int = w.hostile_spawn_y(x,z)
+            if y>=0:
+                eligible+=1
+                if w.local_light(Vector3i(x,y,z))<2:
+                    dark+=1
+                    if dark<=20:
+                        print("Escuro ",Vector3i(x,y,z))
+    w.light_level = sun
+    check(eligible>0 and dark==0,"luz da vila · %d pisos elegíveis, %d escuros"%[eligible,dark])
     var farm: Dictionary = town.production.plots[1]
     var yard: Dictionary = town.production.plots[13]
     var hive: Vector3i = yard.tasks[0][0]
@@ -109,7 +147,7 @@ func workday(game) -> void:
             distinct = false
     check(distinct,"moradores sem sobreposição ao fim do expediente")
     for actor in [town.people[1],town.people[13]]:
-        print(actor.who.job," ",actor.position," destino ",actor.goal," tarefas ",actor.work_queue.size())
+        print(actor.who.job," ",actor.position," destino ",actor.goal," tarefas ",actor.work_queue.size()," rota ",actor.route.slice(0,4)," seg ",actor._segments," stalls ",actor._stalls)
     check(w.get_block(crop.x,crop.y,crop.z)==Ids.AIR and game.get_chest_slots(farm.bin).any(func(s): return s!=null and s.id==Ids.WHEAT),"trigo retirado e entregue")
     check(w.get_block(hive.x,hive.y,hive.z)==Ids.HIVE and game.get_chest_slots(yard.bin).any(func(s): return s!=null and s.id==Ids.HONEY_BOTTLE),"colmeia esvaziada e mel entregue")
     game.play_time+=121

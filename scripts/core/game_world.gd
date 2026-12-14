@@ -93,7 +93,7 @@ func _ready() -> void:
     spectator = hunger_games and bool(meta.get("spectator", false))
     action_stats = meta.get("statistics", {})
     creative = int(meta.get("mode", 0)) == Ids.MODE_CREATIVE
-    difficulty = clampi(int(meta.get("difficulty", 2)), 0, 3)
+    difficulty = Ids.world_difficulty(meta)
     play_time = float(meta.get("play_time", 0.0))
     get_tree().auto_accept_quit = false
     Settings.render_distance = clampi(int(meta.get("render_distance", Settings.render_distance)), 2, 16)
@@ -776,6 +776,8 @@ func save_game() -> void:
     meta["statistics"] = action_stats
     meta["spectator"] = spectator
     meta["time_of_day"] = sky.time_of_day
+    meta["difficulty"] = difficulty
+    meta["difficulty_v2"] = true
     meta["play_time"] = play_time
     meta["weather"] = weather.climate.save_state()
     meta["last_played"] = SaveManager.now_unix()
@@ -815,8 +817,8 @@ func debug_text() -> String:
     var drawn: int = distant_surface.draw_count() if distant_surface != null else 0
     var bi: int = clampi(world.get_biome(floori(p.x), floori(p.z)), 0, Ids.BIOME_NAMES.size() - 1)
     var trend: Vector3 = world.chunk_priority.displacement
-    return "FPS: %d\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s (luz %.2f)\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\n%s / meta 4096 MiB" % [
+    return "FPS: %d\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s · Luz local %d/9\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\n%s / meta 4096 MiB" % [
         Engine.get_frames_per_second(), p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4, trend.x, trend.y, trend.z,
-        Ids.BIOME_NAMES[bi], weather.description(), sky.clock_text(), sky.daylight, world.debug_counts(), mobs.mobs.size(), mobs.animals.size(), cached, drawn,
+        Ids.BIOME_NAMES[bi], weather.description(), sky.clock_text(), world.local_light(Vector3i(p.floor())), world.debug_counts(), mobs.mobs.size(), mobs.animals.size(), cached, drawn,
         memory,
     ]

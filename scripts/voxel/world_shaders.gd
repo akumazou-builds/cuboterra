@@ -40,6 +40,7 @@ vec3 biome_tint(int id) {
 
 const OPAQUE_HEADER := "shader_type spatial;\nrender_mode unshaded, cull_back;\n" + SAMPLE_CODE + BIOME_CODE
 const OPAQUE_CODE := OPAQUE_HEADER + """
+uniform vec4 portable = vec4(0.0);
 uniform float daylight = 1.0;
 uniform float ambient_min = 0.22;
 uniform int visual_style = 1;
@@ -52,11 +53,16 @@ void fragment() {
     }
     int tid = int(COLOR.a * 16.0 + 0.5);
     vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
-    vec3 blk = vec3(COLOR.g) * vec3(1.0, 0.80, 0.55);
+    float lamp = COLOR.g;
+    if (portable.w > 0.0) {
+        vec3 torch_offset = (INV_VIEW_MATRIX * vec4(VERTEX,1.0)).xyz - portable.xyz;
+        lamp = max(lamp, 1.0 - length(torch_offset)*0.1);
+    }
+    vec3 blk = vec3(lamp) * vec3(1.0, 0.80, 0.55);
     vec3 lit = max(max(sky, blk), vec3(ambient_min));
     vec3 col = tex.rgb * biome_tint(tid) * lit * mix(0.20, 1.0, COLOR.b);
     if (visual_style == 0) {
-        col = tex.rgb * mix(vec3(0.42),vec3(1.0),clamp(COLOR.r * daylight + COLOR.g,0.0,1.0));
+        col = tex.rgb * mix(vec3(0.42),vec3(1.0),clamp(COLOR.r * daylight + lamp,0.0,1.0));
     } else if (visual_style == 2) {
         vec3 warm = vec3(1.08,1.02,0.92);
         vec3 cool = vec3(0.84,0.93,1.10);
@@ -68,6 +74,7 @@ void fragment() {
 
 const TRANS_HEADER := "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_disabled;\n"
 const TRANS_CODE := TRANS_HEADER + SAMPLE_CODE + """
+uniform vec4 portable = vec4(0.0);
 uniform float daylight = 1.0;
 uniform float ambient_min = 0.22;
 uniform int visual_style = 1;
@@ -76,7 +83,12 @@ uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
 void fragment() {
     vec4 tex = textureLod(atlas, UV, tile_lod(UV * 512.0));
     vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
-    vec3 blk = vec3(COLOR.g) * vec3(1.0, 0.80, 0.55);
+    float lamp = COLOR.g;
+    if (portable.w > 0.0) {
+        vec3 torch_offset = (INV_VIEW_MATRIX * vec4(VERTEX,1.0)).xyz - portable.xyz;
+        lamp = max(lamp, 1.0 - length(torch_offset)*0.1);
+    }
+    vec3 blk = vec3(lamp) * vec3(1.0, 0.80, 0.55);
     vec3 lit = max(max(sky, blk), vec3(ambient_min));
     vec3 col = tex.rgb * lit * mix(0.20, 1.0, COLOR.b);
     if (visual_style > 0 && COLOR.a < 0.7) {
@@ -85,7 +97,7 @@ void fragment() {
         col *= 0.88 + 0.22 * w;
     }
     if (visual_style == 0) {
-        col = tex.rgb * mix(vec3(0.42),vec3(1.0),clamp(COLOR.r * daylight + COLOR.g,0.0,1.0));
+        col = tex.rgb * mix(vec3(0.42),vec3(1.0),clamp(COLOR.r * daylight + lamp,0.0,1.0));
     } else if (visual_style == 2) {
         vec3 warm = vec3(1.08,1.02,0.92);
         vec3 cool = vec3(0.84,0.93,1.10);

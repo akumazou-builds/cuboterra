@@ -30,6 +30,8 @@ var _last_greeting := -99.0
 var _speaking := 0.0
 var _segments := 0
 var _blocked := 0.0
+var _leg_time := 0.0
+var _detour := false
 var _flee := 0.0
 var _chat := 0.0
 var room := {}
@@ -188,6 +190,7 @@ func plan() -> void:
         return
     route.clear()
     _blocked = 0.0
+    _leg_time = 0
     var start := Vector3i(body.pos.floor())
     if not world.is_simulation_active(goal.x, goal.z):
         if _flee <= 0.0:
@@ -217,7 +220,8 @@ func plan() -> void:
         return
     _segments += 1
     var enemy: Vector3 = _enemy.position if knight and not archer and is_instance_valid(_enemy) else Vector3.INF
-    route = Nav.route(world,start,destination,body,_away if _flee > 0 else Vector3.ZERO,true,enemy)
+    route = Nav.route(world,start,destination,body,_away if _flee > 0 else Vector3.ZERO,true,enemy,_detour)
+    _detour = false
     if route.is_empty() and _stalls < 3 and _flee <= 0.0:
         _retry = .4 + .25*_stalls
         _stalls += 1
@@ -446,10 +450,16 @@ func _physics_process(delta: float) -> void:
         if not reached and absf(offset.y)<.2 and facing.length_squared()<.52 and world.contacts.contact(body,Vector3(cell)+Vector3(.5,.002,.5))!=null:
             reached = route.size()>1 and route[1].y==cell.y and world.get_block(cell.x,cell.y-1,cell.z)!=Ids.STAIRS
         if reached and absf(offset.y) < .52:
+            _leg_time = 0
             route.pop_front()
             if route.is_empty() and (_segments < 12 or cell == goal):
                 manager.enqueue(self)
         else:
+            _leg_time += delta
+            if _leg_time>2.0:
+                route.clear()
+                _detour = true
+                manager.enqueue(self)
             var pace := 5.2 if _flee>0 else (3.5 if knight else (3.25 if _returning else _speed))
             motion = facing.limit_length(delta*pace)
             if offset.y > .51 and body.on_floor and world.get_block(cell.x,cell.y-1,cell.z) != Ids.STAIRS:
@@ -463,6 +473,7 @@ func _physics_process(delta: float) -> void:
     if body.blocked_x or body.blocked_z:
         _blocked += delta
         if _blocked > .5:
+            _detour = true
             route.clear()
             manager.enqueue(self)
     else:

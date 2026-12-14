@@ -86,7 +86,7 @@ static func _escape_score(cell: Vector3i, start: Vector3i, away: Vector3) -> flo
     return offset.length() + forward * 0.65
 
 
-static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, away := Vector3.ZERO, resident: bool = false, enemy := Vector3.INF) -> Array[Vector3i]:
+static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, away := Vector3.ZERO, resident: bool = false, enemy := Vector3.INF, avoid := false) -> Array[Vector3i]:
     var frontier: Array[Vector3i] = [start]
     var previous: Dictionary = {}
     var risks: Dictionary = {}
@@ -131,6 +131,8 @@ static func route(world: Node3D, start: Vector3i, goal: Vector3i, body = null, a
                     continue
                 var g: int = int(cost[here]) + 10 + absi(dy) * 6
                 if g >= int(cost.get(next, 1000000000)) or not _step(world, here, next, body, resident):
+                    continue
+                if avoid and next!=goal and world.contacts.contact(body,Vector3(next)+Vector3(.5,.002,.5))!=null:
                     continue
                 if not risks.has(next):
                     var risk := 0

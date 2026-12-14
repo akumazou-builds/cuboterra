@@ -665,6 +665,35 @@ func get_biome(wx: int, wz: int) -> int:
     return ch.biomes[(wx & 15) + ((wz & 15) << 4)]
 
 
+var portable_light := Vector3.INF
+
+
+func set_portable_light(at: Vector3) -> void:
+    if portable_light == at:
+        return
+    portable_light = at
+    var value := Vector4(at.x,at.y,at.z,1) if at.is_finite() else Vector4.ZERO
+    mat_opaque.set_shader_parameter("portable",value)
+    mat_trans.set_shader_parameter("portable",value)
+
+
+# Apenas na tentativa de nascimento e no F3. Mesma queda radial da malha.
+func local_light(cell: Vector3i) -> int:
+    var level := clampi(1+roundi(light_level*8),1,9) if sky_exposed(cell.x,cell.y,cell.z) else 1
+    if level==9:
+        return 9
+    var nearest := 100.0
+    if portable_light.is_finite():
+        nearest = minf(nearest,portable_light.distance_squared_to(Vector3(cell)+Vector3.ONE*.5))
+    for x in range((cell.x-10)>>4,((cell.x+10)>>4)+1):
+        for z in range((cell.z-10)>>4,((cell.z+10)>>4)+1):
+            var chunk = chunks.get(Vector2i(x,z))
+            if chunk!=null and chunk.state==1:
+                for torch: Vector3i in chunk.torches:
+                    nearest = minf(nearest,float(torch.distance_squared_to(cell)))
+    return maxi(level,1+roundi(8.0*(1.0-sqrt(nearest)*.1)))
+
+
 func hostile_spawn_y(wx: int, wz: int) -> int:
     var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
     if ch == null or ch.state != 1:

@@ -155,6 +155,7 @@ func skyline(info: Dictionary, origin: Vector2i) -> Dictionary:
     for plot in info.plots.values():
         _orient(plot[0],plot[1])
         _build(info.roles[plot[2]],info.biome,plot[3])
+    _street_lights(info)
     _capture = false
     return _pieces
 
@@ -200,6 +201,34 @@ func stamp(gen, blocks: PackedByteArray, heights: PackedInt32Array, origin: Vect
         var plot: Array = plots[cell]
         _orient(plot[0],plot[1])
         _build(info.roles[plot[2]],info.biome,plot[3])
+
+    _street_lights(info)
+
+
+func _street_lights(info: Dictionary) -> void:
+    var radius: int = info.radius
+    var center: Vector3i = info.center
+    var slope: Vector2i = info.slope
+    var x0 := -radius
+    var z0 := -radius
+    var x1 := radius
+    var z1 := radius
+    if not _capture:
+        x0 = maxi(x0,_origin.x-center.x)
+        z0 = maxi(z0,_origin.y-center.z)
+        x1 = mini(x1,_origin.x-center.x+15)
+        z1 = mini(z1,_origin.y-center.z+15)
+    _orient(center,Vector2i.DOWN)
+    for x in range(x0,x1+1):
+        if posmod(x,14) not in [2,7]:
+            continue
+        for z in range(z0,z1+1):
+            if posmod(z,14) not in [2,7] or (posmod(z,14)==2 and posmod(x,14)==2):
+                continue
+            var y := _grade(x,slope.x)+_grade(z,slope.y)
+            _put(x,y,z,Ids.FENCE)
+            _put(x,y+1,z,Ids.FENCE)
+            _put(x,y+2,z,Ids.LANTERN)
 
 
 func _orient(anchor: Vector3i, front: Vector2i) -> void:

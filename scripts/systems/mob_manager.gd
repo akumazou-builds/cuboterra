@@ -9,6 +9,9 @@ const Squirrel = preload("res://scripts/systems/squirrel.gd")
 const MAX_DENS := 3
 var dens := {}
 const MAX_MOBS := 8
+const SPAWN_DELAY := [0.0,12.0,8.0,5.5,3.5]
+const SPAWN_LIMIT := [0,4,6,7,MAX_MOBS]
+var _spawn_timer := Timer.new()
 
 var world: Node3D = null
 var player: CharacterBody3D = null
@@ -34,6 +37,9 @@ func setup(p_world: Node3D, p_player: CharacterBody3D, p_drops: Node3D, p_sky: N
     drops = p_drops
     sky = p_sky
     difficulty = p_difficulty
+    add_child(_spawn_timer)
+    _spawn_timer.one_shot = true
+    _spawn_timer.timeout.connect(_spawn_tick)
     add_child(apiary)
     apiary.setup(self)
     _population_timer = Timer.new()
@@ -60,7 +66,7 @@ func _damage_for_difficulty() -> float:
         return 2.0
     if difficulty == 2:
         return 3.0
-    return 4.5
+    return 3.75 if difficulty==3 else 4.5
 
 
 func _process(_delta: float) -> void:
@@ -71,9 +77,37 @@ func _process(_delta: float) -> void:
         for m in mobs:
             if is_instance_valid(m):
                 m.set_light(lerpf(0.4,1.0,daylight))
-    if (daylight <= 0.3) != _night:
-        _night = not _night
-        request_population()
+    var dark := roundi(daylight*8)==0
+    if dark != _night:
+        _night = dark
+        if dark:
+            _schedule_spawn()
+        else:
+            _spawn_timer.stop()
+
+
+func set_level(level: int) -> void:
+    difficulty = clampi(level,0,4)
+    _spawn_timer.stop()
+    for mob in mobs:
+        mob.damage_amount = _damage_for_difficulty()
+    _schedule_spawn()
+
+
+func _schedule_spawn() -> void:
+    if _night and difficulty>0 and mobs.size()<SPAWN_LIMIT[difficulty] and _spawn_timer.is_stopped():
+        _spawn_timer.start(SPAWN_DELAY[difficulty])
+
+
+func _spawn_tick() -> void:
+    if not _night or difficulty==0:
+        return
+    for attempt in range(3):
+        var before := mobs.size()
+        _try_spawn()
+        if mobs.size()>before:
+            break
+    _schedule_spawn()
 
 func _refresh_population() -> void:
     if player.frozen:
@@ -88,8 +122,7 @@ func _refresh_population() -> void:
             mobs.remove_at(i)
         i -= 1
     _update_animals()
-    for attempt in range(2):
-        _try_spawn()
+    _schedule_spawn()
 
 
 func _update_animals() -> void:
@@ -320,7 +353,7 @@ func try_lake_monster(point: Vector3, played: float) -> bool:
 func _try_spawn() -> void:
     if difficulty == 0 or player.frozen:
         return
-    if daylight > 0.3 or mobs.size() >= MAX_MOBS:
+    if mobs.size() >= SPAWN_LIMIT[difficulty]:
         return
     var a: float = randf() * TAU
     var d: float = randf_range(18.0, 30.0)
@@ -328,8 +361,14 @@ func _try_spawn() -> void:
     var wz: int = floori(player.global_position.z + sin(a) * d)
     if not world.is_simulation_active(wx, wz):
         return
+    # Não assumir escuridão antes de chegarem os índices dos vizinhos.
+    for cx in range((wx-10)>>4,((wx+10)>>4)+1):
+        for cz in range((wz-10)>>4,((wz+10)>>4)+1):
+            var chunk = world.chunks.get(Vector2i(cx,cz))
+            if chunk==null or chunk.state!=1:
+                return
     var sy: int = world.hostile_spawn_y(wx, wz)
-    if sy >= 0:
+    if sy >= 0 and world.local_light(Vector3i(wx,sy,wz)) < 2:
         spawn_hostile(Vector3i(wx,sy,wz),randf() < .3)
 
 

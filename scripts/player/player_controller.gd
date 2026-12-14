@@ -319,7 +319,19 @@ func _armor_box(piece: int, parent: Node3D, dimensions: Vector3, offset: Vector3
     _armor[piece].append(part)
 
 
+func refresh_torch() -> void:
+    if world==null or world.mat_opaque==null:
+        return
+    var point := Vector3.INF
+    if not spectator and (_held_item_id==Ids.TORCH or _left_id==Ids.TORCH):
+        var side := -1.0 if _left_id==Ids.TORCH and (_held_item_id!=Ids.TORCH or active_left) else 1.0
+        point = head.global_position+global_basis*Vector3(.29*side,-.26,-.27)
+    world.set_portable_light(point)
+
+
 func _process(delta: float) -> void:
+    if _held_item_id==Ids.TORCH or _left_id==Ids.TORCH or world.portable_light.is_finite():
+        refresh_torch()
     _animate_player(delta)
     _update_camera()
 
@@ -425,7 +437,7 @@ func _animate_player(delta: float) -> void:
         _eye_cell = eye_cell
         _light_revision = world.terrain_revision
         _outside = world.sky_exposed(eye_cell.x, eye_cell.y, eye_cell.z)
-    var light := clampf(0.47 + world.light_level * (0.53 if _outside else 0.19), 0.47, 1.0)
+    var light := 1.0 if world.portable_light.is_finite() else clampf(0.47 + world.light_level * (0.53 if _outside else 0.19), 0.47, 1.0)
     if absf(light - _hand_light) >= 0.002:
         _hand_light = light
         for material in _view_materials:

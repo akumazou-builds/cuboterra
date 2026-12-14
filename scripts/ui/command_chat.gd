@@ -108,7 +108,7 @@ func _command(text: String) -> String:
         return "Use /ajuda para listar os comandos."
     match args[0].to_lower():
         "ajuda", "help":
-            return "/pos   /vila   /hora <dia|noite|0–23>   /clima <limpo|leve|forte|tempestade|neve>\n/modo <criativo|sobrevivencia>   /dar <id> [quantidade]   /tp <x> <y> <z>   /raio [x z]   /salvar"
+            return "/pos   /vila   /hora <dia|noite|0–23>   /clima <limpo|leve|forte|tempestade|neve>\n/modo <criativo|sobrevivencia>   /dificuldade <nome>   /dar <id> [quantidade]   /tp <x> <y> <z>   /raio [x z]   /salvar"
         "vila":
             var village: Dictionary = preload("res://scripts/voxel/villages.gd").plan(game.world.generator, Vector2i.ZERO)
             if village.is_empty():
@@ -139,6 +139,17 @@ func _command(text: String) -> String:
                 return "Coluna fora da área carregada."
             var guardian: bool = game.weather.strike_column(x,z)
             return "O raio despertou um guardião de neve." if guardian else "Raio lançado."
+        "dificuldade":
+            if args.size()==2:
+                var name_key := args[1].to_lower().replace("í","i").replace("á","a")
+                var level := ["pacifico","facil","normal","complicado","dificil"].find(name_key)
+                if level>=0:
+                    game.difficulty = level
+                    game.mobs.set_level(level)
+                    if not game.creative:
+                        game.hud._mode_label.text = "Sobrevivência · " + Ids.DIFFICULTY_NAMES[level]
+                    return "Dificuldade agora em " + Ids.DIFFICULTY_NAMES[level]
+            return "Use /dificuldade pacifico, facil, normal, complicado ou dificil."
         "modo", "gamemode":
             if game.hunger_games:
                 return "O modo Hunger Games mantém a condição de espectador."

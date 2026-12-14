@@ -99,6 +99,7 @@ func _refresh_held_item() -> void:
     var left = inventory.get_stack(inventory.OFF_HAND)
     player.set_held_item(int(stack.id) if stack != null else Ids.AIR)
     player.set_left_item(int(left.id) if left != null else Ids.AIR)
+    player.refresh_torch()
     player.refresh_armor()
 
 
