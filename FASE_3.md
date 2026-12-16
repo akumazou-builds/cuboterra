@@ -1,4 +1,10 @@
-# Cuboterra 0.1.3.3 · fase 3 concluída nos fontes
+# Cuboterra 0.1.3.3 · fase 3 em validação
+
+## Revisão de fluidez e ferraria
+
+A branch de trabalho continua em dev/0.1.3.3. O ferreiro usa o ID de tesoura existente e o estoque individual da vila. O inventário segue com 297 entradas públicas e 210 receitas. Os passos de uso e os preços estão no README.
+
+No voo, a prioridade é manter a paisagem contínua enquanto as malhas finais ficam prontas. A cobertura de uma região, o detalhe por distância e a presença de blocos simulados são medidas diferentes. Os testes, os tempos e os limites de reprodução estão em PROJECT_STATE.md. A validação em hardware integrado continua aberta.
 
 ## Conclusão nos fontes
 

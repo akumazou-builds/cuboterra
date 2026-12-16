@@ -1,5 +1,13 @@
 # Histórico do Cuboterra
 
+## 0.1.3.3 · ferraria, voo e diagnóstico
+
+- Ferreiros com martelo animado, expediente, estoque privado, fabricação e venda de tesouras, recebimento de ferro e consertos com confirmação. Os serviços preservam os atributos das peças e o estoque continua protegido.
+- Geração próxima e visível com prioridade no pool de threads. O horizonte antecipa a direção do voo, cobre lacunas, mantém uma reserva para giros e troca cada região completa. O detalhe final segue os mesmos níveis de distância.
+- Setores de 64 × 64, paredes coplanares unidas, reutilização de modelos de árvores e descarte de setores inteiramente cobertos pelos chunks locais. Cópias verticais limitadas às seções solicitadas e suas bordas.
+- Menos recálculos de prioridade e postura das criaturas. A fila de geração descarta pedidos de regiões que saíram da memória.
+- F3 com tempos de quadro, frequência, VSync e estatísticas de desenho. Testes de voo normal, voo rápido, retorno e renderização em cena fixa.
+
 ## 0.1.3.3 · ampliação de construção e vilas
 
 - 297 itens no Criativo e 210 receitas estáticas. Filtros de catálogo, busca por nome ou ID e livro de receitas com tábuas misturadas.

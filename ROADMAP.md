@@ -1,5 +1,9 @@
 # Próximos passos
 
+## 0.1.3.3 · desempenho em validação
+
+Repetir os voos da semente 121126 no notebook i3 de 10ª geração com vídeo integrado. Comparar a mesma cena na primeira versão, antes da otimização e na versão atual. Registrar VSync, frequência, resolução, tempo de quadro em movimento e em repouso, chamadas de desenho, picos e RAM. O orçamento para 300 FPS é de 3,33 ms por quadro completo. Verificar em tela como o terreno provisório dá lugar aos detalhes, principalmente ao girar, cruzar rios e voltar de teletransportes. Manter a aprovação do responsável antes de qualquer limpeza ou exportação.
+
 ## Revisão da ampliação da 0.1.3.3
 
 Antes da 0.1.3.4, acompanhar um dia de produção, compra e fechamento das casas em vilas de diferentes tamanhos. Revisar equilíbrio dos preços, navegação do barco e catálogo no Windows. Planejar uma migração do formato de blocos antes de ultrapassar o byte dos chunks. O plano das nove fases permanece em vigor.

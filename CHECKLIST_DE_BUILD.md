@@ -1,5 +1,14 @@
 # Verificações da build
 
+## 0.1.3.3 · revisão de desempenho
+
+- [x] Repetir o contrato de itens, as malhas locais em 24 combinações e as paredes nos cinco espaçamentos. Comparar setores, copas, cores, UV, índices e oclusão nas bordas.
+- [x] Conferir a prioridade nas threads, as filas após 40 teletransportes, cobertura parcial da máscara e retomada dos detalhes na parada.
+- [x] Testar conserto, cancelamento, integridade do brasão, troca de ferro e quebra da fornalha. Acompanhar o turno da tarde sem antecipar os temporizadores na semente 1.
+- [x] Medir cobertura e detalhe separadamente em voo reto e com inversão de direção. Rodar a comparação de CPU e a vista gráfica por software.
+- [ ] Conferir artefatos nas transições com ambas as câmeras, todos os estilos e pacotes de textura. Medir os intervalos reais no i3 com GPU integrada, incluindo o salvamento automático e a volta de uma vila.
+- [ ] Validar Windows e áudio audível. Manter o fechamento, a exportação e qualquer remoção pendentes de autorização.
+
 ## 0.1.3.3 · fontes
 
 - [x] Importação, lint, algoritmos e doze suítes. Catálogo com 297 IDs e slots, ícones, nomes, pilhas e 210 receitas estáticas.

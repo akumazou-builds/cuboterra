@@ -1,4 +1,12 @@
-# Cuboterra 0.1.3.3 · fase 3 concluída nos fontes
+# Cuboterra 0.1.3.3 · fase 3 em validação
+
+## Voo e desempenho
+
+O horizonte agora preenche as regiões vazias com o relevo da própria semente. A malha com mais detalhes substitui a anterior quando estiver pronta. A geração dá prioridade ao entorno e ao caminho à frente. A distância dos blocos interativos continua independente do horizonte.
+
+Abra **F3** e jogue por cinco segundos sem pausar. Consulte a média de FPS, o p95 e o maior intervalo entre quadros. Um p95 de 8 ms significa que 95% dos intervalos medidos duraram até 8 ms. O painel também mostra a frequência informada pela tela, o VSync e as chamadas e primitivas de desenho. A medição recomeça ao fechar e abrir o painel ou ao pausar.
+
+Para medir sem o limite da tela, use **Configurações → Gráficos → Sincronização vertical (VSync)**. Desligá-la durante o teste pode causar cortes na imagem. O padrão continua ligado. Compare a mesma câmera, semente, hora, clima, resolução e distância. Espere o horizonte estabilizar antes de medir a vista parada.
 
 ## Trabalho e comércio nas vilas
 
@@ -9,6 +17,9 @@ Experimente `/vila` na semente 1 durante o expediente, das 7h às 12h ou das 14h
 | Lavrador | Chegar à plantação e colher trigo sobre terra | 1 lingote |
 | Ordenhador | Alcançar uma vaca adulta em repouso, sem parede entre os dois | 2 lingotes por frasco |
 | Apicultor | Chegar ao apiário e esvaziar uma colmeia cheia | 3 lingotes por frasco |
+| Ferreiro | Trabalhar quatro segundos na fornalha e gastar dois lingotes de ferro | 4 lingotes por tesoura |
+
+Na ferraria, use o botão direito durante o expediente. Com a mão vazia, compre uma tesoura pronta. Segurando ferro, entregue dois lingotes da mochila por um de cobre. Segurando equipamento gasto, restaure sua durabilidade por dois lingotes de cobre. Confirme a oferta para concluir. O conserto conserva a pintura e a proteção. Cada ferreiro começa com quatro lingotes de ferro particulares e depende de novas entregas para continuar. A retirada da fornalha interrompe a produção.
 
 Cada produtor guarda até 32 unidades em seu estoque privado, salvo por vila e morador. A oferta mostra o produto, o preço e seu saldo de cobre. A vaca precisa de 120 segundos de jogo entre ordenhas. Beber leite recupera quatro pontos de fome e devolve o frasco. Uma vila com ordenhador pode receber uma vaca inicial quando houver espaço livre e a fauna local permitir. Se ela morrer, será preciso encontrar outra.
 

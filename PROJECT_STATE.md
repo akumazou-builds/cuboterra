@@ -1,4 +1,77 @@
-# Continuidade · Cuboterra 0.1.3.3 · fase 3 concluída nos fontes
+# Continuidade · Cuboterra 0.1.3.3 · fase 3 em validação
+
+## Revisão de desempenho e ferreiros · 1ac4c3c
+
+Código na dev/0.1.3.3, sem exportação. Base de comparação 9e5abb3, anterior à ferraria e às otimizações desta rodada. A primeira referência disponível foi a 0.1.1 de e33803c. O preset de exportação e o README.txt histórico continuam com números antigos. Revisar na etapa de empacotamento autorizada.
+
+### Voo e continuidade
+
+O vídeo de referência mostra, aos 16 s, contadores de 95% dos chunks a 272 blocos/s e 31% a 54 blocos/s. A porcentagem de cobertura abaixo usa uma métrica própria do Cuboterra. Em Linux headless a cena informa quais malhas estão prontas. Essa medida não representa FPS, pixels efetivamente rasterizados ou a quantidade de chunks simulados.
+
+`tools/bench_streaming.gd` usa o relógio real, com limite de 60 quadros/s, semente 121126, raio local 6 e altura 145. Após três segundos parados, o teste desloca o jogador sinteticamente a cada quadro durante 12,25 s. O percurso rápido mede 3.332 blocos. A cada 0,1 s o teste consulta 824 centros de chunks num leque frontal de 90° até 512 blocos. São 124 amostras em movimento e 102.176 pontos por execução. O modo de voo do jogo continua com suas velocidades originais.
+
+- **Cobertura** conta terreno local enviado ou página visível com qualquer detalhe.
+- **Local ou árvores** exige superfície local ou malha de passo 1 ou 4, níveis que incluem vegetação e construções quando existem.
+- **Detalhe da distância** exige superfície local ou nível igual ou mais detalhado que o original naquela distância. O teste de parada espera o envio de todas as páginas solicitadas, inclusive as distantes. Os valores são de uma execução por cenário.
+
+| Revisão e voo | Cobertura | Local ou árvores | Detalhe da distância | 95% de cobertura inicial | Após parar | Pico amostrado no motor |
+|---|---:|---:|---:|---:|---:|---:|
+| 9e5abb3 · 272 em linha reta | 1,44% | 1,44% | 1,44% | Não atingiu | 11,819 s | 511,2 MiB |
+| 1ac4c3c · 272 em linha reta | 100,00% | 85,85% | 25,37% | 0,343 s | 5,751 s | 519,8 MiB |
+| 1ac4c3c · 272 com giro de 180° | 100,00% | 88,29% | 42,22% | 0,404 s | 3,478 s | 579,6 MiB |
+| 1ac4c3c · 13 em linha reta | 100,00% | 95,90% | 87,01% | 0,328 s | 0,001 s | 387,4 MiB |
+
+A velocidade está em blocos por segundo. As três rotas da revisão atual atingiram todas as 287 regiões ao parar, contra 277 regiões na reta anterior. A diferença inclui a reserva de giro. Os picos amostrados do Godot não incluem toda a memória externa e de vídeo.
+
+A fila prioriza o terreno que falta. Regiões densas ainda sem malha recebem uma primeira superfície da semente em passo 8. A malha anterior permanece durante a montagem da seguinte. Em deslocamento rápido, a previsão de 200 ms dá prioridade à faixa de árvores adiante. As regiões externas avançam em paralelo. Há uma reserva em volta da câmera para os giros. A malha final usa os mesmos passos 1, 4, 8, 16 e 32. A grade de chunks interativos, o alcance dos controles e a física permanecem independentes dessa estratégia.
+
+Em duas capturas adicionais, as versões foram posicionadas em (8,5 / 145 / −1623,5), após seis segundos de voo sintético a 272 blocos/s. O desenho ficou suspenso durante o deslocamento e a simulação foi pausada para capturar a imagem. Na 9e5abb3 só se viam céu, nuvens e interface sobre a mão do jogador. Na 1ac4c3c já havia relevo, água, florestas e casas, com desníveis mais grosseiros nas bordas distantes. Essas imagens demonstram a disponibilidade de terreno nesse ponto, sem medir a fluidez de uma partida.
+
+### CPU e desenho
+
+Máquina virtual Linux, Xeon Platinum 8573C, três processadores lógicos visíveis, cota de duas CPUs. Godot Standard 4.7.2. No voo por entrada de movimento, semente 121126, raio 8 e 158,73 blocos, o teste de CPU mede entre duas sondas de `_process` ao longo de 1.200 amostras. Exclui física, apresentação e GPU. Valores em ms. A tabela usa a mediana dos percentis de três execuções, com o maior pico das três. A 0.1.1 teve uma execução indicativa.
+
+| Revisão | Mediana | p95 | p99 | Maior pico |
+|---|---:|---:|---:|---:|
+| 0.1.1 | 0,862 | 1,572 | 3,672 | 57,968 |
+| 9e5abb3 | 0,601 | 6,248 | 9,106 | 29,601 |
+| 1ac4c3c | 0,776 | 2,247 | 5,263 | 20,302 |
+
+O p95 caiu 64% em relação a 9e5abb3. O custo mediano subiu 0,175 ms com a cobertura mais ampla. Uma rodada intermediária chegou a 92,6 ms de pico. A instrumentação encontrou envios individuais de 200.540 vértices em 22,2 ms que motivaram a divisão da segunda faixa em setores. A causa de todos os picos não ficou determinada. Na medição isolada da máscara com 221 páginas, restringir as verificações às janelas antiga e nova baixou a mediana de 1,070 para 0,347 ms em 120 repetições.
+
+Renderização OpenGL Compatibility em Xvfb, Mesa llvmpipe por software, tela de 1280 × 720, qualidade média, semente 121126, raio 6, posição (8,5 / 94 / 8,5) e câmera fixa. Quatro quadros de aquecimento e 24 amostras com a simulação pausada. A medição gráfica foi feita antes da última restrição da atualização da máscara em movimento, no código 9362db3.
+
+| Revisão | Primitivas | Chamadas | Mediana por software | p95 por software |
+|---|---:|---:|---:|---:|
+| 0.1.1 | 408.164 | 404 | 412 ms | 569 ms |
+| 9e5abb3 | 1.093.428 | 405 | 879 ms | 1.247 ms |
+| 9362db3 | 604.324 | 480 | 730 ms | 1.107 ms |
+
+A cena passou a enviar 44,7% menos primitivas que a 9e5abb3 com 75 chamadas adicionais. A primeira versão usava passo 4 onde hoje há passo 1, por isso o custo das cenas não é diretamente equivalente. O VSync está ligado por padrão desde a 0.1.1. A meta de 3,33 ms por quadro completo continua pendente no notebook.
+
+### Verificação nos fontes
+
+Importação, 61 scripts do lint, algoritmos e 12 suítes em dados isolados, sem tempo fixo. Após os últimos ajustes na máscara e na tipagem, foram repetidos a importação, o lint, os algoritmos, `phase3`, `release` e os voos. Corrigidos cinco avisos do lint por anotação explícita de inteiros e uma atribuição inválida de Array no próprio teste de planos de câmera. Resultado final sem avisos do lint. O teste do horizonte compara os setores à montagem contínua, incluindo 92.096 e 49.386 faces em duas regiões, além de 65.536 alturas, 875 troncos e a equivalência das paredes antes e depois de unir faces nos cinco espaçamentos. O catálogo tem 297 entradas públicas e 210 receitas. Nenhum ID novo para o ferreiro.
+
+| expansion | phase2 | frontier | village_blocks | ai_audio | ecology | demo | lake | weather | phase3 | spawn |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 35 | 79 | 149 | 115 | 76 | 40 | 31 | 6 | 11 | 36 | 7 |
+
+Na semente 1, a simulação adicional de 123 segundos acompanhou 16 moradores durante um turno das 14h às 18h, com tempo limpo e uma colmeia preparada cheia. Sem antecipar os temporizadores, o ferreiro fabricou uma tesoura, o apicultor coletou três frascos, o ordenhador dois e dois lavradores colheram seis trigos cada. Dois salvamentos automáticos ocorreram durante o acompanhamento. A suíte de comércio verifica a confirmação e a recusa de consertos, entrega de ferro, preservação do escudo, falta de fornalha e ausência de saque.
+
+Uma nova leitura de compatibilidade preservou o escudo 371 com durabilidade 98, o caixote 74 e as nove nozes 366 no espaço 23 de um mundo da 0.1.3.2. Foram duas reaberturas com gravação intermediária.
+
+### Reprodução no Linux
+
+Usar uma pasta descartável diferente para cada execução. O teste gráfico exige sessão gráfica e diretório de dados sem mundos. Para comparar com revisões anteriores, executar o mesmo script de medição da revisão atual nas duas árvores importadas.
+
+```sh
+XDG_DATA_HOME=$(mktemp -d) godot --headless --script tools/bench_streaming.gd -- --settle
+XDG_DATA_HOME=$(mktemp -d) godot --headless --script tools/bench_streaming.gd -- --turn --settle
+XDG_DATA_HOME=$(mktemp -d) godot --headless --script tools/bench_streaming.gd -- --normal --settle
+XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --script tools/bench_route.gd -- --flight
+XDG_DATA_HOME=$(mktemp -d) godot --audio-driver Dummy --script tools/bench_render.gd
+```
 
 ## Ampliação nos fontes · 0aafb32
 
