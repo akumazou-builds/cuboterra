@@ -44,13 +44,11 @@ static func _make_sky_table(start: float, slope: float, floor_v: float) -> Packe
 
 
 ## Monta o array de blocos 18 x 130 x 18 (índice = (x+1) + (z+1)*18 + (y+1)*324).
-static func build_padded(own: PackedByteArray, xm: PackedByteArray, xp: PackedByteArray, zm: PackedByteArray, zp: PackedByteArray) -> PackedByteArray:
+static func build_padded(own: PackedByteArray, xm: PackedByteArray, xp: PackedByteArray, zm: PackedByteArray, zp: PackedByteArray, first: int = 0, last: int = 127) -> PackedByteArray:
     var pad := PackedByteArray()
-    var zero_row := PackedByteArray()
-    zero_row.resize(ROW)
-    for i in range(ROW):
-        pad.append_array(zero_row)
-    for y in range(128):
+    # resize inicializa o espaço com zeros. Manter os índices absolutos de Y.
+    pad.resize((first + 1) * PLANE)
+    for y in range(first, last + 1):
         var yo: int = y << 8
         pad.append(0)
         pad.append_array(zm.slice(yo + 240, yo + 256))
@@ -63,8 +61,7 @@ static func build_padded(own: PackedByteArray, xm: PackedByteArray, xp: PackedBy
         pad.append(0)
         pad.append_array(zp.slice(yo, yo + 16))
         pad.append(0)
-    for i in range(ROW):
-        pad.append_array(zero_row)
+    pad.resize(130 * PLANE)
     return pad
 
 
@@ -96,12 +93,12 @@ func _reset_arrays() -> void:
 
 
 ## Retorna uma lista de {"sy": int, "o": [v, uv, cor, idx] | null, "t": [...] | null}.
-func mesh_chunk(pad: PackedByteArray, hard: PackedByteArray, soft: PackedByteArray, biomes: PackedByteArray, torches: PackedInt32Array, ox: int, oz: int, mask: int, ymax: int, use_ao: bool, surface_only: bool = false, section_order: Array[int] = []) -> Array:
+func mesh_chunk(pad: PackedByteArray, hard: PackedByteArray, soft: PackedByteArray, biomes: PackedByteArray, torches: PackedInt32Array, ox: int, oz: int, mask: int, ymax: int, use_ao: bool, surface_only: bool = false, section_order: Array[int] = [], surface_floor := PackedByteArray()) -> Array:
     _torches = torches
-    var surface_floor := PackedByteArray()
     var min_y: int = 0
     if surface_only:
-        surface_floor = _surface_floor(hard)
+        if surface_floor.is_empty():
+            surface_floor = _surface_floor(hard)
         min_y = 127
         for y in surface_floor:
             min_y = mini(min_y, y)

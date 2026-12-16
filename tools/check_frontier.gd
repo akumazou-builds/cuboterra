@@ -366,8 +366,44 @@ func watch_and_wildlife(at: Vector3i) -> void:
         check(restored.homeless and restored.persistent and not g.mobs.dens.values().has(restored), "esquilo restaurado sem toca fantasma")
 
 
+func compare_partial_mesh() -> void:
+    var gen := Terrain.new(121126)
+    for key in [Vector2i(-1,-1), Vector2i(4,2)]:
+        var job = preload("res://scripts/voxel/mesh_job.gd").new()
+        job.key = key
+        job.results = preload("res://scripts/voxel/chunk_results.gd").new()
+        for offset in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+            var chunk := Chunk.new(key.x+offset.x,key.y+offset.y)
+            gen.generate_chunk(chunk)
+            chunk.blocks[63 << 8] = Ids.WATER
+            chunk.blocks[64 << 8] = Ids.WATER
+            if key.x < 0:
+                chunk.blocks[(127 << 8)+255] = Ids.STONE
+            chunk.compute_heights()
+            job.blocks_n.append(chunk.blocks)
+            job.hard_n.append(chunk.top_hard)
+            job.soft_n.append(chunk.top_soft)
+            if offset == Vector2i.ZERO:
+                job.ymax = chunk.ymax
+                job.biomes = chunk.biomes
+        job.torches = PackedInt32Array([key.x*16,65,key.y*16])
+        var pad = Mesher.build_padded.callv(job.blocks_n)
+        var hard = Mesher.build_padded_heights.callv(job.hard_n)
+        var soft = Mesher.build_padded_heights.callv(job.soft_n)
+        for surface in [true,false]:
+            job.surface_only = surface
+            for mask in [0x01,0x08,0x10,0x80,0x91,0xff]:
+                job.mask = mask
+                job.run()
+                var full := Mesher.new().mesh_chunk(pad,hard,soft,job.biomes,job.torches,
+                    key.x*16,key.y*16,mask,job.ymax,true,surface)
+                check(job.results.take_all()[0].sections == full,
+                    "malha parcial idêntica à completa em %s, máscara %d, superfície %s" % [key,mask,surface])
+
+
 func run() -> void:
     cherry_surface()
+    compare_partial_mesh()
     seed(121126)
     change_scene_to_file("res://scenes/main_menu.tscn")
     await scene_changed

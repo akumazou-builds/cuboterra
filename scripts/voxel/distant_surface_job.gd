@@ -42,7 +42,8 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     if results.cancelled:
         return
     var spacing: int = key.y
-    if partition and spacing == 1:
+    # Mesmo a segunda faixa mantém todas as árvores. Pode ultrapassar 200 mil vértices.
+    if partition and spacing <= 4:
         for n in range(16):
             sectors.append(Sector.new())
     var half_spacing := spacing >> 1

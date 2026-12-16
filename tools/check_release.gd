@@ -23,7 +23,11 @@ func _check_horizon() -> void:
     var spacing: int = load("res://scripts/voxel/distant_surface.gd").spacing_for(2)
     job.build(Vector3i(-2,spacing,2),121126,result)
     var page: Dictionary = result.take_all()[0]
-    _compare_sectors(page,spacing,result)
+    _compare_sectors(page,page.key,result)
+    var forest_key := Vector3i(0,4,-3)
+    var forest = preload("res://scripts/voxel/distant_surface_job.gd").new()
+    forest.build(forest_key,121126,result)
+    _compare_sectors(result.take_all()[0],forest_key,result)
     var tops := PackedFloat32Array()
     tops.resize(65536)
     var trunks := {}
@@ -176,9 +180,9 @@ func _check_release() -> void:
     quit(1 if failures else 0)
 
 
-func _compare_sectors(page: Dictionary, spacing: int, result) -> void:
+func _compare_sectors(page: Dictionary, key: Vector3i, result) -> void:
     var job = preload("res://scripts/voxel/distant_surface_job.gd").new()
-    job.build(Vector3i(-2,spacing,2),121126,result,1.0,false,true)
+    job.build(key,121126,result,1.0,false,true)
     var split: Dictionary = result.take_all()[0]
     check(split.sectors.size()==16 and split.bytes==page.bytes and split.flowers==page.flowers,"Setores alteraram a quantidade de dados")
     var cursor := PackedInt32Array()

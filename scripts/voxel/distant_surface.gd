@@ -348,7 +348,7 @@ func _schedule() -> void:
         _cache[key] = entry
         _upload(patch, key, entry)
         budget -= 1
-        if key.y == 1:
+        if not entry.sectors.is_empty():
             break
     while _jobs.size() < workers and not _priority.is_empty():
         var patch: Vector2i = _priority.pop_back()
