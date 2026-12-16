@@ -111,7 +111,12 @@ func run() -> void:
             if d._pages.has(patch) and d._pages[patch].key == d._wanted[patch] and d._pages[patch].node.visible:
                 full += 1
         print("SETTLE final=",full," / ",d._wanted.size()," ms=",Time.get_ticks_msec()-stop)
-        failed = full!=d._wanted.size() or not d._staging.is_empty() or not d._next.is_empty()
+        failed = full!=d._wanted.size()
+        # As revisões anteriores à montagem progressiva não tinham essas filas.
+        if "_staging" in d:
+            failed = failed or not d._staging.is_empty()
+        if "_next" in d:
+            failed = failed or not d._next.is_empty()
     game.queue_free()
     await process_frame
     await process_frame

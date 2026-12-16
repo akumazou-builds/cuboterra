@@ -198,9 +198,9 @@ func _mesh_tops(grid: int, cell: int, heights: PackedInt32Array, biomes: PackedB
 # Unir apenas trechos coplanares de mesmo material e mesmas alturas. A textura
 # se repete em coordenadas do mundo. Não atravessar limites de setores de 64.
 func _span(i: int, step: int, neighbor: int, pos: int, cells: int, heights: PackedInt32Array, biomes: PackedByteArray) -> int:
-    var y := heights[i]
-    var low := heights[i+neighbor]
-    var cover := biomes[i]
+    var y: int = heights[i]
+    var low: int = heights[i+neighbor]
+    var cover: int = biomes[i]
     var offset := pos % cells
     if offset>0 and heights[i-step]==y and heights[i-step+neighbor]==low and biomes[i-step]==cover:
         return 0
@@ -221,8 +221,8 @@ func _sides(x: int, z: int, grid: int, spacing: int, i: int, h: PackedInt32Array
     var r := l+spacing
     var n := z*spacing
     var f := n+spacing
-    var cover := biomes[i]
-    var y := h[i]
+    var cover: int = biomes[i]
+    var y: int = h[i]
     var skirt := spacing+12
     var low := mini(h[i-1],y-skirt) if x==0 else h[i-1]
     var width: int

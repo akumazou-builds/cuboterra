@@ -240,8 +240,19 @@ func _process(delta: float) -> void:
 func _mark_mask_cell(key: Vector2i) -> void:
     _mask_cells[key] = true
 
+
+# A máscara cobre 35 × 35 chunks. Incluir um de margem para copas na divisa.
+func _mask_pages(center: Vector2i, affected: Dictionary) -> void:
+    for z in range((center.y-18)>>4, ((center.y+18)>>4)+1):
+        for x in range((center.x-18)>>4, ((center.x+18)>>4)+1):
+            affected[Vector2i(x,z)] = true
+
+
 func _update_mask() -> void:
+    var changed := {}
     if _mask_window_dirty:
+        # Reativar os setores que saíram da janela, mesmo após um teletransporte.
+        _mask_pages(_mask_center,changed)
         _mask_center = Vector2i(floori(world.focus.x) >> 4,floori(world.focus.z) >> 4)
         _mask.fill(Color.BLACK)
         _mask_rows.fill(0)
@@ -250,21 +261,18 @@ func _update_mask() -> void:
                 _write_mask_cell(key,true)
         _material.set_shader_parameter("mask_center",Vector2(_mask_center))
         _mask_window_dirty = false
-        for page in _pages.values():
-            if page.node.visible:
-                _check_bounds(page.node)
+        _mask_pages(_mask_center,changed)
     else:
         # Cada célula afeta sua página e, na borda, as copas adjacentes.
-        var changed := {}
         for key: Vector2i in _mask_cells:
             _write_mask_cell(key,world.has_surface_uploaded(key))
             for z in range((key.y-1)>>4, ((key.y+1)>>4)+1):
                 for x in range((key.x-1)>>4, ((key.x+1)>>4)+1):
                     changed[Vector2i(x,z)] = true
-        for patch in changed:
-            var page = _pages.get(patch)
-            if page != null and page.node.visible and page.node.mesh == null:
-                _check_bounds(page.node)
+    for patch in changed:
+        var page = _pages.get(patch)
+        if page != null and page.node.visible:
+            _check_bounds(page.node)
     _mask_cells.clear()
     _mask_texture.update(_mask)
 

@@ -73,6 +73,11 @@ func check_visibility() -> void:
     var surface = load("res://scripts/voxel/distant_surface.gd").new()
     surface._mask = Image.create(35,35,false,Image.FORMAT_L8)
     surface._mask_rows.resize(35)
+    var affected := {}
+    surface._mask_pages(Vector2i(-17,-17),affected)
+    surface._mask_pages(Vector2i(2000,2000),affected)
+    check(affected.has(Vector2i(-3,-3)) and affected.has(Vector2i(0,0)) and affected.has(Vector2i(125,125)) and affected.size()<=32,
+        "visibilidade só visita as janelas antiga e nova no salto")
     surface._mask_center = Vector2i(-17,-17)
     var low := Vector3(-64,35,-64)
     var high := Vector3(0,90,0)
