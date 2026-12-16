@@ -107,8 +107,10 @@ func section_score(offset: Vector2i, height_difference: float) -> int:
 
 func section_order(offset: Vector2i, player_y: float) -> Array[int]:
     var sections: Array[int] = []
+    var scores := PackedInt32Array()
+    scores.resize(SECTION_COUNT)
     for sy in range(SECTION_COUNT):
         sections.append(sy)
-    sections.sort_custom(func(a: int, b: int) -> bool:
-        return section_score(offset, a * 16 + 8.0 - player_y) > section_score(offset, b * 16 + 8.0 - player_y))
+        scores[sy] = section_score(offset, sy * 16 + 8.0 - player_y)
+    sections.sort_custom(func(a: int, b: int) -> bool: return scores[a] > scores[b])
     return sections

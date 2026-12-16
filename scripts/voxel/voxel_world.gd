@@ -163,7 +163,7 @@ func _process(delta: float) -> void:
     if not _task_ids.is_empty() or not _result_buffer.is_empty():
         _reap_tasks()
         _integrate_results([1000, 2200, 3800][render_pace])
-    if not _mesh_uploads.is_empty() or not _mesh_queue.is_empty():
+    if not _mesh_uploads.is_empty() or not _mesh_queue.is_empty() or not _pending_gen.is_empty():
         _refresh_view()
         if _uploads_dirty and not _mesh_uploads.is_empty():
             _upload_visible_meshes()
@@ -401,6 +401,15 @@ func _next_visible_mesh() -> int:
     return -1
 
 
+# Reservar a fila rápida do pool para o início, o entorno imediato e a imagem atual.
+# O trabalho antecipado atrás da câmera continua na fila normal junto do horizonte.
+func _urgent(key: Vector2i, ymax: int) -> bool:
+    var offset := key - _last_focus_chunk
+    if startup_loading or offset.length_squared() <= FULL_DETAIL_RADIUS_SQUARED:
+        return true
+    return not _view_planes.is_empty() and _in_render_range(key) and _chunk_in_view(key,ymax,_view_planes)
+
+
 func _start_gen_job(key: Vector2i, ch) -> void:
     ch.requested = true
     var job = GenJob.new()
@@ -412,7 +421,7 @@ func _start_gen_job(key: Vector2i, ch) -> void:
     job.world_dir = world_dir
     job.results = _results
     _gen_inflight += 1
-    var task_id: int = WorkerThreadPool.add_task(job.run, false, "gerar_chunk")
+    var task_id: int = WorkerThreadPool.add_task(job.run, _urgent(key,127), "gerar_chunk")
     _jobs[task_id] = job
     _task_ids.append(task_id)
 
@@ -467,7 +476,7 @@ func _start_mesh_job(key: Vector2i) -> void:
     ch.meshing_mask = ch.dirty_mask
     ch.dirty_mask = 0
     _mesh_inflight += 1
-    var task_id: int = WorkerThreadPool.add_task(job.run, false, "malha_chunk")
+    var task_id: int = WorkerThreadPool.add_task(job.run, _urgent(key,ch.ymax), "malha_chunk")
     _jobs[task_id] = job
     _task_ids.append(task_id)
 

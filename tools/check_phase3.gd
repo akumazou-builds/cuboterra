@@ -69,8 +69,44 @@ func check_streaming() -> void:
     w.free()
 
 
+func check_visibility() -> void:
+    var surface = load("res://scripts/voxel/distant_surface.gd").new()
+    surface._mask = Image.create(35,35,false,Image.FORMAT_L8)
+    surface._mask_rows.resize(35)
+    surface._mask_center = Vector2i(-17,-17)
+    var low := Vector3(-64,35,-64)
+    var high := Vector3(0,90,0)
+    for z in range(-5,1):
+        for x in range(-5,1):
+            surface._write_mask_cell(Vector2i(x,z),true)
+    check(surface._covered(low,high),"setor inteiramente coberto, inclusive colunas 32 e 34")
+    surface._write_mask_cell(Vector2i(-2,-2),false)
+    check(not surface._covered(low,high),"lacuna interna mantém o setor")
+    surface._write_mask_cell(Vector2i(-2,-2),true)
+    surface._write_mask_cell(Vector2i(0,0),false)
+    check(not surface._covered(low,high),"a borda mantém a copa visível")
+    check(not surface._covered(low,high+Vector3(20,0,0)),"limite da máscara não descarta terreno")
+    var w = load("res://scripts/voxel/voxel_world.gd").new()
+    w._last_focus_chunk = Vector2i.ZERO
+    w._view_planes.append(Plane(Vector3.RIGHT,0))
+    check(w._urgent(Vector2i(1,1),80) and w._urgent(Vector2i(-5,0),80),"fila rápida para vizinhança e volumes visíveis")
+    check(not w._urgent(Vector2i(5,0),80),"geração oculta permanece na fila normal")
+    surface.world = w
+    surface._origin = Vector2i.ZERO
+    surface._priority_chunk = Vector2i.ZERO
+    surface._ahead = Vector2(0,-1)
+    surface._queue_page(Vector2i(0,1),Vector3i(0,4,1),true)
+    surface._queue_page(Vector2i(0,-2),Vector3i(0,4,-2),true)
+    check(surface._priority.back()==Vector2i(0,-2),"antecipação da mata na rota")
+    surface._queue_page(Vector2i(1,-2),Vector3i(1,8,-2),true)
+    check(surface._priority.back()==Vector2i(1,-2),"região vazia vem antes de refinamento")
+    surface.free()
+    w.free()
+
+
 func run() -> void:
     check_streaming()
+    check_visibility()
     var w = channel(false)
     w.set_block(-4, 64, 8, Ids.WATER)
     for ch in w.chunks.values():

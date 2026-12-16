@@ -77,21 +77,48 @@ void fragment() {
 }
 """
 
+# Além do fim do smoothstep, o peso da textura é exatamente zero. Só aplicar
+# em páginas sem árvores, flores e edifícios, fora da máscara em toda a região.
+const FAR_SHADER := Shaders.OPAQUE_HEADER + """
+uniform float light = 1.0;
+uniform vec3 sky_tint = vec3(1.0);
+uniform int visual_style = 1;
+void fragment() {
+    vec3 col = COLOR.rgb * max(vec3(0.22), sky_tint * light);
+    if (visual_style == 0) {
+        col = COLOR.rgb * mix(0.42, 1.0, clamp(light, 0.0, 1.0));
+    } else if (visual_style == 2) {
+        col = pow(col, vec3(0.91)) * mix(vec3(0.84,0.93,1.10), vec3(1.08,1.02,0.92), clamp(light,0.0,1.0));
+    }
+    ALBEDO = aerial(col, length(VERTEX));
+}
+"""
+
 var world: Node3D
 var camera: Camera3D
 var _results = Results.new()
 var _material: ShaderMaterial
 var _outside := ShaderMaterial.new()
+var _far := ShaderMaterial.new()
+var _mask_rows := PackedInt64Array()
 var _flower_mesh: ArrayMesh
 var _mask: Image
 var _mask_texture: ImageTexture
+# _wanted é o detalhe definitivo. _next guarda a etapa em andamento por região.
 var _wanted: Dictionary = {}
+var _next: Dictionary = {}
 var _priority: Array[Vector2i] = []
 var _to_upload: Array[Vector2i] = []
+var _far_queue: Array[Vector2i] = []
+var _far_jobs := 0
 var _staging := {}
 var _drawn_count := 0
 var _settled: bool = false
 var _last_priority_revision: int = -1
+var _motion_sample := Vector3.ZERO
+var _motion_time := 0.0
+var _ahead := Vector2.ZERO
+var _scores := {}
 var _priority_chunk := Vector2i(1000000, 1000000)
 var _jobs: Dictionary = {}
 var _building: Dictionary = {}
@@ -120,6 +147,7 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
     _evict_timer.timeout.connect(_evict_hidden)
     add_child(_evict_timer)
     Settings.changed.connect(_trim_cache)
+    _mask_rows.resize(MASK_SIZE)
     _mask = Image.create(MASK_SIZE, MASK_SIZE, false, Image.FORMAT_L8)
     _mask.fill(Color.BLACK)
     _mask_texture = ImageTexture.create_from_image(_mask)
@@ -132,6 +160,8 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
     _outside.shader.code = "#define OUTSIDE_MASK\n" + SHADER
     for material in [_material, _outside]:
         material.set_shader_parameter("atlas", Atlas.get_texture())
+    _far.shader = Shader.new()
+    _far.shader.code = FAR_SHADER
     _set_haze(world.haze_color)
     world.haze_changed.connect(_set_haze)
     world.lighting_changed.connect(_set_light)
@@ -141,17 +171,17 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
 
 
 func _set_haze(color: Vector3) -> void:
-    for material in [_material, _outside]:
+    for material in [_material, _outside, _far]:
         material.set_shader_parameter("haze_color",color)
 
 
 func _style() -> void:
-    for material in [_material, _outside]:
+    for material in [_material, _outside, _far]:
         material.set_shader_parameter("visual_style", Settings.shader_quality)
 
 
 func _set_light(level: float, tint: Vector3) -> void:
-    for material in [_material, _outside]:
+    for material in [_material, _outside, _far]:
         material.set_shader_parameter("light", clampf(level, 0.0, 1.35))
         material.set_shader_parameter("sky_tint", tint)
 
@@ -178,6 +208,17 @@ func draw_count() -> int:
 func _process(delta: float) -> void:
     _elapsed += delta
     var p: Vector3 = camera.global_position
+    if _motion_time == 0.0:
+        _motion_time = _elapsed
+        _motion_sample = p
+    elif _elapsed-_motion_time >= .20:
+        var offset := Vector2(p.x-_motion_sample.x,p.z-_motion_sample.z)
+        var heading := offset.normalized() if offset.length() > 40.0*(_elapsed-_motion_time) and offset.length() < SIZE else Vector2.ZERO
+        if heading.distance_squared_to(_ahead) > .10:
+            _ahead = heading
+            _last_priority_revision = -1
+        _motion_sample = p
+        _motion_time = _elapsed
     var center := Vector2i(floori(p.x) >> 8, floori(p.z) >> 8)
     var forward: Vector3 = -camera.global_basis.z
     var radius: int = radius_for(p.y)
@@ -203,6 +244,7 @@ func _update_mask() -> void:
     if _mask_window_dirty:
         _mask_center = Vector2i(floori(world.focus.x) >> 4,floori(world.focus.z) >> 4)
         _mask.fill(Color.BLACK)
+        _mask_rows.fill(0)
         for key: Vector2i in world.chunks:
             if world.has_surface_uploaded(key):
                 _write_mask_cell(key,true)
@@ -212,8 +254,17 @@ func _update_mask() -> void:
             if page.node.visible:
                 _check_bounds(page.node)
     else:
+        # Cada célula afeta sua página e, na borda, as copas adjacentes.
+        var changed := {}
         for key: Vector2i in _mask_cells:
             _write_mask_cell(key,world.has_surface_uploaded(key))
+            for z in range((key.y-1)>>4, ((key.y+1)>>4)+1):
+                for x in range((key.x-1)>>4, ((key.x+1)>>4)+1):
+                    changed[Vector2i(x,z)] = true
+        for patch in changed:
+            var page = _pages.get(patch)
+            if page != null and page.node.visible and page.node.mesh == null:
+                _check_bounds(page.node)
     _mask_cells.clear()
     _mask_texture.update(_mask)
 
@@ -221,6 +272,23 @@ func _write_mask_cell(key: Vector2i, ready: bool) -> void:
     var pixel := key-_mask_center+Vector2i(17,17)
     if pixel.x>=0 and pixel.y>=0 and pixel.x<MASK_SIZE and pixel.y<MASK_SIZE:
         _mask.set_pixelv(pixel,Color.WHITE if ready else Color.BLACK)
+        if ready:
+            _mask_rows[pixel.y] |= 1 << pixel.x
+        else:
+            _mask_rows[pixel.y] &= ~(1 << pixel.x)
+
+
+# Margem conservadora para arredondamento e para o deslocamento das paredes no shader.
+func _covered(lo: Vector3, hi: Vector3) -> bool:
+    var a := Vector2i(floori(lo.x-.125)>>4,floori(lo.z-.125)>>4) - _mask_center + Vector2i(17,17)
+    var b := Vector2i(floori(hi.x+.125)>>4,floori(hi.z+.125)>>4) - _mask_center + Vector2i(17,17)
+    if a.x<0 or a.y<0 or b.x>=MASK_SIZE or b.y>=MASK_SIZE:
+        return false
+    var bits := ((1 << (b.x-a.x+1))-1) << a.x
+    for row in range(a.y,b.y+1):
+        if (_mask_rows[row] & bits) != bits:
+            return false
+    return true
 
 
 func _select_pages() -> void:
@@ -233,26 +301,40 @@ func _select_pages() -> void:
             if d > _view_radius * _view_radius:
                 continue
             var patch: Vector2i = _origin + offset
-            if d > 2 and not _within_view(patch, planes):
-                continue
             var spacing: int = spacing_for(d)
+            if d > 2 and not _within_view(patch, planes):
+                if d > 8:
+                    continue
+                # Antecipar giros bruscos. Atrás da câmera basta o relevo de reserva.
+                spacing = mini(8,_pages[patch].key.y) if _pages.has(patch) else 8
+            # Uma região extra na direção do voo, sem mexer na distância da simulação.
+            if spacing==8 and not _ahead.is_zero_approx() and _in_corridor(patch):
+                spacing = 4
             new_wanted[patch] = Vector3i(patch.x, spacing, patch.y)
-    for patch in _staging.keys():
-        if new_wanted.get(patch) != _staging[patch].key:
-            _staging[patch].node.queue_free()
-            _staging.erase(patch)
     _wanted = new_wanted
+    _next.clear()
     _priority.clear()
+    _far_queue.clear()
     _to_upload.clear()
     _drawn_count = 0
     for patch: Vector2i in _wanted:
         var key: Vector3i = _wanted[patch]
         if _pages.has(patch) and _pages[patch].key == key:
             continue
-        if _cache.has(key):
-            _to_upload.append(patch)
-        elif not _building.has(key):
-            _priority.append(patch)
+        # Se não há relevo ainda, preencher o vazio com o próprio terreno da seed
+        # antes de gerar as 65.536 colunas e as árvores. Nunca rebaixar uma página.
+        if key.y < 8 and not _pages.has(patch) and not _cache.has(key) and not _building.has(key):
+            key = Vector3i(key.x,8,key.z)
+        elif key.y == 1 and _pages.has(patch) and _pages[patch].key.y > 4:
+            key = _intermediate(patch,key)
+        _queue_page(patch,key)
+    # A troca de direção pode alterar a etapa de uma região ainda em montagem.
+    for patch in _staging.keys():
+        if _next.get(patch) != _staging[patch].key:
+            _staging[patch].node.queue_free()
+            _staging.erase(patch)
+    _far_queue.sort_custom(func(a: Vector2i,b: Vector2i) -> bool:
+        return a.distance_squared_to(_origin) > b.distance_squared_to(_origin))
     _sort_priority()
     _settled = false
     for patch: Vector2i in _pages:
@@ -265,11 +347,25 @@ func _select_pages() -> void:
                     _evict_timer.start(EVICT_GPU_AFTER)
         else:
             _drawn_count += 1
-            if not page.node.visible:
+            if not page.node.visible or page.node.mesh != null:
                 _check_bounds(page.node)
             page.node.show()
             page.seen = _elapsed
     _trim_cache()
+
+
+func _queue_page(patch: Vector2i, key: Vector3i, ordered := false) -> void:
+    _next[patch] = key
+    if _building.has(key) and not _cache.has(key):
+        return
+    if key.y>=16 and not _cache.has(key) and not _pages.has(patch):
+        _far_queue.append(patch)
+        return
+    var queue := _to_upload if _cache.has(key) else _priority
+    if ordered:
+        _insert_by_score(queue,patch)
+    else:
+        queue.append(patch)
 
 
 static func spacing_for(distance_squared: int) -> int:
@@ -295,6 +391,8 @@ func _integrate() -> void:
     for id in _jobs.keys():
         if WorkerThreadPool.is_task_completed(id):
             WorkerThreadPool.wait_for_task_completion(id)
+            if _jobs[id].far_job:
+                _far_jobs -= 1
             _building.erase(_jobs[id].key)
             _jobs.erase(id)
     var ready: Array = _results.take_all()
@@ -303,8 +401,8 @@ func _integrate() -> void:
         entry.seen = _elapsed
         _cache[entry.key] = entry
         var patch := Vector2i(entry.key.x, entry.key.z)
-        if _wanted.get(patch) == entry.key:
-            _to_upload.append(patch)
+        if _next.get(patch) == entry.key:
+            _insert_by_score(_to_upload,patch)
             _settled = false
     if not ready.is_empty():
         _trim_cache()
@@ -313,16 +411,59 @@ func _integrate() -> void:
 func _sort_priority() -> void:
     _last_priority_revision = world.chunk_priority.revision
     _priority_chunk = Vector2i(floori(world.focus.x) >> 4, floori(world.focus.z) >> 4)
-    var scores: Dictionary = {}
+    _scores.clear()
     for patch in _priority + _to_upload:
-        var first: Vector2i = patch * PAGE_CHUNKS
-        var nearest := Vector2i(
-            clampi(_priority_chunk.x, first.x, first.x + PAGE_CHUNKS - 1),
-            clampi(_priority_chunk.y, first.y, first.y + PAGE_CHUNKS - 1))
-        scores[patch] = world.chunk_priority.chunk_score(nearest - _priority_chunk)
-    var by_score := func(a: Vector2i, b: Vector2i) -> bool: return scores[a] < scores[b]
-    _priority.sort_custom(by_score)
-    _to_upload.sort_custom(by_score)
+        _scores[patch] = _page_score(patch)
+    _priority.sort_custom(_by_score)
+    _to_upload.sort_custom(_by_score)
+
+
+func _page_score(patch: Vector2i) -> int:
+    var first: Vector2i = patch * PAGE_CHUNKS
+    var nearest := Vector2i(
+        clampi(_priority_chunk.x, first.x, first.x + PAGE_CHUNKS - 1),
+        clampi(_priority_chunk.y, first.y, first.y + PAGE_CHUNKS - 1))
+    var score: int = world.chunk_priority.chunk_score(nearest - _priority_chunk)
+    if _needs_cover(patch):
+        return 20000000+score
+    if _on_route(patch):
+        return 10000000+score
+    return score
+
+
+func _by_score(a: Vector2i, b: Vector2i) -> bool:
+    return _scores[a] < _scores[b]
+
+
+func _insert_by_score(queue: Array[Vector2i], patch: Vector2i) -> void:
+    _scores[patch] = _page_score(patch)
+    queue.insert(queue.bsearch_custom(patch,_by_score),patch)
+
+
+func _intermediate(patch: Vector2i, target: Vector3i) -> Vector3i:
+    if _cache.has(target) or _building.has(target):
+        return target
+    var forest := Vector3i(target.x,4,target.z)
+    if _building.has(forest) or _staging.has(patch) or _in_corridor(patch):
+        return forest
+    return target
+
+
+func _on_route(patch: Vector2i) -> bool:
+    return _next[patch].y == 4 and _in_corridor(patch)
+
+
+func _in_corridor(patch: Vector2i) -> bool:
+    var center := Vector2(patch*SIZE) + Vector2(128,128)
+    var offset := center-Vector2(world.focus.x,world.focus.z)
+    if _ahead.is_zero_approx():
+        var look := Vector2(_direction.x,_direction.z).normalized()
+        return offset.dot(look) > 0 and absf(offset.cross(look)) < 200 and offset.length_squared() < 512*512
+    return offset.dot(_ahead) > -64.0 and absf(offset.cross(_ahead)) < 320.0
+
+
+func _needs_cover(patch: Vector2i) -> bool:
+    return not _pages.has(patch) and _next[patch].y >= 8 and patch.distance_squared_to(_origin) <= 16
 
 
 func _schedule() -> void:
@@ -335,7 +476,7 @@ func _schedule() -> void:
     var workers: int = [1, 2, 3][world.render_pace]
     while budget > 0 and not _to_upload.is_empty():
         var patch: Vector2i = _to_upload.pop_back()
-        var key: Vector3i = _wanted[patch]
+        var key: Vector3i = _next[patch]
         var entry: Dictionary = _cache[key]
         if not entry.sectors.is_empty() and not _prepare(patch,key,entry.sectors):
             _to_upload.append(patch)
@@ -347,19 +488,40 @@ func _schedule() -> void:
         _cache.erase(key)
         _cache[key] = entry
         _upload(patch, key, entry)
+        _next.erase(patch)
+        if _wanted[patch] != key:
+            var target: Vector3i = _wanted[patch]
+            if key.y>4 and target.y==1:
+                target = _intermediate(patch,target)
+            _queue_page(patch,target,true)
         budget -= 1
         if not entry.sectors.is_empty():
             break
-    while _jobs.size() < workers and not _priority.is_empty():
-        var patch: Vector2i = _priority.pop_back()
-        var key: Vector3i = _wanted[patch]
-        var worker = Job.new()
-        var id: int = WorkerThreadPool.add_task(worker.build.bind(key, world.seed_value, _results, world.biome_scale, world.legacy_biomes, true), false, "relevo distante")
-        _jobs[id] = {"key": key, "worker": worker}
-        _building[key] = true
-    _settled = _priority.is_empty() and _to_upload.is_empty()
+    while not _priority.is_empty():
+        var patch: Vector2i = _priority.back()
+        var urgent := _needs_cover(patch) or _on_route(patch)
+        # Um pedido curto pode passar à frente das malhas densas já em voo.
+        if _jobs.size()-_far_jobs >= workers + int(urgent):
+            break
+        _priority.pop_back()
+        _launch(_next[patch],urgent,false)
+    # As regiões externas custam poucas centenas de faces. Manter uma faixa de
+    # trabalho curta evita que toda a linha do horizonte espere pelas florestas.
+    var outer_budget := 1 if world.render_pace==0 else 2
+    while _far_jobs < outer_budget and not _far_queue.is_empty():
+        _launch(_next[_far_queue.pop_back()],true,true)
+    _settled = _priority.is_empty() and _to_upload.is_empty() and _far_queue.is_empty()
     if _settled:
         _trim_cache()
+
+
+func _launch(key: Vector3i, urgent: bool, far_job: bool) -> void:
+    var worker = Job.new()
+    var task: Callable = worker.build.bind(key, world.seed_value, _results, world.biome_scale, world.legacy_biomes, true)
+    var id: int = WorkerThreadPool.add_task(task,urgent,"relevo distante")
+    _jobs[id] = {"key": key, "worker": worker, "far_job": far_job}
+    _building[key] = true
+    _far_jobs += int(far_job)
 
 
 func _surface(entry) -> ArrayMesh:
@@ -441,7 +603,14 @@ func _check_bounds(node: MeshInstance3D) -> void:
     var center := Vector2(_mask_center*16)+Vector2(8,8)
     var radius := float(world.render_distance*16+10)
     if node.mesh != null:
-        _check_part(node,node.position,center,radius)
+        # A câmera pode percorrer 256 blocos antes de _select_pages rodar de novo.
+        var offset := (Vector2i(floori(node.position.x)>>8,floori(node.position.z)>>8)-_origin).abs()
+        var gap := Vector2i(maxi(0,offset.x-1),maxi(0,offset.y-1))
+        if gap.length_squared() > 9:
+            if node.material_override != _far:
+                node.material_override = _far
+        else:
+            _check_part(node,node.position,center,radius)
     else:
         for part in node.get_children():
             if part is MeshInstance3D:
@@ -453,6 +622,8 @@ func _check_part(part: MeshInstance3D, origin: Vector3, center: Vector2, radius:
     var lo := origin + bounds.position
     var hi := origin + bounds.end
     var masked := hi.x>=center.x-radius and lo.x<=center.x+radius and hi.z>=center.y-radius and lo.z<=center.y+radius
+    if part.get_parent() != self:
+        part.visible = not masked or not _covered(lo,hi)
     var desired: Material = null if masked else _outside
     if part.material_override != desired:
         part.material_override = desired
@@ -492,7 +663,7 @@ func _trim_cache() -> void:
     for key: Vector3i in _cache:
         var patch := Vector2i(key.x, key.z)
         # A GPU já tem sua cópia depois do envio. Proteja apenas envios pendentes.
-        if _wanted.get(patch) == key and (not _pages.has(patch) or _pages[patch].key != key):
+        if _next.get(patch) == key:
             continue
         discard.append(key)
         _bytes -= int(_cache[key].bytes)

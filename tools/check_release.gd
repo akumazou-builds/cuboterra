@@ -110,6 +110,7 @@ func _audit_palette(catalog: Array) -> void:
 
 func _check_release() -> void:
     _check_horizon()
+    _check_walls()
     var sample := Image.create(512, 512, false, Image.FORMAT_RGBA8)
     sample.fill(Color.BLUE)
     sample.fill_rect(Rect2i(32, 0, 32, 32), Color.RED)
@@ -202,3 +203,36 @@ func _compare_sectors(page: Dictionary, key: Vector3i, result) -> void:
                 return
         cursor[slot] += 4
     print("Setores · ",page.v.size()>>2," faces idênticas, inclusive cor, UV e índices")
+
+# Expandir só durante o teste. Conferir posição, sentido, cor, UV e repetições
+# das paredes antes e depois de unir faces vizinhas.
+func _wall_cells(job, spacing: int) -> Dictionary:
+    var cells := {}
+    for i in range(0,job._vertices.size(),4):
+        var start: Vector3 = job._vertices[i]
+        var end: Vector3 = job._vertices[i+3]
+        var delta := end-start
+        var step := delta.sign()*spacing
+        for n in roundi(delta.length()/spacing):
+            var record := var_to_bytes([start+step*n,step,job._vertices[i+1].y,job._colors[i],job._uv[i]])
+            cells[record] = cells.get(record,0)+1
+    return cells
+
+
+func _check_walls() -> void:
+    var results = preload("res://scripts/voxel/chunk_results.gd").new()
+    for spacing in [1,4,8,16,32]:
+        var grid := int(128.0/spacing)
+        var h := PackedInt32Array()
+        var b := PackedByteArray()
+        for z in range(-1,grid+1):
+            for x in range(-1,grid+1):
+                h.append(48 + 7*((x>>2)&1) - 2*((z>>3)&1))
+                b.append([0,3,5,8,10][((x>>3)+(z>>2))%5])
+        var direct = preload("res://scripts/voxel/distant_surface_job.gd").new()
+        direct._mesh_walls(grid,spacing,h,b,results,false)
+        var merged = preload("res://scripts/voxel/distant_surface_job.gd").new()
+        merged._mesh_walls(grid,spacing,h,b,results)
+        check(_wall_cells(direct,spacing)==_wall_cells(merged,spacing),"Parede divergente com passo %s" % spacing)
+        check(merged._vertices.size()<direct._vertices.size(),"Nenhuma parede unida com passo %s" % spacing)
+    print("Paredes · passo 1, 4, 8, 16 e 32")

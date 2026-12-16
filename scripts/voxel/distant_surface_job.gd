@@ -30,6 +30,27 @@ class Sector:
     var uv := PackedVector2Array()
     var indices := PackedInt32Array()
 
+# Padrão de duas faces triangulares por quadrilátero, imutável entre workers.
+# Se um setor exceder o tamanho desta tabela, continua com a montagem direta.
+const INDEX_FACES := 16384
+static var TREE_INDICES := _index_table()
+
+
+static func _index_table() -> PackedInt32Array:
+    var data := PackedInt32Array()
+    data.resize(INDEX_FACES*6)
+    for n in INDEX_FACES:
+        var base := n*4
+        var i := n*6
+        data[i] = base
+        data[i+1] = base+1
+        data[i+2] = base+2
+        data[i+3] = base
+        data[i+4] = base+2
+        data[i+5] = base+3
+    return data
+
+
 var sectors: Array[Sector] = []
 var _flowers := PackedFloat32Array()
 var _vertices := PackedVector3Array()
@@ -93,16 +114,7 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
             if spacing == 1 and col.y in [Ids.BIOME_MEADOW,Ids.BIOME_LAVENDER] and col.x >= Terrain.SEA_LEVEL+2 and x >= 0 and z >= 0 and x < grid and z < grid:
                 _flower(gen,key.x*SIZE+x,key.z*SIZE+z,col.y,Vector3(x,heights[i],z))
     _mesh_tops(grid, spacing, heights, biomes)
-    for z in range(grid):
-        if results.cancelled:
-            return
-        for x in range(grid):
-            var i: int = x + 1 + (z + 1) * stride
-            var level: int = heights[i]
-            if (x > 0 and z > 0 and x < grid-1 and z < grid-1 and heights[i-1] >= level
-                    and heights[i+1] >= level and heights[i-stride] >= level and heights[i+stride] >= level):
-                continue
-            _sides(x, z, grid, spacing, level, [heights[i - 1], heights[i + 1], heights[i - stride], heights[i + stride]], biomes[i])
+    _mesh_walls(grid,spacing,heights,biomes,results)
     if spacing <= 4 and not results.cancelled:
         _mesh_trees(key, gen, samples, grid, town, plaza)
     if not pieces.is_empty() and not results.cancelled:
@@ -113,6 +125,20 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
             bytes += part.v.size()*36 + part.indices.size()*4
         results.push({"key": key, "v": _vertices, "colors": _colors, "uv": _uv, "indices": _indices,
             "flowers": _flowers, "bytes": bytes, "sectors":sectors})
+
+
+func _mesh_walls(grid: int, spacing: int, heights: PackedInt32Array, biomes: PackedByteArray, results, merge: bool = true) -> void:
+    var stride := grid+2
+    for z in range(grid):
+        if results.cancelled:
+            return
+        for x in range(grid):
+            var i: int = x + 1 + (z + 1) * stride
+            var level: int = heights[i]
+            if (x > 0 and z > 0 and x < grid-1 and z < grid-1 and heights[i-1] >= level
+                    and heights[i+1] >= level and heights[i-stride] >= level and heights[i+stride] >= level):
+                continue
+            _sides(x,z,grid,spacing,i,heights,biomes,merge)
 
 
 func _cover(col: Vector2i) -> int:
@@ -169,21 +195,56 @@ func _mesh_tops(grid: int, cell: int, heights: PackedInt32Array, biomes: PackedB
             _quad(Vector3(l,level,n), Vector3(r,level,n), Vector3(r,level,f), Vector3(l,level,f), _with_tile(COLORS[cover], TILES[cover]), 2, TINT[cover])
 
 
-func _sides(x: int, z: int, grid: int, spacing: int, y: int, neighbors: Array, cover: int) -> void:
-    var l: float = float(x * spacing)
-    var r: float = l + spacing
-    var n: float = float(z * spacing)
-    var f: float = n + spacing
-    # Bainhas verticais nas bordas mantêm níveis de detalhe adjacentes fechados.
-    var skirt: int = spacing + 12
-    var left: int = mini(neighbors[0], y-skirt) if x == 0 else neighbors[0]
-    var right: int = mini(neighbors[1], y-skirt) if x == grid-1 else neighbors[1]
-    var near: int = mini(neighbors[2], y-skirt) if z == 0 else neighbors[2]
-    var far: int = mini(neighbors[3], y-skirt) if z == grid-1 else neighbors[3]
-    _wall(Vector2(l,n), Vector2(l,f), left, y, cover, 0)
-    _wall(Vector2(r,f), Vector2(r,n), right, y, cover, 0)
-    _wall(Vector2(r,n), Vector2(l,n), near, y, cover, 1)
-    _wall(Vector2(l,f), Vector2(r,f), far, y, cover, 1)
+# Unir apenas trechos coplanares de mesmo material e mesmas alturas. A textura
+# se repete em coordenadas do mundo. Não atravessar limites de setores de 64.
+func _span(i: int, step: int, neighbor: int, pos: int, cells: int, heights: PackedInt32Array, biomes: PackedByteArray) -> int:
+    var y := heights[i]
+    var low := heights[i+neighbor]
+    var cover := biomes[i]
+    var offset := pos % cells
+    if offset>0 and heights[i-step]==y and heights[i-step+neighbor]==low and biomes[i-step]==cover:
+        return 0
+    var length := 1
+    while offset+length < cells:
+        var next := i+length*step
+        if heights[next]!=y or heights[next+neighbor]!=low or biomes[next]!=cover:
+            break
+        length += 1
+    return length
+
+
+func _sides(x: int, z: int, grid: int, spacing: int, i: int, h: PackedInt32Array, biomes: PackedByteArray, merge: bool) -> void:
+    var stride := grid+2
+    @warning_ignore("integer_division")
+    var cells := 64 / spacing if merge else 1
+    var l := x*spacing
+    var r := l+spacing
+    var n := z*spacing
+    var f := n+spacing
+    var cover := biomes[i]
+    var y := h[i]
+    var skirt := spacing+12
+    var low := mini(h[i-1],y-skirt) if x==0 else h[i-1]
+    var width: int
+    if low < y:
+        width = _span(i,stride,-1,z,cells,h,biomes)*spacing
+        if width>0:
+            _wall(Vector2(l,n),Vector2(l,n+width),low,y,cover,0)
+    low = mini(h[i+1],y-skirt) if x==grid-1 else h[i+1]
+    if low < y:
+        width = _span(i,stride,1,z,cells,h,biomes)*spacing
+        if width>0:
+            _wall(Vector2(r,n+width),Vector2(r,n),low,y,cover,0)
+    low = mini(h[i-stride],y-skirt) if z==0 else h[i-stride]
+    if low < y:
+        width = _span(i,1,-stride,x,cells,h,biomes)*spacing
+        if width>0:
+            _wall(Vector2(l+width,n),Vector2(l,n),low,y,cover,1)
+    low = mini(h[i+stride],y-skirt) if z==grid-1 else h[i+stride]
+    if low < y:
+        width = _span(i,1,stride,x,cells,h,biomes)*spacing
+        if width>0:
+            _wall(Vector2(l,f),Vector2(l+width,f),low,y,cover,1)
 
 
 func _wall(start: Vector2, end: Vector2, low: int, high: int, cover: int, axis: int) -> void:
@@ -276,6 +337,7 @@ func flower_mesh() -> ArrayMesh:
 
 
 func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town: Dictionary, plaza: Vector2i) -> void:
+    var models := {}
     var base_x: int = key.x * SIZE
     var base_z: int = key.z * SIZE
     for z in range(0, SIZE, 4):
@@ -298,6 +360,25 @@ func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town:
                 if ground.x >= 0:
                     continue
             var y := col.x + 1
+            # As copas que cruzam setores continuam sendo distribuídas face a face.
+            # As demais podem reutilizar o mesmo modelo transladado em lote.
+            var height: int = gen.tree_height(col.y, seed_value)
+            var part: Sector
+            var before := 0
+            var variant := Vector3i(col.y,height,((seed_value>>12)&3)*2+(seed_value&1))
+            if not sectors.is_empty() and (px&63)>=3 and (px&63)<=59 and (pz&63)>=3 and (pz&63)<=59:
+                part = sectors[(px>>6)+4*(pz>>6)]
+                before = part.v.size()
+                if models.has(variant):
+                    var model: Dictionary = models[variant]
+                    var first := part.indices.size()
+                    if first+model.count <= TREE_INDICES.size():
+                        var shift := Transform3D(Basis.IDENTITY,Vector3(px,y,pz)-model.origin)
+                        part.v.append_array(shift * model.v)
+                        part.colors.append_array(model.colors)
+                        part.uv.append_array(model.uv)
+                        part.indices.append_array(TREE_INDICES.slice(first,first+model.count))
+                        continue
             var pine: bool = col.y in [Ids.BIOME_MOUNTAINS, Ids.BIOME_SNOWY]
             var crown: Color = _with_tile(Color("#426137") if pine else Color("#55723a"), Atlas.LEAVES_PINE if pine else Atlas.LEAVES)
             if col.y == Ids.BIOME_CHERRY:
@@ -309,7 +390,6 @@ func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town:
             var bark: Color = _with_tile(Color("#614934"), Atlas.PINE_LOG_SIDE if pine else DB.icon_tile(gen.forest_log(col.y,seed_value)))
             if col.y == Ids.BIOME_CHERRY:
                 bark = _with_tile(Color("#764339"), Atlas.CHERRY_LOG)
-            var height: int = gen.tree_height(col.y, seed_value)
             var top := y + height
             var tint := 0 if col.y == Ids.BIOME_CHERRY else col.y
             if col.y == Ids.BIOME_FUNGI:
@@ -332,6 +412,10 @@ func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town:
             else:
                 _box(px-2,pz-2,top-3,5,2,crown,tint)
                 _box(px-1,pz-1,top-1,3,2,crown,tint)
+            if part != null and not models.has(variant):
+                models[variant] = {"origin":Vector3(px,y,pz),"v":part.v.slice(before),
+                    "colors":part.colors.slice(before),"uv":part.uv.slice(before),
+                    "count":((part.v.size()-before)>>2)*6}
 
 
 func _box(x: int, z: int, y: int, size: int, height: int, color: Color, tint: int = 0) -> void:
