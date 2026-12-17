@@ -865,6 +865,29 @@ com o jogador parado ou circulando dentro do salão.
 As sondagens separadas conferiram a mesma geração e os mesmos arquivos
 de terreno na reabertura. Aparência em janela, FPS e RAM no i3 não medidos.
 
+### Regressão consolidada após os polimentos
+
+Na revisão 80509f3, o Godot 4.7.2 headless repetiu a jornada
+em um único mundo sobre a semente 1557406479, Sobrevivência/Pacífico
+e v3/CBT1: 132 verificações, sete vitórias e seis troféus obtidos
+pelo jogo. As seis transferências técnicas encurtaram apenas as
+ligações entre regiões. A cena final voltou com o pórtico restaurado
+e sem reinvocar Odran. A rodada no Normal obteve seis troféus e armou o rito, mas o controle positivo do último duelo perdeu a posição quando houve interferência de um zumbi. O teste encerrou vivo, sem confirmar a vitória nem a reabertura nesse modo.
+
+A matriz de armazenamento passou 226 verificações: mundos normais
+mantêm CBT1, e a conversão de um chunk editado é restrita ao trial
+CBT2. Chunk vizinho não editado conserva os bytes CBT1. A bancada
+testou reabertura mista, falha e restauração por uma cópia íntegra,
+não uma migração automática. O controle pré-Lagos mostrou 5/6 no
+altar sem fingir Maré ou destravar o rito. As cinco coletas desse
+controle foram montadas em fixture descartável.
+
+A matriz de avisos e cores confirma a forma prevista e as transições
+no motor; ainda falta verificar leitura em janela, áudio audível e
+quadros/RAM no i3. A passada manual está em CHECKLIST_DE_BUILD.md.
+A correção de uma variável duplicada na fixture da Dona Brota não
+muda o executável.
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

@@ -42,7 +42,25 @@
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.
 - [ ] Antes de habilitar CBT2 para jogadores, validar custos de leitura/gravação, falhas e restauro no Windows, incluindo HD mecânico e desligamento abrupto. Não migrar saves reais durante o experimento.
+- [x] Repetir a jornada e a matriz de regressão nos fontes após os polimentos dos avisos. Testes headless não fecham os itens de janela.
 - [ ] Medir RAM do processo e quadros no equipamento de referência.
+
+### Passada manual da fase 5 no i3
+
+- [ ] Abrir os fontes da revisão a conferir no Godot Standard 4.7.2
+  em um perfil descartável. Anotar resolução, renderer, VSync e
+  limites de render/simulação; manter os mesmos nas passadas.
+- [ ] Alternar primeira e terceira pessoas. Ver o visor de Brocaço,
+  o círculo de Dona Brota, a cruz de Vitral, os trilhos de Barão,
+  as três placas de Ferrúm, o leque de Ardelume e o vão de Odran.
+  Nos Jardins de Lumélia, avaliar contraste com e sem tocha.
+- [ ] Pausar e retomar um aviso e uma frente em movimento. Sair a pé
+  de dois duelos durante o efeito. Conferir que nenhum aviso fica
+  preso e que o pórtico restaurado deixa passagem após reabrir.
+- [ ] Medir 60–90 segundos parado e em movimento na mesma cena,
+  sem gravador e com a mesma configuração. Anotar p95/p99 do tempo
+  de quadro e pico de memória do processo; o horizonte no HUD não é
+  o total de RAM. Escutar os efeitos em uma passada separada.
 
 ## 0.1.3.4 · encerramento nos fontes
 

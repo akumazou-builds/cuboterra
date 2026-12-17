@@ -7,7 +7,6 @@ var _errors := 0
 class BrotaFixture extends GameFixture:
     var encounter: Node3D
     var plan: Dictionary
-    var creative := false
     var saves := 0
     var events := 0
 
