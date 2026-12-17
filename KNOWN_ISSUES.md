@@ -2,11 +2,15 @@
 
 ## 0.1.3.3 · desempenho e ferraria
 
+- Os lotes do horizonte usam a posição da câmera no pedido de geração. Quando o jogador cruza uma região, o jogo volta a enviar o lote inteiro se alguma das orientações puder aparecer. Isso pode aumentar as chamadas em relação à vista inicial. Conferir os dois sentidos ao reutilizar regiões do cache.
+- A geometria caiu 29%, mas o tempo mediano por quadro no llvmpipe aumentou 32,5% e 30,4% nas execuções separadas e caiu 25,6% na cena compartilhada. Repetir em hardware real antes de concluir sobre FPS.
+
 - A meta de 300 FPS no i3 segue sem validação. A taxa de atualização e a sincronização vertical podem limitar a apresentação. O renderizador por software do Linux não representa a GPU integrada. O driver virtual recusou o controle do VSync.
 - Durante um voo extremo pode haver relevo temporário e aparecerem árvores, construções ou detalhes depois. A cobertura por páginas não garante visibilidade de todos os pixels, blocos interativos nem ausência de mudanças perceptíveis. Medir também mudanças bruscas de altitude e direção.
 - Há custo adicional de RAM para antecipar a rota e chamadas extras ao separar os setores. Operações individuais de envio, navegação e salvamento síncrono ainda podem gerar picos. Não foi identificado loop infinito na revisão das filas e dos laços.
+- Se o jogador retirar uma pilha e a produção da vila ocupar todo o espaço disponível no móvel durante o arraste, o excedente ainda cai no mundo ao fechar com a mochila cheia. Havendo um espaço compatível no móvel, a pilha volta para ele.
 - A ferraria requer um adulto disponível e uma fornalha acessível. Conferir preços e equilíbrio dos quatro lingotes iniciais em várias sementes. No teste de turno em tempo real, uma colmeia foi preparada cheia para garantir matéria-prima.
-- Permanecem para análise, sem exclusão, os métodos sem chamadas estáticas encontradas em GDScript `ItemStack.clone`, `get_daylight`, `is_night` e `is_area_ready`. A imagem `assets/textures/atlas.png` e a carga incorporada em `scripts/voxel/atlas_data.gd` contêm os mesmos 240.182 bytes do PNG. Uma é a fonte editável e a outra é usada em execução. Não houve ganho de FPS demonstrado para a exclusão de nenhum desses itens.
+- Permanecem para análise, sem exclusão, os métodos sem chamadas estáticas encontradas em GDScript `get_daylight`, `is_night` e `is_area_ready`. A imagem `assets/textures/atlas.png` e a carga incorporada em `scripts/voxel/atlas_data.gd` contêm os mesmos 240.182 bytes do PNG. Uma é a fonte editável e a outra é usada em execução. Não houve ganho de FPS demonstrado para a exclusão de nenhum desses itens.
 
 ## 0.1.3.3 · ampliação
 

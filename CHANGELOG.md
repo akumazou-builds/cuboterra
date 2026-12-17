@@ -1,5 +1,14 @@
 # Histórico do Cuboterra
 
+## 0.1.3.3 · renderização na vila
+
+- O horizonte mantém as faces verticais em dois lotes por setor. A câmera pode dispensar um lote por inteiro e reativá-lo ao cruzar a região, inclusive depois de um teletransporte.
+- Flores distantes usam quatro triângulos por planta, visíveis dos dois lados. Os grupos fora da câmera e os inteiramente cobertos por chunks locais podem ser descartados.
+- A segunda faixa de árvores usa setores de 128 blocos para reduzir as chamadas. A faixa mais próxima mantém os setores de 64 blocos.
+- Montagem de índices por lote, cores compartilhadas pelos workers e reaproveitamento de modelos de árvores nos setores maiores. O envio verifica o tempo entre os lotes de cada setor e a atualização da máscara considera os limites das malhas.
+- Armários, estantes e outros recipientes preservam a pilha em trânsito ao salvar com a mochila cheia e espaço para devolução. A grade fecha quando o recipiente aberto é quebrado.
+- Teste gráfico reproduzível na semente 1557406479 e verificações de faces, flores e reativação da máscara.
+
 ## 0.1.3.3 · ferraria, voo e diagnóstico
 
 - Ferreiros com martelo animado, expediente, estoque privado, fabricação e venda de tesouras, recebimento de ferro e consertos com confirmação. Os serviços preservam os atributos das peças e o estoque continua protegido.

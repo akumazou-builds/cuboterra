@@ -1,5 +1,50 @@
 # Continuidade · Cuboterra 0.1.3.3 · fase 3 em validação
 
+## Vila da Pradaria florida · 01f2059
+
+O código de jogo está em 299c628 e 5bc5cc1. A revisão 01f2059 acrescentou a reprodução gráfica em `tools/bench_render.gd`. O trabalho segue na dev/0.1.3.3, sem exportação. A fase 4 começa pela aparência de jogadores, animais e personalização de skins, conforme ROADMAP.md.
+
+### Custo da câmera parada
+
+A captura do jogador mostrava 37 FPS, VSync desligado, 607 chamadas e 1.706.824 primitivas na semente 1557406479. A comparação abaixo foi gerada em dois mundos novos da mesma semente. Posição do jogador (25,2 / 72,5 / 10,7), 08h02, Criativo, 1366 × 768. Para aproximar o enquadramento, usamos FOV de 100°, rotação horizontal de −2,32 rad, inclinação de −0,535 rad e raio local de 3 chunks. As duas versões estabilizaram com 324 regiões. O cache de dados do horizonte da versão otimizada ocupou 183,4 MiB. O tamanho do cache não inclui todo o uso de RAM ou memória de vídeo. A fauna pode estar em posições diferentes.
+
+Godot Standard 4.7.2 com OpenGL Compatibility em Linux, Xvfb e Mesa llvmpipe por software. O driver virtual recusou a troca de VSync. Usamos o mesmo script nas duas revisões, simulação pausada após carregar o mundo, 4 quadros de aquecimento e 24 intervalos medidos. Os tempos variam com a carga da máquina virtual. O teste não mede o FPS do i3 nem a apresentação no Windows.
+
+| Código | Primitivas | Chamadas | Mediana em ms | p95 em ms |
+|---|---:|---:|---:|---:|
+| 92aad06 | 1.767.928 | 668 | 1.527,83 | 2.135,79 |
+| 01f2059 | 1.254.202 | 553 | 2.023,71 | 2.108,48 |
+| Variação | -29,1% | -17,2% | +32,5% | -1,3% |
+| 92aad06 · repetição | 1.767.786 | 659 | 1.556,00 | 2.133,89 |
+| 01f2059 · repetição | 1.255.266 | 630 | 2.029,66 | 2.164,00 |
+| Variação da repetição | -29,0% | -4,4% | +30,4% | +1,4% |
+
+Para controlar a posição da fauna, uma comparação adicional alternou a malha anterior e a atual na mesma cena congelada. A ordem foi A, B, B, A, B, A, A, B. Cada grupo teve dois quadros de aquecimento e três amostras, totalizando 12 intervalos por versão. As duas malhas ficaram em memória, com apenas uma sendo exibida por vez. O número de primitivas passou de 1.767.748 para 1.254.684 (-29,0%), as chamadas de 655 para 594 e a mediana de 2.066,11 para 1.536,21 ms (-25,6%). A redução de geometria se repetiu. Entre as capturas dessa cena, 5 dos 1.049.088 pixels diferiram em apenas um nível por canal afetado. Os tempos de desenho por software oscilaram entre rodadas. A primeira rodada da versão integrada levou 32,5% mais tempo na mediana. O ganho de FPS no hardware do jogador permanece em aberto.
+
+No teste `--verify-sides`, reativar 185 lotes na mesma cena levou o total de 1.254.202 a 1.681.042 primitivas. A comparação dos 1.049.088 pixels resultou em zero diferenças nessa câmera. Essa verificação isola as faces verticais. Numa conferência separada em quatro poses durante o desenvolvimento, a comparação conjunta com a malha anterior de flores produziu de 4 a 16 pixels diferentes por vista. Portanto, não há garantia de identidade pixel a pixel em todas as posições.
+
+### Geração, visibilidade e voo
+
+Os workers agrupam as faces pela orientação, usam uma tabela de índices por lote e reutilizam cores e modelos de árvores. A câmera reavalia as faces verticais ao mudar de célula de 16 blocos. A máscara usa a área efetivamente alterada e a montagem de cada página pode parar entre os lotes. A página anterior continua visível até a substituição. Com 221 páginas, raio 6 e 120 repetições headless, o tempo mediano da atualização da janela caiu de 541 para 180 µs e o de uma célula de divisa de 157 para 34 µs em relação ao primeiro protótipo da divisão por orientação.
+
+Em uma medição separada de montagem, mediana de sete gerações por página, a região (0, 0) de passo 1 da semente da vila passou de 585,613 para 515,004 ms. A floresta (0, −3) de passo 4 da semente 121126 passou de 140,433 para 124,830 ms. No voo por entrada com 1.200 amostras de CPU em `bench_route.gd -- --flight`, mediana de 0,980 ms, p95 de 2,043 ms e pico de 11,956 ms. São tempos entre sondas de processo, sem física ou apresentação. Há detalhes do método na seção histórica abaixo.
+
+Nova rodada de `bench_streaming.gd` com a semente 121126, raio 6, a 145 blocos de altura. Cada percurso teve 102.176 leituras de centros à frente. Os três chegaram a 287 de 287 regiões no detalhe previsto após a parada. A cobertura inclui a malha provisória da semente. No giro, o detalhe da distância ficou abaixo dos 42,22% da execução histórica, e a conclusão após parar foi mais rápida. Na reta rápida, a conclusão foi ligeiramente mais lenta. Uma execução por rota não permite atribuir essas variações a uma única mudança.
+
+| Trajeto | Cobertura | Local ou árvores | Detalhe da distância | Após parar | Pico amostrado |
+|---|---:|---:|---:|---:|---:|
+| 272 blocos/s em linha reta | 100,00% | 88,14% | 26,40% | 5,900 s | 545,5 MiB |
+| 272 blocos/s com giro de 180° | 100,00% | 85,63% | 39,31% | 2,537 s | 582,3 MiB |
+| 13 blocos/s em linha reta | 100,00% | 96,72% | 90,25% | 0,001 s | 384,1 MiB |
+
+### Fase 3 e regressões
+
+A grade do recipiente aberto fecha ao quebrá-lo. O salvamento com mochila cheia calcula onde devolver uma pilha retirada do móvel sem alterar o arraste em curso. A estante preservou o escudo com brasão e durabilidade após reabrir. O teste também cobre divisão de pilhas, reposição do barril durante o arraste e queda única do conteúdo. Não houve alteração no formato dos saves.
+
+Duas simulações em modo Pacífico, com tempo limpo e duração de dia configurada em 2 minutos, acompanharam 16 moradores na semente 1 e 25 na 1557406479, das 06h48 às 23h39. Nas duas, o teste aproximou o jogador do vendedor e comprou trigo, tesoura e leite, conferindo o estoque e o pagamento em cobre. Não houve compra de mel nesses dias curtos. A suíte phase2 cobriu a produção e a venda de mel com a colmeia preparada. Às 23h36 dormiam 16 e 24 moradores. Em outra passagem noturna na vila maior, os 25 já dormiam às 23h36 e as sete portas abertas no percurso estavam fechadas. A verificação acompanhou as alterações dos blocos até as 04h00.
+
+Importação, lint de 61 scripts sem avisos, nove testes de algoritmos e 12 suítes passaram em diretórios descartáveis. As 11 suítes com linhas PASS somaram 609 verificações, incluindo 125 de vila e 50 de fase 3. A auditoria release conferiu 297 entradas públicas, 210 receitas e a equivalência de 250.203 faces e 8.998 flores, além dos índices acima de 65.536 vértices. Uma rodada preliminar de ai_audio com carga simultânea sinalizou recursos retidos ao encerrar. Duas repetições com logs detalhados e a rodada integrada terminaram sem esse aviso. Não houve teste auditivo humano. Ver pendências em KNOWN_ISSUES.md.
+
 ## Revisão de desempenho e ferreiros · 1ac4c3c
 
 Código na dev/0.1.3.3, sem exportação. Base de comparação 9e5abb3, anterior à ferraria e às otimizações desta rodada. A primeira referência disponível foi a 0.1.1 de e33803c. O preset de exportação e o README.txt histórico continuam com números antigos. Revisar na etapa de empacotamento autorizada.

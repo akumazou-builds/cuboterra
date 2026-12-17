@@ -2,11 +2,13 @@
 
 ## 0.1.3.3 · desempenho em validação
 
+Incluir a vila da semente 1557406479 na medição no i3. Observar a vila perto de (25,2 / 72,5 / 10,7) às 08h02, passar pelas casas e observar de volta do lado oposto. Repetir com a câmera em terceira pessoa, mantendo distância, estilo e resolução. Comparar as leituras de cinco segundos do F3 nas duas direções.
+
 Repetir os voos da semente 121126 no notebook i3 de 10ª geração com vídeo integrado. Comparar a mesma cena na primeira versão, antes da otimização e na versão atual. Registrar VSync, frequência, resolução, tempo de quadro em movimento e em repouso, chamadas de desenho, picos e RAM. O orçamento para 300 FPS é de 3,33 ms por quadro completo. Verificar em tela como o terreno provisório dá lugar aos detalhes, principalmente ao girar, cruzar rios e voltar de teletransportes. Manter a aprovação do responsável antes de qualquer limpeza ou exportação.
 
 ## Revisão da ampliação da 0.1.3.3
 
-Antes da 0.1.3.4, acompanhar um dia de produção, compra e fechamento das casas em vilas de diferentes tamanhos. Revisar equilíbrio dos preços, navegação do barco e catálogo no Windows. Planejar uma migração do formato de blocos antes de ultrapassar o byte dos chunks. O plano das nove fases permanece em vigor.
+As simulações das sementes 1 e 1557406479 cobriram o ciclo de trabalho, compras e recolhimento dos moradores em vilas com 16 e 25 pessoas. Houve uma conferência adicional das portas na vila maior. Revisar o ciclo em jogo no Windows, o equilíbrio dos preços, a navegação do barco e o catálogo. Planejar uma migração do formato de blocos antes de ultrapassar o byte dos chunks. O plano das nove fases permanece em vigor.
 
 ## Continuidade
 

@@ -2,6 +2,10 @@
 
 ## 0.1.3.3 · revisão de desempenho
 
+- [x] Repetir a vista da vila com dados descartáveis e diretório de mundos vazio. Em uma sessão gráfica no Linux, usar `XDG_DATA_HOME=$(mktemp -d) godot --audio-driver Dummy --script tools/bench_render.gd -- --village --capture --verify-sides`. O teste informa o caminho da captura e compara a vista com e sem os lotes de costas. Anotar mediana, p95, chamadas, primitivas e regiões.
+- [x] Validar armário, estante, carga de barril durante o arraste, mochila cheia e escudo com brasão após salvar, reabrir e quebrar o móvel.
+- [x] Acompanhar duas vilas em dias curtos, conferir compras e acompanhar abertura e fechamento de portas no retorno noturno da vila maior.
+- [ ] Repetir no notebook olhando a vila dos dois lados. Verificar o reaparecimento de copas, flores e paredes atrás do jogador, com a câmera à frente e atrás do personagem.
 - [x] Repetir o contrato de itens, as malhas locais em 24 combinações e as paredes nos cinco espaçamentos. Comparar setores, copas, cores, UV, índices e oclusão nas bordas.
 - [x] Conferir a prioridade nas threads, as filas após 40 teletransportes, cobertura parcial da máscara e retomada dos detalhes na parada.
 - [x] Testar conserto, cancelamento, integridade do brasão, troca de ferro e quebra da fornalha. Acompanhar o turno da tarde sem antecipar os temporizadores na semente 1.

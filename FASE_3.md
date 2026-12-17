@@ -1,6 +1,14 @@
 # Cuboterra 0.1.3.3 · fase 3 em validação
 
+## Transição para a fase 4
+
+O plano do ROADMAP reserva a 0.1.3.4 para aparência de jogadores e animais e personalização de skins. Continuar a partir da última revisão de dev/0.1.3.3. Os dados de validação e os testes que ainda dependem do notebook estão em PROJECT_STATE.md e KNOWN_ISSUES.md. A 0.1.3.3 permanece sem exportação ou release.
+
+O inventário agora preserva a pilha retirada de um recipiente durante o salvamento com a mochila cheia, incluindo as propriedades do escudo pintado. A quebra fecha apenas a grade do recipiente atingido. O contrato dos saves permanece o mesmo.
+
 ## Revisão de fluidez e ferraria
+
+A vila da semente 1557406479 entrou no teste gráfico da fase 3. A opção `--village` de `tools/bench_render.gd` mede a vista parada depois de carregar o horizonte. O teste de voo segue separado. A divisão da geometria por direção ocorre nos workers, com reativação por posição da câmera e pela máscara dos chunks que já têm malha.
 
 A branch de trabalho continua em dev/0.1.3.3. O ferreiro usa o ID de tesoura existente e o estoque individual da vila. O inventário segue com 297 entradas públicas e 210 receitas. Os passos de uso e os preços estão no README.
 

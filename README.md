@@ -2,6 +2,8 @@
 
 ## Voo e desempenho
 
+O jogo deixa de enviar à placa de vídeo grupos de paredes, troncos e copas que estão inteiramente de costas para a câmera. Eles voltam a ser enviados antes de entrar no campo de visão pelo outro lado. As flores distantes continuam visíveis dos dois lados e são agrupadas por setor. A distância, a quantidade de árvores e a resolução das texturas continuam as mesmas.
+
 O horizonte agora preenche as regiões vazias com o relevo da própria semente. A malha com mais detalhes substitui a anterior quando estiver pronta. A geração dá prioridade ao entorno e ao caminho à frente. A distância dos blocos interativos continua independente do horizonte.
 
 Abra **F3** e jogue por cinco segundos sem pausar. Consulte a média de FPS, o p95 e o maior intervalo entre quadros. Um p95 de 8 ms significa que 95% dos intervalos medidos duraram até 8 ms. O painel também mostra a frequência informada pela tela, o VSync e as chamadas e primitivas de desenho. A medição recomeça ao fechar e abrir o painel ou ao pausar.
@@ -38,7 +40,7 @@ Abra o inventário no Criativo e selecione um dos 16 filtros, incluindo **Todos*
 
 Use o botão direito com o balde de ferro para recolher uma fonte. Correntes e quedas não enchem o balde. Com o balde cheio, mire numa face livre para devolver a fonte. O balde permanece na mão ativa. Para construir um bloco de pedra, coloque uma segunda laje sobre a face superior da primeira.
 
-O armário abre 27 espaços. A estante abre as receitas disponíveis com os ingredientes da mochila. Clique em **Conteúdo** para acessar os 27 espaços da estante. Ambos devolvem o conteúdo ao quebrar. Procure os dois em casas recém-geradas, acima do baú e do barril.
+O armário abre 27 espaços. A estante abre as receitas disponíveis com os ingredientes da mochila. Clique em **Conteúdo** para acessar os 27 espaços da estante. Ao fechar com a mochila cheia, a pilha retirada volta para o móvel se houver espaço compatível. O salvamento preserva a pilha durante o arraste. Quebrar um móvel aberto fecha a grade dele e libera seu conteúdo uma única vez. Procure os dois em casas recém-geradas, acima do baú e do barril.
 
 | Fabricação na bancada | Fileira superior | Fileira central | Fileira inferior |
 |---|---|---|---|
