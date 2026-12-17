@@ -5,6 +5,7 @@ extends RefCounted
 const Ids = preload("res://scripts/core/ids.gd")
 const Villages = preload("res://scripts/voxel/villages.gd")
 
+const CaveNetwork = preload("res://scripts/voxel/cave_network.gd")
 const SEA_LEVEL := 40
 
 var seed_value: int = 0
@@ -23,6 +24,7 @@ var n_cave3: FastNoiseLite
 var n_fungi: FastNoiseLite
 
 
+var cave_layout := 0
 var legacy_biomes := false
 var biome_scale: float = 1.0
 var n_cherry: FastNoiseLite
@@ -36,7 +38,8 @@ const REGIONS := [
 ]
 
 
-func _init(p_seed: int = 0, scale: float = 1.0, legacy_layout: bool = false) -> void:
+func _init(p_seed: int = 0, scale: float = 1.0, legacy_layout: bool = false, caves: int = 0) -> void:
+    cave_layout = caves
     legacy_biomes = legacy_layout
     biome_scale = clampf(scale,1.0,2.0)
     seed_value = p_seed & 0x7fffffff
@@ -178,6 +181,8 @@ func generate_chunk(chunk) -> void:
             _fill_column(blocks, lx, lz, x0 + lx, z0 + lz, col.x, col.y)
     var rng := RandomNumberGenerator.new()
     rng.seed = _hash3(chunk.cx, chunk.cz, 9001)
+    if cave_layout == 1:
+        CaveNetwork.carve(blocks, hmap, x0, z0, seed_value)
     _place_ores(blocks, rng)
     _place_rocks(blocks, hmap, bio, rng)
     _place_trees(blocks, x0, z0)

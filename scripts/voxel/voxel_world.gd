@@ -28,6 +28,7 @@ const DIRS4: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(
 const DIRS6: Array = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 
 var seed_value: int = 0
+var cave_layout := 0
 var legacy_biomes := false
 var biome_scale: float = 1.0
 ## Pasta do mundo em disco ("" = sem persistência, ex.: fundo do menu).
@@ -95,14 +96,15 @@ var _force_refresh: bool = true
 var _active: bool = false
 
 
-func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multiplier: float = 1.0, legacy_layout: bool = false) -> void:
+func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multiplier: float = 1.0, legacy_layout: bool = false, caves: int = 0) -> void:
     seed_value = p_seed
     world_dir = p_dir
     render_distance = clampi(p_render, 2, 16)
     use_ao = p_ao
     biome_scale = biome_multiplier
+    cave_layout = caves
     legacy_biomes = legacy_layout
-    generator = Gen.new(p_seed, biome_scale, legacy_biomes)
+    generator = Gen.new(p_seed, biome_scale, legacy_biomes, cave_layout)
     _results = Results.new()
     _solid_tbl = BlockDB.SOLID
     set_render_pace(Settings.render_pace)
@@ -420,6 +422,7 @@ func _start_gen_job(key: Vector2i, ch) -> void:
     job.chunk_id = ch.get_instance_id()
     job.seed_value = seed_value
     job.biome_scale = biome_scale
+    job.cave_layout = cave_layout
     job.legacy_biomes = legacy_biomes
     job.world_dir = world_dir
     job.results = _results

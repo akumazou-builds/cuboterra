@@ -138,7 +138,7 @@ func _build_world() -> void:
     world = VoxelWorldScript.new()
     world.name = "VoxelWorld"
     add_child(world)
-    world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance, Settings.quality > 0,float(meta.get("biome_scale",1.0)), int(meta.get("biome_layout", 1)) < 2)
+    world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance, Settings.quality > 0,float(meta.get("biome_scale",1.0)), int(meta.get("biome_layout", 1)) < 2, int(meta.get("cave_layout", 0)))
 
 
 func _build_player() -> void:

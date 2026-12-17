@@ -81,3 +81,16 @@ A suíte lake espera 0.1.3.3 e o menu da base mostra 0.1.3.4. As verificações 
 DungeonPlan produz e valida a planta lógica da Mina do Sino Partido.
 A suíte check_dungeons exercita mil sementes, a chave antes do portão,
 o caminho até a arena e o atalho após vitória. A planta não ativa encontros.
+
+## Geração de terreno
+
+Mundos criados na 0.1.3.5 gravam cave_layout 1. Sem o campo, a geração
+continua igual à da fase 4 inclusive nas regiões sem arquivo .chk. O jogo
+salva apenas chunks modificados, por isso ausência de arquivo não comprova
+que a região é inédita. Os workers usam o mesmo campo do gerador principal.
+
+A rede abre pedra em regiões de 128 × 128 com salões, varandas ocasionais
+e galerias cardinais antes da geração dos veios. A margem de oito blocos
+sob o terreno pode interromper passagens. check_cave_connections testou
+200 rotas em rocha uniforme e 100 sementes. check_caves comparou SHA-256
+do legado, biomas, superfície, rocha-base e geração reversa nas três sementes.
