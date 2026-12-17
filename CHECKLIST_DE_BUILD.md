@@ -5,6 +5,7 @@
 - [x] Executar as 26 suítes nos fontes em e121439, inclusive o Criativo com 297 entradas e 210 receitas.
 
 - [x] Exercitar chave, combate, atalho, selo com mochila cheia e reabertura em mundo descartável (Godot 4.7.2 headless com entradas reais do jogo).
+- [x] Conferir clique no pedestal com linha de visão, descarga da mina e falhas de disco simuladas em saves descartáveis.
 - [x] Conferir os 298 itens do Criativo, 210 receitas e round-trip das pilhas.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.

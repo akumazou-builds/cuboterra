@@ -2,6 +2,8 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+- Grade e pedestais da mina, interação com linha de visão, sinais sonoros posicionais e alcance de combate até a borda da arena. Portões passam a reutilizar a malha quando chunks entram e saem.
+- Proteção do último backup legível contra falhas de gravação. Metadados de versão futura não recorrem ao backup antigo.
 - Brocaço em mundos novos: a chave abre a arena, a investida pode ser esquivada e o atordoamento abre uma janela de dano. A vitória abre o atalho e mantém o Selo do Sino Partido disponível se a mochila estiver cheia.
 - Salões e galerias ligados por região em mundos novos, primeira Mina do Sino Partido e proteção de arquivos de chunk. O codec CBT2 está em avaliação.
 

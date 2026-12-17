@@ -213,6 +213,14 @@ func play_hostile(clip: String, at: Vector3, source_id: int) -> void:
         randf_range(0.93, 1.07), 34.0 if reaction else 24.0)
 
 
+## Efeito de jogo reutilizando o pool 3D e o barramento de efeitos.
+func play_effect_at(clip: String, at: Vector3, source_id: int, db: float,
+        pitch: float, radius: float) -> void:
+    if _playback_stopped:
+        return
+    _play_spatial(_streams.get(clip), at, source_id, true, db, pitch, radius)
+
+
 func _play_spatial(stream: AudioStream, at: Vector3, source_id: int, reaction: bool,
         db: float, pitch: float, radius: float) -> void:
     if stream == null:

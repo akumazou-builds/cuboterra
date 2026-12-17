@@ -556,9 +556,9 @@ func _rest(cell: Vector3i, id: int) -> void:
 func _handle_use(delta: float) -> void:
     var pressed := _use_pending or Input.is_action_just_pressed("use")
     _use_pending = false
-    if pressed and not target.is_empty():
+    if pressed:
         var encounter = get_parent().mine_encounter
-        if encounter != null and encounter.use_marker(target.pos):
+        if encounter != null and encounter.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
             return
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())

@@ -73,6 +73,7 @@ var _needs_ground: bool = false
 var _spawn_xz: Vector2i = Vector2i.ZERO
 var _autosave: float = 0.0
 var _leaving: bool = false
+var _save_failure: ConfirmationDialog
 var _craft_recovery: Array = []
 var distant_surface: Node3D
 var chat: Control
@@ -354,8 +355,10 @@ func _process(delta: float) -> void:
     _autosave += delta
     if _autosave >= AUTOSAVE_SECONDS:
         _autosave = 0.0
-        save_game()
-        hud.add_message("Há trechos de terreno sem salvar." if world.has_unsaved_chunks() else "Jogo salvo.")
+        if save_game():
+            hud.add_message("Jogo salvo.")
+        else:
+            hud.add_message("Não foi possível salvar tudo. O jogo vai tentar novamente.")
 
 
 ## Espera os chunks ao redor do ponto de partida e então libera o jogador.
@@ -837,28 +840,64 @@ func save_game() -> bool:
     meta["weather"] = weather.climate.save_state()
     meta["last_played"] = SaveManager.now_unix()
     meta["render_distance"] = Settings.render_distance
-    var metadata_saved: bool = SaveManager.save_meta(world_id, meta)
+    if not SaveManager.save_meta(world_id, meta):
+        return false
     world.save_modified_chunks()
-    SaveManager.save_entities(world_id, _world_entities_to_dict(restore))
-    return metadata_saved
+    var entities_saved: bool = SaveManager.save_entities(world_id, _world_entities_to_dict(restore))
+    return entities_saved and not world.has_unsaved_chunks()
 
 
 func _leave_to_menu() -> void:
-    if _leaving:
-        return
-    _leaving = true
-    if inv_ui.visible:
-        inv_ui.close()
-    save_game()
-    Game.return_to_menu()
+    _try_save_exit(false)
 
 
 func _leave_quit() -> void:
-    if _leaving:
+    _try_save_exit(true)
+
+
+func _try_save_exit(quitting: bool) -> void:
+    if _leaving or is_instance_valid(_save_failure):
         return
+    if not quitting and inv_ui.visible:
+        inv_ui.close()
+    if save_game():
+        _finish_exit(quitting)
+        return
+    var was_paused := get_tree().paused
+    var was_enabled: bool = player.input_enabled
+    get_tree().paused = true
+    set_gameplay(false)
+    var dialog := ConfirmationDialog.new()
+    _save_failure = dialog
+    dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+    dialog.title = "Falha ao salvar"
+    dialog.dialog_text = "O progresso não foi salvo por completo. Libere espaço ou verifique o armazenamento antes de tentar de novo."
+    dialog.ok_button_text = "Tentar de novo"
+    dialog.cancel_button_text = "Voltar"
+    dialog.add_button("Sair mesmo assim", false, "discard")
+    var close := func() -> void:
+        _save_failure = null
+        dialog.queue_free()
+        get_tree().paused = was_paused
+        set_gameplay(was_enabled)
+    dialog.confirmed.connect(func() -> void:
+        close.call()
+        _try_save_exit(quitting))
+    dialog.canceled.connect(close)
+    dialog.custom_action.connect(func(action: StringName) -> void:
+        if action == &"discard":
+            close.call()
+            _finish_exit(quitting))
+    add_child(dialog)
+    dialog.popup_centered()
+
+
+func _finish_exit(quitting: bool) -> void:
     _leaving = true
-    save_game()
-    Game.quit_game()
+    if quitting:
+        Game.quit_game()
+    else:
+        Game.return_to_menu()
 
 
 func _notification(what: int) -> void:

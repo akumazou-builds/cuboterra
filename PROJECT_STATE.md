@@ -1,6 +1,6 @@
 # Cuboterra 0.1.3.5 · fase 5 em desenvolvimento
 
-A primeira Mina do Sino Partido já tem chave, portão, Brocaço, atalho e recompensa persistente em mundos novos. O terreno continua em CBT1; o encontro é ativado separadamente pela metadata do mundo. O incremento anterior e121439 passou 26 suítes headless na 4.7.2. A fase 5 continua em desenvolvimento, sem exportação.
+A primeira Mina do Sino Partido já tem chave, portão, Brocaço, atalho e recompensa persistente em mundos novos. O terreno continua em CBT1; o encontro é ativado separadamente pela metadata do mundo. O incremento anterior e121439 passou 26 suítes headless na 4.7.2. O primeiro polimento acrescenta pedestais, áudio posicional, reutilização de malhas e preservação dos backups em caso de falha. A fase 5 continua em desenvolvimento, sem exportação.
 
 Base 36a6faa na dev/0.1.3.5. Consulte [FASE_5.md](FASE_5.md) para os resultados no Godot 4.7.2. Sem exportação.
 

@@ -683,8 +683,10 @@ func set_mine_barrier(cell: Vector3i, closed: bool) -> void:
         if ch != null and not mine_barriers.has(cell):
             mine_barriers[cell] = true
             ch.mine_barrier_count += 1
+            terrain_revision += 1
     elif mine_barriers.erase(cell) and ch != null:
         ch.mine_barrier_count -= 1
+        terrain_revision += 1
 
 
 ## Id do bloco; AIR fora da altura do mundo; -1 se o chunk ainda não está pronto.

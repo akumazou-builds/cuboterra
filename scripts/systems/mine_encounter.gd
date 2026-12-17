@@ -4,6 +4,7 @@ const Mine = preload("res://scripts/voxel/mine_builder.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const Boss = preload("res://scripts/entities/brocaco.gd")
 const BossVisual = preload("res://scripts/entities/brocaco_visual.gd")
+const Mechanism = preload("res://scripts/entities/mine_mechanism_visual.gd")
 const Progress = preload("res://scripts/core/brocaco_progress.gd")
 const GATE_FLOORS := {"gate": Ids.BRICKS, "seal": Ids.POLISHED_STONE, "shortcut": Ids.COBBLE}
 const MARKERS := {"key": Ids.COBBLE, "treasure": Ids.COBBLE}
@@ -15,23 +16,17 @@ var layout_chunks := {}
 var marks := {}
 var views := {}
 var barriers := {}
+var _gate_views := {}
+var _marker_views := {}
 var boss: Node3D
 var _boss_region := Vector2i.ZERO
-var _gate_material: StandardMaterial3D
-var _gate_mesh: BoxMesh
+var _gate_mesh: Mesh
 
 
 func setup(owner_game: Node3D) -> void:
     game = owner_game
     world = game.world
-    _gate_material = StandardMaterial3D.new()
-    _gate_material.albedo_color = Color("#765044")
-    _gate_material.emission_enabled = true
-    _gate_material.emission = Color("#61392d")
-    _gate_material.emission_energy_multiplier = 0.38
-    _gate_mesh = BoxMesh.new()
-    _gate_mesh.size = Vector3(0.92, 1.0, 0.92)
-    _gate_mesh.material = _gate_material
+    _gate_mesh = Mechanism.gate_mesh()
     world.simulation_activated.connect(_on_chunk.bind(true))
     world.simulation_deactivated.connect(_on_chunk.bind(false))
     game.player.moved_cell.connect(_on_player_cell)
@@ -96,6 +91,8 @@ func _clear_views(region: Vector2i) -> void:
     for cell: Vector3i in marks.get(region, []):
         marks.erase(cell)
     marks.erase(region)
+    _gate_views.erase(region)
+    _marker_views.erase(region)
     if views.has(region):
         var old: Node3D = views[region]
         old.hide()
@@ -108,57 +105,131 @@ func _floor_is(cell: Vector3i, id: int) -> bool:
 
 
 func _refresh(region: Vector2i) -> void:
-    _clear_views(region)
     var layout: Dictionary = layouts[region]
     if layout.is_empty():
         return
-    var defeated := Progress.is_defeated(game.meta, _mine_id(region))
+    var id := _mine_id(region)
+    var defeated := Progress.is_defeated(game.meta, id)
+    var has_key := _key_found(region)
+    var old_cells: Array = barriers.get(region, [])
     var cells: Array[Vector3i] = []
+    var turns: Array[bool] = []
     for kind: String in GATE_FLOORS:
-        if defeated or (kind == "gate" and _key_found(region)):
+        if defeated or (kind == "gate" and has_key):
             continue
-        for cell: Vector3i in layout[kind]:
+        var passage: Array = layout[kind]
+        var turn: bool = passage[0].x == passage[3].x
+        for cell: Vector3i in passage:
             var floor_cell := Vector3i(cell.x, layout.arena.y, cell.z)
-            if _floor_is(floor_cell, GATE_FLOORS[kind]) and world.get_block(cell.x, cell.y, cell.z) == Ids.AIR:
-                world.set_mine_barrier(cell, true)
+            if _floor_is(floor_cell, GATE_FLOORS[kind]) and (old_cells.has(cell) or world.get_block(cell.x, cell.y, cell.z) == Ids.AIR):
                 cells.append(cell)
-    barriers[region] = cells
-    var local_marks: Array[Vector3i] = []
-    var root := Node3D.new()
-    if not cells.is_empty():
+                turns.append(turn)
+    if old_cells != cells:
+        for cell: Vector3i in old_cells:
+            if not cells.has(cell):
+                world.set_mine_barrier(cell, false)
+        for cell: Vector3i in cells:
+            if not old_cells.has(cell):
+                world.set_mine_barrier(cell, true)
+        barriers[region] = cells
+        _update_gate_mesh(region, cells, turns)
+    _update_markers(region, layout, has_key, Progress.is_pending(game.meta, id))
+
+
+func _root_for(region: Vector2i) -> Node3D:
+    if not views.has(region):
+        var root := Node3D.new()
+        views[region] = root
+        add_child(root)
+    return views[region]
+
+
+func _update_gate_mesh(region: Vector2i, cells: Array[Vector3i], turns: Array[bool]) -> void:
+    var bars: MultiMeshInstance3D = _gate_views.get(region)
+    if cells.is_empty():
+        if bars != null:
+            bars.hide()
+            # Reutilizado se a região continua ativa e um chunk volta.
+            bars.multimesh.visible_instance_count = 0
+        return
+    if bars == null:
         var mesh := MultiMesh.new()
         mesh.transform_format = MultiMesh.TRANSFORM_3D
         mesh.mesh = _gate_mesh
-        mesh.instance_count = cells.size()
-        for i in cells.size():
-            mesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cells[i]) + Vector3.ONE * 0.5))
-        var bars := MultiMeshInstance3D.new()
+        mesh.instance_count = GATE_FLOORS.size() * 9
+        bars = MultiMeshInstance3D.new()
         bars.multimesh = mesh
         bars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        root.add_child(bars)
+        _gate_views[region] = bars
+        _root_for(region).add_child(bars)
+    var right_angle := Basis(Vector3.UP, PI * 0.5)
+    var bounds := AABB(Vector3(cells[0]), Vector3.ONE)
+    for i in cells.size():
+        var t := Transform3D(right_angle if turns[i] else Basis.IDENTITY, Vector3(cells[i]) + Vector3.ONE * 0.5)
+        bars.multimesh.set_instance_transform(i, t)
+        bounds = bounds.merge(AABB(Vector3(cells[i]), Vector3.ONE))
+    # Instâncias invisíveis não devem esticar o culling até a origem.
+    bars.multimesh.custom_aabb = bounds
+    bars.multimesh.visible_instance_count = cells.size()
+    bars.show()
+
+
+func _update_markers(region: Vector2i, layout: Dictionary, has_key: bool, pending: bool) -> void:
+    var old_marks: Dictionary = _marker_views.get(region, {})
+    var local_marks: Array[Vector3i] = []
     for kind: String in MARKERS:
-        if (kind == "key" and _key_found(region)) or (kind == "treasure" and not Progress.is_pending(game.meta, _mine_id(region))):
-            continue
         var cell: Vector3i = layout[kind]
-        if not _floor_is(cell, MARKERS[kind]):
-            continue
         var at := cell - Vector3i.UP
-        local_marks.append(at)
-        marks[at] = {"region": region, "kind": kind}
-        var clue := Label3D.new()
-        clue.text = "Chave da mina\nBotão direito no pedestal" if kind == "key" else "Selo do Sino Partido\nBotão direito no pedestal"
-        clue.position = Vector3(cell) + Vector3(0.5, 0.95, 0.5)
-        clue.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-        clue.font_size = 36
-        clue.pixel_size = 0.008
-        clue.modulate = Color("#ffdf9d")
-        root.add_child(clue)
+        var should_show := (not has_key if kind == "key" else pending) and _floor_is(cell, MARKERS[kind])
+        if should_show:
+            local_marks.append(at)
+            if not old_marks.has(at):
+                marks[at] = {"region": region, "kind": kind}
+                var marker := _make_marker(cell, kind)
+                _root_for(region).add_child(marker)
+                old_marks[at] = marker
+        elif old_marks.has(at):
+            marks.erase(at)
+            var marker: Node3D = old_marks[at]
+            marker.hide()
+            marker.queue_free()
+            old_marks.erase(at)
     marks[region] = local_marks
-    if root.get_child_count() > 0:
-        views[region] = root
-        add_child(root)
-    else:
-        root.free()
+    _marker_views[region] = old_marks
+
+
+func _make_marker(cell: Vector3i, kind: String) -> Node3D:
+    var marker := Node3D.new()
+    marker.position = Vector3(cell) + Vector3(0.5, 0.0, 0.5)
+    var model := Mechanism.new()
+    model.configure(&"key" if kind == "key" else &"seal", true)
+    marker.add_child(model)
+    var clue := Label3D.new()
+    clue.text = "Chave da mina\nBotão direito" if kind == "key" else "Selo do Sino Partido\nBotão direito"
+    clue.position.y = 0.95
+    clue.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    clue.font_size = 36
+    clue.pixel_size = 0.008
+    clue.modulate = Color("#ffdf9d")
+    marker.add_child(clue)
+    return marker
+
+
+## Testa só ao usar, sem busca global; a parede/grade mais próxima limita o raio.
+func use_in_view(origin: Vector3, direction: Vector3, max_distance: float, target: Dictionary) -> bool:
+    if not target.is_empty() and marks.has(target.pos):
+        return use_marker(target.pos)
+    var limit := minf(max_distance, float(target.get("dist", max_distance)))
+    if limit <= 0.0:
+        return false
+    var nearest: Variant = null
+    for cell: Vector3i in marks.get(_region_at(origin), []):
+        var bounds := AABB(Vector3(cell) + Vector3(0.12, 1.0, 0.12), Vector3(0.76, 0.58, 0.76))
+        var hit: Variant = bounds.intersects_segment(origin, origin + direction * limit)
+        if hit != null:
+            limit = origin.distance_to(hit)
+            nearest = cell
+    return nearest != null and use_marker(nearest)
 
 
 func use_marker(cell: Vector3i) -> bool:
@@ -208,7 +279,8 @@ func _on_player_cell(p: Vector3) -> void:
     boss.position = point
     add_child(boss)
     var arena := AABB(point - Vector3(4.65, 0.0, 4.65), Vector3(9.3, 3.0, 9.3))
-    boss.configure(world, arena, game.player, BossVisual.new())
+    var target_zone := AABB(point - Vector3(5.5, 0.25, 5.5), Vector3(11.0, 3.35, 11.0))
+    boss.configure(world, arena, game.player, BossVisual.new(), target_zone)
     boss.defeated.connect(_on_victory.bind(region))
     var label := Label3D.new()
     label.position.y = 2.1

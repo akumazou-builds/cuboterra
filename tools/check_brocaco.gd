@@ -137,7 +137,7 @@ func equip() -> void:
 func status() -> String:
     return str(game.meta.get("brocaco", {}).get(MINE_ID, ""))
 
-func fight() -> bool:
+func fight(only_hit := false) -> bool:
     var seen := {}
     var last_hp := -1.0
     var last_attack := -1000
@@ -152,6 +152,11 @@ func fight() -> bool:
         if not is_instance_valid(boss) or game.stats.dead:
             print("COMBAT stopped dead=",game.stats.dead," boss=",is_instance_valid(boss))
             break
+        if only_hit and boss.hp < boss.MAX_HP:
+            Input.action_release("move_right")
+            Input.action_release("move_left")
+            Input.action_release("move_forward")
+            return true
         var bp: Vector3 = boss.global_position
         var pp: Vector3 = game.player.global_position
         var distance := Vector2(bp.x - pp.x, bp.z - pp.z).length()
@@ -184,9 +189,55 @@ func fight() -> bool:
     Input.action_release("move_right")
     Input.action_release("move_left")
     Input.action_release("move_forward")
+    if only_hit:
+        return false
     verify(seen.has("windup") and seen.has("charge"), "boss windup and charge observed")
     verify(seen.has("stunned"), "boss stun observed")
     return status() == "pending"
+
+func stream_mine_away_and_back(layout: Dictionary, before_victory: bool, return_pos: Vector3) -> void:
+    var encounter = game.mine_encounter
+    var center: Vector3i = layout.arena
+    var arena_chunk := Vector2i(center.x >> 4, center.z >> 4)
+    var boss_id: int = encounter.boss.get_instance_id() if is_instance_valid(encounter.boss) else 0
+    # Jump the player focus far beyond unload radius; the production streamer, not the
+    # test, evicts chunks and activates them on return. No display/render assumption.
+    var previous_frozen: bool = game.player.frozen
+    game.player.frozen = true
+    game.player.teleport(Vector3(1024.5, 124.0, 1024.5))
+    for i in 300:
+        if not game.world.chunks.has(arena_chunk) and not encounter.active_chunks.has(REGION):
+            break
+        await physics_frame
+    var expected := "live boss" if before_victory else "after victory"
+    verify(not game.world.chunks.has(arena_chunk) and not encounter.active_chunks.has(REGION), expected + ": arena chunk and simulation actually unloaded")
+    verify(not encounter.layouts.has(REGION) and not encounter.layout_chunks.has(REGION) and not encounter.views.has(REGION), expected + ": mine removed from layout/view caches")
+    var stale_barriers := false
+    for name: String in ["gate", "seal", "shortcut"]:
+        for cell: Vector3i in layout[name]:
+            stale_barriers = stale_barriers or game.world.mine_barriers.has(cell)
+    verify(not stale_barriers and not encounter.barriers.has(REGION), expected + ": no stale gate collisions after unload")
+    verify(not is_instance_valid(encounter.boss) and not is_instance_valid(game.mobs.encounter_actor), expected + ": no encounter actor after unload")
+
+    game.player.teleport(return_pos)
+    for i in 1800:
+        if game.world.is_simulation_active(center.x, center.z) and encounter.layouts.has(REGION) and (
+            not before_victory or (game.world.mine_barriers.has(layout.seal[3]) and game.world.mine_barriers.has(layout.shortcut[3]) and is_instance_valid(encounter.boss))
+        ):
+            break
+        await physics_frame
+    game.player.frozen = previous_frozen
+    verify(game.world.is_simulation_active(center.x, center.z) and encounter.layouts.has(REGION) and encounter.layout_chunks.has(REGION), expected + ": arena simulates and rebuilds layout cache on return")
+    verify(not game.world.mine_barriers.has(layout.gate[3]), expected + ": key gate remains open on return")
+    if before_victory:
+        var boss = encounter.boss
+        verify(is_instance_valid(boss) and boss.get_instance_id() != boss_id and is_equal_approx(boss.hp, boss.MAX_HP), "retreat resets an unbeaten fight with a fresh full-health actor")
+        verify(game.world.mine_barriers.has(layout.seal[3]) and game.world.mine_barriers.has(layout.shortcut[3]), "before victory, returning restores the two closed barriers")
+    else:
+        await ticks(12)
+        verify(not is_instance_valid(encounter.boss) and not is_instance_valid(game.mobs.encounter_actor), "victorious return after real unload does not respawn boss")
+        verify(not game.world.mine_barriers.has(layout.seal[3]) and not game.world.mine_barriers.has(layout.shortcut[3]), "after victory, returning keeps both barriers open")
+        verify(status() == "claimed" and game.inventory.count_of(SEAL) == 1, "after streaming return the claimed reward is still unique")
 
 func finish() -> void:
     if current_scene != null:
@@ -213,7 +264,7 @@ func run() -> void:
     if not await open_world():
         await finish()
         return
-    verify(int(game.meta.get("cave_layout",0)) == 1, "cave generation enabled on new world")
+    verify(int(game.meta.get("cave_layout",0)) in [1,2], "cave generation enabled on new world")
 
     print("ROUTE at ",game.player.global_position," layout=",layout)
     var key_room: int = plan.roles.find(Plan.KEY)
@@ -222,8 +273,15 @@ func run() -> void:
     verify(await visit_rooms(plan,entry,path,2.0), "walk to key gallery using actual terrain and movement")
     var key_cell: Vector3i = layout.key - Vector3i.UP
     verify(game.mine_encounter.marks.has(key_cell), "key pedestal registered in active chunk")
-    await click_at(Vector3(key_cell) + Vector3.ONE * 0.5)
-    verify(game.meta.get("brocaco_keys", {}).get(MINE_ID, false), "key taken through use input")
+    var key_model: Vector3 = Vector3(layout.key) + Vector3(0.5,0.27,0.5)
+    var block_at := Vector3i(Vector3(game.player.eye_position()).lerp(key_model, 0.45).floor())
+    var previous_block: int = game.world.get_block(block_at.x, block_at.y, block_at.z)
+    game.world.set_block(block_at.x, block_at.y, block_at.z, Ids.STONE)
+    await click_at(key_model)
+    verify(not game.meta.get("brocaco_keys", {}).get(MINE_ID, false), "wall occludes click on key artifact")
+    game.world.set_block(block_at.x, block_at.y, block_at.z, previous_block)
+    await click_at(key_model)
+    verify(game.meta.get("brocaco_keys", {}).get(MINE_ID, false), "key taken by aimed use on the artifact above the floor")
     if not game.meta.get("brocaco_keys", {}).get(MINE_ID, false):
         await finish()
         return
@@ -233,6 +291,9 @@ func run() -> void:
     verify(await visit_rooms(plan,entry,path,4.0), "walk to arena through the opened gate")
     await ticks(6)
     verify(is_instance_valid(game.mine_encounter.boss), "boss activated by room entry")
+    var arena_approach: Vector3 = game.player.global_position
+    verify(await fight(true), "first attack injures the living boss through regular input")
+    await stream_mine_away_and_back(layout, true, arena_approach)
     verify(await fight(), "win via regular attack input, reward pending")
     if status() != "pending":
         await finish()
@@ -241,7 +302,7 @@ func run() -> void:
     var treasure_cell: Vector3i = layout.treasure - Vector3i.UP
     verify(await walk_toward(feet(layout.arena)), "reach center of defeated arena")
     verify(await walk_toward(feet(layout.treasure),2.0), "walk through opened seal to treasure")
-    var treasure_point := Vector3(treasure_cell) + Vector3.ONE * 0.5
+    var treasure_point := Vector3(treasure_cell) + Vector3(0.5,1.38,0.5)
     await click_at(treasure_point)
     verify(game.inventory.count_of(SEAL) == 0 and status() == "pending", "full bag keeps reward pending")
     if not await reopen():
@@ -265,4 +326,5 @@ func run() -> void:
     verify(await walk_toward(feet(layout.arena)), "walk back into arena")
     await ticks(12)
     verify(not is_instance_valid(game.mine_encounter.boss), "defeated boss doesn't respawn on arena reentry")
+    await stream_mine_away_and_back(layout, false, game.player.global_position)
     await finish()

@@ -119,6 +119,31 @@ e 210 receitas. As 10 falhas de comércio/ferraria em `check_phase2`
 também ocorreram em a841e9b no mesmo Godot. Não houve teste em janela,
 escuta física ou medição no Windows/i3.
 
+### Polimento da mina e proteção de saves
+
+O portão mostra grade de metal e bronze; chave e selo têm pedestais com
+silhuetas distintas. Os cliques no próprio objeto respeitam o alcance e
+a parede mais próxima. O chefe usa sinais de áudio posicionais para
+preparação, impacto, atordoamento e vitória. O reconhecimento do jogador
+abrange as bordas da sala sem ampliar o deslocamento da investida.
+A validação do som em alto-falante continua pendente.
+
+Em 41 ciclos da semente 1557406479, o teste de 64 eventos de chunk reduziu
+as reconstruções de MultiMesh de 3 para 1, e as alterações nas barreiras
+de 81 para 27. Usar a chave deixou de criar outra MultiMesh (1 para 0)
+e passou de 45 para 9 alterações nas barreiras. O teste headless não
+mostrou ganho temporal consistente e não mede FPS.
+
+O backup de `world.json` é rotacionado apenas a partir de primário legível,
+por substituição atômica; um erro de escrita não apaga a última cópia
+válida. Um primário de versão futura não pode ser aberto pelo backup mais
+antigo nem sobrescrito. A suíte `check_mine_save` injeta falhas de I/O, verifica reabertura e
+cobre recompensa independente em duas minas. Outro teste cobre backups
+de versão futura mesmo sem primário legível. Se o salvamento falhar na
+saída, o jogo mantém o mundo aberto e oferece nova tentativa; o autosave
+não anuncia sucesso falso. São falhas simuladas, não um teste de queda
+de energia.
+
 ## Geração de terreno
 
 Mundos criados na 0.1.3.5 gravam cave_layout 1. Sem o campo, a geração

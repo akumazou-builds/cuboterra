@@ -22,6 +22,7 @@ const CHARGE_HIT_HALF_WIDTH := 0.78
 const DRILL_HITBOX := AABB(Vector3(-0.32, 0.49, -1.63), Vector3(0.64, 0.93, 1.06))
 const ARMORED_DAMAGE_SCALE := 0.25
 const COVER_RETRY := 0.15
+const CUE_RADIUS := 22.0
 
 var body := VoxelBody.new()
 var hp := MAX_HP
@@ -35,15 +36,20 @@ var _world: Node3D
 var _target: Node3D
 var _visual: Node3D
 var _arena: AABB
+var _target_bounds: AABB
 var _charge_dir := Vector3.FORWARD
+@onready var _sfx: Node = get_node_or_null("/root/Sfx")
 
 
 ## Chamar após posicionar o nó na arena, com o centro dos pés sobre o piso.
-## AABB em coordenadas de mundo cobre o interior da arena, incluindo o ar.
-func configure(world: Node3D, arena_bounds: AABB, target: Node3D, model: Node3D = null) -> void:
+## Os limites de movimentação do chefe podem ser mais estreitos que os do
+## duelo, preservando o espaço da broca junto às paredes da sala.
+func configure(world: Node3D, arena_bounds: AABB, target: Node3D,
+        model: Node3D = null, target_bounds: AABB = AABB()) -> void:
     _world = world
     _contacts = world.get("contacts")
     _arena = arena_bounds
+    _target_bounds = target_bounds if target_bounds.has_volume() else arena_bounds
     _target = target
     body.half_w = BODY_RADIUS
     body.height = BODY_HEIGHT
@@ -80,7 +86,7 @@ func _exit_tree() -> void:
 func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
     if not _active or hp <= 0.0 or not is_finite(amount) or amount <= 0.0:
         return
-    if not from_pos.is_finite() or not _arena.has_point(from_pos):
+    if not from_pos.is_finite() or not _target_bounds.has_point(from_pos):
         return
     var applied := minf(hp, amount * (1.0 if phase == &"stunned" else ARMORED_DAMAGE_SCALE))
     hp = maxf(0.0, hp - applied)
@@ -149,7 +155,7 @@ func _physics_process(delta: float) -> void:
 func _target_available() -> bool:
     return is_instance_valid(_target) and not _target.is_queued_for_deletion() \
         and _target.get("spectator") != true and _target.get("creative") != true \
-        and _arena.has_point(_target.global_position)
+        and _target_bounds.has_point(_target.global_position)
 
 
 func _aim() -> void:
@@ -166,7 +172,20 @@ func _enter(next_phase: StringName, duration := 0.0) -> void:
     phase = next_phase
     _phase_time = duration
     _phase_duration = duration
+    # Uma indicação por transição, sem som em loops de preparação/recuperação.
+    match phase:
+        &"windup":
+            _play_cue("panel_open", -5.0, 0.65)
+        &"stunned":
+            _play_cue("break_stone", -3.0, 0.72)
+        &"dead":
+            _play_cue("craft", -2.0, 0.94)
     phase_changed.emit(phase)
+
+
+func _play_cue(clip: String, db: float, pitch: float) -> void:
+    if is_instance_valid(_sfx):
+        _sfx.play_effect_at(clip, global_position + Vector3.UP * 0.95, get_instance_id(), db, pitch, CUE_RADIUS)
 
 
 func _advance_charge(delta: float) -> void:
@@ -195,6 +214,7 @@ func _advance_charge(delta: float) -> void:
             Vector2(nearest.x - target_pos.x, nearest.z - target_pos.z).length_squared() <= CHARGE_HIT_HALF_WIDTH * CHARGE_HIT_HALF_WIDTH \
             and _clear_strike(target_pos):
         _enter(&"recover", RECOVER_TIME)
+        _play_cue("dig_stone", -4.0, 0.57)
         _target.take_damage(CHARGE_DAMAGE, before - _charge_dir * 0.1, CHARGE_KNOCKBACK)
     elif body.blocked_x or body.blocked_z or not next.is_equal_approx(before + motion):
         _enter(&"stunned", STUN_TIME)

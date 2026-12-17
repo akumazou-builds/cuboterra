@@ -60,32 +60,67 @@ func create_world(world_name: String, seed_value: int, mode: int, difficulty: in
     return id
 
 
-## Lê world.json (ou o backup). Retorna {} se inválido / versão incompatível.
+## Lê world.json, recorrendo ao backup apenas em caso de ausência ou dano.
+## Um primário legível de versão futura não pode ser substituído.
 func load_meta(id: String) -> Dictionary:
     for fname in ["world.json", "world.json.bak"]:
         var path: String = world_path(id) + "/" + fname
         if not FileAccess.file_exists(path):
             continue
-        var f := FileAccess.open(path, FileAccess.READ)
-        if f == null:
-            continue
-        var txt: String = f.get_as_text()
-        f.close()
-        var data = JSON.parse_string(txt)
-        if typeof(data) != TYPE_DICTIONARY:
-            push_warning("Mundo %s: %s inválido." % [id, fname])
-            continue
-        if not data.has("seed") or int(data.get("version", 0)) > SAVE_VERSION or int(data.get("version", 0)) < 1:
+        var data = _parse_meta(FileAccess.get_file_as_bytes(path))
+        if _future_meta(data):
             push_warning("Mundo %s: versão de arquivo incompatível." % id)
+            return {}
+        if not _supported_meta(data):
+            push_warning("Mundo %s: %s inválido." % [id, fname])
             continue
         return data
     return {}
 
 
+func _parse_meta(bytes: PackedByteArray) -> Variant:
+    return JSON.parse_string(bytes.get_string_from_utf8())
+
+
+func _meta_version(data: Variant) -> int:
+    if not data is Dictionary or not data.has("seed"):
+        return 0
+    var version: Variant = data.get("version")
+    if typeof(version) not in [TYPE_INT, TYPE_FLOAT]:
+        return 0
+    var numeric := float(version)
+    return int(numeric) if is_finite(numeric) and numeric == floorf(numeric) and numeric >= 1.0 and numeric < 2147483648.0 else 0
+
+
+func _future_meta(data: Variant) -> bool:
+    return _meta_version(data) > SAVE_VERSION
+
+
+func _supported_meta(data: Variant) -> bool:
+    var version := _meta_version(data)
+    return version >= 1 and version <= SAVE_VERSION
+
+
 func save_meta(id: String, meta: Dictionary) -> bool:
+    if not _supported_meta(meta):
+        return false
     var path: String = world_path(id) + "/world.json"
+    var supported_primary := false
     if FileAccess.file_exists(path):
-        DirAccess.copy_absolute(path, path + ".bak")
+        var previous := FileAccess.get_file_as_bytes(path)
+        if previous.is_empty() and FileAccess.get_open_error() != OK:
+            return false
+        var data = _parse_meta(previous)
+        if _future_meta(data):
+            return false
+        # Não sacrifique o último backup válido se o primário estiver corrompido.
+        supported_primary = _supported_meta(data)
+        if supported_primary and not Storage.atomic_write_bytes(path + ".bak", previous):
+            return false
+    if not supported_primary and FileAccess.file_exists(path + ".bak"):
+        var backup := FileAccess.get_file_as_bytes(path + ".bak")
+        if (backup.is_empty() and FileAccess.get_open_error() != OK) or _future_meta(_parse_meta(backup)):
+            return false
     return Storage.atomic_write_bytes(path, JSON.stringify(meta, "  ").to_utf8_buffer())
 
 

@@ -29,6 +29,7 @@ var boss
 var player: Player
 var terrain: Terrain
 var deaths := 0
+var audio: Node
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -44,7 +45,21 @@ func run_steps(count: int) -> void:
     for _i in range(count):
         boss._physics_process(0.05)
 
+func _has_cue(clip: String, expected_serial: int) -> bool:
+    if audio._voice_serial != expected_serial or not audio._streams.has(clip):
+        return false
+    for emitter: AudioStreamPlayer3D in audio._animal_emitters:
+        if emitter.get_meta("order", 0) == expected_serial:
+            return emitter.get_meta("source_id", 0) == boss.get_instance_id() \
+                and emitter.stream == audio._streams[clip] and emitter.bus == &"SFX" \
+                and emitter.max_distance == Boss.CUE_RADIUS \
+                and emitter.global_position.is_equal_approx(boss.global_position + Vector3.UP * 0.95)
+    return false
+
+
 func _run() -> void:
+    audio = root.get_node("Sfx")
+    var serial: int = audio._voice_serial
     terrain = Terrain.new()
     root.add_child(terrain)
     player = Player.new()
@@ -63,10 +78,13 @@ func _run() -> void:
     boss.hurt(100, Vector3(5.1, 0, 0))
     check("cannot snipe from outside the arena", boss.hp == 33.0)
     run_steps(1)
+    check("preparação: uma voz SFX 3D na posição do chefe", _has_cue("panel_open", serial + 1))
     check("visible initial windup and fixed heading", boss.phase == &"windup" and boss._charge_dir == Vector3.RIGHT)
     run_steps(10)
+    check("preparação não repete entre quadros", audio._voice_serial == serial + 1)
     check("no damage before telegraph", player.count == 0 and boss.position == Vector3.ZERO)
     run_steps(17)
+    check("impacto na vítima usa sinal de pedra distinto", _has_cue("dig_stone", serial + 2))
     check("charge applies damage once", player.count == 1 and player.damage == Boss.CHARGE_DAMAGE and boss.phase == &"recover")
     run_steps(3)
     check("no repeat strike during recovery", player.count == 1)
@@ -81,11 +99,13 @@ func _run() -> void:
     player.position = Vector3(3, 0, -3)
     terrain.wall_x = 2
     run_steps(23)
+    check("atordoamento tem som único e distinto do contato", _has_cue("break_stone", serial + 4))
     check("dodge does not attract charge and wall stuns", boss.phase == &"stunned" and boss.position.x <= 2-Boss.BODY_RADIUS and player.count == 1)
     boss.hurt(5, player.position)
     check("stun opens full damage", boss.hp == 28.0)
     boss.hurt(100, player.position)
     boss.hurt(100, player.position)
+    check("vitória toca uma vez mesmo com golpe excedente", _has_cue("craft", serial + 5))
     check("death terminal and emitted once", boss.hp == 0.0 and deaths == 1 and boss.phase == &"dead" and not boss.is_physics_processing())
     check("morte desregistra contato", not terrain.contacts.locations.has(boss.body))
     terrain.wall_x = -30
@@ -100,5 +120,20 @@ func _run() -> void:
     check("modelo fica dentro do nó do chefe", visual.get_parent() == other)
     other.set_active(false)
     check("suspensão retira contato e preserva vida", not terrain.contacts.locations.has(other.body) and other.hp == Boss.MAX_HP)
+    var peripheral := Boss.new()
+    root.add_child(peripheral)
+    peripheral.configure(terrain, AABB(Vector3(-5, -0.1, -5), Vector3(10, 5, 10)), player,
+        null, AABB(Vector3(-5.6, -0.1, -5.6), Vector3(11.2, 5, 11.2)))
+    peripheral.set_physics_process(false)
+    player.position = Vector3(5.25, 0, 0)
+    peripheral.hurt(4, player.position)
+    check("jogador junto à parede pode atingir o chefe", peripheral.hp == Boss.MAX_HP - 1.0)
+    peripheral._physics_process(0.05)
+    check("jogador junto à parede desperta preparação", peripheral.phase == &"windup")
+    player.position.z = 3.0
+    for _i in range(32):
+        peripheral._physics_process(0.05)
+    check("investida conserva limite interno e atordoa", peripheral.phase == &"stunned"
+        and is_equal_approx(peripheral.position.x, 5.0 - Boss.BODY_RADIUS))
     print("Brocaço: %s passaram, %s falharam" % [pass_count, failures])
     quit(1 if failures else 0)
