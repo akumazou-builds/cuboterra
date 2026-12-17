@@ -1,0 +1,294 @@
+extends Node3D
+## Desafio opcional das Grutas das Raízes, sem alterações na geometria salva.
+const Arena = preload("res://scripts/voxel/dona_brota_arena.gd")
+const Boss = preload("res://scripts/entities/dona_brota.gd")
+const Model = preload("res://scripts/entities/dona_brota_visual.gd")
+const Progress = preload("res://scripts/core/dona_brota_progress.gd")
+
+var game: Node3D
+var world: Node3D
+var boss: Node3D
+var marker: Node3D
+var warning: MeshInstance3D
+var eruption: MeshInstance3D
+var _eruption_tween: Tween
+var arena := {}
+var _grotto_plan := {}
+var _region := Vector2i.ZERO
+var _boss_awake := false
+
+
+func setup(owner_game: Node3D) -> void:
+    game = owner_game
+    world = game.world
+    game.root_grotto.interior_entered.connect(_on_enter)
+    game.root_grotto.interior_exited.connect(_on_leave)
+    world.simulation_activated.connect(_on_chunk)
+    world.block_changed.connect(_on_block_changed)
+    game.stats.died.connect(_on_player_died)
+    game.player.moved_cell.connect(_update_duel_activity)
+    game.player.teleported.connect(_update_duel_activity)
+
+
+func _on_enter(region: Vector2i, plan: Dictionary) -> void:
+    _region = region
+    _grotto_plan = plan
+    _prepare()
+
+
+func _on_leave() -> void:
+    _grotto_plan = {}
+    arena = {}
+    _remove_marker()
+    _drop_boss()
+
+
+func _on_chunk(chunk: Vector2i) -> void:
+    if _grotto_plan.is_empty() or not arena.is_empty() or is_instance_valid(boss):
+        return
+    var center: Vector3i = _grotto_plan.center
+    var key := Vector2i(center.x >> 4, center.z >> 4)
+    if absi(key.x - chunk.x) <= 1 and absi(key.y - chunk.y) <= 1:
+        _prepare()
+
+
+func _on_block_changed(at: Vector3i, _before: int, _after: int) -> void:
+    if arena.is_empty():
+        return
+    if is_instance_valid(boss):
+        if boss.hp > 0.0:
+            var trunk: Vector3i = arena.boss
+            if absi(at.x - trunk.x) <= 1 and absi(at.z - trunk.z) <= 1 and at.y >= trunk.y - 1 and at.y <= trunk.y + 2:
+                _drop_boss()
+                arena = {}
+                _prepare()
+                game.hud.add_message("O apoio da guardiã mudou. O desafio foi interrompido.")
+        return
+    var point: Vector3i = arena.pedestal
+    if at.x == point.x and at.z == point.z and at.y in [point.y - 1, point.y, point.y + 1]:
+        _prepare()
+
+
+func _prepare() -> void:
+    if _grotto_plan.is_empty() or Progress.is_defeated(game.meta, _region):
+        return
+    var candidate := Arena.plan(_grotto_plan, world.get_block, world.is_simulation_active)
+    if candidate == arena:
+        return
+    arena = candidate
+    _remove_marker()
+    if arena.is_empty():
+        return
+    marker = Node3D.new()
+    marker.position = Vector3(arena.pedestal) + Vector3(0.5, 0.0, 0.5)
+    var leaf := MeshInstance3D.new()
+    var box := BoxMesh.new()
+    box.size = Vector3(0.58, 0.18, 0.58)
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color("#a09b53")
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    box.material = material
+    leaf.mesh = box
+    leaf.rotation.y = PI * 0.25
+    leaf.position.y = 0.09
+    leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    marker.add_child(leaf)
+    var label := Label3D.new()
+    label.text = "Dona Brota\nBotão direito para desafiar"
+    label.position.y = 0.72
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.font_size = 36
+    label.pixel_size = 0.009
+    label.modulate = Color("#dcf3aa")
+    marker.add_child(label)
+    add_child(marker)
+
+
+func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
+    if arena.is_empty() or not is_instance_valid(marker) or Progress.is_defeated(game.meta, _region):
+        return false
+    if is_instance_valid(boss) or is_instance_valid(game.mobs.encounter_actor):
+        return false
+    var floor_cell: Vector3i = arena.pedestal - Vector3i.UP
+    var box := AABB(marker.global_position - Vector3(0.4, 0.0, 0.4), Vector3(0.8, 0.25, 0.8))
+    var limit: float = minf(reach, float(target.get("dist", reach)))
+    if target.get("pos") != floor_cell and box.intersects_segment(origin, origin + direction * limit) == null:
+        return false
+    var candidate := Arena.plan(_grotto_plan, world.get_block, world.is_simulation_active)
+    if candidate != arena:
+        _prepare()
+        game.hud.add_message("O espaço do desafio mudou. Procure o novo pedestal.")
+        return true
+    _summon()
+    return true
+
+
+func _summon() -> void:
+    _remove_marker()
+    boss = Boss.new()
+    boss.position = Vector3(arena.boss) + Vector3(0.5, 0.0, 0.5)
+    add_child(boss)
+    boss.configure(world, arena.bounds, game.player, Model.new())
+    boss.telegraph.connect(_show_warning)
+    boss.telegraph_cleared.connect(_hide_warning)
+    boss.eruption_at.connect(_show_eruption)
+    boss.defeated.connect(_on_victory)
+    var label := Label3D.new()
+    label.position.y = 2.2
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.font_size = 40
+    label.pixel_size = 0.008
+    label.modulate = Color("#dcf3aa")
+    label.text = "Dona Brota  %d/%d" % [ceili(boss.hp), Boss.MAX_HP]
+    boss.add_child(label)
+    boss.damaged.connect(func(_damage: float) -> void:
+        label.text = "Dona Brota  %d/%d" % [ceili(boss.hp), Boss.MAX_HP] if boss.hp > 0.0 else "Dona Brota derrotada")
+    game.mobs.encounter_actor = boss
+    _boss_awake = true
+    _update_duel_activity(game.player.global_position)
+    game.hud.add_message("Dona Brota despertou. Saia do círculo antes que as raízes brotem!")
+
+
+func _update_duel_activity(player_position: Vector3) -> void:
+    if not is_instance_valid(boss) or boss.hp <= 0.0:
+        return
+    var bounds: AABB = arena.bounds
+    var should_wake := bounds.has_point(player_position)
+    if should_wake != _boss_awake:
+        _boss_awake = should_wake
+        boss.set_active(should_wake)
+        if not should_wake:
+            _stop_effects()
+
+
+func _show_warning(point: Vector3, radius: float, _duration: float) -> void:
+    if not is_instance_valid(warning):
+        warning = MeshInstance3D.new()
+        warning.name = "AvisoDaErupcao"
+        warning.mesh = _make_warning_mesh()
+        warning.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        add_child(warning)
+    warning.global_position = point + Vector3.UP * 0.035
+    warning.scale = Vector3(radius, 1.0, radius)
+    warning.show()
+
+
+func _hide_warning() -> void:
+    if is_instance_valid(warning):
+        warning.hide()
+
+
+func _make_warning_mesh() -> ArrayMesh:
+    var tool := SurfaceTool.new()
+    tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var material := StandardMaterial3D.new()
+    material.vertex_color_use_as_albedo = true
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    tool.set_material(material)
+    for i in 24:
+        var a := Vector3(cos(TAU * float(i) / 24.0), 0.0, sin(TAU * float(i) / 24.0))
+        var b := Vector3(cos(TAU * float(i + 1) / 24.0), 0.0, sin(TAU * float(i + 1) / 24.0))
+        tool.set_color(Color("#faaf59") if i % 3 != 0 else Color("#fff3c0"))
+        for vertex: Vector3 in [a, b, a * 0.83, b, b * 0.83, a * 0.83]:
+            tool.add_vertex(vertex)
+    return tool.commit()
+
+
+## A raiz aparece no ponto validado pelo golpe, mesmo quando o jogador esquiva.
+## Um lote reutilizado e um tween curto, sem gerenciador por quadro.
+func _show_eruption(point: Vector3, radius: float) -> void:
+    if not is_instance_valid(eruption):
+        eruption = MeshInstance3D.new()
+        eruption.name = "RaizesDaErupcao"
+        eruption.mesh = _make_eruption_mesh()
+        eruption.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        add_child(eruption)
+    if _eruption_tween != null:
+        _eruption_tween.kill()
+    eruption.global_position = point
+    eruption.scale = Vector3(radius, 0.75, radius)
+    eruption.show()
+    _eruption_tween = create_tween()
+    _eruption_tween.tween_property(eruption, "scale:y", 1.0, 0.07).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+    _eruption_tween.tween_property(eruption, "scale:y", 0.06, 0.27).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+    _eruption_tween.tween_callback(eruption.hide)
+
+
+func _make_eruption_mesh() -> ArrayMesh:
+    var tool := SurfaceTool.new()
+    tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var material := StandardMaterial3D.new()
+    material.vertex_color_use_as_albedo = true
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    tool.set_material(material)
+    for i in 9:
+        var theta := TAU * float(i) / 9.0
+        var radial := Vector3(cos(theta), 0.0, sin(theta))
+        var base := radial * (0.26 if i % 3 == 0 else 0.68)
+        var tip := base + radial * 0.10 + Vector3.UP * (0.79 if i % 3 == 0 else 0.53)
+        var corners := [base + Vector3(-0.095, 0.0, -0.095), base + Vector3(-0.095, 0.0, 0.095),
+            base + Vector3(0.095, 0.0, 0.095), base + Vector3(0.095, 0.0, -0.095)]
+        for side in 4:
+            tool.set_color(Color("#996045") if side % 2 == 0 else Color("#c69a69"))
+            tool.add_vertex(corners[side])
+            tool.add_vertex(corners[(side + 1) % 4])
+            tool.set_color(Color("#9c9a57"))
+            tool.add_vertex(tip)
+    return tool.commit()
+
+
+func _remove_marker() -> void:
+    if is_instance_valid(marker):
+        marker.hide()
+        marker.queue_free()
+        marker = null
+
+
+func _stop_effects() -> void:
+    _hide_warning()
+    if _eruption_tween != null:
+        _eruption_tween.kill()
+        _eruption_tween = null
+    if is_instance_valid(eruption):
+        eruption.hide()
+
+
+func _drop_boss() -> void:
+    _boss_awake = false
+    _stop_effects()
+    if is_instance_valid(boss):
+        if game.mobs.encounter_actor == boss:
+            game.mobs.encounter_actor = null
+        boss.set_active(false)
+        boss.hide()
+        boss.queue_free()
+        boss = null
+    if is_instance_valid(warning):
+        warning.hide()
+        warning.queue_free()
+        warning = null
+    if is_instance_valid(eruption):
+        eruption.queue_free()
+        eruption = null
+
+
+func _on_player_died() -> void:
+    if not is_instance_valid(boss):
+        return
+    _drop_boss()
+    arena = {}
+    _prepare()
+
+
+func _on_victory() -> void:
+    if not Progress.record_victory(game.meta, _region):
+        return
+    if game.mobs.encounter_actor == boss:
+        game.mobs.encounter_actor = null
+    _hide_warning()
+    game.count_event("Chefes derrotados")
+    game.hud.add_message("Dona Brota derrotada. A Gruta voltou ao silêncio.")
+    if not game.save_game():
+        game.hud.add_message("Não foi possível gravar a vitória. Tente salvar novamente.")

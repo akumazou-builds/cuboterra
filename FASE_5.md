@@ -222,6 +222,37 @@ leituras de voxels ou reconstruções em repouso e em 80 eventos de
 movimento dentro da área. O tempo é de CPU no Linux, não FPS ou VRAM.
 
 
+### Dona Brota · desafio opcional nas Grutas
+
+Em salões das Raízes com piso natural seco, folga e base firme, o
+pedestal oferece um desafio opcional. Entrar na Gruta não ativa a
+guardiã. Na semente 1557406479, região (-2,3), o pedestal fica em
+(-212,15,446) e a guardiã em (-214,15,442). A seleção não altera terreno
+e recusa salões sem espaço ou com chunks ainda não prontos.
+
+Dona Brota prende uma erupção a um ponto do chão, indica o raio antes
+do golpe e abre uma janela de vulnerabilidade. Sair do raio, usar o
+escudo ou usar cobertura permite evitar o impacto. O aviso e as raízes
+da erupção reutilizam suas malhas; som e efeito de impacto só disparam
+em transições. Ao sair da arena, a IA suspende sem gastar trabalho por
+quadro e retém a vida até sair da Gruta. Alterar o apoio interrompe o
+duelo. O modelo distingue preparação, erupção, exposição e derrota.
+
+A vitória é registrada por região, não reaparece ao reabrir o mundo e
+não introduz item nem nova versão do save. O registro conta como
+vitória de chefe; a recompensa física e sua ligação com Odran ficam
+para uma integração posterior.
+
+No Godot 4.7.2 headless: 17 verificações da cena (percurso da galeria,
+invocação opcional, esquiva, dano, vitória e reabertura), 30 do núcleo,
+14 da arena, 13 do visual e 37 da persistência. A cena foi vencida em
+Sobrevivência com controles normais, sem dano recebido. A defesa
+reduziu os golpes de ferro de 6 para 1,5 fora da janela aberta. O
+visual manteve 11 instâncias, 6 malhas compartilhadas e 768 triângulos;
+a medição é estrutural, não de FPS. Faltam imagem em janela, escuta
+física e teste no i3.
+
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

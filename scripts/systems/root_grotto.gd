@@ -1,6 +1,9 @@
 extends Node3D
 ## Grutas das Raízes: apresentação local, derivada dos voxels existentes.
 ## Nenhum dado de geração, colisão ou salvamento é alterado.
+signal interior_entered(region: Vector2i, plan: Dictionary)
+signal interior_exited
+
 const Plan = preload("res://scripts/voxel/root_grotto_plan.gd")
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
 const Visual = preload("res://scripts/entities/root_grotto_visual.gd")
@@ -65,6 +68,7 @@ func _on_player_cell(p: Vector3) -> void:
         _leave()
         return
     _near = true
+    interior_entered.emit(region, plan)
     for key: Vector2i in _candidates_by_chunk:
         _on_activate(key)
 
@@ -151,6 +155,8 @@ func _remove_chunk(key: Vector2i) -> void:
 
 
 func _leave() -> void:
+    if _near:
+        interior_exited.emit()
     for key: Vector2i in sites_by_chunk.keys():
         _remove_chunk(key)
     _edited.clear()

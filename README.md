@@ -242,7 +242,11 @@ disponível mesmo depois de fechar e reabrir o jogo.
 
 Na mesma semente, a rede subterrânea também tem uma Gruta das Raízes.
 O piso do salão fica perto de (-212, 14, 442), na região (-2,3). As
-raízes e o musgo aparecem só perto do salão; não são blocos coletáveis.
+raízes e o musgo aparecem só perto do salão; não são blocos coletáveis. Na
+Gruta apta da mesma semente, use o botão direito no pedestal
+(-212, 15, 446) para desafiar Dona Brota. Saia do círculo antes da
+erupção e ataque quando as pétalas se abrem. A vitória é salva, sem
+novo item nesta etapa.
 
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. O selo é um troféu nesta etapa; seu uso na

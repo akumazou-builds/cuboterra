@@ -79,6 +79,7 @@ var distant_surface: Node3D
 var chat: Control
 var mine_encounter: Node3D
 var root_grotto: Node3D
+var dona_brota_encounter: Node3D
 
 
 var petals = preload("res://scripts/systems/cherry_petals.gd").new()
@@ -121,6 +122,10 @@ func _ready() -> void:
         add_child(root_grotto)
         root_grotto.setup(self)
         player.report_moved_cell = true
+        if world.cave_layout == 2:
+            dona_brota_encounter = preload("res://scripts/systems/dona_brota_encounter.gd").new()
+            add_child(dona_brota_encounter)
+            dona_brota_encounter.setup(self)
     _restore_world_entities()
     add_child(residents)
     residents.setup(self)

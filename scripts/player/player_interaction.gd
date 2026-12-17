@@ -560,6 +560,9 @@ func _handle_use(delta: float) -> void:
         var encounter = get_parent().mine_encounter
         if encounter != null and encounter.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
             return
+        var brota = get_parent().dona_brota_encounter
+        if brota != null and brota.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
+            return
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
     if s != null and s.id in [Ids.BUCKET, Ids.WATER_BUCKET]:
