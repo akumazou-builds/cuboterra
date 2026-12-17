@@ -60,6 +60,10 @@ func _build(player: Node) -> void:
             part.material_override = skin
         elif part.material_override == player.world.mat_opaque:
             part.material_override = _atlas_material
+    for joint in player._elbows + player._knees:
+        _counterpart(player._avatar,joint.upper).mesh = joint.rest
+        _counterpart(player._avatar,joint.lower).hide()
+        _counterpart(player._avatar,joint.pivot).rotation = Vector3.ZERO
     for leg in player._avatar_legs:
         var limb := _counterpart(player._avatar, leg) as Node3D
         limb.rotation = Vector3.ZERO
@@ -98,7 +102,7 @@ func sync(player: Node) -> void:
         copy.mesh = item.mesh
         copy.transform = item.transform
         preload("res://scripts/player/shield_art.gd").apply(copy,player.right_art if index==0 else player.left_art)
-        var arm: Node3D = copy.get_parent().get_parent()
+        var arm: Node3D = copy.get_parent().get_parent().get_parent()
         arm.rotation = Vector3(0.48 if item.mesh != null else 0.0, 0, 0.14 if index == 0 else -0.14)
         index += 1
     index = 0

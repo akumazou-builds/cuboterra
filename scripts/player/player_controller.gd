@@ -82,6 +82,11 @@ var input_enabled: bool = false
 var _water_exit: bool = false
 var in_water: bool = false
 var head_in_water: bool = false
+const SwimJoint = preload("res://scripts/player/swim_joint.gd")
+var _elbows: Array[SwimJoint] = []
+var _knees: Array[SwimJoint] = []
+var _swim_blend := 0.0
+var _swim_depth := 0.0
 var _swim_stroke: bool = false
 var _swim_weight: float = 0.0
 var _swim_phase: float = 0.0
@@ -285,9 +290,9 @@ func set_active_hand(hand: int) -> void:
 
 func _refresh_left_visibility() -> void:
     if _first_person_arm != null:
-        _first_person_arm.visible = camera_view == 0 and (not active_left or _held_item_id != Ids.AIR)
+        _first_person_arm.visible = camera_view == 0 and (_swim_weight>0.0 or not active_left or _held_item_id != Ids.AIR)
     if _left_arm != null:
-        _left_arm.visible = camera_view == 0 and (active_left or _left_id != Ids.AIR)
+        _left_arm.visible = camera_view == 0 and (_swim_weight>0.0 or active_left or _left_id != Ids.AIR)
 
 
 func set_left_item(id: int) -> void:
@@ -378,12 +383,23 @@ func _animate_player(delta: float) -> void:
     var speed: float = Vector2(velocity.x, velocity.z).length()
     var riding := is_instance_valid(mount)
     var swimming: bool = _swim_stroke and not frozen and not riding and not seated
+    var was_swimming := _swim_weight>0.0
     if seated or riding:
         _swim_weight = 0.0
         _stride_weight = 0.0
-    _swim_weight = move_toward(_swim_weight, 1.0 if swimming else 0.0, delta * 6.0)
+    _swim_blend = move_toward(_swim_blend,1.0 if swimming else 0.0,delta*5.0)
+    if seated or riding:
+        _swim_blend = 0.0
+    _swim_weight = smoothstep(0.0,1.0,_swim_blend)
+    if was_swimming != (_swim_weight>0.0):
+        _refresh_left_visibility()
+        if was_swimming:
+            _swim_depth = 0.0
+            for i in 2:
+                _knees[i].set_bend(0.0,false)
+                _elbows[i].set_bend(0.0,false)
     if _swim_weight > 0.0:
-        _swim_phase = fposmod(_swim_phase + delta * 6.0, TAU)
+        _swim_phase = fposmod(_swim_phase + delta * lerpf(3.7,5.65,clampf(speed/SWIM_SPEED,0.0,1.0)), TAU)
     else:
         _swim_phase = 0.0
     var stepping: bool = not riding and not seated and not frozen and not swimming and (body.on_floor or in_water) and speed > 0.08
@@ -458,19 +474,7 @@ func _animate_player(delta: float) -> void:
             _left_world_item.rotation.x = -_avatar_arms[0].rotation.x
         _pose_body(delta, stride_angle, lift, dip, riding)
         if _swim_weight > 0.0:
-            var kick := cos(_swim_phase) * 0.45 * _swim_weight
-            var pull := sin(_swim_phase) * 0.9
-            # Na braçada, a mão avança em -Z e volta pela lateral.
-            var recovery := cos(_swim_phase)
-            for i in 2:
-                var side := -1.0 if i==0 else 1.0
-                var reach := 1.56 + side*pull
-                var weight := _swim_weight*(1.0-lift_guard if i==(0 if left_guard else 1) else 1.0)
-                var arm := _avatar_arms[i]
-                arm.rotation.x = lerpf(arm.rotation.x,reach,weight)
-                arm.rotation.z += side*(.28+.24*side*recovery)*weight
-            _avatar_legs[0].rotation.x += kick
-            _avatar_legs[1].rotation.x -= kick
+            _crawl(lift_guard,left_guard,hit,left_hit)
         return
 
     _left_arm.rotation = Vector3(0.29 + 0.70 * left_hit - 0.32 * left_windup + 0.19 * left_equip, -0.22 - 0.52 * left_hit + 0.30 * left_eat, 0.27 - 0.09 * sway)
@@ -486,12 +490,14 @@ func _animate_player(delta: float) -> void:
     _first_person_arm.rotation = Vector3(0.29 + 0.70 * hit - 0.32 * windup + 0.19 * equip, 0.22 + 0.52 * hit - 0.30 * eat, -0.27 + 0.09 * sway)
     _wrist.rotation = Vector3(-0.17 * hit + 0.32 * eat, 0.38 * hit - 0.21 * windup, -0.35 * hit - (0.58 * slash if not _swing_left else 0.0))
     if _swim_weight > 0.0:
-        var stroke: float = sin(_swim_phase)
-        var recovery: float = cos(_swim_phase)
-        _first_person_arm.rotation.x -= (0.34 - stroke * 0.28) * _swim_weight
-        _left_arm.rotation.x -= (0.34 + stroke * 0.28) * _swim_weight
-        _arm_bob += Vector2(recovery * 0.06, -stroke * 0.10) * _swim_weight
-        _left_arm_bob += Vector2(recovery * 0.06, stroke * 0.10) * _swim_weight
+        var reach := cos(_swim_phase)
+        var sweep := sin(_swim_phase)
+        var amount := motion*_swim_weight
+        _swim_depth = reach*.19*amount
+        _first_person_arm.rotation.x += (.28*reach-.12)*amount
+        _left_arm.rotation.x -= (.28*reach+.12)*amount
+        _arm_bob += Vector2(-reach*.125 + absf(sweep)*.09,reach*.115 - sweep*.065)*amount
+        _left_arm_bob += Vector2(-reach*.125 - absf(sweep)*.09,-reach*.115 + sweep*.065)*amount
     if left_guard:
         _left_arm_bob += Vector2(.26,.21)*lift_guard
     elif _held_item_id==Ids.SHIELD:
@@ -521,6 +527,33 @@ func _blink(delta: float) -> void:
     if frame != _blink_frame:
         _blink_frame = frame
         _face_box.mesh = _blink_meshes[frame]
+
+
+# Crawl de seis batidas. A mão entra estendida, puxa sob o ombro
+# e volta pelo lado. A flexão do joelho antecede a extensão do pé.
+func _crawl(guard: float, guard_left: bool, hit: float, left_hit: float) -> void:
+    var kick := _swim_phase*3.0
+    for i in 2:
+        var side := -1.0 if i==0 else 1.0
+        var phase := _swim_phase + (PI if i==0 else 0.0)
+        var reach := cos(phase)
+        var sweep := sin(phase)
+        var pull := maxf(0.0,sweep)
+        var recovery := maxf(0.0,-sweep)
+        var arm := _avatar_arms[i]
+        var free := 1.0-(left_hit if i==0 else hit)
+        if guard_left == (i==0):
+            free *= 1.0-guard
+        var w := _swim_weight*free
+        # O ombro avança na entrada da mão e recua ao terminar a puxada.
+        arm.position.y += (.072*maxf(reach,0.0)-.032*maxf(-reach,0.0))*w
+        var extension := 1.5 + 1.47*reach
+        arm.rotation = arm.rotation.lerp(Vector3(extension,0,side*(.13+.19*pull+1.61*recovery*recovery)),w)
+        _elbows[i].set_bend((.11+.74*pull+.97*recovery)*w,true)
+        var leg := _avatar_legs[i]
+        leg.rotation.x = lerpf(leg.rotation.x,.07+side*.24*sin(kick),_swim_weight)
+        var flex := maxf(0.0,side*sin(kick+.82))
+        _knees[i].set_bend(-(.06+.39*flex)*_swim_weight,true)
 
 
 func _pose_body(delta: float, stride: float, lift: float, dip: float, riding: bool) -> void:
@@ -553,9 +586,14 @@ func _pose_body(delta: float, stride: float, lift: float, dip: float, riding: bo
         for leg in _avatar_legs:
             leg.rotation.x = 1.46
     # Inclinação ao redor do quadril, independente da câmera e da colisão.
-    var incline := lerpf(_lean,-1.08,_swim_weight)
+    var incline := lerpf(_lean,-PI*.5,_swim_weight)
     _avatar.position = Vector3(0,offset+.75*(1.0-cos(incline)),-.75*sin(incline))
-    _avatar.rotation = Vector3(incline,yaw,-.037*stride+.09*sin(_swim_phase)*_swim_weight)
+    _avatar.rotation = Vector3(incline,yaw,-.037*stride)
+    if _swim_weight>0.0:
+        # Rotação no eixo comprido do corpo, com o quadril como pivô.
+        var roll := .28*sin(_swim_phase-.45)*_swim_weight
+        _avatar.rotate_object_local(Vector3.UP,roll)
+        _avatar.position.y += (.31+.023*sin(2.0*_swim_phase))*_swim_weight
     var bend := _lower + dip if not seated and not riding else 0.0
     for i in 2:
         var side := -1.0 if i==0 else 1.0
@@ -566,7 +604,10 @@ func _pose_body(delta: float, stride: float, lift: float, dip: float, riding: bo
         _avatar_arms[i].position.y = 1.34 + breath
         _avatar_arms[i].rotation.z = side * (absf(stride)*.07 + breath*.9)
     _avatar_head.position.y = (EYE_STAND if riding else head.position.y-offset) + breath*.5
-    _avatar_head.rotation = Vector3(clampf(pitch-incline,-.91,1.08),clampf(-yaw,-1.15,1.15),-_avatar.rotation.z)
+    _avatar_head.rotation = Vector3(clampf(pitch-incline,-.91,1.08),clampf(-yaw,-1.15,1.15),.037*stride)
+    if _swim_weight>0.0:
+        _avatar_head.position.y -= .036*_swim_weight
+        _avatar_head.rotation.y = -.19*sin(_swim_phase-.45)*_swim_weight
 
 
 var _camera_revision := -1
@@ -580,8 +621,8 @@ func _update_camera() -> void:
         camera.position = Vector3.ZERO
         camera.rotation = Vector3(0, 0, _view_roll)
         var view_scale: float = tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(37.5))
-        _first_person_arm.position = Vector3((0.48 + _arm_bob.x) * view_scale, (-0.45 + _arm_bob.y) * view_scale, -0.68)
-        _left_arm.position = Vector3((-0.48 + _left_arm_bob.x) * view_scale, (-0.45 + _left_arm_bob.y) * view_scale, -0.68)
+        _first_person_arm.position = Vector3((0.48 + _arm_bob.x) * view_scale, (-0.45 + _arm_bob.y) * view_scale, -0.68 - _swim_depth)
+        _left_arm.position = Vector3((-0.48 + _left_arm_bob.x) * view_scale, (-0.45 + _left_arm_bob.y) * view_scale, -0.68 + _swim_depth)
         return
     var side: float = 1.0 if camera_view == 1 else -1.0
     var distance: float = 4.0
@@ -622,16 +663,20 @@ func _build_avatar(material: Material) -> void:
         _avatar.add_child(leg)
         _avatar_legs.append(leg)
         _armor_box(2, leg, Vector3(0.274,0.46,0.32), Vector3(0,-0.24,0))
-        _armor_box(3, leg, Vector3(0.285,0.21,0.38), Vector3(0,-0.65,-0.04))
         _box(leg, Vector3(0.26, 0.58, 0.31), Vector3(0, -0.29, 0), Atlas.PLAYER_DENIM)
-        _box(leg, Vector3(0.27, 0.18, 0.36), Vector3(0, -0.66, -0.04), Atlas.PLAYER_BOOT)
+        var knee := SwimJoint.new(leg.get_child(-1),.58,.65)
+        _knees.append(knee)
+        _armor_box(3,knee.pivot,Vector3(.285,.21,.38),Vector3(0,-.65-knee.pivot.position.y,-.04))
+        _box(knee.pivot,Vector3(.27,.18,.36),Vector3(0,-.66-knee.pivot.position.y,-.04),Atlas.PLAYER_BOOT)
         var arm := Node3D.new()
         arm.position = Vector3(side * 0.34, 1.34, 0)
         _avatar.add_child(arm)
         _box(arm, Vector3(0.18, 0.42, 0.20), Vector3(0, -0.21, 0), Atlas.PLAYER_JACKET)
+        var elbow := SwimJoint.new(arm.get_child(-1),.42,.62)
+        _elbows.append(elbow)
         var wrist := Node3D.new()
-        wrist.position.y = -0.49
-        arm.add_child(wrist)
+        wrist.position.y = -.49-elbow.pivot.position.y
+        elbow.pivot.add_child(wrist)
         _box(wrist, Vector3(0.17, 0.19, 0.19), Vector3.ZERO, Atlas.PLAYER_SKIN)
         if side > 0.0:
             _avatar_wrist = wrist
