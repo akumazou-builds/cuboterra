@@ -81,6 +81,7 @@ var mine_encounter: Node3D
 var root_grotto: Node3D
 var dona_brota_encounter: Node3D
 var vitral_encounter: Node3D
+var barao_encounter: Node3D
 
 
 var petals = preload("res://scripts/systems/cherry_petals.gd").new()
@@ -131,6 +132,10 @@ func _ready() -> void:
                 vitral_encounter = preload("res://scripts/systems/vitral_encounter.gd").new()
                 add_child(vitral_encounter)
                 vitral_encounter.setup(self)
+                if world.generator.silent_lakes_layout == 1:
+                    barao_encounter = preload("res://scripts/systems/barao_encounter.gd").new()
+                    add_child(barao_encounter)
+                    barao_encounter.setup(self)
     _restore_world_entities()
     add_child(residents)
     residents.setup(self)

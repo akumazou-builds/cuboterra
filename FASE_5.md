@@ -464,7 +464,34 @@ vaza no carregamento, reativação ou reabertura. Os 158 chunks
 legados de referência continuaram byte a byte iguais. A cena
 real passou 19 verificações (caminhada na galeria, 2,56 blocos de
 nado submerso, saída a pé e reabertura) e mais 9 no mundo antigo.
-Não há chefe, item, medição de FPS ou validação em janela neste passe.
+O passe do lago não mediu FPS nem teve validação em janela. O encontro separado está descrito abaixo.
+
+#### Barão das Comportas · duelo voluntário
+
+O altar só aparece em Sobrevivência, numa bacia intacta com passagens
+secas e chunks ativos. Na semente 1557406479, região (6,-1), o
+altar preferencial fica em (825.5,8,-41.5) e o Barão na margem
+norte em (824.5,8,-49.5). A onda se anuncia em uma faixa e depois avança
+entre as duas margens, deixando os lados fora da faixa. O modelo
+fecha a comporta para o ataque e abre a guarda na recuperação.
+
+A água e o terreno nunca são modificados pelo duelo. Sair da arena
+suspende a luta; sair do Lago a encerra. Se a bacia não estiver
+apta, não há altar. Vitória é persistente por região em mundos
+que já tinham a opção de gerar Lagos, sem novo formato, item,
+receita, migração ou alteração no trial CBT2.
+
+No Godot Standard 4.7.2 headless, 15 verificações da arena,
+15 do visual, 28 do combate, 24 de persistência e 8 de ciclo
+reentrante. O escudo nativo bloqueia a onda quando está voltado
+para a comporta.
+A bancada percorreu 1.800 ticks controlados: seis ondas com uma
+faixa de 6,60 × 0,96 bloco, dano único e esquiva lateral depois
+de lançar. Houve até quatro leituras locais de voxel num tick.
+Fora do duelo, no altar ou após a vitória, não há leitura nova
+em repouso. Os voxels e 42 pontos de iluminação/regra de spawn
+no mesmo Lago ficaram intactos. A bancada não mede FPS, áudio
+audível ou leitura do aviso em janela.
 
 ## Proteção dos arquivos
 

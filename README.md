@@ -271,7 +271,10 @@ Os **Lagos do Silêncio** aparecem apenas em mundos novos de Sobrevivência
 ou Criativo. Na semente 1557406479, região (6,-1), a primeira bacia
 testada fica perto de (824, 8, -46), com margem seca em (823, 8, -42).
 A água tem dois blocos de profundidade e usa o nado normal. As pedras
-e juncos são decoração, sem boss ou loot nesta etapa.
+e juncos são decoração. Em Sobrevivência, use o botão direito no altar
+da margem para desafiar o **Barão das Comportas**. Saia da faixa marcada
+antes da crista da onda e ataque quando a comporta abrir. A vitória é salva
+por lago; ainda não há um item de recompensa.
 
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. Os selos são troféus nesta etapa; sua função na progressão final

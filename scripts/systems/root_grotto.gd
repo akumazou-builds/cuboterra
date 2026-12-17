@@ -5,6 +5,8 @@ signal interior_entered(region: Vector2i, plan: Dictionary)
 signal interior_exited
 signal cathedral_entered(region: Vector2i, plan: Dictionary)
 signal cathedral_exited
+signal lake_entered(region: Vector2i, plan: Dictionary)
+signal lake_exited
 
 const Plan = preload("res://scripts/voxel/root_grotto_plan.gd")
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
@@ -90,6 +92,8 @@ func _on_player_cell(p: Vector3) -> void:
         interior_entered.emit(region, plan)
     elif theme == &"crystal":
         cathedral_entered.emit(region, plan)
+    elif theme == &"lake":
+        lake_entered.emit(region, plan)
     for key: Vector2i in _candidates_by_chunk:
         _on_activate(key)
 
@@ -298,6 +302,8 @@ func _leave() -> void:
         interior_exited.emit()
     elif _near and theme == &"crystal":
         cathedral_exited.emit()
+    elif _near and theme == &"lake":
+        lake_exited.emit()
     for key: Vector2i in sites_by_chunk.keys():
         _remove_chunk(key)
     _edited.clear()
