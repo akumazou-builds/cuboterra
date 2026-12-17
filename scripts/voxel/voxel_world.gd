@@ -101,7 +101,7 @@ var _force_refresh: bool = true
 var _active: bool = false
 
 
-func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multiplier: float = 1.0, legacy_layout: bool = false, caves: int = 0, chunk_format: int = 1) -> void:
+func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multiplier: float = 1.0, legacy_layout: bool = false, caves: int = 0, chunk_format: int = 1, silent_lakes_layout: int = 0) -> void:
     seed_value = p_seed
     world_dir = p_dir
     render_distance = clampi(p_render, 2, 16)
@@ -110,7 +110,7 @@ func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multipli
     cave_layout = caves
     _chunk_format = 2 if chunk_format == 2 else 1
     legacy_biomes = legacy_layout
-    generator = Gen.new(p_seed, biome_scale, legacy_biomes, cave_layout)
+    generator = Gen.new(p_seed, biome_scale, legacy_biomes, cave_layout, silent_lakes_layout if _chunk_format == 1 else 0)
     _results = Results.new()
     _solid_tbl = BlockDB.SOLID
     set_render_pace(Settings.render_pace)
@@ -431,6 +431,7 @@ func _start_gen_job(key: Vector2i, ch) -> void:
     job.seed_value = seed_value
     job.biome_scale = biome_scale
     job.cave_layout = cave_layout
+    job.silent_lakes_layout = generator.silent_lakes_layout
     job.allow_cbt2 = _chunk_format == 2
     job.legacy_biomes = legacy_biomes
     job.world_dir = world_dir

@@ -14,6 +14,9 @@ const RustAnchor = preload("res://scripts/voxel/rust_gallery_anchor.gd")
 const RustVisual = preload("res://scripts/entities/rust_gallery_visual.gd")
 const CrystalPlan = preload("res://scripts/voxel/crystal_cathedral_plan.gd")
 const CrystalVisual = preload("res://scripts/entities/crystal_cathedral_visual.gd")
+const LakePlan = preload("res://scripts/voxel/silent_lake_plan.gd")
+const LakeVisual = preload("res://scripts/entities/silent_lake_visual.gd")
+const Ids = preload("res://scripts/core/ids.gd")
 const REGION_SHIFT := 7
 const NO_REGION := Vector2i(1073741824, 1073741824)
 
@@ -30,6 +33,7 @@ var _near := false
 var _announced := false
 var _candidates_by_chunk := {}
 var _candidate_columns := {}
+var _lake_watch := {}
 
 
 func setup(owner_game: Node3D) -> void:
@@ -54,6 +58,8 @@ func local_name() -> String:
             return "Galerias Ferruginosas"
         &"crystal":
             return "Catedrais de Cristal"
+        &"lake":
+            return "Lagos do Silêncio"
         _:
             return "Grutas das Raízes"
 
@@ -71,7 +77,7 @@ func _on_player_cell(p: Vector3) -> void:
     var center: Vector3i = plan.center
     var r: float = float(plan.radius) + (2.0 if _near else 0.0)
     var offset := Vector2(p.x - center.x - 0.5, p.z - center.z - 0.5)
-    var depth := 16 if theme == &"crystal" else 14
+    var depth := 16 if theme == &"crystal" or theme == &"lake" else 14
     var height := 14 if theme == &"crystal" else 11
     var in_zone := offset.length_squared() <= r * r and p.y >= center.y - depth and p.y <= center.y + height
     if in_zone == _near:
@@ -99,14 +105,23 @@ func _select_theme() -> void:
         plan = CrystalPlan.plan(world.generator, region, true)
         if not plan.is_empty():
             theme = &"crystal"
+    if plan.is_empty():
+        plan = LakePlan.plan(world.generator, region)
+        if not plan.is_empty():
+            theme = &"lake"
     _candidates_by_chunk.clear()
     _candidate_columns.clear()
+    _lake_watch.clear()
     for raw: Variant in plan.get("candidates", []):
         var site: Dictionary = raw if raw is Dictionary else {"cell": raw, "direction": Vector3i.UP}
         var cell: Vector3i = site.cell
         var key := Vector2i(cell.x >> 4, cell.z >> 4)
         _candidates_by_chunk.get_or_add(key, []).append(site)
-        if theme == &"rust":
+        if theme == &"lake":
+            var water: Vector3i = site.water
+            for pos: Vector3i in [cell, cell - Vector3i.UP, cell + Vector3i.UP, water]:
+                _lake_watch[pos] = key
+        elif theme == &"rust":
             var direction: Vector3i = site.direction
             var side := Vector3i(-direction.z, 0, direction.x)
             # A crosta pertence à face prevista. Não migra para a parede
@@ -139,8 +154,13 @@ func _on_deactivate(key: Vector2i) -> void:
     _remove_chunk(key)
 
 
-func _on_block_changed(pos: Vector3i, _old: int, _new: int) -> void:
+func _on_block_changed(pos: Vector3i, old_id: int, new_id: int) -> void:
     if not _near:
+        return
+    if theme == &"lake":
+        # Alterar só o nível da água não muda presença nem apoio.
+        if _lake_watch.has(pos) and not (Ids.is_water(old_id) and Ids.is_water(new_id)):
+            _on_activate(_lake_watch[pos])
         return
     var column := Vector2i(pos.x, pos.z)
     if _candidate_columns.has(column):
@@ -182,7 +202,9 @@ func _build_chunk(key: Vector2i) -> void:
         var candidate: Vector3i = placement.cell
         var variant := hash([plan.style_seed, candidate.x, candidate.z]) & 0x7fffffff
         var anchor: Dictionary
-        if theme == &"rust":
+        if theme == &"lake":
+            anchor = _lake_anchor(placement, key)
+        elif theme == &"rust":
             var direction: Vector3i = placement.direction
             anchor = RustAnchor.find(candidate, direction, world.get_block, _allowed_wall_cell.bind(key, candidate, direction))
         elif theme == &"crystal":
@@ -220,12 +242,29 @@ func _build_chunk(key: Vector2i) -> void:
         game.hud.add_message(local_name())
 
 
+func _lake_anchor(placement: Dictionary, key: Vector2i) -> Dictionary:
+    var cell: Vector3i = placement.cell
+    var water: Vector3i = placement.water
+    if not _allowed_cell(cell, key) or Vector2i(water.x >> 4, water.z >> 4) != key:
+        return {}
+    var floor_cell := cell - Vector3i.UP
+    var floor_id: int = world.get_block(floor_cell.x, floor_cell.y, floor_cell.z)
+    if (floor_id not in Anchor.NATURAL_FLOORS or floor_id in [Ids.SAND, Ids.GRAVEL]
+            or world.get_block(cell.x, cell.y, cell.z) != Ids.AIR
+            or world.get_block(cell.x, cell.y + 1, cell.z) != Ids.AIR
+            or not Ids.is_water(world.get_block(water.x, water.y, water.z))):
+        return {}
+    return {"cell": cell, "support": floor_cell, "cells": [floor_cell, cell, cell + Vector3i.UP, water]}
+
+
 func _mesh_for_theme(marks: Array) -> ArrayMesh:
     match theme:
         &"rust":
             return RustVisual.build(marks)
         &"crystal":
             return CrystalVisual.build(marks)
+        &"lake":
+            return LakeVisual.build(marks)
         _:
             return Visual.build(marks)
 
@@ -236,6 +275,8 @@ func _theme_prefix() -> String:
             return "Ferrugem"
         &"crystal":
             return "Cristais"
+        &"lake":
+            return "Lagos"
         _:
             return "Raizes"
 

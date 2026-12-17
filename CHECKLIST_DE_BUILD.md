@@ -17,6 +17,7 @@
 - [x] Percorrer a Catedral a pé, testar remoção do teto sem realocação, preservar os inteiros de luz e abrir o save descartável na revisão anterior.
 - [x] Invocar Vitral por clique, tomar dano na faixa, esquivar em diagonal, atacar na guarda aberta e reabrir o mesmo mundo.
 - [x] Pausar entre clique e tick, sair da Catedral, conferir reparo local do piso e liberar o corpo no fim da animação.
+- [x] Conferir água dos Lagos atravessando chunks, saída seca pós-gravidade, nado com Ctrl, reabertura e bytes intactos de layouts legados/trial.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.

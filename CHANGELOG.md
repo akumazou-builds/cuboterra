@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Lagos do Silêncio em novos mundos normais: bacia pequena de água real, acesso seco e juncos de margem. Sem migração de mundos existentes ou alteração do trial CBT2.
 - Adiciona o Selo do Prisma (ID 391), uma coleta natural por mundo em uma Catedral onde Vitral já foi vencido. Reutiliza o protocolo de coleta da Dona Brota.
 - Adiciona Selo da Raiz Desperta (ID 390), coletável uma vez por mundo em uma Gruta vencida da Dona Brota. O selo aguarda na Gruta se a mochila estiver cheia.
 - Descarta cliques de ataque e uso pendentes ao pausar, em vez de aplicá-los ao voltar.

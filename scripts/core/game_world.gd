@@ -166,9 +166,12 @@ func _build_world(chunk_format: int) -> void:
     world = VoxelWorldScript.new()
     world.name = "VoxelWorld"
     add_child(world)
+    var lake_flag: Variant = meta.get("silent_lakes_layout")
+    var lake_layout := int(chunk_format == 1 and not hunger_games
+        and typeof(lake_flag) in [TYPE_INT, TYPE_FLOAT] and lake_flag == 1)
     world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance,
         Settings.quality > 0, float(meta.get("biome_scale", 1.0)), int(meta.get("biome_layout", 1)) < 2,
-        int(meta.get("cave_layout", 0)), chunk_format)
+        int(meta.get("cave_layout", 0)), chunk_format, lake_layout)
 
 
 func _build_player() -> void:

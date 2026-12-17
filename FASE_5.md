@@ -432,6 +432,40 @@ o vizinho (-421,10,424); as duas posições são alcançáveis a pé.
 A escolha inicial usou 28 leituras de voxel. O teste de catálogo
 confirmou os três selos, 300 slots e nenhuma receita nova.
 
+### Lagos do Silêncio · primeira bacia e margem
+
+A água da geração anterior era de superfície; não havia uma bacia
+subterrânea garantida. Somente novos mundos de Sobrevivência ou
+Criativo, com layout 2 e CBT1/v3, recebem `silent_lakes_layout=1`.
+O mesmo valor segue pela fila de geração real. Saves existentes,
+Hunger Games e o trial CBT2 não passam a gerar o lago.
+
+O plano é determinístico, evita outras variações e a Mina, e
+protege rocha-base e terreno da superfície. Na semente 1557406479,
+região (6,-1), o salão é (820,13,-41), a bacia (824,8,-46) e a
+margem verificada (823,8,-42). São 62 águas-fonte em Y6 e Y7,
+cruzando dois chunks, com fundo firme e acesso seco depois dos
+ticks de gravidade. O cascalho natural permanece intacto; a
+passagem fica ao lado. Uma proteção sob a superfície só fecha
+uma coluna de água se ela não tiver cobertura sólida. Nada
+muda no restante do mundo ou em chunks já gravados.
+
+Na margem, juncos e pedras são uma malha opaca estática por
+chunk apto. A referência tem 5 pontos, 830 triângulos em uma
+malha e 20 leituras de voxel na entrada só para a decoração.
+Os 80 movimentos locais e o repouso não consultaram nem
+reconstruíram o lote. No mesmo lago, os 42 pontos de luz inteira
+e regra de spawn ficaram iguais com e sem decoração.
+
+Godot Standard 4.7.2 headless: 12 verificações do plano, 15 da
+água com simulação real e 7 da fila de geração. O controle
+que abre uma parede produz fluxo, mas a bacia íntegra não
+vaza no carregamento, reativação ou reabertura. Os 158 chunks
+legados de referência continuaram byte a byte iguais. A cena
+real passou 19 verificações (caminhada na galeria, 2,56 blocos de
+nado submerso, saída a pé e reabertura) e mais 9 no mundo antigo.
+Não há chefe, item, medição de FPS ou validação em janela neste passe.
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

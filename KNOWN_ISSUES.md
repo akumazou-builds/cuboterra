@@ -7,6 +7,8 @@ Os primeiros passes das Grutas das Raízes e Galerias Ferruginosas usam decoraç
 Não regrave mundos que já receberam o Selo da Raiz Desperta ou o Selo do Prisma em executáveis que não conhecem os IDs 390 e 391: eles podem descartar a pilha desconhecida e preservar o registro de coleta. Saves antigos continuam abrindo na revisão nova.
 
 
+Os Lagos do Silêncio são habilitados pelo campo de geração que só mundos normais novos gravam. Executáveis anteriores podem gerar chunks novos sem o lago ao abrir esses mundos; evite explorá-los ou regravá-los numa versão que desconhece o campo. Mundos já existentes não ganham os lagos. A margem tem acesso validado na semente de referência; movimentação gráfica e áudio ainda precisam de inspeção em janela.
+
 CBT2 experimental não amplia a grade do jogo nem converte mundos normais. Os testes validam arquivos isolados no Linux; custo de I/O, resistência a desligamento e reversão por ferramenta de usuário no Windows ainda não foram medidos. Um mundo trial v4 é invisível na lista normal e não abre em versões antigas.
 
 A mina pode ficar incompleta sob terreno raso, e uma região sem patamar seco e seguro não recebe acesso pela superfície. O confronto só fica ativo nos mundos que foram criados com brocaco_layout 1; isso preserva os mundos que já tinham as passagens abertas. As barreiras fecham os corredores previstos, sem impedir a mineração ao redor. A leitura do combate nas duas câmeras e o áudio exigem validação gráfica; a máquina de teste não abriu uma janela do Godot. Os selos existentes ainda não ativam Odran. A suíte phase3 em e121439 deixou dois objetos pendentes ao encerrar. Conferir custo de revalidar o destino em HD e recuperar alterações se faltar espaço em disco.

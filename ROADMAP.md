@@ -11,6 +11,8 @@ disponíveis; os demais e o uso em Odran ficam para incrementos separados. Valid
 a leitura das agulhas, dos acessos altos e do contraste das faixas e da
 guarda do Vitral nas duas câmeras.
 
+Explorar em janela a entrada e a volta ao seco dos Lagos do Silêncio; o encontro do Barão das Comportas ainda não está ativo.
+
 Seguir o percurso aprovado em [FASE_5.md](FASE_5.md). CBT2 já tem um caminho experimental isolado; antes de disponibilizá-lo para mundos normais, medir no Windows, testar recuperação fora do processo e ampliar a representação dos blocos em memória. Manter IDs legados.
 
 ## 0.1.3.4 · validação gráfica pendente

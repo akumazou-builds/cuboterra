@@ -8,6 +8,7 @@ const Villages = preload("res://scripts/voxel/villages.gd")
 const CaveNetwork = preload("res://scripts/voxel/cave_network.gd")
 const CaveAccess = preload("res://scripts/voxel/cave_access.gd")
 const Mine = preload("res://scripts/voxel/mine_builder.gd")
+const SilentLake = preload("res://scripts/voxel/silent_lake_plan.gd")
 const SEA_LEVEL := 40
 
 var seed_value: int = 0
@@ -27,6 +28,7 @@ var n_fungi: FastNoiseLite
 
 
 var cave_layout := 0
+var silent_lakes_layout := 0
 var legacy_biomes := false
 var biome_scale: float = 1.0
 var n_cherry: FastNoiseLite
@@ -40,8 +42,9 @@ const REGIONS := [
 ]
 
 
-func _init(p_seed: int = 0, scale: float = 1.0, legacy_layout: bool = false, caves: int = 0) -> void:
+func _init(p_seed: int = 0, scale: float = 1.0, legacy_layout: bool = false, caves: int = 0, lake_layout: int = 0) -> void:
     cave_layout = caves
+    silent_lakes_layout = 1 if caves == 2 and lake_layout == 1 else 0
     legacy_biomes = legacy_layout
     biome_scale = clampf(scale,1.0,2.0)
     seed_value = p_seed & 0x7fffffff
@@ -199,6 +202,10 @@ func generate_chunk(chunk) -> void:
         Villages.new().stamp(self, blocks, hmap, Vector2i(x0,z0))
     if cave_layout == 2:
         CaveAccess.stamp(self, blocks, x0, z0)
+    if silent_lakes_layout == 1:
+        var lake := SilentLake.plan_for_chunk(self, x0, z0)
+        if not lake.is_empty():
+            SilentLake.stamp(blocks, hmap, x0, z0, lake)
     chunk.blocks = blocks
     chunk.biomes = bio
 

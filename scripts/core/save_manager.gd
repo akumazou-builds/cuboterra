@@ -3,6 +3,7 @@ extends Node
 ## Cada mundo: world.json (+ .bak), chunks/*.chk e entities.json. Gravações atômicas.
 
 const Storage = preload("res://scripts/voxel/chunk_storage.gd")
+const Ids = preload("res://scripts/core/ids.gd")
 
 const WORLDS_DIR := "user://worlds"
 const TRIALS_DIR := "user://cbt2_trials"
@@ -76,7 +77,11 @@ func create_world(world_name: String, seed_value: int, mode: int, difficulty: in
     while DirAccess.dir_exists_absolute(world_path(id)):
         id += "x"
     DirAccess.make_dir_recursive_absolute(world_path(id) + "/chunks")
-    if not save_meta(id, _new_world_meta(world_name, seed_value, mode, difficulty, render_distance, biome_scale)):
+    var meta := _new_world_meta(world_name, seed_value, mode, difficulty, render_distance, biome_scale)
+    # Só a criação normal ativa a nova topologia. Trials e saves anteriores mantêm seu gerador.
+    if meta["cave_layout"] == 2 and mode in [Ids.MODE_SURVIVAL, Ids.MODE_CREATIVE]:
+        meta["silent_lakes_layout"] = 1
+    if not save_meta(id, meta):
         return ""
     return id
 
