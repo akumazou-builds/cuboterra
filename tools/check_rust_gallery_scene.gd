@@ -272,7 +272,7 @@ func run() -> void:
         return
     await ticks(8)
     result(controller.region == RUST_REGION and exclude_brota(),
-        "galeria ferruginosa exclusiva: nenhuma arena, foco ou Dona Brota")
+        "galeria ferruginosa sem arena da Dona Brota e sem duelo automático")
     result(by_chunk_unique(controller) and not controller.is_processing(),
         "uma malha por chunk decorado ativo, nenhuma duplicata nem processamento contínuo do controlador")
     result(supported_walls(controller), "sítios no ar e cardinalmente presos às paredes existentes")

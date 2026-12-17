@@ -19,6 +19,7 @@
 - [x] Pausar entre clique e tick, sair da Catedral, conferir reparo local do piso e liberar o corpo no fim da animação.
 - [x] Conferir água dos Lagos atravessando chunks, saída seca pós-gravidade, nado com Ctrl, reabertura e bytes intactos de layouts legados/trial.
 - [x] Invocar e vencer Barão pelas entradas normais, conferir dano por crista, escudo, esquiva, saída e vitória após reabrir sem mudar a água.
+- [x] Nos controles normais, conferir os três impactos de Ferrúm, esquiva, guarda, retirada e reabertura sem alterar a arena.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.

@@ -255,7 +255,10 @@ vitória não repõe uma cópia descartada.
 As Galerias Ferruginosas também aparecem em salões secos aptos. Na
 mesma semente, use como referência a galeria perto de (-195, 10, 568)
 na região (-2,4). As crostas ocres são decoração da face natural,
-não novos minérios coletáveis.
+não novos minérios coletáveis. Em Sobrevivência, o altar de Ferrúm
+permite um duelo opcional. Saia dos círculos numerados antes dos
+três impactos e ataque quando a guarda abrir. Ferrúm não depende
+da opção dos Lagos em mundos de layout 2, e sua vitória fica salva.
 
 Nessa semente há também uma Catedral de Cristal alta na região
 (-4,3), com piso perto de (-430, 9, 425). As agulhas facetadas no

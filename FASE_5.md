@@ -519,6 +519,31 @@ atravessando, lutando e coletando pelos controles e mais 11 com
 uma vitória prévia, preservando 315 voxels da bacia, entre eles
 as 62 fontes. Sem inspeção em janela.
 
+### Ferrúm · desafio nas Galerias Ferruginosas
+
+Em Sobrevivência de layout 2, uma Galeria Ferruginosa com piso
+plano e saídas secas oferece o altar de Ferrúm. A geração e as
+cores da decoração não mudam e o encontro não exige a opção
+dos Lagos do Silêncio. Na referência, use a semente 1557406479
+e a região (-2,4): altar em (-194.5,9,571.5) e Ferrúm
+em (-192.5,9,576.5).
+
+Três placas numeradas mostram a ordem dos impactos antes do
+primeiro golpe. A guarda abre só depois do terceiro. Recomenda-se
+ficar numa zona sem placa durante a sequência e atacar de perto
+na abertura. A luta suspende ao sair da área, descarrega ao sair
+da Galeria e não altera terreno ou luz inteira.
+
+O registro regional de vitória usa o manifesto atual, sem novo
+formato, selo ou alteração em CBT2. No Godot 4.7.2 headless:
+14 verificações da arena, 19 do visual, 28 do núcleo, 30 de
+persistência e 40 pelos controles normais, incluindo a esquiva
+e vitória com reabertura. Os 405 voxels amostrados ficaram
+intactos. Uma bancada de 1.950 ticks observou seis sequências,
+zero consultas entre os impactos e continuidade dos 42 valores
+de luz e spawn. Fora da luta não há leituras em repouso.
+Sem validação em janela ou medição de FPS neste passe.
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga
