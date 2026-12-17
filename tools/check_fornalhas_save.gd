@@ -1,6 +1,10 @@
 extends "res://tools/check_rust_gallery_save.gd"
 ## Abre e salva a cena real, sem serializar a arte derivada das Fornalhas.
 ## O teste não gera novo bloco: remove um único apoio subterrâneo já existente.
+## Round-trip opcional, com o mesmo XDG descartável:
+##   Código pré-Fornalhas: -- --prime-previous-settled, anote PRIMED_FURNACE_FIXTURE.
+##   Código novo: -- --use-previous-settled ID --keep-previous-reader-fixture.
+##   Código pré-Fornalhas: -- --check-previous-reader ID X Y Z (saída da etapa anterior).
 const ProgressMine = preload("res://scripts/core/brocaco_progress.gd")
 const ProgressBrota = preload("res://scripts/core/dona_brota_progress.gd")
 const ProgressVitral = preload("res://scripts/core/vitral_progress.gd")
@@ -14,6 +18,7 @@ const Inventory = preload("res://scripts/player/inventory.gd")
 const Saves = preload("res://scripts/core/save_manager.gd")
 const FIXTURE_SEED := 1557406479
 const FURNACE_FEET := Vector3(-85.5, 13.001, 560.5)
+const FURNACE_CHUNK := Vector2i(-6, 35)
 # Raw SHA-256 da base pré-Fornalhas (Godot 4.7.2), sem editar terreno.
 const FURNACE_BASELINE := {
     Vector2i(-7, 34): "60e6a0947dc3d480bb3a27373ba19a9b8a6a5210096b56e1ad168ef09111663b",
@@ -37,6 +42,7 @@ const PROGRESS_FIELDS := [ProgressMine.META_KEY, ProgressBrota.META_KEY, Progres
 var original_progress := {}
 var original_inventory: Array = []
 var retained_support := Vector3i.ZERO
+var preserve_primed := false
 
 
 func _progress(meta: Dictionary) -> Dictionary:
@@ -66,7 +72,7 @@ func _same_metadata(meta: Dictionary) -> bool:
     return _all_seals(saved_inventory) and saved_inventory.serialize() == original_inventory
 
 
-func _stage() -> bool:
+func _stage(dry_test_fixture: bool = true) -> bool:
     var metadata: Dictionary = saves.load_meta(id)
     var generator := Terrain.new(FIXTURE_SEED, 1.0, false, 2,
         int(metadata.get("silent_lakes_layout", 0)))
@@ -77,7 +83,8 @@ func _stage() -> bool:
             return false
         # Somente na fixture autocontida: o perfil seco impede que o fluxo
         # e a gravidade independentes da decoração interfiram no SHA em disco.
-        var blocks := _dry_fixture(chunk.blocks, key.x - (-6), key.y - 35)
+        var offset := key - FURNACE_CHUNK
+        var blocks := _dry_fixture(chunk.blocks, offset.x, offset.y) if dry_test_fixture else chunk.blocks
         voxels[key] = blocks
         if not Storage.write_chunk(folder, key.x, key.y, blocks):
             return false
@@ -143,12 +150,72 @@ func _absent_from_column(anchors: Dictionary, removed: Vector3i) -> bool:
     return true
 
 
+func _is_settled_fixture_id(world_id: String) -> bool:
+    return world_id.begins_with("qa_fornalha_primed_") and world_id == world_id.validate_filename()
+
+
+func _prime_previous() -> void:
+    id = saves.create_world("qa_fornalha_primed_%d" % OS.get_process_id(), FIXTURE_SEED, Ids.MODE_SURVIVAL, 0, 2)
+    if not check(not id.is_empty(), "cria fixture no executável anterior"):
+        await _finish()
+        return
+    folder = saves.world_path(id)
+    if not check(_stage(false) and await _start(), "pré-Fornalhas abre os nove chunks crus sem edição"):
+        await _finish()
+        return
+    if not check(game.root_grotto.theme != &"furnace", "o leitor de referência ainda não tem a ambientação"):
+        await _finish()
+        return
+    var steady := 0
+    for _frame in 900:
+        if not game.world._resume_jobs.is_empty() or not game.world._water_pending.is_empty() or not game.world._falling_blocks.is_empty():
+            steady = 0
+        else:
+            steady += 1
+            if steady >= 60:
+                break
+        await physics_frame
+    preserve_primed = check(steady >= 60 and game.save_game(),
+        "a simulação normal assenta e grava o terreno sem preparar água ou superfície")
+    await _finish()
+
+
+func _check_previous_reader(point: Vector3i) -> void:
+    if not check(_load_settled_fixture() and _same_metadata(saves.load_meta(id)),
+            "pré-Fornalhas lê o mundo v3/CBT1 e os cinco selos no manifesto"):
+        await _finish()
+        return
+    var before_keys: Array = saves.load_meta(id).keys()
+    before_keys.sort()
+    var key := _key(point)
+    if not check(voxels.has(key) and point.y > 0 and point.y < Chunk.HEIGHT
+            and voxels[key][_offset(point)] == Ids.AIR, "o leitor anterior interpreta o mesmo voxel removido"):
+        await _finish()
+        return
+    if not check(await _start(), "cena anterior reabre o mesmo disco"):
+        await _finish()
+        return
+    check(game.root_grotto.theme != &"furnace"
+        and game.world.get_block(point.x, point.y, point.z) == Ids.AIR
+        and _same_metadata(game.meta) and game.inventory.serialize() == original_inventory,
+        "sem ambientação nova, a cena anterior mantém edição, vitórias e mochila")
+    check(game.save_game(), "cena anterior regrava normalmente o mundo após Fornalhas")
+    var saved: Dictionary = saves.load_meta(id)
+    var saved_keys := saved.keys()
+    saved_keys.sort()
+    check(_untouched() and _same_metadata(saved) and saved_keys == before_keys,
+        "regravação anterior preserva os nove arquivos byte por byte e o mesmo esquema JSON")
+    await _finish()
+
+
 func _finish() -> void:
     if is_instance_valid(game) and current_scene == game:
         flow.return_to_menu()
         await scene_changed
     if not id.is_empty():
-        if (failures == 0 and retained_support != Vector3i.ZERO
+        if failures == 0 and preserve_primed:
+            print("PRIMED_FURNACE_FIXTURE ", id)
+        elif (failures == 0 and retained_support != Vector3i.ZERO
                 and "--keep-previous-reader-fixture" in OS.get_cmdline_user_args()):
             print("OLD_FURNACE_FIXTURE ", id, " ", retained_support.x, " ", retained_support.y,
                 " ", retained_support.z)
@@ -172,10 +239,23 @@ func _run() -> void:
     saves = root.get_node("SaveManager")
     flow = root.get_node("Game")
     var args := OS.get_cmdline_user_args()
+    if "--prime-previous-settled" in args:
+        await _prime_previous()
+        return
+    var previous_reader := args.find("--check-previous-reader")
+    if previous_reader >= 0:
+        if previous_reader + 4 >= args.size() or not _is_settled_fixture_id(args[previous_reader + 1]):
+            printerr("Passe o ID e as três coordenadas emitidas pela fixture integrada.")
+            quit(1)
+            return
+        id = args[previous_reader + 1]
+        folder = saves.world_path(id)
+        await _check_previous_reader(Vector3i(int(args[previous_reader + 2]), int(args[previous_reader + 3]),
+            int(args[previous_reader + 4])))
+        return
     var load_settled := args.find("--use-previous-settled")
     if load_settled >= 0:
-        if (load_settled + 1 >= args.size() or not args[load_settled + 1].begins_with("qa_fornalha_primed_")
-                or args[load_settled + 1] != args[load_settled + 1].validate_filename()):
+        if load_settled + 1 >= args.size() or not _is_settled_fixture_id(args[load_settled + 1]):
             printerr("Passe só o ID da fixture descartável gerada pelo leitor anterior.")
             quit(1)
             return

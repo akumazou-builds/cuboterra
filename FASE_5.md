@@ -588,6 +588,31 @@ de assentada a simulação normal do mundo, o único byte que
 mudou no teste com edição foi o apoio que o jogador quebrou.
 Sem medição de FPS ou validação em janela neste passe.
 
+#### Ardelume · confronto voluntário na Fornalha
+
+Em Sobrevivência de layout 2, uma Fornalha com piso seco, espaço
+para esquiva e saídas caminháveis recebe o altar de Ardelume.
+Na semente 1557406479, região (-1,4), o altar está em
+(-95.5,14,558.5) e Ardelume em (-89.5,14,560.5). O ataque anuncia um leque no chão; um arco avança depois pela
+mesma área. Saia pelo flanco e ataque quando a guarda abrir.
+A luta não cria fogo, lava, luz dinâmica ou alterações de terreno.
+
+Sair da área suspende o encontro e sair da Fornalha o descarrega.
+A vitória fica no manifesto v3/CBT1, não depende dos selos ou dos
+Lagos do Silêncio, e não recria o altar ao reabrir. Não acrescenta
+item, receita ou migração de save nesta etapa.
+
+No Godot 4.7.2 headless: 15 verificações da arena, 17 do visual,
+33 do combate, 28 de persistência e 32 pelos controles. O ciclo
+também passa num mundo anterior aos Lagos. A frente percorre até
+5,65 blocos; permanecer no leque causa no máximo um golpe.
+Sair pelo flanco evita dano mesmo dentro do alcance radial.
+Os 486 voxels da área permaneceram iguais após vencer e reabrir.
+Na bancada de 2.220 ticks, a crista consulta no máximo oito
+voxels locais por tick e não há leituras em repouso fora da luta.
+Os 42 pontos de luz inteira e spawn ficaram iguais. Sem
+verificação em janela ou medição de FPS.
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

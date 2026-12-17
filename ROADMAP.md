@@ -21,7 +21,7 @@ o gerador nem a água de um save existente em silêncio.
 
 Validar a leitura dos três impactos de Ferrúm nas duas câmeras. O Selo da Magnetita já pode ser coletado na Galeria após vencer.
 
-Revisar as chaminés das Fornalhas da Terra em janela. Ardelume ainda não está implementado.
+Revisar as chaminés das Fornalhas da Terra em janela. Verificar a leitura do leque de Ardelume e integrar seu selo em etapa separada.
 
 Seguir o percurso aprovado em [FASE_5.md](FASE_5.md). CBT2 já tem um caminho experimental isolado; antes de disponibilizá-lo para mundos normais, medir no Windows, testar recuperação fora do processo e ampliar a representação dos blocos em memória. Manter IDs legados.
 

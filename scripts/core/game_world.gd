@@ -83,6 +83,7 @@ var dona_brota_encounter: Node3D
 var vitral_encounter: Node3D
 var barao_encounter: Node3D
 var ferrum_encounter: Node3D
+var ardelume_encounter: Node3D
 
 
 var petals = preload("res://scripts/systems/cherry_petals.gd").new()
@@ -136,6 +137,9 @@ func _ready() -> void:
                 ferrum_encounter = preload("res://scripts/systems/ferrum_encounter.gd").new()
                 add_child(ferrum_encounter)
                 ferrum_encounter.setup(self)
+                ardelume_encounter = preload("res://scripts/systems/ardelume_encounter.gd").new()
+                add_child(ardelume_encounter)
+                ardelume_encounter.setup(self)
                 if world.generator.silent_lakes_layout == 1:
                     barao_encounter = preload("res://scripts/systems/barao_encounter.gd").new()
                     add_child(barao_encounter)

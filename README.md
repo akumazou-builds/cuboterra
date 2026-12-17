@@ -289,7 +289,10 @@ continua pendente mesmo ao reabrir.
 
 As **Fornalhas da Terra** são salões secos com chaminés de rocha
 e detalhes quentes presos ao chão natural. Nesta etapa são somente
-decoração: não há lava, calor que cause dano, novo item ou chefe.
+decoração e não criam lava ou calor que cause dano. Em Sobrevivência,
+utilizar o botão direito no altar seco permite enfrentar **Ardelume**.
+Saia do leque marcado antes do arco avançar e ataque só quando a
+guarda abrir. A vitória é regional, ainda sem selo.
 Na semente 1557406479, o salão de referência fica na região
 (-1,4), com centro próximo de (-86, 19, 560) e chegada oeste
 pela galeria em (-103, 16, 560).

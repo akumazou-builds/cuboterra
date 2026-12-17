@@ -9,6 +9,8 @@ signal lake_entered(region: Vector2i, plan: Dictionary)
 signal lake_exited
 signal rust_entered(region: Vector2i, plan: Dictionary)
 signal rust_exited
+signal furnace_entered(region: Vector2i, plan: Dictionary)
+signal furnace_exited
 
 const Plan = preload("res://scripts/voxel/root_grotto_plan.gd")
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
@@ -104,6 +106,8 @@ func _on_player_cell(p: Vector3) -> void:
         lake_entered.emit(region, plan)
     elif theme == &"rust":
         rust_entered.emit(region, plan)
+    elif theme == &"furnace":
+        furnace_entered.emit(region, plan)
     for key: Vector2i in _candidates_by_chunk:
         _on_activate(key)
 
@@ -336,6 +340,8 @@ func _leave() -> void:
         lake_exited.emit()
     elif _near and theme == &"rust":
         rust_exited.emit()
+    elif _near and theme == &"furnace":
+        furnace_exited.emit()
     for key: Vector2i in sites_by_chunk.keys():
         _remove_chunk(key)
     _edited.clear()

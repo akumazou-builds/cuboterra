@@ -9,7 +9,7 @@ Não regrave mundos que já receberam o Selo da Raiz Desperta, do Prisma, da Mar
 
 Os Lagos do Silêncio são habilitados pelo campo de geração que só mundos normais novos gravam. Executáveis anteriores podem gerar chunks novos sem o lago ao abrir esses mundos; evite explorá-los ou regravá-los numa versão que desconhece o campo. Mundos criados antes dos Lagos não ganham a bacia nem o Barão em chunks novos ou antigos. Uma vitória já gravada após a atualização dos Lagos continua elegível para o Selo da Maré. O Barão aparece por interação em Sobrevivência quando a bacia original e as saídas estão aptas. Drenar a bacia impede a luta. A margem tem acesso validado na semente de referência; movimentação gráfica e áudio ainda precisam de inspeção em janela.
 
-As Fornalhas da Terra têm apenas ambientação nesta etapa. Não simulam lava, emissão de luz, chamas ou dano. Sua leitura nas duas câmeras ainda precisa de teste em janela.
+As Fornalhas da Terra não simulam lava, emissão de luz ou chamas. O ataque de Ardelume só causa dano durante o duelo opcional e não altera o terreno. Ainda não há selo de Ardelume. Sua leitura nas duas câmeras ainda precisa de teste em janela.
 
 CBT2 experimental não amplia a grade do jogo nem converte mundos normais. Os testes validam arquivos isolados no Linux; custo de I/O, resistência a desligamento e reversão por ferramenta de usuário no Windows ainda não foram medidos. Um mundo trial v4 é invisível na lista normal e não abre em versões antigas.
 
