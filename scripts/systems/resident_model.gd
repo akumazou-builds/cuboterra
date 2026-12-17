@@ -55,6 +55,8 @@ func make(parent: Node3D, who: Dictionary) -> void:
     var boot := Color("#573635")
     var width: float = who.width
     var knight: bool = who.job == "Cavaleiro"
+    var iris: Color = who.get("iris",Color("54352d"))
+    var heraldry: Color = who.get("livery",tunic)
     var steel := Color("#92a9be")
     var dark := Color("#44576e")
     var apron: bool = who.job in ["Ferreiro", "Padeira", "Carpinteiro", "Taberneira"]
@@ -65,9 +67,21 @@ func make(parent: Node3D, who: Dictionary) -> void:
     _box(Vector3(width+0.04,0.09,0.38), Vector3(0,1.02,0), trim)
     if knight:
         _box(Vector3(width+.04,.31,.42), Vector3(0,.88,0), steel)
-        _box(Vector3(.22,.50,.05), Vector3(0,.76,-.22), tunic)
+        _box(Vector3(.22,.50,.05), Vector3(0,.76,-.22), heraldry)
         _box(Vector3(.09,.09,.03), Vector3(0,.88,-.26), trim)
-        _box(Vector3(width,.61,.06), Vector3(0,.75,.23), tunic)
+        _box(Vector3(width,.61,.06), Vector3(0,.75,.23), heraldry)
+    elif who.job == "Arqueiro":
+        _box(Vector3(.17,.47,.16),Vector3(-.14,.99,.24),boot)
+        _box(Vector3(.18,.09,.17),Vector3(-.14,1.17,.24),heraldry)
+        for i in 3:
+            _box(Vector3(.03,.18,.034),Vector3(-.19+i*.05,1.28+i*.024,.24),trim)
+        _box(Vector3(.12,.12,.04),Vector3(-.10,.92,-.185),heraldry)
+    elif who.job == "Ordenhador":
+        _box(Vector3(width*.77,.49,.045),Vector3(0,.745,-.22),Color("e8dcc3"))
+        _box(Vector3(.18,.13,.025),Vector3(0,.685,-.251),Color("9eb7af"))
+    elif who.job == "Mercador":
+        _box(Vector3(.19,.17,.12),Vector3(width*.41,.63,-.194),boot)
+        _box(Vector3(.17,.058,.025),Vector3(width*.41,.675,-.259),trim)
     elif apron:
         _box(Vector3(width*0.72,0.46,0.04), Vector3(0,0.69,-0.21), Color("#eee3c5") if who.job == "Padeira" else Color("#8d5739"))
     else:
@@ -85,8 +99,9 @@ func make(parent: Node3D, who: Dictionary) -> void:
     for side in [-1,1]:
         _box(Vector3(.078,.106,.088), Vector3(.272*side,.22,0), skin)
         _box(Vector3(.105,.098,.02), Vector3(.119*side,.272,-.241), Color("#fff9e5"))
-        _box(Vector3(.061,.085,.027), Vector3(.109*side,.266,-.251), ink)
-        _box(Vector3(.023,.026,.011), Vector3(.109*side-.011,.289,-.27), Color.WHITE)
+        _box(Vector3(.061,.085,.027), Vector3(.109*side,.266,-.251), iris)
+        _box(Vector3(.031,.059,.013),Vector3(.105*side,.261,-.266),ink)
+        _box(Vector3(.023,.026,.011), Vector3(.109*side-.011,.289,-.276), Color.WHITE)
         _box(Vector3(.125,.03,.023), Vector3(.116*side,.355+side*who.brow,-.243), hair)
         _box(Vector3(.077,.033,.014), Vector3(.19*side,.184,-.237), skin.lerp(Color("#cd5853"),.48))
         _box(Vector3(.065,.17,.16), Vector3(.26*side,.39,-.12), hair)
@@ -114,6 +129,10 @@ func make(parent: Node3D, who: Dictionary) -> void:
     elif who.job in ["Mercador", "Padeira", "Escrivã"]:
         _box(Vector3(.59,.138,.53), Vector3(.045,.59,0), Color("#fff1d5") if apron else tunic)
         _box(Vector3(.36,.086,.39), Vector3(.11,.68,0), trim)
+    if who.job == "Apicultor":
+        for side in [-1,1]:
+            _box(Vector3(.058,.47,.57),Vector3(side*.308,.297,0),Color("dfd5ad"))
+        _box(Vector3(.68,.075,.58),Vector3(0,.066,0),trim)
     if who.job == "Arqueiro":
         _box(Vector3(.54,.14,.52),Vector3(0,.57,.02),tunic)
         _box(Vector3(.37,.12,.37),Vector3(0,.68,.03),tunic.darkened(.18))

@@ -45,7 +45,11 @@ static func profile(seed_value: int, region: Vector2i, index: int) -> Dictionary
     @warning_ignore("integer_division")
     var family: int = (index / 3 + absi(region.x + region.y + seed_value)) % FAMILY.size()
     var who: String = FIRST[(index + seed_value) % FIRST.size()] + " " + FAMILY[family]
-    return {"full_name":who, "index":index, "age":age, "job":"Aprendiz" if age == "criança" else "Lavrador",
+    # Cores estáveis, sem consumir o gerador dos atributos e das rotas.
+    var livery := ["315d80","8c393f","39735a","694478","975626"]
+    var eyes := ["54352d","314f49","405b79","704329","485033"]
+    return {"livery":Color(livery[hash([seed_value,region])%livery.size()]),
+        "iris":Color(eyes[hash([seed_value,index,region])%eyes.size()]),"full_name":who, "index":index, "age":age, "job":"Aprendiz" if age == "criança" else "Lavrador",
         "height":rng.randf_range(1.06,1.27) if age == "criança" else rng.randf_range(1.55,1.95),
         "width":rng.randf_range(.36,.56), "skin":Color(["#c88b61","#8d5039","#f2b379","#a36e49","#f2c196"][rng.randi_range(0,4)]),
         "tunic":Color(["#ac4238","#52734a","#277875","#565c8b","#925873","#c88030"][rng.randi_range(0,5)]),
