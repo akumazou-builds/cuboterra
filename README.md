@@ -244,8 +244,10 @@ Na mesma semente, a rede subterrânea também tem uma Gruta das Raízes.
 O piso do salão fica perto de (-212, 14, 442), na região (-2,3). As
 raízes e o musgo aparecem só perto do salão; não são blocos coletáveis. Na
 Gruta apta da mesma semente, use o botão direito no pedestal
-(-212, 15, 446) para desafiar Dona Brota. Saia do círculo antes da
-erupção e ataque quando as pétalas se abrem. Depois da vitória,
+(-212, 15, 446) para desafiar Dona Brota. O círculo do aviso fica
+travado no chão, com folhas que se movem apenas dentro da borda.
+Saia do círculo antes das raízes brotarem e ataque quando
+as pétalas se abrem. Depois da vitória,
 volte ao pedestal para coletar o **Selo da Raiz Desperta** com o botão
 direito. A recompensa natural é única por mundo. Com a mochila
 cheia, abra um espaço e volte: a recompensa fica pendente mesmo

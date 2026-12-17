@@ -60,6 +60,7 @@ class GameFixture extends Node3D:
     var hud := self
     var meta := {}
     var started := true
+    var creative := false
 
     func add_message(_text: String) -> void:
         pass

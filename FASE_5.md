@@ -251,6 +251,22 @@ visual manteve 11 instâncias, 6 malhas compartilhadas e 768 triângulos;
 a medição é estrutural, não de FPS. Faltam imagem em janela, escuta
 física e teste no i3.
 
+#### Polimento do círculo de aviso
+
+O aviso é um círculo travado no ponto anunciado. A borda marca o
+mesmo raio desde o início; só as folhas internas se movem. A
+erupção continua outra malha, com raízes 3D que aparecem no mesmo
+ponto e não perseguem o jogador. Raio 1,35, aviso de 1,10 s,
+erupção de 0,26 s, guarda exposta de 2,60 s e dano bruto 5,5
+não foram alterados. O visual não cria luz ou colisão.
+
+O aviso passa de 48 para 24 triângulos, com um lote. O cancelamento
+remove os efeitos e os relógios locais sem deixar trabalho em repouso.
+No Godot 4.7.2 headless, 32 verificações de cena pelos controles
+e 23 de geometria da câmera. A projeção não mede a aparência
+em janela nem FPS. O solo e os registros de vitórias e selos não
+mudam pelo visual.
+
 #### Selo da Raiz Desperta
 
 Depois da vitória, o botão direito no novo pedestal concede o Selo

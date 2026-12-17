@@ -298,3 +298,147 @@ static func _build_meshes() -> void:
     _box(roots, Vector3(0.11, -0.02, -0.51), Vector3(0.11, 0.087, 0.15), STEM_PALE)
     _box(roots, Vector3(-0.065, -0.005, -0.39), Vector3(0.10, 0.08, 0.12), STEM)
     _cache(roots)
+
+
+## O anúncio é uma marca 2D de raízes se fechando; a erupção 3D é outro efeito.
+class RootWarning extends MeshInstance3D:
+    const FLOOR_GAP := 0.035
+    const SIDES := 24
+    const RIM_START := 0.835
+    const DARK_INK := Color("#402a22")
+    const RIM_INK := Color("#fff3c0")
+    const ROOT_INK := Color("#b27c53")
+    const LEAF_INK := Color("#dce897")
+    const PROGRAM := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+
+uniform float travel = 0.0;
+uniform float rim_start = 0.835;
+uniform vec4 dark_ink : source_color;
+uniform vec4 rim_ink : source_color;
+uniform vec4 root_ink : source_color;
+uniform vec4 leaf_ink : source_color;
+varying vec2 soil;
+
+void vertex() {
+    soil = VERTEX.xz;
+}
+
+void fragment() {
+    float radius = length(soil);
+    if (radius >= rim_start) {
+        // Borda dupla firme e clara desde o primeiro quadro, mesmo com piso escuro.
+        float pale = step(0.88, radius) * (1.0 - step(0.96, radius));
+        ALBEDO = mix(dark_ink.rgb, rim_ink.rgb, pale);
+    } else {
+        if (radius < 0.115) {
+            discard;
+        }
+        // Seis raízes curvadas. O broto desliza apenas para o centro do disco.
+        float turn = atan(soil.y, soil.x) * 0.95492966 + 0.16 + 0.36 * radius;
+        float across = (fract(turn) - 0.5) * 1.04719755 * radius;
+        float bud = mix(0.64, 0.25, travel);
+        float diamond = abs(radius - bud) / 0.102 + abs(across - 0.016) / 0.058;
+        float stem_width = mix(0.031, 0.021, radius);
+        if (diamond < 1.0) {
+            ALBEDO = mix(leaf_ink.rgb, dark_ink.rgb, smoothstep(0.72, 1.0, diamond));
+        } else if (radius >= bud - 0.07 && abs(across) < stem_width) {
+            float vein = 1.0 - step(stem_width * 0.43, abs(across));
+            ALBEDO = mix(dark_ink.rgb, root_ink.rgb, vein);
+        } else {
+            discard;
+        }
+    }
+}
+"""
+    static var _disk: ArrayMesh
+    static var _material: ShaderMaterial
+    var _ink: ShaderMaterial
+    var _animation: Tween
+    var _point := Vector3.ZERO
+    var _radius := 0.0
+    var _leaving := false
+
+    func _init() -> void:
+        hide()
+        top_level = true
+        cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        if _disk == null:
+            _prepare()
+        mesh = _disk
+        _ink = _material.duplicate()
+        material_override = _ink
+
+    func _enter_tree() -> void:
+        _leaving = false
+
+    func _exit_tree() -> void:
+        _leaving = true
+        clear()
+
+    func set_warning(point: Vector3, radius: float, duration: float) -> void:
+        if _leaving or not is_inside_tree() or is_queued_for_deletion():
+            return
+        if not point.is_finite() or not is_finite(radius) or radius <= 0.0 or not is_finite(duration):
+            clear()
+            return
+        if visible and _point == point and _radius == radius:
+            return
+        _cancel()
+        _point = point
+        _radius = radius
+        global_transform = Transform3D(Basis.from_scale(Vector3(radius, 1.0, radius)), point + Vector3.UP * FLOOR_GAP)
+        _set_travel(0.0)
+        if duration > 0.0:
+            _animation = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_BOUND).set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+            _animation.tween_method(_set_travel, 0.0, 1.0, duration)
+            _animation.finished.connect(_finish, CONNECT_ONE_SHOT)
+        # visibility_changed pode limpar o sinal no mesmo quadro.
+        show()
+
+    func clear() -> void:
+        _cancel()
+        _point = Vector3.ZERO
+        _radius = 0.0
+        _set_travel(0.0)
+        hide()
+
+    func _cancel() -> void:
+        if _animation != null:
+            _animation.kill()
+            _animation = null
+
+    func _finish() -> void:
+        _animation = null
+
+    func _set_travel(value: float) -> void:
+        _ink.set_shader_parameter("travel", value)
+
+    static func _prepare() -> void:
+        var shader := Shader.new()
+        shader.code = PROGRAM
+        _material = ShaderMaterial.new()
+        _material.resource_name = "Dona Brota | raízes de aviso"
+        _material.shader = shader
+        _material.set_shader_parameter("travel", 0.0)
+        _material.set_shader_parameter("rim_start", RIM_START)
+        _material.set_shader_parameter("dark_ink", DARK_INK)
+        _material.set_shader_parameter("rim_ink", RIM_INK)
+        _material.set_shader_parameter("root_ink", ROOT_INK)
+        _material.set_shader_parameter("leaf_ink", LEAF_INK)
+        var vertices := PackedVector3Array([Vector3.ZERO])
+        var order := PackedInt32Array()
+        for i in SIDES:
+            var theta := TAU * i / SIDES
+            vertices.append(Vector3(cos(theta), 0.0, sin(theta)))
+            order.append(0)
+            order.append(i + 1)
+            order.append((i + 1) % SIDES + 1)
+        var arrays := []
+        arrays.resize(Mesh.ARRAY_MAX)
+        arrays[Mesh.ARRAY_VERTEX] = vertices
+        arrays[Mesh.ARRAY_INDEX] = order
+        _disk = ArrayMesh.new()
+        _disk.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+        _disk.surface_set_material(0, _material)

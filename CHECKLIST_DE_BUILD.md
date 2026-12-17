@@ -10,6 +10,7 @@
 - [x] Percorrer a rampa nos dois sentidos sem salto automático; conferir pose de derrota, mira na broca e metadados v1/v2/v3.
 - [x] Testar as Grutas das Raízes pelo controle normal, reabertura imóvel, apoio quebrado e bytes de terreno preservados.
 - [x] Testar invocação opcional da Dona Brota, esquiva, vitória em Sobrevivência e persistência ao voltar pelo menu.
+- [x] Conferir que o círculo da Dona Brota não segue o jogador, que o aviso e a erupção pausam, e que sair durante ambos cancela sem sobras.
 - [x] Verificar selos da Dona Brota, do Vitral, do Barão, do Ferrúm e do Ardelume com mochila cheia, save reaberto, vitória legada, falhas de gravação e coleta natural única por mundo.
 - [x] Percorrer as Galerias Ferruginosas, minerar/repor um apoio e conferir reentrada, água, persistência e exclusão da arena da Dona Brota.
 - [x] Forçar troca de região no instante de derrota e conferir ownership do ator, limpeza visual e registro da vitória original.

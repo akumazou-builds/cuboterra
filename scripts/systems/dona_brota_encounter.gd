@@ -165,9 +165,7 @@ func _summon() -> void:
     add_child(actor)
     actor.configure(world, arena.bounds, game.player, Model.new())
     actor.telegraph.connect(_show_warning.bind(actor))
-    actor.telegraph_cleared.connect(func() -> void:
-        if boss == actor:
-            _hide_warning())
+    actor.telegraph_cleared.connect(_hide_warning.bind(actor))
     actor.eruption_at.connect(_show_eruption.bind(actor))
     actor.defeated.connect(_on_victory.bind(actor, _region))
     var label := Label3D.new()
@@ -197,65 +195,67 @@ func _update_duel_activity(player_position: Vector3) -> void:
         _boss_awake = should_wake
         actor.set_active(should_wake)
         if boss == actor and not _boss_awake:
-            _stop_effects()
+            _suspend_effects(actor)
 
 
-func _show_warning(point: Vector3, radius: float, _duration: float, actor: Node3D) -> void:
-    if boss != actor or not _boss_awake:
+func _effect_owner(actor: Node3D, phase: StringName) -> bool:
+    return (is_instance_valid(actor) and boss == actor and _boss_awake
+        and not actor.is_queued_for_deletion() and actor.hp > 0.0 and actor.phase == phase)
+
+
+func _show_warning(point: Vector3, radius: float, duration: float, actor: Node3D) -> void:
+    if not _effect_owner(actor, &"windup"):
         return
-    if not is_instance_valid(warning):
-        warning = MeshInstance3D.new()
-        warning.name = "AvisoDaErupcao"
-        warning.mesh = _make_warning_mesh()
-        warning.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        add_child(warning)
-    warning.global_position = point + Vector3.UP * 0.035
-    warning.scale = Vector3(radius, 1.0, radius)
-    warning.show()
+    var cue := warning
+    if not is_instance_valid(cue) or cue.is_queued_for_deletion():
+        cue = Model.RootWarning.new()
+        cue.name = "AvisoDaErupcao"
+        warning = cue
+        add_child(cue)
+    # Um sinal síncrono na entrada da árvore pode trocar o dono do efeito.
+    if (_effect_owner(actor, &"windup") and warning == cue
+            and is_instance_valid(cue) and not cue.is_queued_for_deletion()):
+        cue.set_warning(point, radius, duration)
 
 
-func _hide_warning() -> void:
-    if is_instance_valid(warning):
-        warning.hide()
-
-
-func _make_warning_mesh() -> ArrayMesh:
-    var tool := SurfaceTool.new()
-    tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var material := StandardMaterial3D.new()
-    material.vertex_color_use_as_albedo = true
-    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    material.cull_mode = BaseMaterial3D.CULL_DISABLED
-    tool.set_material(material)
-    for i in 24:
-        var a := Vector3(cos(TAU * float(i) / 24.0), 0.0, sin(TAU * float(i) / 24.0))
-        var b := Vector3(cos(TAU * float(i + 1) / 24.0), 0.0, sin(TAU * float(i + 1) / 24.0))
-        tool.set_color(Color("#faaf59") if i % 3 != 0 else Color("#fff3c0"))
-        for vertex: Vector3 in [a, b, a * 0.83, b, b * 0.83, a * 0.83]:
-            tool.add_vertex(vertex)
-    return tool.commit()
+func _hide_warning(actor: Node3D) -> void:
+    if boss == actor and is_instance_valid(warning):
+        warning.clear()
 
 
 ## A raiz aparece no ponto validado pelo golpe, mesmo quando o jogador esquiva.
 ## Um lote reutilizado e um tween curto, sem gerenciador por quadro.
 func _show_eruption(point: Vector3, radius: float, actor: Node3D) -> void:
-    if boss != actor or not _boss_awake:
+    if not _effect_owner(actor, &"eruption"):
         return
-    if not is_instance_valid(eruption):
-        eruption = MeshInstance3D.new()
-        eruption.name = "RaizesDaErupcao"
-        eruption.mesh = _make_eruption_mesh()
-        eruption.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        add_child(eruption)
-    if _eruption_tween != null:
-        _eruption_tween.kill()
-    eruption.global_position = point
-    eruption.scale = Vector3(radius, 0.75, radius)
-    eruption.show()
-    _eruption_tween = create_tween()
-    _eruption_tween.tween_property(eruption, "scale:y", 1.0, 0.07).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-    _eruption_tween.tween_property(eruption, "scale:y", 0.06, 0.27).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-    _eruption_tween.tween_callback(eruption.hide)
+    var roots := eruption
+    if not is_instance_valid(roots) or roots.is_queued_for_deletion():
+        roots = MeshInstance3D.new()
+        roots.name = "RaizesDaErupcao"
+        roots.mesh = _make_eruption_mesh()
+        roots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        roots.hide()
+        eruption = roots
+        add_child(roots)
+    if (not _effect_owner(actor, &"eruption") or eruption != roots
+            or not is_instance_valid(roots) or roots.is_queued_for_deletion()):
+        return
+    _cancel_eruption_tween()
+    roots.global_position = point
+    roots.scale = Vector3(radius, 0.75, radius)
+    var tween := roots.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_BOUND).set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+    _eruption_tween = tween
+    tween.tween_property(roots, "scale:y", 1.0, 0.07).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+    tween.tween_property(roots, "scale:y", 0.06, 0.27).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+    tween.tween_callback(_finish_eruption.bind(roots))
+    # visibility_changed já pode cancelar o tween antes de retornar de show.
+    roots.show()
+
+
+func _finish_eruption(roots: MeshInstance3D) -> void:
+    if eruption == roots and is_instance_valid(roots):
+        _eruption_tween = null
+        roots.hide()
 
 
 func _make_eruption_mesh() -> ArrayMesh:
@@ -289,29 +289,45 @@ func _remove_marker() -> void:
         marker = null
 
 
-func _stop_effects() -> void:
-    _hide_warning()
+func _cancel_eruption_tween() -> void:
     if _eruption_tween != null:
         _eruption_tween.kill()
         _eruption_tween = null
-    if is_instance_valid(eruption):
-        eruption.hide()
+
+
+func _suspend_effects(actor: Node3D) -> void:
+    var roots := eruption
+    _cancel_eruption_tween()
+    if is_instance_valid(roots):
+        roots.hide()
+    if boss == actor and not _boss_awake:
+        _hide_warning(actor)
+
+
+func _discard_effects() -> void:
+    var cue := warning
+    var roots := eruption
+    warning = null
+    eruption = null
+    _cancel_eruption_tween()
+    if is_instance_valid(cue):
+        cue.clear()
+        if is_instance_valid(cue):
+            cue.queue_free()
+    if is_instance_valid(roots):
+        roots.hide()
+        if is_instance_valid(roots):
+            roots.queue_free()
 
 
 func _drop_boss() -> void:
     var actor := boss
     boss = null
     _boss_awake = false
-    _stop_effects()
-    if is_instance_valid(warning):
-        warning.queue_free()
-        warning = null
-    if is_instance_valid(eruption):
-        eruption.queue_free()
-        eruption = null
+    if is_instance_valid(actor) and game.mobs.encounter_actor == actor:
+        game.mobs.encounter_actor = null
+    _discard_effects()
     if is_instance_valid(actor):
-        if game.mobs.encounter_actor == actor:
-            game.mobs.encounter_actor = null
         actor.hide()
         actor.queue_free()
         actor.set_active(false)
@@ -332,7 +348,8 @@ func _on_victory(actor: Node3D, region: Vector2i) -> void:
     if game.mobs.encounter_actor == actor:
         game.mobs.encounter_actor = null
     if boss == actor:
-        _hide_warning()
+        _boss_awake = false
+        _discard_effects()
     if _region == region:
         _remove_marker()
         _refresh_reward()
