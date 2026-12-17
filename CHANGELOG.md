@@ -1,6 +1,6 @@
 # Histórico do Cuboterra
 
-## 0.1.3.4 · em desenvolvimento
+## 0.1.3.4 · encerrada nos fontes
 
 - Nado horizontal com recuperação lateral, cotovelos e joelhos articulados, alcance alternado das mãos e transição de postura.
 - Biblioteca local com até 48 perfis, cópias, renomeação e exclusão confirmada.

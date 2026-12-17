@@ -1,4 +1,4 @@
-# Cuboterra 0.1.3.4 · fase 4 em desenvolvimento
+# Cuboterra 0.1.3.4 · fase 4 encerrada nos fontes
 
 ## Personalizar personagem
 

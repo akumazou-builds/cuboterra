@@ -1,6 +1,6 @@
 # Cuboterra 0.1.3.4 · fase 4 de 9
 
-Primeira integração na dev/0.1.3.4 a partir de b517b34. O plano de nove fases permanece em ROADMAP.md. A fase está aberta.
+Primeira integração na dev/0.1.3.4 a partir de b517b34. O plano de nove fases permanece em ROADMAP.md. A fase foi encerrada nos fontes. A próxima etapa é a 0.1.3.5, dedicada a cavernas, dungeons e progressão de chefes.
 
 ## Personagem
 
@@ -48,7 +48,7 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless --script tools/check_skins.gd
 | check_release.gd | 297 entradas no Criativo e zero falhas |
 | check_phase2.gd | 68 passaram e 10 falharam também na base da fase 3 |
 
-## Continuidade
+## Melhorias adiadas e validações pendentes
 
 Ampliar o catálogo de rosto, cabelo, acessórios e vestuário. Desenvolver ferramentas de grade, zoom e paleta. Revisar movimentos e expressões de jogadores e animais com medições por distância. Conferir a migração em cópias de mundos existentes e investigar as falhas registradas em KNOWN_ISSUES.md.
 

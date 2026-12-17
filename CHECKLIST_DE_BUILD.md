@@ -1,12 +1,15 @@
 # Verificações da build
 
-## 0.1.3.4 · integração parcial
+## 0.1.3.4 · encerramento nos fontes
 
 - [x] Rodar check_skins.gd, check_livery.gd, check_fauna_appearance.gd, check_ai_audio.gd, check_phase3.gd e check_release.gd em dados descartáveis no Linux headless 4.8.
 - [x] Comparar falhas de check_phase2.gd com b517b34.
 - [ ] Retestar ferraria e comércio no Godot Standard 4.7.2.
 - [ ] Revisar PNG, editor, mãos, capacete, armadura, mochila, sela, filhotes, moradores e animações em tela. Abrir cópias de mundos antigos e verificar persistência.
 - [ ] Medir a vila e os voos conforme ROADMAP.md antes de aceitar desempenho. Aguardar autorização explícita para fechar, exportar ou publicar.
+
+- [x] Repetir fauna, moradores e fase 2 após integrar o crawl e os perfis. As dez falhas herdadas continuam documentadas.
+- [x] Encerrar a fase 4 nos fontes da branch de desenvolvimento por solicitação do responsável. Manter a publicação pendente.
 
 ### Movimento
 

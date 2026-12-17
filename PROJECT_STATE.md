@@ -1,4 +1,10 @@
-# Continuidade · Cuboterra 0.1.3.4 · fase 4 em desenvolvimento
+# Continuidade · Cuboterra 0.1.3.4 · fase 4 encerrada nos fontes
+
+## Transição para a fase 5
+
+Usar a revisão mais recente da dev/0.1.3.4 como base da dev/0.1.3.5. A fase 4 termina nos fontes por solicitação do responsável. Nenhuma exportação, publicação ou integração à main. O catálogo ampliado de acessórios, as opções adicionais de rosto, a grade, o zoom e a paleta permanecem como melhorias futuras. As validações gráficas e o problema do ferreiro constam em KNOWN_ISSUES.md.
+
+O reteste final em Linux com Godot 4.8 headless somou 287 verificações positivas e 10 falhas, todas da suíte phase2 na semente 1 e já reproduzidas na base. O contrato do Criativo passou com 297 IDs e 210 receitas estáticas. Ver FASE_4.md para a divisão por suíte.
 
 ## Nado e biblioteca · c707cef e f66081b
 
@@ -10,7 +16,7 @@ Na dev/0.1.3.4, os testes de pose usam o jogador e os assentos reais. A semente 
 
 ## Primeira integração da fase 4
 
-A dev/0.1.3.4 nasceu de b517b34. Os commits 9742ba1, 046c66e e 30c6cc2 integram fauna, editor de personagem e variações de moradores. A fase segue aberta, sem exportação. Ver FASE_4.md para testes, lacunas e próximos passos.
+A dev/0.1.3.4 nasceu de b517b34. Os commits 9742ba1, 046c66e e 30c6cc2 integram fauna, editor de personagem e variações de moradores. A fase foi encerrada nos fontes, sem exportação. Ver FASE_4.md para testes, lacunas e próximos passos.
 
 ## Histórico da fase 3
 

@@ -1,6 +1,10 @@
 # Próximos passos
 
-## 0.1.3.4 · movimento em validação
+## 0.1.3.5 · próxima fase
+
+Planejar cavernas, dungeons e progressão de chefes antes de implementar. Conferir a geração existente, persistência dos chunks, limites de IDs, iluminação, navegação e custo da simulação. Preservar mundos antigos e as demais fases.
+
+## 0.1.3.4 · validação gráfica pendente
 
 Revisar o nado em tela e o fluxo de perfis nomeados. Acompanhar a passagem pelas distâncias de 16 e 32 blocos e conferir as poses do jogador nas duas câmeras. Manter a validação comparativa da fase 3 e o plano de nove fases.
 
@@ -16,7 +20,7 @@ As simulações das sementes 1 e 1557406479 cobriram o ciclo de trabalho, compra
 
 ## Continuidade
 
-A fase 0.1.3.4 está em desenvolvimento. Acompanhar o catálogo, animações, editor e medições em FASE_4.md. Antes de publicar, revisar em jogo a interação dos móveis, o fluxo da água, a iluminação e os percursos dos moradores.
+A fase 0.1.3.4 foi encerrada nos fontes. Acompanhar o catálogo, animações, editor e medições em FASE_4.md. Antes de publicar, revisar em jogo a interação dos móveis, o fluxo da água, a iluminação e os percursos dos moradores.
 
 ## Reteste da fase 2
 
@@ -43,7 +47,7 @@ Cada fase terá uma subversão e uma rodada de testes antes de avançar.
 1. 0.1.3.1 concluída nos fontes · mãos, inventário 3D, movimento em primeira pessoa, vilas, fauna e horizonte.
 2. 0.1.3.2 encerrada nos fontes · combate, escudos com pinturas, luz portátil, dificuldades, vilas e alimentação.
 3. 0.1.3.3 concluída nos fontes · água, construção, armários, estantes e vilas.
-4. 0.1.3.4 · aparência de jogadores e animais e personalização de skin.
+4. 0.1.3.4 encerrada nos fontes · aparência de jogadores e animais e personalização de skin.
 5. 0.1.3.5 · cavernas, dungeons e progressão de chefes.
 6. 0.1.3.6 · multiplayer local.
 7. 0.1.3.7 · geração, fiação, baterias e consumo de energia.
