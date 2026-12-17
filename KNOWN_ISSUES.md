@@ -6,6 +6,10 @@
 - O ambiente impediu a abertura do socket do Xorg. Falta inspecionar a renderização, as poses e os controles em tela, além de medir FPS e RAM no i3. Menos nós de malha por animal não demonstram ganho de FPS.
 - Há um perfil local. O PNG guarda pixels e não restaura escolhas de geometria. Apenas a primeira linha de oito peças de 32 px é lida.
 
+### Animações
+
+As verificações de pose comparam transformações. Ainda é preciso procurar interseções entre membros, ferramentas e assentos na imagem renderizada. A importação de um PNG totalmente opaco na região dos olhos desativa a piscada, pois o editor trata esses pixels como pintura.
+
 ## 0.1.3.3 · desempenho e ferraria
 
 - Os lotes do horizonte usam a posição da câmera no pedido de geração. Quando o jogador cruza uma região, o jogo volta a enviar o lote inteiro se alguma das orientações puder aparecer. Isso pode aumentar as chamadas em relação à vista inicial. Conferir os dois sentidos ao reutilizar regiões do cache.

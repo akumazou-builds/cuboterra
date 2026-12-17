@@ -6,6 +6,10 @@ Abra o editor pelo menu principal ou pela pausa. Arraste o personagem para girar
 
 Em Pintura, escolha uma peça de 32 × 32 e pinte com o botão esquerdo. Há lápis, borracha, balde, conta-gotas e espelhamento. Desfazer e refazer valem para a pintura. Exportar PNG grava uma cópia da textura, sem os volumes do cabelo. Importar aplica os pixels opacos sobre as cores de base. Aplicar salva um perfil local compartilhado pelos mundos. Cancelar descarta o rascunho.
 
+## Movimento na fase 4
+
+Em terceira pessoa, observe a respiração, a piscada, a inclinação ao correr e as braçadas submersas. O personagem vira a cabeça ao olhar para o lado na sela ou no barco. Pintar a região dos olhos preserva o desenho e desativa a piscada. Na mochila, o retrato mantém os olhos abertos. Esquilos mostram a noz durante o transporte.
+
 ## Recursos herdados da fase 3
 
 ## Voo e desempenho

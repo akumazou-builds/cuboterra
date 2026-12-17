@@ -8,6 +8,11 @@
 - [ ] Revisar PNG, editor, mãos, capacete, armadura, mochila, sela, filhotes, moradores e animações em tela. Abrir cópias de mundos antigos e verificar persistência.
 - [ ] Medir a vila e os voos conforme ROADMAP.md antes de aceitar desempenho. Aguardar autorização explícita para fechar, exportar ou publicar.
 
+### Movimento
+
+- [x] Rodar check_player_motion.gd e check_fauna_motion.gd em dados descartáveis. Conferir as duas câmeras, olhos personalizados, retrato, nado, assentos, cadência a 24 blocos e locomoção a 40 blocos.
+- [ ] Inspecionar em tela o contato com a sela, braços nos remos, inclinações, pernas e equipamentos durante as transições. Comparar o tempo de quadro com a mesma fauna.
+
 ## 0.1.3.3 · revisão de desempenho
 
 - [x] Repetir a vista da vila com dados descartáveis e diretório de mundos vazio. Em uma sessão gráfica no Linux, usar `XDG_DATA_HOME=$(mktemp -d) godot --audio-driver Dummy --script tools/bench_render.gd -- --village --capture --verify-sides`. O teste informa o caminho da captura e compara a vista com e sem os lotes de costas. Anotar mediana, p95, chamadas, primitivas e regiões.

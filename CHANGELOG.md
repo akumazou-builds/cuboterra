@@ -6,6 +6,9 @@
 - Pelagens, crinas e marcas herdáveis. Agrupamento das caixas por articulação com cache limitado a 384 malhas.
 - Cores de guarda por vila, íris individuais, aljava, bolsa mercantil, avental de ordenha e proteção de apicultor.
 
+- Jogador com piscadas, respiração, corrida, agachamento, aterrissagem, nado e alinhamento à sela e ao banco do barco.
+- Fauna com movimentos de cabeça, orelhas e cauda, flutuação de abelhas e transporte visível da noz. Detalhes de repouso têm frequência limitada por distância.
+
 ## 0.1.3.3 · renderização na vila
 
 - O horizonte mantém as faces verticais em dois lotes por setor. A câmera pode dispensar um lote por inteiro e reativá-lo ao cruzar a região, inclusive depois de um teletransporte.

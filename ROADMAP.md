@@ -1,5 +1,9 @@
 # Próximos passos
 
+## 0.1.3.4 · movimento em validação
+
+Acompanhar a passagem pelas distâncias de 16 e 32 blocos e conferir as poses do jogador nas duas câmeras. Manter a validação comparativa da fase 3 e o plano de nove fases.
+
 ## 0.1.3.3 · desempenho em validação
 
 Incluir a vila da semente 1557406479 na medição no i3. Observar a vila perto de (25,2 / 72,5 / 10,7) às 08h02, passar pelas casas e observar de volta do lado oposto. Repetir com a câmera em terceira pessoa, mantendo distância, estilo e resolução. Comparar as leituras de cinco segundos do F3 nas duas direções.

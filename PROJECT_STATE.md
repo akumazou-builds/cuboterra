@@ -1,5 +1,9 @@
 # Continuidade · Cuboterra 0.1.3.4 · fase 4 em desenvolvimento
 
+## Movimento e expressão · 00924ee
+
+Na dev/0.1.3.4, os testes de pose usam o jogador e os assentos reais. A semente 1557406479 foi usada nos testes de movimento. Em Godot 4.8 headless no Linux, passaram 188 verificações nas seis suítes de movimento do jogador e fauna, skins, aparência da fauna, IA/áudio e fase 3. O contrato de itens também passou. As pendências de ferraria, Godot Standard 4.7.2 e desempenho gráfico continuam abertas.
+
 ## Primeira integração da fase 4
 
 A dev/0.1.3.4 nasceu de b517b34. Os commits 9742ba1, 046c66e e 30c6cc2 integram fauna, editor de personagem e variações de moradores. A fase segue aberta, sem exportação. Ver FASE_4.md para testes, lacunas e próximos passos.
