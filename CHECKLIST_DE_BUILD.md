@@ -26,6 +26,7 @@
 - [x] Desafiar Odran no altar separado, testar coroa e troca de abertura, escudo, vitória única e pórtico após reabrir.
 - [x] Executar sete duelos e seis coletas legítimas no mesmo save novo em Sobrevivência/Pacífico, incluindo persistência e pórtico. Nenhum registro pré-carregado; seis deslocamentos técnicos entre regiões.
 - [ ] Completar o ensaio de pressão no Normal com hostis ativos, percorrer entre regiões a pé, conferir o combate em janela e avaliar outra semente.
+- [x] Percorrer Lumélia pelos controles, conferir lotes, vizinhos e apoio fixo, e reabrir com os mesmos bytes de terreno em v3/CBT1. O trial CBT2 permanece sem o tema.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.

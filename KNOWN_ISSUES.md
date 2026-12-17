@@ -9,6 +9,10 @@ Não regrave mundos que já receberam o Selo da Raiz Desperta, do Prisma, da Mar
 
 Os Lagos do Silêncio são habilitados pelo campo de geração que só mundos normais novos gravam. Executáveis anteriores podem gerar chunks novos sem o lago ao abrir esses mundos; evite explorá-los ou regravá-los numa versão que desconhece o campo. Mundos criados antes dos Lagos não ganham a bacia nem o Barão em chunks novos ou antigos. Uma vitória já gravada após a atualização dos Lagos continua elegível para o Selo da Maré. O Barão aparece por interação em Sobrevivência quando a bacia original e as saídas estão aptas. Drenar a bacia impede a luta. A margem tem acesso validado na semente de referência; movimentação gráfica e áudio ainda precisam de inspeção em janela.
 
+Os Jardins de Lumélia só aparecem em salões naturais aptos de mundos
+CBT1. Cogumelos e pétalas são decorativos, sem coleta, emissão, colisão
+ou nova regra de spawn. O contraste nas duas câmeras ainda precisa de teste em janela.
+
 As Fornalhas da Terra não simulam lava, emissão de luz ou chamas. O ataque de Ardelume só causa dano durante o duelo opcional e não altera o terreno. O selo de Ardelume é um troféu sem receita nesta etapa. Sua leitura nas duas câmeras ainda precisa de teste em janela.
 
 O ritual de Odran abre no Jardim depois das seis coletas naturais. O duelo voluntário tem um altar separado e a restauração do pórtico é apenas visual. Num mundo anterior aos Lagos não se consegue obter a Maré jogando nessa mesma fase; o altar explica a limitação sem migrar o save. O ensaio independente do altar pré-semeia os registros. O ensaio integrado usa as coletas legítimas no mesmo save, mas transfere o jogador seis vezes entre regiões; não comprova uma jornada inteira a pé, outra semente ou desempenho em janela.

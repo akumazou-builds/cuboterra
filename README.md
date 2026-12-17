@@ -300,6 +300,13 @@ Na semente 1557406479, o salão de referência fica na região
 (-1,4), com centro próximo de (-86, 19, 560) e chegada oeste
 pela galeria em (-103, 16, 560).
 
+Os **Jardins de Lumélia** ocupam um salão seco já existente, com
+cogumelos em damasco, pétalas claras e folhas turquesa recortadas.
+Na semente 1557406479 ficam na região (−4, 2), perto de X≈−467,
+Y≈9, Z≈319; a galeria oeste tem acesso caminhável. A ambientação não
+gera novos blocos, itens, luz de jogo ou colisão e não aparece no
+trial CBT2.
+
 No **Jardim Petrificado**, o altar de Odran mostra o progresso dos
 seis selos. O clique direito abre o ritual uma vez por mundo quando
 todas as coletas foram registradas. Não é necessário carregar os

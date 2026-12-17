@@ -723,6 +723,28 @@ godot --headless --path . --script tools/check_phase5_full_journey.gd -- --pacif
 godot --headless --path . --script tools/check_chain_waypoint_geometry.gd
 ```
 
+### Jardins de Lumélia
+
+A semente 1557406479, região (−4, 2), tem um salão natural seco
+com centro em (−467, 14, 319), piso de caminhada em Y9 e acesso
+pela galeria oeste. A ambientação usa 1/32 de bloco como grade:
+cogumelos cor de damasco, pétalas marfim e rosa e folhas
+recortadas turquesa. São pigmentos foscos, não fontes de luz.
+
+Lumélia tem prioridade abaixo dos seis temas anteriores e nunca
+ocupa uma Mina. Os pontos ficam sobre a rocha original e só reaparecem
+no mesmo apoio: sem procurar outro sítio depois de mineração ou água.
+O controlador usa eventos de células e chunks ativos, não um timer
+ou uma varredura de fundo. Os dados não entram no manifesto e o
+trial CBT2 permanece sem Lumélia.
+
+No salão de referência: 7 marcas, 3 lotes (um por chunk ativo) e 1136 triângulos.
+Os controles do jogo passaram 24 verificações no Godot 4.7.2 headless.
+No ensaio, a entrada leu 28 voxels e não houve consultas de terreno
+com o jogador parado ou circulando dentro do salão.
+As sondagens separadas conferiram a mesma geração e os mesmos arquivos
+de terreno na reabertura. Aparência em janela, FPS e RAM no i3 não medidos.
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

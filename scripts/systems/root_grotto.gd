@@ -29,6 +29,9 @@ const FurnaceAnchor = preload("res://scripts/voxel/earth_furnace_anchor.gd")
 const FurnaceVisual = preload("res://scripts/entities/earth_furnace_visual.gd")
 const GardenPlan = preload("res://scripts/voxel/petrified_garden_plan.gd")
 const GardenVisual = preload("res://scripts/entities/petrified_garden_visual.gd")
+const LumeliaPlan = preload("res://scripts/voxel/lumelia_plan.gd")
+const LumeliaVisual = preload("res://scripts/entities/lumelia_visual.gd")
+const ChunkStorage = preload("res://scripts/voxel/chunk_storage.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const REGION_SHIFT := 7
 const NO_REGION := Vector2i(1073741824, 1073741824)
@@ -78,6 +81,8 @@ func local_name() -> String:
             return "Fornalhas da Terra"
         &"garden":
             return "Jardim Petrificado"
+        &"lumelia":
+            return "Jardins de Lumélia"
         _:
             return "Grutas das Raízes"
 
@@ -143,6 +148,11 @@ func _select_theme() -> void:
         plan = GardenPlan.plan(world.generator, region, true)
         if not plan.is_empty():
             theme = &"garden"
+    # Tema só ambiental e CBT1, depois das variantes que já usam o salão.
+    if plan.is_empty() and world._chunk_format == ChunkStorage.FORMAT_CBT1:
+        plan = LumeliaPlan.plan(world.generator, region, true)
+        if not plan.is_empty():
+            theme = &"lumelia"
     _candidates_by_chunk.clear()
     _candidate_columns.clear()
     _lake_watch.clear()
@@ -152,8 +162,8 @@ func _select_theme() -> void:
         var cell: Vector3i = site.cell
         var key := Vector2i(cell.x >> 4, cell.z >> 4)
         _candidates_by_chunk.get_or_add(key, []).append(site)
-        if theme in [&"furnace", &"garden"]:
-            for pos: Vector3i in [site.support, cell, cell + Vector3i.UP, cell + Vector3i.UP * 2]:
+        if theme in [&"furnace", &"garden", &"lumelia"]:
+            for pos in _fixed_floor_cells(site):
                 _fixed_floor_watch[pos] = key
         elif theme == &"lake":
             var water: Vector3i = site.water
@@ -171,6 +181,11 @@ func _select_theme() -> void:
         else:
             var ceiling: int = plan.get("supports", {}).get(cell, cell.y + Anchor.MAX_UP)
             _watch_column(cell, cell.y - Anchor.MAX_DOWN, ceiling)
+
+
+func _fixed_floor_cells(site: Dictionary) -> Array[Vector3i]:
+    var cell: Vector3i = site.cell
+    return [site.support, cell, cell + Vector3i.UP, cell + Vector3i.UP * 2]
 
 
 func _watch_column(cell: Vector3i, low: int, high: int) -> void:
@@ -195,7 +210,7 @@ func _on_deactivate(key: Vector2i) -> void:
 func _on_block_changed(pos: Vector3i, old_id: int, new_id: int) -> void:
     if not _near:
         return
-    if theme in [&"furnace", &"garden"]:
+    if theme in [&"furnace", &"garden", &"lumelia"]:
         # Acompanha as quatro células mesmo quando o apoio fica temporariamente
         # inválido. A coluna nunca procura uma pedra alternativa.
         if _fixed_floor_watch.has(pos) and old_id != new_id:
@@ -248,6 +263,8 @@ func _build_chunk(key: Vector2i) -> void:
         var anchor: Dictionary
         if theme in [&"furnace", &"garden"]:
             anchor = FurnaceAnchor.find(placement, world.get_block, allowed)
+        elif theme == &"lumelia":
+            anchor = _lumelia_anchor(placement, key)
         elif theme == &"lake":
             anchor = _lake_anchor(placement, key)
         elif theme == &"rust":
@@ -266,8 +283,11 @@ func _build_chunk(key: Vector2i) -> void:
             continue
         var site: Vector3i = anchor.cell
         var support_cell: Vector3i = anchor.support
-        marks.append({"cell": site - base, "support": support_cell - site, "variant": variant,
-            "support_cell": support_cell, "dependencies": anchor.cells})
+        var record := {"cell": site - base, "support": support_cell - site, "variant": variant,
+            "support_cell": support_cell, "dependencies": anchor.cells}
+        if theme == &"lumelia":
+            record["kind"] = placement.kind
+        marks.append(record)
         for touched: Vector3i in anchor.cells:
             _deps[touched] = key
     if marks.is_empty():
@@ -286,6 +306,16 @@ func _build_chunk(key: Vector2i) -> void:
     if not _announced:
         _announced = true
         game.hud.add_message(local_name())
+
+
+func _lumelia_anchor(placement: Dictionary, key: Vector2i) -> Dictionary:
+    var cells := _fixed_floor_cells(placement)
+    for pos in cells:
+        if not _allowed_cell(pos, key):
+            return {}
+    if not LumeliaPlan.validate_site(world, placement):
+        return {}
+    return {"cell": placement.cell, "support": placement.support, "cells": cells}
 
 
 func _lake_anchor(placement: Dictionary, key: Vector2i) -> Dictionary:
@@ -315,6 +345,8 @@ func _mesh_for_theme(marks: Array) -> ArrayMesh:
             return FurnaceVisual.build(marks)
         &"garden":
             return GardenVisual.build(marks)
+        &"lumelia":
+            return LumeliaVisual.build(marks)
         _:
             return Visual.build(marks)
 
@@ -331,6 +363,8 @@ func _theme_prefix() -> String:
             return "Fornalhas"
         &"garden":
             return "Petrificado"
+        &"lumelia":
+            return "Lumelia"
         _:
             return "Raizes"
 
