@@ -275,24 +275,26 @@ func _on_player_cell(p: Vector3) -> void:
     if world.get_block(center.x, center.y, center.z) != Ids.AIR or world.get_block(center.x, center.y + 1, center.z) != Ids.AIR:
         return
     _boss_region = region
-    boss = Boss.new()
-    boss.position = point
-    add_child(boss)
+    var actor := Boss.new()
+    boss = actor
+    actor.position = point
+    add_child(actor)
     var arena := AABB(point - Vector3(4.65, 0.0, 4.65), Vector3(9.3, 3.0, 9.3))
     var target_zone := AABB(point - Vector3(5.5, 0.25, 5.5), Vector3(11.0, 3.35, 11.0))
-    boss.configure(world, arena, game.player, BossVisual.new(), target_zone)
-    boss.defeated.connect(_on_victory.bind(region))
+    actor.configure(world, arena, game.player, BossVisual.new(), target_zone)
+    actor.defeated.connect(_on_victory.bind(actor, region))
     var label := Label3D.new()
     label.position.y = 2.1
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.font_size = 42
     label.pixel_size = 0.008
     label.modulate = Color("#ffcf88")
-    boss.add_child(label)
-    label.text = "Brocaço  %d/%d" % [ceili(boss.hp), Boss.MAX_HP]
-    boss.damaged.connect(func(_damage: float) -> void:
-        label.text = "Brocaço  %d/%d" % [ceili(boss.hp), Boss.MAX_HP] if boss.hp > 0.0 else "Brocaço derrotado")
-    game.mobs.encounter_actor = boss
+    actor.add_child(label)
+    label.text = "Brocaço  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
+    actor.damaged.connect(func(_damage: float) -> void:
+        if boss == actor and not actor.is_queued_for_deletion():
+            label.text = "Brocaço  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else "Brocaço derrotado")
+    game.mobs.encounter_actor = actor
     game.hud.add_message("Brocaço acordou!")
 
 
@@ -301,21 +303,26 @@ func _near_arena(p: Vector3, center: Vector3i) -> bool:
 
 
 func _despawn() -> void:
-    if not is_instance_valid(boss):
-        return
-    game.mobs.encounter_actor = null
-    boss.set_active(false)
-    boss.hide()
-    boss.queue_free()
+    var actor := boss
     boss = null
+    if not is_instance_valid(actor):
+        return
+    if game.mobs.encounter_actor == actor:
+        game.mobs.encounter_actor = null
+    actor.hide()
+    actor.queue_free()
+    actor.set_active(false)
 
 
-func _on_victory(region: Vector2i) -> void:
+func _on_victory(actor: Node3D, region: Vector2i) -> void:
+    # O jogador pode sair pelo sinal de fase antes da emissão de defeated.
     if not Progress.record_victory(game.meta, _mine_id(region)):
         return
-    game.mobs.encounter_actor = null
+    if game.mobs.encounter_actor == actor:
+        game.mobs.encounter_actor = null
     game.count_event("Chefes derrotados")
-    _refresh(region)
+    if layouts.has(region):
+        _refresh(region)
     _save_event("Brocaço derrotado! Selo na sala do tesouro. O atalho está aberto.")
 
 

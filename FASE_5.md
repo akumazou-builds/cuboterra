@@ -284,6 +284,50 @@ O hash da geometria das Grutas e os eventos da Dona Brota permaneceram
 iguais. Não houve teste em janela ou no i3.
 
 
+### Percurso integrado da fase 5
+
+O driver `tools/check_phase5_journey.gd` usa a semente 1557406479 e
+um único mundo descartável em Sobrevivência. O teste de referência
+usa Pacífico para isolar a rota e os dois chefes dos encontros
+aleatórios; ambos os chefes mantêm suas mecânicas. O kit de teste
+(espada, armadura de ferro e pão) é entregue só no início. O ponto
+inicial é o patamar da superfície, não o nascimento padrão. Depois
+de abrir a cena o driver usa o movimento, a mira e os comandos do
+jogo, sem editar o terreno para abrir rotas.
+
+A rota guiada conecta a Mina do Sino Partido, Grutas das Raízes e
+Galerias Ferruginosas. O driver recolhe o selo do Brocaço, reabre a
+Mina a partir do raio de invocação vencido, vence e reabre a Gruta
+da Dona Brota e, por fim, salva e reabre nas Ferruginosas. Confere
+a mesma identidade do mundo, os registros por região, o selo
+único e a ausência de avisos, atores e malhas fora de seu próprio
+encontro. Metadados v3/CBT1 normal permanecem o padrão.
+
+As tentativas exploratórias em Normal não completaram a cadeia
+inteira: uma venceu ambos os chefes, mas travou ao seguir o
+corredor das Raízes. Os testes separados de luta em Normal continuam
+válidos. O teste Normal opcional não é condição para reproduzir o
+resultado controlado no Pacífico.
+
+Na execução de referência, passaram 51 verificações no Godot 4.7.2
+headless. Foram quatro carregamentos do mesmo mundo e 11 marcos
+instrumentados; não houve teleporte durante os trechos guiados nem
+violação de posse de ator. A instrumentação observou pico de 60 chunks
+em simulação nesta amostra; não mede FPS, GPU ou RAM total no Windows.
+
+```sh
+XDG_DATA_HOME=$(mktemp -d) XDG_CONFIG_HOME=$(mktemp -d) godot --headless -s tools/check_phase5_journey.gd
+```
+
+No teste separado de ciclo de vida, uma saída sincronizada com a
+derrota expôs callbacks consultando a instância antiga depois de
+retirá-la. Agora os avisos e o ator selecionável pertencem à
+instância correta, e a vitória é gravada pela região original.
+O ensaio injeta transições para isolar essa corrida de eventos;
+não substitui uma partida pelos controles. Passaram 28 verificações
+nessa variante (`tools/check_phase5_encounter_lifecycle.gd -- --reentrant-death`),
+sem erros do motor.
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

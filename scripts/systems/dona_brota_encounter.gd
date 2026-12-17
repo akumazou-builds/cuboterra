@@ -125,25 +125,29 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
 
 func _summon() -> void:
     _remove_marker()
-    boss = Boss.new()
-    boss.position = Vector3(arena.boss) + Vector3(0.5, 0.0, 0.5)
-    add_child(boss)
-    boss.configure(world, arena.bounds, game.player, Model.new())
-    boss.telegraph.connect(_show_warning)
-    boss.telegraph_cleared.connect(_hide_warning)
-    boss.eruption_at.connect(_show_eruption)
-    boss.defeated.connect(_on_victory)
+    var actor := Boss.new()
+    boss = actor
+    actor.position = Vector3(arena.boss) + Vector3(0.5, 0.0, 0.5)
+    add_child(actor)
+    actor.configure(world, arena.bounds, game.player, Model.new())
+    actor.telegraph.connect(_show_warning.bind(actor))
+    actor.telegraph_cleared.connect(func() -> void:
+        if boss == actor:
+            _hide_warning())
+    actor.eruption_at.connect(_show_eruption.bind(actor))
+    actor.defeated.connect(_on_victory.bind(actor, _region))
     var label := Label3D.new()
     label.position.y = 2.2
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.font_size = 40
     label.pixel_size = 0.008
     label.modulate = Color("#dcf3aa")
-    label.text = "Dona Brota  %d/%d" % [ceili(boss.hp), Boss.MAX_HP]
-    boss.add_child(label)
-    boss.damaged.connect(func(_damage: float) -> void:
-        label.text = "Dona Brota  %d/%d" % [ceili(boss.hp), Boss.MAX_HP] if boss.hp > 0.0 else "Dona Brota derrotada")
-    game.mobs.encounter_actor = boss
+    label.text = "Dona Brota  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
+    actor.add_child(label)
+    actor.damaged.connect(func(_damage: float) -> void:
+        if boss == actor and not actor.is_queued_for_deletion():
+            label.text = "Dona Brota  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else "Dona Brota derrotada")
+    game.mobs.encounter_actor = actor
     _boss_awake = true
     _update_duel_activity(game.player.global_position)
     game.hud.add_message("Dona Brota despertou. Saia do círculo antes que as raízes brotem!")
@@ -152,16 +156,19 @@ func _summon() -> void:
 func _update_duel_activity(player_position: Vector3) -> void:
     if not is_instance_valid(boss) or boss.hp <= 0.0:
         return
+    var actor := boss
     var bounds: AABB = arena.bounds
     var should_wake := bounds.has_point(player_position)
     if should_wake != _boss_awake:
         _boss_awake = should_wake
-        boss.set_active(should_wake)
-        if not should_wake:
+        actor.set_active(should_wake)
+        if boss == actor and not _boss_awake:
             _stop_effects()
 
 
-func _show_warning(point: Vector3, radius: float, _duration: float) -> void:
+func _show_warning(point: Vector3, radius: float, _duration: float, actor: Node3D) -> void:
+    if boss != actor or not _boss_awake:
+        return
     if not is_instance_valid(warning):
         warning = MeshInstance3D.new()
         warning.name = "AvisoDaErupcao"
@@ -197,7 +204,9 @@ func _make_warning_mesh() -> ArrayMesh:
 
 ## A raiz aparece no ponto validado pelo golpe, mesmo quando o jogador esquiva.
 ## Um lote reutilizado e um tween curto, sem gerenciador por quadro.
-func _show_eruption(point: Vector3, radius: float) -> void:
+func _show_eruption(point: Vector3, radius: float, actor: Node3D) -> void:
+    if boss != actor or not _boss_awake:
+        return
     if not is_instance_valid(eruption):
         eruption = MeshInstance3D.new()
         eruption.name = "RaizesDaErupcao"
@@ -256,22 +265,22 @@ func _stop_effects() -> void:
 
 
 func _drop_boss() -> void:
+    var actor := boss
+    boss = null
     _boss_awake = false
     _stop_effects()
-    if is_instance_valid(boss):
-        if game.mobs.encounter_actor == boss:
-            game.mobs.encounter_actor = null
-        boss.set_active(false)
-        boss.hide()
-        boss.queue_free()
-        boss = null
     if is_instance_valid(warning):
-        warning.hide()
         warning.queue_free()
         warning = null
     if is_instance_valid(eruption):
         eruption.queue_free()
         eruption = null
+    if is_instance_valid(actor):
+        if game.mobs.encounter_actor == actor:
+            game.mobs.encounter_actor = null
+        actor.hide()
+        actor.queue_free()
+        actor.set_active(false)
 
 
 func _on_player_died() -> void:
@@ -282,12 +291,16 @@ func _on_player_died() -> void:
     _prepare()
 
 
-func _on_victory() -> void:
-    if not Progress.record_victory(game.meta, _region):
+func _on_victory(actor: Node3D, region: Vector2i) -> void:
+    # A vitória pertence à arena original, mesmo se um sinal mover o jogador.
+    if not Progress.record_victory(game.meta, region):
         return
-    if game.mobs.encounter_actor == boss:
+    if game.mobs.encounter_actor == actor:
         game.mobs.encounter_actor = null
-    _hide_warning()
+    if boss == actor:
+        _hide_warning()
+    if _region == region:
+        _remove_marker()
     game.count_event("Chefes derrotados")
     game.hud.add_message("Dona Brota derrotada. A Gruta voltou ao silêncio.")
     if not game.save_game():

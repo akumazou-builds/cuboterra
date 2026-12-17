@@ -11,6 +11,8 @@
 - [x] Testar as Grutas das Raízes pelo controle normal, reabertura imóvel, apoio quebrado e bytes de terreno preservados.
 - [x] Testar invocação opcional da Dona Brota, esquiva, vitória em Sobrevivência e persistência ao voltar pelo menu.
 - [x] Percorrer as Galerias Ferruginosas, minerar/repor um apoio e conferir reentrada, água, persistência e exclusão da arena da Dona Brota.
+- [x] Forçar troca de região no instante de derrota e conferir ownership do ator, limpeza visual e registro da vitória original.
+- [x] Percorrer superfície, dois chefes e Ferruginosas num único mundo, com três reaberturas, selo único e vitórias persistentes (4.7.2 headless; Sobrevivência/Pacífico).
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.
