@@ -2,6 +2,8 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+Já há rede de salões e montagem da primeira mina. Prosseguir com a validação do armazenamento ampliado e da visibilidade, sem liberar novos IDs antes da migração segura.
+
 Seguir o percurso aprovado em [FASE_5.md](FASE_5.md), com migração de IDs antes de novos materiais.
 
 ## 0.1.3.4 · validação gráfica pendente

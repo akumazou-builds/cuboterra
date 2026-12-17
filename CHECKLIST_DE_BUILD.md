@@ -2,6 +2,8 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+- [x] Executar as 26 suítes nos fontes em e121439, inclusive o Criativo com 297 entradas e 210 receitas.
+
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [ ] Validar migração em cópias de saves, cortes de energia, compatibilidade e uso dos novos itens.
 - [ ] Medir RAM do processo e quadros no equipamento de referência.

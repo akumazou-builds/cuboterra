@@ -1,5 +1,7 @@
 # Cuboterra 0.1.3.5 · fase 5 em desenvolvimento
 
+Em e121439 passaram as 26 suítes no Godot 4.7.2 headless. Mundos novos usam cave_layout 1. O formato ativo continua CBT1. As plantas e salas da primeira mina estão integradas, com passagens abertas. Faltam mecanismos, encontros e progressão.
+
 Base 36a6faa na dev/0.1.3.5. Consulte [FASE_5.md](FASE_5.md) para os resultados no Godot 4.7.2. Sem exportação.
 
 ## Transição para a fase 5

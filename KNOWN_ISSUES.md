@@ -2,6 +2,8 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+A mina pode ficar incompleta sob terreno raso. Os portões ainda ficam abertos. A suíte phase3 em e121439 deixou dois objetos pendentes ao encerrar. Conferir custo de revalidar o destino em HD e recuperar alterações se faltar espaço em disco.
+
 As dez falhas de comércio observadas no 4.8 não se repetiram na primeira execução headless de 36a6faa no 4.7.2 (79 PASS). Manter a comparação. Verificar avisos de encerramento em ai_audio e fauna_appearance. A validação gráfica e os 300 FPS no i3 continuam pendentes.
 
 ## 0.1.3.4 · pendências após o encerramento nos fontes

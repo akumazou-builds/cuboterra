@@ -116,3 +116,34 @@ existentes, com escada de acesso, salas de madeira e pedra, luminárias,
 corredores de três blocos e arena. O terreno raso pode truncar a estrutura.
 check_mine verificou as três entradas do README, a passagem, o espaço da
 arena e a ordem de geração. A validação foi geométrica, sem controle humano.
+
+## Rodada integrada em e121439
+
+No Linux com Godot Standard 4.7.2 headless, as 26 suítes check_*.gd
+saíram com código 0. Cada processo usou uma pasta XDG_DATA_HOME temporária,
+com três processos no máximo. As 19 suítes da base foram repetidas junto
+com block_ids, cave_connections, caves, chunk_guard, chunk_migration,
+dungeons e mine. A suíte lake passou nas seis verificações após sincronizar
+a versão. phase2 passou nas 79 verificações. O Criativo manteve os 297
+slots e 210 receitas estáticas. A suíte phase3 avisou sobre dois objetos
+pendentes no encerramento. O lint conferiu 70 scripts de produção, zero
+erros e os seis avisos anteriores. Os nove testes de algoritmos passaram.
+
+### Geração e indexação em CPU
+
+Uma execução isolada de tools/bench_underground.gd no ambiente Linux.
+64 chunks por semente e versão, alternando a ordem em torno de uma mina.
+A tabela registra microssegundos por chunk em série. Exclui leitura de
+disco, malhas e renderização. Não permite inferir tempo de quadro ou uma
+diferença estável de desempenho.
+
+| Semente | Mediana anterior | Mediana nova | p95 anterior | p95 novo |
+|---|---:|---:|---:|---:|
+| 1557406479 | 8385 | 8518 | 9154 | 9153 |
+| 121126 | 9260 | 9465 | 11275 | 11383 |
+| 1 | 9107 | 8903 | 11447 | 11030 |
+
+A malha já usa seções de 16³ e o modo de superfície distante. Medir a
+visibilidade de seções próximas antes de descartar mais geometria. Validar
+edição, câmera externa, teletransporte e fronteiras em tela. Não houve
+mudança na distância do horizonte ou nos limites de simulação.

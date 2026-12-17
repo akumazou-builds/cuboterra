@@ -2,6 +2,8 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+- Salões e galerias ligados por região em mundos novos, primeira Mina do Sino Partido e proteção de arquivos de chunk. O codec CBT2 está em avaliação.
+
 - Início da fase subterrânea. Menu e verificação de versão de check_lake atualizados juntos.
 
 ## 0.1.3.4 · encerrada nos fontes
