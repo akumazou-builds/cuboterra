@@ -234,8 +234,9 @@ Mundos novos podem ter acesso seco pela superfície. Na semente
 (-159, 46, 340); a rampa leva à entrada subterrânea. Nem toda mina
 recebe rampa. Mundos criados após a integração do Brocaço ativam a
 Mina do Sino Partido. Na galeria lateral, mire na chave ou no piso sob a placa e use o
-botão direito. Entre na arena pelo portão aberto. Desvie da investida e
-ataque durante o atordoamento. Ao vencer, o atalho abre e o selo fica
+botão direito. Entre na arena pelo portão aberto. Os segmentos do
+visor do Brocaço enchem antes da investida. Desvie e ataque quando
+o visor partido indicar o atordoamento. Ao vencer, o atalho abre e o selo fica
 no pedestal da sala do tesouro. Mire no selo ou no piso sob a placa e use o botão
 direito para coletá-lo. Se a mochila estiver cheia, o selo continua
 disponível mesmo depois de fechar e reabrir o jogo.

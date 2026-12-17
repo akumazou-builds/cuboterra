@@ -16,12 +16,67 @@ const DRILL_REST := -0.22
 const DEATH_SETTLE := 0.62
 const DRILL_BRAKE := 0.38
 
+const LAMP_STEPS := 12
+const LAMP_RECESS := Color("#35232c")
+const LAMP_QUIET := Color("#b78655")
+const LAMP_READY := CRACK
+const LAMP_BURST := Color("#ffebac")
+enum LampCue { QUIET, WINDUP, CHARGE, STUNNED }
+const LAMP_PROGRAM := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+
+uniform int cue_mode = 0;
+uniform float cue_fill = 0.0;
+uniform vec4 recess_ink : source_color;
+uniform vec4 quiet_ink : source_color;
+uniform vec4 ready_ink : source_color;
+uniform vec4 burst_ink : source_color;
+varying vec2 gauge;
+
+void vertex() {
+    // Os dois visores são caixas da malha existente. A carga corre de dentro para fora.
+    gauge = vec2((abs(VERTEX.x) - 0.215) / 0.13, (VERTEX.y - 0.0605) / 0.079);
+}
+
+float band(float at, float lo, float hi) {
+    return step(lo, at) * (1.0 - step(hi, at));
+}
+
+void fragment() {
+    float u = gauge.x;
+    float v = gauge.y;
+    vec3 ink = recess_ink.rgb;
+    if (cue_mode == 1) {
+        float module = band(fract(u * 3.0), 0.11, 0.89) * band(v, 0.12, 0.88);
+        float limit = mix(0.14, 1.0, cue_fill);
+        vec3 bed = mix(recess_ink.rgb, quiet_ink.rgb, 0.36);
+        ink = mix(ink, mix(bed, ready_ink.rgb, 1.0 - step(limit, u)), module);
+    } else if (cue_mode == 2) {
+        // Sem divisões na investida: silhueta de luz cheia sobre o metal.
+        ink = mix(ink, burst_ink.rgb, band(u, 0.035, 0.965) * band(v, 0.06, 0.94));
+    } else if (cue_mode == 3) {
+        // Circuito partido: dois traços oblíquos separados, e não uma piscada.
+        float break_gap = band(u, 0.075, 0.43) + band(u, 0.58, 0.925);
+        float diagonal = 0.70 - 0.40 * u - 0.085 * step(0.55, u);
+        ink = mix(ink, ready_ink.rgb, break_gap * (1.0 - step(0.17, abs(v - diagonal))));
+    } else {
+        ink = mix(ink, quiet_ink.rgb, band(u, 0.16, 0.80) * band(v, 0.35, 0.65));
+    }
+    ALBEDO = ink;
+}
+"""
+
 static var _shared_meshes: Array[ArrayMesh] = []
 static var _drill_hit_bounds: AABB
+static var _lamp_shader: Shader
 var _body: Node3D
 var _head: Node3D
 var _drill: Node3D
 var _lamp: MeshInstance3D
+var _lamp_ink: ShaderMaterial
+var _lamp_mode := LampCue.QUIET
+var _lamp_step := 0
 var _legs: Array[Node3D] = []
 var _tread_lift := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var _stride := 0.0
@@ -40,6 +95,7 @@ func _ready() -> void:
     _head = _part(_body, "Visor", Vector3(0.0, 0.17, -0.49), 1)
     _drill = _part(_head, "Borer", Vector3(0.0, -0.11, DRILL_REST), 2)
     _lamp = _part(_head, "AmberEyes", Vector3.ZERO, 4).get_child(0) as MeshInstance3D
+    _prepare_lamp()
     for x in [-1.0, 1.0]:
         for z in [-1.0, 1.0]:
             _legs.append(_part(self, "Tread", Vector3(0.48 * x, FOOT_Y, 0.40 * z), 3))
@@ -160,7 +216,43 @@ func set_pose(delta: float, motion: float, phase: StringName, phase_progress: fl
     _spin_rate = next_rate
     _drill.rotation.z = _spin
     _lamp.scale.y = lerpf(_lamp.scale.y, eye_squint, blend)
+    _update_lamp(phase, progress)
     _pose_treads(step, brace, spread, blend)
+
+
+func _prepare_lamp() -> void:
+    if _lamp_shader == null:
+        _lamp_shader = Shader.new()
+        _lamp_shader.code = LAMP_PROGRAM
+    _lamp_ink = ShaderMaterial.new()
+    _lamp_ink.shader = _lamp_shader
+    _lamp_ink.set_shader_parameter("recess_ink", LAMP_RECESS)
+    _lamp_ink.set_shader_parameter("quiet_ink", LAMP_QUIET)
+    _lamp_ink.set_shader_parameter("ready_ink", LAMP_READY)
+    _lamp_ink.set_shader_parameter("burst_ink", LAMP_BURST)
+    _lamp_ink.set_shader_parameter("cue_mode", _lamp_mode)
+    _lamp_ink.set_shader_parameter("cue_fill", 0.0)
+    _lamp.material_override = _lamp_ink
+
+
+func _update_lamp(phase: StringName, progress: float) -> void:
+    var mode := LampCue.QUIET
+    var step := 0
+    match phase:
+        &"windup":
+            mode = LampCue.WINDUP
+            step = int(progress * LAMP_STEPS)
+        &"charge":
+            mode = LampCue.CHARGE
+        &"stunned":
+            mode = LampCue.STUNNED
+    # No preparo mudamos só 12 níveis; nos outros estados apenas na transição.
+    if mode != _lamp_mode:
+        _lamp_mode = mode
+        _lamp_ink.set_shader_parameter("cue_mode", mode)
+    if step != _lamp_step:
+        _lamp_step = step
+        _lamp_ink.set_shader_parameter("cue_fill", float(step) / float(LAMP_STEPS))
 
 
 ## Trote diagonal: cada par compartilha o apoio; só as patas em retorno sobem.

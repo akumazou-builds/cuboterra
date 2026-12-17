@@ -2,7 +2,9 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
-Já há rede de salões e um primeiro encontro na Mina do Sino Partido. Antes de ampliar a lista de chefes, conferir em tela a legibilidade das variantes subterrâneas e a descoberta da entrada pela superfície, a leitura da investida, o retorno pelo atalho e o desempenho no i3. Prosseguir com o armazenamento ampliado sem emitir novos IDs de bloco antes da migração segura.
+A Mina do Sino Partido é a entrada da jornada de chefes. Conferir em
+janela a descoberta pela superfície, a leitura do visor de Brocaço
+na preparação e no atordoamento, o retorno pelo atalho e o desempenho no i3. Prosseguir com o armazenamento ampliado sem emitir novos IDs de bloco antes da migração segura.
 
 Revisar em janela o contraste do círculo, das folhas internas e das
 raízes 3D de Dona Brota. A projeção e a separação das fases foram

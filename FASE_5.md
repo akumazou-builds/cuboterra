@@ -144,6 +144,21 @@ saída, o jogo mantém o mundo aberto e oferece nova tentativa; o autosave
 não anuncia sucesso falso. São falhas simuladas, não um teste de queda
 de energia.
 
+### Visor do Brocaço
+
+Os olhos do visor mostram segmentos que enchem durante os 0,90 s
+de preparação, uma barra cheia na investida e um traço partido no
+atordoamento. O visor usa a fase e o progresso que o combate já envia,
+sem relógio próprio, luz, novos nós ou novas malhas. Abertura, duração,
+direção da investida, colisão, raio da broca, queda e gravação não mudam.
+
+Foram comparadas 230 poses e raios da broca, com hashes iguais.
+Em Godot 4.7.2 headless, 19 verificações de cena pelos controles
+e 40 de câmera e geometria. A aparência em janela e o custo
+de GPU/FPS permanecem sem validação.
+Em ângulos oblíquos, a própria broca pode esconder parte do visor;
+a pose original continua indicando o atordoamento.
+
 ### Entrada caminhável e animações do Brocaço
 
 Mundos novos usam metadados v3 com `cave_layout: 2`: uma mina elegível

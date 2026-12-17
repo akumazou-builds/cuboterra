@@ -9,6 +9,8 @@
 - [x] Conferir os 303 itens do Criativo, 210 receitas e round-trip das pilhas; IDs 390–394 aparecem uma vez cada e não são blocos.
 - [x] Percorrer a rampa nos dois sentidos sem salto automático; conferir pose de derrota, mira na broca e metadados v1/v2/v3.
 - [x] Testar as Grutas das Raízes pelo controle normal, reabertura imóvel, apoio quebrado e bytes de terreno preservados.
+- [x] Conferir preparação, investida, atordoamento e pausa do visor de Brocaço; comparar poses e raios da broca com a base.
+- [ ] Conferir leitura do visor de Brocaço em janela, na distância de combate real.
 - [x] Testar invocação opcional da Dona Brota, esquiva, vitória em Sobrevivência e persistência ao voltar pelo menu.
 - [x] Conferir que o círculo da Dona Brota não segue o jogador, que o aviso e a erupção pausam, e que sair durante ambos cancela sem sobras.
 - [x] Verificar selos da Dona Brota, do Vitral, do Barão, do Ferrúm e do Ardelume com mochila cheia, save reaberto, vitória legada, falhas de gravação e coleta natural única por mundo.

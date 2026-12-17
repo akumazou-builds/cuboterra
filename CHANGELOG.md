@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Brocaço: o visor mostra a preparação em segmentos e o atordoamento em traço partido, sem mudar a investida, as poses ou a mira na broca.
 - Dona Brota: contorno fixo e raízes desenhadas no aviso, separados da erupção 3D. Pausa e saída limpam o efeito sem alterar o golpe.
 - Barão das Comportas: trilhos fixos, setas animadas no aviso e crista de espuma após o sinal real. Pausa e saída do duelo preservam o estado da bacia e o combate original.
 - Ardelume: leque com contorno permanente e cinzas no aviso; crista distinta durante o sopro. Pausa e retirada limpam ou pausam o efeito sem mudar o golpe.
