@@ -10,6 +10,9 @@
 
 ### Movimento
 
+- [x] check_swim.gd com Ctrl em água, 241 amostras do ciclo, entrada e saída e retrato. check_skin_library.gd com persistência das cópias e cancelamento.
+- [ ] Observar o crawl na 4.7.2 em primeira e terceira pessoa com armaduras, escudo e ferramentas. Conferir transições perto do fundo e das margens.
+
 - [x] Rodar check_player_motion.gd e check_fauna_motion.gd em dados descartáveis. Conferir as duas câmeras, olhos personalizados, retrato, nado, assentos, cadência a 24 blocos e locomoção a 40 blocos.
 - [ ] Inspecionar em tela o contato com a sela, braços nos remos, inclinações, pernas e equipamentos durante as transições. Comparar o tempo de quadro com a mesma fauna.
 

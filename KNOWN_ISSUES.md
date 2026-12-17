@@ -4,7 +4,7 @@
 
 - Em Linux com Godot 4.8 headless, check_phase2.gd na semente 1 registrou 68 verificações positivas e 10 falhas em ferraria e comércio. A comparação com os fontes de b517b34 reproduziu os mesmos dez nomes de falha. O ferreiro estava em (74.50002, 59.001, 45.59286), com alvo (77, 59, 45). Investigar navegação e ocupação na 4.7.2 antes de mudar a IA.
 - O ambiente impediu a abertura do socket do Xorg. Falta inspecionar a renderização, as poses e os controles em tela, além de medir FPS e RAM no i3. Menos nós de malha por animal não demonstram ganho de FPS.
-- Há um perfil local. O PNG guarda pixels e não restaura escolhas de geometria. Apenas a primeira linha de oito peças de 32 px é lida.
+- Há um perfil ativo e até 48 cópias locais. O nado deitado é visual e conserva a colisão vertical, inclusive junto ao fundo e às paredes. O PNG guarda pixels e não restaura escolhas de geometria. Apenas a primeira linha de oito peças de 32 px é lida.
 
 ### Animações
 

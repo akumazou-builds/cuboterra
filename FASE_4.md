@@ -20,6 +20,12 @@ O rosto usa duas imagens auxiliares no atlas local durante o jogo, preparadas ao
 
 A fauna usa a atualização individual já existente. Até 16 blocos, os detalhes acompanham a física. Entre 16 e 32 blocos, são limitados a 15 Hz. Acima disso, são suspensos, preservando a locomoção. Com as articulações extras, o cavalo selado usa 13 nós de malha, o sem sela usa 12, Ness usa 6 e o esquilo usa 8, incluindo a noz que fica oculta quando não está sendo transportada.
 
+## Crawl e perfis
+
+A rotação do corpo leva o eixo do tronco à horizontal. A cadência responde à velocidade. Os cotovelos e joelhos reutilizam malhas segmentadas com as coordenadas da skin. Em terra, a manga e a calça voltam a usar as peças inteiras. O retrato usa a postura normal. A mira, o deslocamento e a colisão continuam independentes da animação.
+
+A biblioteca em user://perfis_cuboterra.dat guarda até 48 perfis. As alterações na biblioteca são gravadas separadamente do perfil ativo.
+
 ## Testes preliminares
 
 Linux, Godot 4.8 stable, headless, diretórios descartáveis. Execute cada script isoladamente com XDG_DATA_HOME apontando para uma nova pasta vazia. Exemplo de comando para a vila da semente 1557406479.
@@ -30,6 +36,8 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless --script tools/check_skins.gd
 
 | Script em tools | Resultado |
 |---|---|
+| check_swim.gd | 13 passaram, incluindo seis pernadas e retorno em terra |
+| check_skin_library.gd | 10 passaram |
 | check_player_motion.gd | 24 passaram |
 | check_fauna_motion.gd | 10 passaram |
 | check_skins.gd | 13 verificações passaram |
@@ -42,6 +50,6 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless --script tools/check_skins.gd
 
 ## Continuidade
 
-Ampliar o catálogo de rosto, cabelo, acessórios e vestuário. Desenvolver perfis nomeados, ferramentas de grade, zoom e paleta. Revisar movimentos e expressões de jogadores e animais com medições por distância. Conferir a migração em cópias de mundos existentes e investigar as falhas registradas em KNOWN_ISSUES.md.
+Ampliar o catálogo de rosto, cabelo, acessórios e vestuário. Desenvolver ferramentas de grade, zoom e paleta. Revisar movimentos e expressões de jogadores e animais com medições por distância. Conferir a migração em cópias de mundos existentes e investigar as falhas registradas em KNOWN_ISSUES.md.
 
 A engine de destino continua Godot Standard 4.7.2. Falta validação gráfica no i3 com GPU integrada. Repetir tools/bench_render.gd com --village --capture --verify-sides em ambas as revisões e medir também a travessia em duas câmeras. A meta de 300 FPS exige 3,33 ms por quadro completo. Preservar o limite de 4 GB, a distância, a qualidade gráfica e a simulação local.

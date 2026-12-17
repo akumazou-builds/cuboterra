@@ -6,7 +6,11 @@ Abra o editor pelo menu principal ou pela pausa. Arraste o personagem para girar
 
 Em Pintura, escolha uma peça de 32 × 32 e pinte com o botão esquerdo. Há lápis, borracha, balde, conta-gotas e espelhamento. Desfazer e refazer valem para a pintura. Exportar PNG grava uma cópia da textura, sem os volumes do cabelo. Importar aplica os pixels opacos sobre as cores de base. Aplicar salva um perfil local compartilhado pelos mundos. Cancelar descarta o rascunho.
 
+Na aba Perfis, salve até 48 cópias com nomes de até 32 caracteres. Carregar abre uma cópia no rascunho. Use Aplicar para trocar o personagem. Cancelar mantém as cópias salvas, renomeadas ou excluídas na biblioteca.
+
 ## Movimento na fase 4
+
+Com a cabeça submersa, mantenha Ctrl e avance para nadar deitado. As mãos alternam o alcance na primeira pessoa. Na terceira pessoa, o tronco gira a cada braçada e as pernas batem seis vezes por ciclo. Solte Ctrl ou saia da água para voltar à postura normal.
 
 Em terceira pessoa, observe a respiração, a piscada, a inclinação ao correr e as braçadas submersas. O personagem vira a cabeça ao olhar para o lado na sela ou no barco. Pintar a região dos olhos preserva o desenho e desativa a piscada. Na mochila, o retrato mantém os olhos abertos. Esquilos mostram a noz durante o transporte.
 

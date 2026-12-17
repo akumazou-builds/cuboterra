@@ -2,7 +2,7 @@
 
 ## 0.1.3.4 · movimento em validação
 
-Acompanhar a passagem pelas distâncias de 16 e 32 blocos e conferir as poses do jogador nas duas câmeras. Manter a validação comparativa da fase 3 e o plano de nove fases.
+Revisar o nado em tela e o fluxo de perfis nomeados. Acompanhar a passagem pelas distâncias de 16 e 32 blocos e conferir as poses do jogador nas duas câmeras. Manter a validação comparativa da fase 3 e o plano de nove fases.
 
 ## 0.1.3.3 · desempenho em validação
 

@@ -1,5 +1,9 @@
 # Continuidade · Cuboterra 0.1.3.4 · fase 4 em desenvolvimento
 
+## Nado e biblioteca · c707cef e f66081b
+
+Na dev/0.1.3.4, o crawl usa articulações adicionais só durante o nado. A biblioteca mantém cópias independentes da skin ativa. No Godot 4.8 headless em Linux, passaram 186 verificações em check_swim, check_player_motion, check_skin_library, check_skins, check_ai_audio e check_phase3. A auditoria check_release confirmou 297 entradas no Criativo e 210 receitas estáticas. O teste de nado usou água em um mundo descartável da semente 1557406479. A prévia das malhas foi renderizada por software fora do jogo. Seguem pendentes a inspeção em tela na 4.7.2 e o desempenho no notebook.
+
 ## Movimento e expressão · 00924ee
 
 Na dev/0.1.3.4, os testes de pose usam o jogador e os assentos reais. A semente 1557406479 foi usada nos testes de movimento. Em Godot 4.8 headless no Linux, passaram 188 verificações nas seis suítes de movimento do jogador e fauna, skins, aparência da fauna, IA/áudio e fase 3. O contrato de itens também passou. As pendências de ferraria, Godot Standard 4.7.2 e desempenho gráfico continuam abertas.

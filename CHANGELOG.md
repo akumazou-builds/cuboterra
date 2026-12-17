@@ -2,6 +2,9 @@
 
 ## 0.1.3.4 · em desenvolvimento
 
+- Nado horizontal com recuperação lateral, cotovelos e joelhos articulados, alcance alternado das mãos e transição de postura.
+- Biblioteca local com até 48 perfis, cópias, renomeação e exclusão confirmada.
+
 - Editor com prévia giratória, cores fixáveis, estilos, pintura por peça e PNG. O perfil acompanha as duas câmeras, as mãos e a mochila.
 - Pelagens, crinas e marcas herdáveis. Agrupamento das caixas por articulação com cache limitado a 384 malhas.
 - Cores de guarda por vila, íris individuais, aljava, bolsa mercantil, avental de ordenha e proteção de apicultor.
