@@ -23,6 +23,7 @@
 - [x] Invocar e vencer Barão pelas entradas normais, conferir dano por crista, escudo, esquiva, saída e vitória após reabrir sem mudar a água.
 - [x] Nos controles normais, conferir os três impactos de Ferrúm, esquiva, guarda, retirada e reabertura sem alterar a arena.
 - [x] Conferir ordem da próxima placa, impacto curto, pausa e descarte do aviso de Ferrúm. Verificar o piso seguro nas duas câmeras por geometria.
+- [x] Alternar ordens de Ferrúm, conferir reuso e duas passagens pelo mesmo centro; liberar cache ao descarregar encontro e verificar o save.
 - [x] Entrar e sair das Fornalhas a pé, editar e repor apoio sem migração da chaminé, reabrir sem duplicação e preservar terreno e luz.
 - [x] Invocar Ardelume, esquivar pelo flanco, suspender e retomar o duelo, vencer e reabrir preservando terreno e luz.
 - [x] Testar o ritual do Jardim com 0, 5 e 6 registros, mundos pré-Lagos, item físico sem registro, clique reentrante e reabertura sem consumo.

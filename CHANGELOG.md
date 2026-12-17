@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Ferrúm reutiliza até três ordens das placas no mesmo duelo, com apenas uma malha desenhada por vez. O cache fica no encontro e não é gravado no save.
 - Ferrúm: contorno duplo na próxima placa, indicação curta de impacto e hachuras nas placas que já dispararam. A marca só avança com um impacto confirmado; sem alterar arena, dano ou timing.
 - Vitral: contorno fixo e setas em movimento durante o aviso; barras e losango no impacto. O efeito respeita pausa e cancelamento, sem mudar área, tempo ou dano.
 - Jardins de Lumélia em salões naturais aptos, depois das outras variantes. Vegetação com formas voxel, bateladas por chunk e apoio fixo. Sem mudar iluminação, colisão, terreno, saves ou trial CBT2.

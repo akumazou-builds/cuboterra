@@ -255,6 +255,7 @@ static func _box(s: SurfaceTool, at: Vector3, size: Vector3, tint: Color) -> voi
 class PatternVisual extends MeshInstance3D:
     const FLOOR_GAP := 0.031
     const SIDES := 40
+    const CACHE_LIMIT := 3
     const IMPACT_SECONDS := 0.16
     const GROUND_INK := Color("#382629")
     const BORDER_INK := Color("#ca9675")
@@ -321,6 +322,13 @@ void fragment() {
     var _ink: ShaderMaterial
     var _points := PackedVector3Array()
     var _radius := 0.0
+    # Há três rotações cíclicas no duelo. Referências por instância, nunca
+    # em cache global e nunca dependentes da passagem de quadros.
+    var _mesh_cache: Array[ArrayMesh] = []
+    var _order_cache: Array[PackedVector3Array] = []
+    var _cache_family := PackedVector3Array()
+    var _cache_radius := 0.0
+    var _releasing := false
     var _current := -1
     var next_index := -1
     var impact_fade := 0.0
@@ -349,6 +357,8 @@ void fragment() {
         _display_fade(0.0)
 
     func set_pattern(points: PackedVector3Array, radius: float, _duration: float = 0.0, _spacing: float = 0.0) -> void:
+        if _releasing:
+            return
         if points.size() != 3 or not is_finite(radius) or radius <= 0.0:
             clear()
             return
@@ -356,13 +366,13 @@ void fragment() {
             if not p.is_finite():
                 clear()
                 return
-        if points == _points and radius == _radius and visible:
+        if points == _points and radius == _radius and visible and mesh != null:
             return
         _stop_fade()
-        if points != _points or radius != _radius:
+        if points != _points or radius != _radius or mesh == null:
             _points = points.duplicate()
             _radius = radius
-            mesh = _draw(points, radius)
+            mesh = _lookup_mesh(points, radius)
             global_transform = Transform3D(Basis.IDENTITY, points[0] + Vector3.UP * FLOOR_GAP)
         _set_indices(-1, 0, 0)
         _display_fade(0.0)
@@ -395,7 +405,54 @@ void fragment() {
         hide()
 
     func _exit_tree() -> void:
+        # hide() pode emitir visibility_changed e um observador tentar publicar
+        # outro aviso. Não aceitamos um novo lote enquanto o nó está saindo.
+        _releasing = true
         clear()
+        mesh = null
+        _points.clear()
+        _radius = 0.0
+        _drop_family()
+        _releasing = false
+
+    func _drop_family() -> void:
+        _mesh_cache.clear()
+        _order_cache.clear()
+        _cache_family.clear()
+        _cache_radius = 0.0
+
+    func _lookup_mesh(points: PackedVector3Array, radius: float) -> ArrayMesh:
+        if radius != _cache_radius or not _matches_family(points):
+            _drop_family()
+            _cache_family = points.duplicate()
+            _cache_radius = radius
+        # A numeração faz parte da malha: centros iguais em outra ordem
+        # não podem apontar para a mesma entrada.
+        for i in _order_cache.size():
+            if _order_cache[i] == points:
+                return _mesh_cache[i]
+        if _mesh_cache.size() >= CACHE_LIMIT:
+            _mesh_cache.pop_front()
+            _order_cache.pop_front()
+        var fresh := _draw(points, radius)
+        _mesh_cache.append(fresh)
+        _order_cache.append(points.duplicate())
+        return fresh
+
+    func _matches_family(points: PackedVector3Array) -> bool:
+        if points.size() != _cache_family.size():
+            return false
+        var used := 0
+        for point in points:
+            var match_index := -1
+            for i in _cache_family.size():
+                if (used & (1 << i)) == 0 and _cache_family[i] == point:
+                    match_index = i
+                    break
+            if match_index < 0:
+                return false
+            used |= 1 << match_index
+        return true
 
     func _set_indices(current: int, next: int, spent: int) -> void:
         _current = current

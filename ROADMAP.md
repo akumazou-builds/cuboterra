@@ -23,7 +23,8 @@ no futuro, deve ser separada; não converter gerador ou água em silêncio.
 
 Validar em janela o contorno da próxima placa, o impacto e as hachuras
 de Ferrúm na primeira e terceira pessoas. A projeção geométrica das
-placas foi conferida; a aparência real continua pendente. O Selo da
+placas foi conferida; a aparência real continua pendente. O reuso das
+ordens já foi verificado na CPU, mas ainda não medimos quadros no i3. O Selo da
 Magnetita já pode ser coletado na Galeria após vencer.
 
 Revisar o contraste dos Jardins de Lumélia em janela, nas duas

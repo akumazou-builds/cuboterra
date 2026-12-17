@@ -583,8 +583,22 @@ e 19 de geometria da câmera. A animação, ordem, efeitos
 de pausa e dados foram conferidos sem medir aparência em janela,
 GPU ou quadros no i3.
 Na bancada, os 224 ciclos não fizeram leituras de terreno. O lote
-mantém 456 triângulos. Anúncios com ordem diferente ainda recriam a
-malha, como na base; impactos e o fade não a refazem.
+mantém 456 triângulos. Na revisão inicial, cada anúncio reordenado refazia a malha. Agora
+o aviso conserva um cache local de até três ordens exatas e desenha
+uma única malha por vez. Trocar o conjunto absoluto de centros ou o
+raio descarta a família anterior. Sair da Galeria ou descartar o
+encontro libera o cache; suspender dentro da mesma Galeria o conserva.
+Nada disso entra no save.
+
+Em 36 anúncios cíclicos, a base montou 36 malhas; o cache montou
+três e reutilizou as outras 33 vezes. Os dados geométricos das três
+ordens permaneceram iguais. O teste de cena teve 45 verificações,
+incluindo alterar a ordem caminhando e voltar à malha anterior. Isso
+conta alocações e uso na CPU, não ganho em FPS ou RAM do processo.
+Na mesma bancada, as reentradas de ordem após o aquecimento passaram
+de p50/p95 de 521/565 para 4/6 µs no script. O total de canais
+compactados das três malhas foi de 53.652 bytes (cerca de 52 KiB),
+sem incluir metadados do motor, RAM do processo ou VRAM.
 
 #### Selo da Magnetita
 
