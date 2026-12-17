@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Adiciona o Selo da Magnetita (ID 393), coleta única por mundo em Galerias onde Ferrúm já foi derrotado.
 - Ferrúm nas Galerias Ferruginosas aptas: três marcas numeradas, impactos em ordem, guarda exposta e vitória persistente, sem novo item.
 - Adiciona o Selo da Maré (ID 392), de coleta natural única nos Lagos onde Barão já foi vencido.
 - Barão das Comportas nos Lagos aptos: duelo voluntário, faixa e crista sincronizadas e vitória por região. Sem selo físico ou alterações na água.

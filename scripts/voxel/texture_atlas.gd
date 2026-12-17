@@ -7,12 +7,14 @@ const BROCACO_SEAL := 312
 const BROTA_SEAL := 313
 const VITRAL_SEAL := 314
 const BARAO_SEAL := 315
+const FERRUM_SEAL := 316
 const ATLAS_SIZE := TILE_SIZE * 16
 
 const AtlasData = preload("res://scripts/voxel/atlas_data.gd")
 const BrotaSealIcon = preload("res://scripts/voxel/brota_seal_icon.gd")
 const VitralSealIcon = preload("res://scripts/voxel/vitral_seal_icon.gd")
 const BaraoSealIcon = preload("res://scripts/voxel/barao_seal_icon.gd")
+const FerrumSealIcon = preload("res://scripts/voxel/ferrum_seal_icon.gd")
 
 # Blocos
 const GRASS_TOP := 0
@@ -348,6 +350,7 @@ static func _expanded(base: Image) -> Image:
     BrotaSealIcon.draw(out, Vector2i((BROTA_SEAL & 15) * TILE_SIZE, (BROTA_SEAL >> 4) * TILE_SIZE))
     VitralSealIcon.draw(out, Vector2i((VITRAL_SEAL & 15) * TILE_SIZE, (VITRAL_SEAL >> 4) * TILE_SIZE))
     BaraoSealIcon.draw(out, Vector2i((BARAO_SEAL & 15) * TILE_SIZE, (BARAO_SEAL >> 4) * TILE_SIZE))
+    FerrumSealIcon.draw(out, Vector2i((FERRUM_SEAL & 15) * TILE_SIZE, (FERRUM_SEAL >> 4) * TILE_SIZE))
     return out
 
 

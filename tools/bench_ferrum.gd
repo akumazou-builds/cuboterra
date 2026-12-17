@@ -176,8 +176,9 @@ func _exercise_ferrum(game: FerrumFixture) -> void:
         "vitória solta o registro e apaga ataque imediatamente")
     await create_timer(2.0).timeout
     _check(game.saves == 1 and game.events == 1 and not is_instance_valid(defeated)
-        and system.get_child_count() == 0 and _signal_counts(game) == signal_count,
-        "queda finita limpa ator e aviso; um evento e uma gravação")
+        and system.get_child_count() == 1 and system.get_child(0) == system.reward_pedestal
+        and not is_instance_valid(system.pedestal) and _signal_counts(game) == signal_count,
+        "queda finita deixa só o pedestal de recompensa; um evento e uma gravação")
     var won_idle := await _stationary(game)
     var reads_unchanged := old_light == _lighting(world, samples)
     var terrain_unchanged := old_terrain == _terrain_hashes(world)
@@ -191,8 +192,12 @@ func _exercise_ferrum(game: FerrumFixture) -> void:
         reopened.player.move(RUST_FEET, true)
         await process_frame
         var reopened_idle := await _stationary(reopened)
-        _check(reopened_idle == Vector3i.ZERO and reopened.ferrum_encounter.get_child_count() == 0,
-            "controlador recriado do manifesto vencido sem altar, ator ou sons atrasados")
+        var restored_encounter: Node3D = reopened.ferrum_encounter
+        _check(reopened_idle == Vector3i.ZERO and restored_encounter.get_child_count() == 1
+            and restored_encounter.get_child(0) == restored_encounter.reward_pedestal
+            and not is_instance_valid(restored_encounter.pedestal)
+            and not is_instance_valid(reopened.mobs.encounter_actor),
+            "manifesto vencido recria apenas o pedestal de recompensa")
         reopened.queue_free()
         await process_frame
     else:

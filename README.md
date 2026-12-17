@@ -259,6 +259,9 @@ não novos minérios coletáveis. Em Sobrevivência, o altar de Ferrúm
 permite um duelo opcional. Saia dos círculos numerados antes dos
 três impactos e ataque quando a guarda abrir. Ferrúm não depende
 da opção dos Lagos em mundos de layout 2, e sua vitória fica salva.
+Use o botão direito no pedestal de recompensa para coletar o **Selo
+da Magnetita**. Quem já venceu Ferrúm também pode coletar. A coleta
+natural é única por mundo e espera se a mochila estiver cheia.
 
 Nessa semente há também uma Catedral de Cristal alta na região
 (-4,3), com piso perto de (-430, 9, 425). As agulhas facetadas no

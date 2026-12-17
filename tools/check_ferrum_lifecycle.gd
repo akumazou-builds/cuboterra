@@ -128,5 +128,6 @@ func run() -> void:
         "salva vitória apenas na região original")
     game.player.teleport(ARRIVAL)
     await ticks(45)
-    verify(encounter._interior and _encounter_empty(), "galeria vencida não recria altar, ator ou placas")
+    verify(encounter._interior and _encounter_empty() and is_instance_valid(encounter.reward_pedestal),
+        "galeria vencida monta só o pedestal de recompensa, sem altar, ator ou placas")
     await _finish()

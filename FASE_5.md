@@ -535,7 +535,7 @@ na abertura. A luta suspende ao sair da área, descarrega ao sair
 da Galeria e não altera terreno ou luz inteira.
 
 O registro regional de vitória usa o manifesto atual, sem novo
-formato, selo ou alteração em CBT2. No Godot 4.7.2 headless:
+formato ou alteração em CBT2. O selo foi acrescentado no incremento abaixo. No Godot 4.7.2 headless:
 14 verificações da arena, 19 do visual, 28 do núcleo, 30 de
 persistência e 40 pelos controles normais, incluindo a esquiva
 e vitória com reabertura. Os 405 voxels amostrados ficaram
@@ -543,6 +543,21 @@ intactos. Uma bancada de 1.950 ticks observou seis sequências,
 zero consultas entre os impactos e continuidade dos 42 valores
 de luz e spawn. Fora da luta não há leituras em repouso.
 Sem validação em janela ou medição de FPS neste passe.
+
+#### Selo da Magnetita
+
+O Selo da Magnetita (ID 393, pilha unitária e arte de 32×32) sai
+do pedestal de recompensa de uma Galeria vencida. A concessão
+natural é única por mundo, inclusive em mundo pré-Lagos com
+vitória salva. Com a mochila cheia, o selo aguarda no pedestal
+e continua disponível ao reabrir. O pedestal precisa apenas de
+um ponto seco e apoio: não depende da arena inteira continuar intacta.
+
+Inventário e coleta são gravados juntos no manifesto v3/CBT1,
+sem mudar os blocos. O catálogo passa a 302 slots do Criativo
+e mantém as 210 receitas. Um executável anterior ao ID 393
+não deve regravar o save premiado. Os cinco troféus ainda
+não ativam Odran.
 
 ## Proteção dos arquivos
 

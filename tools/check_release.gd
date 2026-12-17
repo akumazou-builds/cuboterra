@@ -105,11 +105,11 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,393)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,394)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
     check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
-    check([Ids.MILK, Ids.BROCACO_SEAL, Ids.BROTA_SEAL, Ids.VITRAL_SEAL, Ids.BARAO_SEAL]
-        == [388, 389, 390, 391, 392], "IDs do leite ou dos quatro selos alterados")
+    var trophy_ids := [Ids.BROCACO_SEAL, Ids.BROTA_SEAL, Ids.VITRAL_SEAL, Ids.BARAO_SEAL, Ids.FERRUM_SEAL]
+    check(Ids.MILK == 388 and trophy_ids == [389, 390, 391, 392, 393], "IDs do leite ou dos cinco selos alterados")
     var assigned := {}
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for name in constants:
@@ -141,6 +141,9 @@ func _audit_palette(catalog: Array) -> void:
     check(slots.count(Ids.BARAO_SEAL) == 1 and catalog.count(Ids.BARAO_SEAL) == 1
         and Items.max_stack(Ids.BARAO_SEAL) == 1 and not Items.is_block(Ids.BARAO_SEAL),
         "Selo da Maré precisa de exatamente um slot Criativo e não pode virar bloco")
+    check(slots.count(Ids.FERRUM_SEAL) == 1 and catalog.count(Ids.FERRUM_SEAL) == 1
+        and Items.max_stack(Ids.FERRUM_SEAL) == 1 and not Items.is_block(Ids.FERRUM_SEAL),
+        "Selo da Magnetita precisa de exatamente um slot Criativo e não pode virar bloco")
     var inventory := preload("res://scripts/player/inventory.gd").new()
     for id: int in expected:
         var original := Stack.new(id, Items.max_stack(id))
@@ -182,10 +185,12 @@ func _check_release() -> void:
     var seal_recipes := 0
     var prism_recipes := 0
     var tide_recipes := 0
+    var ferrum_recipes := 0
     for recipe: Dictionary in Craft.RECIPES:
         seal_recipes += int(recipe.id == Ids.BROTA_SEAL)
         prism_recipes += int(recipe.id == Ids.VITRAL_SEAL)
         tide_recipes += int(recipe.id == Ids.BARAO_SEAL)
+        ferrum_recipes += int(recipe.id == Ids.FERRUM_SEAL)
         required.erase(recipe.id)
         check(Items.is_valid(recipe.id), "Resultado sem registro %d" % recipe.id)
         var grid: Array=[]
@@ -206,9 +211,11 @@ func _check_release() -> void:
         seal_recipes += int(Craft.smelt_result(input_id) == Ids.BROTA_SEAL)
         prism_recipes += int(Craft.smelt_result(input_id) == Ids.VITRAL_SEAL)
         tide_recipes += int(Craft.smelt_result(input_id) == Ids.BARAO_SEAL)
+        ferrum_recipes += int(Craft.smelt_result(input_id) == Ids.FERRUM_SEAL)
     check(seal_recipes == 0, "Troféu da Dona Brota não pode ter receita ou fundição")
     check(prism_recipes == 0, "Selo do Prisma não pode ter receita ou fundição")
     check(tide_recipes == 0, "Selo da Maré não pode ter receita ou fundição")
+    check(ferrum_recipes == 0, "Selo da Magnetita não pode ter receita ou fundição")
     var brota_icon := Items.icon_tile(Ids.BROTA_SEAL)
     var brocaco_icon := Items.icon_tile(Ids.BROCACO_SEAL)
     var brota_rect := Rect2i((brota_icon & 15) * 32, (brota_icon >> 4) * 32, 32, 32)
@@ -237,6 +244,18 @@ func _check_release() -> void:
         for old_rect: Rect2i in [brota_rect, brocaco_rect, prism_rect]:
             dedicated = dedicated and payload != image.get_region(old_rect).get_data()
     check(dedicated, "Textura 32px da Maré (tile 315) dedicada, visível e distinta dos três selos antigos")
+    var magnet_icon := Items.icon_tile(Ids.FERRUM_SEAL)
+    var magnet_rect := Rect2i((magnet_icon & 15) * 32, (magnet_icon >> 4) * 32, 32, 32)
+    var magnet_dedicated := magnet_icon == Atlas.FERRUM_SEAL and magnet_icon == 316
+    magnet_dedicated = magnet_dedicated and magnet_icon not in [brota_icon, brocaco_icon, prism_icon, tide_icon]
+    magnet_dedicated = magnet_dedicated and Rect2i(Vector2i.ZERO, image.get_size()).encloses(magnet_rect)
+    if magnet_dedicated:
+        var magnet_image := image.get_region(magnet_rect)
+        magnet_dedicated = magnet_image.get_used_rect().has_area()
+        var payload := magnet_image.get_data()
+        for old_rect: Rect2i in [brota_rect, brocaco_rect, prism_rect, tide_rect]:
+            magnet_dedicated = magnet_dedicated and payload != image.get_region(old_rect).get_data()
+    check(magnet_dedicated, "Textura 32px da Magnetita (tile 316) distinta dos quatro selos antigos")
     print("Receitas estáticas testadas ",Craft.RECIPES.size())
     check(Ids.BEDROCK in catalog, "Bedrock ausente do Criativo")
     for id in range(Ids.SNOW_LAYER_FIRST, Ids.SNOW_LAYER_LAST + 1):
