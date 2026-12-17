@@ -4,10 +4,16 @@ const Arena = preload("res://scripts/voxel/vitral_arena_plan.gd")
 const Boss = preload("res://scripts/entities/vitral_boss.gd")
 const Visual = preload("res://scripts/entities/vitral_visual.gd")
 const Progress = preload("res://scripts/core/vitral_progress.gd")
+const Reward = preload("res://scripts/core/vitral_reward.gd")
+const RewardSite = preload("res://scripts/voxel/vitral_reward_site.gd")
+const RewardPedestal = preload("res://scripts/entities/boss_reward_pedestal.gd")
+const Ids = preload("res://scripts/core/ids.gd")
 
 var game: Node3D
 var world: Node3D
 var pedestal: Node3D
+var reward_pedestal: Node3D
+var _reward_site := {}
 var boss: Node3D
 var warning: Node3D
 var current_region := Vector2i.ZERO
@@ -37,26 +43,41 @@ func _on_enter(region: Vector2i, plan: Dictionary) -> void:
     current_region = region
     _cathedral = plan
     _interior = true
-    _prepare()
+    if _reward_pending():
+        _refresh_reward()
+    else:
+        _prepare()
 
 
 func _on_leave() -> void:
     _interior = false
     _pending_terrain_repair = false
     _cathedral = {}
+    _clear_reward()
     _clear_arena()
 
 
 func _on_chunk(key: Vector2i) -> void:
-    if not _interior or not arena.is_empty():
+    if not _interior:
         return
     var center: Vector3i = _cathedral.center
     var middle := Vector2i(center.x >> 4, center.z >> 4)
-    if absi(middle.x - key.x) <= 1 and absi(middle.y - key.y) <= 1:
+    if absi(middle.x - key.x) > 1 or absi(middle.y - key.y) > 1:
+        return
+    if _reward_pending():
+        if not is_instance_valid(reward_pedestal):
+            _refresh_reward()
+    elif arena.is_empty():
         _prepare()
 
 
 func _on_deactivate(key: Vector2i) -> void:
+    if is_instance_valid(reward_pedestal):
+        for kind: String in ["cell", "approach"]:
+            var at: Vector3i = _reward_site[kind]
+            if key == Vector2i(at.x >> 4, at.z >> 4):
+                _remove_reward_pedestal()
+                break
     if arena.is_empty():
         return
     var approach: Vector3 = arena.approach
@@ -69,6 +90,11 @@ func _on_deactivate(key: Vector2i) -> void:
 
 func _on_block(cell: Vector3i, _old: int, _new: int) -> void:
     if not _interior:
+        return
+    if _reward_pending():
+        var watch: AABB = _reward_site.get("watch", AABB())
+        if watch.has_point(Vector3(cell) + Vector3.ONE * 0.5):
+            _refresh_reward()
         return
     if arena.is_empty():
         if _pending_terrain_repair:
@@ -123,6 +149,8 @@ func _prepare(candidate: Dictionary = {}, resolved: bool = false) -> void:
 
 
 func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
+    if is_instance_valid(reward_pedestal):
+        return _use_reward_in_view(origin, direction, reach, target)
     if not _interior or not is_instance_valid(pedestal) or is_instance_valid(game.mobs.encounter_actor):
         return false
     var box := AABB(pedestal.global_position - Vector3(0.40, 0.0, 0.40), Vector3(0.80, 0.65, 0.80))
@@ -271,8 +299,64 @@ func _on_victory(actor: Node3D, original_region: Vector2i) -> void:
             warning = null
     if _interior and current_region == original_region:
         _remove_pedestal()
+        _refresh_reward()
     game.count_event("Chefes derrotados")
     game.hud.add_message("Vitral derrotado. A Catedral voltou ao silêncio.")
+    _queue_progress_save()
+
+
+func _reward_pending() -> bool:
+    return _interior and not game.creative and Reward.is_pending(game.meta, current_region)
+
+
+func _refresh_reward() -> void:
+    if not _reward_pending():
+        _clear_reward()
+        return
+    var choice := RewardSite.resolve(_cathedral, world.get_block, world.is_simulation_active)
+    if choice == _reward_site and is_instance_valid(reward_pedestal):
+        return
+    _remove_reward_pedestal()
+    _reward_site = choice
+    if not choice.has("cell"):
+        return
+    reward_pedestal = RewardPedestal.build(choice.cell, Ids.VITRAL_SEAL, "SeloDoPrisma",
+        Color("#423654"), Color("#e9ddff"))
+    add_child(reward_pedestal)
+
+
+func _use_reward_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
+    if not _reward_pending() or game.stats.dead:
+        return false
+    if not RewardPedestal.in_view(reward_pedestal, origin, direction, reach, target):
+        return false
+    var verified := RewardSite.resolve(_cathedral, world.get_block, world.is_simulation_active)
+    if not verified.has("cell") or verified.cell != _reward_site.cell:
+        _refresh_reward()
+        game.hud.add_message("O apoio do selo mudou. Procure o pedestal na Catedral.")
+        return true
+    if not Reward.claim(game.meta, current_region, game.inventory):
+        game.hud.add_message("Mochila cheia. O selo continua no pedestal.")
+        return true
+    _clear_reward()
+    game.hud.add_message("Selo do Prisma recebido.")
+    _queue_progress_save()
+    return true
+
+
+func _remove_reward_pedestal() -> void:
+    if is_instance_valid(reward_pedestal):
+        reward_pedestal.hide()
+        reward_pedestal.queue_free()
+    reward_pedestal = null
+
+
+func _clear_reward() -> void:
+    _remove_reward_pedestal()
+    _reward_site = {}
+
+
+func _queue_progress_save() -> void:
     # O golpe ainda termina desgaste, exaustão e estatísticas no mesmo tick.
     if not _victory_save_queued:
         _victory_save_queued = true
@@ -284,4 +368,4 @@ func _save_victory() -> void:
     if not is_instance_valid(game) or not game.is_inside_tree() or game.is_queued_for_deletion():
         return
     if not game.save_game():
-        game.hud.add_message("Não foi possível gravar a vitória. Tente salvar novamente.")
+        game.hud.add_message("Não foi possível gravar o progresso da Catedral. Tente salvar novamente.")

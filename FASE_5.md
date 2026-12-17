@@ -408,6 +408,29 @@ alterações nos inteiros de luz em 42 pontos. Os 1.500 ticks controlados
 do chefe tiveram p50 de 3 µs e p95 de 3–4 µs de script nas sondas; isso não mede o tempo do
 quadro. Ainda faltam verificação gráfica, escuta em janela e medição no i3.
 
+#### Selo do Prisma
+
+O botão direito no pedestal de uma Catedral vencida entrega o Selo
+do Prisma (ID 391, pilha de 1, arte 32×32). Em Sobrevivência há uma
+coleta natural por mundo, independente dos selos do Brocaço e da Dona
+Brota. A mochila cheia preserva a pendência. Uma vitória anterior
+também serve; o pedestal requer chão seguro e seco, mas não depende
+de a área inteira do duelo continuar intacta. Nenhum estado de luta
+é restaurado ao reabrir o mundo.
+
+Flag e inventário compartilham o mesmo manifesto. O catálogo tem
+300 entradas no Criativo e as mesmas 210 receitas. Nenhum novo
+bloco, mudança em CBT1 ou entrada automática de CBT2. Não regrave
+um save que já recebeu o selo em um executável que desconheça o
+ID 391. O troféu ainda não ativa Odran.
+
+No Godot 4.7.2 headless: 28 verificações pelos controles reais e
+10 num save com vitória anterior, 21 de concessão/persistência,
+14 de posicionamento e 13 de regressão do pedestal da Dona Brota.
+Na referência, o pedestal usa (-421,10,423) e, se o apoio for minerado,
+o vizinho (-421,10,424); as duas posições são alcançáveis a pé.
+A escolha inicial usou 28 leituras de voxel. O teste de catálogo
+confirmou os três selos, 300 slots e nenhuma receita nova.
 
 ## Proteção dos arquivos
 

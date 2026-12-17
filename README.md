@@ -263,7 +263,9 @@ teto são decoração. Na mesma Catedral, entre no piso plano e use o
 botão direito no pedestal em (-420.5, 10, 423.5) para desafiar Vitral
 em Sobrevivência. Esquive para um dos cantos quando as duas faixas
 marcarem o chão e ataque quando a guarda abrir. A vitória é salva por
-região e ainda não concede um item.
+região. Volte ao pedestal e use o botão direito para pegar o **Selo do
+Prisma**. É uma coleta natural por mundo e também funciona em uma
+Catedral já vencida. Com a mochila cheia, o selo aguarda na Catedral.
 
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. Os selos são troféus nesta etapa; sua função na progressão final

@@ -2,9 +2,9 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
-Os primeiros passes das Grutas das Raízes e Galerias Ferruginosas usam decoração sobre cavernas existentes. Ferruginosas e Catedrais de Cristal não acrescentam loot nem minério novo. Vitral e Dona Brota são opcionais e só aparecem onde o piso passa a verificação local. Vitral exige uma Catedral com patamar seco, plano e livre de 9×9 e é invocado em Sobrevivência. O selo da Dona Brota não tem receita ou uso de progressão ainda. Animações, sinais e som ainda precisam de validação em janela.
+Os primeiros passes das Grutas das Raízes e Galerias Ferruginosas usam decoração sobre cavernas existentes. Ferruginosas e Catedrais de Cristal não acrescentam minérios coletáveis. Vitral e Dona Brota são opcionais e só aparecem onde o piso passa a verificação local. Vitral exige uma Catedral com patamar seco, plano e livre de 9×9 e é invocado em Sobrevivência. Os selos da Dona Brota e do Vitral não têm receita ou uso de progressão ainda. Animações, sinais e som ainda precisam de validação em janela.
 
-Não regrave mundos que já receberam o Selo da Raiz Desperta em executáveis anteriores ao ID 390: eles podem descartar a pilha desconhecida e preservar o registro de coleta. Saves antigos continuam abrindo na revisão nova.
+Não regrave mundos que já receberam o Selo da Raiz Desperta ou o Selo do Prisma em executáveis que não conhecem os IDs 390 e 391: eles podem descartar a pilha desconhecida e preservar o registro de coleta. Saves antigos continuam abrindo na revisão nova.
 
 
 CBT2 experimental não amplia a grade do jogo nem converte mundos normais. Os testes validam arquivos isolados no Linux; custo de I/O, resistência a desligamento e reversão por ferramenta de usuário no Windows ainda não foram medidos. Um mundo trial v4 é invisível na lista normal e não abre em versões antigas.

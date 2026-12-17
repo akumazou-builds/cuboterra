@@ -5,10 +5,12 @@ const Ids = preload("res://scripts/core/ids.gd")
 const TILE_SIZE := 32
 const BROCACO_SEAL := 312
 const BROTA_SEAL := 313
+const VITRAL_SEAL := 314
 const ATLAS_SIZE := TILE_SIZE * 16
 
 const AtlasData = preload("res://scripts/voxel/atlas_data.gd")
 const BrotaSealIcon = preload("res://scripts/voxel/brota_seal_icon.gd")
+const VitralSealIcon = preload("res://scripts/voxel/vitral_seal_icon.gd")
 
 # Blocos
 const GRASS_TOP := 0
@@ -342,6 +344,7 @@ static func _expanded(base: Image) -> Image:
                 out.set_pixelv(dst+Vector2i(x,y),pixel)
     _brocaco_seal(out)
     BrotaSealIcon.draw(out, Vector2i((BROTA_SEAL & 15) * TILE_SIZE, (BROTA_SEAL >> 4) * TILE_SIZE))
+    VitralSealIcon.draw(out, Vector2i((VITRAL_SEAL & 15) * TILE_SIZE, (VITRAL_SEAL >> 4) * TILE_SIZE))
     return out
 
 

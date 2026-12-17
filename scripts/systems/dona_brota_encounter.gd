@@ -7,8 +7,7 @@ const Progress = preload("res://scripts/core/dona_brota_progress.gd")
 const Reward = preload("res://scripts/core/dona_brota_reward.gd")
 const RewardSite = preload("res://scripts/voxel/dona_brota_reward_site.gd")
 const Ids = preload("res://scripts/core/ids.gd")
-const Items = preload("res://scripts/systems/item_database.gd")
-const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+const RewardPedestal = preload("res://scripts/entities/boss_reward_pedestal.gd")
 
 var game: Node3D
 var world: Node3D
@@ -357,51 +356,15 @@ func _refresh_reward() -> void:
     _reward_site = choice
     if not choice.has("cell"):
         return
-    reward_pedestal = Node3D.new()
-    reward_pedestal.name = "SeloDaRaizDesperta"
-    reward_pedestal.position = Vector3(choice.cell) + Vector3(0.5, 0.0, 0.5)
-    var plinth := MeshInstance3D.new()
-    var shape := CylinderMesh.new()
-    shape.top_radius = 0.30
-    shape.bottom_radius = 0.33
-    shape.height = 0.14
-    shape.radial_segments = 8
-    shape.rings = 0
-    var stone := StandardMaterial3D.new()
-    stone.albedo_color = Color("#544832")
-    stone.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    shape.material = stone
-    plinth.mesh = shape
-    plinth.position.y = 0.07
-    plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    reward_pedestal.add_child(plinth)
-    var seal := Sprite3D.new()
-    seal.position.y = 0.40
-    seal.texture = Atlas.icon(Items.icon_tile(Ids.BROTA_SEAL))
-    seal.pixel_size = 0.018
-    seal.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-    seal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-    seal.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-    seal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    reward_pedestal.add_child(seal)
-    var label := Label3D.new()
-    label.text = "Selo da Raiz Desperta\nBotão direito para coletar"
-    label.position.y = 0.91
-    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    label.pixel_size = 0.008
-    label.font_size = 36
-    label.modulate = Color("#e4edb9")
-    reward_pedestal.add_child(label)
+    reward_pedestal = RewardPedestal.build(choice.cell, Ids.BROTA_SEAL, "SeloDaRaizDesperta",
+        Color("#544832"), Color("#e4edb9"))
     add_child(reward_pedestal)
 
 
 func _use_reward_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
     if not _reward_pending() or game.stats.dead:
         return false
-    var point: Vector3 = reward_pedestal.global_position
-    var box := AABB(point - Vector3(0.36, 0.0, 0.36), Vector3(0.72, 0.73, 0.72))
-    var limit: float = minf(reach, float(target.get("dist", reach)))
-    if limit <= 0.0 or box.intersects_segment(origin, origin + direction * limit) == null:
+    if not RewardPedestal.in_view(reward_pedestal, origin, direction, reach, target):
         return false
     var verified := RewardSite.resolve(_grotto_plan, world.get_block, world.is_simulation_active)
     if not verified.has("cell") or verified.cell != _reward_site.cell:

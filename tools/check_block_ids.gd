@@ -72,7 +72,7 @@ func _check_constants() -> void:
         366: "NUT BREAD APPLE_PIE BERRY_TART MUSHROOM_STEW SHIELD BUCKET WATER_BUCKET",
         374: "DYE",
         384: "BOATS",
-        388: "MILK BROCACO_SEAL BROTA_SEAL",
+        388: "MILK BROCACO_SEAL BROTA_SEAL VITRAL_SEAL",
     }
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for start: int in groups:
@@ -92,7 +92,7 @@ func _check_tables() -> void:
     _check(blocks == range(254), "Grade deve ter IDs de 0 a 253, com 254 e 255 livres")
     var items := Items.ITEMS.keys()
     items.sort()
-    _check(items == range(256,391), "Itens devem ocupar 256 a 390")
+    _check(items == range(256,392), "Itens devem ocupar 256 a 391")
     for table in [Blocks.SHAPE, Blocks.EMIT, Blocks.TINTED, Blocks.OPAQUE, Blocks.SOLID,
             Blocks.HARD_BLOCK, Blocks.SOFT_BLOCK]:
         _check(table.size() == 256, "Tabela de blocos fora do limite do byte")
@@ -114,17 +114,19 @@ func _check_tables() -> void:
             var tile: int = Blocks.TILES[id * 3 + face]
             _check(tile == [d.t,d.b,d.s][face] and tile >= 0 and tile < tile_count,
                 "Textura inválida em %d, face %d" % [id,face])
-    for id in [-1,254,255,256,388,389,390,391,65535]:
+    for id in [-1,254,255,256,388,389,390,391,392,65535]:
         _check(not Blocks.is_valid(id), "ID externo aceito como bloco %d" % id)
 
 
 func _check_inventory() -> void:
     var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91]
-    expected += range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,391)
+    expected += range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,392)
     var palette := Items.creative_list()
     _check(palette == expected, "Paleta com ausências, duplicatas ou estados internos")
     _check(palette.count(Ids.BROTA_SEAL) == 1 and Items.max_stack(Ids.BROTA_SEAL) == 1,
         "Selo da Raiz Desperta tem um único ID no Criativo e não empilha")
+    _check(palette.count(Ids.VITRAL_SEAL) == 1 and Items.max_stack(Ids.VITRAL_SEAL) == 1,
+        "Selo do Prisma tem um único ID no Criativo e não empilha")
     var inv := Inventory.new()
     var restored := Inventory.new()
     for id in expected:
@@ -137,7 +139,7 @@ func _check_inventory() -> void:
         restored.deserialize(JSON.parse_string(JSON.stringify(saved)))
         _check(restored.count_of(id) == count and restored.serialize() == saved,
             "Pilha alterada ao reabrir %d" % id)
-    for id in range(-1,256) + [391,65535]:
+    for id in range(-1,256) + [392,65535]:
         if id in expected:
             continue
         var stack = inv.unpack_slot([id,1,0])
