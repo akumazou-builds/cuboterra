@@ -30,6 +30,7 @@ var meshing_mask: int = 0
 var meshed: bool = false
 var surface_ready := false
 var surface_only: bool = false
+var storage_error: int = OK
 var modified: bool = false
 ## Posições (mundo) de tochas neste chunk.
 var torches: Array = []

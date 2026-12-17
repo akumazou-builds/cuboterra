@@ -23,7 +23,9 @@ func run() -> void:
     var chunk = Chunk.new(key.x, key.y)
     var loaded: bool = false
     if world_dir != "":
-        var data: PackedByteArray = Storage.read_chunk(world_dir, key.x, key.y)
+        var record := Storage.read_checked(world_dir, key.x, key.y)
+        chunk.storage_error = record.error
+        var data: PackedByteArray = record.blocks
         if data.size() == Chunk.VOLUME:
             chunk.allocate()
             chunk.blocks = data
@@ -33,7 +35,7 @@ func run() -> void:
         gen.generate_chunk(chunk)
     chunk.compute_heights()
     chunk.scan_torches()
-    if world_dir != "":
+    if world_dir != "" and chunk.storage_error == OK:
         chunk.build_simulation_index(loaded)
     results.push({"type": 0, "key": key, "chunk_id": chunk_id, "chunk": chunk, "loaded": loaded})
     finished = true

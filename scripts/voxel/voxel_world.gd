@@ -16,6 +16,7 @@ const MeshJob = preload("res://scripts/voxel/mesh_job.gd")
 const Gen = preload("res://scripts/voxel/terrain_generator.gd")
 const Shaders = preload("res://scripts/voxel/world_shaders.gd")
 
+signal storage_warning(message: String)
 signal haze_changed(color: Vector3)
 signal lighting_changed(level: float, tint: Vector3)
 signal surface_changed(key: Vector2i)
@@ -257,7 +258,9 @@ func _unload_chunk(key: Vector2i) -> void:
     if ch == null:
         return
     if ch.modified and world_dir != "" and ch.state == 1:
-        Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks)
+        if not Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks):
+            storage_warning.emit("Falha ao salvar o terreno %s. Alterações mantidas em memória." % key)
+            return
     if ch.root != null:
         ch.root.queue_free()
     if ch.simulating:
@@ -302,7 +305,7 @@ func is_simulation_active(wx: int, wz: int) -> bool:
 
 
 func _update_simulation(ch, key: Vector2i) -> void:
-    var should_simulate: bool = world_dir != "" and ch.state == 1 and not startup_loading and _in_render_range(key)
+    var should_simulate: bool = world_dir != "" and ch.state == 1 and ch.storage_error == OK and not startup_loading and _in_render_range(key)
     if should_simulate and not ch.simulating:
         ch.simulating = true
         _queue_loaded_simulation(ch)
@@ -525,6 +528,9 @@ func _apply_gen(r: Dictionary) -> void:
     if ch == null or ch.state != 0 or ch.get_instance_id() != int(r["chunk_id"]):
         return
     var data = r["chunk"]
+    ch.storage_error = data.storage_error
+    if ch.storage_error != OK:
+        storage_warning.emit("Trecho %s ilegível. Terreno provisório protegido contra edição." % key)
     ch.blocks = data.blocks
     ch.top_hard = data.top_hard
     ch.top_soft = data.top_soft
@@ -778,7 +784,7 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
         return false
     var key := Vector2i(wx >> 4, wz >> 4)
     var ch = chunks.get(key)
-    if ch == null or ch.state != 1:
+    if ch == null or ch.state != 1 or ch.storage_error != OK:
         return false
     var lx: int = wx & 15
     var lz: int = wz & 15
@@ -1279,6 +1285,10 @@ func unsupported_neighbors(p: Vector3i) -> Array:
 
 
 # ------------------------------------------------------------------ persistência
+
+func has_unsaved_chunks() -> bool:
+    return not _modified_chunks.is_empty()
+
 
 func save_modified_chunks() -> int:
     if world_dir == "":

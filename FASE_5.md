@@ -94,3 +94,17 @@ e galerias cardinais antes da geração dos veios. A margem de oito blocos
 sob o terreno pode interromper passagens. check_cave_connections testou
 200 rotas em rocha uniforme e 100 sementes. check_caves comparou SHA-256
 do legado, biomas, superfície, rocha-base e geração reversa nas três sementes.
+
+## Proteção dos arquivos
+
+A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga
+inválida produz um terreno provisório sem edição ou simulação do chunk e
+um aviso no HUD. O destino é revalidado antes da substituição. O custo da
+leitura adicional de um chunk modificado ainda exige medição em HD. Se a
+gravação falhar, o chunk permanece em memória para nova tentativa. Fechar o
+jogo com erro de disco ainda pode perder alterações pendentes. Não há
+recuperação automática de arquivos corrompidos.
+
+check_block_ids passou 2.587 verificações. check_chunk_migration passou 24
+casos do codec experimental CBT2, incluindo paleta, u16, integridade e IDs.
+Não há migração automática nem uso de blocos acima de 255 no jogo.

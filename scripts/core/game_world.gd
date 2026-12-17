@@ -240,6 +240,7 @@ func _build_ui() -> void:
     hud = HudScript.new()
     _ui_root.add_child(hud)
     hud.setup(self)
+    world.storage_warning.connect(hud.add_message)
     inv_ui = InvUIScript.new()
     _ui_root.add_child(inv_ui)
     inv_ui.setup(self)
@@ -348,7 +349,7 @@ func _process(delta: float) -> void:
     if _autosave >= AUTOSAVE_SECONDS:
         _autosave = 0.0
         save_game()
-        hud.add_message("Jogo salvo.")
+        hud.add_message("Há trechos de terreno sem salvar." if world.has_unsaved_chunks() else "Jogo salvo.")
 
 
 ## Espera os chunks ao redor do ponto de partida e então libera o jogador.
