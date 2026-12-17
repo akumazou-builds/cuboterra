@@ -6,10 +6,11 @@
 
 - [x] Exercitar chave, combate, atalho, selo com mochila cheia e reabertura em mundo descartável (Godot 4.7.2 headless com entradas reais do jogo).
 - [x] Conferir clique no pedestal com linha de visão, descarga da mina e falhas de disco simuladas em saves descartáveis.
-- [x] Conferir os 298 itens do Criativo, 210 receitas e round-trip das pilhas.
+- [x] Conferir os 299 itens do Criativo, 210 receitas e round-trip das pilhas; ID 390 aparece uma vez e não é um bloco.
 - [x] Percorrer a rampa nos dois sentidos sem salto automático; conferir pose de derrota, mira na broca e metadados v1/v2/v3.
 - [x] Testar as Grutas das Raízes pelo controle normal, reabertura imóvel, apoio quebrado e bytes de terreno preservados.
 - [x] Testar invocação opcional da Dona Brota, esquiva, vitória em Sobrevivência e persistência ao voltar pelo menu.
+- [x] Verificar selo da Dona Brota com mochila cheia, save reaberto, vitória legada, falhas de gravação e coleta natural única por mundo.
 - [x] Percorrer as Galerias Ferruginosas, minerar/repor um apoio e conferir reentrada, água, persistência e exclusão da arena da Dona Brota.
 - [x] Forçar troca de região no instante de derrota e conferir ownership do ator, limpeza visual e registro da vitória original.
 - [x] Percorrer superfície, dois chefes e Ferruginosas num único mundo, com três reaberturas, selo único e vitórias persistentes (4.7.2 headless; Sobrevivência/Pacífico).

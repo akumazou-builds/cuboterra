@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Adiciona Selo da Raiz Desperta (ID 390), coletável uma vez por mundo em uma Gruta vencida da Dona Brota. O selo aguarda na Gruta se a mochila estiver cheia.
 - Descarta cliques de ataque e uso pendentes ao pausar, em vez de aplicá-los ao voltar.
 - Vitral nas Catedrais com piso apto: pedestal voluntário, duas faixas visuais no piso (sem iluminação dinâmica), guarda que só abre após a refração e vitória persistente. Sem novo item.
 - Primeiro visual das Catedrais de Cristal: agulhas opacas em salões raros e altos, sem luz adicional, minério novo ou alterações no terreno salvo.

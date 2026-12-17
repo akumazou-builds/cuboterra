@@ -46,6 +46,8 @@ static func _build_items() -> Dictionary:
     var d: Dictionary = {}
     d[Ids.BROCACO_SEAL] = _mat("Selo do Sino Partido", Atlas.BROCACO_SEAL)
     d[Ids.BROCACO_SEAL].stack = 1
+    d[Ids.BROTA_SEAL] = _mat("Selo da Raiz Desperta", Atlas.BROTA_SEAL)
+    d[Ids.BROTA_SEAL].stack = 1
     d[Ids.GLASS_BOTTLE] = _mat("Frasco de vidro",230)
     d[Ids.HONEY_BOTTLE] = _food("Frasco de mel",231,6.0)
     d[Ids.HONEY_BOTTLE]["stack"] = 16

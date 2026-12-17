@@ -4,11 +4,19 @@ const Arena = preload("res://scripts/voxel/dona_brota_arena.gd")
 const Boss = preload("res://scripts/entities/dona_brota.gd")
 const Model = preload("res://scripts/entities/dona_brota_visual.gd")
 const Progress = preload("res://scripts/core/dona_brota_progress.gd")
+const Reward = preload("res://scripts/core/dona_brota_reward.gd")
+const RewardSite = preload("res://scripts/voxel/dona_brota_reward_site.gd")
+const Ids = preload("res://scripts/core/ids.gd")
+const Items = preload("res://scripts/systems/item_database.gd")
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 
 var game: Node3D
 var world: Node3D
 var boss: Node3D
 var marker: Node3D
+var reward_pedestal: Node3D
+var _reward_site := {}
+var _progress_save_queued := false
 var warning: MeshInstance3D
 var eruption: MeshInstance3D
 var _eruption_tween: Tween
@@ -24,6 +32,7 @@ func setup(owner_game: Node3D) -> void:
     game.root_grotto.interior_entered.connect(_on_enter)
     game.root_grotto.interior_exited.connect(_on_leave)
     world.simulation_activated.connect(_on_chunk)
+    world.simulation_deactivated.connect(_on_reward_chunk_off)
     world.block_changed.connect(_on_block_changed)
     game.stats.died.connect(_on_player_died)
     game.player.moved_cell.connect(_update_duel_activity)
@@ -33,26 +42,50 @@ func setup(owner_game: Node3D) -> void:
 func _on_enter(region: Vector2i, plan: Dictionary) -> void:
     _region = region
     _grotto_plan = plan
-    _prepare()
+    if _reward_pending():
+        _refresh_reward()
+    else:
+        _prepare()
 
 
 func _on_leave() -> void:
     _grotto_plan = {}
     arena = {}
     _remove_marker()
+    _clear_reward()
     _drop_boss()
 
 
 func _on_chunk(chunk: Vector2i) -> void:
-    if _grotto_plan.is_empty() or not arena.is_empty() or is_instance_valid(boss):
+    if _grotto_plan.is_empty():
         return
     var center: Vector3i = _grotto_plan.center
     var key := Vector2i(center.x >> 4, center.z >> 4)
-    if absi(key.x - chunk.x) <= 1 and absi(key.y - chunk.y) <= 1:
+    if absi(key.x - chunk.x) > 1 or absi(key.y - chunk.y) > 1:
+        return
+    if _reward_pending():
+        if not is_instance_valid(reward_pedestal):
+            _refresh_reward()
+    elif arena.is_empty() and not is_instance_valid(boss):
         _prepare()
 
 
+func _on_reward_chunk_off(chunk: Vector2i) -> void:
+    if not is_instance_valid(reward_pedestal):
+        return
+    for kind: String in ["cell", "approach"]:
+        var at: Vector3i = _reward_site[kind]
+        if chunk == Vector2i(at.x >> 4, at.z >> 4):
+            _remove_reward_pedestal()
+            return
+
+
 func _on_block_changed(at: Vector3i, _before: int, _after: int) -> void:
+    if _reward_pending():
+        var watch: AABB = _reward_site.get("watch", AABB())
+        if watch.has_point(Vector3(at) + Vector3.ONE * 0.5):
+            _refresh_reward()
+        return
     if arena.is_empty():
         return
     if is_instance_valid(boss):
@@ -105,6 +138,8 @@ func _prepare() -> void:
 
 
 func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
+    if is_instance_valid(reward_pedestal):
+        return _use_reward_in_view(origin, direction, reach, target)
     if arena.is_empty() or not is_instance_valid(marker) or Progress.is_defeated(game.meta, _region):
         return false
     if is_instance_valid(boss) or is_instance_valid(game.mobs.encounter_actor):
@@ -301,7 +336,108 @@ func _on_victory(actor: Node3D, region: Vector2i) -> void:
         _hide_warning()
     if _region == region:
         _remove_marker()
+        _refresh_reward()
     game.count_event("Chefes derrotados")
     game.hud.add_message("Dona Brota derrotada. A Gruta voltou ao silêncio.")
+    _queue_progress_save()
+
+
+func _reward_pending() -> bool:
+    return not _grotto_plan.is_empty() and not game.creative and Reward.is_pending(game.meta, _region)
+
+
+func _refresh_reward() -> void:
+    if not _reward_pending():
+        _clear_reward()
+        return
+    var choice := RewardSite.resolve(_grotto_plan, world.get_block, world.is_simulation_active)
+    if choice == _reward_site and is_instance_valid(reward_pedestal):
+        return
+    _remove_reward_pedestal()
+    _reward_site = choice
+    if not choice.has("cell"):
+        return
+    reward_pedestal = Node3D.new()
+    reward_pedestal.name = "SeloDaRaizDesperta"
+    reward_pedestal.position = Vector3(choice.cell) + Vector3(0.5, 0.0, 0.5)
+    var plinth := MeshInstance3D.new()
+    var shape := CylinderMesh.new()
+    shape.top_radius = 0.30
+    shape.bottom_radius = 0.33
+    shape.height = 0.14
+    shape.radial_segments = 8
+    shape.rings = 0
+    var stone := StandardMaterial3D.new()
+    stone.albedo_color = Color("#544832")
+    stone.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    shape.material = stone
+    plinth.mesh = shape
+    plinth.position.y = 0.07
+    plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    reward_pedestal.add_child(plinth)
+    var seal := Sprite3D.new()
+    seal.position.y = 0.40
+    seal.texture = Atlas.icon(Items.icon_tile(Ids.BROTA_SEAL))
+    seal.pixel_size = 0.018
+    seal.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+    seal.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+    seal.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+    seal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    reward_pedestal.add_child(seal)
+    var label := Label3D.new()
+    label.text = "Selo da Raiz Desperta\nBotão direito para coletar"
+    label.position.y = 0.91
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.pixel_size = 0.008
+    label.font_size = 36
+    label.modulate = Color("#e4edb9")
+    reward_pedestal.add_child(label)
+    add_child(reward_pedestal)
+
+
+func _use_reward_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
+    if not _reward_pending() or game.stats.dead:
+        return false
+    var point: Vector3 = reward_pedestal.global_position
+    var box := AABB(point - Vector3(0.36, 0.0, 0.36), Vector3(0.72, 0.73, 0.72))
+    var limit: float = minf(reach, float(target.get("dist", reach)))
+    if limit <= 0.0 or box.intersects_segment(origin, origin + direction * limit) == null:
+        return false
+    var verified := RewardSite.resolve(_grotto_plan, world.get_block, world.is_simulation_active)
+    if not verified.has("cell") or verified.cell != _reward_site.cell:
+        _refresh_reward()
+        game.hud.add_message("O apoio do selo mudou. Procure o pedestal na Gruta.")
+        return true
+    if not Reward.claim(game.meta, _region, game.inventory):
+        game.hud.add_message("Mochila cheia. O selo continua no pedestal.")
+        return true
+    _clear_reward()
+    game.hud.add_message("Selo da Raiz Desperta recebido.")
+    _queue_progress_save()
+    return true
+
+
+func _remove_reward_pedestal() -> void:
+    if is_instance_valid(reward_pedestal):
+        reward_pedestal.hide()
+        reward_pedestal.queue_free()
+    reward_pedestal = null
+
+
+func _clear_reward() -> void:
+    _remove_reward_pedestal()
+    _reward_site = {}
+
+
+func _queue_progress_save() -> void:
+    if not _progress_save_queued:
+        _progress_save_queued = true
+        _save_progress.call_deferred()
+
+
+func _save_progress() -> void:
+    _progress_save_queued = false
+    if not is_instance_valid(game) or not game.is_inside_tree() or game.is_queued_for_deletion():
+        return
     if not game.save_game():
-        game.hud.add_message("Não foi possível gravar a vitória. Tente salvar novamente.")
+        game.hud.add_message("Não foi possível gravar o progresso da Gruta. Tente salvar novamente.")

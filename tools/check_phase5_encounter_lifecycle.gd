@@ -45,6 +45,7 @@ func no_actor() -> bool:
 
 func no_brota() -> bool:
     return not is_instance_valid(brota.boss) and not is_instance_valid(brota.marker) \
+        and not is_instance_valid(brota.reward_pedestal) \
         and not is_instance_valid(brota.warning) and not is_instance_valid(brota.eruption) \
         and brota._eruption_tween == null and brota.arena.is_empty()
 
@@ -312,8 +313,10 @@ func run() -> void:
         # síncrona como o teste de impacto, não uma alteração no estado.
         plant.phase_changed.connect(watch_death)
     plant.hurt(1000.0, game.player.global_position)
+    var released := no_actor()
+    await process_frame
     var victories: Dictionary = save.load_meta(id)
-    verify(brota_recorded(victories) and victories.get("brocaco", {}).get(MINE_ID) == "claimed" and no_actor(),
+    verify(brota_recorded(victories) and victories.get("brocaco", {}).get(MINE_ID) == "claimed" and released,
         "cada vitória e o selo são gravados separadamente no mesmo manifesto")
     if test_reentrant_death:
         verify(death_transitions == 2 and game.player.global_position.distance_to(feet(OTHER_ROOT_ENTRY)) < 0.05

@@ -6,7 +6,8 @@ Já há rede de salões e um primeiro encontro na Mina do Sino Partido. Antes de
 
 Revisar em janela o primeiro visual das Grutas das Raízes e os sinais
 da Dona Brota antes de replicar o sistema para outros ambientes
-subterrâneos. Integrar a recompensa física em etapa separada. Validar em janela
+subterrâneos. O selo físico da Dona Brota já está disponível; definir
+seu uso em Odran e integrar os outros selos separadamente. Validar em janela
 a leitura das agulhas, dos acessos altos e do contraste das faixas e da
 guarda do Vitral nas duas câmeras.
 

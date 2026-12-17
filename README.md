@@ -245,8 +245,12 @@ O piso do salão fica perto de (-212, 14, 442), na região (-2,3). As
 raízes e o musgo aparecem só perto do salão; não são blocos coletáveis. Na
 Gruta apta da mesma semente, use o botão direito no pedestal
 (-212, 15, 446) para desafiar Dona Brota. Saia do círculo antes da
-erupção e ataque quando as pétalas se abrem. A vitória é salva, sem
-novo item nesta etapa.
+erupção e ataque quando as pétalas se abrem. Depois da vitória,
+volte ao pedestal para coletar o **Selo da Raiz Desperta** com o botão
+direito. A recompensa natural é única por mundo. Com a mochila
+cheia, abra um espaço e volte: a recompensa fica pendente mesmo
+ao reabrir. Grutas já vencidas também oferecem o selo. Guarde-o: outra
+vitória não repõe uma cópia descartada.
 
 As Galerias Ferruginosas também aparecem em salões secos aptos. Na
 mesma semente, use como referência a galeria perto de (-195, 10, 568)
@@ -262,5 +266,5 @@ marcarem o chão e ataque quando a guarda abrir. A vitória é salva por
 região e ainda não concede um item.
 
 Os mundos existentes conservam seu layout e suas passagens; as novas
-rampas não são inseridas neles. Não há migração de arquivos de terreno. O selo é um troféu nesta etapa; seu uso na
-progressão final virá depois.
+rampas não são inseridas neles. Não há migração de arquivos de terreno. Os selos são troféus nesta etapa; sua função na progressão final
+virá depois.

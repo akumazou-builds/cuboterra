@@ -239,9 +239,8 @@ quadro e retém a vida até sair da Gruta. Alterar o apoio interrompe o
 duelo. O modelo distingue preparação, erupção, exposição e derrota.
 
 A vitória é registrada por região, não reaparece ao reabrir o mundo e
-não introduz item nem nova versão do save. O registro conta como
-vitória de chefe; a recompensa física e sua ligação com Odran ficam
-para uma integração posterior.
+conta como vitória de chefe. O selo físico foi acrescentado no
+incremento abaixo; sua ligação com Odran ainda não está disponível.
 
 No Godot 4.7.2 headless: 17 verificações da cena (percurso da galeria,
 invocação opcional, esquiva, dano, vitória e reabertura), 30 do núcleo,
@@ -251,6 +250,31 @@ reduziu os golpes de ferro de 6 para 1,5 fora da janela aberta. O
 visual manteve 11 instâncias, 6 malhas compartilhadas e 768 triângulos;
 a medição é estrutural, não de FPS. Faltam imagem em janela, escuta
 física e teste no i3.
+
+#### Selo da Raiz Desperta
+
+Depois da vitória, o botão direito no novo pedestal concede o Selo
+da Raiz Desperta (ID 390, pilha de 1, arte 32×32). Em Sobrevivência
+a coleta é única por mundo; vencer outra Gruta não duplica o item.
+Grutas registradas como vencidas no save anterior já são elegíveis.
+A mochila cheia deixa a coleta pendente. O pedestal exige um apoio
+seco e firme e pode mudar para um ponto próximo se o apoio for
+minerado. O registro de coleta e a pilha são gravados juntos no
+manifesto; uma falha na gravação mantém ambos na sessão para retentar.
+
+Mantém o padrão normal v3/CBT1, sem novas entidades persistentes,
+regras de luz, blocos, receitas ou mudança na geração. A auditoria
+encontrou 299 slots distintos no Criativo e as mesmas 210 receitas.
+Os 26 testes de concessão/persistência, os 13 da localização do
+pedestal e as 2.600 verificações do contrato de IDs passaram
+no Godot 4.7.2 headless. Na referência, o pedestal usa (-212,15,446);
+eram necessárias 20 leituras de voxel para escolher o ponto. Um apoio
+minerado fez o pedestal passar à coluna vizinha (-211,15,446).
+A bancada não registrou novas leituras em repouso ou nos 80 movimentos
+locais. O teste de cena registrou 30 verificações no fluxo real e 10
+com vitória prévia, incluindo mochila cheia, reabertura e coleta pelo
+controle real. Versões que não conhecem o ID 390 não devem
+regravar um mundo que já recebeu o selo. Ainda não ativa Odran.
 
 
 ### Galerias Ferruginosas · primeiro passe visual
