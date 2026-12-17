@@ -300,6 +300,12 @@ Na semente 1557406479, o salão de referência fica na região
 (-1,4), com centro próximo de (-86, 19, 560) e chegada oeste
 pela galeria em (-103, 16, 560).
 
+No **Jardim Petrificado**, o altar de Odran mostra o progresso dos
+seis selos. O clique direito abre o ritual uma vez por mundo quando
+todas as coletas foram registradas. Não é necessário carregar os
+selos nem consumi-los. Na semente 1557406479, o altar fica em
+(42, 15, 202), acessível pela galeria a oeste. O confronto com Odran
+ainda não é aberto por esta revisão.
+
 Os mundos existentes conservam seu layout e suas passagens; as novas
-rampas não são inseridas neles. Não há migração de arquivos de terreno. Os selos são troféus nesta etapa; sua função na progressão final
-virá depois.
+rampas não são inseridas neles. Não há migração de arquivos de terreno. Os selos são troféus e registram o acesso ao ritual de Odran.

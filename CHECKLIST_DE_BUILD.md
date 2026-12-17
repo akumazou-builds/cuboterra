@@ -22,6 +22,7 @@
 - [x] Nos controles normais, conferir os três impactos de Ferrúm, esquiva, guarda, retirada e reabertura sem alterar a arena.
 - [x] Entrar e sair das Fornalhas a pé, editar e repor apoio sem migração da chaminé, reabrir sem duplicação e preservar terreno e luz.
 - [x] Invocar Ardelume, esquivar pelo flanco, suspender e retomar o duelo, vencer e reabrir preservando terreno e luz.
+- [x] Testar o ritual do Jardim com 0, 5 e 6 registros, mundos pré-Lagos, item físico sem registro, clique reentrante e reabertura sem consumo.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.

@@ -12,7 +12,7 @@ a leitura das agulhas, dos acessos altos e do contraste das faixas e da
 guarda do Vitral nas duas câmeras.
 
 Explorar em janela a entrada, a onda do Barão das Comportas e a volta ao seco dos Lagos do Silêncio. O quarto selo, da Maré, já pode ser coletado de um Barão vencido.
-Antes de fechar a progressão, testar a cadeia num mundo normal
+Ativar o confronto de Odran depois do ritual. Antes de fechar a progressão, testar a cadeia num mundo normal
 novo e numa cópia de um mundo da fase 5 anterior aos Lagos.
 O segundo pode ter os três primeiros selos e não ter o Barão
 em ponto algum, por construção. Documentar a limitação ou

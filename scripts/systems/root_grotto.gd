@@ -11,6 +11,8 @@ signal rust_entered(region: Vector2i, plan: Dictionary)
 signal rust_exited
 signal furnace_entered(region: Vector2i, plan: Dictionary)
 signal furnace_exited
+signal garden_entered(region: Vector2i, plan: Dictionary)
+signal garden_exited
 
 const Plan = preload("res://scripts/voxel/root_grotto_plan.gd")
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
@@ -25,6 +27,8 @@ const LakeVisual = preload("res://scripts/entities/silent_lake_visual.gd")
 const FurnacePlan = preload("res://scripts/voxel/earth_furnace_plan.gd")
 const FurnaceAnchor = preload("res://scripts/voxel/earth_furnace_anchor.gd")
 const FurnaceVisual = preload("res://scripts/entities/earth_furnace_visual.gd")
+const GardenPlan = preload("res://scripts/voxel/petrified_garden_plan.gd")
+const GardenVisual = preload("res://scripts/entities/petrified_garden_visual.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const REGION_SHIFT := 7
 const NO_REGION := Vector2i(1073741824, 1073741824)
@@ -43,7 +47,7 @@ var _announced := false
 var _candidates_by_chunk := {}
 var _candidate_columns := {}
 var _lake_watch := {}
-var _furnace_watch := {}
+var _fixed_floor_watch := {}
 
 
 func setup(owner_game: Node3D) -> void:
@@ -72,6 +76,8 @@ func local_name() -> String:
             return "Lagos do Silêncio"
         &"furnace":
             return "Fornalhas da Terra"
+        &"garden":
+            return "Jardim Petrificado"
         _:
             return "Grutas das Raízes"
 
@@ -108,6 +114,8 @@ func _on_player_cell(p: Vector3) -> void:
         rust_entered.emit(region, plan)
     elif theme == &"furnace":
         furnace_entered.emit(region, plan)
+    elif theme == &"garden":
+        garden_entered.emit(region, plan)
     for key: Vector2i in _candidates_by_chunk:
         _on_activate(key)
 
@@ -131,18 +139,22 @@ func _select_theme() -> void:
         plan = FurnacePlan.plan(world.generator, region, true)
         if not plan.is_empty():
             theme = &"furnace"
+    if plan.is_empty():
+        plan = GardenPlan.plan(world.generator, region, true)
+        if not plan.is_empty():
+            theme = &"garden"
     _candidates_by_chunk.clear()
     _candidate_columns.clear()
     _lake_watch.clear()
-    _furnace_watch.clear()
+    _fixed_floor_watch.clear()
     for raw: Variant in plan.get("candidates", []):
         var site: Dictionary = raw if raw is Dictionary else {"cell": raw, "direction": Vector3i.UP}
         var cell: Vector3i = site.cell
         var key := Vector2i(cell.x >> 4, cell.z >> 4)
         _candidates_by_chunk.get_or_add(key, []).append(site)
-        if theme == &"furnace":
+        if theme in [&"furnace", &"garden"]:
             for pos: Vector3i in [site.support, cell, cell + Vector3i.UP, cell + Vector3i.UP * 2]:
-                _furnace_watch[pos] = key
+                _fixed_floor_watch[pos] = key
         elif theme == &"lake":
             var water: Vector3i = site.water
             for pos: Vector3i in [cell, cell - Vector3i.UP, cell + Vector3i.UP, water]:
@@ -183,11 +195,11 @@ func _on_deactivate(key: Vector2i) -> void:
 func _on_block_changed(pos: Vector3i, old_id: int, new_id: int) -> void:
     if not _near:
         return
-    if theme == &"furnace":
+    if theme in [&"furnace", &"garden"]:
         # Acompanha as quatro células mesmo quando o apoio fica temporariamente
         # inválido. A coluna nunca procura uma pedra alternativa.
-        if _furnace_watch.has(pos) and old_id != new_id:
-            _on_activate(_furnace_watch[pos])
+        if _fixed_floor_watch.has(pos) and old_id != new_id:
+            _on_activate(_fixed_floor_watch[pos])
         return
     if theme == &"lake":
         # Alterar só o nível da água não muda presença nem apoio.
@@ -234,7 +246,7 @@ func _build_chunk(key: Vector2i) -> void:
         var candidate: Vector3i = placement.cell
         var variant := hash([plan.style_seed, candidate.x, candidate.z]) & 0x7fffffff
         var anchor: Dictionary
-        if theme == &"furnace":
+        if theme in [&"furnace", &"garden"]:
             anchor = FurnaceAnchor.find(placement, world.get_block, allowed)
         elif theme == &"lake":
             anchor = _lake_anchor(placement, key)
@@ -301,6 +313,8 @@ func _mesh_for_theme(marks: Array) -> ArrayMesh:
             return LakeVisual.build(marks)
         &"furnace":
             return FurnaceVisual.build(marks)
+        &"garden":
+            return GardenVisual.build(marks)
         _:
             return Visual.build(marks)
 
@@ -315,6 +329,8 @@ func _theme_prefix() -> String:
             return "Lagos"
         &"furnace":
             return "Fornalhas"
+        &"garden":
+            return "Petrificado"
         _:
             return "Raizes"
 
@@ -342,6 +358,8 @@ func _leave() -> void:
         rust_exited.emit()
     elif _near and theme == &"furnace":
         furnace_exited.emit()
+    elif _near and theme == &"garden":
+        garden_exited.emit()
     for key: Vector2i in sites_by_chunk.keys():
         _remove_chunk(key)
     _edited.clear()

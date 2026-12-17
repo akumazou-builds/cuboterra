@@ -625,8 +625,7 @@ depende de um apoio seco, não da arena inteira.
 Inventário e registro são gravados juntos no manifesto v3/CBT1.
 A entrada aparece uma vez entre os 303 itens da paleta Criativa,
 sem receita nova. Um executável que desconhece o ID 394 não deve
-regravar um save que já o recebeu. O uso dos seis selos para
-despertar Odran ainda não está ativo.
+regravar um save que já o recebeu. O ritual que usa os seis registros é descrito abaixo, ainda sem combate.
 
 Godot 4.7.2 headless: 34 verificações da concessão e manifesto,
 15 de posição/apoio e 17 do item, incluindo o modelo na mão.
@@ -637,6 +636,33 @@ movimentos locais ou depois da coleta. Os valores de luz inteira,
 as 62 fontes de água testadas e os chunks permaneceram intactos.
 A coleta pelos controles passou 35 verificações em mundo novo
 e 12 em v3 pré-Lagos, sem mudar os 486 voxels amostrados.
+
+### Jardim Petrificado e ritual de Odran
+
+A semente 1557406479, região (0,1), tem centro em (49,21,201),
+chegada pela galeria oeste e altar em (42,15,202). A ambientação
+é derivada do terreno: árvores/raízes petrificadas sem colisão,
+luzes extras ou alteração de voxels. O arco do altar é simbólico.
+
+Em Sobrevivência de layout 2, o altar confere seis coletas
+registradas. Vencer sem recolher um selo ou criar uma cópia
+no Criativo não preenche a marca. Guardar ou perder o item
+físico depois de a coleta ter sido registrada também não impede
+o acesso. O botão direito com as seis marcas abre uma vez no
+Jardim escolhido e grava a região no manifesto v3/CBT1. Não
+consome o inventário, não modifica terreno nem cria um chefe.
+Mundos anteriores aos Lagos sem Maré recebem um aviso, não
+uma migração.
+
+O confronto e a restauração do palácio ficam para a próxima
+integração. Os registros foram semeados em mundos isolados de
+teste; não se validou ainda o percurso completo dos seis chefes
+em uma partida. Godot 4.7.2 headless: 67 verificações
+de progresso, 21 do piso, 12 do plano, 9 dos visuais e 50 na
+cena com 0, 5, 6 ou mundo pré-Lagos. Com seis registros, o
+clique reentrante e a reabertura conservaram um único
+armamento. Os 294 voxels e os valores de luz amostrados
+permaneceram iguais. Falta inspeção em janela.
 
 ## Proteção dos arquivos
 
