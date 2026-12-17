@@ -7,9 +7,9 @@ Já há rede de salões e um primeiro encontro na Mina do Sino Partido. Antes de
 Revisar em janela o primeiro visual das Grutas das Raízes e os sinais
 da Dona Brota antes de replicar o sistema para outros ambientes
 subterrâneos. Os seis selos naturais já estão disponíveis e seus registros liberam
-o ritual de Odran no Jardim Petrificado. Validar em janela
-a leitura das agulhas, dos acessos altos e do contraste das faixas e da
-guarda do Vitral nas duas câmeras.
+o ritual de Odran no Jardim Petrificado. Validar em janela a leitura
+das agulhas e dos acessos altos. No Vitral, comparar a cruz de contorno
+fixo, os dois padrões de aviso/impacto e a guarda nas duas câmeras.
 
 Explorar em janela a entrada, a onda do Barão das Comportas e a volta ao seco dos Lagos do Silêncio. O quarto selo, da Maré, já pode ser coletado de um Barão vencido.
 Sete chefes, seis selos, ritual e vitória final passaram em um mundo

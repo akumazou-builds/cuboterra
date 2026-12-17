@@ -408,6 +408,25 @@ alterações nos inteiros de luz em 42 pontos. Os 1.500 ticks controlados
 do chefe tiveram p50 de 3 µs e p95 de 3–4 µs de script nas sondas; isso não mede o tempo do
 quadro. Ainda faltam verificação gráfica, escuta em janela e medição no i3.
 
+#### Polimento da cruz
+
+Durante 1,24 s de preparação, o contorno da área de risco fica inteiro.
+Só os frisos internos se movem para o centro. No impacto, o desenho
+troca para barras e um losango; a área não se propaga. O efeito pausa
+com o jogo e é descartado ao interromper a luta. A malha tem 10
+triângulos em uma superfície (antes 64), sem luz ou colisão nova. O dano
+continua 6 antes da armadura; refração de 0,28 s e guarda aberta de 2,65 s.
+
+Validado no Godot 4.7.2 headless: 26 condições de forma e progressão,
+incluindo 2.209 posições de área; 14 condições de câmera e
+35 verificações de cena pelos controles. O Selo do Prisma e o
+manifesto não mudam. A comparação das câmeras foi geométrica;
+contraste real em janela, GPU e FPS no i3 ainda não foram avaliados.
+Na bancada A/B de CPU, o p50 de disparar o aviso passou de 2 para
+4 µs (um ciclo real e 224 sinais de teste). Não houve leituras de
+terreno durante os avisos. As leituras ao invalidar o apoio foram
+as mesmas da base. A malha menor não prova ganho de FPS.
+
 #### Selo do Prisma
 
 O botão direito no pedestal de uma Catedral vencida entrega o Selo

@@ -220,14 +220,18 @@ func _update_duel(pos: Vector3) -> void:
         _clear_cross(actor)
 
 
-func _show_cross(point: Vector3, length: float, width: float, _seconds: float, phase: StringName, actor: Node3D) -> void:
-    if boss != actor or not _awake:
+func _show_cross(point: Vector3, length: float, width: float, seconds: float, phase: StringName, actor: Node3D) -> void:
+    if not is_instance_valid(actor) or boss != actor or not _awake or actor.hp <= 0.0:
         return
-    if not is_instance_valid(warning):
-        warning = Visual.CrossVisual.new()
-        warning.name = "FaixasDoVitral"
-        add_child(warning)
-    warning.set_cross(point, length, width, phase)
+    var cue := warning
+    if not is_instance_valid(cue) or cue.is_queued_for_deletion():
+        cue = Visual.CrossVisual.new()
+        cue.name = "FaixasDoVitral"
+        warning = cue
+        add_child(cue)
+    # Entrar na árvore pode retirar o duelo dentro de um sinal síncrono.
+    if boss == actor and _awake and warning == cue and is_instance_valid(cue) and not cue.is_queued_for_deletion():
+        cue.set_cross(point, length, width, phase, 0.0, seconds)
 
 
 func _show_refraction(point: Vector3, length: float, width: float, actor: Node3D) -> void:
@@ -241,7 +245,16 @@ func _on_phase_changed(phase: StringName, actor: Node3D) -> void:
 
 func _clear_cross(actor: Node3D) -> void:
     if boss == actor and is_instance_valid(warning):
-        warning.hide()
+        warning.clear_cross()
+
+
+func _remove_cross() -> void:
+    var cue := warning
+    warning = null
+    if is_instance_valid(cue):
+        cue.clear_cross()
+        if is_instance_valid(cue):
+            cue.queue_free()
 
 
 func _remove_pedestal() -> void:
@@ -262,13 +275,10 @@ func _remove_boss() -> void:
     var actor := boss
     boss = null
     _awake = false
-    if is_instance_valid(warning):
-        warning.hide()
-        warning.queue_free()
-    warning = null
+    if is_instance_valid(actor) and game.mobs.encounter_actor == actor:
+        game.mobs.encounter_actor = null
+    _remove_cross()
     if is_instance_valid(actor):
-        if game.mobs.encounter_actor == actor:
-            game.mobs.encounter_actor = null
         actor.hide()
         actor.queue_free()
         actor.set_active(false)
@@ -293,10 +303,7 @@ func _on_victory(actor: Node3D, original_region: Vector2i) -> void:
         game.mobs.encounter_actor = null
     if boss == actor:
         _awake = false
-        if is_instance_valid(warning):
-            warning.hide()
-            warning.queue_free()
-            warning = null
+        _remove_cross()
     if _interior and current_region == original_region:
         _remove_pedestal()
         _refresh_reward()

@@ -16,6 +16,8 @@
 - [x] Percorrer superfície, dois chefes e Ferruginosas num único mundo, com três reaberturas, selo único e vitórias persistentes (4.7.2 headless; Sobrevivência/Pacífico).
 - [x] Percorrer a Catedral a pé, testar remoção do teto sem realocação, preservar os inteiros de luz e abrir o save descartável na revisão anterior.
 - [x] Invocar Vitral por clique, tomar dano na faixa, esquivar em diagonal, atacar na guarda aberta e reabrir o mesmo mundo.
+- [x] Conferir cruz fixa, progressão visual, pausa e cancelamento do Vitral. Comparar a projeção das duas câmeras sem inferir aparência gráfica.
+- [ ] Conferir contraste e movimento dessa cruz em janela na primeira e terceira pessoas.
 - [x] Pausar entre clique e tick, sair da Catedral, conferir reparo local do piso e liberar o corpo no fim da animação.
 - [x] Conferir água dos Lagos atravessando chunks, saída seca pós-gravidade, nado com Ctrl, reabertura e bytes intactos de layouts legados/trial.
 - [x] Invocar e vencer Barão pelas entradas normais, conferir dano por crista, escudo, esquiva, saída e vitória após reabrir sem mudar a água.

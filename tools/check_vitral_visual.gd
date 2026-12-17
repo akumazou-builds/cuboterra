@@ -155,7 +155,7 @@ func _cross_test(parent: Node3D) -> void:
     cross.set_cross(position, l, w, &"windup")
     second.set_cross(position, l, w, &"windup")
     var mesh: ArrayMesh = cross.mesh
-    var material: StandardMaterial3D = cross.material_override
+    var material: ShaderMaterial = cross.material_override
     var arrays := mesh.surface_get_arrays(0)
     var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
     var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -170,20 +170,80 @@ func _cross_test(parent: Node3D) -> void:
         for iz in range(-23, 24):
             var at := Vector2(float(ix) * 0.193 + 0.011, float(iz) * 0.193 + 0.027)
             exact = exact and _inside_render(at, tris) == Boss.cross_contains(position + Vector3(at.x, 0, at.y), position, l, w)
-    _check(bounded and exact and mesh == second.mesh and mesh.get_surface_count() == 1,
-        "2.209 pontos conferem o contorno real com a matemática do dano; um lote compartilhado")
+    _check(bounded and exact and mesh == second.mesh and mesh.get_surface_count() == 1 and order.size() == 30,
+        "2.209 pontos conferem a área fixa com o dano; um lote compartilhado com 10 tris")
     _check(cross.global_basis.is_equal_approx(Basis.IDENTITY) and cross.global_position.is_equal_approx(position + Vector3.UP * 0.024)
         and mesh.get_aabb().size.x == l * 2.0 and mesh.get_aabb().size.z == l * 2.0,
         "cruz mundial alinhada aos eixos e a 0,024 do chão mesmo com pai rodado")
-    cross.hide()
-    cross.set_cross(position, l, w, &"windup")
-    var restarted := cross.visible and cross.mesh == mesh
+    # Parâmetros e cobertura do shader, não uma captura de GPU.
+    var edge: Color = material.get_shader_parameter("edge_ink")
+    var floor_color: Color = material.get_shader_parameter("floor_ink")
+    var ratio := (edge.srgb_to_linear().get_luminance() + 0.05) / (floor_color.srgb_to_linear().get_luminance() + 0.05)
+    var source := material.shader.code
+    _check(ratio > 7.0 and "render_mode unshaded" in source and not "depth_test_disabled" in source
+        and not "EMISSION" in source and not "TIME" in source and not "ALPHA" in source,
+        "parâmetros de contorno têm contraste %.2f:1 e shader opaco sem relógio ou luz própria" % ratio)
+    var transform := cross.global_transform
+    cross.set_cross(position, l, w, &"windup", 0.0, 0.48)
+    var begun: bool = cross.visible and cross.mesh == mesh and cross._animation != null \
+        and material.get_shader_parameter("warning_progress") == 0.0
+    for i in 10:
+        await physics_frame
+    var progress: float = material.get_shader_parameter("warning_progress")
+    var same: Tween = cross._animation
+    cross.set_cross(position, l, w, &"windup", 0.0, 0.48)
+    _check(begun and progress > 0.18 and progress < 0.61 and cross._animation == same
+        and progress == material.get_shader_parameter("warning_progress") and transform == cross.global_transform,
+        "aviso cheio desde o primeiro quadro, progresso suave e sinal repetido não reinicia")
+    paused = true
+    await create_timer(0.14, true).timeout
+    var frozen: bool = material.get_shader_parameter("warning_progress") == progress
+    paused = false
+    for i in 6:
+        await physics_frame
+    var resumed: float = material.get_shader_parameter("warning_progress")
+    _check(frozen and resumed > progress and resumed < 1.0 and cross.mesh == mesh
+        and transform == cross.global_transform and second.material_override.get_shader_parameter("warning_progress") == 0.0,
+        "útil: pausa congela progresso, retoma sem encolher cruz ou alterar outra instância")
     cross.set_cross(position, l, w, &"refraction")
-    var impact := cross.visible and cross.mesh == mesh and cross.material_override != material
+    var impact: ShaderMaterial = cross.material_override
+    var no_remainder := cross._animation == null and not same.is_running()
+    _check(cross.visible and cross.mesh == mesh and impact != material and impact.shader == material.shader
+        and impact.get_shader_parameter("refraction") == true and material.get_shader_parameter("refraction") == false
+        and impact.get_shader_parameter("edge_ink") == edge and impact.get_shader_parameter("floor_ink") == floor_color
+        and no_remainder and "ribs * gaps" in source and "arrows * spine" in source,
+        "refração troca barras e losango por forma, conserva paleta, malha e cancela o relógio de aviso")
+    cross.clear_cross()
+    cross.set_cross(position, l, w, &"windup", 0.0, 0.10)
+    for i in 10:
+        await physics_frame
+    var completed: bool = is_equal_approx(material.get_shader_parameter("warning_progress"), 1.0)
+    _check(completed and cross.visible and cross._animation == null and cross.mesh == mesh,
+        "Tween chega ao centro e encerra mesmo se nenhum outro sinal chegar")
+    cross.set_cross(position, l, w, &"windup", 0.21, 1.5)
+    paused = true
+    cross.clear_cross()
+    await create_timer(0.07, true).timeout
+    paused = false
+    for i in 4:
+        await physics_frame
+    _check(not cross.visible and cross._animation == null and get_processed_tweens().is_empty(),
+        "cancelar até durante pausa mata Tween imediatamente e não deixa aviso")
+    cross.set_cross(position, l, w, &"windup", 0.77)
+    _check(cross.visible and cross.mesh == mesh and cross._animation == null
+        and is_equal_approx(material.get_shader_parameter("warning_progress"), 0.77),
+        "chamada compatível com progresso explícito reapresenta a mesma malha, sem Tween")
     cross.set_cross(position, l, w, &"clear")
-    _check(restarted and impact and not cross.visible and not material.no_depth_test
-        and material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED,
-        "reinicia após esconder; muda só material no impacto e limpa sem mostrar por paredes")
+    _check(not cross.visible and not cross.is_processing() and not cross.is_physics_processing(),
+        "fase clear compatível não deixa processamento no nó")
+    cross.visibility_changed.connect(func():
+        if cross.visible:
+            cross.clear_cross())
+    cross.set_cross(position, l, w, &"windup", 0.0, 1.2)
+    for i in 4:
+        await physics_frame
+    _check(not cross.visible and cross._animation == null and get_processed_tweens().is_empty(),
+        "cancelamento síncrono no primeiro show não deixa Tween em nó invisível")
     second.free()
 
 
@@ -197,7 +257,7 @@ func _run() -> void:
     owner.add_child(model)
     root.add_child(clone)
     _asset_test(model, clone)
-    _cross_test(owner)
+    await _cross_test(owner)
     await _poses(model, owner)
     owner.free()
     clone.free()

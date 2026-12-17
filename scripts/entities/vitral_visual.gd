@@ -267,81 +267,171 @@ static func _tri(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tint: Color
     s.add_vertex(c)
 
 
-## Possuído pelo controlador, que passa as mesmas semi-medidas da zona de dano.
-## Uma única malha, sem física, transparência ou lógica por quadro.
+## O contorno da cruz nunca contrai. A única animação é o avanço de
+## chevrons no interior até o centro; o impacto muda a forma das ranhuras.
 class CrossVisual extends MeshInstance3D:
     const ABOVE_FLOOR := 0.024
-    static var _warning: StandardMaterial3D
-    static var _impact: StandardMaterial3D
+    const EDGE_PIGMENT := Color("#f8e2b1")
+    const FLOOR_PIGMENT := Color("#3b2c42")
+    const DETAIL_PIGMENT := Color("#cdae78")
+    const PROGRAM := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+
+uniform float half_length = 4.0;
+uniform float half_width = 0.72;
+uniform float warning_progress = 0.0;
+uniform bool refraction = false;
+uniform vec4 edge_ink : source_color;
+uniform vec4 floor_ink : source_color;
+uniform vec4 detail_ink : source_color;
+varying vec2 cross_xz;
+
+void vertex() {
+    cross_xz = VERTEX.xz;
+}
+
+void fragment() {
+    vec2 p = abs(cross_xz);
+    float major = max(p.x, p.y);
+    float minor = min(p.x, p.y);
+    float trim = min(half_width * 0.26, 0.11);
+    float from_edge = min(half_length - major, half_width - minor);
+    if (major < half_width) {
+        from_edge = min(half_length - major, length(vec2(half_width) - p));
+    }
+    float edge = 1.0 - smoothstep(trim * 0.65, trim, from_edge);
+
+    float into_arm = clamp((major - half_width) / max(half_length - half_width, 0.01), 0.0, 1.0);
+    float across_arm = clamp(minor / half_width, 0.0, 1.0);
+    float spine = 1.0 - smoothstep(0.49, 0.65, across_arm);
+    float center_cell = 1.0 - smoothstep(0.92, 1.06, major / half_width);
+    float diamond = (p.x + p.y) / half_width;
+
+    float detail = 0.0;
+    if (refraction) {
+        // Barras largas entrecortadas e núcleo em losango duplo, sem piscar.
+        float ribs = 1.0 - smoothstep(0.16, 0.26, abs(fract(into_arm * 5.0 + 0.42) - 0.5));
+        float gaps = smoothstep(0.13, 0.22, across_arm);
+        float facets = 1.0 - smoothstep(0.09, 0.16, abs(diamond - 0.55));
+        float core = 1.0 - smoothstep(0.31, 0.41, diamond);
+        detail = mix(ribs * gaps * spine, max(facets, core), center_cell);
+    } else {
+        // Padrão fixo de setas para dentro. A frente de progresso desliza de 1 a 0.
+        float arrows = 1.0 - smoothstep(0.11, 0.23, abs(fract(into_arm * 4.0 - across_arm * 0.43 + 0.31) - 0.5));
+        float front = 1.0 - warning_progress;
+        float passing = 1.0 - smoothstep(0.085, 0.23, abs(into_arm - front));
+        float inlay = 1.0 - smoothstep(0.04, 0.13, abs(diamond - 0.48));
+        detail = mix(arrows * spine * (0.40 + passing * 0.56), inlay * (0.42 + warning_progress * 0.40), center_cell);
+    }
+    vec3 ink = mix(floor_ink.rgb, detail_ink.rgb, detail);
+    ALBEDO = mix(ink, edge_ink.rgb, edge);
+}
+"""
+    static var _program: Shader
     static var _last_shape := Vector2.ZERO
     static var _shared_cross: ArrayMesh
+    var _warning: ShaderMaterial
+    var _impact: ShaderMaterial
     var _shape := Vector2.ZERO
+    var _point := Vector3.INF
+    var _phase: StringName = &""
+    var _animation: Tween
 
     func _init() -> void:
         hide()
         cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        # As faixas seguem os eixos mundiais mesmo em um controlador transformado.
         top_level = true
-        if _warning == null:
-            _warning = _material(Color("#efad62"), "Vitral | aviso")
-            _impact = _material(Color("#ffe3b8"), "Vitral | refração")
+        if _program == null:
+            _program = Shader.new()
+            _program.code = PROGRAM
+        _warning = _paint(false)
+        _impact = _paint(true)
 
-    func set_cross(center: Vector3, half_length: float, half_width: float, phase: StringName, _progress: float = 0.0) -> void:
+    func set_cross(center: Vector3, half_length: float, half_width: float, phase: StringName,
+            progress: float = 0.0, seconds: float = 0.0) -> void:
         if (phase != &"windup" and phase != &"refraction") or not center.is_finite() \
-                or not is_finite(half_length) or not is_finite(half_width) \
+                or not is_finite(half_length) or not is_finite(half_width) or not is_finite(progress) or not is_finite(seconds) \
                 or half_length <= 0.0 or half_width <= 0.0 or half_width > half_length:
-            hide()
+            clear_cross()
             return
         var next := Vector2(half_length, half_width)
+        # Um segundo sinal igual durante a mesma preparação não reinicia o relógio.
+        if phase == &"windup" and _phase == phase and visible and center == _point and next == _shape \
+                and seconds > 0.0 and _animation != null and _animation.is_running():
+            return
+        _stop_timing()
         if _shape != next:
             _shape = next
             if _shared_cross == null or _last_shape != next:
                 _last_shape = next
                 _shared_cross = _make_cross(half_length, half_width)
             mesh = _shared_cross
+            for mat in [_warning, _impact]:
+                mat.set_shader_parameter("half_length", half_length)
+                mat.set_shader_parameter("half_width", half_width)
+        _point = center
+        _phase = phase
         global_transform = Transform3D(Basis.IDENTITY, center + Vector3(0.0, ABOVE_FLOOR, 0.0))
         material_override = _impact if phase == &"refraction" else _warning
+        if phase == &"windup":
+            var p := clampf(progress, 0.0, 1.0)
+            _display_progress(p)
+            if seconds > 0.0 and p < 1.0 and is_inside_tree():
+                _animation = create_tween()
+                _animation.set_pause_mode(Tween.TWEEN_PAUSE_BOUND)
+                _animation.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+                _animation.tween_method(_display_progress, p, 1.0, seconds * (1.0 - p))
+                _animation.tween_callback(_end_timing)
+        # visibility_changed pode esconder ou remover o dono de forma síncrona.
+        # Neste ponto o Tween já existe e não há passos pendentes após o sinal.
         show()
 
-    static func _material(tint: Color, label: String) -> StandardMaterial3D:
-        var mat := StandardMaterial3D.new()
-        mat.resource_name = label
-        mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-        mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-        mat.vertex_color_use_as_albedo = true
-        mat.vertex_color_is_srgb = true
-        mat.albedo_color = tint
+    func _exit_tree() -> void:
+        _stop_timing()
+
+    func clear_cross() -> void:
+        _stop_timing()
+        _phase = &""
+        hide()
+
+    func _stop_timing() -> void:
+        if _animation != null:
+            _animation.kill()
+            _animation = null
+
+    func _end_timing() -> void:
+        _animation = null
+
+    func _display_progress(value: float) -> void:
+        _warning.set_shader_parameter("warning_progress", value)
+
+    static func _paint(impact: bool) -> ShaderMaterial:
+        var mat := ShaderMaterial.new()
+        mat.resource_name = "Vitral | ranhuras de refração" if impact else "Vitral | setas de aviso"
+        mat.shader = _program
+        mat.set_shader_parameter("refraction", impact)
+        mat.set_shader_parameter("warning_progress", 1.0 if impact else 0.0)
+        mat.set_shader_parameter("edge_ink", EDGE_PIGMENT)
+        mat.set_shader_parameter("floor_ink", FLOOR_PIGMENT)
+        mat.set_shader_parameter("detail_ink", DETAIL_PIGMENT)
         return mat
 
     static func _make_cross(l: float, w: float) -> ArrayMesh:
         var s := SurfaceTool.new()
         s.begin(Mesh.PRIMITIVE_TRIANGLES)
-        var end := l - w
-        var trim := minf(w * 0.26, 0.11)
-        # O centro só tem um piso: brilho formado por frisos, sem somar alfa.
-        _stripe(s, -w, w, -w, w, 0, Color(0.29, 0.24, 0.32))
-        _stripe(s, -trim, trim, -w, w, 0, Color(0.91, 0.91, 0.91), 0.001)
-        _stripe(s, -w, -trim, -trim, trim, 0, Color(0.91, 0.91, 0.91), 0.001)
-        _stripe(s, trim, w, -trim, trim, 0, Color(0.91, 0.91, 0.91), 0.001)
-        if end > 0.0:
-            var cap := minf(trim, end * 0.32)
-            for dir in 4:
-                _stripe(s, -w, w, w, l, dir, Color(0.40, 0.36, 0.42))
-                _stripe(s, -w, -w + trim, w, l - cap, dir, Color.WHITE, 0.001)
-                _stripe(s, w - trim, w, w, l - cap, dir, Color.WHITE, 0.001)
-                _stripe(s, -w, w, l - cap, l, dir, Color.WHITE, 0.001)
-                for j in 3:
-                    var at := w + end * (0.20 + 0.20 * float(j))
-                    _stripe(s, -w * 0.43, w * 0.43, at, at + cap * 0.65, dir, Color(0.84, 0.84, 0.84), 0.001)
+        _quad(s, -w, w, -w, w, 0)
+        if l > w:
+            for side in 4:
+                _quad(s, -w, w, w, l, side)
         s.index()
         return s.commit()
 
-    static func _stripe(s: SurfaceTool, x1: float, x2: float, z1: float, z2: float, arm: int, tint: Color, y: float = 0.0) -> void:
-        s.set_color(tint)
-        var a := _turn(x1, y, z1, arm)
-        var b := _turn(x2, y, z1, arm)
-        var c := _turn(x2, y, z2, arm)
-        var d := _turn(x1, y, z2, arm)
+    static func _quad(s: SurfaceTool, x1: float, x2: float, z1: float, z2: float, arm: int) -> void:
+        var a := _turn(x1, z1, arm)
+        var b := _turn(x2, z1, arm)
+        var c := _turn(x2, z2, arm)
+        var d := _turn(x1, z2, arm)
         s.add_vertex(a)
         s.add_vertex(b)
         s.add_vertex(c)
@@ -349,9 +439,9 @@ class CrossVisual extends MeshInstance3D:
         s.add_vertex(c)
         s.add_vertex(d)
 
-    static func _turn(x: float, y: float, z: float, arm: int) -> Vector3:
+    static func _turn(x: float, z: float, arm: int) -> Vector3:
         match arm:
-            1: return Vector3(z, y, -x)
-            2: return Vector3(-x, y, -z)
-            3: return Vector3(-z, y, x)
-        return Vector3(x, y, z)
+            1: return Vector3(z, 0.0, -x)
+            2: return Vector3(-x, 0.0, -z)
+            3: return Vector3(-z, 0.0, x)
+        return Vector3(x, 0.0, z)
