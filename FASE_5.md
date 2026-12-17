@@ -328,6 +328,31 @@ não substitui uma partida pelos controles. Passaram 28 verificações
 nessa variante (`tools/check_phase5_encounter_lifecycle.gd -- --reentrant-death`),
 sem erros do motor.
 
+### Catedrais de Cristal · primeiro passe visual
+
+Salões naturais raros e altos podem receber agulhas facetadas
+lilás e azuis. A semente 1557406479, região (-4,3), tem centro em
+(-430,22,425), piso seco perto de (-430,9,425) e 27 células de ar
+na coluna central. Uma chegada pela galeria leste parte de
+(-413,11,424). A seleção não se sobrepõe à Mina, às Raízes nem
+às Ferruginosas.
+
+As agulhas ficam no teto natural previsto, acima da folga do
+jogador. Minerar o apoio remove a peça sem transferi-la para a
+camada de cima. O material é opaco, sem emissão ou luz 3D; a
+ambientação não muda inteiros de luz, colisões, geração,
+registros de vitória, formato de save ou catálogo de itens.
+Ainda não há Vitral, minério coletável ou recompensa nessa câmara.
+
+Godot 4.7.2 headless: 15 verificações na cena, 18 de compatibilidade
+e persistência, 49 na sonda de teto, 13 no plano e 7 na geometria.
+A câmara de referência produziu oito âncoras, cinco malhas opacas
+(uma por chunk) e 960 triângulos. Repouso e movimento local não
+reconstruíram a malha. A comparação dos inteiros de luz e das
+condições de surgimento de mobs em 42 pontos ficou idêntica. Não
+mede visual em janela ou FPS.
+
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

@@ -13,6 +13,7 @@
 - [x] Percorrer as Galerias Ferruginosas, minerar/repor um apoio e conferir reentrada, água, persistência e exclusão da arena da Dona Brota.
 - [x] Forçar troca de região no instante de derrota e conferir ownership do ator, limpeza visual e registro da vitória original.
 - [x] Percorrer superfície, dois chefes e Ferruginosas num único mundo, com três reaberturas, selo único e vitórias persistentes (4.7.2 headless; Sobrevivência/Pacífico).
+- [x] Percorrer a Catedral a pé, testar remoção do teto sem realocação, preservar os inteiros de luz e abrir o save descartável na revisão anterior.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.

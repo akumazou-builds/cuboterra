@@ -10,6 +10,8 @@ const Visual = preload("res://scripts/entities/root_grotto_visual.gd")
 const RustPlan = preload("res://scripts/voxel/rust_gallery_plan.gd")
 const RustAnchor = preload("res://scripts/voxel/rust_gallery_anchor.gd")
 const RustVisual = preload("res://scripts/entities/rust_gallery_visual.gd")
+const CrystalPlan = preload("res://scripts/voxel/crystal_cathedral_plan.gd")
+const CrystalVisual = preload("res://scripts/entities/crystal_cathedral_visual.gd")
 const REGION_SHIFT := 7
 const NO_REGION := Vector2i(1073741824, 1073741824)
 
@@ -45,7 +47,13 @@ func start_at(position_in_world: Vector3) -> void:
 func local_name() -> String:
     if not _near or views.is_empty():
         return ""
-    return "Galerias Ferruginosas" if theme == &"rust" else "Grutas das Raízes"
+    match theme:
+        &"rust":
+            return "Galerias Ferruginosas"
+        &"crystal":
+            return "Catedrais de Cristal"
+        _:
+            return "Grutas das Raízes"
 
 
 func _on_player_cell(p: Vector3) -> void:
@@ -61,7 +69,9 @@ func _on_player_cell(p: Vector3) -> void:
     var center: Vector3i = plan.center
     var r: float = float(plan.radius) + (2.0 if _near else 0.0)
     var offset := Vector2(p.x - center.x - 0.5, p.z - center.z - 0.5)
-    var in_zone := offset.length_squared() <= r * r and p.y >= center.y - 14 and p.y <= center.y + 11
+    var depth := 16 if theme == &"crystal" else 14
+    var height := 14 if theme == &"crystal" else 11
+    var in_zone := offset.length_squared() <= r * r and p.y >= center.y - depth and p.y <= center.y + height
     if in_zone == _near:
         return
     if not in_zone:
@@ -81,6 +91,10 @@ func _select_theme() -> void:
         plan = RustPlan.plan(world.generator, region, true)
         if not plan.is_empty():
             theme = &"rust"
+    if plan.is_empty():
+        plan = CrystalPlan.plan(world.generator, region, true)
+        if not plan.is_empty():
+            theme = &"crystal"
     _candidates_by_chunk.clear()
     _candidate_columns.clear()
     for raw: Variant in plan.get("candidates", []):
@@ -98,7 +112,8 @@ func _select_theme() -> void:
             _watch_column(cell - side, cell.y, cell.y)
             _watch_column(cell + side, cell.y, cell.y)
         else:
-            _watch_column(cell, cell.y - Anchor.MAX_DOWN, cell.y + Anchor.MAX_UP)
+            var ceiling: int = plan.get("supports", {}).get(cell, cell.y + Anchor.MAX_UP)
+            _watch_column(cell, cell.y - Anchor.MAX_DOWN, ceiling)
 
 
 func _watch_column(cell: Vector3i, low: int, high: int) -> void:
@@ -149,6 +164,11 @@ func _allowed_wall_cell(cell: Vector3i, key: Vector2i, candidate: Vector3i, dire
     return (along == 0 or along == 1) and _allowed_cell(cell, key)
 
 
+func _allowed_crystal_cell(cell: Vector3i, key: Vector2i, ceiling: int) -> bool:
+    # Minerar o teto não transfere a agulha à pedra de cima na reabertura.
+    return cell.y <= ceiling and _allowed_cell(cell, key)
+
+
 func _build_chunk(key: Vector2i) -> void:
     _remove_chunk(key)
     var marks: Array = []
@@ -161,6 +181,13 @@ func _build_chunk(key: Vector2i) -> void:
         if theme == &"rust":
             var direction: Vector3i = placement.direction
             anchor = RustAnchor.find(candidate, direction, world.get_block, _allowed_wall_cell.bind(key, candidate, direction))
+        elif theme == &"crystal":
+            var ceiling: int = plan.get("supports", {}).get(candidate, -1)
+            if ceiling <= candidate.y:
+                continue
+            anchor = Anchor.find(candidate, world.get_block, _allowed_crystal_cell.bind(key, ceiling), 2.0, 1.0)
+            if not anchor.is_empty() and anchor.support.y != ceiling:
+                continue
         else:
             anchor = Anchor.find(candidate, world.get_block, allowed, 2.0, 0.85)
         if anchor.is_empty():
@@ -174,11 +201,11 @@ func _build_chunk(key: Vector2i) -> void:
     if marks.is_empty():
         return
     sites_by_chunk[key] = marks
-    var mesh := RustVisual.build(marks) if theme == &"rust" else Visual.build(marks)
+    var mesh := _mesh_for_theme(marks)
     if mesh == null or mesh.get_surface_count() == 0:
         return
     var accent := MeshInstance3D.new()
-    accent.name = ("%s_%d_%d" % ["Ferrugem" if theme == &"rust" else "Raizes", key.x, key.y])
+    accent.name = "%s_%d_%d" % [_theme_prefix(), key.x, key.y]
     accent.position = Vector3(base)
     accent.mesh = mesh
     accent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -187,6 +214,26 @@ func _build_chunk(key: Vector2i) -> void:
     if not _announced:
         _announced = true
         game.hud.add_message(local_name())
+
+
+func _mesh_for_theme(marks: Array) -> ArrayMesh:
+    match theme:
+        &"rust":
+            return RustVisual.build(marks)
+        &"crystal":
+            return CrystalVisual.build(marks)
+        _:
+            return Visual.build(marks)
+
+
+func _theme_prefix() -> String:
+    match theme:
+        &"rust":
+            return "Ferrugem"
+        &"crystal":
+            return "Cristais"
+        _:
+            return "Raizes"
 
 
 func _remove_chunk(key: Vector2i) -> void:

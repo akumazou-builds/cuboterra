@@ -253,6 +253,10 @@ mesma semente, use como referência a galeria perto de (-195, 10, 568)
 na região (-2,4). As crostas ocres são decoração da face natural,
 não novos minérios coletáveis.
 
+Nessa semente há também uma Catedral de Cristal alta na região
+(-4,3), com piso perto de (-430, 9, 425). As agulhas facetadas no
+teto são decoração, ainda sem encontro ou saque.
+
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. O selo é um troféu nesta etapa; seu uso na
 progressão final virá depois.

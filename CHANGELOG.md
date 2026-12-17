@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Primeiro visual das Catedrais de Cristal: agulhas opacas em salões raros e altos, sem luz adicional, minério novo ou alterações no terreno salvo.
 - Primeiro visual das Galerias Ferruginosas: crostas secas em paredes naturais, sem mudar minério, colisão ou saves.
 - Dona Brota nas Grutas com arena apta: desafio por interação, erupção anunciada, janela de vulnerabilidade e vitória por região, sem novo item.
 - Primeiro visual das Grutas das Raízes em salões naturais secos: raízes e musgo locais, sem colisão ou mudança nos blocos e saves.
