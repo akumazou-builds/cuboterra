@@ -30,6 +30,8 @@ const DIRS6: Array = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), 
 
 var seed_value: int = 0
 var cave_layout := 0
+## Formato em disco escolhido ao abrir o mundo; voxels em memória seguem bytes.
+var _chunk_format := 1
 var legacy_biomes := false
 var biome_scale: float = 1.0
 ## Pasta do mundo em disco ("" = sem persistência, ex.: fundo do menu).
@@ -99,13 +101,14 @@ var _force_refresh: bool = true
 var _active: bool = false
 
 
-func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multiplier: float = 1.0, legacy_layout: bool = false, caves: int = 0) -> void:
+func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multiplier: float = 1.0, legacy_layout: bool = false, caves: int = 0, chunk_format: int = 1) -> void:
     seed_value = p_seed
     world_dir = p_dir
     render_distance = clampi(p_render, 2, 16)
     use_ao = p_ao
     biome_scale = biome_multiplier
     cave_layout = caves
+    _chunk_format = 2 if chunk_format == 2 else 1
     legacy_biomes = legacy_layout
     generator = Gen.new(p_seed, biome_scale, legacy_biomes, cave_layout)
     _results = Results.new()
@@ -260,7 +263,7 @@ func _unload_chunk(key: Vector2i) -> void:
     if ch == null:
         return
     if ch.modified and world_dir != "" and ch.state == 1:
-        if not Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks):
+        if not Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks, _chunk_format):
             storage_warning.emit("Falha ao salvar o terreno %s. Alterações mantidas em memória." % key)
             return
     if ch.root != null:
@@ -428,6 +431,7 @@ func _start_gen_job(key: Vector2i, ch) -> void:
     job.seed_value = seed_value
     job.biome_scale = biome_scale
     job.cave_layout = cave_layout
+    job.allow_cbt2 = _chunk_format == 2
     job.legacy_biomes = legacy_biomes
     job.world_dir = world_dir
     job.results = _results
@@ -1317,7 +1321,7 @@ func save_modified_chunks() -> int:
     for key in _modified_chunks.keys():
         var ch = chunks[key]
         if ch.modified and ch.state == 1:
-            if Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks):
+            if Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks, _chunk_format):
                 ch.modified = false
                 _modified_chunks.erase(key)
                 n += 1

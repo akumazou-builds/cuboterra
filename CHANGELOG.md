@@ -2,6 +2,7 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+- CBT2 integrado de forma experimental apenas em mundos de teste isolados: leitura dos dois formatos e gravação de chunks modificados. CBT1 continua padrão; sem migração automática ou IDs amplos no jogo.
 - Mina com rampa caminhável quando a geração encontra uma boca seca, somente em mundos novos com layout 2 e metadados v3. Sem migração de chunks.
 - Brocaço gira gradualmente para carregar, antecipa a investida com agachamento, reage ao dano e desacelera a broca ao cair.
 - Grade e pedestais da mina, interação com linha de visão, sinais sonoros posicionais e alcance de combate até a borda da arena. Portões passam a reutilizar a malha quando chunks entram e saem.

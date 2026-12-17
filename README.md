@@ -210,6 +210,12 @@ Shift + clique esquerdo move pilhas entre a barra rápida (1 a 9) e a mochila. P
 
 Consulte [créditos](LICENSES.txt) e os avisos em assets/audio antes de distribuir gravações e pacotes. Veja o [checklist](CHECKLIST_DE_BUILD.md) antes de cada build.
 
+## Armazenamento na fase 5
+
+Mundos criados no jogo continuam usando CBT1. A integração experimental
+CBT2 só é usada em mundos descartáveis de testes, fora da tela de mundos
+salvos; não existe conversão automática nem mudança de saves antigos.
+
 ## Primeira exploração da fase 5
 
 Crie um mundo novo para explorar a rede de salões. Nos mundos anteriores,

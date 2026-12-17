@@ -91,6 +91,11 @@ func _ready() -> void:
         push_error("Nenhum mundo selecionado; voltando ao menu.")
         Game.call_deferred("return_to_menu")
         return
+    var chunk_format: int = SaveManager.chunk_format(meta)
+    if chunk_format == 0:
+        push_error("Formato de chunks incompatível; o mundo não será aberto.")
+        Game.call_deferred("return_to_menu")
+        return
     hunger_games = int(meta.get("mode", 0)) == Ids.MODE_HG
     spectator = hunger_games and bool(meta.get("spectator", false))
     action_stats = meta.get("statistics", {})
@@ -100,7 +105,7 @@ func _ready() -> void:
     get_tree().auto_accept_quit = false
     Settings.render_distance = clampi(int(meta.get("render_distance", Settings.render_distance)), 2, 16)
     _build_environment()
-    _build_world()
+    _build_world(chunk_format)
     world.set_startup_loading(true)
     _build_player()
     _build_systems()
@@ -141,11 +146,13 @@ func _build_environment() -> void:
     add_child(we)
 
 
-func _build_world() -> void:
+func _build_world(chunk_format: int) -> void:
     world = VoxelWorldScript.new()
     world.name = "VoxelWorld"
     add_child(world)
-    world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance, Settings.quality > 0,float(meta.get("biome_scale",1.0)), int(meta.get("biome_layout", 1)) < 2, int(meta.get("cave_layout", 0)))
+    world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance,
+        Settings.quality > 0, float(meta.get("biome_scale", 1.0)), int(meta.get("biome_layout", 1)) < 2,
+        int(meta.get("cave_layout", 0)), chunk_format)
 
 
 func _build_player() -> void:

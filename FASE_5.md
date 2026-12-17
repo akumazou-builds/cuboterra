@@ -202,6 +202,44 @@ check_block_ids passou 2.587 verificações. check_chunk_migration passou 24
 casos do codec experimental CBT2, incluindo paleta, u16, integridade e IDs.
 Não há migração automática nem uso de blocos acima de 255 no jogo.
 
+## Integração experimental do CBT2
+
+O padrão continua CBT1: mundos normais são criados com metadados v3 e
+não são convertidos. Somente a API de testes cria um trial em namespace
+isolado, fora da lista normal, com primário e backup v4. Ela não aceita
+um mundo existente como destino. O cabeçalho de experimento precisa
+declarar CBT2 e a flag de trial; uma versão anterior não abre esses
+metadados nem pelo backup.
+
+No trial, o carregador lê CBT1 e CBT2, sem converter no carregamento.
+Na gravação normal do trial, um chunk novo ou modificado é escrito
+em CBT2. Um formato desconhecido, checksum inválido, chunk truncado ou
+ID que não cabe na grade de bytes impede a edição e a regravação.
+O codec genérico já representa IDs mais largos, mas o jogo não os
+ativa: a grade, as tabelas e os geradores ainda trabalham com bytes.
+
+Testes descartáveis cobrem mundo misto, reabertura por controle normal,
+equivalência de malha perto e distante, guarda de arquivos inválidos
+e restauração byte a byte de uma cópia com conversão parcial. Essa
+restauração foi feita por uma fixture separada, não por uma migração
+automática do jogo. A falha de escrita é injetada; isto não valida
+queda de energia ou substituição de arquivo no Windows.
+
+No Godot 4.7.2 headless: 70 verificações de armazenamento, 51 de
+metadados, 48 de jogo integrado, 31 de malha, 27 de rollback e 23
+de worker. O leitor real do commit anterior recusa a metadata trial.
+
+O benchmark `tools/bench_cbt2.gd` usa 192 chunks de jogo, incluindo
+mina e edições esparsas. Nas amostras, CBT2 ocupou 229.353 bytes contra
+217.047 em CBT1 (+5,67%). O caminho nativo da grade de bytes produz o
+mesmo arquivo CBT2 que o codec genérico, evitando criar a grade int32
+temporária de 131.072 bytes. Na mina, o encode isolado em Linux caiu
+de cerca de 2,0 ms no codec genérico para 1,2 ms no caminho de bytes;
+CBT1 ficou perto de 0,23 ms. O decode CBT2 de bytes permaneceu em cerca
+de 1,05 ms contra 0,06 ms no CBT1. Isso não mede I/O em HD, RAM do
+processo nem FPS; não há justificativa de desempenho para mudar o
+padrão com essas amostras.
+
 ## Montagem da mina
 
 MineBuilder ocupa regiões selecionadas por semente. Usa apenas blocos

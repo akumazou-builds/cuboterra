@@ -55,6 +55,42 @@ static func encode(blocks: PackedInt32Array, force_direct: bool = false) -> Pack
             if not _valid(blocks[i]):
                 return PackedByteArray()
             raw.encode_u16(i * 2, blocks[i])
+    return _encode_payload(raw, count)
+
+
+## O runtime ainda usa bytes. A mesma ordem da paleta genérica (primeira
+## ocorrência) garante que os dois caminhos produzam o mesmo arquivo.
+static func encode_bytes(blocks: PackedByteArray) -> PackedByteArray:
+    if blocks.size() != VOLUME:
+        return PackedByteArray()
+    var raw := PackedByteArray()
+    var first: int = blocks[0]
+    if blocks.count(first) == VOLUME:
+        raw.resize(VOLUME + 2)
+        raw.encode_u16(0, first)
+        return _encode_payload(raw, 1)
+    var slots := PackedInt32Array()
+    slots.resize(256)
+    slots.fill(-1)
+    var indices := PackedByteArray()
+    indices.resize(VOLUME)
+    raw.resize(512)
+    var count := 0
+    for i in VOLUME:
+        var id: int = blocks[i]
+        var slot: int = slots[id]
+        if slot == -1:
+            slot = count
+            slots[id] = slot
+            raw.encode_u16(slot * 2, id)
+            count += 1
+        indices[i] = slot
+    raw.resize(count * 2)
+    raw.append_array(indices)
+    return _encode_payload(raw, count)
+
+
+static func _encode_payload(raw: PackedByteArray, count: int) -> PackedByteArray:
     var payload := raw.compress(FileAccess.COMPRESSION_DEFLATE)
     if payload.is_empty() or payload.size() > MAX_FILE - HEADER - DIGEST:
         return PackedByteArray()
@@ -67,19 +103,25 @@ static func encode(blocks: PackedInt32Array, force_direct: bool = false) -> Pack
     return data
 
 
-static func decode(data: PackedByteArray) -> PackedInt32Array:
+static func _decode_payload(data: PackedByteArray) -> PackedByteArray:
     if data.size() <= HEADER + DIGEST or data.size() > MAX_FILE:
-        return PackedInt32Array()
+        return PackedByteArray()
     var count := data.decode_u32(4)
     if data.decode_u32(0) != MAGIC or count > 256:
-        return PackedInt32Array()
+        return PackedByteArray()
     var end := data.size() - DIGEST
     if _digest(data.slice(0, end)) != data.slice(end):
-        return PackedInt32Array()
+        return PackedByteArray()
     var expected := VOLUME * 2 if count == 0 else VOLUME + count * 2
     var raw := data.slice(HEADER, end).decompress(expected, FileAccess.COMPRESSION_DEFLATE)
-    if raw.size() != expected:
+    return raw if raw.size() == expected else PackedByteArray()
+
+
+static func decode(data: PackedByteArray) -> PackedInt32Array:
+    var raw := _decode_payload(data)
+    if raw.is_empty():
         return PackedInt32Array()
+    var count := data.decode_u32(4)
     var blocks := PackedInt32Array()
     blocks.resize(VOLUME)
     if count == 0:
@@ -101,3 +143,77 @@ static func decode(data: PackedByteArray) -> PackedInt32Array:
             return PackedInt32Array()
         blocks[i] = palette[slot]
     return blocks
+
+
+
+## Diferencia dados inválidos de um arquivo legítimo com IDs fora do
+## runtime atual. Não deixe um ID amplo ocultar índices/IDs inválidos.
+static func decode_bytes(data: PackedByteArray) -> Dictionary:
+    var result := {"error": ERR_FILE_CORRUPT, "blocks": PackedByteArray()}
+    var raw := _decode_payload(data)
+    if raw.is_empty():
+        return result
+    var count := data.decode_u32(4)
+    var blocks := PackedByteArray()
+    blocks.resize(VOLUME)
+    if count == 0:
+        var wide := false
+        for i in VOLUME:
+            var hi: int = raw[i * 2 + 1]
+            if hi != 0:
+                if hi < 16:
+                    return result
+                wide = true
+            else:
+                blocks[i] = raw[i * 2]
+        if wide:
+            result.error = ERR_FILE_UNRECOGNIZED
+            return result
+    elif count == 1:
+        var id := raw.decode_u16(0)
+        if not _valid(id) or raw.slice(2).count(0) != VOLUME:
+            return result
+        if id > 255:
+            result.error = ERR_FILE_UNRECOGNIZED
+            return result
+        blocks.fill(id)
+    else:
+        var palette := PackedByteArray()
+        palette.resize(count)
+        var used := PackedByteArray()
+        used.resize(256)
+        var wide_ids := {}
+        for position in count:
+            var id := raw.decode_u16(position * 2)
+            if not _valid(id):
+                return result
+            if id > 255:
+                if wide_ids.has(id):
+                    return result
+                wide_ids[id] = true
+            else:
+                if used[id] != 0:
+                    return result
+                used[id] = 1
+                palette[position] = id
+        var offset := count * 2
+        if not wide_ids.is_empty():
+            if count < 256:
+                for i in VOLUME:
+                    if raw[offset + i] >= count:
+                        return result
+            result.error = ERR_FILE_UNRECOGNIZED
+            return result
+        if count == 256:
+            # Todo byte é um índice válido quando a paleta está cheia.
+            for i in VOLUME:
+                blocks[i] = palette[raw[offset + i]]
+        else:
+            for i in VOLUME:
+                var slot: int = raw[offset + i]
+                if slot >= count:
+                    return result
+                blocks[i] = palette[slot]
+    result.error = OK
+    result.blocks = blocks
+    return result

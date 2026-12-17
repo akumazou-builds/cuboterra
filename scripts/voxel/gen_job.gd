@@ -9,6 +9,7 @@ var key: Vector2i = Vector2i.ZERO
 var chunk_id: int = 0
 var seed_value: int = 0
 var cave_layout := 0
+var allow_cbt2 := false
 var legacy_biomes := false
 var biome_scale: float = 1.0
 var world_dir: String = ""
@@ -23,7 +24,7 @@ func run() -> void:
     var chunk = Chunk.new(key.x, key.y)
     var loaded: bool = false
     if world_dir != "":
-        var record := Storage.read_checked(world_dir, key.x, key.y)
+        var record := Storage.read_checked(world_dir, key.x, key.y, allow_cbt2)
         chunk.storage_error = record.error
         var data: PackedByteArray = record.blocks
         if data.size() == Chunk.VOLUME:

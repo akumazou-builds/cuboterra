@@ -10,7 +10,8 @@
 - [x] Percorrer a rampa nos dois sentidos sem salto automático; conferir pose de derrota, mira na broca e metadados v1/v2/v3.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
-- [ ] Validar migração em cópias de saves, cortes de energia, compatibilidade e uso dos novos itens.
+- [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.
+- [ ] Antes de habilitar CBT2 para jogadores, validar custos de leitura/gravação, falhas e restauro no Windows, incluindo HD mecânico e desligamento abrupto. Não migrar saves reais durante o experimento.
 - [ ] Medir RAM do processo e quadros no equipamento de referência.
 
 ## 0.1.3.4 · encerramento nos fontes

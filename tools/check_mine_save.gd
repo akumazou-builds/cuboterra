@@ -42,7 +42,7 @@ func _run() -> void:
         return
     var path: String = saves.world_path(id) + "/world.json"
     var meta: Dictionary = saves.load_meta(id)
-    check("mundo novo: versão atual e minas habilitadas", int(meta.get("version", 0)) == Saves.SAVE_VERSION and int(meta.get("brocaco_layout", 0)) == 1)
+    check("mundo novo: versão atual e minas habilitadas", int(meta.get("version", 0)) == Saves.DEFAULT_SAVE_VERSION and int(meta.get("brocaco_layout", 0)) == 1)
 
     # V1 não ativa minas novas e regrava sem migração.
     var legacy := {"version": 1, "seed": 42}

@@ -110,7 +110,7 @@ func _new_world_layout() -> void:
     var meta: Dictionary = saves.load_meta(id)
     var version := int(meta.get("version", 0))
     var layout := int(meta.get("cave_layout", 0))
-    _check(version == Saves.SAVE_VERSION and version >= layout + 1, "versão da metadata impede abrir layout mais novo em leitor antigo")
+    _check(version == Saves.DEFAULT_SAVE_VERSION and version >= layout + 1, "versão da metadata impede abrir layout mais novo em leitor antigo")
     if Saves.SAVE_VERSION >= 3:
         _check(layout == 2 and int(meta.get("brocaco_layout", 0)) == 1, "mundo v3 usa rampa do layout 2 e mantém Brocaço")
     saves.delete_world(id)

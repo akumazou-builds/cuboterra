@@ -1,6 +1,9 @@
 extends RefCounted
 ## Persistência de chunks e escrita atômica de arquivos (arquivo temporário + renomeação).
 
+const Codec = preload("res://scripts/voxel/chunk_codec.gd")
+const FORMAT_CBT1 := 1
+const FORMAT_CBT2 := 2
 const MAGIC := 0x43425431  # "CBT1"
 const VOLUME := 32768
 const HEADER := 12
@@ -12,10 +15,10 @@ static func chunk_path(dir: String, cx: int, cz: int) -> String:
 
 
 ## Só OK com blocks vazio identifica um chunk ausente. Um formato desconhecido
-## exige um leitor compatível, mesmo se houver uma nova geração para a coordenada.
-static func read_checked(dir: String, cx: int, cz: int) -> Dictionary:
+## ou IDs fora da grade de bytes protegem o arquivo contra gravação.
+static func read_checked(dir: String, cx: int, cz: int, allow_cbt2: bool = false) -> Dictionary:
     var path := chunk_path(dir, cx, cz)
-    var result := {"error": OK, "blocks": PackedByteArray()}
+    var result := {"error": OK, "blocks": PackedByteArray(), "format": 0}
     var f := FileAccess.open(path, FileAccess.READ)
     if f == null:
         var err := FileAccess.get_open_error()
@@ -25,21 +28,52 @@ static func read_checked(dir: String, cx: int, cz: int) -> Dictionary:
     var length := f.get_length()
     if length < 4:
         result.error = ERR_FILE_CORRUPT
-    elif f.get_32() != MAGIC:
-        result.error = ERR_FILE_UNRECOGNIZED
-    elif length <= HEADER or length > HEADER + MAX_COMPRESSED or f.get_32() != VOLUME:
-        result.error = ERR_FILE_CORRUPT
-    elif f.get_32() != length - HEADER:
-        result.error = ERR_FILE_CORRUPT
     else:
-        var comp := f.get_buffer(length - HEADER)
-        if comp.size() == length - HEADER:
-            result.blocks = comp.decompress(VOLUME, FileAccess.COMPRESSION_DEFLATE)
-        if result.blocks.size() != VOLUME:
-            result.blocks = PackedByteArray()
-            result.error = ERR_FILE_CORRUPT
+        match f.get_32():
+            MAGIC:
+                result.format = FORMAT_CBT1
+                _read_cbt1(f, length, result)
+            Codec.MAGIC:
+                result.format = FORMAT_CBT2
+                if allow_cbt2:
+                    _read_cbt2(f, length, result)
+                else:
+                    result.error = ERR_FILE_UNRECOGNIZED
+            _:
+                result.error = ERR_FILE_UNRECOGNIZED
     f.close()
     return result
+
+
+static func _read_cbt1(f: FileAccess, length: int, result: Dictionary) -> void:
+    if length <= HEADER or length > HEADER + MAX_COMPRESSED or f.get_32() != VOLUME:
+        result.error = ERR_FILE_CORRUPT
+        return
+    if f.get_32() != length - HEADER:
+        result.error = ERR_FILE_CORRUPT
+        return
+    var comp := f.get_buffer(length - HEADER)
+    if comp.size() == length - HEADER:
+        result.blocks = comp.decompress(VOLUME, FileAccess.COMPRESSION_DEFLATE)
+    if result.blocks.size() != VOLUME:
+        result.blocks = PackedByteArray()
+        result.error = ERR_FILE_CORRUPT
+
+
+static func _read_cbt2(f: FileAccess, length: int, result: Dictionary) -> void:
+    # Limite de arquivo antes da leitura integral. O codec também limita
+    # a descompressão e verifica o SHA-256 do cabeçalho e do payload.
+    if length <= Codec.HEADER + Codec.DIGEST or length > Codec.MAX_FILE:
+        result.error = ERR_FILE_CORRUPT
+        return
+    f.seek(0)
+    var data := f.get_buffer(length)
+    if data.size() != length:
+        result.error = ERR_FILE_CORRUPT
+        return
+    var decoded := Codec.decode_bytes(data)
+    result.error = decoded.error
+    result.blocks = decoded.blocks
 
 
 static func read_chunk(dir: String, cx: int, cz: int) -> PackedByteArray:
@@ -49,28 +83,34 @@ static func read_chunk(dir: String, cx: int, cz: int) -> PackedByteArray:
     return result.blocks
 
 
-static func write_chunk(dir: String, cx: int, cz: int, blocks: PackedByteArray) -> bool:
-    if blocks.size() != VOLUME:
+## O formato 2 é opt-in; a gravação normal não muda o CBT1 nem rebaixa CBT2.
+static func write_chunk(dir: String, cx: int, cz: int, blocks: PackedByteArray, format: int = FORMAT_CBT1) -> bool:
+    if blocks.size() != VOLUME or (format != FORMAT_CBT1 and format != FORMAT_CBT2):
         return false
     var folder := dir + "/chunks"
     if not DirAccess.dir_exists_absolute(folder) and DirAccess.make_dir_recursive_absolute(folder) != OK:
         return false
     # Confere o destino na gravação, inclusive se mudou após a leitura pelo worker.
     var path := chunk_path(dir, cx, cz)
-    var previous := read_checked(dir, cx, cz)
+    var previous := read_checked(dir, cx, cz, format == FORMAT_CBT2)
     if previous.error != OK:
         push_warning("Gravação bloqueada para preservar %s (erro %d)" % [path, previous.error])
         return false
+    var data := Codec.encode_bytes(blocks) if format == FORMAT_CBT2 else _encode_cbt1(blocks)
+    return not data.is_empty() and atomic_write_bytes(path, data)
+
+
+static func _encode_cbt1(blocks: PackedByteArray) -> PackedByteArray:
     var comp := blocks.compress(FileAccess.COMPRESSION_DEFLATE)
     if comp.is_empty() or comp.size() > MAX_COMPRESSED:
-        return false
+        return PackedByteArray()
     var data := PackedByteArray()
     data.resize(HEADER)
     data.encode_u32(0, MAGIC)
     data.encode_u32(4, VOLUME)
     data.encode_u32(8, comp.size())
     data.append_array(comp)
-    return atomic_write_bytes(path, data)
+    return data
 
 
 static func atomic_write_bytes(path: String, bytes: PackedByteArray) -> bool:
