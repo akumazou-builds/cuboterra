@@ -250,11 +250,16 @@ static func _box(s: SurfaceTool, at: Vector3, size: Vector3, tint: Color) -> voi
         s.add_vertex(at + points[i])
 
 
-## Uma geometria indexada reúne as três placas numeradas. As batidas mudam
-## apenas um uniforme de material, sem animar a malha ou usar um relógio próprio.
+## Uma geometria indexada reúne as três placas. Números e pontos não mudam.
+## O próximo contorno e as placas gastas dependem do impacto, não do relógio.
 class PatternVisual extends MeshInstance3D:
     const FLOOR_GAP := 0.031
     const SIDES := 40
+    const IMPACT_SECONDS := 0.16
+    const GROUND_INK := Color("#382629")
+    const BORDER_INK := Color("#ca9675")
+    const DIGIT_INK := Color("#fce7bc")
+    const IMPACT_INK := Color("#ffc287")
     const LABELS := [
         ["010", "110", "010", "010", "111"],
         ["111", "001", "111", "100", "111"],
@@ -265,32 +270,48 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
 uniform int impact_index = -1;
-uniform vec4 ground_ink : source_color = vec4(0.35, 0.25, 0.26, 1.0);
-uniform vec4 border_ink : source_color = vec4(0.77, 0.54, 0.40, 1.0);
+uniform int next_index = -1;
+uniform int spent_mask = 0;
+uniform float impact_fade = 0.0;
+uniform vec4 ground_ink : source_color = vec4(0.22, 0.15, 0.16, 1.0);
+uniform vec4 border_ink : source_color = vec4(0.79, 0.59, 0.46, 1.0);
 uniform vec4 digit_ink : source_color = vec4(0.99, 0.91, 0.74, 1.0);
-uniform vec4 impact_ink : source_color = vec4(1.00, 0.72, 0.45, 1.0);
+uniform vec4 impact_ink : source_color = vec4(1.00, 0.76, 0.53, 1.0);
 
 void fragment() {
-    int index = int(UV.x);
-    int detail = int(UV.y);
-    bool now = index == impact_index;
-    if (detail == 3 && !now) {
-        discard;
+    int index = int(round(UV.x));
+    int detail = int(round(UV.y));
+    bool next = index == next_index;
+    bool spent = (spent_mask & (1 << index)) != 0;
+    float fading_hit = index == impact_index ? impact_fade : 0.0;
+
+    // O duplo friso aparece apenas na próxima placa, mantendo o limiar real.
+    float r = length(UV2);
+    float inner_rim = 1.0 - smoothstep(0.027, 0.046, abs(r - 0.816));
+    // Uma faixa escura protege os algarismos e os pontos por baixo.
+    float hatch = smoothstep(0.27, 0.43, abs(fract((UV2.x + UV2.y) * 4.8) - 0.5));
+    vec3 base = ground_ink.rgb;
+    if (spent) {
+        base = mix(base * 0.77, border_ink.rgb, hatch * 0.22);
+    } else if (next) {
+        base = mix(base, digit_ink.rgb, inner_rim * 0.88);
     }
-    vec3 tint = ground_ink.rgb;
+
+    vec3 ink = base;
     if (detail == 1) {
-        tint = border_ink.rgb;
+        ink = spent ? border_ink.rgb * 0.78 : (next ? digit_ink.rgb : border_ink.rgb);
+        ink = mix(ink, impact_ink.rgb, fading_hit * 0.54);
     } else if (detail == 2) {
-        tint = digit_ink.rgb;
+        // Algarismos e quantidade de pontos são sempre legíveis.
+        ink = digit_ink.rgb;
     } else if (detail == 3) {
-        tint = impact_ink.rgb;
+        // Dentes breves do impacto real. O fim do fade não contrai o disco.
+        if (fading_hit <= 0.0) {
+            discard;
+        }
+        ink = mix(base, impact_ink.rgb, fading_hit);
     }
-    if (now && detail < 2) {
-        tint = mix(tint, impact_ink.rgb, 0.45);
-    } else if (index < impact_index && detail < 2) {
-        tint *= 0.67;
-    }
-    ALBEDO = tint;
+    ALBEDO = ink;
 }
 """
 
@@ -301,6 +322,10 @@ void fragment() {
     var _points := PackedVector3Array()
     var _radius := 0.0
     var _current := -1
+    var next_index := -1
+    var impact_fade := 0.0
+    var _spent := 0
+    var _animation: Tween
 
     func _init() -> void:
         hide()
@@ -311,11 +336,17 @@ void fragment() {
             _shader.code = PROGRAM
             _material = ShaderMaterial.new()
             _material.shader = _shader
+            _material.set_shader_parameter("ground_ink", GROUND_INK)
+            _material.set_shader_parameter("border_ink", BORDER_INK)
+            _material.set_shader_parameter("digit_ink", DIGIT_INK)
+            _material.set_shader_parameter("impact_ink", IMPACT_INK)
             for i in SIDES + 1:
                 var angle := float(i % SIDES) * TAU / float(SIDES)
                 _circle.append(Vector2(cos(angle), sin(angle)))
         _ink = _material.duplicate()
         material_override = _ink
+        _set_indices(-1, -1, 0)
+        _display_fade(0.0)
 
     func set_pattern(points: PackedVector3Array, radius: float, _duration: float = 0.0, _spacing: float = 0.0) -> void:
         if points.size() != 3 or not is_finite(radius) or radius <= 0.0:
@@ -325,28 +356,66 @@ void fragment() {
             if not p.is_finite():
                 clear()
                 return
+        if points == _points and radius == _radius and visible:
+            return
+        _stop_fade()
         if points != _points or radius != _radius:
             _points = points.duplicate()
             _radius = radius
             mesh = _draw(points, radius)
             global_transform = Transform3D(Basis.IDENTITY, points[0] + Vector3.UP * FLOOR_GAP)
-        _set_index(-1)
+        _set_indices(-1, 0, 0)
+        _display_fade(0.0)
+        # Qualquer retirada síncrona no show encontra o estado já pronto.
         show()
 
     func impact(index: int, point: Vector3, radius: float) -> void:
-        if not visible or index < 0 or index >= _points.size() or not is_equal_approx(radius, _radius) \
+        if not visible or next_index < 0 or index < next_index or index >= _points.size() \
+                or not point.is_finite() or not is_finite(radius) or not is_equal_approx(radius, _radius) \
                 or not point.is_equal_approx(_points[index]):
             return
-        _set_index(index)
+        _stop_fade()
+        # Uma placa cujo piso perdeu o apoio pode não emitir impacto.
+        # Aceitamos o próximo índice confirmado, mas nunca marcamos o pulado.
+        var following := index + 1 if index + 1 < _points.size() else -1
+        _set_indices(index, following, _spent | (1 << index))
+        _display_fade(1.0)
+        if is_inside_tree() and not is_queued_for_deletion():
+            _animation = create_tween()
+            _animation.set_pause_mode(Tween.TWEEN_PAUSE_BOUND)
+            _animation.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+            _animation.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+            _animation.tween_method(_display_fade, 1.0, 0.0, IMPACT_SECONDS)
+            _animation.tween_callback(_finish_fade)
 
     func clear() -> void:
+        _stop_fade()
+        _set_indices(-1, -1, 0)
+        _display_fade(0.0)
         hide()
-        _set_index(-1)
 
-    func _set_index(index: int) -> void:
-        if _current != index:
-            _current = index
-            _ink.set_shader_parameter("impact_index", index)
+    func _exit_tree() -> void:
+        clear()
+
+    func _set_indices(current: int, next: int, spent: int) -> void:
+        _current = current
+        next_index = next
+        _spent = spent
+        _ink.set_shader_parameter("impact_index", current)
+        _ink.set_shader_parameter("next_index", next)
+        _ink.set_shader_parameter("spent_mask", spent)
+
+    func _display_fade(amount: float) -> void:
+        impact_fade = amount
+        _ink.set_shader_parameter("impact_fade", amount)
+
+    func _stop_fade() -> void:
+        if _animation != null:
+            _animation.kill()
+            _animation = null
+
+    func _finish_fade() -> void:
+        _animation = null
 
     static func _draw(points: PackedVector3Array, radius: float) -> ArrayMesh:
         var s := SurfaceTool.new()
@@ -358,10 +427,10 @@ void fragment() {
                 var a := _circle[step] * radius
                 var b := _circle[step + 1] * radius
                 _tag(s, i, 0)
-                _triangle(s, o, o + _at(a, 0.0), o + _at(b, 0.0))
+                _triangle(s, o, o + _at(a, 0.0), o + _at(b, 0.0), o, radius)
                 _tag(s, i, 1)
                 _quad(s, o + _at(a * 0.89, 0.004), o + _at(a, 0.004),
-                    o + _at(b, 0.004), o + _at(b * 0.89, 0.004))
+                    o + _at(b, 0.004), o + _at(b * 0.89, 0.004), o, radius)
             # Dentes extra aparecem no impacto; número e quantidade de pontos são
             # permanentes para a ordem continuar distinguível sem depender da cor.
             for point in 8:
@@ -370,7 +439,7 @@ void fragment() {
                 _tag(s, i, 3)
                 _triangle(s, o + _at((center * 0.64 + sideways * 0.07) * radius, 0.013),
                     o + _at((center * 0.64 - sideways * 0.07) * radius, 0.013),
-                    o + _at(center * radius * 0.86, 0.013))
+                    o + _at(center * radius * 0.86, 0.013), o, radius)
             var glyph: Array = LABELS[i]
             _tag(s, i, 2)
             for y in 5:
@@ -378,28 +447,33 @@ void fragment() {
                 for x in 3:
                     if row[x] == "1":
                         _pixel(s, o, Vector2(float(x) - 1.0, float(y) - 2.45) * radius * 0.21,
-                            radius * 0.105, 0.023)
+                            radius * 0.105, 0.023, radius)
             for pip in i + 1:
                 var x := (float(pip) - float(i) * 0.5) * radius * 0.22
-                _pixel(s, o, Vector2(x, radius * 0.70), radius * 0.059, 0.023)
+                _pixel(s, o, Vector2(x, radius * 0.70), radius * 0.059, 0.023, radius)
         s.index()
         return s.commit()
 
     static func _tag(s: SurfaceTool, index: int, kind: int) -> void:
         s.set_uv(Vector2(float(index) + 0.125, float(kind) + 0.125))
 
-    static func _pixel(s: SurfaceTool, o: Vector3, pos: Vector2, r: float, y: float) -> void:
+    static func _pixel(s: SurfaceTool, o: Vector3, pos: Vector2, r: float, y: float, plate_radius: float) -> void:
         _quad(s, o + _at(pos + Vector2(-r, -r), y), o + _at(pos + Vector2(r, -r), y),
-            o + _at(pos + Vector2(r, r), y), o + _at(pos + Vector2(-r, r), y))
+            o + _at(pos + Vector2(r, r), y), o + _at(pos + Vector2(-r, r), y), o, plate_radius)
 
     static func _at(p: Vector2, y: float) -> Vector3:
         return Vector3(p.x, y, p.y)
 
-    static func _quad(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-        _triangle(s, a, b, c)
-        _triangle(s, a, c, d)
+    static func _quad(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, o: Vector3, radius: float) -> void:
+        _triangle(s, a, b, c, o, radius)
+        _triangle(s, a, c, d, o, radius)
 
-    static func _triangle(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+    static func _triangle(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, o: Vector3, radius: float) -> void:
+        _point(s, a, o, radius)
+        _point(s, b, o, radius)
+        _point(s, c, o, radius)
+
+    static func _point(s: SurfaceTool, a: Vector3, origin: Vector3, radius: float) -> void:
+        var radial := a - origin
+        s.set_uv2(Vector2(radial.x, radial.z) / radius)
         s.add_vertex(a)
-        s.add_vertex(b)
-        s.add_vertex(c)

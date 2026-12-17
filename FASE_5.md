@@ -563,6 +563,29 @@ zero consultas entre os impactos e continuidade dos 42 valores
 de luz e spawn. Fora da luta não há leituras em repouso.
 Sem validação em janela ou medição de FPS neste passe.
 
+#### Polimento dos três impactos
+
+As três placas conservam centros, raios e números. O contorno
+duplo marca a próxima; dentes internos aparecem brevemente no
+impacto e hachuras distinguem as que já dispararam. Antes do primeiro
+golpe, a placa 1 está indicada. A marca só avança em resposta a um
+impacto confirmado, sem antecipar o próximo pelo relógio do efeito.
+Um pulso sem impacto não recebe hachura.
+
+A preparação continua com 1,10 s, o intervalo de golpes com 0,56 s
+e a cauda do último com 0,24 s. O dano bruto continua 5. O efeito
+finito acompanha a pausa e é cancelado em retirada, remoção de
+apoio ou derrota. Uma malha, uma superfície e nenhum custo de
+simulação fora do combate; a gravação do selo não mudou.
+
+Godot 4.7.2 headless: 50 verificações de cena pelos controles
+e 19 de geometria da câmera. A animação, ordem, efeitos
+de pausa e dados foram conferidos sem medir aparência em janela,
+GPU ou quadros no i3.
+Na bancada, os 224 ciclos não fizeram leituras de terreno. O lote
+mantém 456 triângulos. Anúncios com ordem diferente ainda recriam a
+malha, como na base; impactos e o fade não a refazem.
+
 #### Selo da Magnetita
 
 O Selo da Magnetita (ID 393, pilha unitária e arte de 32×32) sai

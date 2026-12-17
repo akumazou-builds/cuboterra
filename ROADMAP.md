@@ -21,7 +21,10 @@ No controle pré-Lagos, o Barão não existe e a Maré pode faltar mesmo com
 as outras cinco coletas. Uma rota de compatibilidade, se for planejada
 no futuro, deve ser separada; não converter gerador ou água em silêncio.
 
-Validar a leitura dos três impactos de Ferrúm nas duas câmeras. O Selo da Magnetita já pode ser coletado na Galeria após vencer.
+Validar em janela o contorno da próxima placa, o impacto e as hachuras
+de Ferrúm na primeira e terceira pessoas. A projeção geométrica das
+placas foi conferida; a aparência real continua pendente. O Selo da
+Magnetita já pode ser coletado na Galeria após vencer.
 
 Revisar o contraste dos Jardins de Lumélia em janela, nas duas
 câmeras e com tocha. Por enquanto são apenas ambientação: não há

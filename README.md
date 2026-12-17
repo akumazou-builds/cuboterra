@@ -256,8 +256,9 @@ As Galerias Ferruginosas também aparecem em salões secos aptos. Na
 mesma semente, use como referência a galeria perto de (-195, 10, 568)
 na região (-2,4). As crostas ocres são decoração da face natural,
 não novos minérios coletáveis. Em Sobrevivência, o altar de Ferrúm
-permite um duelo opcional. Saia dos círculos numerados antes dos
-três impactos e ataque quando a guarda abrir. Ferrúm não depende
+permite um duelo opcional. Um contorno duplo indica o próximo círculo;
+marcas internas indicam o impacto e hachuras mostram os círculos já
+disparados. Saia dos círculos e ataque quando a guarda abrir. Ferrúm não depende
 da opção dos Lagos em mundos de layout 2, e sua vitória fica salva.
 Use o botão direito no pedestal de recompensa para coletar o **Selo
 da Magnetita**. Quem já venceu Ferrúm também pode coletar. A coleta

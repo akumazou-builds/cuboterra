@@ -146,6 +146,7 @@ func _pattern_check(actor: Actor) -> void:
     var arrays := initial.surface_get_arrays(0)
     var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
     var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+    var radial: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
     var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
     var indicators := [0, 0, 0]
     var ticks := [0, 0, 0]
@@ -160,6 +161,7 @@ func _pattern_check(actor: Actor) -> void:
         var p := cue.global_transform * vertices[i] - centers[id]
         var dist := Vector2(p.x, p.z).length()
         radii = radii and dist <= radius + 0.0001 and p.y > 0.02 and p.y < 0.055
+        radii = radii and radial[i].distance_to(Vector2(p.x, p.z) / radius) < 0.0001
         longest[id] = maxf(longest[id], dist)
         if mode == 2:
             indicators[id] += 1
@@ -169,8 +171,8 @@ func _pattern_check(actor: Actor) -> void:
             ticks[id] += 1
     _assert(cue.visible and initial.get_surface_count() == 1 and order.size() / 3 <= 490
         and cue.global_basis.is_equal_approx(Basis.IDENTITY), "um lote indexado mundial, %d tris para as três placas" % (order.size() / 3))
-    _assert(radii and is_equal_approx(longest[0], radius) and absf(longest[1] - radius) < 0.0001
-        and absf(longest[2] - radius) < 0.0001, "todas as faces ficam sob o raio do golpe e à altura de seu piso")
+    _assert(radii and radial.size() == vertices.size() and is_equal_approx(longest[0], radius) and absf(longest[1] - radius) < 0.0001
+        and absf(longest[2] - radius) < 0.0001, "raio, piso e coordenadas radiais correspondem aos vértices reais de cada placa")
     for q in range(0, order.size(), 3):
         var id := int(tags[order[q]].x)
         if int(tags[order[q]].y) != 2:
@@ -189,20 +191,87 @@ func _pattern_check(actor: Actor) -> void:
     _assert(indicators[0] > 0 and arms_left[1] and not arms_left[2] and not arms_right[1] and arms_right[2]
         and pip_count == [4, 8, 12] and ticks == [24, 24, 24],
         "três glifos mais a contagem 1/2/3 independem da cor; batida acrescenta dentes")
-    var sequential := true
-    for i in centers.size():
-        cue.impact(i, centers[i], radius)
-        var current: Variant = cue.material_override.get_shader_parameter("impact_index")
-        sequential = sequential and current == i and cue.mesh == initial
-    _assert(sequential and cue.material_override != twin.material_override
-        and cue.material_override.shader == twin.material_override.shader and twin._current == -1,
-        "impactos só atualizam o uniforme local e preservam a malha e shader")
-    cue.clear()
-    var cleared := not cue.visible and cue._current == -1
+    var cue_material: ShaderMaterial = cue.material_override
+    var ground: Color = cue_material.get_shader_parameter("ground_ink")
+    var border: Color = cue_material.get_shader_parameter("border_ink")
+    var number: Color = cue_material.get_shader_parameter("digit_ink")
+    var alternate := ground.srgb_to_linear() * 0.77
+    alternate = alternate.lerp(border.srgb_to_linear(), 0.22)
+    var contrast := (number.srgb_to_linear().get_luminance() + 0.05) / (alternate.get_luminance() + 0.05)
+    var program := cue_material.shader.code
+    _assert(contrast > 4.5 and "inner_rim" in program and "hatch" in program and not "TIME" in program and not "EMISSION" in program,
+        "contraste do número na hachura %.2f:1; borda, contorno duplo e hachura declarados sem TIME" % contrast)
+    _assert(cue.next_index == 0 and cue._current == -1 and cue._spent == 0 and cue.impact_fade == 0.0
+        and cue._animation == null and cue_material.get_shader_parameter("next_index") == 0,
+        "aviso inicia com as três placas prontas e o contorno da primeira, sem relógio")
+    for i in 13:
+        await physics_frame
+    _assert(cue.next_index == 0 and cue._animation == null and get_processed_tweens().is_empty(),
+        "tempo sozinho não muda a placa prevista")
+
+    cue.impact(0, centers[2], radius)
+    cue.impact(0, centers[0], radius * 0.79)
+    _assert(cue.next_index == 0 and cue._current == -1 and cue._animation == null,
+        "rejeita centro/raio errado antes de animar")
+    cue.impact(0, centers[0], radius)
+    var first: Tween = cue._animation
+    _assert(cue._current == 0 and cue.next_index == 1 and cue._spent == 1 and cue.impact_fade == 1.0
+        and cue_material.get_shader_parameter("impact_index") == 0 and cue_material.get_shader_parameter("next_index") == 1
+        and cue_material.get_shader_parameter("spent_mask") == 1 and first != null,
+        "primeira batida destaca dentes, gasta primeira e move contorno para segunda")
+    for i in 4:
+        await physics_frame
+    var fade: float = cue.impact_fade
+    cue.impact(0, centers[0], radius)
     cue.set_pattern(centers, radius)
-    _assert(cleared and cue.visible and cue.mesh == initial, "limpa e reapresenta o anúncio sem reconstrução")
+    _assert(cue._animation == first and cue.impact_fade == fade and fade < 1.0 and fade > 0.0
+        and cue._current == 0 and cue.next_index == 1 and cue._spent == 1,
+        "repetição de aviso ou impacto não renova o Tween nem move a ordem")
+    paused = true
+    await create_timer(0.09, true).timeout
+    var frozen: bool = cue.impact_fade == fade and cue.next_index == 1
+    paused = false
+    for i in 13:
+        await physics_frame
+    _assert(frozen and cue.impact_fade == 0.0 and cue._animation == null and cue.next_index == 1
+        and cue.mesh == initial and cue_material.get_shader_parameter("impact_index") == 0 and get_processed_tweens().is_empty(),
+        "pausa congela só o impacto; fade finito sem alterar ordem, piso, malha ou placa gasta")
+
+    cue.impact(1, centers[1], radius)
+    _assert(cue._current == 1 and cue.next_index == 2 and cue._spent == 3 and cue.mesh == initial
+        and cue.material_override != twin.material_override and cue_material.shader == twin.material_override.shader
+        and twin._current == -1 and twin.next_index == 0,
+        "segunda batida usa a mesma geometria e só estado local")
+    cue.impact(2, centers[2], radius)
+    _assert(cue._current == 2 and cue.next_index == -1 and cue._spent == 7 and cue.impact_fade == 1.0
+        and cue_material.get_shader_parameter("next_index") == -1, "última batida não antecipa nem anuncia quarta placa")
+    paused = true
+    cue.clear()
+    var cleared: bool = not cue.visible and cue._current == -1 and cue.next_index == -1 and cue._spent == 0
+    await create_timer(0.05, true).timeout
+    paused = false
+    for i in 3:
+        await physics_frame
+    cue.set_pattern(centers, radius)
+    _assert(cleared and cue.visible and cue.mesh == initial and cue.next_index == 0 and cue.impact_fade == 0.0
+        and get_processed_tweens().is_empty(), "limpa até em pausa e reapresenta o mesmo lote sem resíduos")
+    cue.impact(0, centers[0], radius)
+    cue.impact(2, centers[2], radius)
+    cue.impact(1, centers[1], radius)
+    _assert(cue._current == 2 and cue.next_index == -1 and cue._spent == 5,
+        "um pulso ausente não pinta a placa pulada; sinal atrasado é ignorado")
     cue.set_pattern(PackedVector3Array([centers[0]]), radius)
-    _assert(not cue.visible, "marcas incompletas não são apresentadas")
+    for i in 3:
+        await physics_frame
+    _assert(not cue.visible and cue.next_index == -1 and cue._animation == null and get_processed_tweens().is_empty(),
+        "marcas incompletas não são apresentadas e limpam o fade")
+    cue.visibility_changed.connect(func():
+        if cue.visible:
+            cue.clear())
+    cue.set_pattern(centers, radius)
+    cue.impact(0, centers[0], radius)
+    _assert(not cue.visible and cue.next_index == -1 and cue._animation == null,
+        "cancelar no show síncrono não deixa próxima placa ou Tween")
     twin.free()
 
 
@@ -216,7 +285,7 @@ func _run() -> void:
     actor.add_child(model)
     root.add_child(twin)
     _asset_check(model, twin)
-    _pattern_check(actor)
+    await _pattern_check(actor)
     await _pose_check(model, actor)
     actor.free()
     twin.free()
