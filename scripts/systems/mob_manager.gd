@@ -271,6 +271,9 @@ func _guard_state(animal: Node3D) -> Dictionary:
         "kind": animal.kind, "persistent": true, "juvenile": animal.juvenile, "dwarf": animal.dwarf,
         "nectar":animal.nectar,"coat": animal.coat_variant, "saddle": animal.saddle, "speed": animal.run_speed, "jump": animal.jump_height,
         "growth": animal.growth_at, "breed_again": animal.breed_again}
+    if animal.kind in [Animal.Kind.HORSE,Animal.Kind.PONY]:
+        state["mane"] = animal.mane_variant
+        state["markings"] = animal.markings
     if animal.kind == Animal.Kind.COW:
         state["milk_ready"] = animal.milk_ready
         if animal.pasture.is_finite():
@@ -336,6 +339,13 @@ func feed_for_breeding(animal: Node3D, food: int, now: float) -> bool:
         var offspring: int = Animal.Kind.PONY if horse else animal.kind
         if cattle and animal.kind != mate.kind:
             offspring = [Animal.Kind.COW, Animal.Kind.OX].pick_random()
+        var cosmetic := RandomNumberGenerator.new()
+        cosmetic.seed = hash([world.seed_value, cradle, now, offspring])
+        birth["coat"] = Animal.Appearance.inherit_coat(animal.coat_variant, mate.coat_variant,
+            Animal.COATS[offspring], cosmetic.randi_range(0,99), cosmetic.randi())
+        if horse:
+            birth["mane"] = animal.mane_variant if cosmetic.randi() % 2 else mate.mane_variant
+            birth["markings"] = animal.markings if cosmetic.randi() % 2 else mate.markings
         spawn_animal(offspring, cradle, birth)
         get_parent().count_event("Filhotes nascidos")
         break

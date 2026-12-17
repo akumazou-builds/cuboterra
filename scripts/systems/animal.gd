@@ -49,7 +49,17 @@ var _idle_phase: float = 0.0
 var _legs: Array[Node3D] = []
 var juvenile: bool = false
 var dwarf: bool = false
+const Appearance = preload("res://scripts/systems/fauna_appearance.gd")
+# Índice por Kind. IDs de pelagem de cavalos 0 a 3 continuam os da fase 3.
+const COATS := [5,6,6,8,1,8,5,3,3,3,1,4]
+const HORSE_TILES := [195,223,224,225,219,192,197,194]
+const MANE_TILES := [219,222,194,225]
+const CATTLE_TILES := [193,224,195,219,197,225]
 var coat_variant := 0
+var mane_variant := 0
+var markings := 0
+var _composition: Appearance
+var _ears: Node3D
 const CARGO_SIZE := 9
 var saddle: bool = false
 var cargo: Array = []
@@ -101,8 +111,13 @@ func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void
     persistent = bool(data.get("persistent", false))
     growth_at = float(data.get("growth",0.0))
     breed_again = float(data.get("breed_again",0.0))
+    # A aparência não consome a sequência aleatória de IA e reprodução.
+    var pattern := hash([world.seed_value, kind, body.pos.snapped(Vector3.ONE * 0.01)])
+    var limit: int = COATS[kind]
+    coat_variant = clampi(int(data.get("coat", pattern % limit)), 0, limit - 1)
     if kind == Kind.HORSE or kind == Kind.PONY:
-        coat_variant = clampi(int(data.coat),0,3) if data.has("coat") else randi_range(0,3)
+        mane_variant = clampi(int(data.get("mane", 0 if data.has("coat") else (pattern >> 8) % 4)), 0, 3)
+        markings = clampi(int(data.get("markings", 0 if data.has("coat") else (pattern >> 12) % 4)), 0, 3)
         run_speed = float(data["speed"]) if data.has("speed") else randf_range(7.0,15.0)
         jump_height = float(data["jump"]) if data.has("jump") else randf_range(1.6,6.0)
     if saddle and kind in [Kind.HORSE, Kind.PONY]:
@@ -130,6 +145,9 @@ func rebuild_model() -> void:
     _contact = null
     _tail = null
     _head = null
+    _ears = null
+    if kind not in [Kind.BOAT, Kind.SNOW_GUARDIAN]:
+        _composition = Appearance.new()
     _visual = Node3D.new()
     add_child(_visual)
     var ratio: float = [1.0,1.18,1.30,1.40,1.0,0.84,0.37,1.2,0.40,2.8,1.0,.38][kind]
@@ -153,6 +171,10 @@ func rebuild_model() -> void:
     else:
         _animal_model()
 
+    if _composition:
+        var absolute_head := kind in [Kind.SHEEP, Kind.COW, Kind.OX, Kind.DEER]
+        _composition.assemble(world.mat_opaque, _head if absolute_head else null)
+        _composition = null
     if kind in [Kind.COW,Kind.OX,Kind.HORSE,Kind.PONY,Kind.SHEEP,Kind.DEER]:
         _make_contact()
 
@@ -331,6 +353,9 @@ static var _color_material: Dictionary = {}
 static var _unit_box := BoxMesh.new()
 
 func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, color: Color, tile: int = -1) -> void:
+    if _composition:
+        _composition.add(_visual if parent == self else parent, dimensions, offset, color, tile)
+        return
     var instance := MeshInstance3D.new()
     if tile >= 0:
         if not _tile_mesh.has(tile):
@@ -355,7 +380,11 @@ func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, color: Color, ti
 func _animal_model() -> void:
     if kind == Kind.BEE:
         _box(self, Vector3(0.8,0.63,1.12), Vector3(0,0.44,0), Color.WHITE, 200)
+        var pollen: Color = [Color("#ebad37"),Color("#e48a2b"),Color("#ffdc79")][coat_variant]
+        _box(self,Vector3(.81,.65,.12),Vector3(0,.44,.20),pollen)
+        _box(self,Vector3(.12,.12,.16),Vector3(0,.41,.61),Color("#473130"))
         for side in [-1,1]:
+            _box(self,Vector3(.05,.06,.04),Vector3(side*.295,.54,-.61),Color("#fff6dc"))
             _box(self,Vector3(0.16,0.21,0.08),Vector3(side*0.27,0.49,-0.56),Color("#282125"))
             var wing := Node3D.new()
             wing.position = Vector3(side * 0.29, 0.80, 0.04)
@@ -365,21 +394,32 @@ func _animal_model() -> void:
             _box(self,Vector3(0.07,0.24,0.08),Vector3(side*0.17,0.81,-0.41),Color("#4c3528"))
         return
     if kind == Kind.RABBIT:
-        _box(self,Vector3(0.69,0.69,0.89),Vector3(0,0.42,0.13),Color.WHITE,198)
-        _box(self,Vector3(0.47,0.47,0.46),Vector3(0,0.72,-0.35),Color.WHITE,198)
+        var fur: int = [198,192,223,219,224][coat_variant]
+        _ears = Node3D.new()
+        _ears.position = Vector3(0,.91,-.33)
+        _visual.add_child(_ears)
+        _box(self,Vector3(.25,.14,.09),Vector3(0,.65,-.60),Color("#eee1ce"))
+        _box(self,Vector3(.10,.065,.06),Vector3(0,.69,-.66),Color("#b87167"))
+        _box(self,Vector3(0.69,0.69,0.89),Vector3(0,0.42,0.13),Color.WHITE,fur)
+        _box(self,Vector3(0.47,0.47,0.46),Vector3(0,0.72,-0.35),Color.WHITE,fur)
         _box(self,Vector3.ONE*0.23,Vector3(0,0.48,0.63),Color("#ede0cf"))
         for side in [-1,1]:
-            _box(self,Vector3(0.13,0.50,0.12),Vector3(side*0.14,1.14,-0.33),Color("#996f68"))
+            _box(_ears,Vector3(.15,.50,.12),Vector3(side*.14,.23,0),Color.WHITE,fur)
+            _box(_ears,Vector3(.084,.38,.025),Vector3(side*.14,.23,-.06),Color("#c7837c"))
             _box(self,Vector3(0.08,0.08,0.04),Vector3(side*0.17,0.76,-0.59),Color("#211f21"))
             var hock := Node3D.new()
             hock.position = Vector3(side * 0.27, 0.29, 0.25)
             _visual.add_child(hock)
             _legs.append(hock)
-            _box(hock,Vector3(0.32,0.42,0.40),Vector3(0,0.02,0.03),Color.WHITE,198)
+            _box(hock,Vector3(0.32,0.42,0.40),Vector3(0,0.02,0.03),Color.WHITE,fur)
             _box(hock,Vector3(0.22,0.16,0.50),Vector3(0,-0.19,-0.15),Color("#907462"))
             _box(self,Vector3(0.13,0.21,0.17),Vector3(side*0.20,0.15,-0.28),Color("#b6a08c"))
         return
     if kind == Kind.NESS:
+        var crest: Color = [Color("#75a59b"),Color("#6c86af"),Color("#8ea378")][coat_variant]
+        for i in range(6):
+            _box(self,Vector3(.10,.21-.017*i,.125),Vector3(0,.80,-.37+.19*i),crest)
+        _box(self,Vector3(.23,.11,.37),Vector3(0,1.52,-.86),crest.lightened(.25))
         _box(self,Vector3(0.89,0.54,1.55),Vector3(0,0.51,0),Color.WHITE,201)
         _box(self,Vector3(0.24,1.05,0.28),Vector3(0,1.06,-0.63),Color.WHITE,201)
         _box(self,Vector3(0.30,0.23,0.54),Vector3(0,1.61,-0.75),Color.WHITE,201)
@@ -396,13 +436,22 @@ func _animal_model() -> void:
     if kind in [Kind.HORSE, Kind.PONY]:
         _equine_model()
         return
+    var hide: int = 192 + kind
+    if kind in [Kind.COW,Kind.OX]:
+        hide = 194 if kind == Kind.OX and coat_variant == 0 else CATTLE_TILES[coat_variant]
+    elif kind == Kind.SHEEP:
+        hide = [192,219,223,194,222][coat_variant]
+    elif kind == Kind.DEER:
+        hide = [199,197,195][coat_variant]
     if kind == Kind.OX:
-        _box(self,Vector3(0.89,0.44,0.66),Vector3(0,1.07,-0.27),Color.WHITE,194)
+        _box(self,Vector3(0.89,0.44,0.66),Vector3(0,1.07,-0.27),Color.WHITE,hide)
     if kind == Kind.SHEEP:
-        _box(self,Vector3(0.77,0.72,0.96),Vector3(0,0.77,0.02),Color.WHITE,192)
+        _box(self,Vector3(0.77,0.72,0.96),Vector3(0,0.77,0.02),Color.WHITE,hide)
     var model_kind: int = Kind.HORSE if kind in [Kind.PONY, Kind.DEER] else kind
     var palette: Array[Color] = [Color("#ded6b8"), Color("#976447"), Color("#675149"), Color("#935e3d")]
     var coat: Color = palette[model_kind]
+    if kind == Kind.SHEEP:
+        coat = [Color("#ded6b8"),Color("#66534b"),Color("#aaa9a7"),Color("#916b52"),Color("#dac19e")][coat_variant]
     var dark: Color = coat.darkened(0.44)
     var length: float = [0.88, 1.16, 1.28, 1.34][model_kind]
     var width: float = [0.62, 0.72, 0.87, 0.64][model_kind]
@@ -421,22 +470,31 @@ func _animal_model() -> void:
     elif kind == Kind.PONY:
         knee = 0.48
     var belly: float = 0.79 if kind in [Kind.COW, Kind.OX] else (0.45 if kind == Kind.DEER else 0.58)
-    _box(self, Vector3(width, belly, length), Vector3(0, knee + 0.23, 0.03), coat, 192+kind)
+    _box(self, Vector3(width, belly, length), Vector3(0, knee + 0.23, 0.03), coat, hide)
     var head_y: float = knee + (0.69 if model_kind == Kind.HORSE else 0.43)
     var head_z: float = -length * 0.54
     if kind == Kind.DEER:
-        _box(self,Vector3(0.22,0.55,0.25),Vector3(0,head_y-0.22,head_z+0.08),Color.WHITE,199)
+        _box(self,Vector3(0.22,0.55,0.25),Vector3(0,head_y-0.22,head_z+0.08),Color.WHITE,hide)
     elif kind == Kind.COW:
         _box(self,Vector3(0.34,0.19,0.28),Vector3(0,knee-0.14,length*0.26),Color("#d39f8c"))
-        _box(self,Vector3(0.075,0.53,0.075),Vector3(0,knee+0.09,length*0.52),Color("#bfb3a0"))
+
     elif kind == Kind.SHEEP:
         for shoulder in [-1,1]:
-            _box(self,Vector3(0.20,0.53,0.70),Vector3(shoulder*0.35,0.78,0.02),Color.WHITE,192)
+            _box(self,Vector3(0.20,0.53,0.70),Vector3(shoulder*0.35,0.78,0.02),Color.WHITE,hide)
+    if kind in [Kind.COW,Kind.OX]:
+        _tail = Node3D.new()
+        _tail.position = Vector3(0,knee+.43,length*.5+.065)
+        _visual.add_child(_tail)
+        _box(_tail,Vector3(.065,.54,.065),Vector3(0,-.25,0),Color.WHITE,hide)
+        _box(_tail,Vector3(.10,.16,.095),Vector3(0,-.56,0),dark)
     _head = Node3D.new()
     _visual.add_child(_head)
-    _box(_head, Vector3(width * 0.69, 0.38, 0.42), Vector3(0, head_y, head_z), dark if kind == Kind.SHEEP else coat, -1 if kind == Kind.SHEEP else 192+kind)
+    _box(_head, Vector3(width * 0.69, 0.38, 0.42), Vector3(0, head_y, head_z), dark if kind == Kind.SHEEP else coat, -1 if kind == Kind.SHEEP else hide)
     _box(_head, Vector3(width * 0.58, 0.19, 0.23), Vector3(0, head_y - 0.085, head_z - 0.24), coat.lightened(0.28))
     for side in [-1.0, 1.0]:
+        _box(_head,Vector3(.018,.018,.012),Vector3(side*width*.24+.009,head_y+.08,head_z-.232),Color("#fff4d2"))
+        if kind != Kind.COW:
+            _box(_head,Vector3(.041,.03,.018),Vector3(side*width*.135,head_y-.06,head_z-.357),dark)
         _box(_head, Vector3(0.057, 0.058, 0.03), Vector3(side * width * 0.24, head_y + 0.068, head_z - 0.215), Color("#232823"))
         _box(_head, Vector3(0.15, 0.105, 0.155), Vector3(side * width * 0.39, head_y + 0.12, head_z + 0.03), dark)
         if kind == Kind.OX:
@@ -457,7 +515,8 @@ func _animal_model() -> void:
             _legs.append(leg)
             _box(leg, Vector3(0.155, knee - 0.08, 0.17), Vector3(0, -knee * 0.44, 0), dark)
             _box(leg, Vector3(0.175, 0.12, 0.185), Vector3(0, -knee + 0.055, 0), Color("#483a34"))
-    _box(self, Vector3(0.11, 0.30 if model_kind == Kind.HORSE else 0.18, 0.14), Vector3(0, knee + 0.10, length * 0.61), dark)
+    if not _tail:
+        _box(self, Vector3(0.11, 0.30 if model_kind == Kind.HORSE else 0.18, 0.14), Vector3(0, knee + 0.10, length * 0.61), dark)
 
     if kind == Kind.DEER:
         for side in [-1,1]:
@@ -466,14 +525,17 @@ func _animal_model() -> void:
             _box(_head,Vector3(0.085,0.18,0.09),Vector3(side*0.27,head_y+0.51,head_z-0.04),dark)
             _box(_head,Vector3(0.31,0.075,0.11),Vector3(side*0.25,head_y+0.44,head_z),dark)
     _head.position = Vector3(0,head_y,head_z)
-    for part: Node3D in _head.get_children():
-        part.position -= _head.position
+    if juvenile:
+        _head.scale = Vector3.ONE * 1.13
 
 
 # O pônei tem tronco mais curto e canelas menores. O pivô de cada perna continua no ombro/quadril.
 func _equine_model() -> void:
     var pony := kind == Kind.PONY
-    var coat: int = [197 if pony else 195,223,224,225][coat_variant]
+    var coat: int = HORSE_TILES[coat_variant]
+    if pony and coat_variant in [0, 6]:
+        coat = 197 if coat_variant == 0 else 195
+    var mane: int = MANE_TILES[mane_variant]
     var leg_y := 0.50 if pony else 0.69
     var length := 1.10 if pony else 1.34
     var body_y := leg_y+0.22
@@ -497,7 +559,7 @@ func _equine_model() -> void:
     _head.add_child(neck)
     _box(neck,Vector3(0.32,0.50,0.32),Vector3(0,0.22,-0.03),Color.WHITE,coat)
     _box(neck,Vector3(0.26,0.32,0.26),Vector3(0,0.49,-0.06),Color.WHITE,coat)
-    _box(neck,Vector3(0.13,0.61,0.11),Vector3(0,0.34,0.13),Color.WHITE,219)
+    _box(neck,Vector3(0.13,0.61,0.11),Vector3(0,0.34,0.13),Color.WHITE,mane)
     var poll := Node3D.new()
     poll.position = Vector3(0,0.56,-0.33)
     poll.rotation.x = -0.32
@@ -506,8 +568,13 @@ func _equine_model() -> void:
     _box(poll,Vector3(0.22,0.20,0.29),Vector3(0,-0.035,-0.33),Color.WHITE,coat)
     _box(poll,Vector3(0.254,0.137,0.22),Vector3(0,-0.105,-0.16),Color.WHITE,coat)
     _box(poll,Vector3(0.235,0.14,0.16),Vector3(0,-0.065,-0.47),Color.WHITE,220)
-    _box(poll,Vector3(0.126,0.074,0.225),Vector3(0,0.158,-0.024),Color.WHITE,219)
-    _box(poll,Vector3(0.073,0.02,0.24),Vector3(0,0.073,-0.30),Color("#e2cfad"))
+    _box(poll,Vector3(0.126,0.074,0.225),Vector3(0,0.158,-0.024),Color.WHITE,mane)
+    if markings != 1:
+        _box(poll,Vector3(.073,.02,.24),Vector3(0,.073,-.30),Color("#e2cfad"))
+    if markings >= 2:
+        _box(poll,Vector3(.085,.112,.025),Vector3(0,.09,-.246),Color("#f1e2c1"))
+    if pony:
+        poll.scale = Vector3.ONE * 1.09
     for side in [-1,1]:
         _box(poll,Vector3(0.074,0.18,0.075),Vector3(side*0.093,0.20,0.035),Color.WHITE,coat)
         _box(poll,Vector3(0.035,0.105,0.012),Vector3(side*0.093,0.21,-0.006),Color("#61443b"))
@@ -522,13 +589,13 @@ func _equine_model() -> void:
             var hock := 0.038 if end > 0 else 0.0
             _box(leg,Vector3(0.18,leg_y*0.55,0.22),Vector3(0,-leg_y*0.19,0),Color.WHITE,coat)
             _box(leg,Vector3(0.112,leg_y*0.49,0.12),Vector3(0,-leg_y*0.62,hock),Color.WHITE,221)
-            _box(leg,Vector3(0.125,leg_y*0.18,0.135),Vector3(0,-leg_y*0.83,0),Color.WHITE,222)
+            _box(leg,Vector3(0.125,leg_y*0.18,0.135),Vector3(0,-leg_y*0.83,0),Color.WHITE,222 if markings == 0 or (markings == 3 and end > 0) else coat)
             _box(leg,Vector3(0.143,leg_y*0.13,0.18),Vector3(0,-leg_y*0.94,-0.017),Color.WHITE,220)
     _tail = Node3D.new()
     _tail.position = Vector3(0,body_y+0.17,length*0.51)
     _visual.add_child(_tail)
-    _box(_tail,Vector3(0.15,0.28,0.16),Vector3(0,-0.12,0.075),Color.WHITE,219)
-    _box(_tail,Vector3(0.15,0.43,0.17),Vector3(0,-0.43,0.13),Color.WHITE,219)
+    _box(_tail,Vector3(0.15,0.28,0.16),Vector3(0,-0.12,0.075),Color.WHITE,mane)
+    _box(_tail,Vector3(0.15,0.43,0.17),Vector3(0,-0.43,0.13),Color.WHITE,mane)
 
 
 func _saddle_model(width: float, body_y: float) -> void:
@@ -802,6 +869,7 @@ func _move_rabbit(delta: float) -> void:
         rotation.y = lerp_angle(rotation.y, atan2(-_direction.x,-_direction.z), minf(1.0, delta * 11.0))
     var stretch: float = clampf(_velocity.y / 6.0, -0.8, 1.0)
     _visual.rotation.x = -0.26 * stretch
+    _ears.rotation.x = .18 + .44 * absf(stretch)
     for foot in _legs:
         foot.rotation.x = -0.83 * stretch
 
@@ -890,6 +958,8 @@ func _animate_legs(delta: float) -> void:
         _contact.visible = body.on_floor
     var moving: float = Vector2(_velocity.x, _velocity.z).length()
     _phase = fposmod(_phase + (3.0 if kind == Kind.BEE else moving * 4.0) * delta, TAU)
+    if _tail != null and kind in [Kind.COW,Kind.OX]:
+        _tail.rotation.z = sin(_idle_phase) * .24
     if _tail != null and kind in [Kind.HORSE,Kind.PONY]:
         _tail.rotation.z = sin(_idle_phase*0.73)*0.12
         _tail.rotation.x = 0.09 + absf(sin(_phase))*minf(moving*0.06,0.30)

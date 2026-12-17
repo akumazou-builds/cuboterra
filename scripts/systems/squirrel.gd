@@ -33,7 +33,7 @@ func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void
 
 
 func _animal_model() -> void:
-    var coat := Color("#b6592a")
+    var coat: Color = [Color("#b6592a"), Color("#8c5336"), Color("#918c82"), Color("#503b32")][coat_variant]
     var cream := Color("#ffdb99")
     _box(self,Vector3(.64,.69,1.03),Vector3(0,.52,0),coat)
     _box(self,Vector3(.48,.46,.39),Vector3(0,.45,-.37),cream)
@@ -44,6 +44,7 @@ func _animal_model() -> void:
     _box(_head,Vector3(.42,.22,.19),Vector3(0,-.12,-.34),cream)
     _box(_head,Vector3(.14,.12,.08),Vector3(0,-.03,-.46),Color("#2a1713"))
     for side in [-1,1]:
+        _box(_head,Vector3(.044,.045,.022),Vector3(side*.22,.09,-.363),Color("#fff4dc"))
         _box(_head,Vector3(.16,.24,.14),Vector3(side*.23,.36,0),coat.darkened(.18))
         _box(_head,Vector3(.12,.16,.08),Vector3(side*.22,.055,-.32),Color("#231820"))
         for z in [-.31,.31]:
