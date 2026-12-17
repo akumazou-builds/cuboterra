@@ -251,7 +251,41 @@ func run() -> void:
     var slots: Array = game.get_chest_slots(chest)
     check(slots.count(null) == 24, "três pilhas na casa")
     slots.fill(null)
+    var ui = game.inv_ui
+    var inv = game.inventory
+    for i in inv.SIZE:
+        inv.slots[i] = Stack.new(Ids.STONE,64)
+    var before: int = game.drops.get_child_count()
+    game.get_chest_slots(cabinet)[25] = Stack.new(Ids.WHEAT,9)
+    game._on_open_ui(Blocks.ACT_CHEST,cabinet)
+    ui._on_slot_pressed(ui._extra_views[25],MOUSE_BUTTON_RIGHT)
+    check(ui.cursor.count==5 and ui._chest_slots[25].count==4,"divide a pilha no armário")
+    ui.close()
+    check(game.get_chest_slots(cabinet)[25].count==9 and game.drops.get_child_count()==before,"mochila cheia devolve a metade ao armário")
+    inv.slots[3] = null
+    game._on_open_ui(Blocks.ACT_CHEST,cabinet)
+    ui._on_slot_pressed(ui._extra_views[25],MOUSE_BUTTON_LEFT)
+    ui.close()
+    check(inv.count_of(Ids.WHEAT)==9 and game.get_chest_slots(cabinet)[25]==null,"havendo espaço, a pilha do cursor volta à mochila")
+    var barrel := shelf + Vector3i.DOWN
+    var contents: Array = game.get_chest_slots(barrel)
+    contents.fill(null)
+    contents[0] = Stack.new(Ids.APPLE,3)
+    game._on_open_ui(Blocks.ACT_CHEST,barrel)
+    ui._on_slot_pressed(ui._extra_views[0],MOUSE_BUTTON_LEFT)
+    var production = preload("res://scripts/systems/village_work.gd").new()
+    production.index(game,town)
+    production.store_goods(barrel,Ids.WHEAT,Vector3(barrel))
+    ui.close()
+    check(contents[0]!=null and contents[0].id==Ids.WHEAT and contents[1]!=null and contents[1].id==Ids.APPLE and contents[1].count==3,
+        "reposição do barril durante o arraste preserva ambas as pilhas")
+    game._on_open_ui(Blocks.ACT_CHEST,shelf)
+    ui._shelf_button.button_pressed = false
+    ui._on_slot_pressed(ui._extra_views[26],MOUSE_BUTTON_LEFT)
+    ui._shelf_button.button_pressed = true
     game.save_game()
+    check(ui.cursor.art==art and ui._chest_slots[26]==null and ui._book.visible,"salvar preserva o arraste e a receita aberta")
+    check(game.meta.player.craft_recovery.is_empty(),"uma única cópia do escudo salvo na estante")
     var world_id: String = game.world_id
     root.get_node("Game").start_world(world_id)
     await scene_changed
@@ -259,12 +293,17 @@ func run() -> void:
     while not game.started:
         await physics_frame
     check(game.get_chest_slots(chest).count(null) == 27, "saque não reaparece após salvar e reabrir")
+    game._on_open_ui(Blocks.ACT_CHEST,shelf)
     for cell: Vector3i in [cabinet,shelf]:
         var stored = game.get_chest_slots(cell)[26]
         check(stored != null and stored.id == Ids.SHIELD and stored.durability == 71 and stored.art == art, "persistência do móvel")
         var count: int = game.drops.get_child_count()
         game.interaction._break_block(cell)
         check(game.drops.get_child_count() == count + 1, "queda única do conteúdo")
+        check(game.inv_ui.visible == (cell != shelf),"somente a quebra do móvel aberto fecha sua grade")
+        if game.drops.get_child_count() > count:
+            var drop = game.drops.get_child(count)
+            check(drop.item_id == Ids.SHIELD and drop.art == art and drop.durability == 71,"queda do escudo conserva brasão e durabilidade")
         var furniture := Ids.CABINET if cell == cabinet else Ids.BOOKCASE
         game.interaction.target = {"pos":cell+Vector3i.DOWN,"id":Ids.STONE,"normal":Vector3i.UP}
         check(game.interaction._try_place(Stack.new(furniture)) and game.get_chest_slots(cell).count(null)==27,"móvel recolocado vazio")

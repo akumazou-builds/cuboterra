@@ -697,6 +697,7 @@ func get_chest_slots(pos: Vector3i, original: int = -1) -> Array:
 func spill_chest(pos: Vector3i, previous: int = -1) -> void:
     var key: String = "%d,%d,%d" % [pos.x, pos.y, pos.z]
     var arr := get_chest_slots(pos, previous)
+    inv_ui.storage_removed(arr)
     for s in arr:
         if s != null:
             drops.spawn(Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5), s.id, s.count, s.durability, Vector3.ZERO, s.protection, s.art)
@@ -759,13 +760,15 @@ func _on_furnace_block_changed(pos: Vector3i, previous: int, current: int) -> vo
     furnaces.erase(pos)
 
 
-func _world_entities_to_dict() -> Dictionary:
+func _world_entities_to_dict(restore := {}) -> Dictionary:
     var out: Dictionary = {}
     for key in chests:
         var arr: Array = chests[key]
         var packed: Array = []
         for s in arr:
             packed.append(inventory.pack_slot(s))
+        if not restore.is_empty() and is_same(restore.slots,arr):
+            packed[restore.index] = inventory.pack_slot(restore.stack)
         out[str(key)] = {"type": 3, "slots": packed}
     for pos: Vector3i in furnaces:
         out["%d,%d,%d" % [pos.x, pos.y, pos.z]] = furnaces[pos].serialize(inventory)
@@ -806,6 +809,7 @@ func _restore_world_entities() -> void:
 func save_game() -> void:
     if world == null or player == null:
         return
+    var restore: Dictionary = inv_ui.storage_return()
     if started:
         var p: Vector3 = player.seat_exit if player.seated else player.global_position
         meta["player"] = {
@@ -813,7 +817,7 @@ func save_game() -> void:
             "health": stats.health, "hunger": stats.hunger, "air": stats.air,
             "flying": player.flying, "inventory": inventory.serialize(), "heat": inventory.furnace_heat,
             "selected": interaction.selected, "active_hand": interaction.active_hand, "dead": stats.dead,
-            "craft_recovery": inv_ui.recovery_stacks(),
+            "craft_recovery": inv_ui.recovery_stacks(restore.is_empty()),
         }
     meta["spawn"] = [_spawn_xz.x, _spawn_xz.y]
     meta["statistics"] = action_stats
@@ -827,7 +831,7 @@ func save_game() -> void:
     meta["render_distance"] = Settings.render_distance
     SaveManager.save_meta(world_id, meta)
     world.save_modified_chunks()
-    SaveManager.save_entities(world_id, _world_entities_to_dict())
+    SaveManager.save_entities(world_id, _world_entities_to_dict(restore))
 
 
 func _leave_to_menu() -> void:

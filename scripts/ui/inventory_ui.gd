@@ -49,6 +49,7 @@ var _palette_group: VBoxContainer
 var _drag_from: Control
 var _drag_start := Vector2.ZERO
 var _chest_slots: Array = []
+var _storage_origin := -1
 
 
 func setup(g: Node) -> void:
@@ -256,6 +257,7 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
     _shelf_button.set_pressed_no_signal(false)
     _show_book(false)
     mode = kind
+    _storage_origin = -1
     cursor = null
     _clear_right()
     if kind == MODE_WORKBENCH:
@@ -305,7 +307,11 @@ func close() -> void:
     for stack in _craft_slots:
         _return_stack(stack)
     _craft_slots.fill(null)
-    _return_stack(cursor)
+    var restore := storage_return()
+    if restore.is_empty():
+        _return_stack(cursor)
+    else:
+        _chest_slots[restore.index] = restore.stack
     cursor = null
     _drag_from = null
     visible = false
@@ -314,12 +320,38 @@ func close() -> void:
     closed.emit()
 
 
-func recovery_stacks() -> Array:
+func storage_removed(slots: Array) -> void:
+    if visible and mode == MODE_CHEST and is_same(_chest_slots,slots):
+        close()
+
+
+# Uma pilha retirada do móvel pode ficar no cursor mesmo com a mochila cheia.
+# Calcular a devolução sem alterar a grade durante um salvamento automático.
+func storage_return() -> Dictionary:
+    if not visible or mode != MODE_CHEST or cursor == null or _storage_origin < 0:
+        return {}
+    if game.inventory.can_add(cursor.id,cursor.count):
+        return {}
+    # Tentar primeiro a origem. O barril pode ter recebido produção durante o arraste.
+    for offset in _chest_slots.size():
+        var i := (_storage_origin + offset) % _chest_slots.size()
+        var other = _chest_slots[i]
+        if other == null:
+            return {"slots":_chest_slots,"index":i,"stack":cursor}
+        if (other.id == cursor.id and other.durability == cursor.durability and other.protection == cursor.protection
+                and other.art == cursor.art and other.count + cursor.count <= cursor.max_count()):
+            var merged = cursor.clone()
+            merged.count += other.count
+            return {"slots":_chest_slots,"index":i,"stack":merged}
+    return {}
+
+
+func recovery_stacks(include_cursor := true) -> Array:
     var packed: Array = []
     for stack in _craft_slots:
         if stack != null:
             packed.append(game.inventory.pack_slot(stack))
-    if cursor != null:
+    if include_cursor and cursor != null:
         packed.append(game.inventory.pack_slot(cursor))
     return packed
 
@@ -505,6 +537,7 @@ func _click(arr: Array, i: int, button: int) -> void:
             return
         if i == 0 and Crafting.smelt_result(cursor.id) == 0:
             return
+    var previous = cursor
     if button == MOUSE_BUTTON_LEFT:
         if cursor == null:
             if s != null:
@@ -539,6 +572,8 @@ func _click(arr: Array, i: int, button: int) -> void:
                 cursor.count -= 1
             if cursor != null and cursor.count <= 0:
                 cursor = null
+    if cursor != previous:
+        _storage_origin = i if mode == MODE_CHEST and is_same(arr,_chest_slots) else -1
 
 
 func refresh() -> void:
