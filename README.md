@@ -209,3 +209,19 @@ Shift + clique esquerdo move pilhas entre a barra rápida (1 a 9) e a mochila. P
 - Para ajustar os gráficos, abra Esc → Configurações → Gráficos. Ajuste distância ativa, velocidade de geração, efeitos, atlas PNG de 512×512, áudio, controles e preferência de mão. Use assets/textures/atlas.png como modelo. Em Áudio, confira a saída com Testar som.
 
 Consulte [créditos](LICENSES.txt) e os avisos em assets/audio antes de distribuir gravações e pacotes. Veja o [checklist](CHECKLIST_DE_BUILD.md) antes de cada build.
+
+## Primeira exploração da fase 5
+
+Crie um mundo novo para explorar a rede de salões. Nos mundos anteriores,
+a geração permanece igual. Em um mundo de teste, use o modo espectador
+para localizar uma entrada interna da Mina do Sino Partido. Coordenadas XYZ
+das passagens verificadas automaticamente na escala normal.
+
+| Semente | X | Y | Z |
+|---|---:|---:|---:|
+| 1557406479 | -191 | 18 | 340 |
+| 121126 | -984 | 11 | 310 |
+| 1 | -808 | 11 | 423 |
+
+As marcações no piso indicam o futuro portão, o selo e o atalho. As
+passagens estão abertas. Brocaço e suas recompensas ainda não estão ativos.

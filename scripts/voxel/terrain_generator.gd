@@ -6,6 +6,7 @@ const Ids = preload("res://scripts/core/ids.gd")
 const Villages = preload("res://scripts/voxel/villages.gd")
 
 const CaveNetwork = preload("res://scripts/voxel/cave_network.gd")
+const Mine = preload("res://scripts/voxel/mine_builder.gd")
 const SEA_LEVEL := 40
 
 var seed_value: int = 0
@@ -184,6 +185,8 @@ func generate_chunk(chunk) -> void:
     if cave_layout == 1:
         CaveNetwork.carve(blocks, hmap, x0, z0, seed_value)
     _place_ores(blocks, rng)
+    if cave_layout == 1:
+        Mine.stamp(blocks, hmap, x0, z0, seed_value)
     _place_rocks(blocks, hmap, bio, rng)
     _place_trees(blocks, x0, z0)
     _place_plants(blocks, hmap, bio, x0, z0)

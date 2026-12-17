@@ -108,3 +108,11 @@ recuperação automática de arquivos corrompidos.
 check_block_ids passou 2.587 verificações. check_chunk_migration passou 24
 casos do codec experimental CBT2, incluindo paleta, u16, integridade e IDs.
 Não há migração automática nem uso de blocos acima de 255 no jogo.
+
+## Montagem da mina
+
+MineBuilder ocupa regiões selecionadas por semente. Usa apenas blocos
+existentes, com escada de acesso, salas de madeira e pedra, luminárias,
+corredores de três blocos e arena. O terreno raso pode truncar a estrutura.
+check_mine verificou as três entradas do README, a passagem, o espaço da
+arena e a ordem de geração. A validação foi geométrica, sem controle humano.
