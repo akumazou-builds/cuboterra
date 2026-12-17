@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## 0.1.3.5 · em desenvolvimento
+
+As dez falhas de comércio observadas no 4.8 não se repetiram na primeira execução headless de 36a6faa no 4.7.2 (79 PASS). Manter a comparação. Verificar avisos de encerramento em ai_audio e fauna_appearance. A validação gráfica e os 300 FPS no i3 continuam pendentes.
+
 ## 0.1.3.4 · pendências após o encerramento nos fontes
 
 - Em Linux com Godot 4.8 headless, check_phase2.gd na semente 1 registrou 68 verificações positivas e 10 falhas em ferraria e comércio. A comparação com os fontes de b517b34 reproduziu os mesmos dez nomes de falha. O ferreiro estava em (74.50002, 59.001, 45.59286), com alvo (77, 59, 45). Investigar navegação e ocupação na 4.7.2 antes de mudar a IA.

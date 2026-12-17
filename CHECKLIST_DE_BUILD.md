@@ -1,5 +1,11 @@
 # Verificações da build
 
+## 0.1.3.5 · em desenvolvimento
+
+- [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
+- [ ] Validar migração em cópias de saves, cortes de energia, compatibilidade e uso dos novos itens.
+- [ ] Medir RAM do processo e quadros no equipamento de referência.
+
 ## 0.1.3.4 · encerramento nos fontes
 
 - [x] Rodar check_skins.gd, check_livery.gd, check_fauna_appearance.gd, check_ai_audio.gd, check_phase3.gd e check_release.gd em dados descartáveis no Linux headless 4.8.

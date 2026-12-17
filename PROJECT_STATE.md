@@ -1,4 +1,6 @@
-# Continuidade · Cuboterra 0.1.3.4 · fase 4 encerrada nos fontes
+# Cuboterra 0.1.3.5 · fase 5 em desenvolvimento
+
+Base 36a6faa na dev/0.1.3.5. Consulte [FASE_5.md](FASE_5.md) para os resultados no Godot 4.7.2. Sem exportação.
 
 ## Transição para a fase 5
 

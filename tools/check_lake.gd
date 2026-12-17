@@ -8,7 +8,7 @@ func verify(value, title):
 func run():
     change_scene_to_file("res://scenes/main_menu.tscn")
     await scene_changed
-    verify(current_scene.GAME_VERSION == "0.1.3.3","release")
+    verify(current_scene.GAME_VERSION == "0.1.3.5","release")
     current_scene._seed_random.button_pressed = false
     current_scene._seed_edit.text = "12345"
     current_scene._on_create_confirm()

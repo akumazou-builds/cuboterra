@@ -1,8 +1,8 @@
 # Próximos passos
 
-## 0.1.3.5 · próxima fase
+## 0.1.3.5 · em desenvolvimento
 
-Planejar cavernas, dungeons e progressão de chefes antes de implementar. Conferir a geração existente, persistência dos chunks, limites de IDs, iluminação, navegação e custo da simulação. Preservar mundos antigos e as demais fases.
+Seguir o percurso aprovado em [FASE_5.md](FASE_5.md), com migração de IDs antes de novos materiais.
 
 ## 0.1.3.4 · validação gráfica pendente
 
