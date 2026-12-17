@@ -342,7 +342,7 @@ jogador. Minerar o apoio remove a peça sem transferi-la para a
 camada de cima. O material é opaco, sem emissão ou luz 3D; a
 ambientação não muda inteiros de luz, colisões, geração,
 registros de vitória, formato de save ou catálogo de itens.
-Ainda não há Vitral, minério coletável ou recompensa nessa câmara.
+Não há minério coletável ou recompensa física nessa câmara.
 
 Godot 4.7.2 headless: 15 verificações na cena, 18 de compatibilidade
 e persistência, 49 na sonda de teto, 13 no plano e 7 na geometria.
@@ -351,6 +351,38 @@ A câmara de referência produziu oito âncoras, cinco malhas opacas
 reconstruíram a malha. A comparação dos inteiros de luz e das
 condições de surgimento de mobs em 42 pontos ficou idêntica. Não
 mede visual em janela ou FPS.
+
+### Vitral · desafio opcional
+
+Em Sobrevivência com layout 2, uma Catedral apta recebe um pedestal. O
+terreno permanece natural. Na referência 1557406479, região (-4,3),
+o piso é de 9×9 em Y=10, com pedestal em (-420.5,10,423.5) e guardião
+em (-424.5,10,425.5). O acesso pelo leste é caminhável. Duas faixas
+ortogonais anunciam a refração; os quadrantes laterais são seguros.
+Só é possível ferir o Vitral com a guarda aberta após o ataque.
+
+Sair da arena interrompe o ataque e suspende o chefe; sair da Catedral
+descarta a luta. Mexer no piso ou na entrada do patamar invalida o
+ponto se a arena deixa de ser segura. Vitória fica na região original
+mesmo se o jogador sai da Catedral no mesmo instante da derrota.
+O save grava só a vitória por região, sem adicionar item, ID, luz
+dinâmica ou alteração no terreno gerado. CBT1 segue padrão.
+
+Godot Standard 4.7.2 headless: 15 verificações de arena, 27 de
+persistência, 38 do combate, 12 do ciclo de cena e 18 do modelo e das
+faixas. A geometria do aviso
+coincidiu com o teste de dano em 2.209 pontos amostrados. O combate
+e a transição de dono foram exercitados separadamente. Rode o playtest
+`tools/check_vitral_scene.gd` sem `--fixed-fps`, pois o intervalo entre
+golpes usa o relógio real. Um teste extra
+reabriu e salvou o mesmo mundo na revisão anterior, sem apagar a
+vitória ou mudar estados de Brocaço e Dona Brota. O teste de pico PCM
+da ovelha reproduziu a mesma falha na revisão-base, não no Vitral.
+A bancada leu 571 voxels na chegada (367 da arena e 204 da decoração)
+e nenhum em repouso ou em 80 movimentos locais com o pedestal. Sem
+alterações nos inteiros de luz em 42 pontos. Os 1.500 ticks controlados
+do chefe tiveram p50 de 3 µs e p95 de 3–4 µs de script nas sondas; isso não mede o tempo do
+quadro. Ainda faltam verificação gráfica, escuta em janela e medição no i3.
 
 
 ## Proteção dos arquivos

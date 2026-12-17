@@ -2,14 +2,14 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
-Os primeiros passes das Grutas das Raízes e Galerias Ferruginosas usam decoração sobre cavernas existentes. Ferruginosas e Catedrais de Cristal não acrescentam loot nem minério novo. A Catedral ainda não ativa Vitral. Dona Brota é opcional e não aparece quando o salão não oferece base firme e seca. Sem novo loot ou material nessa etapa; animações, sinais e som ainda precisam de validação em janela.
+Os primeiros passes das Grutas das Raízes e Galerias Ferruginosas usam decoração sobre cavernas existentes. Ferruginosas e Catedrais de Cristal não acrescentam loot nem minério novo. Vitral e Dona Brota são opcionais e só aparecem onde o piso passa a verificação local. Vitral exige uma Catedral com patamar seco, plano e livre de 9×9 e é invocado em Sobrevivência. Sem novo loot ou material nessa etapa; animações, sinais e som ainda precisam de validação em janela.
 
 
 CBT2 experimental não amplia a grade do jogo nem converte mundos normais. Os testes validam arquivos isolados no Linux; custo de I/O, resistência a desligamento e reversão por ferramenta de usuário no Windows ainda não foram medidos. Um mundo trial v4 é invisível na lista normal e não abre em versões antigas.
 
 A mina pode ficar incompleta sob terreno raso, e uma região sem patamar seco e seguro não recebe acesso pela superfície. O confronto só fica ativo nos mundos que foram criados com brocaco_layout 1; isso preserva os mundos que já tinham as passagens abertas. As barreiras fecham os corredores previstos, sem impedir a mineração ao redor. A leitura do combate nas duas câmeras e o áudio exigem validação gráfica; a máquina de teste não abriu uma janela do Godot. O selo ainda não ativa Odran. A suíte phase3 em e121439 deixou dois objetos pendentes ao encerrar. Conferir custo de revalidar o destino em HD e recuperar alterações se faltar espaço em disco.
 
-As dez falhas de comércio observadas no 4.8 não se repetiram na primeira execução headless de 36a6faa no 4.7.2 (79 PASS). Manter a comparação. Verificar avisos de encerramento em ai_audio e fauna_appearance. A validação gráfica e os 300 FPS no i3 continuam pendentes.
+As dez falhas de comércio observadas no 4.8 não se repetiram na primeira execução headless de 36a6faa no 4.7.2 (79 PASS). Manter a comparação. Verificar avisos de encerramento em ai_audio e fauna_appearance. O teste headless de pico PCM da ovelha também falha na base 63e9cf3; não mede a escuta em janela. Alguns ensaios headless acima da cadência real também registram instâncias de reprodução WAV no encerramento; não sobram atores ou contatos do encontro. A validação gráfica e os 300 FPS no i3 continuam pendentes.
 
 ## 0.1.3.4 · pendências após o encerramento nos fontes
 

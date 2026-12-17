@@ -1,0 +1,287 @@
+extends Node3D
+## Um desafio voluntário, local a uma Catedral. Sem trabalho periódico.
+const Arena = preload("res://scripts/voxel/vitral_arena_plan.gd")
+const Boss = preload("res://scripts/entities/vitral_boss.gd")
+const Visual = preload("res://scripts/entities/vitral_visual.gd")
+const Progress = preload("res://scripts/core/vitral_progress.gd")
+
+var game: Node3D
+var world: Node3D
+var pedestal: Node3D
+var boss: Node3D
+var warning: Node3D
+var current_region := Vector2i.ZERO
+var duel_bounds := AABB()
+var _interior := false
+var _awake := false
+var _victory_save_queued := false
+var _pending_terrain_repair := false
+var _cathedral := {}
+var arena := {}
+
+
+func setup(owner_game: Node3D) -> void:
+    game = owner_game
+    world = game.world
+    game.root_grotto.cathedral_entered.connect(_on_enter)
+    game.root_grotto.cathedral_exited.connect(_on_leave)
+    world.simulation_activated.connect(_on_chunk)
+    world.simulation_deactivated.connect(_on_deactivate)
+    world.block_changed.connect(_on_block)
+    game.player.moved_cell.connect(_update_duel)
+    game.player.teleported.connect(_update_duel)
+    game.stats.died.connect(_on_player_died)
+
+
+func _on_enter(region: Vector2i, plan: Dictionary) -> void:
+    current_region = region
+    _cathedral = plan
+    _interior = true
+    _prepare()
+
+
+func _on_leave() -> void:
+    _interior = false
+    _pending_terrain_repair = false
+    _cathedral = {}
+    _clear_arena()
+
+
+func _on_chunk(key: Vector2i) -> void:
+    if not _interior or not arena.is_empty():
+        return
+    var center: Vector3i = _cathedral.center
+    var middle := Vector2i(center.x >> 4, center.z >> 4)
+    if absi(middle.x - key.x) <= 1 and absi(middle.y - key.y) <= 1:
+        _prepare()
+
+
+func _on_deactivate(key: Vector2i) -> void:
+    if arena.is_empty():
+        return
+    var approach: Vector3 = arena.approach
+    var first := duel_bounds.position.min(approach)
+    var last := (duel_bounds.end - Vector3.ONE * 0.01).max(approach)
+    if (key.x >= (floori(first.x) >> 4) and key.x <= (floori(last.x) >> 4)
+            and key.y >= (floori(first.z) >> 4) and key.y <= (floori(last.z) >> 4)):
+        _clear_arena()
+
+
+func _on_block(cell: Vector3i, _old: int, _new: int) -> void:
+    if not _interior:
+        return
+    if arena.is_empty():
+        if _pending_terrain_repair:
+            var offset: Vector3i = cell - _cathedral.center
+            if (absi(offset.x) <= 10 and absi(offset.z) <= 10
+                    and offset.y >= -Arena.MAX_FLOOR_DROP - 1 and offset.y <= Arena.HEADROOM):
+                _prepare()
+        return
+    var watched := AABB(duel_bounds.position - Vector3(1.0, 2.0, 1.0),
+        duel_bounds.size + Vector3(2.0, 2.0, 2.0))
+    if not watched.has_point(Vector3(cell) + Vector3(0.5, 0.5, 0.5)):
+        return
+    var was_fighting: bool = is_instance_valid(boss) and boss.hp > 0.0
+    var candidate := Arena.resolve(world, _cathedral)
+    if candidate == arena:
+        return
+    _clear_arena()
+    _pending_terrain_repair = candidate.is_empty() and not Progress.is_defeated(game.meta, current_region)
+    _prepare(candidate, true)
+    if was_fighting:
+        game.hud.add_message("O piso da Catedral mudou. O duelo foi interrompido.")
+
+
+func _prepare(candidate: Dictionary = {}, resolved: bool = false) -> void:
+    if not _interior or Progress.is_defeated(game.meta, current_region):
+        return
+    if not resolved:
+        candidate = Arena.resolve(world, _cathedral)
+    if candidate.is_empty():
+        return
+    _pending_terrain_repair = false
+    arena = candidate
+    duel_bounds = candidate.bounds
+    pedestal = Node3D.new()
+    pedestal.name = "PedestalDoVitral"
+    pedestal.position = candidate.pedestal
+    var gem := MeshInstance3D.new()
+    var crystal := BoxMesh.new()
+    crystal.size = Vector3(0.50, 0.48, 0.50)
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color("#a077e1")
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    crystal.material = material
+    gem.mesh = crystal
+    gem.rotation = Vector3(PI * 0.25, PI * 0.25, 0.0)
+    gem.position.y = 0.29
+    gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    pedestal.add_child(gem)
+    var label := _make_label("Vitral\nBotão direito para desafiar", 0.83, 36)
+    pedestal.add_child(label)
+    add_child(pedestal)
+
+
+func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
+    if not _interior or not is_instance_valid(pedestal) or is_instance_valid(game.mobs.encounter_actor):
+        return false
+    var box := AABB(pedestal.global_position - Vector3(0.40, 0.0, 0.40), Vector3(0.80, 0.65, 0.80))
+    var limit: float = minf(reach, float(target.get("dist", reach)))
+    if box.intersects_segment(origin, origin + direction * limit) == null:
+        return false
+    if not duel_bounds.has_point(game.player.global_position):
+        game.hud.add_message("Entre no salão para desafiar o Vitral.")
+        return true
+    var candidate := Arena.resolve(world, _cathedral)
+    if candidate != arena:
+        _clear_arena()
+        _prepare(candidate, true)
+        game.hud.add_message("O espaço do desafio mudou.")
+        return true
+    _summon()
+    return true
+
+
+func _summon() -> void:
+    _remove_pedestal()
+    var actor := Boss.new()
+    boss = actor
+    actor.position = arena.boss
+    add_child(actor)
+    var model := Visual.new()
+    actor.configure(world, duel_bounds, game.player, model, float(arena.radius))
+    model.fall_finished.connect(_on_fall_finished.bind(actor), CONNECT_ONE_SHOT)
+    actor.telegraph.connect(_show_cross.bind(&"windup", actor))
+    actor.refraction_at.connect(_show_refraction.bind(actor))
+    actor.telegraph_cleared.connect(_clear_cross.bind(actor))
+    actor.phase_changed.connect(_on_phase_changed.bind(actor))
+    actor.defeated.connect(_on_victory.bind(actor, current_region))
+    var label := _make_label("Vitral  %d/%d" % [ceili(actor.hp), Boss.MAX_HP], 2.48, 40)
+    actor.add_child(label)
+    actor.damaged.connect(func(_amount: float) -> void:
+        if boss == actor:
+            label.text = ("Vitral  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
+                if actor.hp > 0.0 else "Vitral derrotado"))
+    game.mobs.encounter_actor = actor
+    _awake = false
+    _update_duel(game.player.global_position)
+    game.hud.add_message("Vitral despertou. Saia das faixas e ataque quando o brilho baixar!")
+
+
+func _make_label(value: String, height: float, size: int) -> Label3D:
+    var label := Label3D.new()
+    label.position.y = height
+    label.text = value
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.font_size = size
+    label.pixel_size = 0.009
+    label.modulate = Color("#e5d5fc")
+    return label
+
+
+func _update_duel(pos: Vector3) -> void:
+    if not is_instance_valid(boss) or boss.hp <= 0.0:
+        return
+    var should_wake := duel_bounds.has_point(pos)
+    if should_wake == _awake and should_wake == boss.is_physics_processing():
+        return
+    var actor := boss
+    _awake = should_wake
+    actor.set_active(_awake)
+    if not should_wake and boss == actor:
+        _clear_cross(actor)
+
+
+func _show_cross(point: Vector3, length: float, width: float, _seconds: float, phase: StringName, actor: Node3D) -> void:
+    if boss != actor or not _awake:
+        return
+    if not is_instance_valid(warning):
+        warning = Visual.CrossVisual.new()
+        warning.name = "FaixasDoVitral"
+        add_child(warning)
+    warning.set_cross(point, length, width, phase)
+
+
+func _show_refraction(point: Vector3, length: float, width: float, actor: Node3D) -> void:
+    _show_cross(point, length, width, 0.0, &"refraction", actor)
+
+
+func _on_phase_changed(phase: StringName, actor: Node3D) -> void:
+    if phase == &"exposed" or phase == &"idle" or phase == &"dead":
+        _clear_cross(actor)
+
+
+func _clear_cross(actor: Node3D) -> void:
+    if boss == actor and is_instance_valid(warning):
+        warning.hide()
+
+
+func _remove_pedestal() -> void:
+    if is_instance_valid(pedestal):
+        pedestal.hide()
+        pedestal.queue_free()
+    pedestal = null
+
+
+func _clear_arena() -> void:
+    arena = {}
+    duel_bounds = AABB()
+    _remove_pedestal()
+    _remove_boss()
+
+
+func _remove_boss() -> void:
+    var actor := boss
+    boss = null
+    _awake = false
+    if is_instance_valid(warning):
+        warning.hide()
+        warning.queue_free()
+    warning = null
+    if is_instance_valid(actor):
+        if game.mobs.encounter_actor == actor:
+            game.mobs.encounter_actor = null
+        actor.hide()
+        actor.queue_free()
+        actor.set_active(false)
+
+
+func _on_player_died() -> void:
+    if is_instance_valid(boss) and boss.hp > 0.0:
+        _clear_arena()
+        _prepare()
+
+
+func _on_fall_finished(actor: Node3D) -> void:
+    if boss == actor and actor.hp <= 0.0:
+        _remove_boss()
+
+
+func _on_victory(actor: Node3D, original_region: Vector2i) -> void:
+    # Nunca limpe o ator de outra arena a partir de um sinal reentrante.
+    if not Progress.record_victory(game.meta, original_region):
+        return
+    if game.mobs.encounter_actor == actor:
+        game.mobs.encounter_actor = null
+    if boss == actor:
+        _awake = false
+        if is_instance_valid(warning):
+            warning.hide()
+            warning.queue_free()
+            warning = null
+    if _interior and current_region == original_region:
+        _remove_pedestal()
+    game.count_event("Chefes derrotados")
+    game.hud.add_message("Vitral derrotado. A Catedral voltou ao silêncio.")
+    # O golpe ainda termina desgaste, exaustão e estatísticas no mesmo tick.
+    if not _victory_save_queued:
+        _victory_save_queued = true
+        _save_victory.call_deferred()
+
+
+func _save_victory() -> void:
+    _victory_save_queued = false
+    if not is_instance_valid(game) or not game.is_inside_tree() or game.is_queued_for_deletion():
+        return
+    if not game.save_game():
+        game.hud.add_message("Não foi possível gravar a vitória. Tente salvar novamente.")

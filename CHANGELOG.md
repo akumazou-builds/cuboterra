@@ -3,6 +3,8 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Descarta cliques de ataque e uso pendentes ao pausar, em vez de aplicá-los ao voltar.
+- Vitral nas Catedrais com piso apto: pedestal voluntário, duas faixas visuais no piso (sem iluminação dinâmica), guarda que só abre após a refração e vitória persistente. Sem novo item.
 - Primeiro visual das Catedrais de Cristal: agulhas opacas em salões raros e altos, sem luz adicional, minério novo ou alterações no terreno salvo.
 - Primeiro visual das Galerias Ferruginosas: crostas secas em paredes naturais, sem mudar minério, colisão ou saves.
 - Dona Brota nas Grutas com arena apta: desafio por interação, erupção anunciada, janela de vulnerabilidade e vitória por região, sem novo item.

@@ -132,6 +132,12 @@ func _switch_hand() -> void:
         inventory.changed.emit()
 
 
+## A desativação pode acontecer antes do próximo tick (Esc logo após clique).
+func cancel_pending_input() -> void:
+    _attack_pending = false
+    _use_pending = false
+
+
 func _unhandled_input(event: InputEvent) -> void:
     if player == null or player.spectator or not player.input_enabled or player.frozen:
         return
@@ -175,8 +181,7 @@ func _physics_process(delta: float) -> void:
     if not player.input_enabled or player.frozen or player.spectator or player.seated or is_instance_valid(player.mount):
         _stop_mining()
         _eat_time = 0.0
-        _attack_pending = false
-        _use_pending = false
+        cancel_pending_input()
         _aim_revision = -1
         target = {}
         _outline.visible = false
@@ -562,6 +567,9 @@ func _handle_use(delta: float) -> void:
             return
         var brota = get_parent().dona_brota_encounter
         if brota != null and brota.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
+            return
+        var vitral = get_parent().vitral_encounter
+        if vitral != null and vitral.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
             return
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())

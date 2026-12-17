@@ -255,7 +255,11 @@ não novos minérios coletáveis.
 
 Nessa semente há também uma Catedral de Cristal alta na região
 (-4,3), com piso perto de (-430, 9, 425). As agulhas facetadas no
-teto são decoração, ainda sem encontro ou saque.
+teto são decoração. Na mesma Catedral, entre no piso plano e use o
+botão direito no pedestal em (-420.5, 10, 423.5) para desafiar Vitral
+em Sobrevivência. Esquive para um dos cantos quando as duas faixas
+marcarem o chão e ataque quando a guarda abrir. A vitória é salva por
+região e ainda não concede um item.
 
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. O selo é um troféu nesta etapa; seu uso na

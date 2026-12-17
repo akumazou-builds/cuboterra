@@ -7,7 +7,8 @@ Já há rede de salões e um primeiro encontro na Mina do Sino Partido. Antes de
 Revisar em janela o primeiro visual das Grutas das Raízes e os sinais
 da Dona Brota antes de replicar o sistema para outros ambientes
 subterrâneos. Integrar a recompensa física em etapa separada. Validar em janela
-a leitura das agulhas e dos acessos altos antes do encontro de Vitral.
+a leitura das agulhas, dos acessos altos e do contraste das faixas e da
+guarda do Vitral nas duas câmeras.
 
 Seguir o percurso aprovado em [FASE_5.md](FASE_5.md). CBT2 já tem um caminho experimental isolado; antes de disponibilizá-lo para mundos normais, medir no Windows, testar recuperação fora do processo e ampliar a representação dos blocos em memória. Manter IDs legados.
 

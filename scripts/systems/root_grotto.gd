@@ -3,6 +3,8 @@ extends Node3D
 ## Nenhum dado de geração, colisão ou salvamento é alterado.
 signal interior_entered(region: Vector2i, plan: Dictionary)
 signal interior_exited
+signal cathedral_entered(region: Vector2i, plan: Dictionary)
+signal cathedral_exited
 
 const Plan = preload("res://scripts/voxel/root_grotto_plan.gd")
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
@@ -80,6 +82,8 @@ func _on_player_cell(p: Vector3) -> void:
     _near = true
     if theme == &"roots":
         interior_entered.emit(region, plan)
+    elif theme == &"crystal":
+        cathedral_entered.emit(region, plan)
     for key: Vector2i in _candidates_by_chunk:
         _on_activate(key)
 
@@ -251,6 +255,8 @@ func _remove_chunk(key: Vector2i) -> void:
 func _leave() -> void:
     if _near and theme == &"roots":
         interior_exited.emit()
+    elif _near and theme == &"crystal":
+        cathedral_exited.emit()
     for key: Vector2i in sites_by_chunk.keys():
         _remove_chunk(key)
     _edited.clear()

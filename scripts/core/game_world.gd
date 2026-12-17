@@ -80,6 +80,7 @@ var chat: Control
 var mine_encounter: Node3D
 var root_grotto: Node3D
 var dona_brota_encounter: Node3D
+var vitral_encounter: Node3D
 
 
 var petals = preload("res://scripts/systems/cherry_petals.gd").new()
@@ -126,6 +127,10 @@ func _ready() -> void:
             dona_brota_encounter = preload("res://scripts/systems/dona_brota_encounter.gd").new()
             add_child(dona_brota_encounter)
             dona_brota_encounter.setup(self)
+            if not creative:
+                vitral_encounter = preload("res://scripts/systems/vitral_encounter.gd").new()
+                add_child(vitral_encounter)
+                vitral_encounter.setup(self)
     _restore_world_entities()
     add_child(residents)
     residents.setup(self)
@@ -353,6 +358,8 @@ func _build_death() -> void:
 
 func set_gameplay(on: bool) -> void:
     player.input_enabled = on
+    if not on and is_instance_valid(interaction):
+        interaction.cancel_pending_input()
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
 
 
