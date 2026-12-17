@@ -85,6 +85,7 @@ var barao_encounter: Node3D
 var ferrum_encounter: Node3D
 var ardelume_encounter: Node3D
 var odran_ritual: Node3D
+var odran_encounter: Node3D
 
 
 var petals = preload("res://scripts/systems/cherry_petals.gd").new()
@@ -144,6 +145,9 @@ func _ready() -> void:
                 odran_ritual = preload("res://scripts/systems/odran_ritual.gd").new()
                 add_child(odran_ritual)
                 odran_ritual.setup(self)
+                odran_encounter = preload("res://scripts/systems/odran_encounter.gd").new()
+                add_child(odran_encounter)
+                odran_encounter.setup(self)
                 if world.generator.silent_lakes_layout == 1:
                     barao_encounter = preload("res://scripts/systems/barao_encounter.gd").new()
                     add_child(barao_encounter)

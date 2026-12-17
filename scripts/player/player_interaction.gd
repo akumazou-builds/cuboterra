@@ -583,6 +583,9 @@ func _handle_use(delta: float) -> void:
         var ritual = get_parent().odran_ritual
         if ritual != null and ritual.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
             return
+        var odran = get_parent().odran_encounter
+        if odran != null and odran.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
+            return
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
     if s != null and s.id in [Ids.BUCKET, Ids.WATER_BUCKET]:

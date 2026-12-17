@@ -305,7 +305,7 @@ func arm_gate(point: Vector3, baseline: Dictionary, base_lights: Array[int]) -> 
     result(disk_bytes() == still_armed and RitualProgress.is_armed(game.meta, GARDEN_REGION) \
         and game.inventory.serialize() == pre_bag and game.drops.get_child_count() == 0 and no_actors()
         and opening_events == [GARDEN_REGION] and hud_contains_gate("O ritual já foi aberto"),
-        "clique depois do reload não repete ritual nem inicia combate nesta revisão")
+        "clique no altar ritual após reload não repete o rito nem inicia combate")
     completed_ritual = true
 
 

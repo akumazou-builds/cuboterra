@@ -6,14 +6,14 @@ Já há rede de salões e um primeiro encontro na Mina do Sino Partido. Antes de
 
 Revisar em janela o primeiro visual das Grutas das Raízes e os sinais
 da Dona Brota antes de replicar o sistema para outros ambientes
-subterrâneos. Os selos físicos do Brocaço, da Dona Brota e do Vitral já estão
-disponíveis; os demais e o uso em Odran ficam para incrementos separados. Validar em janela
+subterrâneos. Os seis selos naturais já estão disponíveis e seus registros liberam
+o ritual de Odran no Jardim Petrificado. Validar em janela
 a leitura das agulhas, dos acessos altos e do contraste das faixas e da
 guarda do Vitral nas duas câmeras.
 
 Explorar em janela a entrada, a onda do Barão das Comportas e a volta ao seco dos Lagos do Silêncio. O quarto selo, da Maré, já pode ser coletado de um Barão vencido.
-Ativar o confronto de Odran depois do ritual. Antes de fechar a progressão, testar a cadeia num mundo normal
-novo e numa cópia de um mundo da fase 5 anterior aos Lagos.
+O encontro de Odran já está disponível depois do ritual. Antes de fechar a progressão, testar a cadeia completa num mundo normal
+novo e a restrição numa cópia de um mundo da fase 5 anterior aos Lagos.
 O segundo pode ter os três primeiros selos e não ter o Barão
 em ponto algum, por construção. Documentar a limitação ou
 projetar uma rota de compatibilidade separada; não converter

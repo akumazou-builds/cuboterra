@@ -5,6 +5,7 @@ signal ritual_opened(region: Vector2i)
 
 const Site = preload("res://scripts/voxel/odran_ritual_site.gd")
 const Progress = preload("res://scripts/core/odran_ritual_progress.gd")
+const Victory = preload("res://scripts/core/odran_progress.gd")
 const Visual = preload("res://scripts/entities/odran_ritual_visual.gd")
 const SEAL_NAMES := ["Sino Partido", "Raiz Desperta", "Prisma", "Maré", "Magnetita", "Brasa"]
 const TIDE_BIT := 1 << 3
@@ -111,7 +112,9 @@ func _refresh_state() -> void:
     for i in SEAL_NAMES.size():
         if (current_mask & (1 << i)) != 0:
             count += 1
-    if armed:
+    if Victory.is_defeated(game.meta, current_region):
+        _inscription.text = "Odran derrotado\nPalácio restaurado"
+    elif armed:
         _inscription.text = "Ritual de Odran aberto"
     else:
         _inscription.text = "Ritual de Odran\n%d/6 selos registrados · botão direito" % count
@@ -134,7 +137,10 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
     if armed:
         if _save_failed:
             _persist()
-        game.hud.add_message("O ritual já foi aberto neste Jardim. O confronto ainda não está disponível.")
+        if Victory.is_defeated(game.meta, current_region):
+            game.hud.add_message("Odran já foi derrotado. O Palácio continua restaurado.")
+        else:
+            game.hud.add_message("O ritual já foi aberto neste Jardim. Procure o altar na ala leste.")
         return true
     var opened := Progress.armed_region(game.meta)
     if not opened.is_empty():
@@ -154,9 +160,14 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
         var opened_here := current_region
         _refresh_state()
         _persist()
-        game.hud.add_message("Os seis selos abriram o ritual, sem consumir troféus. O confronto ainda não está disponível.")
+        game.hud.add_message("Os seis selos abriram o ritual, sem consumir troféus. O altar de Odran fica na ala leste.")
         ritual_opened.emit(opened_here)
     return true
+
+
+func refresh_after_victory(region: Vector2i) -> void:
+    if region == current_region and not _garden.is_empty():
+        _refresh_state()
 
 
 func _persist() -> void:

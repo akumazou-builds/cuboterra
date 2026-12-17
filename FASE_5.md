@@ -654,8 +654,7 @@ consome o inventário, não modifica terreno nem cria um chefe.
 Mundos anteriores aos Lagos sem Maré recebem um aviso, não
 uma migração.
 
-O confronto e a restauração do palácio ficam para a próxima
-integração. Os registros foram semeados em mundos isolados de
+Na validação do ritual, os registros foram semeados em mundos isolados de
 teste; não se validou ainda o percurso completo dos seis chefes
 em uma partida. Godot 4.7.2 headless: 67 verificações
 de progresso, 21 do piso, 12 do plano, 9 dos visuais e 50 na
@@ -663,6 +662,24 @@ cena com 0, 5, 6 ou mundo pré-Lagos. Com seis registros, o
 clique reentrante e a reabertura conservaram um único
 armamento. Os 294 voxels e os valores de luz amostrados
 permaneceram iguais. Falta inspeção em janela.
+
+### Confronto final com Odran
+
+Em Sobrevivência com o ritual ativo no Jardim, o altar a leste
+inicia um duelo voluntário. A abertura da coroa fica fixa durante
+cada investida. Abaixo de meia vida, alterna nos avisos seguintes.
+O escudo rebate de frente e a janela após o ataque permite acertar
+Odran. A vitória no mesmo Jardim é registrada no manifesto v3/CBT1
+e restaura apenas o pórtico visual sobre o próprio apoio. A passagem
+central segue livre. Nada consome os seis selos ou altera terreno,
+simulação de luz ou a versão de armazenamento.
+
+Godot 4.7.2 headless: 45 verificações do combate, 19 da arena, 18 dos
+visuais e 30 da cena pelas entradas do jogo, com vitória e reabertura.
+O ensaio de CPU mediu 30 leituras locais em 2.700 ticks de duelo,
+sem consultas de terreno em repouso ou depois da vitória. A cena usa
+seis coletas semeadas, não a sequência integral de chefes. Ainda faltam
+a jornada integral, inspeção em janela e medições de RAM e FPS no i3.
 
 ## Proteção dos arquivos
 

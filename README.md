@@ -304,8 +304,11 @@ No **Jardim Petrificado**, o altar de Odran mostra o progresso dos
 seis selos. O clique direito abre o ritual uma vez por mundo quando
 todas as coletas foram registradas. Não é necessário carregar os
 selos nem consumi-los. Na semente 1557406479, o altar fica em
-(42, 15, 202), acessível pela galeria a oeste. O confronto com Odran
-ainda não é aberto por esta revisão.
+(42, 15, 202), acessível pela galeria a oeste. Depois do ritual, siga
+a leste e interaja com o segundo altar para desafiar Odran. A coroa
+avança em anel com uma abertura segura; abaixo da metade da vida a
+abertura alterna de lado no aviso seguinte. A vitória restaura o
+pórtico visual do salão e permanece após reabrir o mundo.
 
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. Os selos são troféus e registram o acesso ao ritual de Odran.
