@@ -1,6 +1,48 @@
 extends Node3D
 ## Regiões distantes sem entidades, colisões ou simulação. Cache reutilizável em RAM.
 
+signal camera_cell_changed(center: Vector2)
+
+# Todas as faces deste lote são verticais. Só ocultar se o quadrado inteiro
+# da câmera estiver atrás de TODAS as faces, inclusive copas e bordas.
+class BackFaces extends MeshInstance3D:
+    var side: Vector2i
+    var lo: Vector2
+    var hi: Vector2
+    var covered := false
+
+    func configure(direction: Vector2i, origin: Vector2) -> void:
+        side = direction
+        var bounds := self.get_aabb()
+        var extent := bounds.end
+        lo = origin + Vector2(bounds.position.x,bounds.position.z) - Vector2(9,9)
+        hi = origin + Vector2(extent.x,extent.z) + Vector2(9,9)
+
+    func update_side(center: Vector2) -> void:
+        var needed := (side.x>0 and center.x<=hi.x) or (side.x<0 and center.x>=lo.x) or (
+            side.y>0 and center.y<=hi.y) or (side.y<0 and center.y>=lo.y)
+        visible = needed and not covered
+
+
+# As malhas de uma página são estáticas. Guardar o alcance real em XZ evita
+# consultar todas as caixas no servidor a cada novo chunk da máscara.
+class SectorPage extends MeshInstance3D:
+    var parts: Array[GeometryInstance3D] = []
+    var footprints: Array[Rect2] = []
+
+    func attach(part: GeometryInstance3D) -> void:
+        add_child(part)
+        var bounds := part.get_aabb()
+        var lo := bounds.position
+        parts.append(part)
+        if part is MultiMeshInstance3D and not bounds.has_volume():
+            # Alguns drivers só expõem a caixa do MultiMesh após a primeira
+            # atualização. A página inteira contém todas as flores nesse caso.
+            footprints.append(Rect2(0,0,256,256))
+        else:
+            footprints.append(Rect2(lo.x,lo.z,bounds.size.x,bounds.size.z))
+
+
 const Shaders = preload("res://scripts/voxel/world_shaders.gd")
 const Job = preload("res://scripts/voxel/distant_surface_job.gd")
 const Results = preload("res://scripts/voxel/chunk_results.gd")
@@ -23,7 +65,11 @@ void vertex() {
 }
 
 void fragment() {
-    bool flower = UV.x > 2.5;
+#ifdef FLOWER
+    const bool flower = true;
+#else
+    const bool flower = false;
+#endif
     vec2 world_uv = !flower && UV.x > 1.5 ? world_position.xz
         : (UV.x < 0.5 ? vec2(world_position.z, -world_position.y) : vec2(world_position.x, -world_position.y));
     // Derivar antes de fract e do descarte evita faixas nas bordas dos blocos.
@@ -98,6 +144,7 @@ var world: Node3D
 var camera: Camera3D
 var _results = Results.new()
 var _material: ShaderMaterial
+var _plants := ShaderMaterial.new()
 var _outside := ShaderMaterial.new()
 var _far := ShaderMaterial.new()
 var _mask_rows := PackedInt64Array()
@@ -126,12 +173,14 @@ var _cache: Dictionary = {}
 var _pages: Dictionary = {}
 var _bytes: int = 0
 var _origin := Vector2i(1000000, 1000000)
+var _eye_cell := Vector2(INF,INF)
 var _direction := Vector3.ZERO
 var _view_radius: int = 0
 var _view_fov: float = 0.0
 var _mask_window_dirty := true
 var _mask_cells: Dictionary = {}
 var _mask_center := Vector2i.ZERO
+var _mask_radius := 17
 var _evict_timer: Timer
 var _elapsed: float = 0.0
 var cache_hits: int = 0
@@ -155,10 +204,14 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
     shader.code = SHADER
     _material = ShaderMaterial.new()
     _material.shader = shader
-    _material.set_shader_parameter("detail_mask", _mask_texture)
+    # Os dois planos de cada flor aparecem dos dois lados com os mesmos índices.
+    _plants.shader = Shader.new()
+    _plants.shader.code = "#define FLOWER\n" + SHADER.replace("cull_back","cull_disabled")
+    for material in [_material, _plants]:
+        material.set_shader_parameter("detail_mask", _mask_texture)
     _outside.shader = Shader.new()
     _outside.shader.code = "#define OUTSIDE_MASK\n" + SHADER
-    for material in [_material, _outside]:
+    for material in [_material, _plants, _outside]:
         material.set_shader_parameter("atlas", Atlas.get_texture())
     _far.shader = Shader.new()
     _far.shader.code = FAR_SHADER
@@ -171,17 +224,17 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
 
 
 func _set_haze(color: Vector3) -> void:
-    for material in [_material, _outside, _far]:
+    for material in [_material, _plants, _outside, _far]:
         material.set_shader_parameter("haze_color",color)
 
 
 func _style() -> void:
-    for material in [_material, _outside, _far]:
+    for material in [_material, _plants, _outside, _far]:
         material.set_shader_parameter("visual_style", Settings.shader_quality)
 
 
 func _set_light(level: float, tint: Vector3) -> void:
-    for material in [_material, _outside, _far]:
+    for material in [_material, _plants, _outside, _far]:
         material.set_shader_parameter("light", clampf(level, 0.0, 1.35))
         material.set_shader_parameter("sky_tint", tint)
 
@@ -208,6 +261,10 @@ func draw_count() -> int:
 func _process(delta: float) -> void:
     _elapsed += delta
     var p: Vector3 = camera.global_position
+    var cell := Vector2(floori(p.x)>>4,floori(p.z)>>4)*16.0 + Vector2(8,8)
+    if cell != _eye_cell:
+        _eye_cell = cell
+        camera_cell_changed.emit(cell)
     if _motion_time == 0.0:
         _motion_time = _elapsed
         _motion_sample = p
@@ -241,38 +298,53 @@ func _mark_mask_cell(key: Vector2i) -> void:
     _mask_cells[key] = true
 
 
-# A máscara cobre 35 × 35 chunks. Incluir um de margem para copas na divisa.
-func _mask_pages(center: Vector2i, affected: Dictionary) -> void:
-    for z in range((center.y-18)>>4, ((center.y+18)>>4)+1):
-        for x in range((center.x-18)>>4, ((center.x+18)>>4)+1):
+# A textura cobre 35 × 35 chunks, mas só os do raio local podem ser brancos.
+# Incluir um chunk de margem para copas e paredes nas divisas.
+func _mask_pages(center: Vector2i, affected: Dictionary, radius: int = 17) -> void:
+    var reach := radius+1
+    for z in range((center.y-reach)>>4, ((center.y+reach)>>4)+1):
+        for x in range((center.x-reach)>>4, ((center.x+reach)>>4)+1):
             affected[Vector2i(x,z)] = true
+
+
+func _mask_area() -> Rect2:
+    var center := Vector2(_mask_center*16)+Vector2(8,8)
+    var half_size := Vector2.ONE*(_mask_radius*16+10)
+    return Rect2(center-half_size,half_size*2)
 
 
 func _update_mask() -> void:
     var changed := {}
+    var dirty := Rect2()
     if _mask_window_dirty:
         # Reativar os setores que saíram da janela, mesmo após um teletransporte.
-        _mask_pages(_mask_center,changed)
+        _mask_pages(_mask_center,changed,_mask_radius)
+        dirty = _mask_area()
+        _mask_radius = world.render_distance
         _mask_center = Vector2i(floori(world.focus.x) >> 4,floori(world.focus.z) >> 4)
         _mask.fill(Color.BLACK)
         _mask_rows.fill(0)
         for key: Vector2i in world.chunks:
             if world.has_surface_uploaded(key):
                 _write_mask_cell(key,true)
-        _material.set_shader_parameter("mask_center",Vector2(_mask_center))
+        for material in [_material, _plants]:
+            material.set_shader_parameter("mask_center",Vector2(_mask_center))
         _mask_window_dirty = false
-        _mask_pages(_mask_center,changed)
+        _mask_pages(_mask_center,changed,_mask_radius)
+        dirty = dirty.merge(_mask_area())
     else:
         # Cada célula afeta sua página e, na borda, as copas adjacentes.
         for key: Vector2i in _mask_cells:
             _write_mask_cell(key,world.has_surface_uploaded(key))
+            var cell := Rect2(Vector2(key*16),Vector2(16,16)).grow(.125)
+            dirty = cell if not dirty.has_area() else dirty.merge(cell)
             for z in range((key.y-1)>>4, ((key.y+1)>>4)+1):
                 for x in range((key.x-1)>>4, ((key.x+1)>>4)+1):
                     changed[Vector2i(x,z)] = true
     for patch in changed:
         var page = _pages.get(patch)
         if page != null and page.node.visible:
-            _check_bounds(page.node)
+            _check_bounds(page.node,dirty)
     _mask_cells.clear()
     _mask_texture.update(_mask)
 
@@ -482,11 +554,14 @@ func _schedule() -> void:
         _sort_priority()
     var budget: int = [1, 2, 4][world.render_pace]
     var workers: int = [1, 2, 3][world.render_pace]
+    # Todas as páginas deste quadro compartilham o prazo, inclusive o relevo
+    # provisório. A primeira parcela sempre avança para não travar a fila.
+    var deadline: int = Time.get_ticks_usec()+[700,1400,2600][world.render_pace]
     while budget > 0 and not _to_upload.is_empty():
         var patch: Vector2i = _to_upload.pop_back()
         var key: Vector3i = _next[patch]
         var entry: Dictionary = _cache[key]
-        if not entry.sectors.is_empty() and not _prepare(patch,key,entry.sectors):
+        if not entry.sectors.is_empty() and not _prepare(patch,key,entry.sectors,deadline):
             _to_upload.append(patch)
             break
         if _elapsed - float(entry.seen) > 0.45:
@@ -503,7 +578,7 @@ func _schedule() -> void:
                 target = _intermediate(patch,target)
             _queue_page(patch,target,true)
         budget -= 1
-        if not entry.sectors.is_empty():
+        if key.y<=4 or Time.get_ticks_usec()>=deadline:
             break
     while not _priority.is_empty():
         var patch: Vector2i = _priority.back()
@@ -525,6 +600,7 @@ func _schedule() -> void:
 
 func _launch(key: Vector3i, urgent: bool, far_job: bool) -> void:
     var worker = Job.new()
+    worker.eye = _eye_cell
     var task: Callable = worker.build.bind(key, world.seed_value, _results, world.biome_scale, world.legacy_biomes, true)
     var id: int = WorkerThreadPool.add_task(task,urgent,"relevo distante")
     _jobs[id] = {"key": key, "worker": worker, "far_job": far_job}
@@ -546,26 +622,37 @@ func _surface(entry) -> ArrayMesh:
 
 
 # Preparar em partes, preservando a página anterior até a troca completa.
-func _prepare(patch: Vector2i, key: Vector3i, sectors: Array) -> bool:
+func _prepare(patch: Vector2i, key: Vector3i, sectors: Array, deadline: int) -> bool:
     if not _staging.has(patch):
-        var holder := MeshInstance3D.new()
+        var holder := SectorPage.new()
         holder.hide()
         add_child(holder)
         _staging[patch] = {"key":key,"node":holder,"index":0}
     var state: Dictionary = _staging[patch]
-    var end: int = Time.get_ticks_usec() + [700,1400,2600][world.render_pace]
-    while state.index < sectors.size():
-        var sector = sectors[state.index]
+    # O limite vale também entre os lotes do mesmo setor. Uma chamada ao
+    # servidor pode ultrapassar o prazo, mas a próxima fica para outro quadro.
+    while state.index < sectors.size()*3:
+        @warning_ignore("integer_division")
+        var sector = sectors[state.index/3]
+        var stage: int = state.index%3
         state.index += 1
-        if sector.v.is_empty():
-            continue
-        var part := MeshInstance3D.new()
-        part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        part.mesh = _surface(sector)
-        state.node.add_child(part)
-        if Time.get_ticks_usec() >= end:
+        if stage==0 and not sector.flowers.is_empty():
+            _add_flowers(state.node,sector.flowers)
+        elif stage==1 and not sector.back.v.is_empty():
+            var back := BackFaces.new()
+            back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            back.mesh = _surface(sector.back)
+            back.configure(sector.side,Vector2(patch*SIZE))
+            camera_cell_changed.connect(back.update_side)
+            state.node.attach(back)
+        elif stage==2 and not sector.v.is_empty():
+            var part := MeshInstance3D.new()
+            part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            part.mesh = _surface(sector)
+            state.node.attach(part)
+        if Time.get_ticks_usec() >= deadline:
             break
-    return state.index == sectors.size()
+    return state.index == sectors.size()*3
 
 
 func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
@@ -585,29 +672,35 @@ func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
         _drawn_count += 1
     node.position = Vector3(patch.x * SIZE, 0, patch.y * SIZE)
     node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    _check_bounds(node)
-    var plants: MultiMeshInstance3D
     if not entry.flowers.is_empty():
-        if _flower_mesh == null:
-            _flower_mesh = Job.new().flower_mesh()
-            _flower_mesh.surface_set_material(0,_material)
-        plants = MultiMeshInstance3D.new()
-        plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        node.add_child(plants)
-        var instances := MultiMesh.new()
-        instances.transform_format = MultiMesh.TRANSFORM_3D
-        instances.use_colors = true
-        instances.mesh = _flower_mesh
-        instances.instance_count = entry.flowers.size() >> 4
-        instances.buffer = entry.flowers
-        plants.multimesh = instances
+        _add_flowers(node,entry.flowers)
+    _check_bounds(node)
     node.show()
     _pages[patch] = {"key": key, "node": node, "seen": _elapsed}
 
 
+func _add_flowers(node: MeshInstance3D, buffer: PackedFloat32Array) -> void:
+    if _flower_mesh == null:
+        _flower_mesh = Job.new().flower_mesh()
+        _flower_mesh.surface_set_material(0,_plants)
+    var plants := MultiMeshInstance3D.new()
+    plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var instances := MultiMesh.new()
+    instances.transform_format = MultiMesh.TRANSFORM_3D
+    instances.use_colors = true
+    instances.mesh = _flower_mesh
+    instances.instance_count = buffer.size() >> 4
+    instances.buffer = buffer
+    plants.multimesh = instances
+    if node is SectorPage:
+        node.attach(plants)
+    else:
+        node.add_child(plants)
+
+
 # O raio da simulação delimita todos os pixels brancos da máscara. Fora dele,
 # o relevo opaco pode usar o teste de profundidade antecipado. Flores mantêm alpha.
-func _check_bounds(node: MeshInstance3D) -> void:
+func _check_bounds(node: MeshInstance3D, dirty := Rect2()) -> void:
     var center := Vector2(_mask_center*16)+Vector2(8,8)
     var radius := float(world.render_distance*16+10)
     if node.mesh != null:
@@ -619,10 +712,19 @@ func _check_bounds(node: MeshInstance3D) -> void:
                 node.material_override = _far
         else:
             _check_part(node,node.position,center,radius)
-    else:
-        for part in node.get_children():
+    elif node is SectorPage:
+        var filtered := dirty.has_area()
+        var origin := node.position
+        dirty.position -= Vector2(origin.x,origin.z)
+        for i in node.parts.size():
+            if filtered and not dirty.intersects(node.footprints[i],true):
+                continue
+            var part: GeometryInstance3D = node.parts[i]
             if part is MeshInstance3D:
-                _check_part(part,node.position,center,radius)
+                _check_part(part,origin,center,radius)
+            elif part is MultiMeshInstance3D:
+                var bounds: AABB = part.get_aabb()
+                part.visible = not bounds.has_volume() or not _covered(origin+bounds.position,origin+bounds.end)
 
 
 func _check_part(part: MeshInstance3D, origin: Vector3, center: Vector2, radius: float) -> void:
@@ -630,7 +732,10 @@ func _check_part(part: MeshInstance3D, origin: Vector3, center: Vector2, radius:
     var lo := origin + bounds.position
     var hi := origin + bounds.end
     var masked := hi.x>=center.x-radius and lo.x<=center.x+radius and hi.z>=center.y-radius and lo.z<=center.y+radius
-    if part.get_parent() != self:
+    if part is BackFaces:
+        part.covered = masked and _covered(lo,hi)
+        part.update_side(_eye_cell)
+    elif part.get_parent() != self:
         part.visible = not masked or not _covered(lo,hi)
     var desired: Material = null if masked else _outside
     if part.material_override != desired:

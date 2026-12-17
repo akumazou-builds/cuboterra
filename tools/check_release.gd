@@ -16,7 +16,23 @@ func check(ok: bool, label: String) -> void:
         failures += 1
         printerr(label)
 
+func _check_index_batches() -> void:
+    const Job = preload("res://scripts/voxel/distant_surface_job.gd")
+    var original := Job.QUAD_INDICES.duplicate()
+    check(Job._batch_indices(0).is_empty(),"Lote vazio ganhou triângulos")
+    check(Job._batch_indices(Job.INDEX_FACES)==original,"Índices truncados no limite da tabela")
+    var extended := Job._batch_indices(Job.INDEX_FACES+3)
+    var expected := PackedInt32Array()
+    for n in range(Job.INDEX_FACES,Job.INDEX_FACES+3):
+        var v := n*4
+        expected.append_array(PackedInt32Array([v,v+1,v+2,v,v+2,v+3]))
+    check(extended.slice(0,original.size())==original and extended.slice(original.size())==expected,
+        "Falha nos índices acima de 65.536 vértices")
+    check(Job.QUAD_INDICES==original,"Lote excedente modificou a tabela compartilhada")
+
+
 func _check_horizon() -> void:
+    _check_index_batches()
     var terrain = preload("res://scripts/voxel/terrain_generator.gd").new(121126)
     var result = preload("res://scripts/voxel/chunk_results.gd").new()
     var job = preload("res://scripts/voxel/distant_surface_job.gd").new()
@@ -28,6 +44,25 @@ func _check_horizon() -> void:
     var forest = preload("res://scripts/voxel/distant_surface_job.gd").new()
     forest.build(forest_key,121126,result)
     _compare_sectors(result.take_all()[0],forest_key,result)
+    var relief_key := Vector3i(-1,8,3)
+    var relief = preload("res://scripts/voxel/distant_surface_job.gd").new()
+    relief.build(relief_key,121126,result)
+    _compare_sectors(result.take_all()[0],relief_key,result)
+    for step in [16,32]:
+        var distant_key := Vector3i(5,step,-2)
+        var direct = preload("res://scripts/voxel/distant_surface_job.gd").new()
+        var batched = preload("res://scripts/voxel/distant_surface_job.gd").new()
+        direct.build(distant_key,121126,result)
+        batched.build(distant_key,121126,result,1.0,false,true)
+        var pages: Array = result.take_all()
+        check(pages[0].indices==pages[1].indices and pages[0].v==pages[1].v and pages[0].bytes==pages[1].bytes,
+            "Página sem setores alterada no passo %d" % step)
+    var village_key := Vector3i(0,1,0)
+    var field = preload("res://scripts/voxel/distant_surface_job.gd").new()
+    field.build(village_key,1557406479,result)
+    var meadow: Dictionary = result.take_all()[0]
+    check(not meadow.flowers.is_empty(),"Faltou a amostra de flores da vila")
+    _compare_sectors(meadow,village_key,result,1557406479)
     var tops := PackedFloat32Array()
     tops.resize(65536)
     var trunks := {}
@@ -181,17 +216,37 @@ func _check_release() -> void:
     quit(1 if failures else 0)
 
 
-func _compare_sectors(page: Dictionary, key: Vector3i, result) -> void:
+func _compare_sectors(page: Dictionary, key: Vector3i, result, world_seed := 121126) -> void:
     var job = preload("res://scripts/voxel/distant_surface_job.gd").new()
-    job.build(key,121126,result,1.0,false,true)
+    var width := 4 if key.y==1 else (2 if key.y==4 else 1)
+    var count := width*width
+    var size := 256.0/width
+    job.eye = Vector2(key.x*256+88,key.z*256+120) if width>1 else Vector2(24,8)
+    job.build(key,world_seed,result,1.0,false,true)
     var split: Dictionary = result.take_all()[0]
-    check(split.sectors.size()==16 and split.bytes==page.bytes and split.flowers==page.flowers,"Setores alteraram a quantidade de dados")
+    check(split.sectors.size()==count and split.bytes==page.bytes and split.flowers.is_empty(),"Setores alteraram a quantidade de dados")
     var cursor := PackedInt32Array()
-    cursor.resize(16)
+    cursor.resize(2*count)
+    for i in range(0,page.flowers.size(),16):
+        var slot := (int(page.flowers[i+3])>>6)+4*(int(page.flowers[i+11])>>6)
+        var plants: PackedFloat32Array = split.sectors[slot].flowers
+        var at := cursor[slot]
+        if page.flowers.slice(i,i+16)!=plants.slice(at,at+16):
+            check(false,"Flor perdida ou alterada no horizonte")
+            return
+        cursor[slot] += 16
+    for slot in count:
+        check(cursor[slot]==split.sectors[slot].flowers.size(),"Flor duplicada no horizonte")
+    cursor.fill(0)
     for i in range(0,page.v.size(),4):
         var center: Vector3 = (page.v[i]+page.v[i+2])*.5
-        var slot := clampi(floori(center.x/64),0,3)+4*clampi(floori(center.z/64),0,3)
+        var slot := clampi(floori(center.x/size),0,width-1)+width*clampi(floori(center.z/size),0,width-1)
         var part = split.sectors[slot]
+        var a: Vector3 = page.v[i]
+        var normal: Vector3 = (page.v[i+2]-a).cross(page.v[i+1]-a)
+        if normal.x*part.side.x+normal.z*part.side.y < 0:
+            part = part.back
+            slot += count
         var at := cursor[slot]
         for n in range(4):
             if at+n>=part.v.size() or page.v[i+n]!=part.v[at+n] or page.colors[i+n]!=part.colors[at+n] or page.uv[i+n]!=part.uv[at+n]:
@@ -202,7 +257,9 @@ func _compare_sectors(page: Dictionary, key: Vector3i, result) -> void:
                 check(false,"Triângulo alterado no horizonte")
                 return
         cursor[slot] += 4
-    print("Setores · ",page.v.size()>>2," faces idênticas, inclusive cor, UV e índices")
+    for slot in count:
+        check(cursor[slot]==split.sectors[slot].v.size() and cursor[slot+count]==split.sectors[slot].back.v.size(),"Face duplicada no horizonte")
+    print("Setores · ",page.v.size()>>2," faces e ",page.flowers.size()>>4," flores idênticas, inclusive cor, UV e índices")
 
 # Expandir só durante o teste. Conferir posição, sentido, cor, UV e repetições
 # das paredes antes e depois de unir faces vizinhas.

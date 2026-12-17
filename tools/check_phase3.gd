@@ -71,6 +71,25 @@ func check_streaming() -> void:
 
 func check_visibility() -> void:
     var surface = load("res://scripts/voxel/distant_surface.gd").new()
+    var back = surface.BackFaces.new()
+    back.mesh = BoxMesh.new()
+    back.configure(Vector2i(-1,1),Vector2(-64,32))
+    surface.camera_cell_changed.connect(back.update_side)
+    surface.camera_cell_changed.emit(Vector2(-88,56))
+    check(not back.visible,"ambos os eixos de costas para a célula da câmera")
+    surface.camera_cell_changed.emit(Vector2(-72,56))
+    check(back.visible,"primeiro eixo sobrepõe a célula da câmera")
+    surface.camera_cell_changed.emit(Vector2(-88,24))
+    check(back.visible,"segundo eixo muda de lado")
+    back.covered = true
+    surface.camera_cell_changed.emit(Vector2(4096,-4096))
+    check(not back.visible,"teletransporte respeita a cobertura local")
+    back.covered = false
+    back.update_side(Vector2(4096,-4096))
+    check(back.visible,"reativação do lote após sair da máscara")
+    back.free()
+    var flower = load("res://scripts/voxel/distant_surface_job.gd").new().flower_mesh()
+    check(flower.surface_get_array_len(0)==8 and flower.surface_get_array_index_len(0)==12,"flor com dois planos e quatro triângulos")
     surface._mask = Image.create(35,35,false,Image.FORMAT_L8)
     surface._mask_rows.resize(35)
     var affected := {}
@@ -105,8 +124,67 @@ func check_visibility() -> void:
     check(surface._priority.back()==Vector2i(0,-2),"antecipação da mata na rota")
     surface._queue_page(Vector2i(1,-2),Vector3i(1,8,-2),true)
     check(surface._priority.back()==Vector2i(1,-2),"região vazia vem antes de refinamento")
+    check_mask_updates(surface,w)
+    check_staging(surface)
     surface.free()
     w.free()
+
+
+func check_mask_updates(surface, w) -> void:
+    var affected := {}
+    surface._mask_pages(Vector2i.ZERO,affected,3)
+    check(affected.size()==4 and affected.has(Vector2i(-1,-1)),"raio curto inclui as quatro páginas da divisa")
+    var page = surface.SectorPage.new()
+    page.position = Vector3(-256,0,-256)
+    var part := MeshInstance3D.new()
+    part.mesh = BoxMesh.new()
+    page.attach(part)
+    surface._pages[Vector2i(-1,-1)] = {"node":page}
+    surface._material = ShaderMaterial.new()
+    surface._mask_texture = ImageTexture.create_from_image(surface._mask)
+    w.render_distance = 2
+    w._last_focus_chunk = Vector2i(-16,-16)
+    w.focus = page.position
+    for z in range(-17,-15):
+        for x in range(-17,-15):
+            w.chunks[Vector2i(x,z)] = {"surface_ready":true}
+    surface._update_mask()
+    check(not part.visible,"a máscara cobre o lote na divisa negativa")
+    var neighbor := Vector2i(-17,-17)
+    w.chunks[neighbor].surface_ready = false
+    surface._mark_mask_cell(neighbor)
+    surface._update_mask()
+    check(part.visible,"a célula na página vizinha reativa o lote")
+    w.chunks[neighbor].surface_ready = true
+    surface._mark_mask_cell(neighbor)
+    surface._update_mask()
+    check(not part.visible,"o lote volta a ser coberto após o envio")
+    w.focus = Vector3(4096,0,4096)
+    w._last_focus_chunk = Vector2i(256,256)
+    surface._mask_window_dirty = true
+    surface._update_mask()
+    check(part.visible and part.material_override==surface._outside,"o salto restaura a página da janela antiga")
+    surface._pages.clear()
+    page.free()
+
+
+func check_staging(surface) -> void:
+    var job = preload("res://scripts/voxel/distant_surface_job.gd").new()
+    var sector = job.Sector.new()
+    sector.side = Vector2i(1,0)
+    sector.flowers = PackedFloat32Array([1,0,0,3, 0,1,0,4, 0,0,1,5, 1,1,1,1])
+    for batch in [sector,sector.back]:
+        batch.v = PackedVector3Array([Vector3.ZERO, Vector3.UP, Vector3.FORWARD])
+        batch.uv = PackedVector2Array([Vector2.ZERO,Vector2.ZERO,Vector2.ZERO])
+        batch.colors = PackedColorArray([Color.WHITE,Color.WHITE,Color.WHITE])
+        batch.indices = PackedInt32Array([0,1,2])
+    var patch := Vector2i.ZERO
+    var key := Vector3i(0,1,0)
+    for i in 3:
+        var complete: bool = surface._prepare(patch,key,[sector],0)
+        var node = surface._staging[patch].node
+        check(complete==(i==2) and not node.visible and node.parts.size()==i+1,
+            "prazo esgotado preserva montagem parcial sem duplicar lote %d" % i)
 
 
 func run() -> void:

@@ -22,24 +22,90 @@ const TILES: Array[int] = [Atlas.GRASS_TOP, Atlas.GRASS_TOP, Atlas.GRASS_TOP, At
 # Mesmo índice de tonalidade do terreno próximo no componente UV livre.
 const TINT := [0, 1, 2, 0, 0, 0, 6, 0, 0, 4, 8, 9, 10, 11, 12, 0, 0, 0]
 
+# As cores e os tiles dependem apenas da cobertura e da orientação.
+# Montar uma vez e compartilhar as tabelas de leitura entre os workers.
+const GRASSY := [0,1,2,6,9,10,11,12,13,14]
+static var TOP_COLORS := _top_colors()
+static var WALL_BASE: Array[PackedColorArray] = [_wall_colors(0.17,false),_wall_colors(0.08,false)]
+static var WALL_CAP: Array[PackedColorArray] = [_wall_colors(0.17,true),_wall_colors(0.08,true)]
+static var STONE_WALL: Array[Color] = [
+    _with_tile(Color("#706b5f").darkened(0.17),Atlas.STONE),
+    _with_tile(Color("#706b5f").darkened(0.08),Atlas.STONE)]
+
+
+static func _top_colors() -> PackedColorArray:
+    var palette := PackedColorArray()
+    for cover in COLORS.size():
+        palette.append(_with_tile(COLORS[cover],TILES[cover]))
+    return palette
+
+
+static func _wall_colors(shade: float, cap: bool) -> PackedColorArray:
+    var palette := PackedColorArray()
+    for cover in COLORS.size():
+        var color: Color = COLORS[cover]
+        var tile := Atlas.STONE
+        if cap:
+            tile = Atlas.GRASS_SIDE if cover in GRASSY else Atlas.SNOW_SIDE
+        elif cover in GRASSY:
+            color = Color("#7b6349")
+            tile = Atlas.DIRT
+        elif cover == Ids.BIOME_SNOWY:
+            color = Color("#777671")
+        else:
+            color = color.lerp(Color("#625d53"),0.43 if cover != 8 else 0.0)
+            tile = TILES[cover] if cover in [3,8] else Atlas.STONE
+        palette.append(_with_tile(color.darkened(shade),tile))
+    return palette
+
+
 # Cada setor contém faces inteiras. As caixas de visibilidade incluem copas e
 # superfícies que atravessam o limite. As coordenadas continuam relativas à página.
-class Sector:
+class Faces:
     var v := PackedVector3Array()
     var colors := PackedColorArray()
     var uv := PackedVector2Array()
     var indices := PackedInt32Array()
 
-# Padrão de duas faces triangulares por quadrilátero, imutável entre workers.
-# Se um setor exceder o tamanho desta tabela, continua com a montagem direta.
+    func copy_model(model: Dictionary, shift: Transform3D) -> void:
+        v.append_array(shift * model.v)
+        colors.append_array(model.colors)
+        uv.append_array(model.uv)
+
+    func model_from(first: int) -> Dictionary:
+        return {"v":v.slice(first),"colors":colors.slice(first),"uv":uv.slice(first)}
+
+
+class Sector extends Faces:
+    var flowers := PackedFloat32Array()
+    var back := Faces.new()
+    var side := Vector2i.ZERO
+
+    # Normal interna da parede voltada para longe da posição de referência.
+    # Na mesma faixa da câmera, manter as duas orientações no lote principal.
+    func orient(offset: Vector2, half_size: int) -> void:
+        side.x = signi(int(offset.x)) if absf(offset.x)>half_size+16 else 0
+        side.y = signi(int(offset.y)) if absf(offset.y)>half_size+16 else 0
+
+
+# Todas as faces usam quatro vértices consecutivos. Copiar uma única vez
+# por lote, inclusive quando as árvores foram montadas a partir de modelos.
 const INDEX_FACES := 16384
-static var TREE_INDICES := _index_table()
+static var QUAD_INDICES := _index_table(INDEX_FACES)
 
 
-static func _index_table() -> PackedInt32Array:
-    var data := PackedInt32Array()
-    data.resize(INDEX_FACES*6)
-    for n in INDEX_FACES:
+static func _batch_indices(faces: int) -> PackedInt32Array:
+    if faces <= INDEX_FACES:
+        return QUAD_INDICES.slice(0,faces*6)
+    # Somente a cópia local recebe os índices excedentes.
+    return _index_table(faces,QUAD_INDICES.duplicate())
+
+
+static func _index_table(faces: int, data := PackedInt32Array()) -> PackedInt32Array:
+    @warning_ignore("integer_division")
+    var first := data.size()/6
+    data.resize(faces*6)
+    for n in range(first,faces):
         var base := n*4
         var i := n*6
         data[i] = base
@@ -51,6 +117,9 @@ static func _index_table() -> PackedInt32Array:
     return data
 
 
+var eye := Vector2.ZERO
+var _shift := 6
+var _batching := false
 var sectors: Array[Sector] = []
 var _flowers := PackedFloat32Array()
 var _vertices := PackedVector3Array()
@@ -62,11 +131,20 @@ var _indices := PackedInt32Array()
 func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: float = 1.0, legacy_layout: bool = false, partition: bool = false) -> void:
     if results.cancelled:
         return
+    _batching = partition
     var spacing: int = key.y
-    # Mesmo a segunda faixa mantém todas as árvores. Pode ultrapassar 200 mil vértices.
-    if partition and spacing <= 4:
-        for n in range(16):
-            sectors.append(Sector.new())
+    # A faixa com árvores mais distante agrupa quatro setores. O relevo
+    # provisório de passo 8 cabe em um único par de lotes por página.
+    if partition and spacing <= 8:
+        _shift = 6 if spacing == 1 else (7 if spacing == 4 else 8)
+        var size := 1 << _shift
+        var width := SIZE >> _shift
+        for z in width:
+            for x in width:
+                var sector := Sector.new()
+                var center := Vector2(key.x*SIZE+x*size+(size>>1),key.z*SIZE+z*size+(size>>1))
+                sector.orient(eye-center,size>>1)
+                sectors.append(sector)
     var half_spacing := spacing >> 1
     @warning_ignore("integer_division")
     var grid: int = SIZE / spacing
@@ -78,7 +156,7 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     var samples := PackedInt32Array()
     if spacing == 1:
         samples.resize(stride * stride)
-    var gen = Terrain.new(seed_value, biome_scale, legacy_layout)
+    var gen := Terrain.new(seed_value, biome_scale, legacy_layout)
     var town := Villages.plan(gen, Vector2i(key.x, key.z))
     var pieces := {}
     if not town.is_empty() and spacing <= 4:
@@ -86,20 +164,26 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     var plaza := Vector2i.ZERO
     if not town.is_empty():
         plaza = Vector2i(town.center.x, town.center.z) - Vector2i(key.x,key.z) * SIZE
+    var town_limit: int = -1 if town.is_empty() else town.radius+8
+    var first_x := key.x*SIZE + half_spacing
     for z in range(-1, grid + 1):
         if results.cancelled:
             return
+        var row := 1 + (z+1)*stride
+        var wz := key.z*SIZE + z*spacing + half_spacing
+        var dz := z*spacing + half_spacing - plaza.y
+        var near_town := absi(dz) <= town_limit
         for x in range(-1, grid + 1):
-            var col: Vector2i = gen.column(key.x * SIZE + x * spacing + half_spacing, key.z * SIZE + z * spacing + half_spacing)
-            var i: int = x + 1 + (z + 1) * stride
+            var wx := first_x + x*spacing
+            var col: Vector2i = gen.column(wx,wz)
+            var i := x + row
             if spacing == 1:
                 samples[i] = (col.y << 8) | col.x
             heights[i] = maxi(col.x, Terrain.SEA_LEVEL) + 1
             biomes[i] = _cover(col)
-            if not town.is_empty():
+            if near_town:
                 var dx := x * spacing + half_spacing - plaza.x
-                var dz := z * spacing + half_spacing - plaza.y
-                if maxi(absi(dx), absi(dz)) <= town.radius+8:
+                if absi(dx) <= town_limit:
                     var floor_cell := Villages.surface(gen,town.center,town.slope,town.plots,town.radius,town.biome,dx,dz,col.x)
                     if floor_cell.x >= 0:
                         heights[i] = floor_cell.x + 1
@@ -111,8 +195,8 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
                             Ids.SAND: biomes[i] = 3
                             _: biomes[i] = _cover(Vector2i(maxi(heights[i],Terrain.SEA_LEVEL+2),col.y))
                         continue
-            if spacing == 1 and col.y in [Ids.BIOME_MEADOW,Ids.BIOME_LAVENDER] and col.x >= Terrain.SEA_LEVEL+2 and x >= 0 and z >= 0 and x < grid and z < grid:
-                _flower(gen,key.x*SIZE+x,key.z*SIZE+z,col.y,Vector3(x,heights[i],z))
+            if spacing == 1 and (col.y == Ids.BIOME_MEADOW or col.y == Ids.BIOME_LAVENDER) and col.x >= Terrain.SEA_LEVEL+2 and x >= 0 and z >= 0 and x < grid and z < grid:
+                _flower(gen,wx,wz,col.y,Vector3(x,heights[i],z))
     _mesh_tops(grid, spacing, heights, biomes)
     _mesh_walls(grid,spacing,heights,biomes,results)
     if spacing <= 4 and not results.cancelled:
@@ -120,9 +204,14 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     if not pieces.is_empty() and not results.cancelled:
         _buildings(pieces,heights,stride,spacing)
     if not results.cancelled:
+        if partition and sectors.is_empty():
+            _indices = _batch_indices(_vertices.size()>>2)
         var bytes := _flowers.size()*4 + _vertices.size()*36 + _indices.size()*4
         for part in sectors:
-            bytes += part.v.size()*36 + part.indices.size()*4
+            part.indices = _batch_indices(part.v.size()>>2)
+            part.back.indices = _batch_indices(part.back.v.size()>>2)
+            bytes += part.back.v.size()*36 + part.back.indices.size()*4
+            bytes += part.v.size()*36 + part.indices.size()*4 + part.flowers.size()*4
         results.push({"key": key, "v": _vertices, "colors": _colors, "uv": _uv, "indices": _indices,
             "flowers": _flowers, "bytes": bytes, "sectors":sectors})
 
@@ -192,7 +281,7 @@ func _mesh_tops(grid: int, cell: int, heights: PackedInt32Array, biomes: PackedB
             var n: int = z * cell
             var f: int = (z + depth) * cell
             var level := float(y) - (1.0 - Ids.water_height(Ids.WATER) if cover == 8 else 0.0)
-            _quad(Vector3(l,level,n), Vector3(r,level,n), Vector3(r,level,f), Vector3(l,level,f), _with_tile(COLORS[cover], TILES[cover]), 2, TINT[cover])
+            _quad(Vector3(l,level,n), Vector3(r,level,n), Vector3(r,level,f), Vector3(l,level,f), TOP_COLORS[cover], 2, TINT[cover])
 
 
 # Unir apenas trechos coplanares de mesmo material e mesmas alturas. A textura
@@ -250,23 +339,17 @@ func _sides(x: int, z: int, grid: int, spacing: int, i: int, h: PackedInt32Array
 func _wall(start: Vector2, end: Vector2, low: int, high: int, cover: int, axis: int) -> void:
     if low >= high:
         return
-    var grassy: bool = cover in [0, 1, 2, 6, 9, 10, 11, 12, 13, 14]
-    var cap: int = high
-    var lower_color: Color = COLORS[cover].lerp(Color("#625d53"), 0.43 if cover != 8 else 0.0)
-    var lower_tile: int = TILES[cover] if cover in [3, 8] else Atlas.STONE
+    var grassy := cover in GRASSY
+    var cap := high
     if grassy:
-        cap = maxi(low, high - 1)
-        lower_tile = Atlas.DIRT if high - low < 6 else Atlas.STONE
-        lower_color = Color("#7b6349") if lower_tile == Atlas.DIRT else Color("#706b5f")
+        cap = maxi(low,high-1)
     elif cover == Ids.BIOME_SNOWY:
-        cap = maxi(low, high - 2)
-        lower_color = Color("#777671")
-    var shade: float = 0.17 if axis == 0 else 0.08
+        cap = maxi(low,high-2)
     if low < cap:
-        _wall_face(start, end, low, cap, _with_tile(lower_color.darkened(shade), lower_tile), axis)
+        var base: Color = STONE_WALL[axis] if grassy and high-low>=6 else WALL_BASE[axis][cover]
+        _wall_face(start,end,low,cap,base,axis)
     if cap < high:
-        var tile: int = Atlas.GRASS_SIDE if grassy else Atlas.SNOW_SIDE
-        _wall_face(start, end, cap, high, _with_tile(COLORS[cover].darkened(shade), tile), axis, TINT[cover] if grassy else 0)
+        _wall_face(start,end,cap,high,WALL_CAP[axis][cover],axis,TINT[cover] if grassy else 0)
 
 
 func _wall_face(start: Vector2, end: Vector2, low: int, high: int, color: Color, axis: int, tint: int = 0) -> void:
@@ -302,19 +385,20 @@ func _buildings(pieces: Dictionary, heights: PackedInt32Array, stride: int, spac
                 base+box.size*corners[3],color,axis,shade if face != 2 else 0)
 
 
-func _flower(gen, wx: int, wz: int, biome: int, origin: Vector3) -> void:
+func _flower(gen: Terrain, wx: int, wz: int, biome: int, origin: Vector3) -> void:
     var hv: int = gen._hash3(wx,wz,77)
     var id: int = gen.plant_for(biome,Ids.GRASS,hv,wx,wz)
     if id not in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER]:
         return
     var tile := Atlas.LAVENDER if biome == Ids.BIOME_LAVENDER else DB.icon_tile(id)
-    # Transform3D em linhas e cor da instância. Um único lote para toda a página.
-    _flowers.append_array(PackedFloat32Array([
+    # Mesma transformação e cor. O lote segue a visibilidade do seu setor.
+    var buffer := _flowers if sectors.is_empty() else sectors[(int(origin.x)>>6)+4*(int(origin.z)>>6)].flowers
+    buffer.append_array(PackedFloat32Array([
         1,0,0,origin.x, 0,1,0,origin.y, 0,0,1,origin.z, .60,.45,.75,float(tile)/255.0]))
 
 
 func flower_mesh() -> ArrayMesh:
-    var indices := PackedInt32Array([0,1,2,0,2,3,0,2,1,0,3,2,4,5,6,4,6,7,4,6,5,4,7,6])
+    var indices := PackedInt32Array([0,1,2,0,2,3,4,5,6,4,6,7])
     var vertices := PackedVector3Array()
     var uv := PackedVector2Array()
     var colors := PackedColorArray()
@@ -336,8 +420,9 @@ func flower_mesh() -> ArrayMesh:
     return mesh
 
 
-func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town: Dictionary, plaza: Vector2i) -> void:
+func _mesh_trees(key: Vector3i, gen: Terrain, samples: PackedInt32Array, grid: int, town: Dictionary, plaza: Vector2i) -> void:
     var models := {}
+    var edge := (1 << _shift)-1
     var base_x: int = key.x * SIZE
     var base_z: int = key.z * SIZE
     for z in range(0, SIZE, 4):
@@ -365,20 +450,19 @@ func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town:
             var height: int = gen.tree_height(col.y, seed_value)
             var part: Sector
             var before := 0
+            var back_start := 0
             var variant := Vector3i(col.y,height,((seed_value>>12)&3)*2+(seed_value&1))
-            if not sectors.is_empty() and (px&63)>=3 and (px&63)<=59 and (pz&63)>=3 and (pz&63)<=59:
-                part = sectors[(px>>6)+4*(pz>>6)]
+            if not sectors.is_empty() and (px&edge)>=3 and (px&edge)<=edge-4 and (pz&edge)>=3 and (pz&edge)<=edge-4:
+                part = sectors[(px>>_shift)+(SIZE>>_shift)*(pz>>_shift)]
                 before = part.v.size()
+                back_start = part.back.v.size()
+                variant.z += 8*(part.side.x+3*part.side.y)
                 if models.has(variant):
                     var model: Dictionary = models[variant]
-                    var first := part.indices.size()
-                    if first+model.count <= TREE_INDICES.size():
-                        var shift := Transform3D(Basis.IDENTITY,Vector3(px,y,pz)-model.origin)
-                        part.v.append_array(shift * model.v)
-                        part.colors.append_array(model.colors)
-                        part.uv.append_array(model.uv)
-                        part.indices.append_array(TREE_INDICES.slice(first,first+model.count))
-                        continue
+                    var shift := Transform3D(Basis.IDENTITY,Vector3(px,y,pz)-model.origin)
+                    part.copy_model(model.front,shift)
+                    part.back.copy_model(model.back,shift)
+                    continue
             var pine: bool = col.y in [Ids.BIOME_MOUNTAINS, Ids.BIOME_SNOWY]
             var crown: Color = _with_tile(Color("#426137") if pine else Color("#55723a"), Atlas.LEAVES_PINE if pine else Atlas.LEAVES)
             if col.y == Ids.BIOME_CHERRY:
@@ -387,7 +471,7 @@ func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town:
                 crown = _with_tile(Color("#c3622e"), Atlas.MAPLE_AMBER if seed_value % 2 else Atlas.MAPLE_SCARLET)
             elif col.y == Ids.BIOME_SWAMP:
                 crown = _with_tile(Color("#396449"), Atlas.LEAVES)
-            var bark: Color = _with_tile(Color("#614934"), Atlas.PINE_LOG_SIDE if pine else DB.icon_tile(gen.forest_log(col.y,seed_value)))
+            var bark: Color = _with_tile(Color("#614934"), Atlas.PINE_LOG_SIDE if pine else DB.icon_tile(Terrain.forest_log(col.y,seed_value)))
             if col.y == Ids.BIOME_CHERRY:
                 bark = _with_tile(Color("#764339"), Atlas.CHERRY_LOG)
             var top := y + height
@@ -413,9 +497,8 @@ func _mesh_trees(key: Vector3i, gen, samples: PackedInt32Array, grid: int, town:
                 _box(px-2,pz-2,top-3,5,2,crown,tint)
                 _box(px-1,pz-1,top-1,3,2,crown,tint)
             if part != null and not models.has(variant):
-                models[variant] = {"origin":Vector3(px,y,pz),"v":part.v.slice(before),
-                    "colors":part.colors.slice(before),"uv":part.uv.slice(before),
-                    "count":((part.v.size()-before)>>2)*6}
+                models[variant] = {"origin":Vector3(px,y,pz),"front":part.model_from(before),
+                    "back":part.back.model_from(back_start)}
 
 
 func _box(x: int, z: int, y: int, size: int, height: int, color: Color, tint: int = 0) -> void:
@@ -432,7 +515,7 @@ func _box(x: int, z: int, y: int, size: int, height: int, color: Color, tint: in
     _wall_face(Vector2(x,far), Vector2(right,far), y, top, dark, 1, tint)
 
 
-func _with_tile(color: Color, tile: int) -> Color:
+static func _with_tile(color: Color, tile: int) -> Color:
     return Color(color.r, color.g, color.b, float(tile) / 255.0)
 
 
@@ -443,18 +526,21 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, axis: i
         var inward := (b-a).cross(c-a)
         face.x += 0.125 * signf(inward.x if axis == 0 else inward.z)
     if sectors.is_empty():
-        _append_face(_vertices,_colors,_uv,_indices,a,b,c,d,color,face)
+        _append_face(_vertices,_colors,_uv,a,b,c,d,color,face)
     else:
-        var x := clampi(int(a.x+c.x) >> 7,0,3)
-        var z := clampi(int(a.z+c.z) >> 7,0,3)
-        var part: Sector = sectors[x+4*z]
-        _append_face(part.v,part.colors,part.uv,part.indices,a,b,c,d,color,face)
+        var width := SIZE >> _shift
+        var x := clampi(int(a.x+c.x) >> (_shift+1),0,width-1)
+        var z := clampi(int(a.z+c.z) >> (_shift+1),0,width-1)
+        var part: Sector = sectors[x+width*z]
+        var batch: Faces = part
+        if axis < 2 and (face.x-axis)*part.side[axis] > 0.0:
+            batch = part.back
+        _append_face(batch.v,batch.colors,batch.uv,a,b,c,d,color,face)
 
 
 # Sem construir quatro Arrays e quatro PackedArrays temporários a cada face.
 func _append_face(v: PackedVector3Array, colors: PackedColorArray, uv: PackedVector2Array,
-        indices: PackedInt32Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, face: Vector2) -> void:
-    var i := v.size()
+        a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, face: Vector2) -> void:
     v.append(a)
     v.append(b)
     v.append(c)
@@ -462,9 +548,13 @@ func _append_face(v: PackedVector3Array, colors: PackedColorArray, uv: PackedVec
     for corner in range(4):
         colors.append(color)
         uv.append(face)
-    indices.append(i)
-    indices.append(i+1)
-    indices.append(i+2)
-    indices.append(i)
-    indices.append(i+2)
-    indices.append(i+3)
+    if _batching:
+        return
+    # A montagem sem partição permanece como referência independente.
+    var i := v.size()-4
+    _indices.append(i)
+    _indices.append(i+1)
+    _indices.append(i+2)
+    _indices.append(i)
+    _indices.append(i+2)
+    _indices.append(i+3)

@@ -230,6 +230,8 @@ def lint_file(path):
             warn(rel, i, "':=' com possível Variant: %s" % rhs[:60])
     # identificadores minúsculos não declarados
     declared = set(mine["var"]) | set(mine["func"].keys()) | mine["signal"] | mine["const"] | mine["static"]
+    # Métodos de classes internas não fazem parte da API do script externo.
+    for m in re.finditer(r"^ +(?:static +)?func +(\w+)", src, re.M): declared.add(m.group(1))
     for m in re.finditer(r"\b(?:var|const|for)\s+(\w+)", src): declared.add(m.group(1))
     for m in re.finditer(r"(?:func|signal)\s*\w*\s*\(([^)]*)\)", src):
         for p in m.group(1).split(","):
