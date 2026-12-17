@@ -240,8 +240,57 @@ static func _box(s: SurfaceTool, at: Vector3, size: Vector3, tint: Color) -> voi
 ## Faixa e crista derivadas dos sinais do golpe, sem relógio próprio.
 class WaveVisual extends MeshInstance3D:
     const WATER_GAP := 0.029
+    const CHEVRON_TRAVEL := 0.135
+    const SHADE := Color("#16413f")
+    const SHOAL := Color("#589e99")
+    const FOAM := Color("#e0f6e5")
+    const PROGRAM := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+
+uniform bool crest = false;
+uniform float travel = 0.0;
+uniform float arrow_shift = 0.135;
+uniform vec4 deep_ink : source_color;
+uniform vec4 shoal_ink : source_color;
+uniform vec4 foam_ink : source_color;
+varying vec2 course;
+
+void vertex() {
+    if (!crest) {
+        // UV.x só é 1 nos quatro sinais internos. As bordas nunca se movem.
+        VERTEX.z += UV.x * travel * arrow_shift;
+    }
+    course = VERTEX.xz;
+}
+
+void fragment() {
+    if (crest) {
+        // Perfil de espuma quebrada sobre as três facetas. Não é uma parede.
+        float tooth = step(0.40, fract((course.x + 1.0) * 4.0));
+        float lip = step(0.17, course.y) * (1.0 - step(0.50 + 0.25 * tooth, course.y));
+        float fore = smoothstep(0.69, 1.0, course.y);
+        vec3 current = mix(deep_ink.rgb, shoal_ink.rgb, COLOR.r * (0.84 - travel * 0.08));
+        ALBEDO = mix(mix(current, deep_ink.rgb, fore * 0.82), foam_ink.rgb, lip * 0.97);
+    } else if (UV.x > 0.5) {
+        ALBEDO = foam_ink.rgb;
+    } else {
+        // Um friso estreito contrasta com a borda escura e fixa.
+        float lateral = (1.0 - abs(course.x)) / 0.17;
+        float cap = min(course.y, 1.0 - course.y) / 0.023;
+        float border = min(lateral, cap);
+        float accent = step(0.29, border) * (1.0 - step(0.80, border));
+        ALBEDO = mix(deep_ink.rgb, foam_ink.rgb, accent);
+    }
+}
+"""
+    static var _shared_material: ShaderMaterial
     static var _warning: ArrayMesh
     static var _crest: ArrayMesh
+    var _ink: ShaderMaterial
+    var _animation: Tween
+    var _is_crest := false
+    var _leaving := false
 
     func _init() -> void:
         hide()
@@ -249,25 +298,72 @@ class WaveVisual extends MeshInstance3D:
         cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         if _warning == null:
             _prepare()
+        _ink = _shared_material.duplicate()
+        material_override = _ink
 
-    func set_warning(start: Vector3, axis: Vector3, length: float, half_width: float, _duration: float = 0.0) -> void:
+    func _enter_tree() -> void:
+        _leaving = false
+
+    func _exit_tree() -> void:
+        _leaving = true
+        clear()
+
+    func set_warning(start: Vector3, axis: Vector3, length: float, half_width: float, duration: float = 0.0) -> void:
+        if _leaving or not is_inside_tree() or is_queued_for_deletion():
+            return
         if not _ok(start, axis, length, half_width):
             clear()
             return
+        var frame := _frame(start, axis, half_width, length, WATER_GAP)
+        if visible and mesh == _warning and global_transform == frame:
+            return
+        _cancel_tween()
         mesh = _warning
-        global_transform = _frame(start, axis, half_width, length, WATER_GAP)
+        global_transform = frame
+        _set_crest(false)
+        _set_travel(0.0)
+        if is_finite(duration) and duration > 0.0:
+            _animation = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_BOUND).set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+            _animation.tween_method(_set_travel, 0.0, 1.0, duration)
+            _animation.finished.connect(_finish_warning, CONNECT_ONE_SHOT)
+        # Um visibility_changed pode cancelar a preparação no mesmo frame.
         show()
 
     func set_crest(center: Vector3, axis: Vector3, half_width: float, half_depth: float, progress: float) -> void:
+        if _leaving or not is_inside_tree() or is_queued_for_deletion():
+            return
         if not _ok(center, axis, half_width, half_depth) or not is_finite(progress):
             clear()
             return
-        mesh = _crest
+        _cancel_tween()
+        if mesh != _crest:
+            mesh = _crest
         global_transform = _frame(center, axis, half_width, half_depth, WATER_GAP)
+        _set_crest(true)
+        _set_travel(clampf(progress, 0.0, 1.0))
         show()
 
     func clear() -> void:
+        _cancel_tween()
+        _set_travel(0.0)
+        _set_crest(false)
         hide()
+
+    func _cancel_tween() -> void:
+        if _animation != null:
+            _animation.kill()
+            _animation = null
+
+    func _finish_warning() -> void:
+        _animation = null
+
+    func _set_travel(value: float) -> void:
+        _ink.set_shader_parameter("travel", value)
+
+    func _set_crest(value: bool) -> void:
+        if _is_crest != value:
+            _is_crest = value
+            _ink.set_shader_parameter("crest", value)
 
     static func _ok(at: Vector3, heading: Vector3, width: float, length: float) -> bool:
         return at.is_finite() and heading.is_finite() and not Vector2(heading.x, heading.z).is_zero_approx() \
@@ -279,60 +375,61 @@ class WaveVisual extends MeshInstance3D:
         return Transform3D(Basis(side * width, Vector3.UP, axis * length), at + Vector3.UP * above)
 
     static func _prepare() -> void:
-        var mat := StandardMaterial3D.new()
-        mat.resource_name = "Barão | tinta de espuma"
-        mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-        mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-        mat.vertex_color_use_as_albedo = true
-        mat.vertex_color_is_srgb = true
-        var s := _surface(mat)
-        var dim := Color("#487f77")
-        var stripe := Color("#b4d8b9")
-        # Trilhos e travessas deixam a água visível. As bordas coincidem com a faixa.
-        _rect(s, -1.0, -0.83, 0.0, 1.0, 0.0, dim)
-        _rect(s, 0.83, 1.0, 0.0, 1.0, 0.0, dim)
-        _rect(s, -0.83, 0.83, 0.0, 0.023, 0.0, stripe)
-        _rect(s, -0.83, 0.83, 0.976, 1.0, 0.0, stripe)
-        for i in range(1, 5):
-            var z := i * 0.196
-            _arrow(s, z, stripe)
+        var shader := Shader.new()
+        shader.code = PROGRAM
+        _shared_material = ShaderMaterial.new()
+        _shared_material.resource_name = "Barão | traço da corrente e espuma"
+        _shared_material.shader = shader
+        _shared_material.set_shader_parameter("crest", false)
+        _shared_material.set_shader_parameter("travel", 0.0)
+        _shared_material.set_shader_parameter("arrow_shift", CHEVRON_TRAVEL)
+        _shared_material.set_shader_parameter("deep_ink", SHADE)
+        _shared_material.set_shader_parameter("shoal_ink", SHOAL)
+        _shared_material.set_shader_parameter("foam_ink", FOAM)
+        var s := _surface()
+        # Trilhos e travessas definem a faixa, com água livre entre os sinais.
+        _rect(s, -1.0, -0.83, 0.0, 1.0)
+        _rect(s, 0.83, 1.0, 0.0, 1.0)
+        _rect(s, -0.83, 0.83, 0.0, 0.023)
+        _rect(s, -0.83, 0.83, 0.977, 1.0)
+        for i in 4:
+            _arrow(s, 0.13 + i * 0.20)
         s.index()
         _warning = s.commit()
 
-        s = _surface(mat)
-        var cool := Color("#659d9e")
-        var foam := Color("#d3efd8")
-        # Uma crista baixa com faces facetadas. X e Z unitários são a caixa do golpe.
-        _bands(s, -1.0, -0.24, 0.0, 0.085, cool)
-        _bands(s, -0.24, 0.35, 0.085, 0.100, foam)
-        _bands(s, 0.35, 1.0, 0.100, 0.0, Color("#89bfbc"))
+        s = _surface()
+        # Crista facetada: sobe de trás para frente e se desfaz no próprio retângulo.
+        _bands(s, -1.0, -0.24, 0.0, 0.063, 0.68)
+        _bands(s, -0.24, 0.35, 0.063, 0.110, 1.00)
+        _bands(s, 0.35, 1.0, 0.110, 0.0, 0.78)
         s.index()
         _crest = s.commit()
 
-    static func _surface(mat: StandardMaterial3D) -> SurfaceTool:
+    static func _surface() -> SurfaceTool:
         var s := SurfaceTool.new()
         s.begin(Mesh.PRIMITIVE_TRIANGLES)
-        s.set_material(mat)
+        s.set_material(_shared_material)
         return s
 
-    static func _rect(s: SurfaceTool, left: float, right: float, start: float, end: float, y: float, tint: Color) -> void:
-        _quad(s, Vector3(left, y, start), Vector3(right, y, start),
-            Vector3(right, y, end), Vector3(left, y, end), tint)
+    static func _rect(s: SurfaceTool, left: float, right: float, start: float, end: float) -> void:
+        _quad(s, Vector3(left, 0.0, start), Vector3(right, 0.0, start),
+            Vector3(right, 0.0, end), Vector3(left, 0.0, end), 1.0)
 
-    static func _arrow(s: SurfaceTool, z: float, tint: Color) -> void:
+    static func _arrow(s: SurfaceTool, z: float) -> void:
         var a := Vector3(-0.47, 0.002, z)
         var mid := Vector3(0.0, 0.002, z + 0.069)
         var b := Vector3(0.47, 0.002, z)
         var off := Vector3(0.0, 0.0, 0.031)
-        _quad(s, a, mid, mid + off, a + off, tint)
-        _quad(s, mid, b, b + off, mid + off, tint)
+        _quad(s, a, mid, mid + off, a + off, 1.0, 1.0)
+        _quad(s, mid, b, b + off, mid + off, 1.0, 1.0)
 
-    static func _bands(s: SurfaceTool, start: float, end: float, y_from: float, y_to: float, tint: Color) -> void:
+    static func _bands(s: SurfaceTool, start: float, end: float, y_from: float, y_to: float, value: float) -> void:
         _quad(s, Vector3(-1.0, y_from, start), Vector3(1.0, y_from, start),
-            Vector3(1.0, y_to, end), Vector3(-1.0, y_to, end), tint)
+            Vector3(1.0, y_to, end), Vector3(-1.0, y_to, end), value)
 
-    static func _quad(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
-        s.set_color(tint)
+    static func _quad(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, value: float, arrow: float = 0.0) -> void:
+        s.set_color(Color(value, value, value))
+        s.set_uv(Vector2(arrow, 0.0))
         s.add_vertex(a)
         s.add_vertex(b)
         s.add_vertex(c)

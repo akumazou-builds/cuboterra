@@ -136,6 +136,37 @@ func _extent_test(wave: MeshInstance3D, at: Vector3, axis: Vector3, half_width: 
     return minima.distance_to(Vector2(-half_width, start)) < 0.0002 and maxima.distance_to(Vector2(half_width, end)) < 0.0002
 
 
+func _validate_preview(cue: MeshInstance3D) -> void:
+    # Reconstrói em CPU os vértices que o shader desloca; não mede pixels.
+    var arrays := cue.mesh.surface_get_arrays(0)
+    var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+    var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+    var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+    var ink: ShaderMaterial = cue.material_override
+    var advance: float = ink.get_shader_parameter("arrow_shift")
+    var area := 0.0
+    var tips := {}
+    var safe := order.size() == 72 and advance > 0.0
+    for i in range(0, order.size(), 3):
+        var tri: Array[Vector2] = []
+        var directed := uv[order[i]].x > 0.5
+        for j in 3:
+            var k: int = order[i + j]
+            var v := Vector2(vertices[k].x, vertices[k].z)
+            safe = safe and (uv[k].x > 0.5) == directed
+            safe = safe and absf(v.x) <= 1.0 and v.y >= 0.0 and v.y <= 1.0 + 0.00001
+            if directed:
+                for t in [0.0, 0.125, 0.25, 0.5, 0.75, 1.0]:
+                    safe = safe and absf(v.x) <= 0.47 + 0.00001 and v.y + advance * t < 0.977
+                if absf(v.x) < 0.001:
+                    tips[roundi(v.y * 1000.0)] = true
+            tri.append(v)
+        area += absf((tri[1] - tri[0]).cross(tri[2] - tri[0])) * 0.5
+    # 4 pontas, cada uma com duas bordas da fita (z e z + .031).
+    _check(safe and tips.size() == 8 and area / 2.0 < 0.28 and area / 2.0 > 0.24,
+        "24 tris, 4 sinais avançam dentro dos trilhos e %.1f%% da água fica livre" % ((1.0 - area / 2.0) * 100.0))
+
+
 func _wave_test(actor: Actor) -> void:
     var cue := Visual.WaveVisual.new()
     actor.add_child(cue)
@@ -144,10 +175,17 @@ func _wave_test(actor: Actor) -> void:
     var valid := not cue.visible
     var at := Vector3(-230.5, 16.875, -48.5)
     var near_clip := true
+    var shape_bound := true
+    var mat: ShaderMaterial = cue.material_override
+    var other: ShaderMaterial = twin.material_override
+    _check(not cue.visible and not cue.is_processing() and not cue.is_physics_processing()
+        and cue.get_child_count() == 0 and mat != other and mat.shader == other.shader,
+        "um nó, um material por aviso e um shader compartilhado, sem relógio em idle")
     for axis: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
-        cue.set_warning(at, axis, 6.8, 1.25, 1.1)
+        cue.set_warning(at, axis, 6.8, 1.25, 1.16)
         twin.set_warning(at, axis, 5.5, 0.88)
         valid = valid and cue.visible and cue.mesh == twin.mesh and _extent_test(cue, at, axis, 1.25, 0.0, 6.8)
+        valid = valid and mat.get_shader_parameter("travel") == 0.0 and mat.get_shader_parameter("crest") == false
         var warning: ArrayMesh = cue.mesh
         for i in 5:
             var progress := float(i) * 0.25
@@ -156,18 +194,74 @@ func _wave_test(actor: Actor) -> void:
             twin.set_crest(center, axis, 0.88, 0.34, progress)
             near_clip = near_clip and cue.visible and cue.mesh == twin.mesh and cue.mesh != warning
             near_clip = near_clip and _extent_test(cue, center, axis, 1.25, -0.30, 0.30)
+            near_clip = near_clip and cue._animation == null and mat.get_shader_parameter("crest") == true \
+                and mat.get_shader_parameter("travel") == progress
+            var crest_indices: PackedInt32Array = cue.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+            shape_bound = shape_bound and crest_indices.size() == 18 and cue.mesh.get_aabb().size.y > 0.1 \
+                and cue.mesh.get_aabb().size.y < 0.111
     _check(valid, "aviso compartilha malha e mantém centro, eixos e tamanho do sinal com pai rodado")
     _check(near_clip, "crista acompanha largura, profundidade e centro nos quatro eixos cardinais")
-    var material: StandardMaterial3D = cue.mesh.surface_get_material(0)
+    _check(shape_bound, "crista facetada: seis tris, sobe apenas 0,11 bloco sobre o offset da água")
+    var code: String = mat.shader.code
+    var dark: Color = mat.get_shader_parameter("deep_ink")
+    var light: Color = mat.get_shader_parameter("foam_ink")
+    var d := dark.srgb_to_linear()
+    var l := light.srgb_to_linear()
+    var luma := Vector3(0.2126, 0.7152, 0.0722)
+    var contrast := (Vector3(l.r, l.g, l.b).dot(luma) + 0.05) / (Vector3(d.r, d.g, d.b).dot(luma) + 0.05)
+    _check(code.contains("render_mode unshaded") and not code.contains("ALPHA") and not code.contains("TIME")
+        and not code.contains("depth_test_disabled") and not code.contains("EMISSION")
+        and code.contains("VERTEX.z += UV.x * travel * arrow_shift")
+        and code.contains("0.50 + 0.25 * tooth") and contrast >= 8.0,
+        "contraste nominal %.2f:1, crista dentada e opaca respeitando profundidade" % contrast)
     cue.clear()
     var cleared := not cue.visible
-    cue.set_warning(at, Vector3.BACK, 6.8, 1.25)
+    cue.set_warning(at, Vector3.BACK, 6.8, 1.25, 1.16)
     var shown := cue.visible
+    _validate_preview(cue)
+    var same_mesh := cue.mesh
+    for i in 10:
+        await physics_frame
+    var clock: Tween = cue._animation
+    var advancing: float = mat.get_shader_parameter("travel")
+    cue.set_warning(at, Vector3.BACK * 2.0, 6.8, 1.25, 1.16)
+    _check(cue._animation == clock and clock != null and advancing > 0.0 and advancing < 1.0
+        and mat.get_shader_parameter("travel") == advancing and cue.mesh == same_mesh,
+        "prévia de 1,16 s avança suavemente e anúncio duplicado não reinicia")
+    paused = true
+    await create_timer(0.14, true, true).timeout
+    _check(mat.get_shader_parameter("travel") == advancing and cue._animation == clock,
+        "pausa congela sinais internos sem deslocar trilhos")
+    paused = false
+    for i in 9:
+        await physics_frame
+    _check(mat.get_shader_parameter("travel") > advancing and cue.mesh == same_mesh,
+        "retomar continua o mesmo avanço sem substituir a malha")
+    cue.set_crest(at, Vector3.BACK, 1.25, 0.30, 0.22)
+    _check(cue._animation == null and not clock.is_valid() and mat.get_shader_parameter("travel") == 0.22,
+        "crista interrompe a animação de aviso e recebe exatamente o progresso físico")
     cue.set_crest(at, Vector3.ZERO, 1.25, 0.30, 0.0)
-    _check(cleared and shown and not cue.visible and not cue.is_processing() and not cue.is_physics_processing()
-        and material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
-        and not material.no_depth_test and material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED,
-        "faixa reabre após limpar, rejeita vetor inválido e respeita a profundidade da cena")
+    _check(cleared and shown and not cue.visible and mat.get_shader_parameter("crest") == false
+        and mat.get_shader_parameter("travel") == 0.0, "rejeita vetor inválido e limpa antes de esconder")
+    cue.set_warning(at, Vector3.BACK, 6.8, 1.25, 0.08)
+    for i in 9:
+        await physics_frame
+    cue.set_warning(at, Vector3.BACK, 6.8, 1.25, 0.08)
+    _check(cue.visible and cue._animation == null and mat.get_shader_parameter("travel") == 1.0,
+        "aviso completo mantém posição e fica sem relógio até o sinal de impacto")
+    cue.clear()
+    cue.visibility_changed.connect(func():
+        if cue.visible:
+            cue.clear())
+    cue.set_warning(at, Vector3.BACK, 6.8, 1.25, 1.16)
+    _check(not cue.visible and cue._animation == null and mat.get_shader_parameter("travel") == 0.0,
+        "cancelamento síncrono na visibilidade mata a animação já criada")
+    twin.set_warning(at, Vector3.BACK, 6.8, 1.25, 1.16)
+    var exit_clock: Tween = twin._animation
+    root.remove_child(twin)
+    _check(not twin.visible and twin._animation == null and exit_clock != null and not exit_clock.is_valid()
+        and not get_processed_tweens().any(func(tween: Tween) -> bool: return tween.is_valid()),
+        "sair da árvore encerra a animação sem sobrar Tween válido")
     twin.free()
 
 
@@ -180,7 +274,7 @@ func _run() -> void:
     var copy := Visual.new()
     actor.add_child(vis)
     root.add_child(copy)
-    _wave_test(actor)
+    await _wave_test(actor)
     await _model_test(vis, copy, actor)
     copy.free()
     actor.free()

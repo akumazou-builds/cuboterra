@@ -282,8 +282,10 @@ ou Criativo. Na semente 1557406479, região (6,-1), a primeira bacia
 testada fica perto de (824, 8, -46), com margem seca em (823, 8, -42).
 A água tem dois blocos de profundidade e usa o nado normal. As pedras
 e juncos são decoração. Em Sobrevivência, use o botão direito no altar
-da margem para desafiar o **Barão das Comportas**. Saia da faixa marcada
-antes da crista da onda e ataque quando a comporta abrir. A vitória é salva
+da margem para desafiar o **Barão das Comportas**. Os trilhos fixos
+mostram a largura da faixa; as setas indicam o rumo da onda. Nade
+para um dos lados antes da crista de espuma e ataque quando a
+comporta abrir. A vitória é salva
 por lago. Volte à margem e use o botão direito no pedestal para
 coletar o **Selo da Maré**. Quem já venceu o Barão também pode
 coletar. Mundos criados antes da atualização dos Lagos não têm

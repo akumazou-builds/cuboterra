@@ -213,30 +213,50 @@ func _update_duel(pos: Vector3) -> void:
     var actor := boss
     _awake = wake
     actor.set_active(wake)
-    if not wake:
+    if not wake and not _awake:
         _clear_wave(actor)
 
 
+func _wave_owner(actor: Node3D, phase: StringName) -> bool:
+    return (is_instance_valid(actor) and boss == actor and _awake
+        and not actor.is_queued_for_deletion() and actor.hp > 0.0 and actor.phase == phase)
+
+
 func _on_telegraph(start: Vector3, axis: Vector3, length: float, half_width: float,
-        _duration: float, actor: Node3D) -> void:
-    if boss != actor or not _awake:
+        duration: float, actor: Node3D) -> void:
+    if not _wave_owner(actor, &"windup"):
         return
-    if not is_instance_valid(warning):
-        warning = Visual.WaveVisual.new()
-        warning.name = "OndaDasComportas"
-        add_child(warning)
-    warning.set_warning(start, axis, length, half_width)
+    var cue := warning
+    if not is_instance_valid(cue) or cue.is_queued_for_deletion():
+        cue = Visual.WaveVisual.new()
+        cue.name = "OndaDasComportas"
+        warning = cue
+        add_child(cue)
+    # Entrar na árvore pode retirar ou suspender o duelo por um sinal síncrono.
+    if (_wave_owner(actor, &"windup") and warning == cue
+            and is_instance_valid(cue) and not cue.is_queued_for_deletion()):
+        cue.set_warning(start, axis, length, half_width, duration)
 
 
 func _on_crest(center: Vector3, axis: Vector3, half_width: float, half_depth: float,
         progress: float, actor: Node3D) -> void:
-    if boss == actor and _awake and is_instance_valid(warning):
+    if (_wave_owner(actor, &"wave") and is_instance_valid(warning)
+            and not warning.is_queued_for_deletion()):
         warning.set_crest(center, axis, half_width, half_depth, progress)
 
 
 func _clear_wave(actor: Node3D) -> void:
     if boss == actor and is_instance_valid(warning):
         warning.clear()
+
+
+func _remove_wave() -> void:
+    var cue := warning
+    warning = null
+    if is_instance_valid(cue):
+        cue.clear()
+        if is_instance_valid(cue):
+            cue.queue_free()
 
 
 func _remove_pedestal() -> void:
@@ -257,13 +277,10 @@ func _remove_boss() -> void:
     var actor := boss
     boss = null
     _awake = false
-    if is_instance_valid(warning):
-        warning.clear()
-        warning.queue_free()
-    warning = null
+    if is_instance_valid(actor) and game.mobs.encounter_actor == actor:
+        game.mobs.encounter_actor = null
+    _remove_wave()
     if is_instance_valid(actor):
-        if game.mobs.encounter_actor == actor:
-            game.mobs.encounter_actor = null
         actor.hide()
         actor.queue_free()
         actor.set_active(false)
@@ -288,10 +305,7 @@ func _on_victory(actor: Node3D, original_region: Vector2i) -> void:
         game.mobs.encounter_actor = null
     if boss == actor:
         _awake = false
-        if is_instance_valid(warning):
-            warning.clear()
-            warning.queue_free()
-            warning = null
+        _remove_wave()
     if _interior and current_region == original_region:
         _remove_pedestal()
         _refresh_reward()

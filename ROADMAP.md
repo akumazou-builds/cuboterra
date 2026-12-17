@@ -11,7 +11,10 @@ o ritual de Odran no Jardim Petrificado. Validar em janela a leitura
 das agulhas e dos acessos altos. No Vitral, comparar a cruz de contorno
 fixo, os dois padrões de aviso/impacto e a guarda nas duas câmeras.
 
-Explorar em janela a entrada, a onda do Barão das Comportas e a volta ao seco dos Lagos do Silêncio. O quarto selo, da Maré, já pode ser coletado de um Barão vencido.
+Explorar em janela a entrada, as bordas fixas do aviso, a crista de
+espuma do Barão das Comportas e a volta ao seco. A geometria foi
+conferida; a aparência real ainda não. O Selo da Maré já pode ser
+coletado de um Barão vencido.
 Sete chefes, seis selos, ritual e vitória final passaram em um mundo
 novo em Sobrevivência/Pacífico, com atalhos técnicos entre regiões.
 No Normal, o fim foi comprovado ao retomar uma cópia intacta do mesmo

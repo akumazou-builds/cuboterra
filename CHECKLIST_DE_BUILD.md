@@ -21,6 +21,8 @@
 - [x] Pausar entre clique e tick, sair da Catedral, conferir reparo local do piso e liberar o corpo no fim da animação.
 - [x] Conferir água dos Lagos atravessando chunks, saída seca pós-gravidade, nado com Ctrl, reabertura e bytes intactos de layouts legados/trial.
 - [x] Invocar e vencer Barão pelas entradas normais, conferir dano por crista, escudo, esquiva, saída e vitória após reabrir sem mudar a água.
+- [x] Conferir setas dentro da faixa fixa e crista distinta, pausa e retomada da onda, saída e nado lateral. Verificar a projeção sem inferir render.
+- [ ] Conferir a nova faixa na água em janela.
 - [x] Nos controles normais, conferir os três impactos de Ferrúm, esquiva, guarda, retirada e reabertura sem alterar a arena.
 - [x] Conferir ordem da próxima placa, impacto curto, pausa e descarte do aviso de Ferrúm. Verificar o piso seguro nas duas câmeras por geometria.
 - [x] Alternar ordens de Ferrúm, conferir reuso e duas passagens pelo mesmo centro; liberar cache ao descarregar encontro e verificar o save.

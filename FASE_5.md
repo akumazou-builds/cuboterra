@@ -512,6 +512,23 @@ em repouso. Os voxels e 42 pontos de iluminação/regra de spawn
 no mesmo Lago ficaram intactos. A bancada não mede FPS, áudio
 audível ou leitura do aviso em janela.
 
+##### Polimento visual da onda
+
+Os trilhos permanecem visíveis desde o começo e a água pode aparecer
+entre as marcas. As quatro setas se deslocam no sentido da onda
+somente dentro da faixa. A crista tem espuma dentada baixa e segue
+exatamente os sinais do golpe. Preparação de 1,16 s, velocidade de
+4,6 blocos/s, largura/volume e dano bruto de 5 não mudam. O escudo
+e o nado lateral continuam funcionando. A pausa congela a animação;
+sair cancela o aviso sem reiniciá-lo ou tocar na simulação de fluidos.
+
+As malhas reaproveitadas conservam 24 triângulos no aviso e 6 na
+crista. O efeito só usa animação temporária na preparação, sem leitura
+do mundo em repouso. Preservadas as 62 fontes, terreno, iluminação e
+save. Godot 4.7.2 headless: 33 verificações de cena pelos
+controles e 37 verificações geométricas de câmera. Não mede
+aparência em janela, GPU ou FPS.
+
 #### Selo da Maré
 
 O pedestal da margem de um Barão vencido entrega uma única unidade

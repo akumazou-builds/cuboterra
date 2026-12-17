@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Barão das Comportas: trilhos fixos, setas animadas no aviso e crista de espuma após o sinal real. Pausa e saída do duelo preservam o estado da bacia e o combate original.
 - Ardelume: leque com contorno permanente e cinzas no aviso; crista distinta durante o sopro. Pausa e retirada limpam ou pausam o efeito sem mudar o golpe.
 - Ferrúm reutiliza até três ordens das placas no mesmo duelo, com apenas uma malha desenhada por vez. O cache fica no encontro e não é gravado no save.
 - Ferrúm: contorno duplo na próxima placa, indicação curta de impacto e hachuras nas placas que já dispararam. A marca só avança com um impacto confirmado; sem alterar arena, dano ou timing.
