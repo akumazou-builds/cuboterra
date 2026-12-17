@@ -679,7 +679,49 @@ visuais e 30 da cena pelas entradas do jogo, com vitória e reabertura.
 O ensaio de CPU mediu 30 leituras locais em 2.700 ticks de duelo,
 sem consultas de terreno em repouso ou depois da vitória. A cena usa
 seis coletas semeadas, não a sequência integral de chefes. Ainda faltam
-a jornada integral, inspeção em janela e medições de RAM e FPS no i3.
+inspeção em janela e medições de RAM e FPS no i3. Para o percurso
+integrado sem registros pré-semeados, veja a seção seguinte.
+
+### Jornada no mesmo save
+
+`tools/check_phase5_full_journey.gd` passou 132 verificações no Godot
+4.7.2 headless. Começou em um mundo descartável Sobrevivência/Pacífico,
+semente 1557406479, layout 2, manifesto v3/CBT1 e Lagos habilitados ao
+criar o mundo. O kit inicial fabricável de QA inclui três espadas de
+ferro, escudo, armadura de diamante e 64 bifes. Não inclui selos, chave
+ou qualquer registro de vitória.
+
+A sequência começou no patamar de superfície da Mina. Passou por Brocaço,
+Dona Brota, Vitral, Barão das Comportas, Ferrúm, Ardelume e Odran, sem
+trocar de mundo ou repor equipamento por código. O teste usa seis
+transferências declaradas de uma região ao corredor de entrada da
+seguinte, sem outras transferências durante a partida. Chave, portão, caminhos locais, duelos, coleta e rito usam os controles.
+Os registros e a mochila são verificados no disco antes dos checkpoints
+manuais. Ao fechar e reabrir o mesmo mundo, os sete resultados, os seis
+troféus e o pórtico único permanecem. Pacífico é selecionado ao criar
+o mundo e preserva todos os sete duelos voluntários, mas não inclui a
+pressão de hostis comuns. O ensaio separado no Normal chegou aos seis
+selos e ao ritual, mas a rodada contínua não terminou. Na segunda sessão,
+uma cópia byte a byte desse save reabriu viva no mesmo ponto. A vitória
+de Odran foi obtida pelos controles e o pórtico persistiu após nova
+reabertura (23 verificações). Nenhuma vitória ou coleta foi semeada.
+A auditoria geométrica separada
+validou 36 condições; o controle pré-Lagos permaneceu bloqueado em 5/6
+sem migrar o save. Não se mediu a rota inteira entre regiões, GPU, som
+em janela, custo no i3 ou outras sementes.
+
+Para reproduzir, execute no checkout do projeto, com `godot` apontando
+para o Godot Standard 4.7.2. Não use `--fixed-fps`: as janelas dos
+ataques leem o relógio monotônico.
+
+```sh
+qa=$(mktemp -d /tmp/cuboterra-qa.XXXXXX)
+export XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config"
+mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
+godot --headless --path . --editor --import
+godot --headless --path . --script tools/check_phase5_full_journey.gd -- --pacifico
+godot --headless --path . --script tools/check_chain_waypoint_geometry.gd
+```
 
 ## Proteção dos arquivos
 

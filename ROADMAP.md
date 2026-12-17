@@ -12,12 +12,14 @@ a leitura das agulhas, dos acessos altos e do contraste das faixas e da
 guarda do Vitral nas duas câmeras.
 
 Explorar em janela a entrada, a onda do Barão das Comportas e a volta ao seco dos Lagos do Silêncio. O quarto selo, da Maré, já pode ser coletado de um Barão vencido.
-O encontro de Odran já está disponível depois do ritual. Antes de fechar a progressão, testar a cadeia completa num mundo normal
-novo e a restrição numa cópia de um mundo da fase 5 anterior aos Lagos.
-O segundo pode ter os três primeiros selos e não ter o Barão
-em ponto algum, por construção. Documentar a limitação ou
-projetar uma rota de compatibilidade separada; não converter
-o gerador nem a água de um save existente em silêncio.
+Sete chefes, seis selos, ritual e vitória final passaram em um mundo
+novo em Sobrevivência/Pacífico, com atalhos técnicos entre regiões.
+No Normal, o fim foi comprovado ao retomar uma cópia intacta do mesmo
+save com seis selos e rito. Ainda faltam uma rodada contínua no Normal,
+ligações entre regiões a pé, outra semente e validação em janela.
+No controle pré-Lagos, o Barão não existe e a Maré pode faltar mesmo com
+as outras cinco coletas. Uma rota de compatibilidade, se for planejada
+no futuro, deve ser separada; não converter gerador ou água em silêncio.
 
 Validar a leitura dos três impactos de Ferrúm nas duas câmeras. O Selo da Magnetita já pode ser coletado na Galeria após vencer.
 

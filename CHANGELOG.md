@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Adiciona a regressão dos sete chefes em um único save normal: seis coletas naturais, ritual, vitória e pórtico após reabrir. O teste encurta os seis deslocamentos entre regiões; não altera o jogo.
 - Odran pode ser desafiado em um segundo altar após o ritual. Sua coroa avança com uma abertura segura que alterna abaixo de meia vida, sempre no próximo aviso. A vitória restaura visualmente o pórtico e persiste no save, sem mudar blocos.
 - Jardim Petrificado e ritual de Odran: altar verifica os seis registros de coleta e abre uma vez por mundo sem consumir troféus.
 - Adiciona o Selo da Brasa (ID 394), uma coleta natural por mundo em Fornalhas onde Ardelume já foi vencido.

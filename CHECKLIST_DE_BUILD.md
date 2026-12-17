@@ -24,7 +24,8 @@
 - [x] Invocar Ardelume, esquivar pelo flanco, suspender e retomar o duelo, vencer e reabrir preservando terreno e luz.
 - [x] Testar o ritual do Jardim com 0, 5 e 6 registros, mundos pré-Lagos, item físico sem registro, clique reentrante e reabertura sem consumo.
 - [x] Desafiar Odran no altar separado, testar coroa e troca de abertura, escudo, vitória única e pórtico após reabrir.
-- [ ] Testar toda a sequência dos sete chefes e seis coletas legítimas no mesmo mundo normal, sem injetar registros de progressão.
+- [x] Executar sete duelos e seis coletas legítimas no mesmo save novo em Sobrevivência/Pacífico, incluindo persistência e pórtico. Nenhum registro pré-carregado; seis deslocamentos técnicos entre regiões.
+- [ ] Completar o ensaio de pressão no Normal com hostis ativos, percorrer entre regiões a pé, conferir o combate em janela e avaliar outra semente.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.

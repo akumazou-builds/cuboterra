@@ -11,7 +11,7 @@ Os Lagos do Silêncio são habilitados pelo campo de geração que só mundos no
 
 As Fornalhas da Terra não simulam lava, emissão de luz ou chamas. O ataque de Ardelume só causa dano durante o duelo opcional e não altera o terreno. O selo de Ardelume é um troféu sem receita nesta etapa. Sua leitura nas duas câmeras ainda precisa de teste em janela.
 
-O ritual de Odran abre no Jardim depois das seis coletas naturais. O duelo voluntário tem um altar separado e a restauração do pórtico é apenas visual. Num mundo anterior aos Lagos não se consegue obter a Maré jogando nessa mesma fase; o altar explica a limitação sem migrar o save. Os testes do altar semeiam os registros em cópias descartáveis e não equivalem a percorrer a campanha inteira.
+O ritual de Odran abre no Jardim depois das seis coletas naturais. O duelo voluntário tem um altar separado e a restauração do pórtico é apenas visual. Num mundo anterior aos Lagos não se consegue obter a Maré jogando nessa mesma fase; o altar explica a limitação sem migrar o save. O ensaio independente do altar pré-semeia os registros. O ensaio integrado usa as coletas legítimas no mesmo save, mas transfere o jogador seis vezes entre regiões; não comprova uma jornada inteira a pé, outra semente ou desempenho em janela.
 
 CBT2 experimental não amplia a grade do jogo nem converte mundos normais. Os testes validam arquivos isolados no Linux; custo de I/O, resistência a desligamento e reversão por ferramenta de usuário no Windows ainda não foram medidos. Um mundo trial v4 é invisível na lista normal e não abre em versões antigas.
 
