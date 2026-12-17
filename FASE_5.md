@@ -253,6 +253,37 @@ a medição é estrutural, não de FPS. Faltam imagem em janela, escuta
 física e teste no i3.
 
 
+### Galerias Ferruginosas · primeiro passe visual
+
+Salões compatíveis ganham crostas opacas de oxidação sobre faces
+reais de pedra ou minério de ferro. Não são novas jazidas, não geram
+saque e não mudam colisão, blocos ou saves. As manchas aparecem só
+perto do salão, em chunks simulados. As faces inundadas, paredes
+ausentes e rotas já reservadas à Mina ou às Raízes são excluídas.
+
+O mesmo controlador das Grutas seleciona um único tema por região,
+reaproveitando os eventos de posição, streaming e edição. Cada
+sonda do controlador lê até seis células, há no máximo oito candidatas por salão
+e um lote opaco por chunk. Se o apoio some ou a face encharca, aquela
+mancha sai do lote, sem migrar para a face que ficar atrás da que foi
+minerada. Nenhuma atualização é executada continuamente com o
+jogador parado.
+
+Referência na semente 1557406479, região (-2,4): centro da câmara
+(-197,14,574), piso seco próximo de (-197,8,574) e entrada da
+galeria perto de (-195,10,568). Dona Brota continua restrita às
+Grutas com arena compatível. Este é um primeiro passe de
+ambientação, não uma dungeon com chefe ou item novo.
+
+No Godot 4.7.2 headless, a cena teve 27 verificações (caminhada,
+mineração, descarga e retorno), a persistência teve 24, e os testes
+de plano/âncora/visual tiveram 10/47/6. Na referência, ficaram quatro
+malhas opacas com 548 triângulos ao todo. Sem novas leituras de voxel
+ou reconstruções parado, em deslocamentos locais ou eventos alheios.
+O hash da geometria das Grutas e os eventos da Dona Brota permaneceram
+iguais. Não houve teste em janela ou no i3.
+
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

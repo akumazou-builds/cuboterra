@@ -1,5 +1,5 @@
 extends Node3D
-## Grutas das Raízes: apresentação local, derivada dos voxels existentes.
+## Ambientação subterrânea local, derivada dos voxels existentes.
 ## Nenhum dado de geração, colisão ou salvamento é alterado.
 signal interior_entered(region: Vector2i, plan: Dictionary)
 signal interior_exited
@@ -7,12 +7,16 @@ signal interior_exited
 const Plan = preload("res://scripts/voxel/root_grotto_plan.gd")
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
 const Visual = preload("res://scripts/entities/root_grotto_visual.gd")
+const RustPlan = preload("res://scripts/voxel/rust_gallery_plan.gd")
+const RustAnchor = preload("res://scripts/voxel/rust_gallery_anchor.gd")
+const RustVisual = preload("res://scripts/entities/rust_gallery_visual.gd")
 const REGION_SHIFT := 7
 const NO_REGION := Vector2i(1073741824, 1073741824)
 
 var game: Node3D
 var world: Node3D
 var region := NO_REGION
+var theme := &""
 var plan := {}
 var sites_by_chunk := {}
 var views := {}
@@ -39,7 +43,9 @@ func start_at(position_in_world: Vector3) -> void:
 
 
 func local_name() -> String:
-    return "Grutas das Raízes" if _near and not views.is_empty() else ""
+    if not _near or views.is_empty():
+        return ""
+    return "Galerias Ferruginosas" if theme == &"rust" else "Grutas das Raízes"
 
 
 func _on_player_cell(p: Vector3) -> void:
@@ -49,13 +55,7 @@ func _on_player_cell(p: Vector3) -> void:
     if next != region:
         _leave()
         region = next
-        plan = Plan.plan(world.generator, region)
-        _candidates_by_chunk.clear()
-        _candidate_columns.clear()
-        for cell: Vector3i in plan.get("candidates", []):
-            var key := Vector2i(cell.x >> 4, cell.z >> 4)
-            _candidates_by_chunk.get_or_add(key, []).append(cell)
-            _candidate_columns[Vector2i(cell.x, cell.z)] = cell.y
+        _select_theme()
     if plan.is_empty():
         return
     var center: Vector3i = plan.center
@@ -68,9 +68,43 @@ func _on_player_cell(p: Vector3) -> void:
         _leave()
         return
     _near = true
-    interior_entered.emit(region, plan)
+    if theme == &"roots":
+        interior_entered.emit(region, plan)
     for key: Vector2i in _candidates_by_chunk:
         _on_activate(key)
+
+
+func _select_theme() -> void:
+    plan = Plan.plan(world.generator, region)
+    theme = &"roots" if not plan.is_empty() else &""
+    if plan.is_empty():
+        plan = RustPlan.plan(world.generator, region, true)
+        if not plan.is_empty():
+            theme = &"rust"
+    _candidates_by_chunk.clear()
+    _candidate_columns.clear()
+    for raw: Variant in plan.get("candidates", []):
+        var site: Dictionary = raw if raw is Dictionary else {"cell": raw, "direction": Vector3i.UP}
+        var cell: Vector3i = site.cell
+        var key := Vector2i(cell.x >> 4, cell.z >> 4)
+        _candidates_by_chunk.get_or_add(key, []).append(site)
+        if theme == &"rust":
+            var direction: Vector3i = site.direction
+            var side := Vector3i(-direction.z, 0, direction.x)
+            # A crosta pertence à face prevista. Não migra para a parede
+            # atrás dela quando o apoio original for minerado.
+            _watch_column(cell, cell.y - 1, cell.y + 1)
+            _watch_column(cell + direction, cell.y, cell.y)
+            _watch_column(cell - side, cell.y, cell.y)
+            _watch_column(cell + side, cell.y, cell.y)
+        else:
+            _watch_column(cell, cell.y - Anchor.MAX_DOWN, cell.y + Anchor.MAX_UP)
+
+
+func _watch_column(cell: Vector3i, low: int, high: int) -> void:
+    var key := Vector2i(cell.x, cell.z)
+    var prior: Vector2i = _candidate_columns.get(key, Vector2i(low, high))
+    _candidate_columns[key] = Vector2i(mini(low, prior.x), maxi(high, prior.y))
 
 
 func _in_window(key: Vector2i) -> bool:
@@ -91,10 +125,10 @@ func _on_block_changed(pos: Vector3i, _old: int, _new: int) -> void:
         return
     var column := Vector2i(pos.x, pos.z)
     if _candidate_columns.has(column):
-        var probe_y: int = _candidate_columns[column]
-        if pos.y >= probe_y - Anchor.MAX_DOWN and pos.y <= probe_y + Anchor.MAX_UP:
+        var watched: Vector2i = _candidate_columns[column]
+        if pos.y >= watched.x and pos.y <= watched.y:
             _edited[pos] = true
-    # Mudanças fora de uma raiz já ativa não disparam reconstrução.
+    # Mudanças fora de uma decoração já ativa não disparam reconstrução.
     if _deps.has(pos):
         var key: Vector2i = _deps[pos]
         _on_activate(key)
@@ -109,29 +143,42 @@ func _allowed_cell(cell: Vector3i, key: Vector2i) -> bool:
     return gap.length_squared() <= limit * limit
 
 
+func _allowed_wall_cell(cell: Vector3i, key: Vector2i, candidate: Vector3i, direction: Vector3i) -> bool:
+    var offset := cell - candidate
+    var along: int = offset.x * direction.x + offset.z * direction.z
+    return (along == 0 or along == 1) and _allowed_cell(cell, key)
+
+
 func _build_chunk(key: Vector2i) -> void:
     _remove_chunk(key)
     var marks: Array = []
     var base := Vector3i(key.x << 4, 0, key.y << 4)
     var allowed := _allowed_cell.bind(key)
-    for candidate: Vector3i in _candidates_by_chunk[key]:
+    for placement: Dictionary in _candidates_by_chunk[key]:
+        var candidate: Vector3i = placement.cell
         var variant := hash([plan.style_seed, candidate.x, candidate.z]) & 0x7fffffff
-        var anchor := Anchor.find(candidate, world.get_block, allowed, 2.0, 0.85)
+        var anchor: Dictionary
+        if theme == &"rust":
+            var direction: Vector3i = placement.direction
+            anchor = RustAnchor.find(candidate, direction, world.get_block, _allowed_wall_cell.bind(key, candidate, direction))
+        else:
+            anchor = Anchor.find(candidate, world.get_block, allowed, 2.0, 0.85)
         if anchor.is_empty():
             continue
         var site: Vector3i = anchor.cell
-        marks.append({"cell": site - base, "support": Vector3i.UP, "variant": variant,
-            "support_cell": anchor.support, "dependencies": anchor.cells})
+        var support_cell: Vector3i = anchor.support
+        marks.append({"cell": site - base, "support": support_cell - site, "variant": variant,
+            "support_cell": support_cell, "dependencies": anchor.cells})
         for touched: Vector3i in anchor.cells:
             _deps[touched] = key
     if marks.is_empty():
         return
     sites_by_chunk[key] = marks
-    var mesh := Visual.build(marks)
+    var mesh := RustVisual.build(marks) if theme == &"rust" else Visual.build(marks)
     if mesh == null or mesh.get_surface_count() == 0:
         return
     var accent := MeshInstance3D.new()
-    accent.name = "Raizes_%d_%d" % [key.x, key.y]
+    accent.name = ("%s_%d_%d" % ["Ferrugem" if theme == &"rust" else "Raizes", key.x, key.y])
     accent.position = Vector3(base)
     accent.mesh = mesh
     accent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -139,7 +186,7 @@ func _build_chunk(key: Vector2i) -> void:
     add_child(accent)
     if not _announced:
         _announced = true
-        game.hud.add_message("Grutas das Raízes")
+        game.hud.add_message(local_name())
 
 
 func _remove_chunk(key: Vector2i) -> void:
@@ -155,7 +202,7 @@ func _remove_chunk(key: Vector2i) -> void:
 
 
 func _leave() -> void:
-    if _near:
+    if _near and theme == &"roots":
         interior_exited.emit()
     for key: Vector2i in sites_by_chunk.keys():
         _remove_chunk(key)

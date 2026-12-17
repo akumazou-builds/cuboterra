@@ -2,6 +2,7 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+- Primeiro visual das Galerias Ferruginosas: crostas secas em paredes naturais, sem mudar minério, colisão ou saves.
 - Dona Brota nas Grutas com arena apta: desafio por interação, erupção anunciada, janela de vulnerabilidade e vitória por região, sem novo item.
 - Primeiro visual das Grutas das Raízes em salões naturais secos: raízes e musgo locais, sem colisão ou mudança nos blocos e saves.
 - CBT2 integrado de forma experimental apenas em mundos de teste isolados: leitura dos dois formatos e gravação de chunks modificados. CBT1 continua padrão; sem migração automática ou IDs amplos no jogo.

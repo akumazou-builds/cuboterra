@@ -2,7 +2,7 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
-Já há rede de salões e um primeiro encontro na Mina do Sino Partido. Antes de ampliar a lista de chefes, conferir em tela a descoberta da entrada pela superfície, a leitura da investida, o retorno pelo atalho e o desempenho no i3. Prosseguir com o armazenamento ampliado sem emitir novos IDs de bloco antes da migração segura.
+Já há rede de salões e um primeiro encontro na Mina do Sino Partido. Antes de ampliar a lista de chefes, conferir em tela a legibilidade das variantes subterrâneas e a descoberta da entrada pela superfície, a leitura da investida, o retorno pelo atalho e o desempenho no i3. Prosseguir com o armazenamento ampliado sem emitir novos IDs de bloco antes da migração segura.
 
 Revisar em janela o primeiro visual das Grutas das Raízes e os sinais
 da Dona Brota antes de replicar o sistema para outros ambientes

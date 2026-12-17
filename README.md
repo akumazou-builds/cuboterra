@@ -248,6 +248,11 @@ Gruta apta da mesma semente, use o botão direito no pedestal
 erupção e ataque quando as pétalas se abrem. A vitória é salva, sem
 novo item nesta etapa.
 
+As Galerias Ferruginosas também aparecem em salões secos aptos. Na
+mesma semente, use como referência a galeria perto de (-195, 10, 568)
+na região (-2,4). As crostas ocres são decoração da face natural,
+não novos minérios coletáveis.
+
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. O selo é um troféu nesta etapa; seu uso na
 progressão final virá depois.
