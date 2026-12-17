@@ -334,6 +334,7 @@ func refresh_armor() -> void:
             part.visible = stack != null
             if stack != null:
                 part.material_override.albedo_color = ItemDB.armor_color(stack.id)
+    _refresh_hair()
 
 
 func _armor_box(piece: int, parent: Node3D, dimensions: Vector3, offset: Vector3) -> void:
@@ -519,7 +520,18 @@ func _update_camera() -> void:
     camera.rotation = Vector3(0, 0.0 if camera_view == 1 else PI, 0)
 
 
-func _build_player_model() -> void:
+const Appearance = preload("res://scripts/player/appearance.gd")
+var skin_texture: ImageTexture
+var skin_revision := 0
+var _skin_material: Material
+var _skin_views: Array[ShaderMaterial] = []
+var _hair_parts: Array[MeshInstance3D] = []
+var _palms: Array[MeshInstance3D] = []
+var _cut := 0
+
+
+func _build_avatar(material: Material) -> void:
+    _skin_material = material
     _avatar = Node3D.new()
     add_child(_avatar)
     _avatar.hide()
@@ -553,6 +565,14 @@ func _build_player_model() -> void:
     _box(_avatar_head, Vector3(0.475, 0.05, 0.465), Vector3(0, 0.217, 0), Atlas.PLAYER_HAIR)
 
     _armor_box(0, _avatar_head, Vector3(0.493,0.17,0.487), Vector3(0,0.18,0))
+    _box(_avatar_head,Vector3(.48,.12,.075),Vector3(0,.16,-.218),Atlas.PLAYER_HAIR)
+    _box(_avatar_head,Vector3(.48,.48,.085),Vector3(0,.02,.219),Atlas.PLAYER_HAIR)
+    _box(_avatar_head,Vector3(.19,.18,.17),Vector3(0,.19,.28),Atlas.PLAYER_HAIR)
+    _box(_avatar_head,Vector3(.103,.43,.108),Vector3(0,-.17,.265),Atlas.PLAYER_HAIR)
+
+
+func _build_player_model() -> void:
+    _build_avatar(world.mat_skin)
     _view_shader = Shader.new()
     _view_shader.code = HELD_ITEM_SHADER
     _first_person_arm = Node3D.new()
@@ -578,6 +598,42 @@ func _build_player_model() -> void:
     _left_world_item.material_override = world.mat_opaque
     _left_view_item = _item_mount(_left_wrist, Vector3(-0.018,0.012,-0.02), Vector3(0.12,-0.58,0.22))
     _left_view_item.material_override = _view_material(12)
+    apply_skin(Appearance.read_profile())
+
+
+func apply_skin(profile: Dictionary, image: Image = null) -> void:
+    if image == null:
+        image = Appearance.compose(profile)
+    if not image.has_mipmaps():
+        image.generate_mipmaps()
+    if skin_texture == null:
+        skin_texture = ImageTexture.create_from_image(image)
+    else:
+        skin_texture.update(image)
+    if _skin_material is ShaderMaterial:
+        _skin_material.set_shader_parameter("atlas",skin_texture)
+    else:
+        _skin_material.albedo_texture = skin_texture
+    for view in _skin_views:
+        view.set_shader_parameter("atlas",skin_texture)
+    for palm in _palms:
+        palm.mesh = Appearance.mesh(Atlas.PLAYER_FACE+7 if profile.gloves else Atlas.PLAYER_SKIN)
+    _cut = profile.cut
+    _refresh_hair()
+    skin_revision += 1
+
+
+func _refresh_hair() -> void:
+    if _hair_parts.is_empty():
+        return
+    var bare: bool = not _armor[0][0].visible
+    _hair_parts[0].visible = bare and _cut>0
+    _hair_parts[1].visible = bare and _cut in [2,3,5]
+    _hair_parts[2].visible = bare and _cut in [3,4,5]
+    _hair_parts[3].visible = bare and _cut==4
+    _hair_parts[4].visible = bare and _cut==5
+    _hair_parts[2].scale.y = .68 if _cut==3 else .41
+    _hair_parts[2].position.y = -.10 if _cut==3 else .025
 
 
 func _view_material(priority: int) -> ShaderMaterial:
@@ -600,8 +656,16 @@ func _item_mount(parent: Node3D, offset: Vector3, angles: Vector3) -> MeshInstan
 
 func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, tile: int, front: int = -1, priority: int = 0) -> void:
     var instance := MeshInstance3D.new()
-    instance.mesh = Geo.cube_mesh(tile, tile, tile, 1.0, 0.0, front)
-    instance.material_override = _view_material(priority) if priority > 0 else world.mat_opaque
+    instance.mesh = Appearance.mesh(tile,front)
+    instance.material_override = _skin_material
+    if priority>0:
+        var overlay := _view_material(priority)
+        _skin_views.append(overlay)
+        instance.material_override = overlay
+    if tile == Atlas.PLAYER_HAIR:
+        _hair_parts.append(instance)
+    if tile == Atlas.PLAYER_SKIN and front<0:
+        _palms.append(instance)
     instance.position = offset
     instance.scale = dimensions
     instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

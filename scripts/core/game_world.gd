@@ -248,6 +248,7 @@ func _build_ui() -> void:
     _ui_root.add_child(pause_menu)
     pause_menu.difficulty_changed.connect(set_difficulty)
     pause_menu.statistics_requested.connect(_open_statistics)
+    pause_menu.skin_changed.connect(func(profile): player.apply_skin(profile))
     pause_menu.resume_requested.connect(_resume)
     pause_menu.save_menu_requested.connect(_leave_to_menu)
     pause_menu.save_quit_requested.connect(_leave_quit)

@@ -39,6 +39,7 @@ var render_pace: int = 1
 var focus: Vector3 = Vector3.ZERO
 var generator: RefCounted = null
 var chunks: Dictionary = {}
+var mat_skin: ShaderMaterial
 var mat_opaque: ShaderMaterial = null
 var mat_trans: ShaderMaterial = null
 
@@ -107,6 +108,7 @@ func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multipli
     set_render_pace(Settings.render_pace)
     var tex: Texture2D = Atlas.get_texture()
     mat_opaque = Shaders.make_material(false, tex)
+    mat_skin = mat_opaque.duplicate()
     mat_trans = Shaders.make_material(true, tex)
     Settings.changed.connect(set_visual_options)
     set_visual_options()
@@ -128,6 +130,7 @@ func set_render_pace(level: int) -> void:
 
 func set_visual_options() -> void:
     mat_opaque.set_shader_parameter("visual_style",Settings.shader_quality)
+    mat_skin.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_trans.set_shader_parameter("visual_style",Settings.shader_quality)
 
 
@@ -140,7 +143,7 @@ var haze_color := Vector3(0.63,0.79,0.95)
 
 func set_haze(color: Vector3) -> void:
     haze_color = color
-    for material in [mat_opaque,mat_trans]:
+    for material in [mat_opaque,mat_trans,mat_skin]:
         material.set_shader_parameter("haze_color",color)
     haze_changed.emit(color)
 
@@ -151,7 +154,7 @@ func set_lighting(daylight: float, sky_tint: Vector3) -> void:
     light_level = daylight
     _last_tint = sky_tint
     lighting_changed.emit(daylight, sky_tint)
-    for m in [mat_opaque, mat_trans]:
+    for m in [mat_opaque, mat_trans, mat_skin]:
         m.set_shader_parameter("daylight", daylight)
         m.set_shader_parameter("sky_tint", sky_tint)
 
@@ -699,6 +702,7 @@ func set_portable_light(at: Vector3) -> void:
     portable_light = at
     var value := Vector4(at.x,at.y,at.z,1) if at.is_finite() else Vector4.ZERO
     mat_opaque.set_shader_parameter("portable",value)
+    mat_skin.set_shader_parameter("portable",value)
     mat_trans.set_shader_parameter("portable",value)
 
 

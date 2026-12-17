@@ -10,7 +10,7 @@ const TitleLogo = preload("res://scripts/ui/title_logo.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
 const MENU_SEED := 7313377
-const GAME_VERSION := "0.1.3.3"
+const GAME_VERSION := "0.1.3.4"
 
 var _world: Node3D = null
 var _sky: Node3D = null
@@ -204,6 +204,7 @@ func _build_main() -> Control:
     box.add_child(sub)
     box.add_child(UI.spacer(22.0))
     box.add_child(_menu_button("Jogar", _on_play))
+    box.add_child(_menu_button("Personalizar personagem", _edit_skin))
     box.add_child(_menu_button("Configurações", func() -> void: _show_screen("settings")))
     box.add_child(_menu_button("Sair", Game.quit_game))
     return box
@@ -455,3 +456,9 @@ func _build_settings() -> Control:
     UI.place(sp, 0.0, 0.5, 90.0, -270.0, 800.0, 270.0)
     sp.closed.connect(func() -> void: _show_screen("main"))
     return sp
+
+func _edit_skin() -> void:
+    var editor := preload("res://scripts/ui/skin_editor.gd").new()
+    _show_screen("")
+    editor.closed.connect(func(): _show_screen("main"))
+    _root.add_child(editor)

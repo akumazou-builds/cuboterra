@@ -2,6 +2,8 @@ extends TextureRect
 ## Retrato independente do mundo, atualizado apenas ao equipar ou girar.
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 
+var _revision := -1
+var _hair: Array[MeshInstance3D] = []
 var viewport: SubViewport
 var model: Node3D
 var face: Node3D
@@ -47,8 +49,16 @@ func _build(player: Node) -> void:
     viewport.add_child(model)
     _atlas_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
     _atlas_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+    var skin := StandardMaterial3D.new()
+    skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+    skin.albedo_texture = player.skin_texture
+    for piece in player._hair_parts:
+        _hair.append(_counterpart(player._avatar,piece))
     for part in model.find_children("*", "MeshInstance3D", true, false):
-        if part.material_override == player.world.mat_opaque:
+        if part.material_override == player.world.mat_skin:
+            part.material_override = skin
+        elif part.material_override == player.world.mat_opaque:
             part.material_override = _atlas_material
     for leg in player._avatar_legs:
         _counterpart(player._avatar, leg).rotation = Vector3.ZERO
@@ -66,8 +76,16 @@ func _build(player: Node) -> void:
 
 
 func sync(player: Node) -> void:
-    if model == null:
+    if _revision != player.skin_revision:
+        if viewport != null:
+            viewport.queue_free()
+            _hands.clear()
+            _armor.clear()
+            _hair.clear()
+        _revision = player.skin_revision
         _build(player)
+    for i in _hair.size():
+        _hair[i].visible = player._hair_parts[i].visible
     _atlas_material.albedo_texture = Atlas.get_texture()
     var index := 0
     for item in [player._held_world, player._left_world_item]:

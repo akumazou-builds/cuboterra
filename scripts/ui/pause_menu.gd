@@ -3,6 +3,8 @@ extends Control
 
 signal difficulty_changed(level: int)
 signal statistics_requested
+signal skin_changed(profile: Dictionary)
+var editor: Control
 signal resume_requested
 signal save_menu_requested
 signal save_quit_requested
@@ -49,6 +51,9 @@ func _ready() -> void:
     difficulty_option.item_selected.connect(func(level: int): difficulty_changed.emit(level))
     row.add_child(difficulty_option)
     box.add_child(row)
+    var appearance := UI.button("Personalizar personagem",320,44)
+    appearance.pressed.connect(_edit_skin)
+    box.add_child(appearance)
     var b_set: Button = UI.button("Configurações", 320.0, 44.0)
     b_set.pressed.connect(_show_settings)
     box.add_child(b_set)
@@ -89,7 +94,16 @@ func _show_settings() -> void:
 func _unhandled_input(event: InputEvent) -> void:
     if visible and event.is_action_pressed("pause"):
         get_viewport().set_input_as_handled()
-        if _settings.visible:
+        if is_instance_valid(editor):
+            editor.cancel()
+        elif _settings.visible:
             _show_menu()
         else:
             resume_requested.emit()
+
+func _edit_skin() -> void:
+    editor = preload("res://scripts/ui/skin_editor.gd").new()
+    _menu.hide()
+    editor.applied.connect(skin_changed.emit)
+    editor.closed.connect(_show_menu)
+    add_child(editor)
