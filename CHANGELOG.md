@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Primeiro visual das Fornalhas da Terra: chaminés de rocha e detalhes em âmbar sobre piso natural, sem lava, emissor de luz, colisão, itens novos ou mudança de save.
 - Adiciona o Selo da Magnetita (ID 393), coleta única por mundo em Galerias onde Ferrúm já foi derrotado.
 - Ferrúm nas Galerias Ferruginosas aptas: três marcas numeradas, impactos em ordem, guarda exposta e vitória persistente, sem novo item.
 - Adiciona o Selo da Maré (ID 392), de coleta natural única nos Lagos onde Barão já foi vencido.

@@ -20,6 +20,9 @@ const CrystalPlan = preload("res://scripts/voxel/crystal_cathedral_plan.gd")
 const CrystalVisual = preload("res://scripts/entities/crystal_cathedral_visual.gd")
 const LakePlan = preload("res://scripts/voxel/silent_lake_plan.gd")
 const LakeVisual = preload("res://scripts/entities/silent_lake_visual.gd")
+const FurnacePlan = preload("res://scripts/voxel/earth_furnace_plan.gd")
+const FurnaceAnchor = preload("res://scripts/voxel/earth_furnace_anchor.gd")
+const FurnaceVisual = preload("res://scripts/entities/earth_furnace_visual.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const REGION_SHIFT := 7
 const NO_REGION := Vector2i(1073741824, 1073741824)
@@ -38,6 +41,7 @@ var _announced := false
 var _candidates_by_chunk := {}
 var _candidate_columns := {}
 var _lake_watch := {}
+var _furnace_watch := {}
 
 
 func setup(owner_game: Node3D) -> void:
@@ -64,6 +68,8 @@ func local_name() -> String:
             return "Catedrais de Cristal"
         &"lake":
             return "Lagos do Silêncio"
+        &"furnace":
+            return "Fornalhas da Terra"
         _:
             return "Grutas das Raízes"
 
@@ -117,15 +123,23 @@ func _select_theme() -> void:
         plan = LakePlan.plan(world.generator, region)
         if not plan.is_empty():
             theme = &"lake"
+    if plan.is_empty():
+        plan = FurnacePlan.plan(world.generator, region, true)
+        if not plan.is_empty():
+            theme = &"furnace"
     _candidates_by_chunk.clear()
     _candidate_columns.clear()
     _lake_watch.clear()
+    _furnace_watch.clear()
     for raw: Variant in plan.get("candidates", []):
         var site: Dictionary = raw if raw is Dictionary else {"cell": raw, "direction": Vector3i.UP}
         var cell: Vector3i = site.cell
         var key := Vector2i(cell.x >> 4, cell.z >> 4)
         _candidates_by_chunk.get_or_add(key, []).append(site)
-        if theme == &"lake":
+        if theme == &"furnace":
+            for pos: Vector3i in [site.support, cell, cell + Vector3i.UP, cell + Vector3i.UP * 2]:
+                _furnace_watch[pos] = key
+        elif theme == &"lake":
             var water: Vector3i = site.water
             for pos: Vector3i in [cell, cell - Vector3i.UP, cell + Vector3i.UP, water]:
                 _lake_watch[pos] = key
@@ -164,6 +178,12 @@ func _on_deactivate(key: Vector2i) -> void:
 
 func _on_block_changed(pos: Vector3i, old_id: int, new_id: int) -> void:
     if not _near:
+        return
+    if theme == &"furnace":
+        # Acompanha as quatro células mesmo quando o apoio fica temporariamente
+        # inválido. A coluna nunca procura uma pedra alternativa.
+        if _furnace_watch.has(pos) and old_id != new_id:
+            _on_activate(_furnace_watch[pos])
         return
     if theme == &"lake":
         # Alterar só o nível da água não muda presença nem apoio.
@@ -210,7 +230,9 @@ func _build_chunk(key: Vector2i) -> void:
         var candidate: Vector3i = placement.cell
         var variant := hash([plan.style_seed, candidate.x, candidate.z]) & 0x7fffffff
         var anchor: Dictionary
-        if theme == &"lake":
+        if theme == &"furnace":
+            anchor = FurnaceAnchor.find(placement, world.get_block, allowed)
+        elif theme == &"lake":
             anchor = _lake_anchor(placement, key)
         elif theme == &"rust":
             var direction: Vector3i = placement.direction
@@ -273,6 +295,8 @@ func _mesh_for_theme(marks: Array) -> ArrayMesh:
             return CrystalVisual.build(marks)
         &"lake":
             return LakeVisual.build(marks)
+        &"furnace":
+            return FurnaceVisual.build(marks)
         _:
             return Visual.build(marks)
 
@@ -285,6 +309,8 @@ func _theme_prefix() -> String:
             return "Cristais"
         &"lake":
             return "Lagos"
+        &"furnace":
+            return "Fornalhas"
         _:
             return "Raizes"
 

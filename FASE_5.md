@@ -559,6 +559,35 @@ e mantém as 210 receitas. Um executável anterior ao ID 393
 não deve regravar o save premiado. Os cinco troféus ainda
 não ativam Odran.
 
+### Fornalhas da Terra · primeiro passe visual
+
+Salões naturais secos selecionados recebem chaminés escuras
+facetadas e crostas em tons de âmbar sobre apoios previstos.
+Os enfeites ficam nos flancos, deixando as galerias livres.
+Minerar uma base remove a chaminé, sem transferi-la para outra
+pedra. Repor a base natural pode restaurar o mesmo sítio.
+
+A seleção exclui a Mina, Grutas das Raízes, Galerias Ferruginosas,
+Catedrais de Cristal e Lagos do Silêncio. Não há edição do
+terreno, lava, emissão, mudança nos inteiros de luz, colisão,
+partícula, chefe ou item novo. O estado é derivado e não
+acrescenta nenhum campo ao save.
+
+Semente 1557406479, região (-1,4), centro do salão (-86,19,560),
+oito apoios naturais em Y13 e chegada oeste pela galeria em
+(-103,16,560). A referência usa três malhas opacas, 136 triângulos
+por chaminé (1.088 no total). A entrada lê 32 voxels; em repouso e
+em 80 mudanças de célula não há novas consultas ou reconstruções.
+Os 42 pontos de luz inteira e regra de spawn ficaram iguais,
+assim como os hashes de geometria dos quatro outros temas.
+
+Godot 4.7.2 headless: 13 verificações do plano, 19 da sonda,
+7 do visual, 8 da edição/reativação e 18 de entrada a pé, volta
+e reabertura. A suíte de save passou 16 verificações; depois
+de assentada a simulação normal do mundo, o único byte que
+mudou no teste com edição foi o apoio que o jogador quebrou.
+Sem medição de FPS ou validação em janela neste passe.
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

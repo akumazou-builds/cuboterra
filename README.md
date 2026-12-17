@@ -287,6 +287,13 @@ o encontro, nem em chunks ainda não explorados. A
 coleta natural é única por mundo; com a mochila cheia, o selo
 continua pendente mesmo ao reabrir.
 
+As **Fornalhas da Terra** são salões secos com chaminés de rocha
+e detalhes quentes presos ao chão natural. Nesta etapa são somente
+decoração: não há lava, calor que cause dano, novo item ou chefe.
+Na semente 1557406479, o salão de referência fica na região
+(-1,4), com centro próximo de (-86, 19, 560) e chegada oeste
+pela galeria em (-103, 16, 560).
+
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. Os selos são troféus nesta etapa; sua função na progressão final
 virá depois.
