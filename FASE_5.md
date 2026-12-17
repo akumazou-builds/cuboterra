@@ -75,3 +75,9 @@ A suíte lake espera 0.1.3.3 e o menu da base mostra 0.1.3.4. As verificações 
 - Revisar os acessos à grade em terrain_generator.gd, villages.gd, voxel_chunk.gd e voxel_world.gd, a passagem de vizinhos por mesh_job.gd e o buffer de bordas e consultas do chunk_mesher.gd. Não confundir o passo vertical de 256 células com o limite dos IDs. Altura, biomas e luz têm domínios próprios. Recalcular estimativas de memória e medir geração, malhas e edição em fronteiras.
 - Revisar scripts/systems/item_database.gd, scripts/ui/inventory_ui.gd e scripts/core/ids.gd para classificação e catálogo. is_block identifica faixa, não validade. Em scripts/player/inventory.gd validar leitura de pilhas antigas e novas, incluindo a conversão de pétalas 92–97 em 91 e a colmeia cheia 61 aceita em pilha antiga, mas ausente da paleta. Conferir também recipientes, alforjes, receitas, comandos, saques e equipamentos.
 - tools/check_block_ids.gd fixa o contrato atual e testa CBT1 em diretório descartável. tools/check_release.gd confere também os slots reais do Criativo. Atualizar os dois ao ampliar o contrato sem apagar os casos legados.
+
+## Primeiras plantas
+
+DungeonPlan produz e valida a planta lógica da Mina do Sino Partido.
+A suíte check_dungeons exercita mil sementes, a chave antes do portão,
+o caminho até a arena e o atalho após vitória. A planta não ativa encontros.
