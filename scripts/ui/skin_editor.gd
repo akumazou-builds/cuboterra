@@ -24,6 +24,11 @@ var future := []
 var sheet: Image
 var pending := false
 var dialog := FileDialog.new()
+var library := preload("res://scripts/player/skin_library.gd").new()
+var profile_list := ItemList.new()
+var profile_name := LineEdit.new()
+var deletion := ConfirmationDialog.new()
+var deletion_target := ""
 
 func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
@@ -88,6 +93,7 @@ func _ready() -> void:
         _button(catalog,preset[0],_preset.bind(preset))
     wardrobe.add_child(UI.label("As cores fixadas e a pintura são mantidas.",14,UI.TEXT_DIM))
     _paint_tab(tabs)
+    _profiles_tab(tabs)
     body.add_child(status)
     var actions := HBoxContainer.new()
     body.add_child(actions)
@@ -340,3 +346,89 @@ func _save() -> void:
 func cancel() -> void:
     closed.emit()
     queue_free()
+
+
+func _profiles_tab(tabs: TabContainer) -> void:
+    var box := VBoxContainer.new()
+    box.name = "Perfis"
+    tabs.add_child(box)
+    box.add_child(UI.label("Minhas skins",18,UI.AMBER))
+    profile_list.custom_minimum_size.y = 190
+    profile_list.item_selected.connect(func(i): profile_name.text = profile_list.get_item_text(i))
+    box.add_child(profile_list)
+    profile_name.placeholder_text = "Nome do perfil"
+    profile_name.max_length = 32
+    box.add_child(profile_name)
+    var row := HBoxContainer.new()
+    box.add_child(row)
+    _button(row,"Salvar cópia",_store_profile.bind(false))
+    _button(row,"Renomear",_store_profile.bind(true))
+    _button(row,"Excluir",_confirm_delete)
+    _button(box,"Carregar no rascunho",_load_profile)
+    box.add_child(UI.label("Carregar substitui o rascunho. Aplicar muda a skin ativa.",14,UI.TEXT_DIM))
+    box.add_child(UI.label("Cancelar mantém as mudanças feitas na lista.",14,UI.TEXT_DIM))
+    deletion.title = "Excluir perfil"
+    deletion.ok_button_text = "Excluir"
+    deletion.cancel_button_text = "Cancelar"
+    deletion.confirmed.connect(_delete_profile)
+    deletion.canceled.connect(func(): deletion_target = "")
+    add_child(deletion)
+    _profiles_refresh()
+    if not library.readable:
+        status.text = "Biblioteca inválida. O arquivo foi preservado."
+
+
+func _profiles_refresh(selected: String = "") -> void:
+    profile_list.clear()
+    profile_name.text = selected
+    for title: String in library.entries:
+        var index := profile_list.add_item(title)
+        if title == selected:
+            profile_list.select(index)
+            profile_list.ensure_current_is_visible()
+
+
+func _profile_selected() -> String:
+    var indices := profile_list.get_selected_items()
+    return "" if indices.is_empty() else profile_list.get_item_text(indices[0])
+
+
+func _store_profile(rename: bool) -> void:
+    var previous := _profile_selected() if rename else ""
+    if rename and previous.is_empty():
+        status.text = "Selecione o perfil a renomear."
+        return
+    var title := profile_name.text.strip_edges()
+    status.text = library.store(title,library.copy_of(previous) if rename else draft,previous)
+    if status.text.is_empty():
+        _profiles_refresh(title)
+        status.text = "Perfil renomeado." if rename else "Cópia salva."
+
+
+func _load_profile() -> void:
+    var saved := library.copy_of(_profile_selected())
+    if saved.is_empty():
+        status.text = "Selecione um perfil."
+        return
+    draft = saved
+    history.clear()
+    future.clear()
+    _sync()
+    status.text = "Rascunho carregado. Clique em Aplicar para usar."
+
+
+func _confirm_delete() -> void:
+    deletion_target = _profile_selected()
+    if deletion_target.is_empty():
+        status.text = "Selecione o perfil a excluir."
+        return
+    deletion.dialog_text = "Excluir “%s” permanentemente?" % deletion_target
+    deletion.popup_centered()
+
+
+func _delete_profile() -> void:
+    status.text = library.remove(deletion_target)
+    deletion_target = ""
+    if status.text.is_empty():
+        _profiles_refresh()
+        status.text = "Perfil excluído."
