@@ -143,3 +143,23 @@ static func compose(p: Dictionary) -> Image:
     for k in p.paint:
         img.set_pixel(k%256,k/256,p.paint[k])
     return img
+
+
+# Os quadros auxiliares ficam na segunda linha apenas na textura de jogo.
+# Uma pintura nos olhos pode representar uma máscara. Nesse caso, preserve-a.
+static func prepare_blink(image: Image, profile: Dictionary) -> bool:
+    for x in [6,21]:
+        for y in range(15,19):
+            for dx in 5:
+                if profile.paint.has(y*256+x+dx):
+                    return false
+    var face := image.get_region(Rect2i(0,0,32,32))
+    var skin := image.get_region(Rect2i(32,0,32,32))
+    for frame in 2:
+        var start := Vector2i(frame*32,32)
+        image.blit_rect(face,Rect2i(0,0,32,32),start)
+        for x in [6,21]:
+            var rows := 2 if frame==0 else 4
+            image.blit_rect(skin,Rect2i(x,15,5,rows),start+Vector2i(x,15))
+            image.fill_rect(Rect2i(start.x+x,49,5,1),face.get_pixel(x,11))
+    return true

@@ -117,6 +117,14 @@ var _landing := 0.0
 var _view_roll := 0.0
 var _equip_right: float = 0.0
 var _swing_style: int = 0
+var _face_box: MeshInstance3D
+var _blink_meshes: Array[ArrayMesh] = []
+var _blink_frame := 0
+var _blink_in := 2.8
+var _blink_index := 0
+var _blink_enabled := false
+var _lean := 0.0
+var _lower := 0.0
 var _idle_phase: float = 0.0
 var _turn_sway := Vector2.ZERO
 var _eye_cell := Vector3i.ZERO
@@ -368,13 +376,17 @@ func _process(delta: float) -> void:
 
 func _animate_player(delta: float) -> void:
     var speed: float = Vector2(velocity.x, velocity.z).length()
-    var swimming: bool = _swim_stroke and not frozen and not is_instance_valid(mount)
+    var riding := is_instance_valid(mount)
+    var swimming: bool = _swim_stroke and not frozen and not riding and not seated
+    if seated or riding:
+        _swim_weight = 0.0
+        _stride_weight = 0.0
     _swim_weight = move_toward(_swim_weight, 1.0 if swimming else 0.0, delta * 6.0)
     if _swim_weight > 0.0:
         _swim_phase = fposmod(_swim_phase + delta * 6.0, TAU)
     else:
         _swim_phase = 0.0
-    var stepping: bool = not frozen and not swimming and (body.on_floor or in_water) and speed > 0.08
+    var stepping: bool = not riding and not seated and not frozen and not swimming and (body.on_floor or in_water) and speed > 0.08
     var target_weight: float = clampf(speed / WALK_SPEED, 0.0, 1.0) if stepping else 0.0
     _stride_weight = move_toward(_stride_weight, target_weight, delta * 7.0)
     if stepping:
@@ -390,7 +402,7 @@ func _animate_player(delta: float) -> void:
         _landing = maxf(0.0, _landing - delta)
         dip = sin(PI * _landing / 0.22) * 0.048
     var bounce := (lift * 0.042 - dip) * motion
-    var airborne: bool = not frozen and not body.on_floor and not in_water and not flying
+    var airborne: bool = not riding and not seated and not frozen and not body.on_floor and not in_water and not flying
     var jump_pose: float = clampf(velocity.y / JUMP_V, -0.35, 1.0) if airborne else 0.0
     var t: float = 1.0 - _swing / SWING_DURATION
     var swing: float = smoothstep(0.10, 0.43, t) * (1.0 - smoothstep(0.49, 1.0, t))
@@ -423,6 +435,8 @@ func _animate_player(delta: float) -> void:
     var left_guard: bool = _left_id==Ids.SHIELD and (guard_slot==inventory.OFF_HAND or _held_item_id!=Ids.SHIELD)
     var lift_guard := _guard_raise*(1.0-.2*_guard_hit)
     if camera_view != 0:
+        if not frozen and _blink_enabled:
+            _blink(delta)
         _avatar_legs[0].rotation.x = 0.78 * stride_angle - 0.25 * jump_pose
         _avatar_legs[1].rotation.x = -0.78 * stride_angle + 0.39 * jump_pose
         _avatar_arms[0].rotation.x = -0.48 * stride_angle + 0.30 * jump_pose + left_hit * 1.18 + (0.42 if _left_id != 0 else 0.0)
@@ -430,6 +444,11 @@ func _animate_player(delta: float) -> void:
         var hold: float = 0.42 if _held_item_id != Ids.AIR else 0.0
         _avatar_arms[1].rotation.x = hold + 0.34 * stride_angle + 1.18 * hit - 0.27 * windup + 0.24 * jump_pose
         _avatar_wrist.rotation.x = -0.27 * hit + 0.23 * eat
+        if riding:
+            if _left_id == Ids.AIR and left_hit==0.0:
+                _avatar_arms[0].rotation.x = .72
+            if _held_item_id == Ids.AIR and hit==0.0:
+                _avatar_arms[1].rotation.x = .72
         if _guard_raise>0:
             var idx := 0 if left_guard else 1
             _avatar_arms[idx].rotation.x = lerpf(_avatar_arms[idx].rotation.x,1.36,lift_guard)
@@ -437,20 +456,19 @@ func _animate_player(delta: float) -> void:
             _held_world.rotation.x = -_avatar_arms[1].rotation.x
         if _left_id==Ids.SHIELD:
             _left_world_item.rotation.x = -_avatar_arms[0].rotation.x
-        _avatar.position.y = -0.23 if sneaking else lift * 0.042
-        if seated:
-            _avatar.position.y = -.72
-            for leg in _avatar_legs:
-                leg.rotation.x = 1.46
-        _avatar.rotation.z = -0.037 * stride_angle
-        _avatar_head.position.y = head.position.y - _avatar.position.y
-        _avatar_head.rotation.x = head.rotation.x
-        _avatar_head.rotation.z = -_avatar.rotation.z
+        _pose_body(delta, stride_angle, lift, dip, riding)
         if _swim_weight > 0.0:
             var kick := cos(_swim_phase) * 0.45 * _swim_weight
             var pull := sin(_swim_phase) * 0.9
-            _avatar_arms[0].rotation.x -= (1.0 + pull) * _swim_weight
-            _avatar_arms[1].rotation.x -= (1.0 - pull) * _swim_weight
+            # Na braçada, a mão avança em -Z e volta pela lateral.
+            var recovery := cos(_swim_phase)
+            for i in 2:
+                var side := -1.0 if i==0 else 1.0
+                var reach := 1.56 + side*pull
+                var weight := _swim_weight*(1.0-lift_guard if i==(0 if left_guard else 1) else 1.0)
+                var arm := _avatar_arms[i]
+                arm.rotation.x = lerpf(arm.rotation.x,reach,weight)
+                arm.rotation.z += side*(.28+.24*side*recovery)*weight
             _avatar_legs[0].rotation.x += kick
             _avatar_legs[1].rotation.x -= kick
         return
@@ -488,6 +506,67 @@ func _animate_player(delta: float) -> void:
         _hand_light = light
         for material in _view_materials:
             material.set_shader_parameter("view_light", light)
+
+
+# Só a malha da cabeça muda nos quatro instantes da piscada.
+func _blink(delta: float) -> void:
+    _blink_in -= delta
+    if _blink_in > 0.0:
+        return
+    var frame := 1 if _blink_in > -.035 or _blink_in <= -.105 else 2
+    if _blink_in <= -.15:
+        frame = 0
+        _blink_index = (_blink_index+1)%4
+        _blink_in = 2.9 + .49 * ((_blink_index*3)%4)
+    if frame != _blink_frame:
+        _blink_frame = frame
+        _face_box.mesh = _blink_meshes[frame]
+
+
+func _pose_body(delta: float, stride: float, lift: float, dip: float, riding: bool) -> void:
+    var crouch := sneaking and not riding and not seated and _swim_weight==0.0
+    var target := -.26 if crouch else (-.14 * _stride_weight if sprinting else 0.0)
+    if riding or seated:
+        _lean = 0.0
+        _lower = 0.0
+    else:
+        _lean = move_toward(_lean,target,delta*2.5)
+        _lower = move_toward(_lower,.23 if crouch else 0.0,delta*2.4)
+    var breath := sin(_idle_phase)*.009*(1.0-_stride_weight)*(1.0-_swim_weight)
+    var spread := 0.0
+    var yaw := 0.0
+    var offset := lift*.042 - _lower - dip
+    var pitch := head.rotation.x
+    if riding:
+        var boat: bool = mount.kind == mount.Kind.BOAT
+        offset = mount.global_position.y + mount.visual_seat_height() - global_position.y - .745
+        yaw = wrapf(mount.global_rotation.y-global_rotation.y,-PI,PI)
+        spread = 0.0 if boat else .62
+        if boat:
+            for i in 2:
+                if (_left_id if i==0 else _held_item_id)==Ids.AIR and _swing<=0.0:
+                    _avatar_arms[i].rotation.x += mount._oars[i].rotation.y * (.48 if i==0 else -.48)
+        for leg in _avatar_legs:
+            leg.rotation.x = 1.36 if boat else .32
+    elif seated:
+        offset = -.72
+        for leg in _avatar_legs:
+            leg.rotation.x = 1.46
+    # Inclinação ao redor do quadril, independente da câmera e da colisão.
+    var incline := lerpf(_lean,-1.08,_swim_weight)
+    _avatar.position = Vector3(0,offset+.75*(1.0-cos(incline)),-.75*sin(incline))
+    _avatar.rotation = Vector3(incline,yaw,-.037*stride+.09*sin(_swim_phase)*_swim_weight)
+    var bend := _lower + dip if not seated and not riding else 0.0
+    for i in 2:
+        var side := -1.0 if i==0 else 1.0
+        var leg := _avatar_legs[i]
+        leg.rotation.z = side*spread
+        leg.rotation.x -= _lean*(1.0-_swim_weight)
+        leg.scale.y = 1.0 - bend/.75
+        _avatar_arms[i].position.y = 1.34 + breath
+        _avatar_arms[i].rotation.z = side * (absf(stride)*.07 + breath*.9)
+    _avatar_head.position.y = (EYE_STAND if riding else head.position.y-offset) + breath*.5
+    _avatar_head.rotation = Vector3(clampf(pitch-incline,-.91,1.08),clampf(-yaw,-1.15,1.15),-_avatar.rotation.z)
 
 
 var _camera_revision := -1
@@ -562,6 +641,10 @@ func _build_avatar(material: Material) -> void:
     _avatar_head = Node3D.new()
     _avatar.add_child(_avatar_head)
     _box(_avatar_head, Vector3(0.47, 0.46, 0.46), Vector3.ZERO, Atlas.PLAYER_SKIN, Atlas.PLAYER_FACE)
+    _face_box = _avatar_head.get_child(0)
+    _blink_meshes = [Appearance.mesh(Atlas.PLAYER_SKIN,Atlas.PLAYER_FACE),
+        Appearance.mesh(Atlas.PLAYER_SKIN,Atlas.PLAYER_FACE+16),
+        Appearance.mesh(Atlas.PLAYER_SKIN,Atlas.PLAYER_FACE+17)]
     _box(_avatar_head, Vector3(0.475, 0.05, 0.465), Vector3(0, 0.217, 0), Atlas.PLAYER_HAIR)
 
     _armor_box(0, _avatar_head, Vector3(0.493,0.17,0.487), Vector3(0,0.18,0))
@@ -604,6 +687,10 @@ func _build_player_model() -> void:
 func apply_skin(profile: Dictionary, image: Image = null) -> void:
     if image == null:
         image = Appearance.compose(profile)
+    _blink_enabled = _skin_material is ShaderMaterial and Appearance.prepare_blink(image,profile)
+    _blink_frame = 0
+    _blink_in = 2.8
+    _face_box.mesh = _blink_meshes[0]
     if not image.has_mipmaps():
         image.generate_mipmaps()
     if skin_texture == null:

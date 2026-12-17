@@ -5,7 +5,12 @@ var door := Vector3i.ZERO
 var nut := Vector3i.ZERO
 var homeless := false
 var inside := false
-var carrying := false
+var _held_nut: Node3D
+var carrying := false:
+    set(value):
+        carrying = value
+        if _held_nut:
+            _held_nut.visible = value
 var _seeking := false
 var _timer := Timer.new()
 var _hole := Node3D.new()
@@ -40,6 +45,11 @@ func _animal_model() -> void:
     _head = Node3D.new()
     _visual.add_child(_head)
     _head.position = Vector3(0,.89,-.51)
+    _held_nut = Node3D.new()
+    _held_nut.visible = carrying
+    _head.add_child(_held_nut)
+    _box(_held_nut,Vector3(.24,.24,.24),Vector3(0,-.28,-.47),Color("#ad6230"))
+    _box(_held_nut,Vector3(.26,.08,.26),Vector3(0,-.20,-.47),Color("#6d4128"))
     _box(_head,Vector3(.68,.59,.61),Vector3.ZERO,coat)
     _box(_head,Vector3(.42,.22,.19),Vector3(0,-.12,-.34),cream)
     _box(_head,Vector3(.14,.12,.08),Vector3(0,-.03,-.46),Color("#2a1713"))
@@ -151,7 +161,6 @@ func _graze(delta: float) -> void:
     elif _flee_time > 0.0:
         _seeking = false
     super._graze(delta)
-    _tail.rotation.x = .18*sin(_phase)
 
 
 func _leave_den() -> void:

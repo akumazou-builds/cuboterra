@@ -60,6 +60,9 @@ var mane_variant := 0
 var markings := 0
 var _composition: Appearance
 var _ears: Node3D
+var _detail_elapsed := 0.0
+var _detail_active := false
+var _seat_local_y := 0.0
 const CARGO_SIZE := 9
 var saddle: bool = false
 var cargo: Array = []
@@ -113,6 +116,7 @@ func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void
     breed_again = float(data.get("breed_again",0.0))
     # A aparência não consome a sequência aleatória de IA e reprodução.
     var pattern := hash([world.seed_value, kind, body.pos.snapped(Vector3.ONE * 0.01)])
+    _idle_phase = float(pattern % 628) * .01
     var limit: int = COATS[kind]
     coat_variant = clampi(int(data.get("coat", pattern % limit)), 0, limit - 1)
     if kind == Kind.HORSE or kind == Kind.PONY:
@@ -145,7 +149,10 @@ func rebuild_model() -> void:
     _contact = null
     _tail = null
     _head = null
+    _seat_local_y = 0.0
     _ears = null
+    _detail_elapsed = 0.0
+    _detail_active = false
     if kind not in [Kind.BOAT, Kind.SNOW_GUARDIAN]:
         _composition = Appearance.new()
     _visual = Node3D.new()
@@ -328,7 +335,12 @@ func ride_step(player: Node3D, delta: float) -> void:
     player.global_position = global_position + Vector3.UP * seat
 
 
+func visual_seat_height() -> float:
+    return _visual.position.y + _seat_local_y * _visual.scale.y
+
+
 func _boat_model() -> void:
+    _seat_local_y = .34 + .13 * .5
     var wood := Color("#916643") if boat_item == Ids.BOAT else Color(Ids.WOOD_TONES[boat_item-Ids.BOATS])
     _oars.clear()
     for side in [-1,1]:
@@ -419,10 +431,13 @@ func _animal_model() -> void:
         var crest: Color = [Color("#75a59b"),Color("#6c86af"),Color("#8ea378")][coat_variant]
         for i in range(6):
             _box(self,Vector3(.10,.21-.017*i,.125),Vector3(0,.80,-.37+.19*i),crest)
-        _box(self,Vector3(.23,.11,.37),Vector3(0,1.52,-.86),crest.lightened(.25))
+        _head = Node3D.new()
+        _head.position = Vector3(0,.62,-.63)
+        _visual.add_child(_head)
+        _box(_head,Vector3(.23,.11,.37),Vector3(0,.90,-.23),crest.lightened(.25))
         _box(self,Vector3(0.89,0.54,1.55),Vector3(0,0.51,0),Color.WHITE,201)
-        _box(self,Vector3(0.24,1.05,0.28),Vector3(0,1.06,-0.63),Color.WHITE,201)
-        _box(self,Vector3(0.30,0.23,0.54),Vector3(0,1.61,-0.75),Color.WHITE,201)
+        _box(_head,Vector3(0.24,1.05,0.28),Vector3(0,.44,0),Color.WHITE,201)
+        _box(_head,Vector3(0.30,0.23,0.54),Vector3(0,.99,-.12),Color.WHITE,201)
         _tail = Node3D.new()
         _tail.position = Vector3(0, 0.51, 0.65)
         _visual.add_child(_tail)
@@ -431,7 +446,7 @@ func _animal_model() -> void:
         for side in [-1,1]:
             for end in [-1,1]:
                 _box(self,Vector3(0.56,0.08,0.24),Vector3(side*0.59,0.39,end*0.43),Color("#446762"))
-            _box(self,Vector3(0.04,0.05,0.06),Vector3(side*0.15,1.66,-0.87),Color("#17282a"))
+            _box(_head,Vector3(0.04,0.05,0.06),Vector3(side*.15,1.04,-.24),Color("#17282a"))
         return
     if kind in [Kind.HORSE, Kind.PONY]:
         _equine_model()
@@ -575,9 +590,12 @@ func _equine_model() -> void:
         _box(poll,Vector3(.085,.112,.025),Vector3(0,.09,-.246),Color("#f1e2c1"))
     if pony:
         poll.scale = Vector3.ONE * 1.09
+    _ears = Node3D.new()
+    _ears.position = Vector3(0,.12,.035)
+    poll.add_child(_ears)
     for side in [-1,1]:
-        _box(poll,Vector3(0.074,0.18,0.075),Vector3(side*0.093,0.20,0.035),Color.WHITE,coat)
-        _box(poll,Vector3(0.035,0.105,0.012),Vector3(side*0.093,0.21,-0.006),Color("#61443b"))
+        _box(_ears,Vector3(0.074,0.18,0.075),Vector3(side*0.093,.08,0),Color.WHITE,coat)
+        _box(_ears,Vector3(0.035,0.105,0.012),Vector3(side*0.093,.09,-.041),Color("#61443b"))
         _box(poll,Vector3(0.016,0.045,0.064),Vector3(side*0.149,0.047,-0.146),Color("#211d1d"))
         _box(poll,Vector3(0.012,0.016,0.022),Vector3(side*0.158,0.059,-0.165),Color("#e8d3ad"))
         _box(poll,Vector3(0.035,0.028,0.012),Vector3(side*0.072,-0.052,-0.553),Color("#332b2d"))
@@ -602,6 +620,7 @@ func _saddle_model(width: float, body_y: float) -> void:
     var gear := Node3D.new()
     gear.name = "Sela"
     gear.position = Vector3(0, body_y, 0.04)
+    _seat_local_y = gear.position.y + .415
     _visual.add_child(gear)
     var leather := Color("#763f28")
     var edge := Color("#48291e")
@@ -824,7 +843,8 @@ func _fly_bee(delta: float) -> void:
         rotation.y=lerp_angle(rotation.y,atan2(-_velocity.x,-_velocity.z),minf(delta*7.0,1.0))
     _animate_legs(delta)
     _visual.rotation.x = lerpf(_visual.rotation.x,-0.12*_velocity.length(),minf(delta*6.0,1.0))
-    _visual.position.y = sin(_phase*1.8)*0.065
+    if _detail_step(delta):
+        _visual.position.y = sin(_idle_phase * 2.0) * .065
     _wings[0].rotation.z = sin(_phase*23.0)*0.95
     _wings[1].rotation.z = -_wings[0].rotation.z
 
@@ -869,7 +889,8 @@ func _move_rabbit(delta: float) -> void:
         rotation.y = lerp_angle(rotation.y, atan2(-_direction.x,-_direction.z), minf(1.0, delta * 11.0))
     var stretch: float = clampf(_velocity.y / 6.0, -0.8, 1.0)
     _visual.rotation.x = -0.26 * stretch
-    _ears.rotation.x = .18 + .44 * absf(stretch)
+    if _detail_step(delta):
+        _ears.rotation.x = .18 + .44 * absf(stretch) + .1 * sin(_idle_phase * 3.0)
     for foot in _legs:
         foot.rotation.x = -0.83 * stretch
 
@@ -945,6 +966,8 @@ func _swim_ness(delta: float) -> void:
     _phase = fposmod(_phase + delta * 7.0, TAU)
     _tail.rotation.y = sin(_phase) * 0.37
     _visual.rotation.z = sin(_phase) * 0.065
+    if _detail_step(delta):
+        _head.rotation = Vector3(.065 * sin(_idle_phase), 0, .08 * sin(_idle_phase * 2.0))
     _attack_time -= delta
     if chasing and offset.length_squared() < 13.0 and _attack_time <= 0.0:
         _attack_time = 1.8
@@ -953,24 +976,56 @@ func _swim_ness(delta: float) -> void:
         player.take_damage(7.0, global_position, 3.0)
 
 
+# Chamado apenas pela simulação já ativa deste indivíduo. A locomoção
+# continua independente dos detalhes cosméticos, inclusive na montaria.
+func _detail_step(delta: float) -> bool:
+    if not _visual.visible or not is_instance_valid(manager.player):
+        return false
+    var distance_sq: float = body.pos.distance_squared_to(manager.player.global_position)
+    if distance_sq > 1024.0:
+        if _detail_active:
+            _detail_active = false
+            _detail_elapsed = 0.0
+            for pivot in [_head, _tail, _ears]:
+                if pivot != null and not (pivot == _tail and kind == Kind.NESS):
+                    pivot.rotation = Vector3.ZERO
+            if kind == Kind.BEE:
+                _visual.position.y = 0.0
+        return false
+    _detail_elapsed += delta
+    if _detail_active and distance_sq > 256.0 and _detail_elapsed < 1.0/15.0:
+        return false
+    _detail_active = true
+    _idle_phase = fposmod(_idle_phase + _detail_elapsed * 2.7, TAU)
+    _detail_elapsed = 0.0
+    return true
+
+
 func _animate_legs(delta: float) -> void:
     if _contact != null:
         _contact.visible = body.on_floor
     var moving: float = Vector2(_velocity.x, _velocity.z).length()
     _phase = fposmod(_phase + (3.0 if kind == Kind.BEE else moving * 4.0) * delta, TAU)
-    if _tail != null and kind in [Kind.COW,Kind.OX]:
-        _tail.rotation.z = sin(_idle_phase) * .24
-    if _tail != null and kind in [Kind.HORSE,Kind.PONY]:
-        _tail.rotation.z = sin(_idle_phase*0.73)*0.12
-        _tail.rotation.x = 0.09 + absf(sin(_phase))*minf(moving*0.06,0.30)
-    if _head != null:
-        _idle_phase = fposmod(_idle_phase + delta * 2.7, TAU)
-        var head_pitch: float = sin(_phase * 2.0) * minf(0.13, moving * 0.045)
-        if moving < 0.08:
-            head_pitch = sin(_idle_phase) * 0.05
-            if _wander_time < 1.7 and not is_instance_valid(rider):
-                head_pitch -= 0.31 * sin(PI * clampf(_wander_time / 1.7, 0.0, 1.0))
+    if _head != null and _detail_step(delta):
+        var calm := moving < .08 and _flee_time <= 0.0 and not is_instance_valid(rider)
+        var rest := sin(_idle_phase)
+        var flick := maxf(0.0, sin(_idle_phase * 2.0) - .72)
+        if kind in [Kind.COW,Kind.OX]:
+            _tail.rotation.z = rest * .24 + flick * 1.45
+        elif kind in [Kind.HORSE,Kind.PONY]:
+            _tail.rotation.z = rest * .12 + flick
+            _tail.rotation.x = .09 + absf(sin(_phase))*minf(moving*.06,.30)
+            _ears.rotation.x = -.16 if not calm else flick * 1.25
+        elif kind == Kind.SQUIRREL:
+            _tail.rotation.x = .18 * sin(_phase) + .09 * rest
+        var head_pitch := sin(_phase * 2.0) * minf(.13, moving * .045)
+        if calm:
+            head_pitch = rest * .05
+            if _wander_time < 1.7:
+                var grazing := sin(PI * clampf(_wander_time / 1.7, 0.0, 1.0))
+                head_pitch -= (.35 + .042 * sin(_idle_phase * 5.0)) * grazing
         _head.rotation.x = lerpf(_head.rotation.x, head_pitch, minf(1.0, delta * 9.0))
+        _head.rotation.y = .09 * rest if calm else 0.0
     for i in range(_legs.size()):
         var sign_value: float = 1.0 if i == 0 or i == 3 else -1.0
         _legs[i].rotation.x = sin(_phase) * sign_value * minf(moving * 0.52, 0.8)

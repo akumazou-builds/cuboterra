@@ -61,7 +61,12 @@ func _build(player: Node) -> void:
         elif part.material_override == player.world.mat_opaque:
             part.material_override = _atlas_material
     for leg in player._avatar_legs:
-        _counterpart(player._avatar, leg).rotation = Vector3.ZERO
+        var limb := _counterpart(player._avatar, leg) as Node3D
+        limb.rotation = Vector3.ZERO
+        limb.scale = Vector3.ONE
+    for arm in player._avatar_arms:
+        _counterpart(player._avatar,arm).position.y = 1.34
+    _counterpart(player._avatar,player._face_box).mesh = player._blink_meshes[0]
     face = _counterpart(player._avatar, player._avatar_head)
     face.position.y = player.EYE_STAND
     face.rotation = Vector3.ZERO
