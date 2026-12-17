@@ -493,6 +493,32 @@ em repouso. Os voxels e 42 pontos de iluminação/regra de spawn
 no mesmo Lago ficaram intactos. A bancada não mede FPS, áudio
 audível ou leitura do aviso em janela.
 
+#### Selo da Maré
+
+O pedestal da margem de um Barão vencido entrega uma única unidade
+do Selo da Maré (ID 392, pilha unitária, arte 32×32). O mundo não
+pode gerar outra coleta natural do mesmo selo. Vitórias já salvas
+são reconhecidas; o selo continua pendente se a mochila estiver
+cheia. Se a bacia mudar, o pedestal depende só de um apoio seco
+e uma aproximação segura, não da arena inteira.
+
+Coleta e inventário são gravados juntos, sem alterar a água ou o
+formato v3/CBT1. O catálogo chega a 301 slots no Criativo, sem
+nova receita. Não regrave em um executável que não conheça o ID
+392. Os quatro selos atuais ainda não ativam Odran. Um mundo
+criado antes dos Lagos não pode desafiar o Barão com as regras
+atuais, inclusive em chunks ainda inéditos. Um mundo com vitória
+do Barão de antes da recompensa pode coletar normalmente.
+
+Godot 4.7.2 headless: 22 verificações de concessão/manifesto,
+14 da localização e 16 do item, inclusive os modelos usados
+pelas duas câmeras. O ponto preferencial é (825,8,-42); se o apoio
+sumir, o pedestal se muda para (823,8,-42). A seleção fez seis
+leituras de voxel, só por evento. A cena passou 31 verificações
+atravessando, lutando e coletando pelos controles e mais 11 com
+uma vitória prévia, preservando 315 voxels da bacia, entre eles
+as 62 fontes. Sem inspeção em janela.
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga

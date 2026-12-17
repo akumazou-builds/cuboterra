@@ -105,10 +105,11 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,392)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,393)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
     check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
-    check([Ids.MILK, Ids.BROCACO_SEAL, Ids.BROTA_SEAL, Ids.VITRAL_SEAL] == [388, 389, 390, 391], "IDs do leite ou dos selos alterados")
+    check([Ids.MILK, Ids.BROCACO_SEAL, Ids.BROTA_SEAL, Ids.VITRAL_SEAL, Ids.BARAO_SEAL]
+        == [388, 389, 390, 391, 392], "IDs do leite ou dos quatro selos alterados")
     var assigned := {}
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for name in constants:
@@ -137,6 +138,9 @@ func _audit_palette(catalog: Array) -> void:
     check(slots.count(Ids.VITRAL_SEAL) == 1 and catalog.count(Ids.VITRAL_SEAL) == 1
         and Items.max_stack(Ids.VITRAL_SEAL) == 1 and not Items.is_block(Ids.VITRAL_SEAL),
         "Selo do Prisma precisa de exatamente um slot Criativo e não pode virar bloco")
+    check(slots.count(Ids.BARAO_SEAL) == 1 and catalog.count(Ids.BARAO_SEAL) == 1
+        and Items.max_stack(Ids.BARAO_SEAL) == 1 and not Items.is_block(Ids.BARAO_SEAL),
+        "Selo da Maré precisa de exatamente um slot Criativo e não pode virar bloco")
     var inventory := preload("res://scripts/player/inventory.gd").new()
     for id: int in expected:
         var original := Stack.new(id, Items.max_stack(id))
@@ -177,9 +181,11 @@ func _check_release() -> void:
     var required := [Ids.CABINET, Ids.BOOKCASE, Ids.BUCKET] + range(109,149) + range(176,206) + range(210,214) + [214,222,224,232,234,242,244,252] + range(374,388)
     var seal_recipes := 0
     var prism_recipes := 0
+    var tide_recipes := 0
     for recipe: Dictionary in Craft.RECIPES:
         seal_recipes += int(recipe.id == Ids.BROTA_SEAL)
         prism_recipes += int(recipe.id == Ids.VITRAL_SEAL)
+        tide_recipes += int(recipe.id == Ids.BARAO_SEAL)
         required.erase(recipe.id)
         check(Items.is_valid(recipe.id), "Resultado sem registro %d" % recipe.id)
         var grid: Array=[]
@@ -199,8 +205,10 @@ func _check_release() -> void:
     for input_id: int in catalog:
         seal_recipes += int(Craft.smelt_result(input_id) == Ids.BROTA_SEAL)
         prism_recipes += int(Craft.smelt_result(input_id) == Ids.VITRAL_SEAL)
+        tide_recipes += int(Craft.smelt_result(input_id) == Ids.BARAO_SEAL)
     check(seal_recipes == 0, "Troféu da Dona Brota não pode ter receita ou fundição")
     check(prism_recipes == 0, "Selo do Prisma não pode ter receita ou fundição")
+    check(tide_recipes == 0, "Selo da Maré não pode ter receita ou fundição")
     var brota_icon := Items.icon_tile(Ids.BROTA_SEAL)
     var brocaco_icon := Items.icon_tile(Ids.BROCACO_SEAL)
     var brota_rect := Rect2i((brota_icon & 15) * 32, (brota_icon >> 4) * 32, 32, 32)
@@ -217,6 +225,18 @@ func _check_release() -> void:
         and image.get_region(prism_rect).get_data() != image.get_region(brota_rect).get_data()
         and image.get_region(prism_rect).get_data() != image.get_region(brocaco_rect).get_data(),
         "Textura 32px do Prisma (tile 314) dedicada, visível e distinta dos dois selos antigos")
+    var tide_icon := Items.icon_tile(Ids.BARAO_SEAL)
+    var tide_rect := Rect2i((tide_icon & 15) * 32, (tide_icon >> 4) * 32, 32, 32)
+    var dedicated := tide_icon == Atlas.BARAO_SEAL and tide_icon == 315
+    dedicated = dedicated and tide_icon not in [brota_icon, brocaco_icon, prism_icon]
+    dedicated = dedicated and Rect2i(Vector2i.ZERO, image.get_size()).encloses(tide_rect)
+    if dedicated:
+        var tide_image := image.get_region(tide_rect)
+        dedicated = tide_image.get_used_rect().has_area()
+        var payload := tide_image.get_data()
+        for old_rect: Rect2i in [brota_rect, brocaco_rect, prism_rect]:
+            dedicated = dedicated and payload != image.get_region(old_rect).get_data()
+    check(dedicated, "Textura 32px da Maré (tile 315) dedicada, visível e distinta dos três selos antigos")
     print("Receitas estáticas testadas ",Craft.RECIPES.size())
     check(Ids.BEDROCK in catalog, "Bedrock ausente do Criativo")
     for id in range(Ids.SNOW_LAYER_FIRST, Ids.SNOW_LAYER_LAST + 1):

@@ -117,5 +117,6 @@ func run() -> void:
         "salva vitória apenas na região original")
     game.player.teleport(ARRIVAL)
     await ticks(45)
-    verify(encounter._interior and _encounter_empty(), "lago já vencido não recria altar, ator ou onda")
+    verify(encounter._interior and _encounter_empty() and is_instance_valid(encounter.reward_pedestal),
+        "lago vencido monta só o pedestal de recompensa, sem altar, ator ou onda")
     await _finish()

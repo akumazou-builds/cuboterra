@@ -191,8 +191,9 @@ func _exercise_baron(game: BaronFixture) -> void:
         and not is_instance_valid(game.mobs.encounter_actor) and world.contacts.locations.is_empty(), "vitória desliga onda e combate sem esperar o cadáver")
     await create_timer(2.0).timeout
     _check(game.saves == 1 and game.events == 1 and not is_instance_valid(defeated)
-        and system.get_child_count() == 0 and _signal_counts(game) == signals,
-        "queda finita retira todas as malhas; um evento e um save")
+        and system.get_child_count() == 1 and system.get_child(0) == system.reward_pedestal
+        and not is_instance_valid(system.pedestal) and _signal_counts(game) == signals,
+        "queda finita deixa só o pedestal do selo; um evento e um save")
     var idle_after := await _stationary(game)
     var after_light := _lighting(world, points)
     var no_edits: bool = world.desired_writes == 0 and world.lighting_writes == 0
@@ -207,9 +208,12 @@ func _exercise_baron(game: BaronFixture) -> void:
         restored.player.move(LAKE_SHORE, true)
         await process_frame
         var quiet := await _stationary(restored)
-        _check(quiet == Vector3i.ZERO and restored.barao_encounter.get_child_count() == 0
+        var restored_encounter: Node3D = restored.barao_encounter
+        _check(quiet == Vector3i.ZERO and restored_encounter.get_child_count() == 1
+            and restored_encounter.get_child(0) == restored_encounter.reward_pedestal
+            and not is_instance_valid(restored_encounter.pedestal)
             and not is_instance_valid(restored.mobs.encounter_actor),
-            "controlador reconstruído do manifesto vencido não reativa altar ou ator")
+            "manifesto vencido recria apenas o pedestal de recompensa")
         restored.queue_free()
         await process_frame
     else:

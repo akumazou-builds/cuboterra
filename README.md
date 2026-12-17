@@ -274,7 +274,12 @@ A água tem dois blocos de profundidade e usa o nado normal. As pedras
 e juncos são decoração. Em Sobrevivência, use o botão direito no altar
 da margem para desafiar o **Barão das Comportas**. Saia da faixa marcada
 antes da crista da onda e ataque quando a comporta abrir. A vitória é salva
-por lago; ainda não há um item de recompensa.
+por lago. Volte à margem e use o botão direito no pedestal para
+coletar o **Selo da Maré**. Quem já venceu o Barão também pode
+coletar. Mundos criados antes da atualização dos Lagos não têm
+o encontro, nem em chunks ainda não explorados. A
+coleta natural é única por mundo; com a mochila cheia, o selo
+continua pendente mesmo ao reabrir.
 
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. Os selos são troféus nesta etapa; sua função na progressão final

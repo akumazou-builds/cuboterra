@@ -4,10 +4,16 @@ const Arena = preload("res://scripts/voxel/barao_arena_plan.gd")
 const Boss = preload("res://scripts/entities/barao_boss.gd")
 const Visual = preload("res://scripts/entities/barao_visual.gd")
 const Progress = preload("res://scripts/core/barao_progress.gd")
+const Reward = preload("res://scripts/core/barao_reward.gd")
+const RewardSite = preload("res://scripts/voxel/barao_reward_site.gd")
+const RewardPedestal = preload("res://scripts/entities/boss_reward_pedestal.gd")
+const Ids = preload("res://scripts/core/ids.gd")
 
 var game: Node3D
 var world: Node3D
 var pedestal: Node3D
+var reward_pedestal: Node3D
+var _reward_site := {}
 var boss: Node3D
 var warning: Node3D
 var current_region := Vector2i.ZERO
@@ -36,12 +42,16 @@ func _on_enter(region: Vector2i, lake: Dictionary) -> void:
     current_region = region
     _lake = lake
     _interior = true
-    _refresh()
+    if _reward_pending():
+        _refresh_reward()
+    else:
+        _refresh()
 
 
 func _on_leave() -> void:
     _interior = false
     _lake = {}
+    _clear_reward()
     _clear_arena()
 
 
@@ -50,11 +60,22 @@ func _on_chunk(key: Vector2i) -> void:
         return
     var center: Vector3i = _lake.lake_center
     var origin := Vector2i(center.x >> 4, center.z >> 4)
-    if absi(key.x - origin.x) <= 1 and absi(key.y - origin.y) <= 1:
+    if absi(key.x - origin.x) > 1 or absi(key.y - origin.y) > 1:
+        return
+    if _reward_pending():
+        if not is_instance_valid(reward_pedestal):
+            _refresh_reward()
+    else:
         _refresh()
 
 
 func _on_chunk_off(key: Vector2i) -> void:
+    if is_instance_valid(reward_pedestal):
+        for kind: String in ["cell", "approach"]:
+            var at: Vector3i = _reward_site[kind]
+            if key == Vector2i(at.x >> 4, at.z >> 4):
+                _remove_reward_pedestal()
+                break
     if arena.is_empty():
         return
     var check: AABB = arena.get("watch", duel_bounds)
@@ -67,6 +88,11 @@ func _on_chunk_off(key: Vector2i) -> void:
 
 func _on_block(cell: Vector3i, _old_id: int, _new_id: int) -> void:
     if not _interior:
+        return
+    if _reward_pending():
+        var watch: AABB = _reward_site.get("watch", AABB())
+        if watch.has_point(Vector3(cell) + Vector3.ONE * 0.5):
+            _refresh_reward()
         return
     var lake_center: Vector3i = _lake.lake_center
     # Quando a bacia estiver imprópria, um reparo local permite revalidar.
@@ -118,6 +144,8 @@ func _make_pedestal() -> void:
 
 
 func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
+    if is_instance_valid(reward_pedestal):
+        return _use_reward_in_view(origin, direction, reach, target)
     if (not _interior or game.stats.dead or not is_instance_valid(pedestal)
             or is_instance_valid(game.mobs.encounter_actor)):
         return false
@@ -266,8 +294,64 @@ func _on_victory(actor: Node3D, original_region: Vector2i) -> void:
             warning = null
     if _interior and current_region == original_region:
         _remove_pedestal()
+        _refresh_reward()
     game.count_event("Chefes derrotados")
     game.hud.add_message("Barão derrotado. A água voltou a ficar calma.")
+    _queue_progress_save()
+
+
+func _reward_pending() -> bool:
+    return _interior and Reward.is_pending(game.meta, current_region)
+
+
+func _refresh_reward() -> void:
+    if not _reward_pending():
+        _clear_reward()
+        return
+    var choice := RewardSite.resolve(_lake, world.get_block, world.is_simulation_active)
+    if choice == _reward_site and is_instance_valid(reward_pedestal):
+        return
+    _remove_reward_pedestal()
+    _reward_site = choice
+    if not choice.has("cell"):
+        return
+    reward_pedestal = RewardPedestal.build(choice.cell, Ids.BARAO_SEAL, "SeloDaMare",
+        Color("#31454b"), Color("#bfe7dd"))
+    add_child(reward_pedestal)
+
+
+func _use_reward_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
+    if not _reward_pending() or game.stats.dead:
+        return false
+    if not RewardPedestal.in_view(reward_pedestal, origin, direction, reach, target):
+        return false
+    var verified := RewardSite.resolve(_lake, world.get_block, world.is_simulation_active)
+    if not verified.has("cell") or verified.cell != _reward_site.cell:
+        _refresh_reward()
+        game.hud.add_message("O apoio do selo mudou. Procure o pedestal na margem.")
+        return true
+    if not Reward.claim(game.meta, current_region, game.inventory):
+        game.hud.add_message("Mochila cheia. O selo continua no pedestal.")
+        return true
+    _clear_reward()
+    game.hud.add_message("Selo da Maré recebido.")
+    _queue_progress_save()
+    return true
+
+
+func _remove_reward_pedestal() -> void:
+    if is_instance_valid(reward_pedestal):
+        reward_pedestal.hide()
+        reward_pedestal.queue_free()
+    reward_pedestal = null
+
+
+func _clear_reward() -> void:
+    _remove_reward_pedestal()
+    _reward_site = {}
+
+
+func _queue_progress_save() -> void:
     if not _queued_save:
         _queued_save = true
         _save_victory.call_deferred()
@@ -278,4 +362,4 @@ func _save_victory() -> void:
     if not is_instance_valid(game) or not game.is_inside_tree() or game.is_queued_for_deletion():
         return
     if not game.save_game():
-        game.hud.add_message("Não foi possível gravar a vitória. Tente salvar novamente.")
+        game.hud.add_message("Não foi possível gravar o progresso do Lago. Tente salvar novamente.")
