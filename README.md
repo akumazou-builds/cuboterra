@@ -240,6 +240,10 @@ no pedestal da sala do tesouro. Mire no selo ou no piso sob a placa e use o bot�
 direito para coletá-lo. Se a mochila estiver cheia, o selo continua
 disponível mesmo depois de fechar e reabrir o jogo.
 
+Na mesma semente, a rede subterrânea também tem uma Gruta das Raízes.
+O piso do salão fica perto de (-212, 14, 442), na região (-2,3). As
+raízes e o musgo aparecem só perto do salão; não são blocos coletáveis.
+
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. O selo é um troféu nesta etapa; seu uso na
 progressão final virá depois.

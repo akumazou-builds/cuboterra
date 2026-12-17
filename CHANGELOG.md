@@ -2,6 +2,7 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+- Primeiro visual das Grutas das Raízes em salões naturais secos: raízes e musgo locais, sem colisão ou mudança nos blocos e saves.
 - CBT2 integrado de forma experimental apenas em mundos de teste isolados: leitura dos dois formatos e gravação de chunks modificados. CBT1 continua padrão; sem migração automática ou IDs amplos no jogo.
 - Mina com rampa caminhável quando a geração encontra uma boca seca, somente em mundos novos com layout 2 e metadados v3. Sem migração de chunks.
 - Brocaço gira gradualmente para carregar, antecipa a investida com agachamento, reage ao dano e desacelera a broca ao cair.

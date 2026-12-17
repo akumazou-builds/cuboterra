@@ -8,6 +8,7 @@
 - [x] Conferir clique no pedestal com linha de visão, descarga da mina e falhas de disco simuladas em saves descartáveis.
 - [x] Conferir os 298 itens do Criativo, 210 receitas e round-trip das pilhas.
 - [x] Percorrer a rampa nos dois sentidos sem salto automático; conferir pose de derrota, mira na broca e metadados v1/v2/v3.
+- [x] Testar as Grutas das Raízes pelo controle normal, reabertura imóvel, apoio quebrado e bytes de terreno preservados.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [x] Rodar trial CBT2 misto, reabertura, malhas equivalentes, falha de gravação e restauração com hashes em cópias descartáveis.

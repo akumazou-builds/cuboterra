@@ -78,6 +78,7 @@ var _craft_recovery: Array = []
 var distant_surface: Node3D
 var chat: Control
 var mine_encounter: Node3D
+var root_grotto: Node3D
 
 
 var petals = preload("res://scripts/systems/cherry_petals.gd").new()
@@ -114,6 +115,11 @@ func _ready() -> void:
         mine_encounter = preload("res://scripts/systems/mine_encounter.gd").new()
         add_child(mine_encounter)
         mine_encounter.setup(self)
+        player.report_moved_cell = true
+    if world.cave_layout > 0 and not hunger_games:
+        root_grotto = preload("res://scripts/systems/root_grotto.gd").new()
+        add_child(root_grotto)
+        root_grotto.setup(self)
         player.report_moved_cell = true
     _restore_world_entities()
     add_child(residents)
@@ -398,6 +404,8 @@ func _check_ready() -> void:
         inv_ui._return_stack(inventory.unpack_slot(raw))
     _craft_recovery.clear()
     world.set_startup_loading(false)
+    if root_grotto != null:
+        root_grotto.start_at(player.global_position)
     if distant_surface == null:
         distant_surface = DistantSurfaceScript.new()
         distant_surface.setup(world, player.camera)
@@ -924,8 +932,11 @@ func debug_text() -> String:
     var rate := " · %.0f Hz" % hz if hz>0 else ""
     var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
     var primitives := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+    var biome_name: String = Ids.BIOME_NAMES[bi]
+    if root_grotto != null and not root_grotto.local_name().is_empty():
+        biome_name = root_grotto.local_name()
     return "FPS: %d · VSync %s%s\nRenderização: %d chamadas · %d primitivas\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s · Luz local %d/9\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\n%s / meta 4096 MiB" % [
         Engine.get_frames_per_second(), sync, rate, calls, primitives, p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4, trend.x, trend.y, trend.z,
-        Ids.BIOME_NAMES[bi], weather.description(), sky.clock_text(), world.local_light(Vector3i(p.floor())), world.debug_counts(), mobs.mobs.size(), mobs.animals.size(), cached, drawn,
+        biome_name, weather.description(), sky.clock_text(), world.local_light(Vector3i(p.floor())), world.debug_counts(), mobs.mobs.size(), mobs.animals.size(), cached, drawn,
         memory,
     ]

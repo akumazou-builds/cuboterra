@@ -2,6 +2,9 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+O primeiro passe das Grutas das Raízes é visual. Falta conferir iluminação e legibilidade em janela; não acrescenta fauna, loot, materiais ou um chefe.
+
+
 CBT2 experimental não amplia a grade do jogo nem converte mundos normais. Os testes validam arquivos isolados no Linux; custo de I/O, resistência a desligamento e reversão por ferramenta de usuário no Windows ainda não foram medidos. Um mundo trial v4 é invisível na lista normal e não abre em versões antigas.
 
 A mina pode ficar incompleta sob terreno raso, e uma região sem patamar seco e seguro não recebe acesso pela superfície. O confronto só fica ativo nos mundos que foram criados com brocaco_layout 1; isso preserva os mundos que já tinham as passagens abertas. As barreiras fecham os corredores previstos, sem impedir a mineração ao redor. A leitura do combate nas duas câmeras e o áudio exigem validação gráfica; a máquina de teste não abriu uma janela do Godot. O selo ainda não ativa Odran. A suíte phase3 em e121439 deixou dois objetos pendentes ao encerrar. Conferir custo de revalidar o destino em HD e recuperar alterações se faltar espaço em disco.

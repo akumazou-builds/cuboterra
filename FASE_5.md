@@ -188,6 +188,40 @@ sob o terreno pode interromper passagens. check_cave_connections testou
 200 rotas em rocha uniforme e 100 sementes. check_caves comparou SHA-256
 do legado, biomas, superfície, rocha-base e geração reversa nas três sementes.
 
+### Grutas das Raízes · primeiro passe visual
+
+Salões naturais secos sob biomas vegetados podem receber raízes
+facetadas e tufos de musgo. O salão é escolhido de forma determinística
+por região, sem alterar a geração ou mesclar o visual à malha do terreno.
+A região da Mina do Sino Partido fica fora da seleção.
+
+O efeito existe apenas perto do salão e em chunks simulados. São até
+oito pontos por salão, em no máximo quatro chunks, e uma malha por
+chunk. As sondas se limitam a colunas candidatas e acontecem ao entrar,
+carregar ou alterar um apoio; não há processamento próprio por quadro.
+A âncora exige pedra no teto, coluna seca, piso natural e espaço acima
+do personagem. A decoração não tem colisão, não grava blocos e some
+quando o apoio deixa de existir. Uma pedra removida e reposta com o
+mesmo ID fica indistinguível do estado anterior após reabrir o mundo.
+
+Referência: semente 1557406479, região (-2,3); centro do salão em
+(-212,23,442) e piso seco perto de (-212,14,442). A geometria liga
+o salão à rede existente. Não é um novo ambiente de loot, geração ou
+criaturas; outros biomas e chefes continuam planejados.
+
+No Godot 4.7.2 headless, o teste com controles normais passou 23
+verificações: parte da galeria
+seca, caminha ao salão e confere montagem, retirada do apoio, descarga
+e retorno sem duplicar. Uma fixture separada comprova que a única
+mudança persistida foi o voxel minerado: 22 verificações e nove hashes
+do gerador iguais ao commit anterior. Validamos também reabrir parado
+dentro do salão, sem exigir movimento para reconstruir o cenário.
+Na câmara de referência foram oito âncoras em três malhas (848
+triângulos). A bancada `bench_root_grotto_events.gd` observou zero
+leituras de voxels ou reconstruções em repouso e em 80 eventos de
+movimento dentro da área. O tempo é de CPU no Linux, não FPS ou VRAM.
+
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga
