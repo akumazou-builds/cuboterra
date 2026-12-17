@@ -72,7 +72,7 @@ func _check_constants() -> void:
         366: "NUT BREAD APPLE_PIE BERRY_TART MUSHROOM_STEW SHIELD BUCKET WATER_BUCKET",
         374: "DYE",
         384: "BOATS",
-        388: "MILK",
+        388: "MILK BROCACO_SEAL",
     }
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for start: int in groups:
@@ -92,7 +92,7 @@ func _check_tables() -> void:
     _check(blocks == range(254), "Grade deve ter IDs de 0 a 253, com 254 e 255 livres")
     var items := Items.ITEMS.keys()
     items.sort()
-    _check(items == range(256,389), "Itens devem ocupar 256 a 388")
+    _check(items == range(256,390), "Itens devem ocupar 256 a 389")
     for table in [Blocks.SHAPE, Blocks.EMIT, Blocks.TINTED, Blocks.OPAQUE, Blocks.SOLID,
             Blocks.HARD_BLOCK, Blocks.SOFT_BLOCK]:
         _check(table.size() == 256, "Tabela de blocos fora do limite do byte")
@@ -120,7 +120,7 @@ func _check_tables() -> void:
 
 func _check_inventory() -> void:
     var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91]
-    expected += range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,389)
+    expected += range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,390)
     _check(Items.creative_list() == expected, "Paleta com ausências, duplicatas ou estados internos")
     var inv := Inventory.new()
     var restored := Inventory.new()
@@ -134,7 +134,7 @@ func _check_inventory() -> void:
         restored.deserialize(JSON.parse_string(JSON.stringify(saved)))
         _check(restored.count_of(id) == count and restored.serialize() == saved,
             "Pilha alterada ao reabrir %d" % id)
-    for id in range(-1,256) + [389,65535]:
+    for id in range(-1,256) + [390,65535]:
         if id in expected:
             continue
         var stack = inv.unpack_slot([id,1,0])

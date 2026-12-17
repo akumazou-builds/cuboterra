@@ -41,6 +41,8 @@ var render_pace: int = 1
 var focus: Vector3 = Vector3.ZERO
 var generator: RefCounted = null
 var chunks: Dictionary = {}
+# Portões ativos da mina. Colisão e seleção, sem gravar blocos temporários.
+var mine_barriers: Dictionary = {}
 var mat_skin: ShaderMaterial
 var mat_opaque: ShaderMaterial = null
 var mat_trans: ShaderMaterial = null
@@ -675,6 +677,16 @@ func _apply_section(ch, sec: Dictionary) -> void:
 
 # ------------------------------------------------------------------ acesso a blocos
 
+func set_mine_barrier(cell: Vector3i, closed: bool) -> void:
+    var ch = chunks.get(Vector2i(cell.x >> 4, cell.z >> 4))
+    if closed:
+        if ch != null and not mine_barriers.has(cell):
+            mine_barriers[cell] = true
+            ch.mine_barrier_count += 1
+    elif mine_barriers.erase(cell) and ch != null:
+        ch.mine_barrier_count -= 1
+
+
 ## Id do bloco; AIR fora da altura do mundo; -1 se o chunk ainda não está pronto.
 func get_block(wx: int, wy: int, wz: int) -> int:
     if wy < 0 or wy >= 128:
@@ -682,6 +694,8 @@ func get_block(wx: int, wy: int, wz: int) -> int:
     var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
     if ch == null or ch.state != 1:
         return -1
+    if ch.mine_barrier_count > 0 and mine_barriers.has(Vector3i(wx, wy, wz)):
+        return Ids.BEDROCK
     return ch.blocks[(wx & 15) + ((wz & 15) << 4) + (wy << 8)]
 
 
@@ -691,6 +705,8 @@ func is_solid(wx: int, wy: int, wz: int) -> bool:
         return false
     var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
     if ch == null or ch.state != 1:
+        return true
+    if ch.mine_barrier_count > 0 and mine_barriers.has(Vector3i(wx, wy, wz)):
         return true
     return _solid_tbl[ch.blocks[(wx & 15) + ((wz & 15) << 4) + (wy << 8)]] == 1
 
@@ -785,6 +801,8 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
     var key := Vector2i(wx >> 4, wz >> 4)
     var ch = chunks.get(key)
     if ch == null or ch.state != 1 or ch.storage_error != OK:
+        return false
+    if ch.mine_barrier_count > 0 and mine_barriers.has(Vector3i(wx, wy, wz)):
         return false
     var lx: int = wx & 15
     var lz: int = wz & 15

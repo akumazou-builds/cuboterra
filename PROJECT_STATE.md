@@ -1,6 +1,6 @@
 # Cuboterra 0.1.3.5 · fase 5 em desenvolvimento
 
-Em e121439 passaram as 26 suítes no Godot 4.7.2 headless. Mundos novos usam cave_layout 1. O formato ativo continua CBT1. As plantas e salas da primeira mina estão integradas, com passagens abertas. Faltam mecanismos, encontros e progressão.
+A primeira Mina do Sino Partido já tem chave, portão, Brocaço, atalho e recompensa persistente em mundos novos. O terreno continua em CBT1; o encontro é ativado separadamente pela metadata do mundo. O incremento anterior e121439 passou 26 suítes headless na 4.7.2. A fase 5 continua em desenvolvimento, sem exportação.
 
 Base 36a6faa na dev/0.1.3.5. Consulte [FASE_5.md](FASE_5.md) para os resultados no Godot 4.7.2. Sem exportação.
 

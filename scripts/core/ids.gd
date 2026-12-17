@@ -218,6 +218,7 @@ const PANELS := 214
 const DYE := 374
 const BOATS := 384
 const MILK := 388
+const BROCACO_SEAL := 389
 const COLORS := ["vermelho", "amarelo", "azul", "branco", "preto", "laranja", "verde", "violeta", "rosa", "azul-claro"]
 const PAINTS := ["c7443f","eab731","3158b8","eeeae2","393746","df702a","44965a","8443b6","e783a5","63bddc"]
 const WOODS := ["pinheiro", "cerejeira", "bétula", "nogueira"]

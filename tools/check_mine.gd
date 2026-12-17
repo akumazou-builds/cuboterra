@@ -28,6 +28,7 @@ func _initialize() -> void:
                 found = true
                 break
         check(found and _walk(region, world_seed), "mina transitável na semente %d, região %s" % [world_seed, region])
+        check(found and _check_encounter(region, world_seed), "seções completas do encontro na semente %d" % world_seed)
         var stable := true
         var keys := chunks.keys()
         keys.reverse()
@@ -84,6 +85,44 @@ func _walk(region: Vector2i, world_seed: int) -> bool:
             if not _clear(arena + Vector2i(x, z), y):
                 return false
     return chunks.size() > 1
+
+
+func _check_encounter(region: Vector2i, world_seed: int) -> bool:
+    var layout := Mine.encounter_layout(world_seed, region)
+    for label in ["entry", "key", "arena", "treasure"]:
+        var feet: Vector3i = layout[label]
+        if not _clear(Vector2i(feet.x, feet.z), feet.y - 1):
+            return false
+    var occupied := {}
+    for label in ["gate", "seal", "shortcut"]:
+        var barrier: Array[Vector3i] = layout[label]
+        if barrier.size() != 9:
+            return false
+        var across: Vector3i = barrier[6] - barrier[3]
+        if absi(across.x) + absi(across.z) != 1:
+            return false
+        for cell in barrier:
+            if occupied.has(cell) or _block_at(cell) != Ids.AIR:
+                return false
+            occupied[cell] = true
+        for column in [barrier[0], barrier[3], barrier[6]]:
+            if _block_at(column + Vector3i(0, 3, 0)) != Ids.TIMBER:
+                return false
+        for dy in range(3):
+            if _block_at(barrier[dy] - across) != Ids.TIMBER:
+                return false
+            if _block_at(barrier[6 + dy] + across) != Ids.TIMBER:
+                return false
+    return true
+
+
+func _block_at(cell: Vector3i) -> int:
+    var key := Vector2i(cell.x >> 4, cell.z >> 4)
+    if not chunks.has(key):
+        var chunk := Chunk.new(key.x, key.y)
+        generator.generate_chunk(chunk)
+        chunks[key] = chunk.blocks
+    return chunks[key][(cell.x & 15) + ((cell.z & 15) << 4) + (cell.y << 8)]
 
 
 func _test_bounds() -> void:

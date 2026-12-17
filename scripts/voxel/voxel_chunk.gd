@@ -23,6 +23,7 @@ var ymax: int = 0
 ## 0 = aguardando dados, 1 = dados prontos.
 var state: int = 0
 var simulating: bool = false
+var mine_barrier_count := 0
 var requested: bool = false
 var dirty_mask: int = 0
 var meshing: bool = false

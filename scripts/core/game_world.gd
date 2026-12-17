@@ -76,6 +76,7 @@ var _leaving: bool = false
 var _craft_recovery: Array = []
 var distant_surface: Node3D
 var chat: Control
+var mine_encounter: Node3D
 
 
 var petals = preload("res://scripts/systems/cherry_petals.gd").new()
@@ -103,6 +104,11 @@ func _ready() -> void:
     _build_player()
     _build_systems()
     _build_ui()
+    if world.cave_layout > 0 and int(meta.get("brocaco_layout", 0)) == 1 and not hunger_games:
+        mine_encounter = preload("res://scripts/systems/mine_encounter.gd").new()
+        add_child(mine_encounter)
+        mine_encounter.setup(self)
+        player.report_moved_cell = true
     _restore_world_entities()
     add_child(residents)
     residents.setup(self)
@@ -808,9 +814,9 @@ func _restore_world_entities() -> void:
 
 # ------------------------------------------------------------------ salvar / sair
 
-func save_game() -> void:
+func save_game() -> bool:
     if world == null or player == null:
-        return
+        return false
     var restore: Dictionary = inv_ui.storage_return()
     if started:
         var p: Vector3 = player.seat_exit if player.seated else player.global_position
@@ -831,9 +837,10 @@ func save_game() -> void:
     meta["weather"] = weather.climate.save_state()
     meta["last_played"] = SaveManager.now_unix()
     meta["render_distance"] = Settings.render_distance
-    SaveManager.save_meta(world_id, meta)
+    var metadata_saved: bool = SaveManager.save_meta(world_id, meta)
     world.save_modified_chunks()
     SaveManager.save_entities(world_id, _world_entities_to_dict(restore))
+    return metadata_saved
 
 
 func _leave_to_menu() -> void:

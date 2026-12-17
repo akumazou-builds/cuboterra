@@ -80,7 +80,44 @@ A suíte lake espera 0.1.3.3 e o menu da base mostra 0.1.3.4. As verificações 
 
 DungeonPlan produz e valida a planta lógica da Mina do Sino Partido.
 A suíte check_dungeons exercita mil sementes, a chave antes do portão,
-o caminho até a arena e o atalho após vitória. A planta não ativa encontros.
+o caminho até a arena e o atalho após vitória. A planta lógica não cria nós por si só.
+
+## Brocaço e o Selo do Sino Partido
+
+Mundos novos usam metadados v2 com `brocaco_layout: 1`. Uma versão antiga
+não abre esses mundos nem seu backup v2, o que evita perder o selo ainda
+desconhecido por ela. Saves com metadados v1 seguem legíveis e continuam
+gravando v1. O layout da mina
+é o mesmo; portões temporários usam o terreno carregado para seleção e
+colisão, sem gravar blocos de portão nos arquivos. Saves criados antes
+desse campo conservam as passagens abertas, inclusive se o jogador
+salvou dentro da arena. O formato dos chunks continua CBT1.
+
+O jogador interage com o piso sob a placa da chave para abrir a arena.
+O chefe só é criado na área local ao entrar após pegar a chave. A
+investida tem preparação, direção fixa e uma janela de dano integral
+se o chefe atingir a borda ou um obstáculo. O modelo voxel compartilha
+malhas; não anima fora do encontro. O acesso aos portões é atualizado
+por eventos de chunks relevantes e de progressão, sem varredura global.
+
+A vitória abre o acesso ao pedestal e ao atalho. O Selo do Sino Partido
+usa o ID 389, tem ícone próprio de 32 px, não tem receita e entra na
+paleta do Criativo. Vitória e concessão são registradas por mina, no
+mesmo arquivo que o inventário. Sem espaço, o selo fica pendente para
+uma próxima visita. O combate e o atalho não exigem CBT2.
+
+### Verificações do encontro
+
+No Godot Standard 4.7.2 headless, `check_brocaco_core` passou 18
+verificações e `check_mine` passou 11, incluindo as três sementes de
+referência. `check_brocaco` passou 23 verificações com os controles do jogo
+em um mundo novo descartável: caminhada a partir da entrada subterrânea,
+chave, esquiva, luta, atalho, mochila cheia, reabertura, concessão única
+e nova visita à arena sem reaparecimento. Começar pela entrada não valida
+o caminho desde a superfície. A auditoria confirmou 298 slots no Criativo
+e 210 receitas. As 10 falhas de comércio/ferraria em `check_phase2`
+também ocorreram em a841e9b no mesmo Godot. Não houve teste em janela,
+escuta física ou medição no Windows/i3.
 
 ## Geração de terreno
 
@@ -115,7 +152,7 @@ MineBuilder ocupa regiões selecionadas por semente. Usa apenas blocos
 existentes, com escada de acesso, salas de madeira e pedra, luminárias,
 corredores de três blocos e arena. O terreno raso pode truncar a estrutura.
 check_mine verificou as três entradas do README, a passagem, o espaço da
-arena e a ordem de geração. A validação foi geométrica, sem controle humano.
+arena e a ordem de geração. A validação inicial foi geométrica, sem controle humano.
 
 ## Rodada integrada em e121439
 

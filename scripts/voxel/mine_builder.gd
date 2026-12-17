@@ -16,6 +16,44 @@ static func _radius(role: int) -> int:
     return 6 if role == Plan.ARENA else 3
 
 
+## Centros são células livres aos pés; barreiras cobrem a seção de 3 × 3
+## sob a travessa de madeira. A planta não altera chunks nem guarda estado.
+static func encounter_layout(world_seed: int, region: Vector2i) -> Dictionary:
+    if not has_mine(region.x, region.y, world_seed):
+        return {}
+    var hall := CaveNetwork.center(region.x, region.y, world_seed)
+    var plan := Plan.generate(world_seed, region)
+    var cells: Array[Vector2i] = plan.cells
+    var roles: PackedInt32Array = plan.roles
+    var entry := Vector2i(hall.x, hall.z) + cells[1] * OFFSET
+    var feet := hall.y - 2
+    var result := {}
+    for label: String in ["entry", "key", "arena", "treasure"]:
+        var role: int = {"entry": Plan.ENTRY, "key": Plan.KEY, "arena": Plan.ARENA, "treasure": Plan.TREASURE}[label]
+        var center := entry + cells[roles.find(role)] * PITCH
+        result[label] = Vector3i(center.x, feet, center.y)
+    for edge: Vector3i in plan.links:
+        if edge.z == Plan.OPEN:
+            continue
+        var a := entry + cells[edge.x] * PITCH
+        var b := entry + cells[edge.y] * PITCH
+        var along: Vector2i = cells[edge.y] - cells[edge.x]
+        var across := Vector2i(-along.y, along.x)
+        var middle := a + along * (PITCH / 2)
+        if roles[edge.x] == Plan.ARENA:
+            middle = a + along * _radius(Plan.ARENA)
+        elif roles[edge.y] == Plan.ARENA:
+            middle = b - along * _radius(Plan.ARENA)
+        var barrier: Array[Vector3i] = []
+        for side in range(-1, 2):
+            var cell := middle + across * side
+            for dy in range(3):
+                barrier.append(Vector3i(cell.x, feet + dy, cell.y))
+        var label: String = {Plan.GATE: "gate", Plan.SEAL: "seal", Plan.SHORTCUT: "shortcut"}[edge.z]
+        result[label] = barrier
+    return result
+
+
 static func stamp(blocks: PackedByteArray, hmap: PackedInt32Array, x0: int, z0: int, world_seed: int) -> void:
     var region := Vector2i(x0 >> 7, z0 >> 7)
     if not has_mine(region.x, region.y, world_seed):
@@ -92,8 +130,8 @@ static func _room(blocks: PackedByteArray, hmap: PackedInt32Array, center: Vecto
             blocks[base + (roof << 8)] = Ids.TIMBER if dx == 0 or dz == 0 else Ids.COBBLE
 
 
-## Todas as passagens são transitáveis enquanto os mecanismos não forem
-## integrados. O piso diferencia o futuro portão, o selo e o atalho.
+## O terreno mantém as passagens transitáveis. O encontro gera os
+## portões temporários sobre o piso correspondente, sem editar chunks.
 static func _passage(blocks: PackedByteArray, hmap: PackedInt32Array, a: Vector2i, b: Vector2i, y: int, kind: int) -> void:
     var along_x := a.x != b.x
     for i in range(mini(a.x, b.x) if along_x else mini(a.y, b.y),

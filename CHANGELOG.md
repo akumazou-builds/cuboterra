@@ -2,6 +2,7 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+- Brocaço em mundos novos: a chave abre a arena, a investida pode ser esquivada e o atordoamento abre uma janela de dano. A vitória abre o atalho e mantém o Selo do Sino Partido disponível se a mochila estiver cheia.
 - Salões e galerias ligados por região em mundos novos, primeira Mina do Sino Partido e proteção de arquivos de chunk. O codec CBT2 está em avaliação.
 
 - Início da fase subterrânea. Menu e verificação de versão de check_lake atualizados juntos.

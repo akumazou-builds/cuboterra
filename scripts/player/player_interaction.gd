@@ -556,6 +556,10 @@ func _rest(cell: Vector3i, id: int) -> void:
 func _handle_use(delta: float) -> void:
     var pressed := _use_pending or Input.is_action_just_pressed("use")
     _use_pending = false
+    if pressed and not target.is_empty():
+        var encounter = get_parent().mine_encounter
+        if encounter != null and encounter.use_marker(target.pos):
+            return
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
     if s != null and s.id in [Ids.BUCKET, Ids.WATER_BUCKET]:

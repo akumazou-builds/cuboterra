@@ -223,5 +223,14 @@ das passagens verificadas automaticamente na escala normal.
 | 121126 | -984 | 11 | 310 |
 | 1 | -808 | 11 | 423 |
 
-As marcações no piso indicam o futuro portão, o selo e o atalho. As
-passagens estão abertas. Brocaço e suas recompensas ainda não estão ativos.
+Mundos criados após a integração do Brocaço ativam a Mina do Sino
+Partido. Na galeria lateral, mire no piso sob a placa da chave e use o
+botão direito. Entre na arena pelo portão aberto. Desvie da investida e
+ataque durante o atordoamento. Ao vencer, o atalho abre e o selo fica
+no pedestal da sala do tesouro. Mire no piso sob a placa e use o botão
+direito para coletá-lo. Se a mochila estiver cheia, o selo continua
+disponível mesmo depois de fechar e reabrir o jogo.
+
+Mundos existentes mantêm suas passagens como estavam. Não é necessário
+migrar arquivos de terreno. O selo é um troféu nesta etapa; seu uso na
+progressão final virá depois.

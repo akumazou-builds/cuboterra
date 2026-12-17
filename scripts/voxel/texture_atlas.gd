@@ -3,6 +3,7 @@ extends RefCounted
 
 const Ids = preload("res://scripts/core/ids.gd")
 const TILE_SIZE := 32
+const BROCACO_SEAL := 312
 const ATLAS_SIZE := TILE_SIZE * 16
 
 const AtlasData = preload("res://scripts/voxel/atlas_data.gd")
@@ -337,7 +338,31 @@ static func _expanded(base: Image) -> Image:
                     if x in [24,25,26] and y in [16,17,18]:
                         pixel = Color("ffcc65")
                 out.set_pixelv(dst+Vector2i(x,y),pixel)
+    _brocaco_seal(out)
     return out
+
+
+static func _brocaco_seal(image: Image) -> void:
+    # Bronze partido e suporte de pedra em arte original de 32 px.
+    var origin := Vector2i((BROCACO_SEAL & 15) * TILE_SIZE, (BROCACO_SEAL >> 4) * TILE_SIZE)
+    for y in range(2, 30):
+        for x in range(2, 30):
+            var r := Vector2i(x - 16, y - 16)
+            var roundness := r.length_squared()
+            if roundness > 188:
+                continue
+            var ink := Color("#473337") if roundness > 147 else Color("#6d5150")
+            if y in [8, 9] and x in range(12, 20):
+                ink = Color("#f2c67b")
+            if y in range(10, 22) and absi(r.x) <= mini(8, (y - 8) / 2 + 2):
+                ink = Color("#f2c67b" if x < 15 else "#c88b46")
+                if x == 17 + (y - 10) / 4 - (2 if y > 15 else 0):
+                    ink = Color("#5f3843")
+            if y in [22, 23] and x in range(8, 25):
+                ink = Color("#f2c67b" if y == 22 else "#a97242")
+            if y in [24, 25] and x in [15, 16]:
+                ink = Color("#e7aa58")
+            image.set_pixelv(origin + Vector2i(x, y), ink)
 
 
 static func get_image() -> Image:

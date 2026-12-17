@@ -8,6 +8,9 @@ signal splash
 signal jumped
 signal hurt
 signal teleported(position: Vector3)
+signal moved_cell(position: Vector3)
+var report_moved_cell := false
+var _reported_cell := Vector3i.ZERO
 signal water_entered(position: Vector3)
 
 const Ids = preload("res://scripts/core/ids.gd")
@@ -222,6 +225,7 @@ func teleport(p: Vector3) -> void:
     fall_peak = p.y
     if not spectator:
         world.contacts.track(body)
+    _reported_cell = Vector3i(p.floor())
     teleported.emit(p)
 
 
@@ -998,6 +1002,11 @@ func _physics_process(delta: float) -> void:
         _sprint_moved = false
         sprinting = false
     global_position = body.pos
+    if report_moved_cell:
+        var cell := Vector3i(body.pos.floor())
+        if cell != _reported_cell:
+            _reported_cell = cell
+            moved_cell.emit(body.pos)
     _swim_stroke = want_sprint and not flying and in_water and head_in_water
     _after_move(delta, was_floor, flight_boost)
     if body.on_floor or in_water or flying or spectator:
