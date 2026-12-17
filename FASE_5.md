@@ -669,6 +669,22 @@ voxels locais por tick e não há leituras em repouso fora da luta.
 Os 42 pontos de luz inteira e spawn ficaram iguais. Sem
 verificação em janela ou medição de FPS.
 
+##### Polimento do leque e da crista
+
+O contorno inteiro do leque permanece desde o sinal; marcas suaves
+no interior distinguem a preparação da crista em avanço. A crista
+respeita os limites radiais e de ângulo do golpe. A borda do flanco
+continua segura. Aviso de 1,28 s, guarda aberta de 2,70 s e 5 de
+dano bruto permanecem. A pausa congela o efeito; saída, invalidação
+ou vitória não deixam marcas ou animações pendentes.
+
+O aviso usa 32 triângulos (antes 196); a crista continua com 192.
+As duas malhas são reaproveitadas num mesmo nó. A mudança não cria
+luz, calor, lava ou partículas; os dados de terreno, dano e save
+são os mesmos. O teste em cena passou 39 verificações por Input,
+e a sonda de câmera passou 21 verificações geométricas. Ambas
+no Godot 4.7.2 headless. Não foram medidos render, GPU ou FPS.
+
 #### Selo da Brasa
 
 O Selo da Brasa (ID 394, pilha unitária e arte de 32×32) pode

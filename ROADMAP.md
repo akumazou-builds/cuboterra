@@ -31,7 +31,10 @@ Revisar o contraste dos Jardins de Lumélia em janela, nas duas
 câmeras e com tocha. Por enquanto são apenas ambientação: não há
 fungos coletáveis, fontes de luz ou nova mecânica de exploração.
 
-Revisar as chaminés das Fornalhas da Terra em janela. Verificar a leitura do leque de Ardelume. O Selo da Brasa já pode ser coletado após a vitória.
+Revisar em janela as chaminés das Fornalhas da Terra, o contorno
+fixo do leque de Ardelume e a crista em avanço. A forma foi checada
+geometricamente, não em render. O Selo da Brasa já pode ser
+coletado após a vitória.
 
 Seguir o percurso aprovado em [FASE_5.md](FASE_5.md). CBT2 já tem um caminho experimental isolado; antes de disponibilizá-lo para mundos normais, medir no Windows, testar recuperação fora do processo e ampliar a representação dos blocos em memória. Manter IDs legados.
 

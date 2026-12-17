@@ -26,6 +26,8 @@
 - [x] Alternar ordens de Ferrúm, conferir reuso e duas passagens pelo mesmo centro; liberar cache ao descarregar encontro e verificar o save.
 - [x] Entrar e sair das Fornalhas a pé, editar e repor apoio sem migração da chaminé, reabrir sem duplicação e preservar terreno e luz.
 - [x] Invocar Ardelume, esquivar pelo flanco, suspender e retomar o duelo, vencer e reabrir preservando terreno e luz.
+- [x] Comparar o leque inteiro com a crista dentro dos mesmos raios e ângulo; validar pausa, saída, dano e flanco pelos controles e projeção das câmeras.
+- [ ] Conferir o contraste do leque e da crista de Ardelume em janela.
 - [x] Testar o ritual do Jardim com 0, 5 e 6 registros, mundos pré-Lagos, item físico sem registro, clique reentrante e reabertura sem consumo.
 - [x] Desafiar Odran no altar separado, testar coroa e troca de abertura, escudo, vitória única e pórtico após reabrir.
 - [x] Executar sete duelos e seis coletas legítimas no mesmo save novo em Sobrevivência/Pacífico, incluindo persistência e pórtico. Nenhum registro pré-carregado; seis deslocamentos técnicos entre regiões.

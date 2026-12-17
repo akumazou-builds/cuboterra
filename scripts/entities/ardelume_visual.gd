@@ -265,11 +265,14 @@ static func _box(s: SurfaceTool, center: Vector3, size: Vector3, tint: Color) ->
         s.add_vertex(center + verts[idx])
 
 
-## Dois lotes unitários imutáveis. O aviso usa trilhos; a onda usa uma crista.
-## Os raios e o ângulo do sinal deformam apenas os vértices pelo material local.
+## Dois lotes unitários imutáveis: contorno/hachura de cinza e crista facetada.
+## O sinal define a geometria. O relógio da preparação só pigmenta o interior.
 class FanVisual extends MeshInstance3D:
     const FLOOR_GAP := 0.030
     const STEPS := 32
+    const RIM_INK := Color(0.98, 0.81, 0.56)
+    const LOW_INK := Color(0.23, 0.097, 0.094)
+    const CREST_INK := Color(1.0, 0.89, 0.65)
     const PROGRAM := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
@@ -278,18 +281,52 @@ uniform float radius_in = 0.0;
 uniform float radius_out = 1.0;
 uniform float half_angle = 0.65;
 uniform float travel = 0.0;
-uniform vec4 rim_color : source_color = vec4(0.96, 0.69, 0.44, 1.0);
-uniform vec4 dark_color : source_color = vec4(0.57, 0.28, 0.24, 1.0);
+uniform bool crest = false;
+uniform vec4 rim_color : source_color;
+uniform vec4 dark_color : source_color;
+uniform vec4 crest_color : source_color;
+varying vec2 ground;
 
 void vertex() {
     float angle = (UV.x * 2.0 - 1.0) * half_angle;
     float radius = mix(radius_in, radius_out, UV.y);
     VERTEX.x = sin(angle) * radius;
     VERTEX.z = cos(angle) * radius;
+    ground = VERTEX.xz;
 }
 
 void fragment() {
-    ALBEDO = mix(dark_color.rgb, rim_color.rgb, COLOR.r * (1.0 - 0.22 * travel));
+    if (crest) {
+        // As cordas entre vértices podem cortar o círculo interno de leve.
+        // Trimar pelo raio do dano impede pintura do lado já seguro da onda.
+        if (dot(ground, ground) < radius_in * radius_in) {
+            discard;
+        }
+        float tooth = step(0.34, fract(UV.x * 9.0));
+        float ridge = step(0.58, UV.y) * (1.0 - step(0.75 + 0.17 * tooth, UV.y));
+        vec3 coal = mix(dark_color.rgb, crest_color.rgb, 0.22 + 0.35 * COLOR.r);
+        vec3 lip = mix(coal, dark_color.rgb, smoothstep(0.93, 1.0, UV.y) * 0.84);
+        ALBEDO = mix(lip, crest_color.rgb, ridge * (0.88 - 0.12 * travel));
+    } else {
+        // Friso duplo fixo: as duas laterais e o arco terminal não usam travel.
+        float width = clamp(radius_out * 0.038, 0.085, 0.22);
+        float lateral = min(UV.x, 1.0 - UV.x) * 2.0 * half_angle * length(ground);
+        float edge = min(lateral, (1.0 - UV.y) * radius_out) / width;
+        if (edge < 1.0) {
+            float light_band = step(0.29, edge) * (1.0 - step(0.89, edge));
+            ALBEDO = mix(dark_color.rgb, rim_color.rgb, light_band);
+        } else {
+            // Hachuras espelhadas separam a área em risco do piso visível.
+            // A frente de cinza acentua a tinta local; não apaga o aviso.
+            float hatch = fract(UV.y * 4.0 + abs(UV.x - 0.5) * 3.2);
+            if (hatch >= 0.27) {
+                discard;
+            }
+            float front = 1.0 - smoothstep(0.0, 0.21, abs(UV.y - mix(0.08, 0.92, travel)));
+            float strand = smoothstep(0.05, 0.11, hatch);
+            ALBEDO = mix(dark_color.rgb, rim_color.rgb, strand * (0.54 + 0.38 * front));
+        }
+    }
 }
 """
     static var _shader: Shader
@@ -298,6 +335,9 @@ void fragment() {
     static var _sweep: ArrayMesh
     var _ink: ShaderMaterial
     var _bound := 0.0
+    var _animation: Tween
+    var _is_crest := false
+    var _leaving := false
 
     func _init() -> void:
         hide()
@@ -308,35 +348,79 @@ void fragment() {
         _ink = _shared_material.duplicate()
         material_override = _ink
 
-    func set_warning(origin: Vector3, axis: Vector3, reach: float, half_angle: float, _duration: float = 0.0) -> void:
+    func _enter_tree() -> void:
+        _leaving = false
+
+    func _exit_tree() -> void:
+        _leaving = true
+        clear()
+
+    func set_warning(origin: Vector3, axis: Vector3, reach: float, half_angle: float, duration: float = 0.0) -> void:
+        if _leaving or not is_inside_tree() or is_queued_for_deletion():
+            return
         if not _valid(origin, axis, 0.0, reach, half_angle):
             clear()
             return
-        _apply(origin, axis, 0.0, reach, half_angle, 0.0, _warning)
+        if visible and _animation != null and global_position == origin + Vector3.UP * FLOOR_GAP \
+                and global_basis.z == Vector3(axis.x, 0.0, axis.z).normalized() \
+                and _ink.get_shader_parameter("radius_out") == reach and _ink.get_shader_parameter("half_angle") == half_angle:
+            return
+        _cancel_tween()
+        _apply(origin, axis, 0.0, reach, half_angle, 0.0, false)
+        if is_finite(duration) and duration > 0.0:
+            _animation = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_BOUND).set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+            _animation.tween_method(_set_travel, 0.0, 1.0, duration)
+            _animation.finished.connect(_finish_warning, CONNECT_ONE_SHOT)
+        # visibility_changed pode cancelar o encontro de forma síncrona.
+        show()
 
     func set_sweep(origin: Vector3, axis: Vector3, inner: float, outer: float, half_angle: float, progress: float) -> void:
+        if _leaving or not is_inside_tree() or is_queued_for_deletion():
+            return
         if not _valid(origin, axis, inner, outer, half_angle) or not is_finite(progress):
             clear()
             return
-        _apply(origin, axis, inner, outer, half_angle, clampf(progress, 0.0, 1.0), _sweep)
+        _cancel_tween()
+        _apply(origin, axis, inner, outer, half_angle, clampf(progress, 0.0, 1.0), true)
+        show()
 
     func clear() -> void:
+        _cancel_tween()
+        _set_travel(0.0)
+        _set_crest(false)
         hide()
 
-    func _apply(origin: Vector3, direction: Vector3, inner: float, outer: float, angle: float, progress: float, view: ArrayMesh) -> void:
+    func _cancel_tween() -> void:
+        if _animation != null:
+            _animation.kill()
+            _animation = null
+
+    func _finish_warning() -> void:
+        _animation = null
+
+    func _set_travel(value: float) -> void:
+        _ink.set_shader_parameter("travel", value)
+
+    func _set_crest(value: bool) -> void:
+        if _is_crest != value:
+            _is_crest = value
+            _ink.set_shader_parameter("crest", value)
+
+    func _apply(origin: Vector3, direction: Vector3, inner: float, outer: float, angle: float, progress: float, is_crest: bool) -> void:
         var axis := Vector3(direction.x, 0.0, direction.z).normalized()
         var side := Vector3(axis.z, 0.0, -axis.x)
         global_transform = Transform3D(Basis(side, Vector3.UP, axis), origin + Vector3.UP * FLOOR_GAP)
+        var view := _sweep if is_crest else _warning
         if mesh != view:
             mesh = view
         _ink.set_shader_parameter("radius_in", inner)
         _ink.set_shader_parameter("radius_out", outer)
         _ink.set_shader_parameter("half_angle", angle)
-        _ink.set_shader_parameter("travel", progress)
+        _set_travel(progress)
+        _set_crest(is_crest)
         if outer > _bound:
             _bound = outer
             custom_aabb = AABB(Vector3(-_bound, 0.0, -_bound), Vector3(2.0 * _bound, 0.18, 2.0 * _bound))
-        show()
 
     static func _valid(at: Vector3, direction: Vector3, inner: float, outer: float, angle: float) -> bool:
         return at.is_finite() and direction.is_finite() and not Vector2(direction.x, direction.z).is_zero_approx() \
@@ -348,13 +432,18 @@ void fragment() {
         _shader.code = PROGRAM
         _shared_material = ShaderMaterial.new()
         _shared_material.shader = _shader
+        _shared_material.set_shader_parameter("crest", false)
+        _shared_material.set_shader_parameter("rim_color", RIM_INK)
+        _shared_material.set_shader_parameter("dark_color", LOW_INK)
+        _shared_material.set_shader_parameter("crest_color", CREST_INK)
         var s := _surface()
-        # Trilhos externos e três anéis finos: o piso segue visível entre eles.
-        _arc(s, 0.18, 1.0, 0.0, 0.038, 0.001, 0.003, 0.86, 1)
-        _arc(s, 0.18, 1.0, 0.962, 1.0, 0.001, 0.003, 0.86, 1)
-        _arc(s, 0.29, 0.318, 0.038, 0.962, 0.0, 0.001, 0.53, STEPS)
-        _arc(s, 0.60, 0.626, 0.038, 0.962, 0.0, 0.001, 0.65, STEPS)
-        _arc(s, 0.966, 1.0, 0.038, 0.962, 0.0, 0.001, 1.00, STEPS)
+        s.set_color(Color.WHITE)
+        for i in STEPS:
+            var a := float(i) / float(STEPS)
+            var b := float(i + 1) / float(STEPS)
+            _vertex(s, (a + b) * 0.5, 0.0, 0.0)
+            _vertex(s, a, 1.0, 0.0)
+            _vertex(s, b, 1.0, 0.0)
         s.index()
         _warning = s.commit()
 

@@ -295,7 +295,8 @@ As **Fornalhas da Terra** são salões secos com chaminés de rocha
 e detalhes quentes presos ao chão natural. Nesta etapa são somente
 decoração e não criam lava ou calor que cause dano. Em Sobrevivência,
 utilizar o botão direito no altar seco permite enfrentar **Ardelume**.
-Saia do leque marcado antes do arco avançar e ataque só quando a
+O leque fixo avisa onde o sopro pode passar. Saia por um dos flancos:
+só a crista que avança dentro do leque causa dano. Ataque quando a
 guarda abrir. A vitória é regional. O botão direito no pedestal da
 Fornalha vencida coleta o **Selo da Brasa**. A coleta é única por mundo,
 inclusive para vitórias anteriores. Se a mochila estiver cheia, o selo
