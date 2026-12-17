@@ -600,7 +600,7 @@ A luta não cria fogo, lava, luz dinâmica ou alterações de terreno.
 Sair da área suspende o encontro e sair da Fornalha o descarrega.
 A vitória fica no manifesto v3/CBT1, não depende dos selos ou dos
 Lagos do Silêncio, e não recria o altar ao reabrir. Não acrescenta
-item, receita ou migração de save nesta etapa.
+receita ou migração de save. O selo está no incremento abaixo.
 
 No Godot 4.7.2 headless: 15 verificações da arena, 17 do visual,
 33 do combate, 28 de persistência e 32 pelos controles. O ciclo
@@ -612,6 +612,31 @@ Na bancada de 2.220 ticks, a crista consulta no máximo oito
 voxels locais por tick e não há leituras em repouso fora da luta.
 Os 42 pontos de luz inteira e spawn ficaram iguais. Sem
 verificação em janela ou medição de FPS.
+
+#### Selo da Brasa
+
+O Selo da Brasa (ID 394, pilha unitária e arte de 32×32) pode
+ser recolhido no pedestal de uma Fornalha vencida. A concessão
+natural é única por mundo, inclusive em saves que já tinham a
+vitória e em mundos v3 anteriores aos Lagos. A mochila cheia
+conserva o selo pendente e não bloqueia outra vitória. O pedestal
+depende de um apoio seco, não da arena inteira.
+
+Inventário e registro são gravados juntos no manifesto v3/CBT1.
+A entrada aparece uma vez entre os 303 itens da paleta Criativa,
+sem receita nova. Um executável que desconhece o ID 394 não deve
+regravar um save que já o recebeu. O uso dos seis selos para
+despertar Odran ainda não está ativo.
+
+Godot 4.7.2 headless: 34 verificações da concessão e manifesto,
+15 de posição/apoio e 17 do item, incluindo o modelo na mão.
+A referência usa o pedestal em (-96,14,558), com alternativa
+seca em (-96,14,559). As seis marcas de coleta são independentes.
+A seleção fez 14 leituras na ação e nenhuma em repouso,
+movimentos locais ou depois da coleta. Os valores de luz inteira,
+as 62 fontes de água testadas e os chunks permaneceram intactos.
+A coleta pelos controles passou 35 verificações em mundo novo
+e 12 em v3 pré-Lagos, sem mudar os 486 voxels amostrados.
 
 ## Proteção dos arquivos
 

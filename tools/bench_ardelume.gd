@@ -200,8 +200,9 @@ func _exercise_ember(game: EmberFixture) -> void:
         "Vitória desliga ataque imediatamente e solta o registro")
     await create_timer(2.1).timeout
     _check(game.saves == 1 and game.events == 1 and not is_instance_valid(defeated)
-        and system.get_child_count() == 0 and _signal_counts(game) == signals,
-        "Queda finita limpa ator/aviso, com um evento de vitória e um snapshot de save")
+        and system.get_child_count() == 1 and system.get_child(0) == system.reward_pedestal
+        and not is_instance_valid(system.pedestal) and _signal_counts(game) == signals,
+        "Queda finita deixa só o pedestal do selo, com um evento de vitória e um snapshot de save")
     var won_idle := await _stationary(game)
     var same_light := light_before == _lighting(world, samples)
     var same_terrain := terrain_before == _terrain_hashes(world)
@@ -215,8 +216,12 @@ func _exercise_ember(game: EmberFixture) -> void:
         reopened.player.move(FURNACE_ENTRY, true)
         await process_frame
         var reopened_idle := await _stationary(reopened)
-        _check(reopened_idle == Vector3i.ZERO and reopened.ardelume_encounter.get_child_count() == 0,
-            "Manifesto vencido restaura salão normal, sem ator, aviso ou altar")
+        var restored_encounter: Node3D = reopened.ardelume_encounter
+        _check(reopened_idle == Vector3i.ZERO and restored_encounter.get_child_count() == 1
+            and restored_encounter.get_child(0) == restored_encounter.reward_pedestal
+            and not is_instance_valid(restored_encounter.pedestal)
+            and not is_instance_valid(reopened.mobs.encounter_actor),
+            "Manifesto vencido reinstala só o pedestal do selo, sem ator, aviso ou altar")
         reopened.queue_free()
         await process_frame
     else:

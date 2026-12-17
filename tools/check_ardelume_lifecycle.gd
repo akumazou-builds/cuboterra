@@ -129,5 +129,6 @@ func run() -> void:
         "salva vitória apenas na região original")
     game.player.teleport(ARRIVAL)
     await ticks(45)
-    verify(encounter._interior and _encounter_empty(), "fornalha vencida não recria altar, ator ou arco")
+    verify(encounter._interior and _encounter_empty() and is_instance_valid(encounter.reward_pedestal),
+        "fornalha vencida monta só o pedestal do selo, sem altar, ator ou arco")
     await _finish()

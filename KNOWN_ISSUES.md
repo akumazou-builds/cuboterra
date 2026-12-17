@@ -4,12 +4,12 @@
 
 Os primeiros passes das Grutas das Raízes e Galerias Ferruginosas usam decoração sobre cavernas existentes. Ferruginosas e Catedrais de Cristal não acrescentam minérios coletáveis. Vitral e Dona Brota são opcionais e só aparecem onde o piso passa a verificação local. Vitral exige uma Catedral com patamar seco, plano e livre de 9×9 e é invocado em Sobrevivência. Ferrúm só aparece em Galerias aptas, com piso seco e aproximação caminhável. O selo fica pendente mesmo que o piso do duelo deixe de servir. Os selos físicos ainda não têm receita ou uso de progressão. Animações, sinais e som ainda precisam de validação em janela.
 
-Não regrave mundos que já receberam o Selo da Raiz Desperta, do Prisma, da Maré ou da Magnetita em executáveis que não conhecem os IDs 390–393: eles podem descartar a pilha desconhecida e preservar o registro de coleta. Saves antigos continuam abrindo na revisão nova.
+Não regrave mundos que já receberam o Selo da Raiz Desperta, do Prisma, da Maré, da Magnetita ou da Brasa em executáveis que não conhecem os IDs 390–394: eles podem descartar a pilha desconhecida e preservar o registro de coleta. Saves antigos continuam abrindo na revisão nova.
 
 
 Os Lagos do Silêncio são habilitados pelo campo de geração que só mundos normais novos gravam. Executáveis anteriores podem gerar chunks novos sem o lago ao abrir esses mundos; evite explorá-los ou regravá-los numa versão que desconhece o campo. Mundos criados antes dos Lagos não ganham a bacia nem o Barão em chunks novos ou antigos. Uma vitória já gravada após a atualização dos Lagos continua elegível para o Selo da Maré. O Barão aparece por interação em Sobrevivência quando a bacia original e as saídas estão aptas. Drenar a bacia impede a luta. A margem tem acesso validado na semente de referência; movimentação gráfica e áudio ainda precisam de inspeção em janela.
 
-As Fornalhas da Terra não simulam lava, emissão de luz ou chamas. O ataque de Ardelume só causa dano durante o duelo opcional e não altera o terreno. Ainda não há selo de Ardelume. Sua leitura nas duas câmeras ainda precisa de teste em janela.
+As Fornalhas da Terra não simulam lava, emissão de luz ou chamas. O ataque de Ardelume só causa dano durante o duelo opcional e não altera o terreno. O selo de Ardelume é um troféu sem receita nesta etapa. Sua leitura nas duas câmeras ainda precisa de teste em janela.
 
 CBT2 experimental não amplia a grade do jogo nem converte mundos normais. Os testes validam arquivos isolados no Linux; custo de I/O, resistência a desligamento e reversão por ferramenta de usuário no Windows ainda não foram medidos. Um mundo trial v4 é invisível na lista normal e não abre em versões antigas.
 

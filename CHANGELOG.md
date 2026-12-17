@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Adiciona o Selo da Brasa (ID 394), uma coleta natural por mundo em Fornalhas onde Ardelume já foi vencido.
 - Ardelume nas Fornalhas aptas: duelo voluntário, leque anunciado, arco em avanço, guarda exposta e vitória por região; sem lava, item ou alteração de terreno.
 - Primeiro visual das Fornalhas da Terra: chaminés de rocha e detalhes em âmbar sobre piso natural, sem lava, emissor de luz, colisão, itens novos ou mudança de save.
 - Adiciona o Selo da Magnetita (ID 393), coleta única por mundo em Galerias onde Ferrúm já foi derrotado.

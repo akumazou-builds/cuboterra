@@ -105,11 +105,13 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,394)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,395)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
     check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
-    var trophy_ids := [Ids.BROCACO_SEAL, Ids.BROTA_SEAL, Ids.VITRAL_SEAL, Ids.BARAO_SEAL, Ids.FERRUM_SEAL]
-    check(Ids.MILK == 388 and trophy_ids == [389, 390, 391, 392, 393], "IDs do leite ou dos cinco selos alterados")
+    var trophy_ids := [Ids.BROCACO_SEAL, Ids.BROTA_SEAL, Ids.VITRAL_SEAL, Ids.BARAO_SEAL,
+        Ids.FERRUM_SEAL, Ids.ARDELUME_SEAL]
+    check(Ids.MILK == 388 and trophy_ids == [389, 390, 391, 392, 393, 394],
+        "IDs do leite ou dos seis selos alterados")
     var assigned := {}
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for name in constants:
@@ -144,6 +146,10 @@ func _audit_palette(catalog: Array) -> void:
     check(slots.count(Ids.FERRUM_SEAL) == 1 and catalog.count(Ids.FERRUM_SEAL) == 1
         and Items.max_stack(Ids.FERRUM_SEAL) == 1 and not Items.is_block(Ids.FERRUM_SEAL),
         "Selo da Magnetita precisa de exatamente um slot Criativo e não pode virar bloco")
+    check(slots.count(Ids.ARDELUME_SEAL) == 1 and catalog.count(Ids.ARDELUME_SEAL) == 1
+        and Items.max_stack(Ids.ARDELUME_SEAL) == 1 and not Items.is_block(Ids.ARDELUME_SEAL),
+        "Selo da Brasa precisa de exatamente um slot Criativo e não pode virar bloco")
+    check(catalog.size() == 303 and not Items.is_valid(395), "303 itens e próximo ID 395 inválido")
     var inventory := preload("res://scripts/player/inventory.gd").new()
     for id: int in expected:
         var original := Stack.new(id, Items.max_stack(id))
@@ -186,23 +192,28 @@ func _check_release() -> void:
     var prism_recipes := 0
     var tide_recipes := 0
     var ferrum_recipes := 0
+    var brasa_recipes := 0
+    var brasa_ingredients := 0
     for recipe: Dictionary in Craft.RECIPES:
         seal_recipes += int(recipe.id == Ids.BROTA_SEAL)
         prism_recipes += int(recipe.id == Ids.VITRAL_SEAL)
         tide_recipes += int(recipe.id == Ids.BARAO_SEAL)
         ferrum_recipes += int(recipe.id == Ids.FERRUM_SEAL)
+        brasa_recipes += int(recipe.id == Ids.ARDELUME_SEAL)
         required.erase(recipe.id)
         check(Items.is_valid(recipe.id), "Resultado sem registro %d" % recipe.id)
         var grid: Array=[]
         var width:=3 if recipe.get("bench",false) else 2
         grid.resize(width*width)
         if recipe.has("unordered"):
+            brasa_ingredients += recipe.unordered.count(Ids.ARDELUME_SEAL)
             for i in recipe.unordered.size():
                 grid[i]=Stack.new(recipe.unordered[i],1)
         else:
             for y in recipe.pattern.size():
                 for x in recipe.pattern[y].size():
                     var ingredient: int=recipe.pattern[y][x]
+                    brasa_ingredients += int(ingredient == Ids.ARDELUME_SEAL)
                     if ingredient!=0: grid[y*width+x]=Stack.new(ingredient,1)
         var output=Craft.take_grid(grid,width,null)
         check(output!=null and output.id==recipe.id and output.count==recipe.n and grid.count(null)==grid.size(),"Receita inválida %d"%recipe.id)
@@ -212,10 +223,14 @@ func _check_release() -> void:
         prism_recipes += int(Craft.smelt_result(input_id) == Ids.VITRAL_SEAL)
         tide_recipes += int(Craft.smelt_result(input_id) == Ids.BARAO_SEAL)
         ferrum_recipes += int(Craft.smelt_result(input_id) == Ids.FERRUM_SEAL)
+        brasa_recipes += int(Craft.smelt_result(input_id) == Ids.ARDELUME_SEAL)
     check(seal_recipes == 0, "Troféu da Dona Brota não pode ter receita ou fundição")
     check(prism_recipes == 0, "Selo do Prisma não pode ter receita ou fundição")
     check(tide_recipes == 0, "Selo da Maré não pode ter receita ou fundição")
     check(ferrum_recipes == 0, "Selo da Magnetita não pode ter receita ou fundição")
+    check(brasa_recipes == 0 and brasa_ingredients == 0 and Craft.smelt_result(Ids.ARDELUME_SEAL) == 0
+        and Items.fuel_value(Ids.ARDELUME_SEAL) == 0.0 and Craft.RECIPES.size() == 210,
+        "Selo da Brasa sem receita ou fundição; preservar as 210 receitas")
     var brota_icon := Items.icon_tile(Ids.BROTA_SEAL)
     var brocaco_icon := Items.icon_tile(Ids.BROCACO_SEAL)
     var brota_rect := Rect2i((brota_icon & 15) * 32, (brota_icon >> 4) * 32, 32, 32)
@@ -256,6 +271,18 @@ func _check_release() -> void:
         for old_rect: Rect2i in [brota_rect, brocaco_rect, prism_rect, tide_rect]:
             magnet_dedicated = magnet_dedicated and payload != image.get_region(old_rect).get_data()
     check(magnet_dedicated, "Textura 32px da Magnetita (tile 316) distinta dos quatro selos antigos")
+    var brasa_icon := Items.icon_tile(Ids.ARDELUME_SEAL)
+    var brasa_rect := Rect2i((brasa_icon & 15) * 32, (brasa_icon >> 4) * 32, 32, 32)
+    var brasa_dedicated := brasa_icon == Atlas.ARDELUME_SEAL and brasa_icon == 317
+    brasa_dedicated = brasa_dedicated and brasa_icon not in [brota_icon, brocaco_icon, prism_icon, tide_icon, magnet_icon]
+    brasa_dedicated = brasa_dedicated and Rect2i(Vector2i.ZERO, image.get_size()).encloses(brasa_rect)
+    if brasa_dedicated:
+        var brasa_image := image.get_region(brasa_rect)
+        brasa_dedicated = brasa_image.get_used_rect().has_area()
+        var payload := brasa_image.get_data()
+        for old_rect: Rect2i in [brota_rect, brocaco_rect, prism_rect, tide_rect, magnet_rect]:
+            brasa_dedicated = brasa_dedicated and payload != image.get_region(old_rect).get_data()
+    check(brasa_dedicated, "Textura 32px da Brasa (tile 317) distinta dos cinco selos antigos")
     print("Receitas estáticas testadas ",Craft.RECIPES.size())
     check(Ids.BEDROCK in catalog, "Bedrock ausente do Criativo")
     for id in range(Ids.SNOW_LAYER_FIRST, Ids.SNOW_LAYER_LAST + 1):
