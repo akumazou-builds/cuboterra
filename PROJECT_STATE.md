@@ -1,4 +1,10 @@
-# Continuidade · Cuboterra 0.1.3.3 · fase 3 em validação
+# Continuidade · Cuboterra 0.1.3.4 · fase 4 em desenvolvimento
+
+## Primeira integração da fase 4
+
+A dev/0.1.3.4 nasceu de b517b34. Os commits 9742ba1, 046c66e e 30c6cc2 integram fauna, editor de personagem e variações de moradores. A fase segue aberta, sem exportação. Ver FASE_4.md para testes, lacunas e próximos passos.
+
+## Histórico da fase 3
 
 ## Vila da Pradaria florida · 01f2059
 

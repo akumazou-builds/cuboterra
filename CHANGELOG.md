@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.3.4 · em desenvolvimento
+
+- Editor com prévia giratória, cores fixáveis, estilos, pintura por peça e PNG. O perfil acompanha as duas câmeras, as mãos e a mochila.
+- Pelagens, crinas e marcas herdáveis. Agrupamento das caixas por articulação com cache limitado a 384 malhas.
+- Cores de guarda por vila, íris individuais, aljava, bolsa mercantil, avental de ordenha e proteção de apicultor.
+
 ## 0.1.3.3 · renderização na vila
 
 - O horizonte mantém as faces verticais em dois lotes por setor. A câmera pode dispensar um lote por inteiro e reativá-lo ao cruzar a região, inclusive depois de um teletransporte.

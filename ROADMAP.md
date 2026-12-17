@@ -12,7 +12,7 @@ As simulações das sementes 1 e 1557406479 cobriram o ciclo de trabalho, compra
 
 ## Continuidade
 
-A próxima fase planejada é a 0.1.3.4. Antes de publicar, revisar em jogo a interação dos móveis, o fluxo da água, a iluminação e os percursos dos moradores.
+A fase 0.1.3.4 está em desenvolvimento. Acompanhar o catálogo, animações, editor e medições em FASE_4.md. Antes de publicar, revisar em jogo a interação dos móveis, o fluxo da água, a iluminação e os percursos dos moradores.
 
 ## Reteste da fase 2
 

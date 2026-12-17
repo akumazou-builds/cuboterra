@@ -1,4 +1,12 @@
-# Cuboterra 0.1.3.3 · fase 3 em validação
+# Cuboterra 0.1.3.4 · fase 4 em desenvolvimento
+
+## Personalizar personagem
+
+Abra o editor pelo menu principal ou pela pausa. Arraste o personagem para girar. Em Aparência, escolha cabelo, barba, luvas e cores. Marque Fixar nas cores que deseja preservar ao sortear ou trocar de estilo. Em Vestuário há seis peças e doze estilos. As escolhas são cosméticas.
+
+Em Pintura, escolha uma peça de 32 × 32 e pinte com o botão esquerdo. Há lápis, borracha, balde, conta-gotas e espelhamento. Desfazer e refazer valem para a pintura. Exportar PNG grava uma cópia da textura, sem os volumes do cabelo. Importar aplica os pixels opacos sobre as cores de base. Aplicar salva um perfil local compartilhado pelos mundos. Cancelar descarta o rascunho.
+
+## Recursos herdados da fase 3
 
 ## Voo e desempenho
 
