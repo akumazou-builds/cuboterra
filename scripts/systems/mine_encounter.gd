@@ -219,7 +219,7 @@ func _make_marker(cell: Vector3i, kind: String) -> Node3D:
 func use_in_view(origin: Vector3, direction: Vector3, max_distance: float, target: Dictionary) -> bool:
     if not target.is_empty() and marks.has(target.pos):
         return use_marker(target.pos)
-    var limit := minf(max_distance, float(target.get("dist", max_distance)))
+    var limit: float = minf(max_distance, float(target.get("dist", max_distance)))
     if limit <= 0.0:
         return false
     var nearest: Variant = null
@@ -304,6 +304,7 @@ func _despawn() -> void:
     if not is_instance_valid(boss):
         return
     game.mobs.encounter_actor = null
+    boss.set_active(false)
     boss.hide()
     boss.queue_free()
     boss = null

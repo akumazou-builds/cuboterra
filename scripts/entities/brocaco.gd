@@ -11,6 +11,8 @@ const MAX_HP := 36.0
 const BODY_RADIUS := 0.72
 const BODY_HEIGHT := 1.90
 const WINDUP_TIME := 0.90
+const WINDUP_TURN_TIME := 0.22
+const OUTSIDE_POSE_SETTLE := 0.18
 const CHARGE_TIME := 1.30
 const STUN_TIME := 2.40
 const RECOVER_TIME := 0.95
@@ -31,14 +33,18 @@ var _phase_time := 0.0
 var _phase_duration := 0.0
 var _active := false
 var _cover_wait := 0.0
+var _settle_left := 0.0
+var _yaw_from := 0.0
+var _yaw_to := 0.0
 var _contacts: RefCounted
 var _world: Node3D
 var _target: Node3D
 var _visual: Node3D
+var _drill_hit := Callable()
 var _arena: AABB
 var _target_bounds: AABB
 var _charge_dir := Vector3.FORWARD
-@onready var _sfx: Node = get_node_or_null("/root/Sfx")
+@onready var _sfx: Node = self.get_node_or_null("/root/Sfx")
 
 
 ## Chamar após posicionar o nó na arena, com o centro dos pés sobre o piso.
@@ -57,6 +63,8 @@ func configure(world: Node3D, arena_bounds: AABB, target: Node3D,
     if is_instance_valid(model) and _visual == null:
         _visual = model
         add_child(_visual)
+        if _visual.has_method("drill_hit_distance"):
+            _drill_hit = Callable(_visual, "drill_hit_distance")
     set_active(true)
 
 
@@ -70,6 +78,8 @@ func set_active(enabled: bool) -> void:
         else:
             _contacts.remove(body)
     if not _active and hp > 0.0:
+        _cover_wait = 0.0
+        _settle_left = 0.0
         _enter(&"idle")
         _pose(0.0)
 
@@ -109,7 +119,13 @@ func raycast_distance(origin: Vector3, direction: Vector3, max_distance: float) 
     var end := origin + direction.normalized() * max_distance
     var best := _hit_distance(bounds, origin, end)
     if is_instance_valid(_visual):
-        var drill := _hit_distance(DRILL_HITBOX, self.to_local(origin), self.to_local(end))
+        # A mira acompanha a pose no clique. O alcance da carga e sua
+        # colisão continuam usando o corpo voxel e a direção fixa.
+        var drill: float
+        if _drill_hit.is_valid():
+            drill = _drill_hit.call(origin, end)
+        else:
+            drill = _hit_distance(DRILL_HITBOX, self.to_local(origin), self.to_local(end))
         if drill >= 0.0 and (best < 0.0 or drill < best):
             best = drill
     return best
@@ -123,15 +139,24 @@ func _hit_distance(bounds: AABB, origin: Vector3, end: Vector3) -> float:
 
 
 func _physics_process(delta: float) -> void:
-    if not _active or not is_instance_valid(_world):
+    if not _active or not is_instance_valid(_world) or is_queued_for_deletion():
         return
+    var step := clampf(delta, 0.0, 0.10)
     if not _target_available():
+        _cover_wait = 0.0
         if phase != &"idle":
             _enter(&"idle")
-            _pose(0.0)
+            _settle_left = OUTSIDE_POSE_SETTLE if is_instance_valid(_visual) else 0.0
+        if _settle_left > 0.0 and step > 0.0:
+            # Termine a mescla do visual quando o jogador sai. Não continue
+            # animando (ou tocando sons) em repouso fora do duelo.
+            var settle_step := minf(step, _settle_left)
+            _settle_left -= settle_step
+            _pose(settle_step)
         return
-    var step := minf(delta, 0.10)
-    _phase_time = maxf(0.0, _phase_time - step)
+    _settle_left = 0.0
+    var time_before_step := _phase_time
+    _phase_time = maxf(0.0, time_before_step - step)
     match phase:
         &"idle":
             _cover_wait = maxf(0.0, _cover_wait - step)
@@ -142,10 +167,15 @@ func _physics_process(delta: float) -> void:
                 else:
                     _cover_wait = COVER_RETRY
         &"windup":
+            var elapsed := _phase_duration - _phase_time
+            if elapsed <= WINDUP_TURN_TIME + step:
+                var blend := smoothstep(0.0, WINDUP_TURN_TIME, elapsed)
+                self.global_rotation.y = lerp_angle(_yaw_from, _yaw_to, blend)
             if _phase_time == 0.0:
                 _enter(&"charge", CHARGE_TIME)
         &"charge":
-            _advance_charge(step)
+            # No último quadro só percorre a fração restante da investida.
+            _advance_charge(minf(step, time_before_step))
         &"stunned", &"recover":
             if _phase_time == 0.0:
                 _enter(&"idle")
@@ -163,7 +193,9 @@ func _aim() -> void:
     offset.y = 0.0
     if offset.length_squared() > 0.001:
         _charge_dir = offset.normalized()
-        look_at(global_position + _charge_dir)
+    # A direção é definida uma vez, mesmo enquanto a frente da broca gira.
+    _yaw_from = self.global_rotation.y
+    _yaw_to = atan2(-_charge_dir.x, -_charge_dir.z)
 
 
 func _enter(next_phase: StringName, duration := 0.0) -> void:

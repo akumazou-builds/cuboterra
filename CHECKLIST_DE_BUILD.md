@@ -7,6 +7,7 @@
 - [x] Exercitar chave, combate, atalho, selo com mochila cheia e reabertura em mundo descartável (Godot 4.7.2 headless com entradas reais do jogo).
 - [x] Conferir clique no pedestal com linha de visão, descarga da mina e falhas de disco simuladas em saves descartáveis.
 - [x] Conferir os 298 itens do Criativo, 210 receitas e round-trip das pilhas.
+- [x] Percorrer a rampa nos dois sentidos sem salto automático; conferir pose de derrota, mira na broca e metadados v1/v2/v3.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
 - [ ] Validar migração em cópias de saves, cortes de energia, compatibilidade e uso dos novos itens.

@@ -2,7 +2,7 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
-A mina pode ficar incompleta sob terreno raso. O confronto só fica ativo nos mundos novos com brocaco_layout 1; isso preserva os mundos que já tinham as passagens abertas. As barreiras fecham os corredores previstos, sem impedir a mineração ao redor. A leitura do combate nas duas câmeras e o áudio exigem validação gráfica; a máquina de teste não abriu uma janela do Godot. O selo ainda não ativa Odran. A suíte phase3 em e121439 deixou dois objetos pendentes ao encerrar. Conferir custo de revalidar o destino em HD e recuperar alterações se faltar espaço em disco.
+A mina pode ficar incompleta sob terreno raso, e uma região sem patamar seco e seguro não recebe acesso pela superfície. O confronto só fica ativo nos mundos que foram criados com brocaco_layout 1; isso preserva os mundos que já tinham as passagens abertas. As barreiras fecham os corredores previstos, sem impedir a mineração ao redor. A leitura do combate nas duas câmeras e o áudio exigem validação gráfica; a máquina de teste não abriu uma janela do Godot. O selo ainda não ativa Odran. A suíte phase3 em e121439 deixou dois objetos pendentes ao encerrar. Conferir custo de revalidar o destino em HD e recuperar alterações se faltar espaço em disco.
 
 As dez falhas de comércio observadas no 4.8 não se repetiram na primeira execução headless de 36a6faa no 4.7.2 (79 PASS). Manter a comparação. Verificar avisos de encerramento em ai_audio e fauna_appearance. A validação gráfica e os 300 FPS no i3 continuam pendentes.
 

@@ -84,7 +84,7 @@ o caminho até a arena e o atalho após vitória. A planta lógica não cria nó
 
 ## Brocaço e o Selo do Sino Partido
 
-Mundos novos usam metadados v2 com `brocaco_layout: 1`. Uma versão antiga
+A primeira integração abriu a mina em mundos novos com metadados v2 e `brocaco_layout: 1`. Uma versão antiga
 não abre esses mundos nem seu backup v2, o que evita perder o selo ainda
 desconhecido por ela. Saves com metadados v1 seguem legíveis e continuam
 gravando v1. O layout da mina
@@ -144,9 +144,40 @@ saída, o jogo mantém o mundo aberto e oferece nova tentativa; o autosave
 não anuncia sucesso falso. São falhas simuladas, não um teste de queda
 de energia.
 
+### Entrada caminhável e animações do Brocaço
+
+Mundos novos usam metadados v3 com `cave_layout: 2`: uma mina elegível
+recebe uma rampa com degraus da superfície até a galeria. Sem patamar
+seco e livre, a geração não força uma saída (por exemplo, na mina
+testada da semente 121126). Na semente 1557406479, região (-2,2), o
+patamar fica em X −158, Y 46, Z 340; a boca em −159, 46, 340. Os
+layouts 0 e 1 continuam disponíveis para os mundos existentes, sem
+retroajuste de terreno; o formato de chunks permanece CBT1.
+
+O giro inicial é gradual, mas a trajetória continua fixa durante a
+carga. O visual ganha antecipação, passos diagonais, reação ao golpe,
+atordoamento e queda com frenagem da broca. A transição da derrota
+pausa junto com o jogo e termina sem ficar atualizando o chefe.
+
+O Godot 4.7.2 headless passou 51 verificações da entrada à saída
+(`check_brocaco.gd -- --surface-roundtrip --animation`), 41 no núcleo
+do combate, 22 no visual e 29 na geração da rampa. Também foi possível
+descer e subir na semente 1, na região (-7,3) (6 verificações no controle
+do jogo, com `--surface-only --surface-roundtrip --seed1`). As rampas
+foram atravessadas sem salto automático. O teste parte do patamar,
+não do nascimento padrão na superfície. A caixa de seleção da broca
+acompanha a pose ao atacar, sem alterar a colisão ou dano da carga.
+
+O mesmo conjunto de 384 chunks teve blocos e biomas idênticos antes e
+depois do filtro do planejador para chunks fora da rota. Na região da
+mina de referência, a mediana do planejamento isolado caiu de 88 para
+16 µs. A animação mais detalhada custa cerca de 3,8 µs por pose no
+microteste headless e conserva 8 instâncias e 5 malhas, sem recriação
+nem atualização contínua depois da queda. Nenhum dado mede FPS no i3.
+
 ## Geração de terreno
 
-Mundos criados na 0.1.3.5 gravam cave_layout 1. Sem o campo, a geração
+Na primeira rodada da 0.1.3.5, os mundos novos gravavam cave_layout 1. Sem o campo, a geração
 continua igual à da fase 4 inclusive nas regiões sem arquivo .chk. O jogo
 salva apenas chunks modificados, por isso ausência de arquivo não comprova
 que a região é inédita. Os workers usam o mesmo campo do gerador principal.

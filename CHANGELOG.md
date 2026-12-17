@@ -2,6 +2,8 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
+- Mina com rampa caminhável quando a geração encontra uma boca seca, somente em mundos novos com layout 2 e metadados v3. Sem migração de chunks.
+- Brocaço gira gradualmente para carregar, antecipa a investida com agachamento, reage ao dano e desacelera a broca ao cair.
 - Grade e pedestais da mina, interação com linha de visão, sinais sonoros posicionais e alcance de combate até a borda da arena. Portões passam a reutilizar a malha quando chunks entram e saem.
 - Proteção do último backup legível contra falhas de gravação. Metadados de versão futura não recorrem ao backup antigo.
 - Brocaço em mundos novos: a chave abre a arena, a investida pode ser esquivada e o atordoamento abre uma janela de dano. A vitória abre o atalho e mantém o Selo do Sino Partido disponível se a mochila estiver cheia.

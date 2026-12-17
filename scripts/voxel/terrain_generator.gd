@@ -6,6 +6,7 @@ const Ids = preload("res://scripts/core/ids.gd")
 const Villages = preload("res://scripts/voxel/villages.gd")
 
 const CaveNetwork = preload("res://scripts/voxel/cave_network.gd")
+const CaveAccess = preload("res://scripts/voxel/cave_access.gd")
 const Mine = preload("res://scripts/voxel/mine_builder.gd")
 const SEA_LEVEL := 40
 
@@ -166,6 +167,10 @@ func fill_biomes(chunk) -> void:
     chunk.biomes = bio
 
 
+func surface_access(region: Vector2i) -> Dictionary:
+    return CaveAccess.plan(self, region) if cave_layout == 2 else {}
+
+
 func generate_chunk(chunk) -> void:
     chunk.allocate()
     var blocks: PackedByteArray = chunk.blocks
@@ -182,16 +187,18 @@ func generate_chunk(chunk) -> void:
             _fill_column(blocks, lx, lz, x0 + lx, z0 + lz, col.x, col.y)
     var rng := RandomNumberGenerator.new()
     rng.seed = _hash3(chunk.cx, chunk.cz, 9001)
-    if cave_layout == 1:
+    if (cave_layout == 1 or cave_layout == 2):
         CaveNetwork.carve(blocks, hmap, x0, z0, seed_value)
     _place_ores(blocks, rng)
-    if cave_layout == 1:
+    if (cave_layout == 1 or cave_layout == 2):
         Mine.stamp(blocks, hmap, x0, z0, seed_value)
     _place_rocks(blocks, hmap, bio, rng)
     _place_trees(blocks, x0, z0)
     _place_plants(blocks, hmap, bio, x0, z0)
     if not legacy_biomes:
         Villages.new().stamp(self, blocks, hmap, Vector2i(x0,z0))
+    if cave_layout == 2:
+        CaveAccess.stamp(self, blocks, x0, z0)
     chunk.blocks = blocks
     chunk.biomes = bio
 

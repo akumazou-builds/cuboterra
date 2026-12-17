@@ -4,6 +4,9 @@ extends SceneTree
 const Ids = preload("res://scripts/core/ids.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 const Mine = preload("res://scripts/voxel/mine_builder.gd")
+const Terrain = preload("res://scripts/voxel/terrain_generator.gd")
+const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
+const Blocks = preload("res://scripts/voxel/block_database.gd")
 const Plan = preload("res://scripts/voxel/dungeon_plan.gd")
 const SEED := 1557406479
 const REGION := Vector2i(-2, 2)
@@ -195,6 +198,30 @@ func fight(only_hit := false) -> bool:
     verify(seen.has("stunned"), "boss stun observed")
     return status() == "pending"
 
+## Observe a real victory from input through the animation -> encounter
+## pipeline, rather than calling the model's private collapse method.
+func verify_death_pose() -> void:
+    var boss = game.mine_encounter.boss
+    if not is_instance_valid(boss) or boss.phase != &"dead":
+        verify(false, "real victory enters the normal death pose")
+        return
+    verify(true, "real victory enters the normal death pose")
+    var visual: Node3D = boss.get("_visual")
+    var shell: Node3D = visual.get_node_or_null("Carapace") if is_instance_valid(visual) else null
+    if shell == null:
+        verify(false, "body mesh remains available for the collapse")
+        return
+    var before := shell.transform
+    await ticks(12)
+    var during := shell.transform
+    await ticks(48)
+    var settled := shell.transform
+    await ticks(12)
+    verify(not before.is_equal_approx(during), "victory animates the body across physics frames")
+    verify(not during.is_equal_approx(settled), "collapse continues after its first visible movement")
+    verify(settled.is_equal_approx(shell.transform) and not boss.is_physics_processing(), "collapse settles once without a live boss tick")
+
+
 func stream_mine_away_and_back(layout: Dictionary, before_victory: bool, return_pos: Vector3) -> void:
     var encounter = game.mine_encounter
     var center: Vector3i = layout.arena
@@ -247,24 +274,110 @@ func finish() -> void:
     await create_timer(0.16).timeout
     quit(int(failures != 0))
 
+## The noise height excludes rocks, trees, and surface decoration. Read the
+## actual generated voxel floor and find a standing position. The search is
+## local and bounded: climbing a tree or a cliff is not an acceptable exit.
+func outdoor_feet(gen, at: Vector3i, declared: bool) -> Vector3i:
+    var chunk := Chunk.new(at.x >> 4, at.z >> 4)
+    gen.generate_chunk(chunk)
+    var band: int = gen.height_at(at.x,at.z)
+    var column := (at.x & 15) + ((at.z & 15) << 4)
+    var floors: Array = [at.y - 1] if declared else range(band + 3, band - 2, -1)
+    for y: int in floors:
+        if y < 1 or y >= Chunk.HEIGHT - 2:
+            continue
+        var floor_id: int = chunk.blocks[column + (y << 8)]
+        var foot_id: int = chunk.blocks[column + ((y + 1) << 8)]
+        var head_id: int = chunk.blocks[column + ((y + 2) << 8)]
+        if Blocks.is_solid_block(floor_id) and not Blocks.is_solid_block(foot_id) and not Blocks.is_solid_block(head_id) \
+                and not Ids.is_water(foot_id) and not Ids.is_water(head_id):
+            return Vector3i(at.x, y + 1, at.z)
+    return Vector3i(at.x, -1, at.z)
+
+
+func surface_leg(cells: Array[Vector3i], endpoint: Vector3, descending: bool) -> bool:
+    var settings = root.get_node("Settings")
+    var auto_jump: bool = settings.auto_jump
+    settings.auto_jump = false
+    var traversal := true
+    for i in cells.size():
+        var index := cells.size() - 1 - i if descending else i
+        if not await walk_toward(feet(cells[index]), 0.30):
+            traversal = false
+            break
+    traversal = traversal and await walk_toward(endpoint)
+    await ticks(25)
+    settings.auto_jump = auto_jump
+    if not traversal:
+        return false
+    var position: Vector3 = game.player.global_position
+    var drift := Vector2(position.x - endpoint.x, position.z - endpoint.z).length()
+    var matched: bool = drift < 0.45 and absf(position.y - endpoint.y) < 0.20 and game.player.body.on_floor
+    if not matched:
+        print("SURFACE end=", position, " expected=", endpoint, " grounded=", game.player.body.on_floor)
+    return matched and not game.stats.dead
+
+
 func run() -> void:
     if OS.get_environment("XDG_DATA_HOME").is_empty():
         verify(false, "requires isolated XDG_DATA_HOME")
         quit(1)
         return
+    var options := OS.get_cmdline_user_args()
+    var surface_only := "--surface-only" in options
+    var surface_roundtrip := "--surface-roundtrip" in options
+    var secondary := "--seed1" in options
+    if secondary and not surface_only:
+        verify(false, "--seed1 currently requires --surface-only")
+        quit(1)
+        return
+    var seed_value := 1 if secondary else SEED
+    var region := Vector2i(-7, 3) if secondary else REGION
     var save = root.get_node("SaveManager")
-    id = save.create_world("Brocaço QA", SEED, 0, 2, 8)
-    var layout := Mine.encounter_layout(SEED,REGION)
-    var plan := Plan.generate(SEED,REGION)
+    id = save.create_world("Brocaço QA", seed_value, 0, 2, 8)
+    var layout := Mine.encounter_layout(seed_value,region)
+    var plan := Plan.generate(seed_value,region)
     var entry: Vector3i = layout.entry
     var meta: Dictionary = save.load_meta(id)
     var initial := feet(entry)
+    var surface: Dictionary = {}
+    if "--surface" in options or surface_only or surface_roundtrip:
+        var gen = Terrain.new(seed_value, 1.0, false, 2)
+        surface = gen.surface_access(region)
+        verify(not surface.is_empty(), "surface access exists for seed %d, region %s" % [seed_value, region])
+        if surface.is_empty():
+            quit(1)
+            return
+        var cells: Array[Vector3i] = surface.path
+        var mouth: Vector3i = surface.mouth
+        var dir := mouth - cells[cells.size() - 2]
+        var outside: Vector3i = surface.get("outside", mouth + Vector3i(dir.x, 0, dir.z))
+        outside = outdoor_feet(gen, outside, surface.has("outside"))
+        verify(outside.y >= 0, "outdoor spawn is dry and has real headroom")
+        if outside.y < 0:
+            quit(1)
+            return
+        initial = feet(outside)
+        meta["cave_layout"] = 2
+        print("SURFACE start=", outside, " mouth=", mouth, " ramp_steps=", cells.size())
     meta["player"] = {"pos":[initial.x,initial.y,initial.z]}
     save.save_meta(id,meta)
     if not await open_world():
         await finish()
         return
     verify(int(game.meta.get("cave_layout",0)) in [1,2], "cave generation enabled on new world")
+
+    if not surface.is_empty():
+        var cells: Array[Vector3i] = surface.path
+        var route_ok := await surface_leg(cells, feet(entry), true)
+        verify(route_ok, "walk from outdoors down the ramp to the mine entry")
+        verify(not game.stats.dead, "descent does not kill player")
+        if route_ok and surface_roundtrip and surface_only:
+            route_ok = await surface_leg(cells, initial, false)
+            verify(route_ok, "walk back up the stairs with no auto-jump, reaching dry ground outside")
+        if surface_only or not route_ok:
+            await finish()
+            return
 
     print("ROUTE at ",game.player.global_position," layout=",layout)
     var key_room: int = plan.roles.find(Plan.KEY)
@@ -298,6 +411,8 @@ func run() -> void:
     if status() != "pending":
         await finish()
         return
+    if "--animation" in options:
+        await verify_death_pose()
     verify(not game.world.mine_barriers.has(layout.seal[3]) and not game.world.mine_barriers.has(layout.shortcut[3]), "victory opens seal and shortcut")
     var treasure_cell: Vector3i = layout.treasure - Vector3i.UP
     verify(await walk_toward(feet(layout.arena)), "reach center of defeated arena")
@@ -327,4 +442,10 @@ func run() -> void:
     await ticks(12)
     verify(not is_instance_valid(game.mine_encounter.boss), "defeated boss doesn't respawn on arena reentry")
     await stream_mine_away_and_back(layout, false, game.player.global_position)
+    if surface_roundtrip and not surface.is_empty():
+        var escaped := await walk_toward(feet(layout.treasure))
+        escaped = escaped and await walk_toward(feet(entry))
+        var cells: Array[Vector3i] = surface.path
+        escaped = escaped and await surface_leg(cells, initial, false)
+        verify(escaped, "walk from the defeated arena all the way back to dry ground without auto-jump on the ramp")
     await finish()

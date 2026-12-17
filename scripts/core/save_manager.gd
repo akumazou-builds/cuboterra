@@ -5,7 +5,7 @@ extends Node
 const Storage = preload("res://scripts/voxel/chunk_storage.gd")
 
 const WORLDS_DIR := "user://worlds"
-const SAVE_VERSION := 2 # Metadados novos com encontro; chunks continuam CBT1.
+const SAVE_VERSION := 3 # Layout da entrada pela superfície; chunks continuam CBT1.
 
 
 func _ready() -> void:
@@ -52,7 +52,7 @@ func create_world(world_name: String, seed_value: int, mode: int, difficulty: in
     var now: int = now_unix()
     var meta: Dictionary = {
         "version": SAVE_VERSION, "name": world_name.strip_edges(), "seed": seed_value, "mode": mode,
-        "difficulty": difficulty, "difficulty_v2": true, "render_distance": render_distance, "biome_scale": clampf(biome_scale,1.0,2.0), "cave_layout": 1, "brocaco_layout": 1, "biome_layout": 2, "created": now, "last_played": now,
+        "difficulty": difficulty, "difficulty_v2": true, "render_distance": render_distance, "biome_scale": clampf(biome_scale,1.0,2.0), "cave_layout": 2, "brocaco_layout": 1, "biome_layout": 2, "created": now, "last_played": now,
         "play_time": 0.0, "time_of_day": 0.3, "day": 1,
     }
     if not save_meta(id, meta):

@@ -25,7 +25,7 @@ func configure(kind: StringName, active: bool = false) -> void:
         return
     if _kind != kind:
         _kind = kind
-        if is_node_ready():
+        if self.is_node_ready():
             _build_visual()
     set_active(active)
 

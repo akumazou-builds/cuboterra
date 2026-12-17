@@ -223,14 +223,17 @@ das passagens verificadas automaticamente na escala normal.
 | 121126 | -984 | 11 | 310 |
 | 1 | -808 | 11 | 423 |
 
-Mundos criados após a integração do Brocaço ativam a Mina do Sino
-Partido. Na galeria lateral, mire na chave ou no piso sob a placa e use o
+Mundos novos podem ter acesso seco pela superfície. Na semente
+1557406479, escala normal, procure o patamar (-158, 46, 340) e a boca
+(-159, 46, 340); a rampa leva à entrada subterrânea. Nem toda mina
+recebe rampa. Mundos criados após a integração do Brocaço ativam a
+Mina do Sino Partido. Na galeria lateral, mire na chave ou no piso sob a placa e use o
 botão direito. Entre na arena pelo portão aberto. Desvie da investida e
 ataque durante o atordoamento. Ao vencer, o atalho abre e o selo fica
 no pedestal da sala do tesouro. Mire no selo ou no piso sob a placa e use o botão
 direito para coletá-lo. Se a mochila estiver cheia, o selo continua
 disponível mesmo depois de fechar e reabrir o jogo.
 
-Mundos existentes mantêm suas passagens como estavam. Não é necessário
-migrar arquivos de terreno. O selo é um troféu nesta etapa; seu uso na
+Os mundos existentes conservam seu layout e suas passagens; as novas
+rampas não são inseridas neles. Não há migração de arquivos de terreno. O selo é um troféu nesta etapa; seu uso na
 progressão final virá depois.

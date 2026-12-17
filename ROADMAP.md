@@ -2,7 +2,7 @@
 
 ## 0.1.3.5 · em desenvolvimento
 
-Já há rede de salões e um primeiro encontro na Mina do Sino Partido. Antes de ampliar a lista de chefes, validar em tela a entrada pela superfície, a leitura da investida, o retorno pelo atalho e o desempenho no i3. Prosseguir com o armazenamento ampliado sem emitir novos IDs de bloco antes da migração segura.
+Já há rede de salões e um primeiro encontro na Mina do Sino Partido. Antes de ampliar a lista de chefes, conferir em tela a descoberta da entrada pela superfície, a leitura da investida, o retorno pelo atalho e o desempenho no i3. Prosseguir com o armazenamento ampliado sem emitir novos IDs de bloco antes da migração segura.
 
 Seguir o percurso aprovado em [FASE_5.md](FASE_5.md), com migração de IDs antes de novos materiais.
 
