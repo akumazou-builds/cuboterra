@@ -2,6 +2,7 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Refaz as armaduras vestidas com texturas pixeladas, placas, rebites e ombreiras; não muda atributos, receitas ou ícones.
 - Corrige cavalo montado na água e a passagem de laje para bloco inteiro a pé e montado.
 - Adiciona Espectador na criação solo e seleção de blocos pelo botão do meio.
 

@@ -69,3 +69,16 @@ Godot 4.8 headless: ver `tools/check_horse_water.gd` e
 `tools/check_slab_step.gd`. Resultados: montaria 20/20 e laje 5/5. Os cenários incluem sela por clique, W no solo,
 margem, água funda, laje, parede alta e teto baixo. Falta validar em janela
 no Windows.
+
+## Armaduras vestidas
+
+As sete famílias têm texturas próprias de 32 px por face, usando a malha
+do avatar com peitorais texturizados, ombreiras, elmos, perneiras e botas.
+Deborita mantém contraste roxo escuro e as duas tulameenitas são distinguíveis.
+Os recursos são reaproveitados ao trocar de item; ícones, balanceamento e
+dados de mundo não mudam.
+
+Godot 4.8 headless: 44 verificações de malha, textura, cobertura e sincronia
+da mochila, e 52 de alquimia e persistência. Revisar iluminação em janela
+no Windows. A comparação externa em Blender usa os modelos reais, mas
+não é uma captura da luz do jogo.

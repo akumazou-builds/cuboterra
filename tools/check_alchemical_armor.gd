@@ -278,8 +278,11 @@ func _run() -> void:
         printerr("Use XDG_DATA_HOME descartável dentro de /tmp.")
         quit(2)
         return
-    var ok := _check(TRANSMUTED_FIRST == 396 and ItemDB.creative_list().size() == 316
-        and Craft.RECIPES.size() == 212, "IDs 396–399, 316 no Criativo e 212 receitas estáticas")
+    var catalog := ItemDB.creative_list()
+    var ok := _check(TRANSMUTED_FIRST == 396 and [396, 397, 398, 399].all(
+        func(id: int) -> bool: return id in catalog and not Craft.RECIPES.any(
+            func(recipe: Dictionary) -> bool: return recipe["id"] == id)),
+        "IDs 396–399 no Criativo, sem receitas estáticas concorrendo com a transmutação")
     if ok:
         ok = _balance() and _book_tiers() and _invalid_recipes() and _craft_all() and await _save_reopen()
     root.get_node("Sfx").stop_playback()

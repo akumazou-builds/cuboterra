@@ -379,6 +379,9 @@ func _apply_bow_draw(view: MeshInstance3D, held: MeshInstance3D, side: float, pu
     held.transform = Bow.third_person_pose(side, step)
 
 
+const WornArmor = preload("res://scripts/player/worn_armor.gd")
+
+
 func refresh_armor() -> void:
     if inventory == null:
         return
@@ -387,18 +390,13 @@ func refresh_armor() -> void:
         for part: MeshInstance3D in _armor[i]:
             part.visible = stack != null
             if stack != null:
-                part.material_override.albedo_color = ItemDB.armor_color(stack.id)
+                part.material_override = WornArmor.material_for(int(stack.id))
     _refresh_hair()
 
 
 func _armor_box(piece: int, parent: Node3D, dimensions: Vector3, offset: Vector3) -> void:
     var part := _item_mount(parent, offset, Vector3.ZERO)
-    var mesh := BoxMesh.new()
-    mesh.size = dimensions
-    var material := StandardMaterial3D.new()
-    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    part.mesh = mesh
-    part.material_override = material
+    part.mesh = WornArmor.mesh_for(dimensions)
     part.hide()
     _armor[piece].append(part)
 
@@ -735,6 +733,7 @@ func _build_avatar(material: Material) -> void:
         wrist.position.y = -.49-elbow.pivot.position.y
         elbow.pivot.add_child(wrist)
         _box(wrist, Vector3(0.17, 0.19, 0.19), Vector3.ZERO, Atlas.PLAYER_SKIN)
+        _armor_box(1, arm, Vector3(0.215, 0.155, 0.242), Vector3(side * 0.018, -0.076, 0))
         if side > 0.0:
             _avatar_wrist = wrist
         else:
