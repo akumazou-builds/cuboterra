@@ -1,5 +1,7 @@
 # Cuboterra 0.1.3.7 · fase 7 nos fontes
 
+A exportação local usa Godot Standard 4.7.2. Em Linux headless, uma extração limpa em caminho com espaços exportou um EXE Windows x64 e a auditoria do pacote confirmou 330 entradas criativas e 226 receitas. Isso valida os dados exportados, não a execução do .bat ou do EXE no Windows. Não foi criada uma distribuição nova.
+
 ## Oficina industrial experimental
 
 A continuação da fase 7 adiciona 14 kits, com circuitos simples separados da alimentação. A oficina, a porta de quatro aderentes e a porta de guincho rodam em mundos solo. Veja [OFICINA_INDUSTRIAL.md](OFICINA_INDUSTRIAL.md).
@@ -8,7 +10,7 @@ O funil deixa passar itens compatíveis com o baú, mesmo com outros tipos bloqu
 
 A fase 7 tem circuito elétrico solo, recarga por Pedra Filosofal, transmutação de tulameenita e bancada com três poções. A Pedra é liberada pelos seis selos no modo Sobrevivência. Eólica e hidrelétrica respondem ao ambiente. As missões de clérigos, magos e bruxas liberam livros de nível distinto, com casas de clérigo e mago próprias em mundos novos.
 
-O polimento inclui as duas mãos e três modos de câmera, modelos próprios de escudo, arco, barcos, ferramentas e consumíveis, além dos três especialistas e sete chefes. Veja [FASE_7.md](FASE_7.md) para o registro de validação. Janela e áudio físico ainda não verificados; sem nova exportação.
+O polimento inclui as duas mãos e três modos de câmera, modelos próprios de escudo, arco, barcos, ferramentas e consumíveis, além dos três especialistas e sete chefes. Veja [FASE_7.md](FASE_7.md) para o registro de validação. Janela e áudio físico ainda não verificados.
 
 ## Cuboterra 0.1.3.6 · fase 6 · LAN experimental
 

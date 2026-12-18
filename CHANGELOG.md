@@ -1,5 +1,9 @@
 # Histórico do Cuboterra
 
+## Compilação local da fase 7
+
+- O `build_windows.bat` aceita caminho entre aspas copiado do Explorer, informa a etapa que falhou e grava `FINAL_GAME/compilacao.log`. Substitui o EXE anterior só após auditar os dados incorporados. O iniciador de PCK agora aponta para o compilador quando usado com um ZIP de fontes.
+
 ## Oficina industrial · revisão da fase 7
 
 - Funis não travam por um tipo sem vaga. O painel retira só o que cabe e avisa quando falta espaço. O guincho não reage à reativação de chunks e preserva um comando pendente de abertura ou fechamento no save.

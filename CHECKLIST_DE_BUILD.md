@@ -1,5 +1,11 @@
 # Verificações da build
 
+## Compilação local no Windows
+
+- Extraia os fontes e use Godot Standard 4.7.2 com os templates 4.7.2.
+- Execute `build_windows.bat` na raiz. A auditoria dos fontes precede a exportação e a auditoria do EXE temporário.
+- Se falhar, confira a etapa na janela e `FINAL_GAME/compilacao.log`. O EXE anterior só é substituído depois de passar as duas auditorias.
+
 ## Oficina industrial
 
 - [x] Conferir 330 slots criativos e 226 receitas da bancada.

@@ -179,7 +179,7 @@ Jogo voxel offline de exploração, sobrevivência e construção em Godot. Para
 
 ## Jogar
 
-Extraia o ZIP. No Windows, abra FINAL_GAME/Jogar_com_Godot.bat e indique o executável Godot Standard 4.7.2. Pelo terminal, use `godot --main-pack FINAL_GAME/Cuboterra.pck`. O ZIP contém o pacote de dados e o código. Para jogar a partir do Git, importe project.godot e pressione F5. Para gerar FINAL_GAME/Cuboterra.exe, instale os templates da mesma versão e execute build_windows.bat. O EXE ainda precisa de teste no Windows.
+Extraia o ZIP. No Windows, abra FINAL_GAME/Jogar_com_Godot.bat e indique o executável Godot Standard 4.7.2. Pelo terminal, use `godot --main-pack FINAL_GAME/Cuboterra.pck`. O ZIP contém o pacote de dados e o código. Para jogar a partir do Git, importe project.godot e pressione F5. Para compilar os fontes no Windows, extraia todo o repositório, instale os templates da Godot Standard 4.7.2 e execute `build_windows.bat` na raiz. Cole o caminho do executável da Godot quando solicitado. O jogo será gerado em `FINAL_GAME/Cuboterra.exe`. Se falhar, a janela informa a etapa e os detalhes ficam em `FINAL_GAME/compilacao.log`. `Jogar_com_Godot.bat` é só para rodar um pacote `.pck` existente; ele não compila.
 
 Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos. Terreno já salvo pode não conter recursos novos.
 

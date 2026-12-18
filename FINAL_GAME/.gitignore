@@ -1,0 +1,4 @@
+# Artefatos gerados pela compilacao local; nao publicar.
+_build/
+Cuboterra.exe
+compilacao.log

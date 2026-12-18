@@ -1,3 +1,4 @@
-Cuboterra 0.1.2
-No ZIP extraído, abra Jogar_com_Godot.bat e indique o caminho da Godot Standard 4.7.2. Mantenha Cuboterra.pck nesta pasta. Para gerar o pacote a partir do Git, consulte PROJECT_STATE.md na raiz.
-Leia README.md para controles, coleta de mel e receitas. Em Áudio, use Testar som.
+Cuboterra
+Para compilar um ZIP do código-fonte, extraia tudo e execute build_windows.bat na raiz do projeto. Use Godot Standard 4.7.2 com os templates dessa versão instalados.
+A build validada sai como FINAL_GAME/Cuboterra.exe. Se falhar, consulte FINAL_GAME/compilacao.log.
+Jogar_com_Godot.bat apenas abre um Cuboterra.pck já preparado. Ele não compila o projeto.
