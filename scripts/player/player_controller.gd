@@ -1072,6 +1072,8 @@ func _physics_process(delta: float) -> void:
         speed = SPRINT_SPEED
     if stats != null and not flying:
         speed *= stats.movement_effect_factor()
+        if not in_water:
+            speed *= stats.land_speed_factor()
     var steer_swim: bool = in_water and not flying and want_sprint and not want_sneak and dir_in.y < -0.01
     var wish: Vector3 = global_transform.basis * Vector3(dir_in.x, 0.0, dir_in.y)
     if steer_swim:
@@ -1196,7 +1198,7 @@ func consume_jump_critical() -> bool:
 func _launch_jump(momentum: Vector2) -> void:
     var impulse: Vector2 = momentum
     if sprinting:
-        var sprint_cap: float = SPRINT_JUMP_SPEED * (stats.movement_effect_factor() if stats != null else 1.0)
+        var sprint_cap: float = SPRINT_JUMP_SPEED * (stats.movement_effect_factor() * stats.land_speed_factor() if stats != null else 1.0)
         impulse = (momentum * (SPRINT_JUMP_SPEED / SPRINT_SPEED)).limit_length(sprint_cap)
     velocity.x = impulse.x
     velocity.z = impulse.y

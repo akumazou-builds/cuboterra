@@ -32,6 +32,7 @@ const RAILWAY_ENTITY_KEY := "railway_v1"
 const NO_INDUSTRIAL_STORAGE := Vector3i(0, -1, 0)
 const ALCHEMICAL_CHARGE := 6
 const InventoryScript = preload("res://scripts/player/inventory.gd")
+const CommandAttribute = preload("res://scripts/systems/command_attribute.gd")
 const ExperienceScript = preload("res://scripts/systems/player_experience.gd")
 const WorldBorderScript = preload("res://scripts/systems/command_world_border.gd")
 var _command_world_border: WorldBorderScript
@@ -570,6 +571,10 @@ func _build_world(chunk_format: int) -> void:
 func _build_player() -> void:
     stats = StatsScript.new()
     stats.enabled = not _lan_mode and not creative and not spectator
+    if experience != null:
+        var saved_speed: Variant = meta.get(CommandAttribute.SAVE_KEY)
+        if typeof(saved_speed) in [TYPE_FLOAT, TYPE_INT]:
+            stats.set_command_movement_speed(float(saved_speed))
     inventory = InventoryScript.new()
     player = PlayerScript.new()
     player.name = "Player"
@@ -1781,6 +1786,11 @@ func save_game() -> bool:
     meta["statistics"] = action_stats
     if experience != null and (experience.level > 0 or experience.points > 0 or meta.has(EXPERIENCE_SAVE_KEY)):
         meta[EXPERIENCE_SAVE_KEY] = experience.save_state()
+    if experience != null:
+        if stats.command_movement_speed == StatsScript.DEFAULT_MOVEMENT_SPEED:
+            meta.erase(CommandAttribute.SAVE_KEY)
+        else:
+            meta[CommandAttribute.SAVE_KEY] = stats.command_movement_speed
     if _command_world_border != null and _command_world_border.active:
         meta[WorldBorderScript.SAVE_KEY] = _command_world_border.save_state()
     meta["spectator"] = spectator

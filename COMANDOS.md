@@ -67,6 +67,9 @@ No animated resize, damage, visual wall or warning settings are supported.
 
 | Command | Implemented behavior |
 | --- | --- |
+| `/attribute <@s\|@p\|@a> movement_speed <get [scale]\|base get [scale]\|base set <value>>` | Reads or changes the persistent solo land-movement attribute (default 0.100, allowed 0.025–0.200). `get` includes Speed/Slowness; `base get` excludes them. Walking, sneaking and sprinting use it. Flight, swimming and mounts do not. |
+| `/ride @s mount @e[type=horse,limit=1,sort=nearest]`, `/ride @s dismount` | Selects the nearest visible horse, boat or minecart of the specified type within five blocks. Native seat, saddle and rail rules still apply. Dismount requires a dry, clear site nearby. Does not move another rider. |
+| `/tellraw <@s\|@p\|@a> {"text":"Hello"}` | Displays literal text in the local chat and HUD. Supports a quoted string or a single structured text component; no rich styling, links, actions or remote recipients. |
 | `/summon <entity> [x y z]` | Spawns an actual creature nearby or at finite absolute/relative coordinates in a free, loaded area (48-block limit). Sheep, cows, oxen, horses, ponies, rabbits, deer, bees, squirrels, snow guardians, zombies and skeletons. Passive animals use existing persistence; hostiles follow normal despawn. No arbitrary entity data. |
 | `/setworldspawn [x y z]`, `/spawnpoint [@s] [x y z]` | Set the world or personal respawn anchor on a loaded dry floor. Death tries personal, then world, then the original location if blocked; opening a world alive does not move the player. |
 | `/gamerule [rule] [true\|false]` | Persistent rules: `advance_time`, `advance_weather`, `natural_health_regeneration` and their `minecraft:` or legacy names. Disabling natural healing does not suppress effects. Keep-inventory/drop rules are unchanged. |

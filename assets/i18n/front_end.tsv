@@ -1392,3 +1392,17 @@ Diâmetro da borda do mundo: %.2f blocos.	World border diameter: %.2f blocks.	Di
 O diâmetro da borda deve estar entre 1 e 60.000.000 de blocos.	The border diameter must be between 1 and 60,000,000 blocks.	El diámetro del borde debe estar entre 1 y 60 000 000 de bloques.	边界直径须为 1 至 60,000,000 个方块。
 O centro da borda exige coordenadas X/Z válidas entre −29.999.984 e 29.999.984.	The border center requires valid X/Z coordinates from −29,999,984 to 29,999,984.	El centro del borde requiere coordenadas X/Z válidas entre −29 999 984 y 29 999 984.	边界中心的 X、Z 坐标须为 −29,999,984 至 29,999,984。
 Centro da borda do mundo: X %.2f · Z %.2f.	World border center: X %.2f · Z %.2f.	Centro del borde del mundo: X %.2f · Z %.2f.	世界边界中心：X %.2f · Z %.2f。
+Atributo não suportado. Use movement_speed.	Unsupported attribute. Use movement_speed.	Atributo no compatible. Usa movement_speed.	不支持此属性。请使用 movement_speed。
+A velocidade base deve estar entre 0.025 e 0.200.	Base movement speed must be between 0.025 and 0.200.	La velocidad base debe estar entre 0.025 y 0.200.	基础移动速度须在 0.025 至 0.200 之间。
+Velocidade base definida: %.3f.	Base movement speed set: %.3f.	Velocidad base fijada: %.3f.	基础移动速度已设为 %.3f。
+Atributo movement_speed: %.3f.	Attribute movement_speed: %.3f.	Atributo movement_speed: %.3f.	属性 movement_speed：%.3f。
+Você não está montado.	You are not riding.	No estás montado.	你没有在骑乘。
+Não há chão seco e livre para desembarcar perto da montaria.	There is no clear, dry ground to dismount onto nearby.	No hay suelo seco y despejado cerca para desmontar.	坐骑附近没有干燥且空旷的地面可供下车。
+Você desmontou.	You dismounted.	Has desmontado.	你已停止骑乘。
+Desmonte antes de montar em outro veículo.	Dismount before mounting another vehicle.	Desmonta antes de subir a otro vehículo.	请先下车，再骑乘其他载具。
+Nenhuma montaria desse tipo visível a até cinco blocos.	No visible mount of that type within five blocks.	No hay una montura visible de ese tipo a cinco bloques o menos.	五格内没有可见的此类坐骑。
+Não foi possível montar: verifique a sela, o assento e o espaço.	Could not mount: check the saddle, seat and clearance.	No se pudo montar: revisa la silla, el asiento y el espacio libre.	无法骑乘：请检查鞍、座位和周围空间。
+Você montou.	You mounted.	Has montado.	你已开始骑乘。
+O alvo de /tellraw precisa ser @s, @p ou @a no modo solo.	The /tellraw target must be @s, @p, or @a in single-player.	El objetivo de /tellraw debe ser @s, @p o @a en un mundo individual.	单人模式下，/tellraw 的目标必须是 @s、@p 或 @a。
+O texto de /tellraw é inválido ou vazio. Use uma string entre aspas ou um campo text.	The /tellraw text is invalid or empty. Use a quoted string or a text field.	El texto de /tellraw no es válido o está vacío. Usa una cadena entre comillas o un campo text.	/tellraw 文本无效或为空。请使用带引号的字符串或 text 字段。
+O /tellraw aceita só texto literal; componentes ricos e eventos de clique não são aceitos.	/tellraw only accepts literal text; rich components and click events are not supported.	/tellraw solo acepta texto literal; no admite componentes enriquecidos ni eventos de clic.	/tellraw 仅接受纯文本，不支持富文本组件或点击事件。

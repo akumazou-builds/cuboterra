@@ -6,6 +6,7 @@ signal closed
 const CommandParticle = preload("res://scripts/systems/command_particle.gd")
 const CommandClone = preload("res://scripts/systems/command_clone.gd")
 const CommandRotate = preload("res://scripts/systems/command_rotate.gd")
+const CommandAttribute = preload("res://scripts/systems/command_attribute.gd")
 const CommandBossbar = preload("res://scripts/systems/command_bossbar.gd")
 const CommandSound = preload("res://scripts/systems/command_sound.gd")
 const CommandSpawn = preload("res://scripts/systems/command_spawn.gd")
@@ -15,6 +16,7 @@ const CommandTags = preload("res://scripts/systems/command_tags.gd")
 const CommandScoreboard = preload("res://scripts/systems/command_scoreboard.gd")
 const CommandSummon = preload("res://scripts/systems/command_summon.gd")
 const CommandTitle = preload("res://scripts/systems/command_title.gd")
+const CommandTellraw = preload("res://scripts/systems/command_tellraw.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
@@ -28,9 +30,11 @@ const COMMANDS := {
     "execute": "/execute <if|unless> <score|entity> … [run <command>]",
     "summon": "/summon <entity> [x y z]",
     "title": CommandTitle.USAGE,
+    "tellraw": CommandTellraw.USAGE,
     "setworldspawn": "/setworldspawn [x y z]",
     "spawnpoint": "/spawnpoint [@s] [x y z]",
     "gamerule": "/gamerule [rule] [true|false]",
+    "ride": "/ride @s <mount @e[type=horse|boat|minecart,limit=1,sort=nearest]|dismount>",
     "worldborder": "/worldborder <get|set <diameter>|add <delta>|center <x> <z>>",
     "item": "/item replace entity @s <slot> <with <item> [count]|from entity @s <slot>>",
     "playsound": "/playsound <sound> <source> @s [x y z [volume [pitch]]]",
@@ -40,6 +44,7 @@ const COMMANDS := {
     "particle": CommandParticle.USAGE,
     "clone": "/clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>] [normal]",
     "rotate": CommandRotate.USAGE,
+    "attribute": CommandAttribute.USAGE,
     "help": "/help [command]",
     "pos": "/pos",
     "village": "/village",
@@ -110,6 +115,7 @@ var _log: RichTextLabel
 var _entries: Array[String] = []
 var _history: Array[String] = []
 var _history_index: int = 0
+var _literal_reply := false
 var _command_rng := RandomNumberGenerator.new()
 
 
@@ -128,6 +134,8 @@ func setup(game_world: Node) -> void:
     content.add_theme_constant_override("separation", 7)
     add_child(content)
     _log = RichTextLabel.new()
+    _log.bbcode_enabled = false
+    _log.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
     _log.scroll_following = true
     _log.custom_minimum_size.y = 152.0
     _log.add_theme_font_size_override("normal_font_size", 15)
@@ -193,10 +201,10 @@ func _submit(raw: String) -> void:
         var result: String = _command(text.substr(1))
         _record(result)
         # A lista completa precisa continuar acessível na janela rolável.
-        if "\n" in result:
+        if "\n" in result and not _literal_reply:
             return
         close()
-        game.hud.add_message(result)
+        game.hud.add_message(result, _literal_reply)
     else:
         close()
         _record(tr("Você: %s") % text)
@@ -255,6 +263,8 @@ func _help(args: PackedStringArray) -> String:
                 return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait"
             if key == "effect":
                 return _usage(key) + "\n" + tr("Efeitos disponíveis: %s.") % ", ".join(PlayerStats.EFFECTS)
+            if key == "ride":
+                return _usage(key) + "\n/ride @s mount @e[type=horse,limit=1,sort=nearest]\n/ride @s dismount"
             if key == "worldborder":
                 return _usage(key) + "\n/worldborder get\n/worldborder center ~ ~\n/worldborder set 64\n/worldborder add -8"
             if key == "experience":
@@ -271,6 +281,8 @@ func _help(args: PackedStringArray) -> String:
 
 
 func _command(text: String, depth: int = 0) -> String:
+    if depth == 0:
+        _literal_reply = false
     if game._lan_mode:
         return tr("Comandos de mundo só funcionam no modo solo.")
     if game.hunger_games and not game.spectator:
@@ -291,6 +303,8 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandClone.apply(game, args, _point, _item_id)
         "rotate":
             return CommandRotate.apply(game, args)
+        "attribute":
+            return CommandAttribute.apply(game, args)
         "experience":
             if game.experience == null or game.hunger_games or game.player.spectator:
                 return tr("Comando indisponível. Use /help.")
@@ -305,6 +319,8 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandSpawn.execute(game, key, args)
         "gamerule":
             return CommandGameRules.apply(game, args)
+        "ride":
+            return preload("res://scripts/systems/command_ride.gd").apply(game, args)
         "worldborder":
             return _worldborder(args)
         "item":
@@ -313,6 +329,12 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandSummon.apply(game, args)
         "title":
             return CommandTitle.apply(game, key + text.strip_edges().substr(args[0].length()))
+        "tellraw":
+            if game.hunger_games or game.player.spectator or not game.started or game._leaving:
+                return tr("Comando indisponível. Use /help.")
+            var parsed := CommandTellraw.apply(text)
+            _literal_reply = parsed.literal
+            return parsed.text
         "tag":
             return _tags.command(args, _usage(key))
         "scoreboard":
@@ -334,12 +356,12 @@ func _command(text: String, depth: int = 0) -> String:
                 return tr("Condição satisfeita.")
             # Preserve quoted/multi-space text (for /title, /say, etc.).
             var cursor := 0
-            var normalized := text.strip_edges().replace("\t", " ")
+            var command_text := text.strip_edges()
             for i in range(end + 1):
-                while cursor < normalized.length() and normalized[cursor] == " ":
+                while cursor < command_text.length() and command_text[cursor] in [" ", "\t"]:
                     cursor += 1
                 cursor += args[i].length()
-            return _command(normalized.substr(cursor), depth + 1)
+            return _command(command_text.substr(cursor), depth + 1)
         "help":
             return _help(args)
         "village":

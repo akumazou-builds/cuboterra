@@ -279,8 +279,11 @@ func set_progress(value: float, _label: String) -> void:
     _bar_fill.size = Vector2(98.0 * clampf(value, 0.0, 1.0), 6.0)
 
 
-func add_message(text: String) -> void:
+func add_message(text: String, literal := false) -> void:
     var l: Label = UI.outlined(UI.label(text, 17, UI.TEXT), 5)
+    if literal:
+        l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+        l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     l.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _msg_box.add_child(l)
     while _msg_box.get_child_count() > 6:

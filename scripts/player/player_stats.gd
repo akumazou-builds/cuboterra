@@ -10,6 +10,10 @@ const MAX_AIR := 10.0
 const BREATH_DURATION := 30.0
 const WARD_DURATION := 20.0
 const WARD_DAMAGE_FACTOR := 0.80
+const DEFAULT_MOVEMENT_SPEED := 0.100
+const MIN_MOVEMENT_SPEED := 0.025
+const MAX_MOVEMENT_SPEED := 0.200
+var command_movement_speed := DEFAULT_MOVEMENT_SPEED
 
 # Command effects are separate from bottled alchemy and use canonical IDs.
 const EFFECT_MIN_SECONDS := 1.0
@@ -139,6 +143,17 @@ func effect_level(id: String) -> int:
     if not _command_effects.has(id):
         return -1
     return int(_command_effects[id].amplifier)
+
+
+func set_command_movement_speed(value: float) -> bool:
+    if not is_finite(value) or value < MIN_MOVEMENT_SPEED or value > MAX_MOVEMENT_SPEED:
+        return false
+    command_movement_speed = value
+    return true
+
+
+func land_speed_factor() -> float:
+    return command_movement_speed / DEFAULT_MOVEMENT_SPEED
 
 
 func movement_effect_factor() -> float:

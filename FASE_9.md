@@ -23,7 +23,7 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
 
 ## Comandos e mecânicas solo
 
-[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 41 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
+[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 44 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
 
 ## Borda do mundo
 
@@ -34,6 +34,15 @@ após encolher ou mover a borda, ele ainda pode voltar. Não afeta teleporte,
 montarias, criaturas e edição de terreno. Sem parede visual, dano ou transições.
 
 ## Validação
+
+- `/attribute`: 12/12 na Godot 4.8 em janela Linux e sem renderização.
+  Mede deslocamento a pé, confirma que o voo fica igual e testa reabertura.
+- `/ride`: 14/14 em janela Linux, com cavalo, barco e carrinho, rejeição
+  de alvo obstruído, assento inválido ou segunda montaria, recusa de saída
+  bloqueada e reabertura com sela, alforje e mochila preservados.
+- `/tellraw`: 30/30 em Godot 4.8 sem renderização, com envio pelo chat,
+  texto literal no histórico e HUD, Unicode, execução condicional e
+  rejeição de componentes ricos e modos incompatíveis.
 
 - Borda na Godot 4.8 (janela Linux com renderer Compatibility): deslocamento
   a pé em X e Z, voo, retorno após reduzir/mover a borda e reabertura do
