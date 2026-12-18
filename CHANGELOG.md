@@ -1,5 +1,9 @@
 # Histórico do Cuboterra
 
+## 0.1.3.6 · em desenvolvimento
+
+- Primeiro recorte de multiplayer local: anfitrião e convidado exploram um terreno-base comum e veem o avatar um do outro. Sessão separada dos saves comuns; edições, combate e progresso compartilhados ficam para etapas posteriores.
+
 ## 0.1.3.5 · encerrada nos fontes, sem release
 
 - Reforça os tetos soltos sobre rampas naturais novas da Mina, sem alterar água, traçado ou arquivos já gravados.

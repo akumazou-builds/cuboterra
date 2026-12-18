@@ -1,5 +1,11 @@
 # Próximos passos
 
+## 0.1.3.6 · multiplayer local em desenvolvimento
+
+Começar com dois jogadores explorando o mesmo terreno-base por rede local,
+sem compartilhar um save de progresso. Depois integrar edições de blocos e
+estado do mundo sob autoridade do anfitrião. Ver [FASE_6.md](FASE_6.md).
+
 ## 0.1.3.5 · encerrada nos fontes, validação gráfica pendente
 
 A Mina do Sino Partido é a entrada da jornada de chefes. Conferir em

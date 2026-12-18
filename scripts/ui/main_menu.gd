@@ -10,7 +10,7 @@ const TitleLogo = preload("res://scripts/ui/title_logo.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
 const MENU_SEED := 7313377
-const GAME_VERSION := "0.1.3.5"
+const GAME_VERSION := "0.1.3.6"
 
 var _world: Node3D = null
 var _sky: Node3D = null
@@ -25,6 +25,8 @@ var _screens: Dictionary = {}
 var _fade: ColorRect = null
 var _toast: Label = null
 var _toast_t: float = 0.0
+var _lan_dialog: CanvasLayer
+var _lan_button: Button
 
 var _name_edit: LineEdit = null
 var _seed_edit: LineEdit = null
@@ -55,6 +57,9 @@ func _ready() -> void:
     _build_backdrop()
     _build_ui()
     _show_screen("main")
+    if not Game.lan_menu_notice.is_empty():
+        _toast_msg(Game.lan_menu_notice)
+        Game.lan_menu_notice = ""
     _fade.color.a = 1.0
     var tw: Tween = create_tween()
     tw.tween_property(_fade, "color:a", 0.0, 1.4)
@@ -204,10 +209,26 @@ func _build_main() -> Control:
     box.add_child(sub)
     box.add_child(UI.spacer(22.0))
     box.add_child(_menu_button("Jogar", _on_play))
+    _lan_button = _menu_button("Multiplayer local", _open_lan_dialog)
+    _lan_button.focus_mode = Control.FOCUS_ALL
+    box.add_child(_lan_button)
     box.add_child(_menu_button("Personalizar personagem", _edit_skin))
     box.add_child(_menu_button("Configurações", func() -> void: _show_screen("settings")))
     box.add_child(_menu_button("Sair", Game.quit_game))
     return box
+
+
+func _open_lan_dialog() -> void:
+    if is_instance_valid(_lan_dialog):
+        return
+    _lan_dialog = preload("res://scripts/ui/lan_dialog.gd").new()
+    _lan_dialog.tree_exited.connect(_return_lan_focus)
+    add_child(_lan_dialog)
+
+
+func _return_lan_focus() -> void:
+    if is_inside_tree() and is_instance_valid(_lan_button):
+        _lan_button.grab_focus.call_deferred()
 
 
 func _on_play() -> void:

@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Cuboterra"
-config/version="0.1.3.5"
+config/version="0.1.3.6"
 config/description="Jogo de sobrevivência e construção em um mundo voxel infinito."
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
@@ -16,6 +16,7 @@ config/custom_user_dir_name="Cuboterra"
 
 Settings="*res://scripts/core/settings_manager.gd"
 SaveManager="*res://scripts/core/save_manager.gd"
+Lan="*res://scripts/network/lan_session.gd"
 Game="*res://scripts/core/game_manager.gd"
 Sfx="*res://scripts/audio/audio_manager.gd"
 

@@ -30,6 +30,8 @@ const PauseScript = preload("res://scripts/ui/pause_menu.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
 
 const AUTOSAVE_SECONDS := 60.0
+const LAN_POSE_INTERVAL := 0.10
+const LanAvatarScript = preload("res://scripts/network/lan_avatar.gd")
 
 var world_id: String = ""
 var meta: Dictionary = {}
@@ -75,6 +77,13 @@ var _autosave: float = 0.0
 var _leaving: bool = false
 var _save_failure: ConfirmationDialog
 var _craft_recovery: Array = []
+# A sessão pode ser encerrada antes desta cena sair. Não volte a salvar se
+# o gerenciador desligar a rede durante o retorno ao menu.
+var _lan_mode := false
+var _lan_avatars: Node3D
+var _lan_avatar: Node3D
+var _lan_remote_id := 0
+var _lan_pose_timer: Timer
 var distant_surface: Node3D
 var chat: Control
 var mine_encounter: Node3D
@@ -88,11 +97,12 @@ var odran_ritual: Node3D
 var odran_encounter: Node3D
 
 
-var petals = preload("res://scripts/systems/cherry_petals.gd").new()
-var residents = preload("res://scripts/systems/residents.gd").new()
+var petals
+var residents
 
 
 func _ready() -> void:
+    _lan_mode = Game.lan_active()
     meta = Game.current_meta
     world_id = Game.current_id
     if world_id == "" or meta.is_empty():
@@ -107,7 +117,7 @@ func _ready() -> void:
     hunger_games = int(meta.get("mode", 0)) == Ids.MODE_HG
     spectator = hunger_games and bool(meta.get("spectator", false))
     action_stats = meta.get("statistics", {})
-    creative = int(meta.get("mode", 0)) == Ids.MODE_CREATIVE
+    creative = not _lan_mode and int(meta.get("mode", 0)) == Ids.MODE_CREATIVE
     difficulty = Ids.world_difficulty(meta)
     play_time = float(meta.get("play_time", 0.0))
     get_tree().auto_accept_quit = false
@@ -118,7 +128,7 @@ func _ready() -> void:
     _build_player()
     _build_systems()
     _build_ui()
-    if world.cave_layout > 0 and int(meta.get("brocaco_layout", 0)) == 1 and not hunger_games:
+    if not _lan_mode and world.cave_layout > 0 and int(meta.get("brocaco_layout", 0)) == 1 and not hunger_games:
         mine_encounter = preload("res://scripts/systems/mine_encounter.gd").new()
         add_child(mine_encounter)
         mine_encounter.setup(self)
@@ -128,7 +138,7 @@ func _ready() -> void:
         add_child(root_grotto)
         root_grotto.setup(self)
         player.report_moved_cell = true
-        if world.cave_layout == 2:
+        if not _lan_mode and world.cave_layout == 2:
             dona_brota_encounter = preload("res://scripts/systems/dona_brota_encounter.gd").new()
             add_child(dona_brota_encounter)
             dona_brota_encounter.setup(self)
@@ -152,24 +162,82 @@ func _ready() -> void:
                     barao_encounter = preload("res://scripts/systems/barao_encounter.gd").new()
                     add_child(barao_encounter)
                     barao_encounter.setup(self)
-    _restore_world_entities()
-    add_child(residents)
-    residents.setup(self)
-    add_child(petals)
-    petals.setup(self)
-    world.block_changed.connect(interaction.paintings.support_changed)
-    world.block_changed.connect(_on_furnace_block_changed)
-    world.block_changed.connect(_storage_changed)
-    world.simulation_activated.connect(_set_furnace_activity.bind(true))
-    world.simulation_deactivated.connect(_set_furnace_activity.bind(false))
+    if _lan_mode:
+        _bind_lan_world()
+    else:
+        _restore_world_entities()
+        residents = preload("res://scripts/systems/residents.gd").new()
+        petals = preload("res://scripts/systems/cherry_petals.gd").new()
+        add_child(residents)
+        residents.setup(self)
+        add_child(petals)
+        petals.setup(self)
+        world.block_changed.connect(interaction.paintings.support_changed)
+        world.block_changed.connect(_on_furnace_block_changed)
+        world.block_changed.connect(_storage_changed)
+        world.simulation_activated.connect(_set_furnace_activity.bind(true))
+        world.simulation_deactivated.connect(_set_furnace_activity.bind(false))
     Settings.changed.connect(_on_settings_changed)
     _on_settings_changed()
     set_gameplay(false)
 
 
 func _exit_tree() -> void:
+    if _lan_mode:
+        if is_instance_valid(_lan_pose_timer):
+            _lan_pose_timer.stop()
+        var transport := get_node_or_null("/root/Lan")
+        if is_instance_valid(transport):
+            if transport.remote_pose.is_connected(_on_lan_remote_pose):
+                transport.remote_pose.disconnect(_on_lan_remote_pose)
+            if transport.remote_left.is_connected(_on_lan_remote_left):
+                transport.remote_left.disconnect(_on_lan_remote_left)
     if is_inside_tree():
         get_tree().auto_accept_quit = true
+
+
+# ------------------------------------------------------------------ LAN (somente exploração)
+
+func _bind_lan_world() -> void:
+    _lan_avatars = Node3D.new()
+    _lan_avatars.name = "LanAvatars"
+    add_child(_lan_avatars)
+    Lan.remote_pose.connect(_on_lan_remote_pose)
+    Lan.remote_left.connect(_on_lan_remote_left)
+    _lan_pose_timer = Timer.new()
+    _lan_pose_timer.name = "LanPoseTimer"
+    _lan_pose_timer.wait_time = LAN_POSE_INTERVAL
+    _lan_pose_timer.timeout.connect(_send_lan_pose)
+    add_child(_lan_pose_timer)
+
+
+func _send_lan_pose() -> void:
+    if started and not _leaving and is_instance_valid(player):
+        Lan.send_pose(player.global_position, player.rotation.y)
+
+
+func _on_lan_remote_pose(peer_id: int, pose_position: Vector3, yaw: float) -> void:
+    if not started or _leaving or peer_id <= 0 or not pose_position.is_finite() or not is_finite(yaw):
+        return
+    if is_instance_valid(_lan_avatar) and _lan_remote_id != peer_id:
+        return
+    if not is_instance_valid(_lan_avatar):
+        _lan_avatar = LanAvatarScript.new()
+        _lan_remote_id = peer_id
+        _lan_avatar.name = "Peer_%d" % peer_id
+        _lan_avatar.set_meta("lan_peer_id", peer_id)
+        _lan_avatar.set_peer(peer_id)
+        _lan_avatars.add_child(_lan_avatar)
+    _lan_avatar.set_target(pose_position, yaw)
+
+
+func _on_lan_remote_left(peer_id: int) -> void:
+    if peer_id != _lan_remote_id or not is_instance_valid(_lan_avatar):
+        return
+    _lan_avatar.hide()
+    _lan_avatar.queue_free()
+    _lan_avatar = null
+    _lan_remote_id = 0
 
 
 # ------------------------------------------------------------------ montagem
@@ -197,7 +265,7 @@ func _build_world(chunk_format: int) -> void:
 
 func _build_player() -> void:
     stats = StatsScript.new()
-    stats.enabled = not creative
+    stats.enabled = not _lan_mode and not creative
     inventory = InventoryScript.new()
     player = PlayerScript.new()
     player.name = "Player"
@@ -214,9 +282,13 @@ func _build_player() -> void:
     else:
         _spawn_xz = world.generator.find_spawn()
         meta["spawn"] = [_spawn_xz.x, _spawn_xz.y]
-    var pdata = meta.get("player", {})
+    var pdata = {} if _lan_mode else meta.get("player", {})
     _needs_ground = true
     _start_pos = Vector3(float(_spawn_xz.x) + 0.5, 100.0, float(_spawn_xz.y) + 0.5)
+    if _lan_mode and not multiplayer.is_server():
+        # O visitante procura chão ao lado do mesmo patamar, sem sobrepor
+        # sua câmera ao avatar do anfitrião na maioria dos terrenos.
+        _start_pos.x += 2.0
     if pdata is Dictionary:
         var inv_data = pdata.get("inventory", [])
         if inv_data is Array:
@@ -249,24 +321,33 @@ func _build_systems() -> void:
     sky.setup(world, player.camera, _env)
     weather = WeatherScript.new()
     weather.name = "Weather"
+    if _lan_mode:
+        # Neve e raios podem editar voxels. Ficam fora do MVP LAN.
+        weather.process_mode = Node.PROCESS_MODE_DISABLED
     add_child(weather)
     weather.setup(self, int(meta["seed"]))
+    # O HUD observa o sinal picked, mas em LAN não há conexão do
+    # gerenciador com o mapa; chamadas de spawn não criam entidades.
     drops = DropManagerScript.new()
     drops.name = "Drops"
     add_child(drops)
-    drops.connect_world(world)
-    drops.player = player
-    drops.inventory = inventory
-    mobs = MobManagerScript.new()
-    mobs.name = "Mobs"
-    add_child(mobs)
-    mobs.setup(world, player, drops, sky, difficulty)
+    if not _lan_mode:
+        drops.connect_world(world)
+        drops.player = player
+        drops.inventory = inventory
+        mobs = MobManagerScript.new()
+        mobs.name = "Mobs"
+        add_child(mobs)
+        mobs.setup(world, player, drops, sky, difficulty)
     interaction = InteractionScript.new()
     interaction.add_child(interaction.paintings)
     interaction.name = "Interaction"
+    if _lan_mode:
+        # Inclui ataque segurado entre ticks, uso, descarte e hotbar.
+        interaction.process_mode = Node.PROCESS_MODE_DISABLED
     add_child(interaction)
     interaction.setup(world, player, inventory, stats, drops, mobs, creative)
-    var pdata = meta.get("player", {})
+    var pdata = {} if _lan_mode else meta.get("player", {})
     if pdata is Dictionary:
         interaction.select(clampi(int(pdata.get("selected", 0)), 0, 8))
         interaction.set_active_hand(int(pdata.get("active_hand", Settings.preferred_hand)))
@@ -276,8 +357,9 @@ func _build_systems() -> void:
     player.jumped.connect(func():
         count_event("Saltos")
         Sfx.play("jump", -7.0))
-    player.water_entered.connect(func(point: Vector3): mobs.try_lake_monster(point, play_time))
-    drops.picked.connect(func(_item: int, n: int): count_event("Itens recolhidos", n))
+    if not _lan_mode:
+        player.water_entered.connect(func(point: Vector3): mobs.try_lake_monster(point, play_time))
+        drops.picked.connect(func(_item: int, n: int): count_event("Itens recolhidos", n))
     player.hurt.connect(func() -> void: Sfx.play("hurt", -4.0))
     stats.died.connect(_on_died)
 
@@ -294,12 +376,17 @@ func _build_ui() -> void:
     hud = HudScript.new()
     _ui_root.add_child(hud)
     hud.setup(self)
+    if _lan_mode:
+        hud._mode_label.text = "Exploração LAN · até dois jogadores"
     world.storage_warning.connect(hud.add_message)
     inv_ui = InvUIScript.new()
     _ui_root.add_child(inv_ui)
     inv_ui.setup(self)
     inv_ui.closed.connect(_on_inventory_closed)
     pause_menu = PauseScript.new()
+    if _lan_mode:
+        pause_menu.lan_explore = true
+        pause_menu.lan_session_hint = Game.lan_session_hint
     _ui_root.add_child(pause_menu)
     pause_menu.difficulty_changed.connect(set_difficulty)
     pause_menu.statistics_requested.connect(_open_statistics)
@@ -397,6 +484,9 @@ func _process(delta: float) -> void:
         _check_ready()
         return
     world.chunk_priority.record(player.global_position, delta)
+    if _lan_mode:
+        sky.underwater = player.head_in_water
+        return
     _tick_furnaces(delta)
     play_time += delta
     stats.tick(delta, difficulty)
@@ -435,7 +525,13 @@ func _check_ready() -> void:
         stats.enabled = false
     player.frozen = false
     started = true
-    mobs.request_population()
+    if _lan_mode:
+        _lan_pose_timer.start()
+        if not Game.lan_status_message.is_empty():
+            hud.add_message(Game.lan_status_message)
+        hud.add_message("Exploração LAN: edição, combates, inventário e comandos desativados.")
+    else:
+        mobs.request_population()
     for raw in _craft_recovery:
         inv_ui._return_stack(inventory.unpack_slot(raw))
     _craft_recovery.clear()
@@ -486,6 +582,9 @@ func _input(event: InputEvent) -> void:
         return
     var key := event as InputEventKey
     var slash: bool = key != null and key.pressed and not key.echo and (key.unicode == 47 or key.keycode == KEY_SLASH or key.physical_keycode == KEY_SLASH or key.keycode == KEY_KP_DIVIDE)
+    if _lan_mode and (slash or event.is_action_pressed("command_chat") or event.is_action_pressed("interact")):
+        get_viewport().set_input_as_handled()
+        return
     if not inv_ui.visible and (event.is_action_pressed("command_chat") or slash):
         get_viewport().set_input_as_handled()
         set_gameplay(false)
@@ -518,9 +617,11 @@ func _input(event: InputEvent) -> void:
 
 func _pause() -> void:
     set_gameplay(false)
-    get_tree().paused = true
+    # Pausar menus só congela a entrada local em LAN; a rede segue ativa.
+    if not _lan_mode:
+        get_tree().paused = true
     pause_menu.difficulty_option.select(difficulty)
-    pause_menu.difficulty_option.disabled = hunger_games and not spectator
+    pause_menu.difficulty_option.disabled = _lan_mode or (hunger_games and not spectator)
     pause_menu.open()
 
 
@@ -531,7 +632,7 @@ func _resume() -> void:
 
 
 func _on_open_ui(kind: int, pos: Vector3i) -> void:
-    if inv_ui.visible or pause_menu.visible or _death.visible:
+    if _lan_mode or inv_ui.visible or pause_menu.visible or _death.visible:
         return
     set_gameplay(false)
     inv_ui.open(kind, pos)
@@ -553,7 +654,7 @@ func _on_chat_closed() -> void:
 
 
 func set_difficulty(level: int) -> void:
-    if (hunger_games and not spectator) or level < 0 or level >= Ids.DIFFICULTY_NAMES.size():
+    if _lan_mode or (hunger_games and not spectator) or level < 0 or level >= Ids.DIFFICULTY_NAMES.size():
         return
     difficulty = level
     mobs.set_level(level)
@@ -562,7 +663,7 @@ func set_difficulty(level: int) -> void:
 
 
 func set_command_mode(enable_creative: bool) -> void:
-    if hunger_games:
+    if _lan_mode or hunger_games:
         return
     creative = enable_creative
     meta["mode"] = Ids.MODE_CREATIVE if creative else Ids.MODE_SURVIVAL
@@ -620,19 +721,24 @@ func _respawn() -> void:
     player.flying = false
     player.frozen = true
     started = false
+    if _lan_mode:
+        _lan_pose_timer.stop()
     _loading_elapsed = 0.0
     _loading_log = 0.0
     world.set_startup_loading(true)
     _needs_ground = true
     _start_pos = Vector3(float(_spawn_xz.x) + 0.5, 100.0, float(_spawn_xz.y) + 0.5)
     _loading.visible = true
-    mobs.clear_all()
+    if is_instance_valid(mobs):
+        mobs.clear_all()
     set_gameplay(false)
 
 
 # ------------------------------------------------------------------ baús
 
 func count_event(key: String, by: int = 1) -> void:
+    if _lan_mode:
+        return
     action_stats[key] = int(action_stats.get(key,0)) + by
 
 
@@ -869,6 +975,8 @@ func _restore_world_entities() -> void:
 # ------------------------------------------------------------------ salvar / sair
 
 func save_game() -> bool:
+    if _lan_mode:
+        return true
     if world == null or player == null:
         return false
     var restore: Dictionary = inv_ui.storage_return()
@@ -908,6 +1016,9 @@ func _leave_quit() -> void:
 
 func _try_save_exit(quitting: bool) -> void:
     if _leaving or is_instance_valid(_save_failure):
+        return
+    if _lan_mode:
+        _finish_exit(quitting)
         return
     if not quitting and inv_ui.visible:
         inv_ui.close()
@@ -973,6 +1084,6 @@ func debug_text() -> String:
         biome_name = root_grotto.local_name()
     return "FPS: %d · VSync %s%s\nRenderização: %d chamadas · %d primitivas\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s · Luz local %d/9\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\n%s / meta 4096 MiB" % [
         Engine.get_frames_per_second(), sync, rate, calls, primitives, p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4, trend.x, trend.y, trend.z,
-        biome_name, weather.description(), sky.clock_text(), world.local_light(Vector3i(p.floor())), world.debug_counts(), mobs.mobs.size(), mobs.animals.size(), cached, drawn,
+        biome_name, weather.description(), sky.clock_text(), world.local_light(Vector3i(p.floor())), world.debug_counts(), mobs.mobs.size() if mobs != null else 0, mobs.animals.size() if mobs != null else 0, cached, drawn,
         memory,
     ]

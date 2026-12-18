@@ -1,4 +1,11 @@
-# Cuboterra 0.1.3.5 · fase 5 encerrada nos fontes
+# Cuboterra 0.1.3.6 · multiplayer local em desenvolvimento
+
+No menu **Multiplayer local**, hospede uma sessão ou entre pelo IPv4
+privado do anfitrião e pela porta. O primeiro recorte permite que até
+duas pessoas explorem o mesmo terreno-base em mundos isolados e
+vejam o avatar uma da outra. Não compartilha edições, combate ou
+progresso. A base da fase 5 está em [FASE_5.md](FASE_5.md);
+limites e testes da nova fase estão em [FASE_6.md](FASE_6.md).
 
 Consulte [FASE_5.md](FASE_5.md) para a progressão prevista e os testes desta versão em desenvolvimento.
 

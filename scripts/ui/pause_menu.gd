@@ -14,6 +14,8 @@ const UI = preload("res://scripts/ui/ui_theme.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
 var difficulty_option := OptionButton.new()
+var lan_session_hint := ""
+var lan_explore := false
 var _menu: PanelContainer = null
 var _settings: PanelContainer = null
 
@@ -39,6 +41,12 @@ func _ready() -> void:
     var title: Label = UI.label("Menu do jogo", 30, UI.AMBER)
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     box.add_child(title)
+    if lan_explore:
+        var session_note: Label = UI.label(lan_session_hint, 16, UI.TEXT_DIM)
+        session_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        session_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        session_note.custom_minimum_size.x = 310
+        box.add_child(session_note)
     box.add_child(UI.spacer(6.0))
     var b_resume: Button = UI.button("Continuar", 320.0, 44.0)
     b_resume.pressed.connect(func() -> void: resume_requested.emit())
@@ -51,19 +59,22 @@ func _ready() -> void:
     difficulty_option.item_selected.connect(func(level: int): difficulty_changed.emit(level))
     row.add_child(difficulty_option)
     box.add_child(row)
+    row.visible = not lan_explore
     var appearance := UI.button("Personalizar personagem",320,44)
     appearance.pressed.connect(_edit_skin)
     box.add_child(appearance)
+    appearance.visible = not lan_explore
     var b_set: Button = UI.button("Configurações", 320.0, 44.0)
     b_set.pressed.connect(_show_settings)
     box.add_child(b_set)
     var b_stats: Button = UI.button("Estatísticas", 320, 44)
     b_stats.pressed.connect(func(): statistics_requested.emit())
     box.add_child(b_stats)
-    var b_menu: Button = UI.button("Salvar e voltar ao menu principal", 320.0, 44.0)
+    b_stats.visible = not lan_explore
+    var b_menu: Button = UI.button("Sair da sessão LAN" if lan_explore else "Salvar e voltar ao menu principal", 320.0, 44.0)
     b_menu.pressed.connect(func() -> void: save_menu_requested.emit())
     box.add_child(b_menu)
-    var b_quit: Button = UI.button("Salvar e sair do jogo", 320.0, 44.0)
+    var b_quit: Button = UI.button("Sair do jogo" if lan_explore else "Salvar e sair do jogo", 320.0, 44.0)
     b_quit.pressed.connect(func() -> void: save_quit_requested.emit())
     box.add_child(b_quit)
     _settings = SettingsPanel.new()
