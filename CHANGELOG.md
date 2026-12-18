@@ -1,5 +1,10 @@
 # Histórico do Cuboterra
 
+## 0.1.3.8 · início da fase 8
+
+- Limite de FPS e economia fora de foco no menu Gráficos.
+- O barco estabiliza a guinada com os dois remos e desacelera mais cedo ao soltá-los.
+
 ## Transporte solo
 
 - Embarque por contato no barco e vaga separada para o passageiro. Trilhos planos em reta/curva e carrinho montável, com reabertura.

@@ -476,7 +476,8 @@ func ride_step(player: Node3D, delta: float) -> void:
         var left := enabled and Input.is_action_pressed("move_left")
         var right := enabled and Input.is_action_pressed("move_right")
         var turn := float(left) - float(right)
-        _yaw_speed = move_toward(_yaw_speed, turn * 1.95, delta * 6.0)
+        var yaw_brake := 18.0 if left and right else (10.0 if not left and not right else 6.0)
+        _yaw_speed = move_toward(_yaw_speed, turn * 1.95, delta * yaw_brake)
         rotation.y += _yaw_speed * delta
         var thrust := 1.0 if left and right else absf(turn) * .28
         if thrust > 0.0:
@@ -492,7 +493,7 @@ func ride_step(player: Node3D, delta: float) -> void:
         steering = Input.get_vector("move_left", "move_right", "move_forward", "move_back") if enabled else Vector2.ZERO
         rotation.y = lerp_angle(rotation.y, player.rotation.y, minf(1.0, delta * 13.0))
         direction = player.global_basis * Vector3(steering.x, 0.0, steering.y) * speed
-    var acceleration := 12.0 if boat else speed * 5.0
+    var acceleration := (18.0 if direction.is_zero_approx() else 12.0) if boat else speed * 5.0
     _velocity.x = move_toward(_velocity.x, direction.x, delta * acceleration)
     _velocity.z = move_toward(_velocity.z, direction.z, delta * acceleration)
     var pressed: bool = enabled and Input.is_action_pressed("jump")

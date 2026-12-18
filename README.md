@@ -1,4 +1,8 @@
-# Cuboterra 0.1.3.7 · energia e alquimia
+# Cuboterra 0.1.3.8 · fase 8 em desenvolvimento
+
+Começo da [fase 8](FASE_8.md): opções de FPS, economia fora de foco e ajuste dos remos para aproximação da margem. Godot Standard 4.8.
+
+## Cuboterra 0.1.3.7 · energia e alquimia
 
 A fase 7 inicia em mundos solo com circuitos elétricos e a Pedra Filosofal. Consulte [FASE_7.md](FASE_7.md). A LAN/TLS da fase anterior continua disponível.
 

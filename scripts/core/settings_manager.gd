@@ -26,6 +26,11 @@ var resolution: Vector2i = Vector2i(1280, 720)
 var fullscreen: bool = false
 var borderless: bool = false
 var vsync: bool = true
+const FPS_LIMITS := [0, 30, 45, 60, 90, 120, 144]
+const BACKGROUND_FPS := 15
+var fps_limit := 0
+var limit_background_fps := false
+var _window_focused := true
 var render_distance: int = 6
 var render_pace: int = 1
 const MAX_CACHE_MIB := 4096
@@ -66,6 +71,10 @@ func load_settings() -> void:
     fullscreen = bool(cf.get_value("video", "fullscreen", false))
     borderless = bool(cf.get_value("video", "borderless", false))
     vsync = bool(cf.get_value("video", "vsync", true))
+    var requested_limit: Variant = cf.get_value("video", "fps_limit", 0)
+    fps_limit = requested_limit if requested_limit is int and requested_limit in FPS_LIMITS else 0
+    var background: Variant = cf.get_value("video", "limit_background_fps", false)
+    limit_background_fps = background is bool and background
     var version := int(cf.get_value("video", "surface_cache_version", 0))
     surface_cache_mb = clampi(int(cf.get_value("video", "surface_cache_mb", MAX_CACHE_MIB)), 24, MAX_CACHE_MIB)
     if (version == 0 and surface_cache_mb == 96) or (version < 2 and surface_cache_mb == 192):
@@ -104,6 +113,8 @@ func save_settings() -> void:
     cf.set_value("video", "fullscreen", fullscreen)
     cf.set_value("video", "borderless", borderless)
     cf.set_value("video", "vsync", vsync)
+    cf.set_value("video", "fps_limit", fps_limit)
+    cf.set_value("video", "limit_background_fps", limit_background_fps)
     cf.set_value("video", "render_distance", render_distance)
     cf.set_value("video", "render_pace", render_pace)
     cf.set_value("video", "surface_cache_mb", surface_cache_mb)
@@ -179,7 +190,22 @@ func key_label(action: String) -> String:
     return OS.get_keycode_string(code as Key)
 
 
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+        _window_focused = what == NOTIFICATION_APPLICATION_FOCUS_IN
+        if is_node_ready():
+            _apply_fps_limit()
+
+
+func _apply_fps_limit() -> void:
+    var cap := fps_limit if fps_limit in FPS_LIMITS else 0
+    if limit_background_fps and not _window_focused:
+        cap = BACKGROUND_FPS if cap <= 0 else mini(cap, BACKGROUND_FPS)
+    Engine.max_fps = cap
+
+
 func apply_video() -> void:
+    _apply_fps_limit()
     if DisplayServer.get_name() == "headless":
         return
     DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)

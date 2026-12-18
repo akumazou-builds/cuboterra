@@ -1,0 +1,43 @@
+extends SceneTree
+var count := 0
+var failed := 0
+
+
+func _initialize() -> void:
+    _run.call_deferred()
+
+
+func _check(ok: bool, note: String) -> void:
+    print("PASS " if ok else "FAIL ", note)
+    count += 1
+    failed += int(not ok)
+
+
+func _run() -> void:
+    var dir := OS.get_environment("XDG_DATA_HOME").simplify_path()
+    if not dir.begins_with("/tmp/") or not ProjectSettings.globalize_path("user://").begins_with(dir + "/"):
+        quit(2)
+        return
+    var settings := root.get_node("Settings")
+    var panel: Control = load("res://scripts/ui/settings_panel.gd").new()
+    root.add_child(panel)
+    _check(settings.fps_limit == 0 and Engine.max_fps == 0, "padrão legado sem limite extra")
+    panel._on_fps_limit_selected(3)
+    _check(settings.fps_limit == 60 and Engine.max_fps == 60, "escolha do painel aplica 60 FPS")
+    settings.limit_background_fps = true
+    settings.apply_and_save()
+    settings._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    _check(Engine.max_fps == 15, "fora de foco aplica 15")
+    settings._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+    _check(Engine.max_fps == 60, "foco restaura o limite escolhido")
+    settings.fps_limit = 0
+    settings.limit_background_fps = false
+    settings.load_settings()
+    settings.apply_video()
+    _check(settings.fps_limit == 60 and settings.limit_background_fps and Engine.max_fps == 60, "preferências sobrevivem à leitura do disco")
+    settings.limit_background_fps = false
+    settings._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    _check(Engine.max_fps == 60, "opção desligada conserva FPS fora da janela")
+    _check(Engine.get_physics_ticks_per_second() == 60, "limite não reduz a frequência da física")
+    print("FPS %d/%d" % [count - failed, count])
+    quit(int(failed > 0))

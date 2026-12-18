@@ -27,7 +27,7 @@ def main() -> int:
     ap.add_argument("--recipe-count", type=int, help="Receitas estáticas esperadas")
     options = ap.parse_args()
     project = (ROOT / "project.godot").read_text(encoding="utf-8")
-    phase7 = bool(re.search(r'^config/version="0\.1\.3\.7"$', project, re.M))
+    phase7 = bool(re.search(r'^config/version="0\.1\.3\.[78]"$', project, re.M))
     creative_count = options.creative_count if options.creative_count is not None else (339 if phase7 else 303)
     recipe_count = options.recipe_count if options.recipe_count is not None else (228 if phase7 else 210)
     if not sys.platform.startswith("linux"):

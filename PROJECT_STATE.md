@@ -1,4 +1,6 @@
-# Cuboterra 0.1.3.7 · fase 7 nos fontes
+# Cuboterra 0.1.3.8 · fase 8 aberta nos fontes
+
+Veja [FASE_8.md](FASE_8.md). A fase começa com limite de FPS por escolha e economia fora de foco, preservando o formato dos mundos.
 
 A revisão atual usa **Godot Standard 4.8 stable**, com o renderer Compatibility (OpenGL). Para migrar uma cópia local, reimporte os fontes em uma pasta nova para não reaproveitar o cache .godot da 4.7.2. Os mundos continuam no mesmo formato. Não apague saves para reimportar.
 

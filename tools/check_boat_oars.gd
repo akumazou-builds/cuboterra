@@ -123,6 +123,18 @@ func _run() -> void:
     _check(boat.position.z < CENTER.z - 5.0 and absf(boat.position.x - CENTER.x) < .03
         and absf(boat.rotation.y) < .02 and absf(boat.position.y - WATERLINE) < .03,
         "A + D avança reto e mantém a flutuação")
+    _reset_boat()
+    _ride(["move_left"], 40)
+    var turning_yaw: float = boat.rotation.y
+    _ride(["move_left", "move_right"], 30)
+    _check(absf(boat.rotation.y - turning_yaw) < .15,
+        "acionar os dois remos corta a guinada residual ao fim da curva")
+    _reset_boat()
+    _ride(["move_left", "move_right"], 48)
+    var release_point: Vector3 = boat.position
+    _ride([], 48)
+    _check(boat.position.distance_to(release_point) < 1.65,
+        "soltar os remos segura a deriva na aproximação da margem")
     player.dismount()
     _check(not is_instance_valid(boat.rider) and not is_instance_valid(player.mount), "sair da montaria limpa os dois lados")
     await _finish()

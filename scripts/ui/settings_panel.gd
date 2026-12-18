@@ -147,6 +147,12 @@ func _build_video(box: VBoxContainer) -> void:
     _row(box, "Modo de tela", _option(["Janela", "Tela cheia", "Janela sem bordas"], mode_sel, _on_mode_selected))
     _row(box, "Sincronização vertical (VSync)", _check("vsync"))
     _note(box, "O VSync pode limitar o FPS à frequência da tela. Desligue para medir o desempenho livre. Podem aparecer cortes na imagem.")
+    var limits := ["Sem limite"]
+    for cap: int in Settings.FPS_LIMITS.slice(1):
+        limits.append("%d FPS" % cap)
+    _row(box, "Limite de FPS", _option(limits, maxi(0, Settings.FPS_LIMITS.find(Settings.fps_limit)), _on_fps_limit_selected))
+    _row(box, "Economizar fora da janela", _check("limit_background_fps"))
+    _note(box, "Opcional: fora de foco, limita a imagem a 15 FPS. Não pausa o mundo e não muda a distância de visão.")
     _row(box, "Ritmo de carregamento", _option(["Lenta", "Média", "Rápida"], Settings.render_pace, _on_render_pace_selected))
     _row(box, "Campo de visão (FOV)", _slider("fov", 50.0, 110.0, 1.0, "%d"))
     _row(box, self.tr("Balanço em primeira pessoa"), _slider("view_motion", 0.0, 100.0, 5.0, "%d%%"))
@@ -154,6 +160,11 @@ func _build_video(box: VBoxContainer) -> void:
     _row(box, "Cache visual em RAM", _slider("surface_cache_mb", 24.0, Settings.MAX_CACHE_MIB, 8.0, "%d MiB", true))
     _row(box, "Qualidade gráfica", _option(["Baixa", "Média", "Alta"], Settings.quality, _on_quality_selected))
     _note(box, "Qualidade: Baixa = sem suavização e sem oclusão ambiente; Média = 2x MSAA; Alta = 4x MSAA. A oclusão ambiente vale para os próximos chunks carregados.")
+
+
+func _on_fps_limit_selected(index: int) -> void:
+    Settings.fps_limit = Settings.FPS_LIMITS[index]
+    Settings.apply_and_save()
 
 
 func _on_render_pace_selected(index: int) -> void:
