@@ -2,6 +2,7 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Ao atravessar chunks, o terreno pula a consulta aos vizinhos para malhas limpas que permanecem no mesmo nível de detalhe.
 - As teclas 1–9 do inventário passam a trocar pilhas mesmo com um slot vazio, sem equipar itens incompatíveis nem inserir na saída da fornalha.
 - F, quando livre, troca as pilhas das mãos sem mudar a mão ativa. K preserva a mecânica original. Ctrl+Q reconhece o modificador do próprio evento.
 - Agachar preserva o apoio ao andar junto de bordas, inclusive ao soltar a tecla de andar, sem impedir a descida de uma laje.

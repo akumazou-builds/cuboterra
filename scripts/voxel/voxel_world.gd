@@ -348,11 +348,17 @@ func _try_queue_mesh(key: Vector2i) -> void:
     var ch = chunks.get(key)
     if ch == null or ch.state != 1 or ch.root == null or ch.meshing:
         return
-    if not _in_render_range(key) or not _neighbors_ready(key):
+    if not _in_render_range(key):
         return
-    if not ch.meshed or ch.surface_only != _want_surface_only(key, ch):
+    var needs_full_remesh: bool = not ch.meshed or ch.surface_only != _want_surface_only(key, ch)
+    # Chunks limpos no mesmo nível de detalhe não precisam consultar os vizinhos.
+    if ch.dirty_mask == 0 and not needs_full_remesh:
+        return
+    if not _neighbors_ready(key):
+        return
+    if needs_full_remesh:
         ch.dirty_mask = 0xFF
-    if ch.dirty_mask != 0 and not _mesh_queue.has(key):
+    if not _mesh_queue.has(key):
         _mesh_queue.append(key)
         _queue_order_dirty = true
 

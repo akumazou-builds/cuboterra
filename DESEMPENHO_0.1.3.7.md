@@ -39,3 +39,15 @@ As validações de maior valor na máquina de referência continuam sendo
 abrir o EXE em janela, criar um mundo de teste, ficar parado, remar e
 salvar/reabrir. Para a demonstração, use uma cena curta que funcione
 integralmente antes de incluir sistemas ainda em validação.
+
+## Fase 9 · rechecagem de chunks já desenhados
+
+Ao sair de um chunk, malhas que já estão prontas, não foram editadas e
+mantêm o nível de detalhe não precisam revalidar os quatro vizinhos.
+A condição de vizinhança continua valendo para novas malhas, edições e
+trocas de nível de detalhe. O alcance, a fila e a simulação são os mesmos.
+
+Godot 4.8 headless no Linux: dois pares com 441 chunks preparados e 340
+lotes medidos por rodada deram medianas de 417 → 232 µs e 447 → 244 µs
+na rotina isolada. Validação: `tools/check_mesh_frontier.gd`. Esta diferença
+não mede FPS, tempo de quadro completo ou desempenho no hardware Windows.
