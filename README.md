@@ -229,6 +229,8 @@ K leva a pilha da mão ativa para a outra. Se ambas estiverem ocupadas, as pilha
 
 Agachado em terra, o personagem pode avançar um pouco sobre a borda sem perder o apoio. A proteção também vale se você soltar a tecla de andar mantendo o agachamento; não bloqueia salto nem natação.
 
+Com o inventário aberto, passe o mouse sobre um slot e pressione 1–9 para trocar sua pilha com a da barra rápida. A troca funciona com um slot vazio e respeita as restrições de armadura e fornalha. A roda apenas rola a lista do Criativo; não pega itens.
+
 Shift + clique esquerdo move pilhas entre a barra rápida (1 a 9) e a mochila. Primeiro completa pilhas compatíveis. O que não couber fica na origem.
 
 ## O que explorar

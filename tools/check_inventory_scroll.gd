@@ -33,6 +33,17 @@ func _move_mouse(p: Vector2) -> void:
     root.push_input(e, true)
 
 
+func _number(code: Key, point: Vector2) -> void:
+    _move_mouse(point)
+    var event := InputEventKey.new()
+    event.keycode = code
+    event.physical_keycode = code
+    event.pressed = true
+    root.push_input(event, true)
+    event.pressed = false
+    root.push_input(event, true)
+
+
 func _button(button: MouseButton, p: Vector2, factor := 1.0, mask := 0) -> void:
     _move_mouse(p)
     var press := InputEventMouseButton.new()
@@ -120,5 +131,49 @@ func _run() -> void:
     _button(MOUSE_BUTTON_WHEEL_DOWN, stash)
     _check(inventory.serialize() == before and ui.cursor == null and inventory_changes == 0,
         "scroll na mochila não move item nem muda seu próximo clique")
+    # Slots vazios também participam da troca, respeitando as restrições.
+    inventory.clear()
+    var blade := Stack.new(Ids.SWORD_IRON, 1, 18, 2)
+    inventory.slots[0] = blade
+    inventory.changed.emit()
+    _number(KEY_1, stash)
+    _check(inventory.slots[0] == null and inventory.slots[9] == blade
+        and blade.durability == 18 and blade.protection == 2, "1 sobre mochila vazia guarda a pilha com seus atributos")
+    inventory.slots[0] = null
+    inventory.slots[9] = blade
+    inventory.changed.emit()
+    _number(KEY_1, stash)
+    _check(inventory.slots[0] == blade and inventory.slots[9] == null, "1 sobre mochila ocupada devolve a mesma pilha")
+
+    var helmet := Stack.new(Ids.ARMOR_FIRST + Ids.ARMOR_PIECES)
+    inventory.slots[1] = helmet
+    inventory.changed.emit()
+    var head: Control = ui._views[28]
+    _number(KEY_1, head.get_global_rect().get_center())
+    _check(inventory.slots[0] == blade and inventory.slots[inventory.ARMOR_START] == null,
+        "atalho não equipa espada no slot de capacete")
+    _number(KEY_2, head.get_global_rect().get_center())
+    _check(inventory.slots[1] == null and inventory.slots[inventory.ARMOR_START] == helmet,
+        "atalho equipa capacete no slot vazio correto")
+
+    ui.close()
+    var furnace_pos := Vector3i(0, 110, 0)
+    game._on_open_ui(ui.MODE_FURNACE, furnace_pos)
+    await process_frame
+    await process_frame
+    var out: Control = ui._extra_views[2]
+    _number(KEY_1, out.get_global_rect().get_center())
+    _check(inventory.slots[0] == blade and ui._furnace.slots[2] == null,
+        "atalho nunca deposita na saída vazia da fornalha")
+    var fuel: Control = ui._extra_views[1]
+    _number(KEY_1, fuel.get_global_rect().get_center())
+    _check(inventory.slots[0] == blade and ui._furnace.slots[1] == null,
+        "atalho não coloca item incompatível no combustível")
+    var coal := Stack.new(Ids.COAL, 5)
+    inventory.slots[2] = coal
+    inventory.changed.emit()
+    _number(KEY_3, fuel.get_global_rect().get_center())
+    _check(inventory.slots[2] == null and ui._furnace.slots[1] == coal,
+        "atalho preenche o slot de combustível com carvão")
     ui.close()
     await _finish()

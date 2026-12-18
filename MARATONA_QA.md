@@ -49,6 +49,10 @@ evidência do render em janela no Windows.
 
 ## Controles
 
+- Com o ponteiro na interface, 1–9 pode guardar a pilha da barra rápida
+  num slot vazio da mochila, encaixar armadura compatível ou pôr carvão
+  na fornalha. A saída da fornalha continua somente para retirada.
+  O teste exercita o evento de teclado e a roda no painel real.
 - `tools/check_java_hands.gd`: ações na cena real, troca com F (inclusive um
   slot vazio), metadados, K, carga de atalhos remapeados, foco do inventário,
   contagem de objetos soltos com Q e Ctrl+Q, e troca durante alimentação.

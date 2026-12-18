@@ -588,7 +588,9 @@ func quick_transfer(view, target: int) -> bool:
         return true
     var arr: Array = view.container
     var i: int = view.index
-    if i < 0 or i >= arr.size() or arr[i] == null:
+    if i < 0 or i >= arr.size():
+        return false
+    if arr[i] == null and (old == null or view.output_only):
         return false
     if is_same(arr,hot) and (i == target or (old != null and not game.inventory.accepts_slot(i,old.id))):
         return false
