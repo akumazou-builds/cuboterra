@@ -1,8 +1,11 @@
 # Histórico do Cuboterra
 
-## 0.1.3.6 · em desenvolvimento
+## 0.1.3.6 · LAN experimental
 
-- Primeiro recorte de multiplayer local: anfitrião e convidado exploram um terreno-base comum e veem o avatar um do outro. Sessão separada dos saves comuns; edições, combate e progresso compartilhados ficam para etapas posteriores.
+- Torna a lotação de uma sessão LAN configurável: 2 a 24 jogadores totais, sete por padrão. Acima de sete é experimental.
+- Permite escolher a interface da sessão e usar o IPv4 literal do Radmin VPN em rede privada.
+- Acrescenta mundo LAN persistente separado dos saves solo: tábuas, estoque e posições ficam sob responsabilidade do anfitrião.
+- Sessões jogáveis usam TLS e convites individuais. O jogo não distribui endereços entre convidados.
 
 ## 0.1.3.5 · encerrada nos fontes, sem release
 

@@ -1,5 +1,14 @@
 # Verificações da build
 
+## 0.1.3.6 · multiplayer local
+
+- [x] Rodar sete processos juntos na mesma sessão e observar o movimento de cada avatar.
+- [x] Confirmar saída seletiva e hashes dos saves normais em todos os perfis.
+- [x] Reabrir mundo com tábuas, estoques e posições preservados só no host.
+- [x] Recusar certificado divergente e convite já vinculado a outro perfil.
+- [ ] Validar em dois Windows numa rede privada do Radmin VPN, com escuta no IPv4 do adaptador.
+- [ ] Medir desempenho acima de sete e em rede real antes de divulgar capacidade sustentada.
+
 ## 0.1.3.5 · encerrada nos fontes, validação em janela pendente
 
 - [x] Executar as 26 suítes nos fontes em e121439, inclusive o Criativo com 297 entradas e 210 receitas.

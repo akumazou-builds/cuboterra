@@ -1,44 +1,81 @@
 extends Node
-## Transporte LAN de exploração para duas pessoas. O anfitrião oferece a
-## semente e aceita apenas posições cosméticas, nunca ações ou dados do mundo.
+## Transporte LAN/Radmin. Semente, presença, poses e deltas de terreno limitados.
+## Inventários, entidades, chunks e arquivos de save não passam pela rede.
 signal world_offered(seed: int)
 signal session_status(message: String)
 signal session_failed(message: String)
 signal remote_pose(peer_id: int, position: Vector3, yaw: float)
 signal remote_left(peer_id: int)
+signal terrain_requested(peer_id: int, cell: Vector3i, id: int)
+signal terrain_edited(cell: Vector3i, id: int)
+signal lan_player_updated(profile: Dictionary)
+signal lan_player_departing(peer_id: int, key: String, position: Vector3, yaw: float)
 
 enum Role { IDLE, HOST, GUEST }
 
-const PROTOCOL := 1
+const Ids = preload("res://scripts/core/ids.gd")
+const LanTLS = preload("res://scripts/network/lan_tls.gd")
+const PROTOCOL := 3
 const HOST_ID := 1
+const MIN_PLAYERS := 2
+const DEFAULT_PLAYERS := 7
+const MAX_PLAYERS := 24
+const MAX_GUESTS := MAX_PLAYERS - 1
 const HELLO_TIMEOUT := 6.0
 const SEND_INTERVAL_US := 100_000
 const RECEIVE_INTERVAL_US := 40_000
+const TERRAIN_REQUEST_INTERVAL_US := 250_000
+const PEER_POSITION_TTL_US := 1_000_000
+const MAX_TERRAIN_EDITS := 2048
+const WORLD_HEIGHT := 128
+const MAX_LAN_PROFILES := 128
+const MAX_LAN_INVITES := 64
+const DEFAULT_LAN_PLANKS := 64
+const MAX_LAN_PLANKS := MAX_TERRAIN_EDITS + DEFAULT_LAN_PLANKS
+const HOST_PROFILE_KEY := "host"
+const IDENTITY_PATH := "user://lan_identity.key"
 const MAX_SEQUENCE := 2_147_483_647
 const WORLD_LIMIT := 1_048_576.0
-# World metadata is JSON; use only integers exactly representable as doubles.
+# JSON armazena a semente como número; preserve apenas inteiros exatos.
 const MAX_EXACT_SEED := 9_007_199_254_740_991
 
 var _role := Role.IDLE
-var _peer: ENetMultiplayerPeer
+var _peer: MultiplayerPeer
 var _seed := 0
-var _guest_id := 0
+var _player_limit := DEFAULT_PLAYERS
+var _radmin_host := false
 var _accepted := false
-var _rejecting := false
-var _deadline: Timer
+var _members := {}         # id remoto validado -> geração da presença
+var _pending := {}         # id de visitante ainda não aceito -> Timer
+var _rejecting := {}
+var _next_epoch := 1
+var _guest_deadline: Timer
+var _old_relay := true
 var _send_sequence := 0
 var _last_send_us := -SEND_INTERVAL_US
-var _receive_sequence := 0
-var _last_receive_us := -RECEIVE_INTERVAL_US
+var _receive_sequence := {}
+var _last_receive_us := {}
+var _peer_positions: Dictionary[int, Vector3] = {}
+var _peer_yaws: Dictionary[int, float] = {}
+var _last_terrain_request_us: Dictionary[int, int] = {}
+var _build_enabled := false
+var _terrain_edits: Dictionary[Vector3i, int] = {}
+var _guest_identity := ""
+var _public_certificate := ""
+var _invite_bindings: Dictionary[String, String] = {}
+var _guest_secret := ""
+var _guest_player: Dictionary = {}
+var _player_profiles: Dictionary[String, Dictionary] = {}
+var _profile_keys: Dictionary[int, String] = {}
+var _profile_members: Dictionary[String, int] = {}
+var _departing: Dictionary[int, bool] = {}
+var _resetting := false
 
 
 func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
-    _deadline = Timer.new()
-    _deadline.one_shot = true
-    _deadline.ignore_time_scale = true
-    add_child(_deadline)
-    _deadline.timeout.connect(_on_deadline)
+    _guest_deadline = _new_timer()
+    _guest_deadline.timeout.connect(_on_guest_deadline)
     multiplayer.peer_connected.connect(_on_peer_connected)
     multiplayer.peer_disconnected.connect(_on_peer_disconnected)
     multiplayer.connected_to_server.connect(_on_connected_to_server)
@@ -46,54 +83,250 @@ func _ready() -> void:
     multiplayer.server_disconnected.connect(_on_server_disconnected)
 
 
-## Connect only to a literal IPv4 address in RFC 1918 or loopback.
-## No DNS, broadcast discovery, wildcard listener, UPnP or Internet service.
-func host(seed: int, port: int, bind_address: String = "") -> Error:
+func _new_timer() -> Timer:
+    var timer := Timer.new()
+    timer.one_shot = true
+    timer.ignore_time_scale = true
+    add_child(timer)
+    return timer
+
+
+## Só aceita IPv4 literal. Radmin exige um endereço 26.x local explícito.
+## Sem DNS, descoberta, interface curinga, UPnP ou serviço de Internet.
+func host(seed: int, port: int, bind_address: String = "", player_limit: int = DEFAULT_PLAYERS,
+        build_enabled: bool = false, initial_edits: PackedInt32Array = PackedInt32Array(),
+        initial_profiles: Dictionary = {}) -> Error:
     if not _transport_available():
         return ERR_ALREADY_IN_USE
-    if not _valid_port(port) or not _valid_seed(seed):
+    if not _valid_port(port) or not _valid_seed(seed) or player_limit < MIN_PLAYERS or player_limit > MAX_PLAYERS:
         return ERR_INVALID_PARAMETER
+    var initial_terrain := _decode_terrain(initial_edits, build_enabled)
+    if initial_terrain.size() * 4 != initial_edits.size():
+        return ERR_INVALID_DATA
+    var players := _decode_profiles(initial_profiles, build_enabled)
+    if players.size() != initial_profiles.size():
+        return ERR_INVALID_DATA
     var address := bind_address.strip_edges()
     if address.is_empty():
         address = _default_bind()
-    if not _private_ipv4(address):
+    var use_radmin := _radmin_ipv4(address)
+    if use_radmin:
+        if not IP.get_local_addresses().has(address):
+            session_status.emit("Selecione um IP 26.x que esteja ativo neste computador.")
+            return ERR_UNAVAILABLE
+    elif not _private_ipv4(address):
         return ERR_INVALID_PARAMETER
-    var next := ENetMultiplayerPeer.new()
-    next.set_bind_ip(address)
-    var error := next.create_server(port, 1, 2)
+    elif not address.begins_with("127.") and not IP.get_local_addresses().has(address):
+        session_status.emit("Selecione um IP privado que esteja ativo neste computador.")
+        return ERR_UNAVAILABLE
+    var next: MultiplayerPeer
+    var error: Error
+    var invitation: Dictionary = {}
+    if build_enabled:
+        invitation = LanTLS.issue()
+        var tls: TLSOptions = invitation.get("tls")
+        if tls == null or String(invitation.get("public_pem", "")).is_empty():
+            return ERR_CANT_CREATE
+        var socket := _new_websocket()
+        error = socket.create_server(port, address, tls)
+        next = socket
+    else:
+        # Compatibilidade só com o ensaio antigo no próprio computador.
+        if not address.begins_with("127."):
+            return ERR_UNAVAILABLE
+        var local := ENetMultiplayerPeer.new()
+        local.set_bind_ip(address)
+        error = local.create_server(port, player_limit - 1, 2)
+        next = local
     if error != OK:
         return error
     _seed = seed
+    _player_limit = player_limit
+    _radmin_host = use_radmin
+    _build_enabled = build_enabled
+    _terrain_edits = initial_terrain
+    _player_profiles = players
+    _public_certificate = invitation.get("public_pem", "")
     _setup(next, Role.HOST)
-    session_status.emit("Hospedando LAN em %s:%d. Aguardando uma pessoa." % [address, port])
+    var room := "Radmin" if use_radmin else "LAN"
+    session_status.emit("Hospedando %s em %s:%d. Até %d visitantes." % [room, address, port, player_limit - 1])
     return OK
 
 
-func join(address: String, port: int) -> Error:
+func join(address: String, port: int, invite: String = "") -> Error:
     if not _transport_available():
         return ERR_ALREADY_IN_USE
     address = address.strip_edges()
-    if not _private_ipv4(address) or not _valid_port(port):
+    if not _valid_port(port):
         return ERR_INVALID_PARAMETER
-    var next := ENetMultiplayerPeer.new()
-    var error := next.create_client(address, port, 2)
+    var use_radmin := _radmin_ipv4(address)
+    if not use_radmin and not _private_ipv4(address):
+        return ERR_INVALID_PARAMETER
+    if use_radmin and _local_radmin().is_empty():
+        session_status.emit("Conecte o Radmin VPN antes de usar um endereço 26.x.")
+        return ERR_UNAVAILABLE
+    var next: MultiplayerPeer
+    var error: Error
+    var identity := ""
+    var secret := ""
+    if not invite.is_empty():
+        var opened := LanTLS.open_invite(invite)
+        var tls: TLSOptions = opened.get("tls")
+        secret = opened.get("secret", "")
+        if tls == null or not _is_hex_identity(secret):
+            session_status.emit("Convite LAN inválido.")
+            return ERR_INVALID_DATA
+        identity = _load_or_create_identity()
+        if identity.is_empty():
+            session_status.emit("Não foi possível abrir a identidade local de visitante.")
+            return ERR_CANT_OPEN
+        var socket := _new_websocket()
+        error = socket.create_client("wss://%s:%d" % [address, port], tls)
+        next = socket
+    elif address.begins_with("127."):
+        var local := ENetMultiplayerPeer.new()
+        error = local.create_client(address, port, 2)
+        next = local
+    else:
+        session_status.emit("Use o convite do anfitrião para entrar pela rede.")
+        return ERR_CANT_OPEN
     if error != OK:
         return error
+    _guest_identity = identity
+    _guest_secret = secret
     _setup(next, Role.GUEST)
-    _deadline.start(HELLO_TIMEOUT)
-    session_status.emit("Conectando a %s:%d…" % [address, port])
+    _guest_deadline.start(HELLO_TIMEOUT)
+    if next is WebSocketMultiplayerPeer:
+        session_status.emit("Conectando ao anfitrião com o convite seguro…")
+    else:
+        session_status.emit("Conectando ao teste local…")
     return OK
+
+
+static func _new_websocket() -> WebSocketMultiplayerPeer:
+    var socket := WebSocketMultiplayerPeer.new()
+    socket.supported_protocols = PackedStringArray(["cuboterra-lan-v3"])
+    return socket
 
 
 func close() -> void:
     _reset()
 
 
+func lan_build_enabled() -> bool:
+    return _build_enabled and (_role == Role.HOST or (_role == Role.GUEST and _accepted))
+
+
+func lan_invite() -> String:
+    if _role != Role.HOST or not _build_enabled or _invite_bindings.size() >= MAX_LAN_INVITES:
+        return ""
+    var minted := LanTLS.mint_invite(_public_certificate)
+    var secret: String = minted.get("secret", "")
+    if not _is_hex_identity(secret):
+        return ""
+    var digest := secret.sha256_text()
+    if _invite_bindings.has(digest):
+        return ""
+    _invite_bindings[digest] = ""
+    return minted.get("invite", "")
+
+
+## Cópia em grupos x, y, z, id das tábuas já confirmadas pelo anfitrião.
+## AIR remove uma tábua em jogo e não ocupa espaço na oferta inicial.
+func terrain_snapshot() -> PackedInt32Array:
+    var flat := PackedInt32Array()
+    flat.resize(_terrain_edits.size() * 4)
+    var index := 0
+    for cell: Vector3i in _terrain_edits:
+        flat[index] = cell.x
+        flat[index + 1] = cell.y
+        flat[index + 2] = cell.z
+        flat[index + 3] = _terrain_edits[cell]
+        index += 4
+    return flat
+
+
+func request_terrain_edit(cell: Vector3i, id: int) -> bool:
+    if _role != Role.GUEST or not lan_build_enabled() or not _valid_terrain_edit(cell, id):
+        return false
+    return rpc_id(HOST_ID, &"_rpc_request_terrain_edit", cell, id) == OK
+
+
+## A camada de mundo deve verificar este limite antes de persistir, e chamar
+## commit apenas depois que a persistência tiver sucesso, sem ceder controle.
+func can_commit_terrain_edit(cell: Vector3i, id: int) -> bool:
+    return _role == Role.HOST and lan_build_enabled() and _can_apply_terrain_edit(cell, id)
+
+
+func commit_terrain_edit(cell: Vector3i, id: int) -> bool:
+    if not can_commit_terrain_edit(cell, id):
+        return false
+    _apply_terrain_edit(cell, id)
+    for destination: int in _members:
+        _rpc_terrain_edited.rpc_id(destination, cell, id)
+    terrain_edited.emit(cell, id)
+    return true
+
+
+## Última pose recente aceita pelo transporte; não é física autoritativa.
+func peer_position(peer_id: int) -> Vector3:
+    if not _members.has(peer_id) or not _peer_positions.has(peer_id) \
+            or Time.get_ticks_usec() - int(_last_receive_us[peer_id]) > PEER_POSITION_TTL_US:
+        return Vector3.INF
+    return _peer_positions[peer_id]
+
+
+func peer_yaw(peer_id: int) -> float:
+    return _peer_yaws.get(peer_id, NAN) if peer_position(peer_id).is_finite() else NAN
+
+
+## No anfitrião, apenas visitantes atualmente na sessão.
+func active_peer_ids() -> PackedInt32Array:
+    var ids := PackedInt32Array()
+    if _role == Role.HOST:
+        for id: int in _members:
+            if not _departing.has(id):
+                ids.append(id)
+    return ids
+
+
+## A chave estável nunca é enviada aos clientes nem retorna em seu processo.
+func peer_profile_key(peer_id: int) -> String:
+    if _role != Role.HOST:
+        return ""
+    return HOST_PROFILE_KEY if peer_id == HOST_ID else _profile_keys.get(peer_id, "")
+
+
+func lan_initial_player() -> Dictionary:
+    if not lan_build_enabled():
+        return {}
+    if _role == Role.HOST:
+        return _player_profiles.get(HOST_PROFILE_KEY, {}).duplicate(true)
+    return _guest_player.duplicate(true)
+
+
+## Depois de gravar no mundo do anfitrião, atualiza a oferta futura e, se
+## ainda conectado, apenas o visitante a quem o perfil pertence.
+func sync_lan_player(peer_id: int, profile: Dictionary) -> bool:
+    if _role != Role.HOST or not _build_enabled:
+        return false
+    var key := peer_profile_key(peer_id)
+    var wire := _encode_profile(profile)
+    if key.is_empty() or wire.is_empty():
+        return false
+    _player_profiles[key] = _decode_profile(wire)
+    if peer_id != HOST_ID and not _resetting and not _departing.has(peer_id):
+        _rpc_lan_player.rpc_id(peer_id, wire)
+    return true
+
+
 func send_pose(position: Vector3, yaw: float) -> void:
-    if not _accepted or _peer == null or not is_finite(yaw):
+    if _peer == null or not is_finite(yaw) or _send_sequence >= MAX_SEQUENCE:
+        return
+    if (_role == Role.HOST and _members.is_empty()) or (_role == Role.GUEST and not _accepted):
         return
     var angle := wrapf(yaw, -PI, PI)
-    if not _valid_pose(position, angle) or _send_sequence >= MAX_SEQUENCE:
+    if not _valid_pose(position, angle):
         return
     var now := Time.get_ticks_usec()
     if now - _last_send_us < SEND_INTERVAL_US:
@@ -101,7 +334,7 @@ func send_pose(position: Vector3, yaw: float) -> void:
     _last_send_us = now
     _send_sequence += 1
     if _role == Role.HOST:
-        _rpc_host_pose.rpc_id(_guest_id, _send_sequence, position, angle)
+        _relay_pose(HOST_ID, HOST_ID, _send_sequence, position, angle)
     elif _role == Role.GUEST:
         _rpc_guest_pose.rpc_id(HOST_ID, _send_sequence, position, angle)
 
@@ -111,37 +344,63 @@ func _transport_available() -> bool:
     return _role == Role.IDLE and (current == null or current is OfflineMultiplayerPeer)
 
 
-func _setup(peer: ENetMultiplayerPeer, role: Role) -> void:
+func _setup(peer: MultiplayerPeer, role: Role) -> void:
     _role = role
     _peer = peer
+    if multiplayer is SceneMultiplayer:
+        var scene := multiplayer as SceneMultiplayer
+        _old_relay = scene.server_relay
+        scene.server_relay = false
     multiplayer.multiplayer_peer = peer
 
 
 func _reset() -> void:
-    var id := _guest_id if _role == Role.HOST else HOST_ID
-    var has_remote := _accepted
+    if _resetting:
+        return
+    _resetting = true
+    var ids := _members.keys()
     var peer := _peer
-    _deadline.stop()
+    if _role == Role.HOST and _build_enabled:
+        for id: int in ids:
+            _emit_player_departing(id)
+    _guest_deadline.stop()
+    for id: int in _pending.keys():
+        _clear_pending(id)
     _role = Role.IDLE
     _peer = null
     _seed = 0
-    _guest_id = 0
+    _player_limit = DEFAULT_PLAYERS
+    _radmin_host = false
     _accepted = false
-    _rejecting = false
-    _reset_pose_clock()
+    _members.clear()
+    _next_epoch = 1
+    _send_sequence = 0
+    _last_send_us = -SEND_INTERVAL_US
+    _receive_sequence.clear()
+    _last_receive_us.clear()
+    _peer_positions.clear()
+    _peer_yaws.clear()
+    _last_terrain_request_us.clear()
+    _build_enabled = false
+    _terrain_edits.clear()
+    _guest_identity = ""
+    _guest_secret = ""
+    _public_certificate = ""
+    _invite_bindings.clear()
+    _guest_player.clear()
+    _player_profiles.clear()
+    _profile_keys.clear()
+    _profile_members.clear()
+    _departing.clear()
     if peer != null:
         if multiplayer.multiplayer_peer == peer:
             multiplayer.multiplayer_peer = null
+            if multiplayer is SceneMultiplayer:
+                (multiplayer as SceneMultiplayer).server_relay = _old_relay
         peer.close()
-    if has_remote:
+    _resetting = false
+    for id: int in ids:
         remote_left.emit(id)
-
-
-func _reset_pose_clock() -> void:
-    _send_sequence = 0
-    _receive_sequence = 0
-    _last_send_us = -SEND_INTERVAL_US
-    _last_receive_us = -RECEIVE_INTERVAL_US
 
 
 func _fail(message: String) -> void:
@@ -149,35 +408,81 @@ func _fail(message: String) -> void:
     session_failed.emit(message)
 
 
+func _clear_pending(id: int) -> void:
+    var timer: Timer = _pending.get(id)
+    _pending.erase(id)
+    _rejecting.erase(id)
+    if is_instance_valid(timer):
+        timer.stop()
+        timer.queue_free()
+
+
 func _on_peer_connected(id: int) -> void:
     if _role != Role.HOST or _peer == null:
         return
-    var endpoint := _peer.get_peer(id)
-    if _guest_id != 0 or endpoint == null or not _remote_ipv4_allowed(endpoint.get_remote_address()):
+    var address := ""
+    if _peer is WebSocketMultiplayerPeer:
+        address = (_peer as WebSocketMultiplayerPeer).get_peer_address(id)
+    elif _peer is ENetMultiplayerPeer:
+        var endpoint := (_peer as ENetMultiplayerPeer).get_peer(id)
+        if endpoint != null:
+            address = endpoint.get_remote_address()
+    if id <= HOST_ID or _members.size() + _pending.size() >= _player_limit - 1 \
+            or not _remote_ipv4_allowed(address) or (not _build_enabled and not address.trim_prefix("::ffff:").begins_with("127.")):
         _peer.disconnect_peer(id)
         return
-    _guest_id = id
-    _deadline.start(HELLO_TIMEOUT)
+    var timer := _new_timer()
+    _pending[id] = timer
+    timer.timeout.connect(_on_pending_deadline.bind(id))
+    timer.start(HELLO_TIMEOUT)
 
 
 func _on_peer_disconnected(id: int) -> void:
-    if _role != Role.HOST or id != _guest_id:
+    if _role != Role.HOST:
         return
-    var was_accepted := _accepted
-    _deadline.stop()
-    _guest_id = 0
-    _accepted = false
-    _rejecting = false
-    _reset_pose_clock()
-    if was_accepted:
-        remote_left.emit(id)
-        if _role == Role.HOST:
-            session_status.emit("Visitante saiu. Aguardando outra pessoa na LAN.")
+    _clear_pending(id)
+    var epoch: int = _members.get(id, 0)
+    if epoch == 0:
+        return
+    if _build_enabled:
+        _emit_player_departing(id)
+    if _role != Role.HOST or not _members.has(id):
+        return
+    _drop_member(id)
+    for destination: int in _members:
+        _rpc_member_left.rpc_id(destination, id, epoch)
+    remote_left.emit(id)
+    if _role == Role.HOST:
+        session_status.emit("Visitante saiu. %d/%d na sessão LAN." % [_members.size() + 1, _player_limit])
+
+
+func _drop_member(id: int) -> void:
+    var key: String = _profile_keys.get(id, "")
+    if not key.is_empty():
+        _profile_members.erase(key)
+        _profile_keys.erase(id)
+    _departing.erase(id)
+    _members.erase(id)
+    _receive_sequence.erase(id)
+    _last_receive_us.erase(id)
+    _peer_positions.erase(id)
+    _peer_yaws.erase(id)
+    _last_terrain_request_us.erase(id)
 
 
 func _on_connected_to_server() -> void:
     if _role == Role.GUEST:
-        _rpc_hello.rpc_id(HOST_ID, PROTOCOL)
+        _rpc_hello.rpc_id(HOST_ID, PROTOCOL, _guest_identity, _guest_secret)
+        _guest_identity = ""
+        _guest_secret = ""
+
+
+func _emit_player_departing(id: int) -> void:
+    var key := peer_profile_key(id)
+    if key.is_empty() or _departing.has(id):
+        return
+    _departing[id] = true
+    lan_player_departing.emit(id, key, _peer_positions.get(id, Vector3.INF), _peer_yaws.get(id, NAN))
 
 
 func _on_connection_failed() -> void:
@@ -191,55 +496,344 @@ func _on_server_disconnected() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable", 0)
-func _rpc_hello(protocol: int) -> void:
+func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
     var id := multiplayer.get_remote_sender_id()
-    if _role != Role.HOST or id == 0 or id != _guest_id or _accepted or _rejecting:
+    if _role != Role.HOST or not _pending.has(id) or _rejecting.has(id):
         return
     if protocol != PROTOCOL:
         _reject_guest(id, "Versão de protocolo LAN incompatível.")
         return
-    _accepted = true
-    _deadline.stop()
-    _rpc_offer.rpc_id(id, PROTOCOL, _seed)
-    session_status.emit("Visitante conectado à sessão LAN.")
+    var profile_key := ""
+    var invite_hash := ""
+    if _build_enabled:
+        invite_hash = _match_invite(secret)
+        if invite_hash.is_empty():
+            _reject_guest(id, "Convite LAN inválido.")
+            return
+        if not _is_hex_identity(identity):
+            _reject_guest(id, "Identidade de visitante incompatível.")
+            return
+        profile_key = identity.sha256_text()
+        var bound: String = _invite_bindings[invite_hash]
+        if not bound.is_empty() and bound != profile_key:
+            _reject_guest(id, "Este convite pertence a outro visitante.")
+            return
+        if _profile_members.has(profile_key):
+            _reject_guest(id, "Esta identidade de visitante já está na sessão LAN.")
+            return
+        if not _has_profile_slot(profile_key):
+            _reject_guest(id, "Esta sala LAN atingiu o limite de perfis guardados.")
+            return
+    elif not identity.is_empty() or not secret.is_empty():
+        _reject_guest(id, "Esta sessão de teste não recebe identidades ou convites.")
+        return
+    if _next_epoch >= MAX_SEQUENCE:
+        _reject_guest(id, "Reabra a sessão LAN para novas conexões.")
+        return
+    _clear_pending(id)
+    _next_epoch += 1
+    var epoch := _next_epoch
+    var roster := PackedInt32Array([HOST_ID, HOST_ID])
+    for other: int in _members:
+        roster.append(other)
+        roster.append(_members[other])
+        _rpc_member_joined.rpc_id(other, id, epoch)
+    _members[id] = epoch
+    if not profile_key.is_empty():
+        _profile_keys[id] = profile_key
+        _profile_members[profile_key] = id
+        _invite_bindings[invite_hash] = profile_key
+    # Oferta e deltas compartilham o mesmo canal confiável: a réplica
+    # inicial é instalada antes de qualquer alteração posterior.
+    var player_wire := PackedFloat64Array()
+    if _build_enabled and _player_profiles.has(profile_key):
+        player_wire = _encode_profile(_player_profiles[profile_key])
+    _rpc_offer.rpc_id(id, PROTOCOL, _seed, roster, _build_enabled, terrain_snapshot(), player_wire)
+    session_status.emit("Visitante conectado. %d/%d na sessão LAN." % [_members.size() + 1, _player_limit])
 
 
 func _reject_guest(id: int, message: String) -> void:
-    if _rejecting:
-        return
-    _rejecting = true
+    _rejecting[id] = true
     _rpc_rejected.rpc_id(id, message)
-    # Leave time for the reliable reason to reach the client, then free the
-    # one guest slot. The host session itself remains available.
-    _deadline.start(0.35)
+    var timer: Timer = _pending[id]
+    # Dê tempo ao motivo confiável, depois libere apenas esta vaga.
+    timer.start(0.35)
 
 
-func _on_deadline() -> void:
-    if _accepted:
-        return
-    if _role == Role.GUEST:
+func _on_guest_deadline() -> void:
+    if _role == Role.GUEST and not _accepted:
         _fail("A sessão LAN não respondeu a tempo.")
-    elif _role == Role.HOST and _peer != null and _guest_id != 0:
-        if _rejecting:
-            var id := _guest_id
-            _peer.disconnect_peer(id, true)
-            _on_peer_disconnected(id)
-        else:
-            _reject_guest(_guest_id, "O visitante não concluiu o protocolo LAN.")
+
+
+func _on_pending_deadline(id: int) -> void:
+    if _role != Role.HOST or _peer == null or not _pending.has(id):
+        return
+    if _rejecting.has(id):
+        _peer.disconnect_peer(id, true)
+        _clear_pending(id)
+    else:
+        _reject_guest(id, "O visitante não concluiu o protocolo LAN.")
 
 
 @rpc("authority", "call_remote", "reliable", 0)
-func _rpc_offer(protocol: int, seed: int) -> void:
+func _rpc_offer(protocol: int, seed: int, roster: PackedInt32Array, build_enabled: bool,
+        initial_edits: PackedInt32Array, player_wire: PackedFloat64Array) -> void:
     if _role != Role.GUEST or _accepted or multiplayer.get_remote_sender_id() != HOST_ID:
         return
-    if protocol != PROTOCOL or not _valid_seed(seed):
+    var initial_terrain := _decode_terrain(initial_edits, build_enabled)
+    var initial_player := _decode_profile(player_wire)
+    if protocol != PROTOCOL or not _valid_seed(seed) or initial_terrain.size() * 4 != initial_edits.size() \
+            or build_enabled != (_peer is WebSocketMultiplayerPeer) \
+            or (not player_wire.is_empty() and (not build_enabled or initial_player.is_empty())) \
+            or not _install_roster(roster):
         _fail("A oferta do anfitrião LAN é incompatível.")
         return
+    _build_enabled = build_enabled
+    _terrain_edits = initial_terrain
+    _guest_player = initial_player
     _accepted = true
-    _deadline.stop()
+    _guest_deadline.stop()
     session_status.emit("Conectado à sessão LAN.")
     if _role == Role.GUEST and _accepted:
         world_offered.emit(seed)
+
+
+func _install_roster(roster: PackedInt32Array) -> bool:
+    if roster.size() < 2 or roster.size() > MAX_GUESTS * 2 or roster.size() % 2 != 0 \
+            or roster[0] != HOST_ID or roster[1] != HOST_ID:
+        return false
+    var roster_ids := {HOST_ID: HOST_ID}
+    var epochs := {HOST_ID: true}
+    for i in range(2, roster.size(), 2):
+        var id := roster[i]
+        var epoch := roster[i + 1]
+        if id <= HOST_ID or id == multiplayer.get_unique_id() or roster_ids.has(id) \
+                or epoch <= HOST_ID or epochs.has(epoch):
+            return false
+        roster_ids[id] = epoch
+        epochs[epoch] = true
+    _members = roster_ids
+    return true
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_member_joined(id: int, epoch: int) -> void:
+    if not _from_host() or _members.size() >= MAX_GUESTS or _members.has(id) \
+            or id <= HOST_ID or id > MAX_SEQUENCE or id == multiplayer.get_unique_id() \
+            or epoch <= HOST_ID or epoch > MAX_SEQUENCE or _members.values().has(epoch):
+        return
+    _members[id] = epoch
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_member_left(id: int, epoch: int) -> void:
+    if _from_host() and id > HOST_ID and _members.get(id) == epoch:
+        _drop_member(id)
+        remote_left.emit(id)
+
+
+func _from_host() -> bool:
+    return _role == Role.GUEST and _accepted and multiplayer.get_remote_sender_id() == HOST_ID
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_lan_player(wire: PackedFloat64Array) -> void:
+    if not _from_host() or not _build_enabled:
+        return
+    var profile := _decode_profile(wire)
+    if profile.is_empty():
+        _fail("Perfil de visitante incompatível.")
+        return
+    _guest_player = profile
+    lan_player_updated.emit(profile.duplicate(true))
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_request_terrain_edit(cell: Vector3i, id: int) -> void:
+    var sender := multiplayer.get_remote_sender_id()
+    if _role != Role.HOST or not _build_enabled or not _members.has(sender):
+        return
+    var now := Time.get_ticks_usec()
+    if now - _last_terrain_request_us.get(sender, -TERRAIN_REQUEST_INTERVAL_US) < TERRAIN_REQUEST_INTERVAL_US:
+        return
+    _last_terrain_request_us[sender] = now
+    if can_commit_terrain_edit(cell, id) and peer_position(sender).is_finite():
+        # O transporte não altera o mapa por conta de uma solicitação.
+        # O mundo valida distância, alvo, permissões e a gravação antes do commit.
+        terrain_requested.emit(sender, cell, id)
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_terrain_edited(cell: Vector3i, id: int) -> void:
+    if not _from_host():
+        return
+    if not _build_enabled or not _can_apply_terrain_edit(cell, id):
+        _fail("Alteração de terreno LAN incompatível.")
+        return
+    _apply_terrain_edit(cell, id)
+    terrain_edited.emit(cell, id)
+
+
+func _can_apply_terrain_edit(cell: Vector3i, id: int) -> bool:
+    if not _valid_terrain_edit(cell, id):
+        return false
+    if id == Ids.AIR:
+        return _terrain_edits.has(cell)
+    return not _terrain_edits.has(cell) and _terrain_edits.size() < MAX_TERRAIN_EDITS
+
+
+func _apply_terrain_edit(cell: Vector3i, id: int) -> void:
+    if id == Ids.AIR:
+        _terrain_edits.erase(cell)
+    else:
+        _terrain_edits[cell] = id
+
+
+func _has_profile_slot(key: String) -> bool:
+    if _player_profiles.has(key):
+        return true
+    # Reserve uma vaga para o anfitrião e para cada visitante novo que já
+    # entrou mas ainda não teve o primeiro estado confirmado no disco.
+    var used := _player_profiles.size() + int(not _player_profiles.has(HOST_PROFILE_KEY))
+    for member_key: String in _profile_members:
+        if not _player_profiles.has(member_key):
+            used += 1
+    return used < MAX_LAN_PROFILES
+
+
+func _match_invite(secret: String) -> String:
+    if not _is_hex_identity(secret):
+        return ""
+    var digest := secret.sha256_text()
+    var candidate := digest.to_ascii_buffer()
+    var matched := false
+    var crypto := Crypto.new()
+    for stored: String in _invite_bindings:
+        matched = crypto.constant_time_compare(stored.to_ascii_buffer(), candidate) or matched
+    return digest if matched else ""
+
+
+static func _decode_profiles(profiles: Dictionary, enabled: bool) -> Dictionary[String, Dictionary]:
+    var out: Dictionary[String, Dictionary] = {}
+    if not enabled or profiles.size() > MAX_LAN_PROFILES \
+            or (profiles.size() == MAX_LAN_PROFILES and not profiles.has(HOST_PROFILE_KEY)):
+        return out
+    for key: Variant in profiles:
+        if typeof(key) != TYPE_STRING or (key != HOST_PROFILE_KEY and not _is_hex_identity(key)) \
+                or typeof(profiles[key]) != TYPE_DICTIONARY:
+            out.clear()
+            return out
+        var profile := _decode_profile(_encode_profile(profiles[key]))
+        if profile.is_empty():
+            out.clear()
+            return out
+        out[key] = profile
+    return out
+
+
+## Pacote escalar: [tábuas] ou [tábuas, x, y, z, yaw].
+static func _encode_profile(profile: Dictionary) -> PackedFloat64Array:
+    if profile.size() != 3:
+        return PackedFloat64Array()
+    var planks: Variant = profile.get("planks")
+    var pos: Variant = profile.get("pos")
+    var yaw: Variant = profile.get("yaw")
+    if not _valid_planks(planks) or not _finite_number(yaw) or absf(float(yaw)) > PI + 0.001 \
+            or typeof(pos) != TYPE_ARRAY:
+        return PackedFloat64Array()
+    if pos.is_empty():
+        return PackedFloat64Array([planks])
+    if pos.size() != 3 or not _finite_number(pos[0]) or not _finite_number(pos[1]) or not _finite_number(pos[2]) \
+            or not _valid_pose(Vector3(pos[0], pos[1], pos[2]), float(yaw)):
+        return PackedFloat64Array()
+    return PackedFloat64Array([planks, pos[0], pos[1], pos[2], yaw])
+
+
+static func _decode_profile(wire: PackedFloat64Array) -> Dictionary:
+    if (wire.size() != 1 and wire.size() != 5) or not _valid_planks(wire[0]):
+        return {}
+    if wire.size() == 1:
+        return {"planks": int(wire[0]), "pos": [], "yaw": 0.0}
+    if not _valid_pose(Vector3(wire[1], wire[2], wire[3]), wire[4]) \
+            or absf(wire[1]) > WORLD_LIMIT or absf(wire[3]) > WORLD_LIMIT or wire[2] < -8.0 or wire[2] > 256.0:
+        return {}
+    return {"planks": int(wire[0]), "pos": [wire[1], wire[2], wire[3]], "yaw": wire[4]}
+
+
+static func _finite_number(value: Variant) -> bool:
+    return (typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT) and is_finite(float(value))
+
+
+static func _valid_planks(value: Variant) -> bool:
+    return _finite_number(value) and float(value) >= 0.0 and float(value) <= MAX_LAN_PLANKS \
+        and floorf(float(value)) == float(value)
+
+
+static func _is_hex_identity(identity: String) -> bool:
+    if identity.length() != 64:
+        return false
+    for i in range(64):
+        var unit := identity.unicode_at(i)
+        if not (unit >= 48 and unit <= 57) and not (unit >= 97 and unit <= 102):
+            return false
+    return true
+
+
+static func _read_identity() -> String:
+    var stored := FileAccess.open(IDENTITY_PATH, FileAccess.READ)
+    if stored == null or stored.get_length() != 64:
+        return ""
+    var key := stored.get_buffer(64).get_string_from_ascii()
+    return key if _is_hex_identity(key) else ""
+
+
+static func _load_or_create_identity() -> String:
+    if FileAccess.file_exists(IDENTITY_PATH):
+        return _read_identity()
+    var lock := IDENTITY_PATH + ".lock"
+    if DirAccess.make_dir_absolute(lock) != OK:
+        return _read_identity()
+    # Releia após reservar a criação, para nunca substituir uma identidade.
+    var key := _read_identity()
+    if not FileAccess.file_exists(IDENTITY_PATH):
+        var random := Crypto.new().generate_random_bytes(32)
+        if random.size() == 32:
+            var temp := lock.path_join("next")
+            var writer := FileAccess.open(temp, FileAccess.WRITE)
+            if writer != null:
+                writer.store_buffer(random.hex_encode().to_ascii_buffer())
+                writer.flush()
+                var ok := writer.get_error() == OK
+                writer.close()
+                if ok and OS.get_name() != "Windows":
+                    ok = FileAccess.set_unix_permissions(temp,
+                        FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER) == OK
+                if ok:
+                    if DirAccess.rename_absolute(temp, IDENTITY_PATH) == OK:
+                        key = _read_identity()
+                if FileAccess.file_exists(temp):
+                    DirAccess.remove_absolute(temp)
+    DirAccess.remove_absolute(lock)
+    return key
+
+
+static func _decode_terrain(flat: PackedInt32Array, enabled: bool) -> Dictionary[Vector3i, int]:
+    var result: Dictionary[Vector3i, int] = {}
+    if (not enabled and not flat.is_empty()) or flat.size() % 4 != 0 or flat.size() > MAX_TERRAIN_EDITS * 4:
+        return result
+    for i in range(0, flat.size(), 4):
+        var cell := Vector3i(flat[i], flat[i + 1], flat[i + 2])
+        var id := flat[i + 3]
+        if id != Ids.PLANKS or not _valid_terrain_edit(cell, id) or result.has(cell):
+            result.clear()
+            return result
+        result[cell] = id
+    return result
+
+
+static func _valid_terrain_edit(cell: Vector3i, id: int) -> bool:
+    return absi(cell.x) <= int(WORLD_LIMIT) and absi(cell.z) <= int(WORLD_LIMIT) \
+        and cell.y > 0 and cell.y < WORLD_HEIGHT and (id == Ids.AIR or id == Ids.PLANKS)
 
 
 @rpc("authority", "call_remote", "reliable", 0)
@@ -251,25 +845,39 @@ func _rpc_rejected(message: String) -> void:
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
 func _rpc_guest_pose(sequence: int, position: Vector3, yaw: float) -> void:
     var id := multiplayer.get_remote_sender_id()
-    if _role == Role.HOST and _accepted and id != 0 and id == _guest_id:
-        _apply_remote_pose(id, sequence, position, yaw)
-
-
-@rpc("authority", "call_remote", "unreliable_ordered", 1)
-func _rpc_host_pose(sequence: int, position: Vector3, yaw: float) -> void:
-    if _role == Role.GUEST and _accepted and multiplayer.get_remote_sender_id() == HOST_ID:
-        _apply_remote_pose(HOST_ID, sequence, position, yaw)
-
-
-func _apply_remote_pose(id: int, sequence: int, position: Vector3, yaw: float) -> void:
-    if sequence <= _receive_sequence or sequence > MAX_SEQUENCE or not _valid_pose(position, yaw):
+    var epoch: int = _members.get(id, 0)
+    # ENet entrega a identidade do remetente; o visitante não fornece ID.
+    if _role != Role.HOST or epoch == 0 or not _accept_pose(id, sequence, position, yaw):
         return
-    var now := Time.get_ticks_usec()
-    if now - _last_receive_us < RECEIVE_INTERVAL_US:
-        return
-    _receive_sequence = sequence
-    _last_receive_us = now
+    _relay_pose(id, epoch, sequence, position, yaw)
     remote_pose.emit(id, position, yaw)
+
+
+func _relay_pose(source: int, epoch: int, sequence: int, position: Vector3, yaw: float) -> void:
+    for destination: int in _members:
+        if destination != source:
+            _rpc_host_pose.rpc_id(destination, source, epoch, sequence, position, yaw)
+
+
+# Várias origens compartilham o mesmo canal físico quando o servidor
+# encaminha poses. Ordenar por sequência por origem, não pelo canal ENet.
+@rpc("authority", "call_remote", "unreliable", 1)
+func _rpc_host_pose(id: int, epoch: int, sequence: int, position: Vector3, yaw: float) -> void:
+    if _from_host() and _members.get(id) == epoch and _accept_pose(id, sequence, position, yaw):
+        remote_pose.emit(id, position, yaw)
+
+
+func _accept_pose(id: int, sequence: int, position: Vector3, yaw: float) -> bool:
+    if sequence <= int(_receive_sequence.get(id, 0)) or sequence > MAX_SEQUENCE or not _valid_pose(position, yaw):
+        return false
+    var now := Time.get_ticks_usec()
+    if now - int(_last_receive_us.get(id, -RECEIVE_INTERVAL_US)) < RECEIVE_INTERVAL_US:
+        return false
+    _receive_sequence[id] = sequence
+    _last_receive_us[id] = now
+    _peer_positions[id] = position
+    _peer_yaws[id] = yaw
+    return true
 
 
 static func _valid_pose(position: Vector3, yaw: float) -> bool:
@@ -295,23 +903,53 @@ static func _default_bind() -> String:
     return "127.0.0.1" if choices.is_empty() else choices[0]
 
 
-static func _remote_ipv4_allowed(address: String) -> bool:
-    return _private_ipv4(address.trim_prefix("::ffff:"))
+## Pré-qualificação sintática para a UI. Host e join verificam se há
+## interface local adequada antes de ouvir ou conectar.
+static func is_supported_address(address: String) -> bool:
+    address = address.strip_edges()
+    return _private_ipv4(address) or _radmin_ipv4(address)
+
+
+func _remote_ipv4_allowed(address: String) -> bool:
+    var literal := address.trim_prefix("::ffff:")
+    return _radmin_ipv4(literal) if _radmin_host else _private_ipv4(literal)
+
+
+static func _local_radmin() -> String:
+    var choices := PackedStringArray()
+    for address: String in IP.get_local_addresses():
+        if _radmin_ipv4(address):
+            choices.append(address)
+    choices.sort()
+    return "" if choices.is_empty() else choices[0]
+
+
+static func _radmin_ipv4(address: String) -> bool:
+    return address.begins_with("26.") and not _parse_ipv4(address).is_empty()
 
 
 static func _private_ipv4(address: String) -> bool:
-    if address.length() < 7 or address.length() > 15:
+    var parts := _parse_ipv4(address)
+    if parts.is_empty():
         return false
-    var parts := address.split(".")
-    if parts.size() != 4:
-        return false
-    for part: String in parts:
-        if part.is_empty() or part.length() > 3 or not part.is_valid_int():
-            return false
-        var octet := part.to_int()
-        if octet < 0 or octet > 255 or str(octet) != part:
-            return false
-    var first := parts[0].to_int()
-    var second := parts[1].to_int()
+    var first: int = parts[0]
+    var second: int = parts[1]
     return first == 127 or first == 10 or (first == 172 and second >= 16 and second <= 31) \
         or (first == 192 and second == 168)
+
+
+static func _parse_ipv4(address: String) -> PackedInt32Array:
+    var octets := PackedInt32Array()
+    if address.length() < 7 or address.length() > 15:
+        return octets
+    var parts := address.split(".")
+    if parts.size() != 4:
+        return octets
+    for part: String in parts:
+        if part.is_empty() or part.length() > 3 or not part.is_valid_int():
+            return PackedInt32Array()
+        var octet := part.to_int()
+        if octet < 0 or octet > 255 or str(octet) != part:
+            return PackedInt32Array()
+        octets.append(octet)
+    return octets

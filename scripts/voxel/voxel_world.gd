@@ -55,6 +55,7 @@ const WATER_TICK := 0.14
 const GRAVITY_BLOCK_TICK := 0.10
 const GRAVITY_BLOCK_BUDGET := 24
 const WATER_UPDATES_PER_TICK := 128
+const LAN_EDIT_LIMIT := 2048
 
 var _falling_blocks: Dictionary = {}
 var _falling_elapsed: float = 0.0
@@ -74,6 +75,11 @@ var _uploads_dirty := true
 var _view_transform := Transform3D.IDENTITY
 var _view_projection := Projection()
 var _modified_chunks := {}
+# Só uma cena LAN inicializa este estado, mesmo com snapshot vazio. Os
+# chunks continuam vindo da seed; o journal do anfitrião é o único save.
+var _lan_overlay_enabled := false
+var _lan_overlay: Dictionary = {}
+var _lan_placed_count := 0
 var _ready_count := 0
 var _meshed_count := 0
 var terrain_revision := 0
@@ -179,10 +185,11 @@ func _process(delta: float) -> void:
         if _uploads_dirty and not _mesh_uploads.is_empty():
             _upload_visible_meshes()
     if _active:
-        if not _resume_jobs.is_empty():
-            _resume_simulation()
-        _update_water(delta)
-        _update_falling_blocks(delta)
+        if not _lan_overlay_enabled:
+            if not _resume_jobs.is_empty():
+                _resume_simulation()
+            _update_water(delta)
+            _update_falling_blocks(delta)
         if not _pending_gen.is_empty() or not _mesh_queue.is_empty():
             _dispatch_jobs()
 
@@ -262,7 +269,7 @@ func _unload_chunk(key: Vector2i) -> void:
     var ch = chunks.get(key)
     if ch == null:
         return
-    if ch.modified and world_dir != "" and ch.state == 1:
+    if not _lan_overlay_enabled and ch.modified and world_dir != "" and ch.state == 1:
         if not Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks, _chunk_format):
             storage_warning.emit("Falha ao salvar o terreno %s. Alterações mantidas em memória." % key)
             return
@@ -313,7 +320,8 @@ func _update_simulation(ch, key: Vector2i) -> void:
     var should_simulate: bool = world_dir != "" and ch.state == 1 and ch.storage_error == OK and not startup_loading and _in_render_range(key)
     if should_simulate and not ch.simulating:
         ch.simulating = true
-        _queue_loaded_simulation(ch)
+        if not _lan_overlay_enabled:
+            _queue_loaded_simulation(ch)
         simulation_activated.emit(key)
     elif not should_simulate and ch.simulating:
         ch.simulating = false
@@ -434,7 +442,7 @@ func _start_gen_job(key: Vector2i, ch) -> void:
     job.silent_lakes_layout = generator.silent_lakes_layout
     job.allow_cbt2 = _chunk_format == 2
     job.legacy_biomes = legacy_biomes
-    job.world_dir = world_dir
+    job.world_dir = "" if _lan_overlay_enabled else world_dir
     job.results = _results
     _gen_inflight += 1
     var task_id: int = WorkerThreadPool.add_task(job.run, _urgent(key,127), "gerar_chunk")
@@ -552,6 +560,8 @@ func _apply_gen(r: Dictionary) -> void:
     ch.unstable = data.unstable
     ch.flowing = data.flowing
     ch.wet_edges = data.wet_edges
+    if _lan_overlay_enabled:
+        _replay_lan_chunk(key, ch)
     ch.state = 1
     _ready_count += 1
     terrain_revision += 1
@@ -576,6 +586,12 @@ func _apply_mesh(r: Dictionary) -> void:
     if ch == null or ch.get_instance_id() != int(r["chunk_id"]):
         return
     ch.meshing = false
+    if _lan_overlay_enabled and (ch.dirty_mask & int(r["mask"])) != 0:
+        # A cópia do worker é anterior a uma edição LAN. Não publique a
+        # malha antiga sobre a colisão nova, inclusive na primeira exibição.
+        ch.dirty_mask |= int(r["mask"])
+        _try_queue_mesh(key)
+        return
     var surface_only: bool = r["surface_only"]
     if ch.meshed and surface_only != _want_surface_only(key, ch):
         ch.dirty_mask |= int(r["mask"])
@@ -801,9 +817,140 @@ func sky_exposed(wx: int, wy: int, wz: int) -> bool:
     return wy > ch.top_hard[(wx & 15) + ((wz & 15) << 4)]
 
 
+## Instala o snapshot recebido/recuperado antes de iniciar o streaming.
+## Cada grupo é x,y,z,id. AIR representa uma tábua já retirada, não escavação.
+func apply_lan_edits(edits: PackedInt32Array) -> bool:
+    if (_lan_overlay_enabled or not chunks.is_empty() or edits.size() % 4 != 0
+            or edits.size() > LAN_EDIT_LIMIT * 4):
+        return false
+    var pending := {}
+    var seen := {}
+    var placed := 0
+    for i in range(0, edits.size(), 4):
+        var cell := Vector3i(edits[i], edits[i + 1], edits[i + 2])
+        var id := edits[i + 3]
+        if not _lan_valid_cell(cell) or id not in [Ids.AIR, Ids.PLANKS] or seen.has(cell):
+            return false
+        seen[cell] = true
+        if id == Ids.PLANKS:
+            var key := _lan_chunk_key(cell)
+            var cells: Dictionary = pending.get(key, {})
+            cells[_lan_block_index(cell)] = true
+            pending[key] = cells
+            placed += 1
+    _lan_overlay = pending
+    _lan_placed_count = placed
+    _lan_overlay_enabled = true
+    return true
+
+
+func is_lan_cell_loaded(cell: Vector3i) -> bool:
+    if not _lan_overlay_enabled or startup_loading or not _lan_valid_cell(cell):
+        return false
+    var key := _lan_chunk_key(cell)
+    var ch = chunks.get(key)
+    # O convidado persistente não tem pasta nem simulação de disco. O
+    # alcance de edição exige dados prontos na região visível, não essa fila.
+    return (ch != null and ch.state == 1 and ch.storage_error == OK
+        and _in_render_range(key) and not mine_barriers.has(cell))
+
+
+func is_lan_edit_at(cell: Vector3i) -> bool:
+    if not _lan_overlay_enabled or not _lan_valid_cell(cell):
+        return false
+    var cells: Dictionary = _lan_overlay.get(_lan_chunk_key(cell), {})
+    return cells.has(_lan_block_index(cell))
+
+
+## Replica uma edição já autorizada, sem enfileirar simulação ou gravação CBT.
+func apply_lan_edit(cell: Vector3i, id: int) -> bool:
+    if not _lan_overlay_enabled or not _lan_valid_cell(cell) or id not in [Ids.AIR, Ids.PLANKS]:
+        return false
+    var key := _lan_chunk_key(cell)
+    var index := _lan_block_index(cell)
+    var cells: Dictionary = _lan_overlay.get(key, {})
+    var was_placed := cells.has(index)
+    if was_placed == (id == Ids.PLANKS):
+        return true
+    var ch = chunks.get(key)
+    var loaded: bool = ch != null and ch.state == 1
+    if loaded and (ch.storage_error != OK or mine_barriers.has(cell)
+            or ch.blocks[index] != (Ids.PLANKS if was_placed else Ids.AIR)):
+        return false
+    if id == Ids.PLANKS:
+        if _lan_placed_count >= LAN_EDIT_LIMIT:
+            return false
+        cells[index] = true
+        _lan_overlay[key] = cells
+        _lan_placed_count += 1
+    else:
+        cells.erase(index)
+        if cells.is_empty():
+            _lan_overlay.erase(key)
+        _lan_placed_count -= 1
+    if loaded:
+        _refresh_lan_cell(ch, cell, index, id)
+    return true
+
+
+static func _lan_valid_cell(cell: Vector3i) -> bool:
+    return cell.y >= 1 and cell.y < Chunk.HEIGHT
+
+
+static func _lan_chunk_key(cell: Vector3i) -> Vector2i:
+    return Vector2i(cell.x >> 4, cell.z >> 4)
+
+
+static func _lan_block_index(cell: Vector3i) -> int:
+    return (cell.x & 15) + ((cell.z & 15) << 4) + (cell.y << 8)
+
+
+func _replay_lan_chunk(key: Vector2i, ch) -> void:
+    if not _lan_overlay.has(key) or ch.storage_error != OK:
+        return
+    var cells: Dictionary = _lan_overlay[key]
+    var columns := {}
+    var conflicts: Array[int] = []
+    for index: int in cells:
+        if ch.blocks[index] == Ids.AIR:
+            ch.blocks[index] = Ids.PLANKS
+            columns[index & 255] = true
+        else:
+            conflicts.append(index)
+    # Mesmo que um snapshot inconsistente indique uma tábua natural, ela
+    # nunca se torna editável. Só a seed decide se o local era ar.
+    for index: int in conflicts:
+        cells.erase(index)
+    _lan_placed_count -= conflicts.size()
+    if cells.is_empty():
+        _lan_overlay.erase(key)
+    for col: int in columns:
+        ch._column_heights(col)
+    if not columns.is_empty():
+        ch._update_ymax()
+
+
+func _refresh_lan_cell(ch, cell: Vector3i, index: int, id: int) -> void:
+    var col := index & 255
+    var before_hard: int = ch.top_hard[col]
+    var before_soft: int = ch.top_soft[col]
+    var lx := cell.x & 15
+    var lz := cell.z & 15
+    ch.blocks[index] = id
+    ch.recompute_column(lx, lz)
+    terrain_revision += 1
+    _mark_edit(ch, lx, cell.y, lz)
+    var after_hard: int = ch.top_hard[col]
+    var after_soft: int = ch.top_soft[col]
+    if before_hard != after_hard or before_soft != after_soft:
+        var bottom := mini(mini(before_hard, after_hard), mini(before_soft, after_soft))
+        var top := maxi(maxi(before_hard, after_hard), maxi(before_soft, after_soft))
+        _mark_columns(ch, lx, lz, bottom >> 4, top >> 4)
+
+
 ## Troca um bloco e marca apenas as seções afetadas para nova malha.
 func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
-    if wy < 0 or wy > 127 or not BlockDB.is_valid(id):
+    if _lan_overlay_enabled or wy < 0 or wy > 127 or not BlockDB.is_valid(id):
         return false
     var key := Vector2i(wx >> 4, wz >> 4)
     var ch = chunks.get(key)
@@ -1105,6 +1252,13 @@ func _mark_section(ch, sy: int) -> void:
         return
     ch.dirty_mask |= (1 << sy)
     var key := Vector2i(ch.cx, ch.cz)
+    if _lan_overlay_enabled:
+        var waiting: Dictionary = _mesh_uploads.get(key, {})
+        if waiting.has(sy):
+            _pending_bytes -= int(waiting[sy].bytes)
+            waiting.erase(sy)
+            if waiting.is_empty():
+                _mesh_uploads.erase(key)
     if ch.meshed and not ch.meshing and not _mesh_queue.has(key):
         _mesh_queue.push_front(key)
         _queue_order_dirty = true
@@ -1316,7 +1470,7 @@ func has_unsaved_chunks() -> bool:
 
 
 func save_modified_chunks() -> int:
-    if world_dir == "":
+    if _lan_overlay_enabled or world_dir == "":
         return 0
     var n: int = 0
     for key in _modified_chunks.keys():

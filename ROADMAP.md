@@ -1,10 +1,11 @@
 # Próximos passos
 
-## 0.1.3.6 · multiplayer local em desenvolvimento
+## 0.1.3.6 · multiplayer local experimental
 
-Começar com dois jogadores explorando o mesmo terreno-base por rede local,
-sem compartilhar um save de progresso. Depois integrar edições de blocos e
-estado do mundo sob autoridade do anfitrião. Ver [FASE_6.md](FASE_6.md).
+Explorar o mesmo terreno-base em LAN ou numa rede privada Radmin VPN.
+Lotação padrão de sete, configurável de 2 a 24 (acima de sete, experimental),
+com convite individual, construções com tábuas, estoque e posição
+guardados pelo anfitrião. Combate e itens de Sobrevivência ficam fora do recorte. Ver [FASE_6.md](FASE_6.md).
 
 ## 0.1.3.5 · encerrada nos fontes, validação gráfica pendente
 

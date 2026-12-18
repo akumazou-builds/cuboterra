@@ -1,11 +1,14 @@
-# Cuboterra 0.1.3.6 · multiplayer local em desenvolvimento
+# Cuboterra 0.1.3.6 · multiplayer local experimental
 
-No menu **Multiplayer local**, hospede uma sessão ou entre pelo IPv4
-privado do anfitrião e pela porta. O primeiro recorte permite que até
-duas pessoas explorem o mesmo terreno-base em mundos isolados e
-vejam o avatar uma da outra. Não compartilha edições, combate ou
-progresso. A base da fase 5 está em [FASE_5.md](FASE_5.md);
-limites e testes da nova fase estão em [FASE_6.md](FASE_6.md).
+No menu **Multiplayer local**, hospede uma sessão ou entre pelo
+IPv4 e pela porta do anfitrião, em LAN ou numa rede privada do
+Radmin VPN. O padrão é sete pessoas; a lotação total pode variar
+de 2 a 24, contando o anfitrião. Acima de sete é experimental.
+Com convite individual, é possível explorar e construir com tábuas.
+Construções, posições e estoque ficam no computador anfitrião.
+Combate, inventário completo e criaturas não são compartilhados. A base
+da fase 5 está em [FASE_5.md](FASE_5.md); o passo a passo e os
+testes de rede estão em [FASE_6.md](FASE_6.md).
 
 Consulte [FASE_5.md](FASE_5.md) para a progressão prevista e os testes desta versão em desenvolvimento.
 

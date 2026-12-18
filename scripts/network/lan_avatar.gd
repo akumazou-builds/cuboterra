@@ -6,9 +6,15 @@ const FOLLOW_RATE := 16.0
 const SNAP_DISTANCE_SQ := 36.0
 const POSITION_EPSILON_SQ := 0.000025
 const ANGLE_EPSILON := 0.005
-const COLORS: Array[Color] = [Color("#519b86"), Color("#cc8052")]
+const COLORS: Array[Color] = [
+    Color("#519b86"), Color("#cc8052"), Color("#7b8fcd"), Color("#c06e86"),
+    Color("#bca550"), Color("#77a8bc"), Color("#a586c7"), Color("#909e52"),
+    Color("#dd955a"), Color("#688abc"), Color("#b65e65"), Color("#589ba7"),
+    Color("#ab8ebc"),
+]
+const PEER_ALPHABET := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-static var _meshes: Array[ArrayMesh] = []
+static var _meshes: Dictionary[int, ArrayMesh] = {}
 static var _material: StandardMaterial3D
 
 var _peer_id := 1
@@ -25,10 +31,6 @@ func _ready() -> void:
         _material.vertex_color_use_as_albedo = true
         _material.vertex_color_is_srgb = true
         _material.roughness = 0.88
-    if _meshes.is_empty():
-        for color in COLORS:
-            _meshes.append(_build_mesh(color))
-
     _model = MeshInstance3D.new()
     _model.name = "Silhueta"
     _model.material_override = _material
@@ -100,10 +102,24 @@ func _arrive() -> void:
 
 
 func _show_peer() -> void:
-    # ENet reserva 1 ao anfitrião; esta fase admite um único visitante.
-    var index := 0 if _peer_id == 1 else 1
+    # ENet reserva 1 ao anfitrião. A cor não depende da ordem de entrada.
+    # O código representa o ID inteiro, sem truncar, e distingue até os
+    # convidados com cores iguais. Não usa nome real ou informação do aparelho.
+    var mixed := _peer_id ^ (_peer_id >> 13)
+    var index := 0 if _peer_id == 1 else 1 + posmod(mixed, COLORS.size() - 1)
+    if not _meshes.has(index):
+        _meshes[index] = _build_mesh(COLORS[index])
     _model.mesh = _meshes[index]
-    _tag.text = "Jogador %d" % (index + 1)
+    _tag.text = "Jogador " + _peer_code(_peer_id)
+
+
+static func _peer_code(peer_id: int) -> String:
+    var code := ""
+    while peer_id > 0:
+        code = PEER_ALPHABET.substr(peer_id % PEER_ALPHABET.length(), 1) + code
+        @warning_ignore("integer_division")
+        peer_id = peer_id / PEER_ALPHABET.length()
+    return code
 
 
 static func _build_mesh(accent: Color) -> ArrayMesh:

@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## 0.1.3.6 · multiplayer local
+
+A sessão LAN/Radmin guarda e sincroniza construções com tábuas. Não sincroniza combate, criaturas, baús, crafting, relógio ou clima. O estoque de tábuas é o único inventário LAN. Só o host grava o mundo. O host precisa permanecer no mundo. A lotação configurável é um teto de conexões, não garantia de desempenho. Windows em dois PCs pelo adaptador Radmin, firewall e redes com latência real permanecem sem verificação. Use rede VPN privada só com pessoas de confiança; cada convite é individual e deve ser enviado de modo privado.
+
 ## 0.1.3.5 · limites do fechamento nos fontes
 
 Os primeiros passes das Grutas das Raízes e Galerias Ferruginosas usam decoração sobre cavernas existentes. Ferruginosas e Catedrais de Cristal não acrescentam minérios coletáveis. Vitral e Dona Brota são opcionais e só aparecem onde o piso passa a verificação local. Vitral exige uma Catedral com patamar seco, plano e livre de 9×9 e é invocado em Sobrevivência. Ferrúm só aparece em Galerias aptas, com piso seco e aproximação caminhável. O selo fica pendente mesmo que o piso do duelo deixe de servir. Os selos físicos ainda não têm receita; seus registros de coleta liberam o ritual. Animações, sinais e som ainda precisam de validação em janela.

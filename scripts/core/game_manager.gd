@@ -48,43 +48,81 @@ func lan_active() -> bool:
     return _lan_world_entered
 
 
-func host_lan(seed_value: int, port: int, bind_address: String = "") -> Error:
+func host_lan(seed_value: int, port: int, bind_address: String = "", player_limit: int = Lan.DEFAULT_PLAYERS) -> Error:
+    return _host_lan_world(seed_value, port, bind_address, player_limit, false, "")
+
+
+func host_lan_persistent(seed_value: int, port: int, bind_address: String = "",
+        player_limit: int = Lan.DEFAULT_PLAYERS, world_id: String = "") -> Error:
+    return _host_lan_world(seed_value, port, bind_address, player_limit, true, world_id)
+
+
+func _host_lan_world(seed_value: int, port: int, bind_address: String, player_limit: int,
+        persistent: bool, world_id: String) -> Error:
     if _lan_role != &"":
         return ERR_BUSY
+    var edits := PackedInt32Array()
+    var profiles: Dictionary = {}
+    if persistent and not world_id.is_empty():
+        if not SaveManager.is_lan_id(world_id):
+            return ERR_INVALID_PARAMETER
+        var meta: Dictionary = SaveManager.load_meta(world_id)
+        if meta.is_empty() or not bool(meta.get("lan_persistent", false)):
+            return ERR_FILE_CORRUPT
+        var loaded: Variant = SaveManager.load_lan_state(world_id)
+        if not loaded is Dictionary:
+            return ERR_FILE_CORRUPT
+        edits = loaded["edits"]
+        profiles = loaded["players"]
+        seed_value = int(meta.get("seed", 0))
     if seed_value < -9007199254740991 or seed_value > 9007199254740991:
         return ERR_INVALID_PARAMETER
     _lan_role = &"host"
     _lan_epoch += 1
     lan_menu_notice = ""
-    var err: Error = Lan.host(seed_value, port, bind_address)
+    var err: Error = Lan.host(seed_value, port, bind_address, player_limit, persistent, edits, profiles)
     if err != OK:
         _clear_lan()
         return err
     lan_session_hint = lan_status_message
-    err = _open_lan_world(seed_value)
+    if persistent and world_id.is_empty():
+        world_id = SaveManager.create_lan_persistent(seed_value)
+        if world_id.is_empty():
+            _clear_lan()
+            return ERR_CANT_CREATE
+    err = _open_lan_world(seed_value, world_id)
     if err != OK:
         _clear_lan()
     return err
 
 
-func join_lan(address: String, port: int) -> Error:
+func create_lan_invite() -> String:
+    return Lan.lan_invite() if _lan_role == &"host" and _lan_world_entered else ""
+
+
+func join_lan(address: String, port: int, invite: String = "") -> Error:
     if _lan_role != &"":
         return ERR_BUSY
     _lan_role = &"guest"
-    lan_session_hint = "Visitando %s:%d" % [address.strip_edges(), port]
+    lan_session_hint = "Sessão LAN segura" if not invite.is_empty() else "Visitando %s:%d" % [address.strip_edges(), port]
     _lan_epoch += 1
     lan_menu_notice = ""
-    var err: Error = Lan.join(address, port)
+    var err: Error = Lan.join(address, port, invite)
     if err != OK:
         _clear_lan()
     return err
 
 
-func _open_lan_world(seed_value: int) -> Error:
-    var id: String = SaveManager.create_lan_sandbox(seed_value)
+func _open_lan_world(seed_value: int, persistent_id: String = "") -> Error:
+    var in_memory: bool = _lan_role == &"guest" and Lan.lan_build_enabled()
+    var id := persistent_id
+    if in_memory:
+        id = SaveManager.LAN_GUEST_RUNTIME_ID
+    elif id.is_empty():
+        id = SaveManager.create_lan_sandbox(seed_value)
     if id.is_empty():
         return ERR_CANT_CREATE
-    var data: Dictionary = SaveManager.load_meta(id)
+    var data: Dictionary = SaveManager.lan_guest_meta(seed_value) if in_memory else SaveManager.load_meta(id)
     if data.is_empty() or not bool(data.get("lan_sandbox", false)) or int(data.get("seed", 0)) != seed_value:
         return ERR_FILE_CORRUPT
     current_id = id
@@ -150,6 +188,8 @@ func cancel_lan() -> void:
 
 
 func return_to_menu() -> void:
+    if not _try_lan_checkpoint():
+        return
     if _lan_role != &"":
         _clear_lan()
     get_tree().paused = false
@@ -163,6 +203,8 @@ var _quitting := false
 func quit_game() -> void:
     if _quitting:
         return
+    if not _try_lan_checkpoint():
+        return
     _quitting = true
     if _lan_role != &"":
         _clear_lan()
@@ -171,3 +213,15 @@ func quit_game() -> void:
     # Libera as vozes no próximo ciclo do misturador antes de destruir a árvore.
     await get_tree().create_timer(0.15, true, false, true).timeout
     get_tree().quit()
+
+
+func _try_lan_checkpoint() -> bool:
+    if _lan_role != &"host" or not _lan_world_entered:
+        return true
+    var scene := get_tree().current_scene
+    if not is_instance_valid(scene) or not scene.has_method("save_lan_session_state") or bool(scene.get("_leaving")):
+        return true
+    if scene.save_lan_session_state():
+        return true
+    lan_status.emit("Não foi possível salvar a sessão. O mundo continua aberto.")
+    return false

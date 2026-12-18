@@ -1,67 +1,98 @@
 # Cuboterra 0.1.3.6 · multiplayer local
 
-Base: `15f61e7fb8121377464077c05693bc7e5f98d67b` em
-`dev/0.1.3.5`. Godot Standard 4.7.2. A fase 6 começa na
-`dev/0.1.3.6`; nenhuma alteração na `main` ou exportação.
+Base: fase anterior `15f61e7fb8121377464077c05693bc7e5f98d67b`.
+Engine: Godot Standard 4.7.2. Trabalho na `dev/0.1.3.6`, sem
+alterar `main` ou publicar executáveis.
 
-## Primeiro recorte: explorar juntos
+## Criar uma sessão e voltar depois
 
-O menu **Multiplayer local** abre uma sessão LAN de dois jogadores
-(um anfitrião e um convidado) em um mundo novo e separado. Num
-mesmo computador, duas instâncias podem se conectar a
-`127.0.0.1`; para dois computadores, usem o IPv4 privado exibido
-ao hospedar e a mesma porta (padrão 24570 UDP). A semente vem do
-anfitrião. Não é tela dividida, descoberta de servidores, serviço
-público ou multiplayer pela internet. Não habilite redirecionamento de
-portas no roteador.
+1. Abra **Multiplayer local → Criar**. Escolha **Novo mundo LAN**
+   ou um mundo LAN já salvo. A lotação conta o anfitrião: padrão
+   de sete, configurável de 2 a 24. Acima de sete é experimental.
+2. Para jogar na mesma rede, use o IPv4 privado que o Cuboterra
+   mostra ao hospedar. Para jogar pelo Radmin VPN, todos entram
+   na mesma rede privada e com senha no Radmin VPN. O anfitrião
+   digita seu próprio IP `26.x.x.x` em **Criar**. Não é preciso
+   instalar Radmin Server. [Ajuda oficial do Radmin VPN](https://www.radmin-vpn.com/br/help/).
+3. Dentro do mundo, abra **Esc → Copiar convite individual**.
+   Gere um convite separado para cada pessoa. Envie o código
+   privadamente junto com o IPv4 e a porta **24570 TCP** (ou a
+   porta escolhida). Cada pessoa cola o código em **Entrar**.
+   Use a mesma versão de jogo em todos os computadores.
 
-Neste recorte, apenas a posição e a orientação dos avatares são
-compartilhadas. O terreno-base usa a mesma geração. Não há edição
-cooperativa, combate, contêiner compartilhado, sincronização de mobs
-nem progresso persistente dos participantes. O convidado não envia
-inventário, dano, comandos ou dados de save. O anfitrião valida o
-protocolo e as poses antes de retransmiti-las. Os avatares remotos
-são representações visuais, sem contato físico ou interação.
-Uma sessão aberta não lê nem regrava os mundos comuns ou trials CBT2.
-O perfil local guarda apenas o sandbox isolado em CBT1. O modo não
-limpa automaticamente as pastas descartáveis ao sair. A iluminação
-e o relógio no céu não são sincronizados. No jogo, **Esc** aparece
-como menu local e não pausa o outro participante; o anfitrião pode
-consultar ali o IP e a porta.
+Se o firewall do Windows bloquear, permita apenas o jogo e a porta
+TCP escolhida na interface/rede privada usada. Não desative o
+firewall, não redirecione portas e não use uma sala Radmin pública.
 
-## Repetir a verificação no Linux
+## Construção e dados salvos
 
-Use Godot 4.7.2, Python 3 e Bash. Primeiro importe o projeto com
-`godot --headless --editor --import` e depois rode
-`GODOT=/caminho/para/godot bash tools/check_lan_loopback.sh`.
-O teste usa UDP em 127.0.0.1, dois processos e dois perfis descartáveis.
-Confere a lista de mundos, as poses produzidas com os controles,
-a reentrada, a saída do anfitrião e os hashes de saves normais.
-Isso não substitui o teste em máquinas distintas, ou em janela
-com áudio e GPU, nem confirma recuperação após uma queda abrupta.
+- Botão direito coloca uma tábua. Botão esquerdo recolhe tábuas
+  colocadas nessa sala, sem minerar blocos naturais. Cada jogador
+  começa com 64 tábuas. Só o host aceita ou recusa alterações,
+  considerando distância, apoio, espaço e estoque. O alcance usa
+  a última pose recebida e não equivale a física autoritativa.
+- Só o anfitrião grava o mundo. A semente gera os chunks e o
+  arquivo LAN aplica até 2.048 tábuas sobre o terreno. Uma
+  transação atômica guarda a edição e o estoque juntos, antes
+  de confirmar a ação. Os chunks sem edição são regenerados.
+- O host guarda posições e estoques dos perfis. Na saída normal
+  grava a posição recente; ao voltar, tenta usar a posição salva
+  se estiver livre. Sessão abruptamente encerrada pode perder
+  movimento após a última gravação. O convidado não recebe nem
+  grava o save completo: guarda só sua identidade de convidado,
+  necessária para voltar com o mesmo perfil.
+- Não há inventário de Sobrevivência, combate, baús, crafting,
+  criaturas sincronizadas nem serviço dedicado. Relógio e
+  clima não são compartilhados. **Esc** não pausa os outros.
+  Mundos solo e experimentos CBT2 continuam separados.
 
-## Resultado do primeiro recorte
+## Segurança e privacidade
 
-- **Loopback: 45/45**. Anfitrião e convidado, em processos e
-  perfis diferentes, moveram seus jogadores pelos controles e
-  receberam posição e orientação do outro. A saída removeu o
-  avatar, a reentrada não duplicou o nó e fechar o anfitrião
-  devolveu o cliente ao menu. Os quatro arquivos de cada mundo
-  solo testemunha ficaram byte a byte iguais.
-- **Solo: 8/8** no gate de fontes da fase 5, 303 IDs no Criativo
-  e 210 receitas, sem novos IDs ou migração.
-- **Protocolos diferentes:** em um ensaio de transporte separado,
-  um cliente incompatível foi recusado e o anfitrião aceitou
-  outro compatível no mesmo endereço e porta.
+A sessão jogável usa WebSocket sobre TLS (WSS). O convite inclui
+o certificado público de confiança da sessão e um segredo
+aleatório individual. Ele se vincula ao primeiro perfil que o
+usa; outro perfil não pode reaproveitá-lo. A mesma pessoa pode
+reentrar com ele até o host reabrir a sessão. O Cuboterra não
+aceita conexão jogável sem convite nem faz downgrade para UDP.
+O código não deve ser postado em público.
 
-## Próximos recortes
+Não há conexão direta entre convidados nem distribuição de seus
+IPs pelo jogo. A conexão direta usa o endereço do host, e o
+host recebe o endereço de conexão de cada usuário. A lista da
+VPN é externa ao jogo. TLS protege o tráfego em trânsito; não
+protege de host malicioso ou computador comprometido. Use entre
+pessoas de confiança. A porta de rede atende só o endereço
+escolhido; não há escuta curinga, descoberta ou exposição pública.
 
-- Ações de bloco propostas pelo convidado e aplicadas pelo
-  anfitrião, com validação de distância e edição no mundo correto.
-- Estado inicial e deltas de chunks editados, com retomada e
-  resolução de desconexão sem perder alterações do anfitrião.
-- Inventário, combate e criaturas sob autoridade do anfitrião,
-  só depois da sincronização de terreno e de uma prova de regressão.
-- Teste gráfico em duas máquinas reais na mesma LAN e nas duas
-  câmeras; não inferir rede física, desempenho ou Firewall do Windows
-  a partir de um ensaio de loopback em Linux.
+## Verificação de regressão
+
+Requer Linux, Godot 4.7.2, Bash e Python 3. Importe o projeto com
+`godot --headless --editor --import`. Use perfis descartáveis e
+não aponte as ferramentas para saves pessoais:
+
+- `GODOT=/caminho/godot bash tools/check_lan_loopback.sh`:
+  regressão do protótipo de dois processos, somente loopback.
+- `OUT_DIR=$(mktemp -d /tmp/cuboterra-lan-seven.XXXXXX) GODOT=/caminho/godot bash tools/check_lan_seven.sh all`:
+  regressão do protótipo em sete processos, somente loopback.
+- `GODOT=/caminho/godot bash tools/check_lan_persistence.sh`:
+  sessão WSS, construção, saída e reabertura.
+
+## Resultados locais
+
+- **WSS com sete jogadores: 175/175**, com 42 observações
+  direcionais de movimento e orientação. Um convidado saiu e
+  voltou sem duplicar avatares. Apenas o host teve um save
+  LAN; os sete saves solo testemunha ficaram intactos.
+  Repita o teste de sete acima com `SECURE_LAN=1`.
+- **Persistência WSS: 78/78**. Os mesmos participantes retomaram
+  construções, posição e estoque de tábuas após reiniciar o
+  anfitrião. Um perfil novo entrou sem herdar o estado de outro.
+- Um certificado que não correspondia ao convite foi recusado.
+  Um segundo perfil também foi recusado quando tentou usar um
+  convite que já pertencia a outro convidado.
+- **Solo: 8/8** suítes. Catálogo estável com 303 itens
+  Criativos e 210 receitas; nenhum ID nem save solo foi migrado.
+
+Falta testar Radmin em dois Windows físicos, desempenho acima
+de sete, falhas abruptas e latência em rede real. Testes headless
+não validam imagem, áudio audível ou GPU.

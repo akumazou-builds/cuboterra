@@ -47,6 +47,17 @@ func _ready() -> void:
         session_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         session_note.custom_minimum_size.x = 310
         box.add_child(session_note)
+        if multiplayer.is_server() and Lan.lan_build_enabled():
+            var invite_button: Button = UI.button("Copiar convite individual", 320.0, 44.0)
+            invite_button.pressed.connect(func() -> void:
+                var code: String = Game.create_lan_invite()
+                if code.is_empty():
+                    session_note.text = lan_session_hint + "\nNão foi possível gerar outro convite."
+                else:
+                    DisplayServer.clipboard_set(code)
+                    session_note.text = lan_session_hint + "\nConvite copiado. Envie só à pessoa convidada."
+            )
+            box.add_child(invite_button)
     box.add_child(UI.spacer(6.0))
     var b_resume: Button = UI.button("Continuar", 320.0, 44.0)
     b_resume.pressed.connect(func() -> void: resume_requested.emit())

@@ -1,24 +1,38 @@
 extends CanvasLayer
-## Fluxos de exploração em rede local. Não altera a lista de mundos salvos.
+## Fluxos de rede local. A lista de mundos LAN é separada dos mundos solo.
 
 signal closed
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
+const Lan = preload("res://scripts/network/lan_session.gd")
 const DEFAULT_PORT := 24570
 const MAX_PORT := 65535
+const MAX_INVITE_LENGTH := 4096
+const DEFAULT_PLAYERS := Lan.DEFAULT_PLAYERS
+const MIN_PLAYERS := Lan.MIN_PLAYERS
+const MAX_PLAYERS := Lan.MAX_PLAYERS
 const MIN_SEED := -2147483648
 const MAX_SEED := 2147483647
 
 var _game: Node
+var _world_list_available := false
 var _root: Control
 var _panel: PanelContainer
 var _create_tab: Button
 var _join_tab: Button
+var _world_picker: OptionButton
+var _world_row: VBoxContainer
 var _seed: LineEdit
 var _address: LineEdit
+var _host_bind: LineEdit
 var _port: LineEdit
+var _invite: LineEdit
+var _player_limit: LineEdit
 var _seed_row: VBoxContainer
 var _address_row: VBoxContainer
+var _invite_row: VBoxContainer
+var _bind_row: VBoxContainer
+var _limit_row: VBoxContainer
 var _submit: Button
 var _back: Button
 var _status: Label
@@ -26,6 +40,7 @@ var _creating := true
 var _busy := false
 var _closing := false
 var _failed := false
+var _attempt_status := ""
 
 
 func _ready() -> void:
@@ -35,12 +50,15 @@ func _ready() -> void:
         _game.connect("lan_status", _on_lan_status)
         _game.connect("lan_failed", _on_lan_failed)
     _build()
+    _load_lan_worlds()
     _set_mode(true)
     _create_tab.grab_focus.call_deferred()
 
 
 func _input(event: InputEvent) -> void:
     if not _closing and event.is_action_pressed("ui_cancel") and not event.is_echo():
+        if _world_picker != null and _world_picker.get_popup().visible:
+            return  # O menu de mundos fecha antes deste painel.
         get_viewport().set_input_as_handled()
         _close()
 
@@ -78,7 +96,7 @@ func _build() -> void:
     scroll.add_child(body)
     body.add_child(UI.label("Jogar em LAN", 30, UI.AMBER))
     body.add_child(_wrapped_label(
-        "Sessão separada: só exploração, sem edições ou progresso compartilhados. Use na rede local.",
+        "Jogue em LAN ou numa rede privada Radmin VPN. Mundos LAN ficam separados dos mundos solo.",
         16, UI.TEXT_DIM
     ))
 
@@ -94,13 +112,33 @@ func _build() -> void:
         option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         choices.add_child(option)
 
+    _world_picker = OptionButton.new()
+    _world_picker.custom_minimum_size.y = 42.0
+    _world_picker.fit_to_longest_item = false
+    _world_picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    _world_picker.item_selected.connect(_on_world_selected)
+    _world_row = _field_row(body, "Mundo da sala LAN", _world_picker)
+    _world_row.add_child(_wrapped_label(
+        "Quem hospeda salva as construções, a posição e o estoque de tábuas de cada jogador. "
+        + "O convidado guarda só a chave local de identificação. Sem combate, fabricação ou outros itens.",
+        15, UI.TEXT_DIM
+    ))
+
     _seed = _field("Deixe em branco para sortear", 24)
-    _address = _field("Ex.: 192.168.1.24 ou 127.0.0.1", 45)
+    _address = _field("Ex.: 192.168.1.24, 127.0.0.1 ou 26.x.x.x", 45)
+    _host_bind = _field("Vazio: LAN automática. Para Radmin VPN, use seu 26.x.x.x", 45)
     _port = _field(str(DEFAULT_PORT), 12)
     _port.text = str(DEFAULT_PORT)
+    _invite = _field("Cole o convite que o anfitrião enviou", MAX_INVITE_LENGTH)
+    _invite.secret = true
+    _player_limit = _field(str(DEFAULT_PLAYERS), 8)
+    _player_limit.text = str(DEFAULT_PLAYERS)
     _seed_row = _field_row(body, "Semente do mapa (opcional)", _seed)
-    _address_row = _field_row(body, "IPv4 local de quem criou a sessão", _address)
-    _field_row(body, "Porta", _port)
+    _bind_row = _field_row(body, "IPv4 da sua interface (opcional)", _host_bind)
+    _address_row = _field_row(body, "IPv4 de quem criou a sessão", _address)
+    _field_row(body, "Porta TCP", _port)
+    _invite_row = _field_row(body, "Convite seguro (obrigatório)", _invite)
+    _limit_row = _field_row(body, "Total de jogadores, incluindo você (2 a 24)", _player_limit)
 
     _status = _wrapped_label("", 16, UI.TEXT)
     _status.custom_minimum_size.y = 44.0
@@ -111,7 +149,7 @@ func _build() -> void:
     actions.add_theme_constant_override("separation", 8)
     body.add_child(actions)
     _back = _button("Voltar", _close)
-    _submit = _button("Criar sessão", _on_submit)
+    _submit = _button("Criar sala", _on_submit)
     _submit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     actions.add_child(_back)
     actions.add_child(_submit)
@@ -127,7 +165,7 @@ func _fit_panel() -> void:
     var viewport_size := _root.size
     _panel.custom_minimum_size = Vector2(
         clampf(viewport_size.x - 28.0, 220.0, 570.0),
-        clampf(viewport_size.y - 28.0, 155.0, 464.0)
+        clampf(viewport_size.y - 28.0, 155.0, 704.0 if _creating else 520.0)
     )
 
 
@@ -147,7 +185,7 @@ func _field(placeholder: String, max_length: int) -> LineEdit:
     return field
 
 
-func _field_row(body: VBoxContainer, title: String, field: LineEdit) -> VBoxContainer:
+func _field_row(body: VBoxContainer, title: String, field: Control) -> VBoxContainer:
     var row := VBoxContainer.new()
     row.add_theme_constant_override("separation", 4)
     row.add_child(_wrapped_label(title, 16, UI.TEXT))
@@ -157,18 +195,85 @@ func _field_row(body: VBoxContainer, title: String, field: LineEdit) -> VBoxCont
     return row
 
 
+func _load_lan_worlds() -> void:
+    _world_picker.add_item("Novo mundo")
+    _world_picker.set_item_metadata(0, "")
+    _world_picker.select(0)
+    var saves := get_node_or_null("/root/SaveManager")
+    if saves == null or not saves.has_method("list_lan_persistent"):
+        return
+    var worlds: Variant = saves.call("list_lan_persistent")
+    if not worlds is Array:
+        return
+    _world_list_available = true
+
+    var used_ids: Dictionary = {}
+    var used_labels: Dictionary = {}
+    for entry: Variant in worlds:
+        if not entry is Dictionary:
+            continue
+        var id := str(entry.get("id", "")).strip_edges()
+        if id.is_empty() or used_ids.has(id):
+            continue
+        used_ids[id] = true
+        var seed := int(entry.get("seed", 0))
+        var played := int(entry.get("last_played", 0))
+        # Os nomes automáticos de salas novas podem ser iguais. Identifique
+        # pelo mapa e pela data; um número distingue entradas coincidentes.
+        var label := "Semente %d" % seed
+        if played > 0:
+            label += " · %s" % UI.format_date(played)
+        var count := int(used_labels.get(label, 0)) + 1
+        used_labels[label] = count
+        var index := _world_picker.item_count
+        _world_picker.add_item(label if count == 1 else "%s (%d)" % [label, count])
+        _world_picker.set_item_metadata(index, id)
+
+
+func _selected_world_id() -> String:
+    if _creating and _world_picker.selected >= 0:
+        return str(_world_picker.get_selected_metadata())
+    return ""
+
+
+func _on_world_selected(_index: int) -> void:
+    _refresh_world_controls()
+    _show_mode_hint()
+
+
+func _refresh_world_controls() -> void:
+    var resuming := not _selected_world_id().is_empty()
+    _world_row.visible = _creating
+    _seed_row.visible = _creating and not resuming
+    _submit.text = ("Reabrir sala" if resuming else "Criar sala") if _creating else "Entrar na sala"
+    _refresh_tab_order()
+
+
+func _show_mode_hint() -> void:
+    if _creating:
+        if not _world_list_available:
+            _show_status("Não foi possível carregar a lista de mundos LAN.", true)
+            return
+        _show_status("No menu de pausa, use Copiar convite individual. Envie um código diferente a cada convidado, "
+            + "junto com seu IPv4 e porta. Acima de 7 jogadores, a lotação é experimental.")
+    else:
+        _show_status("Use o IPv4, a porta e seu convite individual enviado pelo anfitrião. "
+            + "No Radmin VPN, entrem primeiro na mesma rede privada.")
+
+
 func _set_mode(creating: bool) -> void:
     if _busy:
         return
     _creating = creating
     _create_tab.set_pressed_no_signal(creating)
     _join_tab.set_pressed_no_signal(not creating)
-    _seed_row.visible = creating
+    _bind_row.visible = creating
+    _limit_row.visible = creating
     _address_row.visible = not creating
-    _submit.text = "Criar sessão" if creating else "Entrar na sessão"
-    _show_status("No outro jogo, digite o IPv4 local de quem criou a sessão e a mesma porta." if creating
-        else "Use o mesmo IPv4 local e a mesma porta de quem criou a sessão.")
-    _refresh_tab_order()
+    _invite_row.visible = not creating
+    _refresh_world_controls()
+    _show_mode_hint()
+    _fit_panel()
 
 
 func _set_busy(busy: bool) -> void:
@@ -176,8 +281,12 @@ func _set_busy(busy: bool) -> void:
     _create_tab.disabled = busy
     _join_tab.disabled = busy
     _submit.disabled = busy
+    _world_picker.disabled = busy
     _port.editable = not busy
     _address.editable = not busy
+    _invite.editable = not busy
+    _host_bind.editable = not busy
+    _player_limit.editable = not busy
     _seed.editable = not busy
     _back.text = "Cancelar e voltar" if busy else "Voltar"
     _refresh_tab_order()
@@ -188,8 +297,13 @@ func _set_busy(busy: bool) -> void:
 func _refresh_tab_order() -> void:
     var fields: Array[Control] = [_back]
     if not _busy:
-        var mode_field: LineEdit = _seed if _creating else _address
-        fields = [_create_tab, _join_tab, mode_field, _port, _back, _submit]
+        if _creating:
+            fields = [_create_tab, _join_tab, _world_picker]
+            if _seed_row.visible:
+                fields.append(_seed)
+            fields.append_array([_host_bind, _port, _player_limit, _back, _submit])
+        else:
+            fields = [_create_tab, _join_tab, _address, _port, _invite, _back, _submit]
     for i in range(fields.size()):
         var field := fields[i]
         field.focus_next = field.get_path_to(fields[(i + 1) % fields.size()])
@@ -203,6 +317,7 @@ func _show_status(message: String, failed: bool = false) -> void:
 
 func _on_lan_status(message: String) -> void:
     if _busy and not _closing:
+        _attempt_status = message
         _show_status(message)
 
 
@@ -215,29 +330,19 @@ func _on_lan_failed(message: String) -> void:
 
 
 static func _is_local_ipv4(address: String) -> bool:
-    var parts := address.split(".")
-    if parts.size() != 4:
-        return false
-    var octets := PackedInt32Array()
-    for part: String in parts:
-        if part.is_empty() or part.length() > 3 or (part.length() > 1 and part.begins_with("0")):
-            return false
-        for i in range(part.length()):
-            var digit := part.unicode_at(i)
-            if digit < 48 or digit > 57:
-                return false
-        var octet := part.to_int()
-        if octet > 255:
-            return false
-        octets.append(octet)
-    return octets[0] == 10 or octets[0] == 127         or (octets[0] == 172 and octets[1] >= 16 and octets[1] <= 31)         or (octets[0] == 192 and octets[1] == 168)
+    return Lan.is_supported_address(address)
 
 
 func _on_submit() -> void:
     if _busy or _closing:
         return
-    if _game == null or not _game.has_method("host_lan") or not _game.has_method("join_lan")             or not _game.has_signal("lan_status") or not _game.has_signal("lan_failed"):
+    var method := "host_lan_persistent" if _creating else "join_lan"
+    if (_game == null or not _game.has_method(method)
+            or not _game.has_signal("lan_status") or not _game.has_signal("lan_failed")):
         _show_status("A sessão LAN não está disponível nesta versão.", true)
+        return
+    if _creating and not _world_list_available:
+        _show_status("Não foi possível carregar a lista de mundos LAN.", true)
         return
 
     var port_text := _port.text.strip_edges()
@@ -247,34 +352,71 @@ func _on_submit() -> void:
         _port.grab_focus()
         return
 
+    var world_id := _selected_world_id()
     var seed := 0
+    var player_limit := DEFAULT_PLAYERS
     var address := _address.text.strip_edges()
+    var bind_address := _host_bind.text.strip_edges()
     if _creating:
-        var text := _seed.text.strip_edges()
-        if text.is_empty():
-            seed = randi() & MAX_SEED
-            _seed.text = str(seed)
-        else:
-            seed = text.to_int()
-            if not text.is_valid_int() or seed < MIN_SEED or seed > MAX_SEED:
-                _show_status("Informe uma semente inteira entre −2147483648 e 2147483647, ou deixe em branco.", true)
-                _seed.grab_focus()
-                return
-    elif not _is_local_ipv4(address):
-        _show_status("Informe um IPv4 de rede local, como 192.168.1.24, ou 127.0.0.1 para o mesmo computador.", true)
-        _address.grab_focus()
-        return
+        if not bind_address.is_empty() and not _is_local_ipv4(bind_address):
+            _show_status("Informe o IPv4 da sua interface LAN ou do Radmin VPN (26.x.x.x), ou deixe em branco.", true)
+            _host_bind.grab_focus()
+            return
+        var limit_text := _player_limit.text.strip_edges()
+        player_limit = limit_text.to_int()
+        if not limit_text.is_valid_int() or player_limit < MIN_PLAYERS or player_limit > MAX_PLAYERS:
+            _show_status("Informe um total de 2 a 24 jogadores, contando o anfitrião.", true)
+            _player_limit.grab_focus()
+            return
+        if world_id.is_empty():
+            var seed_text := _seed.text.strip_edges()
+            if seed_text.is_empty():
+                seed = randi() & MAX_SEED
+                _seed.text = str(seed)
+            else:
+                seed = seed_text.to_int()
+                if not seed_text.is_valid_int() or seed < MIN_SEED or seed > MAX_SEED:
+                    _show_status("Informe uma semente inteira entre −2147483648 e 2147483647, ou deixe em branco.", true)
+                    _seed.grab_focus()
+                    return
+        # Ao reabrir, só o ID escolhe o mundo. A semente do save é soberana.
+    else:
+        if not _is_local_ipv4(address):
+            _show_status("Informe um IPv4 de LAN, 127.0.0.1 para o mesmo computador ou 26.x.x.x do Radmin VPN.", true)
+            _address.grab_focus()
+            return
+        if _invite.text.strip_edges().is_empty():
+            _show_status("Cole o convite seguro que o anfitrião enviou.", true)
+            _invite.grab_focus()
+            return
 
     _failed = false
+    _attempt_status = ""
     _set_busy(true)
-    _show_status("Criando sessão na porta %d…" % port if _creating
-        else "Conectando a %s:%d…" % [address, port])
-    var status: int = _game.call("host_lan", seed, port) if _creating         else _game.call("join_lan", address, port)
+    var status: int
+    if _creating:
+        var verb := "Criando" if world_id.is_empty() else "Reabrindo"
+        _show_status("%s sala na porta %d…" % [verb, port])
+        status = _game.call("host_lan_persistent", seed, port, bind_address, player_limit, world_id)
+    else:
+        _show_status("Conectando a %s:%d…" % [address, port])
+        status = _game.call("join_lan", address, port, _invite.text.strip_edges())
     if status != OK and not _failed:
         _set_busy(false)
-        _show_status("Não foi possível %s sessão (%s)." % [
-            "criar a" if _creating else "entrar na", error_string(status)
-        ], true)
+        if not _creating and status == ERR_INVALID_DATA:
+            _show_status("Convite inválido. Confira o código ou peça um novo ao anfitrião.", true)
+            _invite.grab_focus()
+            return
+        # Ao retornar ERR_UNAVAILABLE, preserve a orientação do transporte
+        # sobre a interface; não apresente um status genérico como sucesso.
+        if status == ERR_UNAVAILABLE and (_attempt_status.begins_with("Selecione")
+                or _attempt_status.begins_with("Conecte o Radmin VPN")):
+            _show_status(_attempt_status, true)
+        else:
+            var action := "entrar na"
+            if _creating:
+                action = "criar a" if world_id.is_empty() else "reabrir a"
+            _show_status("Não foi possível %s sala (%s)." % [action, error_string(status)], true)
         _submit.grab_focus()
 
 
@@ -282,6 +424,7 @@ func _close() -> void:
     if _closing:
         return
     _closing = true
+    _invite.clear()
     if _busy and _game != null and _game.has_method("cancel_lan"):
         _game.call("cancel_lan")
     closed.emit()

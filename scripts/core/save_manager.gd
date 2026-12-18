@@ -4,12 +4,25 @@ extends Node
 
 const Storage = preload("res://scripts/voxel/chunk_storage.gd")
 const Ids = preload("res://scripts/core/ids.gd")
+const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
 
 const WORLDS_DIR := "user://worlds"
 const TRIALS_DIR := "user://cbt2_trials"
 const TRIAL_ID_PREFIX := ":cbt2:"
 const LAN_DIR := "user://lan_sandboxes"
 const LAN_ID_PREFIX := ":lan:"
+const LAN_GUEST_RUNTIME_ID := ":lan:0_0_0_0"
+const LAN_EDITS_MAX_CELLS := 2048
+const LAN_EDITS_WORLD_LIMIT := 1_048_576
+const LAN_MAX_PROFILES := 128
+const LAN_MAX_PLANKS := 2112
+const LAN_STATE_MAX_BYTES := 65_536
+const LAN_EDITS_FILE := "lan_edits.bin"
+# "LNS1" + contagem u32 + seed s64 + tamanho JSON u32 + células + perfis JSON + SHA-256.
+const LAN_EDITS_MAGIC := 0x31534e4c
+const LAN_EDITS_HEADER := 20
+const LAN_EDITS_CELL_BYTES := 16
+const LAN_EDITS_HASH_BYTES := 32
 const MAX_EXACT_JSON_SEED := 9007199254740991
 const DEFAULT_SAVE_VERSION := 3 # Layout da entrada pela superfície, em CBT1.
 const SAVE_VERSION := 4
@@ -28,6 +41,8 @@ func ensure_dirs() -> void:
 
 
 func world_path(id: String) -> String:
+    if id == LAN_GUEST_RUNTIME_ID:
+        return ""
     if id.begins_with(TRIAL_ID_PREFIX):
         var suffix := id.substr(TRIAL_ID_PREFIX.length())
         if not _valid_isolated_suffix(suffix):
@@ -117,13 +132,36 @@ func create_lan_sandbox(seed_value: int) -> String:
     # A leitura de JSON usa números de ponto flutuante. Não arredonde sementes.
     if seed_value < -MAX_EXACT_JSON_SEED or seed_value > MAX_EXACT_JSON_SEED:
         return ""
-    var meta := _new_world_meta("Sessão LAN", seed_value, Ids.MODE_CREATIVE, 0, 4, 1.0)
+    return _create_isolated_world(LAN_DIR, LAN_ID_PREFIX, _new_lan_meta("Sessão LAN", seed_value))
+
+
+## Um visitante de mundo persistente só usa a seed: não cria um diretório local.
+func lan_guest_meta(seed: int) -> Dictionary:
+    if seed < -MAX_EXACT_JSON_SEED or seed > MAX_EXACT_JSON_SEED:
+        return {}
+    return _new_lan_meta("Sessão LAN", seed)
+
+
+func create_lan_persistent(seed: int) -> String:
+    if seed < -MAX_EXACT_JSON_SEED or seed > MAX_EXACT_JSON_SEED:
+        return ""
+    var meta := _new_lan_meta("Mundo LAN", seed)
+    meta["lan_persistent"] = true
+    var journal := _encode_lan_state(seed, PackedInt32Array(), {})
+    if journal.is_empty():
+        return ""
+    return _create_isolated_world(LAN_DIR, LAN_ID_PREFIX, meta, journal)
+
+
+func _new_lan_meta(label: String, seed: int) -> Dictionary:
+    var meta := _new_world_meta(label, seed, Ids.MODE_CREATIVE, 0, 4, 1.0)
     meta["silent_lakes_layout"] = 1
     meta["lan_sandbox"] = true
-    return _create_isolated_world(LAN_DIR, LAN_ID_PREFIX, meta)
+    return meta
 
 
-func _create_isolated_world(directory: String, prefix: String, meta: Dictionary) -> String:
+func _create_isolated_world(directory: String, prefix: String, meta: Dictionary,
+        journal: PackedByteArray = PackedByteArray()) -> String:
     if not DirAccess.dir_exists_absolute(directory) and DirAccess.make_dir_recursive_absolute(directory) != OK:
         return ""
     var bytes := JSON.stringify(meta, "  ").to_utf8_buffer()
@@ -141,11 +179,217 @@ func _create_isolated_world(directory: String, prefix: String, meta: Dictionary)
         if (DirAccess.make_dir_absolute(staging.path_join("chunks")) == OK
                 and Storage.atomic_write_bytes(staging.path_join("world.json.bak"), bytes)
                 and Storage.atomic_write_bytes(staging.path_join("world.json"), bytes)
+                and (journal.is_empty() or Storage.atomic_write_bytes(staging.path_join(LAN_EDITS_FILE), journal))
                 and DirAccess.rename_absolute(staging, dest) == OK):
             return id
         _remove_dir(staging)
         return ""
     return ""
+
+
+## Lista explícita do anfitrião; os saves LAN não entram na lista solo.
+func list_lan_persistent() -> Array:
+    if not DirAccess.dir_exists_absolute(LAN_DIR):
+        return []
+    var out: Array = []
+    for folder: String in DirAccess.get_directories_at(LAN_DIR):
+        var id := LAN_ID_PREFIX + folder
+        var meta := _lan_persistent_meta(id)
+        if meta.is_empty() or _read_lan_state(id, int(meta["seed"])) == null:
+            continue
+        var journal := world_path(id).path_join(LAN_EDITS_FILE)
+        out.append({"id": id, "name": String(meta["name"]), "seed": int(meta["seed"]),
+            "last_played": maxi(int(meta.get("last_played", 0)), FileAccess.get_modified_time(journal))})
+    out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        return a.id < b.id if a.last_played == b.last_played else a.last_played > b.last_played)
+    return out
+
+
+## null é erro; um journal realmente vazio retorna um PackedInt32Array vazio.
+func load_lan_edits(id: String) -> Variant:
+    var state: Variant = load_lan_state(id)
+    return null if state == null else state["edits"]
+
+
+func load_lan_state(id: String) -> Variant:
+    var meta := _lan_persistent_meta(id)
+    return null if meta.is_empty() else _read_lan_state(id, int(meta["seed"]))
+
+
+func save_lan_edits(id: String, edits: PackedInt32Array) -> bool:
+    var meta := _lan_persistent_meta(id)
+    if meta.is_empty() or not _valid_lan_edits(edits):
+        return false
+    var seed := int(meta["seed"])
+    var state: Variant = _read_lan_state(id, seed)
+    return state != null and _store_lan_state(id, seed, edits, state["players"])
+
+
+func save_lan_state(id: String, edits: PackedInt32Array, players: Dictionary) -> bool:
+    if not _valid_lan_edits(edits):
+        return false
+    var checked_players: Variant = _normalize_lan_players(players)
+    if checked_players == null:
+        return false
+    var meta := _lan_persistent_meta(id)
+    if meta.is_empty():
+        return false
+    var seed := int(meta["seed"])
+    # Nunca restaura um journal ausente ou corrompido apagando as edições antigas.
+    return _read_lan_state(id, seed) != null and _store_lan_state(id, seed, edits, checked_players)
+
+
+func _store_lan_state(id: String, seed: int, edits: PackedInt32Array, players: Dictionary) -> bool:
+    var bytes := _encode_lan_state(seed, edits, players)
+    return not bytes.is_empty() and Storage.atomic_write_bytes(world_path(id).path_join(LAN_EDITS_FILE), bytes)
+
+
+func _lan_directory(id: String) -> DirAccess:
+    if not is_lan_id(id) or id == LAN_GUEST_RUNTIME_ID:
+        return null
+    var user := DirAccess.open("user://")
+    var parent := DirAccess.open(LAN_DIR)
+    if user == null or parent == null or user.is_link(LAN_DIR.get_file()) or parent.is_link(world_path(id).get_file()):
+        return null
+    var folder := DirAccess.open(world_path(id))
+    if folder == null or folder.is_link("world.json") or folder.is_link("world.json.bak"):
+        return null
+    return folder
+
+
+func _lan_persistent_meta(id: String) -> Dictionary:
+    var folder := _lan_directory(id)
+    if folder == null or folder.is_link(LAN_EDITS_FILE) or folder.is_link(LAN_EDITS_FILE + ".tmp"):
+        return {}
+    var meta := load_meta(id)
+    var seed: Variant = meta.get("seed")
+    if typeof(meta.get("lan_persistent")) != TYPE_BOOL or not meta["lan_persistent"] \
+            or typeof(seed) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(seed)) \
+            or float(seed) != floorf(float(seed)) or absf(float(seed)) > MAX_EXACT_JSON_SEED \
+            or not _format_is(meta.get("mode"), Ids.MODE_CREATIVE) or not _format_is(meta.get("difficulty"), 0) \
+            or not _format_is(meta.get("render_distance"), 4) or not _format_is(meta.get("biome_scale"), 1) \
+            or not _format_is(meta.get("biome_layout"), 2) or not _format_is(meta.get("cave_layout"), 2) \
+            or not _format_is(meta.get("brocaco_layout"), 1) or not _format_is(meta.get("silent_lakes_layout"), 1) \
+            or typeof(meta.get("name")) != TYPE_STRING:
+        return {}
+    return meta
+
+
+func _read_lan_state(id: String, seed: int) -> Variant:
+    var file := FileAccess.open(world_path(id).path_join(LAN_EDITS_FILE), FileAccess.READ)
+    if file == null:
+        return null
+    var length := file.get_length()
+    var minimum := LAN_EDITS_HEADER + LAN_EDITS_HASH_BYTES + 2 # "{}"
+    if length < minimum or length > LAN_STATE_MAX_BYTES:
+        file.close()
+        return null
+    var bytes := file.get_buffer(length)
+    file.close()
+    if bytes.size() != length or bytes.decode_u32(0) != LAN_EDITS_MAGIC or bytes.decode_s64(8) != seed:
+        return null
+    var count := bytes.decode_u32(4)
+    var json_size := bytes.decode_u32(16)
+    if (count > LAN_EDITS_MAX_CELLS or json_size < 2 or json_size > LAN_STATE_MAX_BYTES
+            or LAN_EDITS_HEADER + count * LAN_EDITS_CELL_BYTES + json_size + LAN_EDITS_HASH_BYTES != length):
+        return null
+    var end := length - LAN_EDITS_HASH_BYTES
+    if _lan_edits_digest(bytes.slice(0, end)) != bytes.slice(end):
+        return null
+    var edits := PackedInt32Array()
+    edits.resize(count * 4)
+    for i in edits.size():
+        edits[i] = bytes.decode_s32(LAN_EDITS_HEADER + i * 4)
+    if not _valid_lan_edits(edits):
+        return null
+    var raw_players := bytes.slice(end - json_size, end).get_string_from_utf8()
+    var players: Variant = _normalize_lan_players(JSON.parse_string(raw_players))
+    return {"edits": edits, "players": players} if players != null else null
+
+
+static func _valid_lan_edits(edits: PackedInt32Array) -> bool:
+    if edits.size() % 4 != 0 or edits.size() > LAN_EDITS_MAX_CELLS * 4:
+        return false
+    var visited := {}
+    for i in range(0, edits.size(), 4):
+        var cell := Vector3i(edits[i], edits[i + 1], edits[i + 2])
+        var block := edits[i + 3]
+        if absi(cell.x) > LAN_EDITS_WORLD_LIMIT or absi(cell.z) > LAN_EDITS_WORLD_LIMIT \
+                or cell.y < 1 or cell.y >= Chunk.HEIGHT or block != Ids.PLANKS or visited.has(cell):
+            return false
+        visited[cell] = true
+    return true
+
+
+static func _encode_lan_state(seed: int, edits: PackedInt32Array, players: Dictionary) -> PackedByteArray:
+    var json := JSON.stringify(players, "", true, true).to_utf8_buffer()
+    if LAN_EDITS_HEADER + edits.size() * 4 + json.size() + LAN_EDITS_HASH_BYTES > LAN_STATE_MAX_BYTES:
+        return PackedByteArray()
+    var out := PackedByteArray()
+    out.resize(LAN_EDITS_HEADER + edits.size() * 4)
+    out.encode_u32(0, LAN_EDITS_MAGIC)
+    out.encode_u32(4, edits.size() >> 2)
+    out.encode_s64(8, seed)
+    out.encode_u32(16, json.size())
+    for i in edits.size():
+        out.encode_s32(LAN_EDITS_HEADER + i * 4, edits[i])
+    out.append_array(json)
+    var digest := _lan_edits_digest(out)
+    if digest.size() != LAN_EDITS_HASH_BYTES:
+        return PackedByteArray()
+    out.append_array(digest)
+    return out
+
+
+static func _normalize_lan_players(value: Variant) -> Variant:
+    if not value is Dictionary or value.size() > LAN_MAX_PROFILES:
+        return null
+    var profiles := {}
+    for key: Variant in value:
+        if not key is String or not _lan_player_key_valid(key):
+            return null
+        var profile: Variant = value[key]
+        if not profile is Dictionary or profile.size() != 3:
+            return null
+        var pos: Variant = profile.get("pos")
+        var yaw: Variant = profile.get("yaw")
+        var planks: Variant = profile.get("planks")
+        if (not pos is Array or pos.size() not in [0, 3] or not _finite_lan_number(yaw)
+                or absf(float(yaw)) > PI + 0.001 or not _finite_lan_number(planks)
+                or float(planks) != floorf(float(planks)) or float(planks) < 0.0 or float(planks) > LAN_MAX_PLANKS):
+            return null
+        var location := []
+        if pos.size() == 3:
+            if (not _finite_lan_number(pos[0]) or not _finite_lan_number(pos[1]) or not _finite_lan_number(pos[2])
+                    or absf(float(pos[0])) > LAN_EDITS_WORLD_LIMIT or absf(float(pos[2])) > LAN_EDITS_WORLD_LIMIT
+                    or float(pos[1]) < -8.0 or float(pos[1]) > 256.0):
+                return null
+            location = [float(pos[0]), float(pos[1]), float(pos[2])]
+        profiles[key] = {"pos": location, "yaw": float(yaw), "planks": int(planks)}
+    return profiles
+
+
+static func _finite_lan_number(value: Variant) -> bool:
+    return typeof(value) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(value))
+
+
+static func _lan_player_key_valid(key: String) -> bool:
+    if key == "host":
+        return true
+    if key.length() != 64:
+        return false
+    for i in key.length():
+        var code := key.unicode_at(i)
+        if not ((code >= 48 and code <= 57) or (code >= 97 and code <= 102)):
+            return false
+    return true
+
+
+static func _lan_edits_digest(bytes: PackedByteArray) -> PackedByteArray:
+    var hash := HashingContext.new()
+    if hash.start(HashingContext.HASH_SHA256) != OK or hash.update(bytes) != OK:
+        return PackedByteArray()
+    return hash.finish()
 
 
 func _new_world_meta(world_name: String, seed_value: int, mode: int, difficulty: int,
@@ -231,9 +475,10 @@ func _matches_namespace(data: Variant, id: String) -> bool:
     if not data is Dictionary:
         return false
     if not is_lan_id(id):
-        return not data.has("lan_sandbox")
+        return not data.has("lan_sandbox") and not data.has("lan_persistent")
     return _declared_version(data) == DEFAULT_SAVE_VERSION and typeof(data.get("lan_sandbox")) == TYPE_BOOL \
-        and data["lan_sandbox"]
+        and data["lan_sandbox"] and (not data.has("lan_persistent") \
+            or (typeof(data["lan_persistent"]) == TYPE_BOOL and data["lan_persistent"]))
 
 
 func _blocks_fallback(data: Variant) -> bool:
@@ -296,7 +541,11 @@ func delete_world(id: String) -> void:
 
 ## Limpeza opcional de uma sessão já desconectada; nunca aceita um save comum.
 func discard_lan_sandbox(id: String) -> void:
-    if is_lan_id(id):
+    var folder := _lan_directory(id)
+    if folder == null or folder.file_exists(LAN_EDITS_FILE) or folder.is_link(LAN_EDITS_FILE) or folder.dir_exists(LAN_EDITS_FILE):
+        return
+    var meta := load_meta(id)
+    if not meta.is_empty() and not meta.has("lan_persistent"):
         _remove_dir(world_path(id))
 
 

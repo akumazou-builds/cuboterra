@@ -32,6 +32,15 @@ const UI = preload("res://scripts/ui/ui_theme.gd")
 const AUTOSAVE_SECONDS := 60.0
 const LAN_POSE_INTERVAL := 0.10
 const LanAvatarScript = preload("res://scripts/network/lan_avatar.gd")
+const BlockDB = preload("res://scripts/voxel/block_database.gd")
+const LAN_BUILD_REACH := 4.75
+const LAN_BUILD_INTERVAL_US := 250_000
+const LAN_START_PLANKS := 64
+const LAN_MAX_PLANKS := 2112
+const LAN_POSITION_LIMIT := 1_048_576.0
+const LAN_BUILD_DIRS: Array[Vector3i] = [
+    Vector3i.DOWN, Vector3i.UP, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK,
+]
 
 var world_id: String = ""
 var meta: Dictionary = {}
@@ -80,9 +89,15 @@ var _craft_recovery: Array = []
 # A sessão pode ser encerrada antes desta cena sair. Não volte a salvar se
 # o gerenciador desligar a rede durante o retorno ao menu.
 var _lan_mode := false
+var _lan_build_enabled := false
+var _lan_last_build_us := -LAN_BUILD_INTERVAL_US
+var _lan_avatar_positions: Dictionary[int, Vector3] = {}
+var _lan_avatar_yaws: Dictionary[int, float] = {}
+var _lan_profiles: Dictionary = {}
+var _lan_planks := LAN_START_PLANKS
+var _lan_restoring_position := false
 var _lan_avatars: Node3D
-var _lan_avatar: Node3D
-var _lan_remote_id := 0
+var _lan_remote_avatars: Dictionary[int, Node3D] = {}
 var _lan_pose_timer: Timer
 var distant_surface: Node3D
 var chat: Control
@@ -103,6 +118,7 @@ var residents
 
 func _ready() -> void:
     _lan_mode = Game.lan_active()
+    _lan_build_enabled = _lan_mode and Lan.lan_build_enabled()
     meta = Game.current_meta
     world_id = Game.current_id
     if world_id == "" or meta.is_empty():
@@ -122,8 +138,21 @@ func _ready() -> void:
     play_time = float(meta.get("play_time", 0.0))
     get_tree().auto_accept_quit = false
     Settings.render_distance = clampi(int(meta.get("render_distance", Settings.render_distance)), 2, 16)
+    if _lan_build_enabled and multiplayer.is_server():
+        var state: Variant = SaveManager.load_lan_state(world_id)
+        if not state is Dictionary:
+            _leaving = true
+            push_error("O progresso LAN não pôde ser lido; voltando ao menu.")
+            Game.call_deferred("return_to_menu")
+            return
+        _lan_profiles = state.get("players", {})
     _build_environment()
     _build_world(chunk_format)
+    if _lan_build_enabled and not world.apply_lan_edits(Lan.terrain_snapshot()):
+        _leaving = true
+        push_error("Edições da sessão LAN inválidas; voltando ao menu.")
+        Game.call_deferred("return_to_menu")
+        return
     world.set_startup_loading(true)
     _build_player()
     _build_systems()
@@ -192,11 +221,22 @@ func _exit_tree() -> void:
                 transport.remote_pose.disconnect(_on_lan_remote_pose)
             if transport.remote_left.is_connected(_on_lan_remote_left):
                 transport.remote_left.disconnect(_on_lan_remote_left)
+            if transport.terrain_edited.is_connected(_on_lan_terrain_edited):
+                transport.terrain_edited.disconnect(_on_lan_terrain_edited)
+            if transport.terrain_requested.is_connected(_on_lan_terrain_requested):
+                transport.terrain_requested.disconnect(_on_lan_terrain_requested)
+            if transport.lan_player_updated.is_connected(_on_lan_player_updated):
+                transport.lan_player_updated.disconnect(_on_lan_player_updated)
+            if transport.lan_player_departing.is_connected(_on_lan_player_departing):
+                transport.lan_player_departing.disconnect(_on_lan_player_departing)
+        _lan_remote_avatars.clear()
+        _lan_avatar_positions.clear()
+        _lan_avatar_yaws.clear()
     if is_inside_tree():
         get_tree().auto_accept_quit = true
 
 
-# ------------------------------------------------------------------ LAN (somente exploração)
+# ------------------------------------------------------------------ LAN
 
 func _bind_lan_world() -> void:
     _lan_avatars = Node3D.new()
@@ -204,6 +244,12 @@ func _bind_lan_world() -> void:
     add_child(_lan_avatars)
     Lan.remote_pose.connect(_on_lan_remote_pose)
     Lan.remote_left.connect(_on_lan_remote_left)
+    if _lan_build_enabled:
+        Lan.terrain_edited.connect(_on_lan_terrain_edited)
+        Lan.lan_player_updated.connect(_on_lan_player_updated)
+        if multiplayer.is_server():
+            Lan.terrain_requested.connect(_on_lan_terrain_requested)
+            Lan.lan_player_departing.connect(_on_lan_player_departing)
     _lan_pose_timer = Timer.new()
     _lan_pose_timer.name = "LanPoseTimer"
     _lan_pose_timer.wait_time = LAN_POSE_INTERVAL
@@ -219,25 +265,220 @@ func _send_lan_pose() -> void:
 func _on_lan_remote_pose(peer_id: int, pose_position: Vector3, yaw: float) -> void:
     if not started or _leaving or peer_id <= 0 or not pose_position.is_finite() or not is_finite(yaw):
         return
-    if is_instance_valid(_lan_avatar) and _lan_remote_id != peer_id:
-        return
-    if not is_instance_valid(_lan_avatar):
-        _lan_avatar = LanAvatarScript.new()
-        _lan_remote_id = peer_id
-        _lan_avatar.name = "Peer_%d" % peer_id
-        _lan_avatar.set_meta("lan_peer_id", peer_id)
-        _lan_avatar.set_peer(peer_id)
-        _lan_avatars.add_child(_lan_avatar)
-    _lan_avatar.set_target(pose_position, yaw)
+    var avatar: Node3D = _lan_remote_avatars.get(peer_id)
+    if not is_instance_valid(avatar):
+        if not _lan_remote_avatars.has(peer_id) and _lan_remote_avatars.size() >= Lan.MAX_PLAYERS - 1:
+            return
+        avatar = LanAvatarScript.new()
+        avatar.name = "Peer_%d" % peer_id
+        avatar.set_meta("lan_peer_id", peer_id)
+        avatar.set_peer(peer_id)
+        _lan_remote_avatars[peer_id] = avatar
+        _lan_avatars.add_child(avatar)
+    avatar.set_target(pose_position, yaw)
+    if _lan_build_enabled:
+        _lan_avatar_positions[peer_id] = pose_position
+        _lan_avatar_yaws[peer_id] = yaw
 
 
 func _on_lan_remote_left(peer_id: int) -> void:
-    if peer_id != _lan_remote_id or not is_instance_valid(_lan_avatar):
+    var avatar: Node3D = _lan_remote_avatars.get(peer_id)
+    _lan_remote_avatars.erase(peer_id)
+    _lan_avatar_positions.erase(peer_id)
+    _lan_avatar_yaws.erase(peer_id)
+    if is_instance_valid(avatar):
+        _lan_avatars.remove_child(avatar)
+        avatar.queue_free()
+
+
+# ------------------------------------------------------------------ construção LAN
+
+func _lan_build_input(placing: bool) -> void:
+    var ray: Dictionary = world.raycast(player.eye_position(), -player.head.global_basis.z, LAN_BUILD_REACH)
+    if ray.is_empty():
         return
-    _lan_avatar.hide()
-    _lan_avatar.queue_free()
-    _lan_avatar = null
-    _lan_remote_id = 0
+    var target: Vector3i = ray["pos"]
+    if placing:
+        var normal: Vector3i = ray["normal"]
+        if normal != Vector3i.ZERO and _lan_supports(int(ray["id"])):
+            request_lan_build(target + normal, Ids.PLANKS)
+    elif int(ray["id"]) == Ids.PLANKS:
+        request_lan_build(target, Ids.AIR)
+
+
+## Em um convidado, true significa apenas que a proposta foi enviada.
+## Nunca altera voxels localmente antes da confirmação do anfitrião.
+func request_lan_build(cell: Vector3i, id: int) -> bool:
+    if not _lan_build_enabled or not started or _leaving or not player.input_enabled:
+        return false
+    if id not in [Ids.AIR, Ids.PLANKS] or not _lan_edit_reachable(cell, id, player.eye_position()):
+        return false
+    var now := Time.get_ticks_usec()
+    if now - _lan_last_build_us < LAN_BUILD_INTERVAL_US:
+        return false
+    _lan_last_build_us = now
+    if id == Ids.PLANKS and _lan_planks == 0:
+        hud.add_message("Sem tábuas para colocar.")
+        return false
+    if id == Ids.AIR and _lan_planks >= LAN_MAX_PLANKS:
+        hud.add_message("Seu estoque de tábuas está cheio.")
+        return false
+    if not multiplayer.is_server():
+        return Lan.request_terrain_edit(cell, id)
+    return _commit_lan_build(Lan.HOST_ID, cell, id)
+
+
+func _on_lan_terrain_requested(peer_id: int, cell: Vector3i, id: int) -> void:
+    if not started or _leaving or not multiplayer.is_server() or id not in [Ids.AIR, Ids.PLANKS]:
+        return
+    var feet: Vector3 = Lan.peer_position(peer_id)
+    if feet.is_finite() and (
+            _lan_edit_reachable(cell, id, feet + Vector3.UP * PlayerScript.EYE_STAND)
+            or _lan_edit_reachable(cell, id, feet + Vector3.UP * PlayerScript.EYE_SNEAK)):
+        _commit_lan_build(peer_id, cell, id)
+
+
+func _lan_edit_reachable(cell: Vector3i, id: int, eye: Vector3) -> bool:
+    if not eye.is_finite() or not world.is_lan_cell_loaded(cell):
+        return false
+    var center := Vector3(cell) + Vector3.ONE * 0.5
+    if eye.distance_squared_to(center) > (LAN_BUILD_REACH + 0.9) * (LAN_BUILD_REACH + 0.9):
+        return false
+    var current: int = world.get_block(cell.x, cell.y, cell.z)
+    if id == Ids.AIR:
+        if current != Ids.PLANKS or not world.is_lan_edit_at(cell):
+            return false
+        var hit: Dictionary = world.raycast(eye, center - eye, LAN_BUILD_REACH)
+        return hit.get("pos") == cell
+    if id != Ids.PLANKS or current != Ids.AIR:
+        return false
+    # Só um vizinho cúbico com face visível sustenta a nova tábua.
+    for step: Vector3i in LAN_BUILD_DIRS:
+        var support := cell + step
+        if not _lan_supports(world.get_block(support.x, support.y, support.z)):
+            continue
+        var face := center + Vector3(step) * 0.52
+        var hit: Dictionary = world.raycast(eye, face - eye, LAN_BUILD_REACH)
+        if hit.get("pos") == support and hit.get("normal") == -step:
+            return true
+    return false
+
+
+static func _lan_supports(id: int) -> bool:
+    return BlockDB.is_solid_block(id) and BlockDB.shape_of(id) == BlockDB.SHAPE_CUBE
+
+
+func _commit_lan_build(peer_id: int, cell: Vector3i, id: int) -> bool:
+    if not Lan.can_commit_terrain_edit(cell, id):
+        return false
+    var key: String = Lan.peer_profile_key(peer_id)
+    if key.is_empty():
+        return false
+    var profile := _lan_profile(key)
+    var next: int = int(profile["planks"]) + (-1 if id == Ids.PLANKS else 1)
+    if next < 0 or next > LAN_MAX_PLANKS:
+        if peer_id == Lan.HOST_ID:
+            hud.add_message("Sem tábuas para colocar." if next < 0 else "Seu estoque de tábuas está cheio.")
+        return false
+    if id == Ids.PLANKS:
+        if player.body.intersects_cell(cell.x, cell.y, cell.z):
+            return false
+        # No máximo os 23 pares do lobby; nenhuma varredura por quadro.
+        var block_box := AABB(Vector3(cell), Vector3.ONE)
+        for feet: Vector3 in _lan_avatar_positions.values():
+            var avatar_box := AABB(feet - Vector3(0.3, 0.0, 0.3), Vector3(0.6, 1.8, 0.6))
+            if block_box.intersects(avatar_box):
+                return false
+    var edited: PackedInt32Array = Lan.terrain_snapshot()
+    if id == Ids.PLANKS:
+        edited.append_array(PackedInt32Array([cell.x, cell.y, cell.z, id]))
+    else:
+        for i in range(0, edited.size(), 4):
+            if edited[i] == cell.x and edited[i + 1] == cell.y and edited[i + 2] == cell.z:
+                for _field in range(4):
+                    edited.remove_at(i)
+                break
+    # Uma gravação atômica para o bloco e o estoque pessoal. Sem confirmação
+    # em disco, nada muda no mundo ou no inventário.
+    profile["planks"] = next
+    var profiles := _lan_profiles.duplicate()
+    profiles[key] = profile
+    if not SaveManager.save_lan_state(world_id, edited, profiles):
+        hud.add_message("Não foi possível gravar a edição LAN; o bloco não mudou.")
+        return false
+    _lan_profiles = profiles
+    var committed: bool = Lan.commit_terrain_edit(cell, id)
+    if committed:
+        Lan.sync_lan_player(peer_id, profile)
+        if peer_id == Lan.HOST_ID:
+            _on_lan_player_updated(profile)
+    return committed
+
+
+func _on_lan_terrain_edited(cell: Vector3i, id: int) -> void:
+    if not _leaving and not world.apply_lan_edit(cell, id):
+        push_error("Falha ao aplicar a edição confirmada da sessão LAN.")
+
+
+## Quantidade de tábuas pessoal confirmada pelo anfitrião.
+func lan_stock() -> int:
+    return _lan_planks
+
+
+func _lan_profile(key: String) -> Dictionary:
+    if not _lan_profiles.has(key):
+        return {"pos": [], "yaw": 0.0, "planks": LAN_START_PLANKS}
+    return _lan_profiles[key].duplicate()
+
+
+func _on_lan_player_updated(profile: Dictionary) -> void:
+    _lan_planks = clampi(int(profile.get("planks", LAN_START_PLANKS)), 0, LAN_MAX_PLANKS)
+    if is_instance_valid(hud):
+        hud._mode_label.text = "Construção LAN · Tábuas: %d" % _lan_planks
+
+
+static func _lan_valid_pose(feet: Vector3, yaw: float) -> bool:
+    return feet.is_finite() and is_finite(yaw) and absf(feet.x) <= LAN_POSITION_LIMIT \
+        and absf(feet.z) <= LAN_POSITION_LIMIT and feet.y >= -8.0 and feet.y <= 256.0
+
+
+func _lan_profile_with_pose(key: String, feet: Vector3, yaw: float) -> Dictionary:
+    var profile := _lan_profile(key)
+    if _lan_valid_pose(feet, yaw):
+        profile["pos"] = [feet.x, feet.y, feet.z]
+        profile["yaw"] = wrapf(yaw, -PI, PI)
+    return profile
+
+
+func _on_lan_player_departing(peer_id: int, key: String, feet: Vector3, yaw: float) -> void:
+    if _leaving or not started or key.is_empty() or not multiplayer.is_server() or not _lan_valid_pose(feet, yaw):
+        return
+    var profile := _lan_profile_with_pose(key, feet, yaw)
+    var profiles := _lan_profiles.duplicate()
+    profiles[key] = profile
+    if SaveManager.save_lan_state(world_id, Lan.terrain_snapshot(), profiles):
+        _lan_profiles = profiles
+        Lan.sync_lan_player(peer_id, profile)
+    elif is_instance_valid(hud):
+        hud.add_message("Não foi possível gravar a última posição de um visitante LAN.")
+
+
+## Checkpoint do anfitrião ao sair da sala. Os convidados nunca gravam o progresso.
+func save_lan_session_state() -> bool:
+    if not _lan_build_enabled or not multiplayer.is_server() or not started:
+        return true
+    var profiles := _lan_profiles.duplicate()
+    profiles["host"] = _lan_profile_with_pose("host", player.global_position, player.rotation.y)
+    for peer_id: int in Lan.active_peer_ids():
+        var key: String = Lan.peer_profile_key(peer_id)
+        var feet: Vector3 = _lan_avatar_positions.get(peer_id, Vector3.INF)
+        var yaw: float = _lan_avatar_yaws.get(peer_id, NAN)
+        if not key.is_empty() and _lan_valid_pose(feet, yaw):
+            profiles[key] = _lan_profile_with_pose(key, feet, yaw)
+    if not SaveManager.save_lan_state(world_id, Lan.terrain_snapshot(), profiles):
+        return false
+    _lan_profiles = profiles
+    return true
 
 
 # ------------------------------------------------------------------ montagem
@@ -289,6 +530,18 @@ func _build_player() -> void:
         # O visitante procura chão ao lado do mesmo patamar, sem sobrepor
         # sua câmera ao avatar do anfitrião na maioria dos terrenos.
         _start_pos.x += 2.0
+    if _lan_build_enabled:
+        var profile: Dictionary = Lan.lan_initial_player()
+        _on_lan_player_updated(profile)
+        var saved_pos: Variant = profile.get("pos")
+        var yaw := float(profile.get("yaw", 0.0))
+        if saved_pos is Array and saved_pos.size() == 3:
+            var feet := Vector3(float(saved_pos[0]), float(saved_pos[1]), float(saved_pos[2]))
+            if _lan_valid_pose(feet, yaw):
+                _lan_restoring_position = true
+                _needs_ground = false
+                _start_pos = feet
+                player.rotation.y = wrapf(yaw, -PI, PI)
     if pdata is Dictionary:
         var inv_data = pdata.get("inventory", [])
         if inv_data is Array:
@@ -377,7 +630,7 @@ func _build_ui() -> void:
     _ui_root.add_child(hud)
     hud.setup(self)
     if _lan_mode:
-        hud._mode_label.text = "Exploração LAN · até dois jogadores"
+        hud._mode_label.text = "Construção LAN · Tábuas: %d" % _lan_planks if _lan_build_enabled else "Exploração LAN"
     world.storage_warning.connect(hud.add_message)
     inv_ui = InvUIScript.new()
     _ui_root.add_child(inv_ui)
@@ -515,6 +768,17 @@ func _check_ready() -> void:
     _loading_bar.value = prog * 100.0
     if prog < 1.0:
         return
+    if _lan_restoring_position:
+        _lan_restoring_position = false
+        if player.body.overlaps(world, _start_pos):
+            # Outro participante pode ter erguido uma parede no ponto salvo.
+            # Reencontre o chão local; se não houver espaço, volte ao spawn.
+            _resolve_ground_spawn()
+            if player.body.overlaps(world, _start_pos):
+                _start_pos = Vector3(float(_spawn_xz.x) + 0.5, 100.0, float(_spawn_xz.y) + 0.5)
+                _needs_ground = true
+                _loading_elapsed = 0.0
+                return
     if _needs_ground:
         _resolve_ground_spawn()
     if hunger_games and not bool(meta.get("hg_structure",false)):
@@ -529,7 +793,10 @@ func _check_ready() -> void:
         _lan_pose_timer.start()
         if not Game.lan_status_message.is_empty():
             hud.add_message(Game.lan_status_message)
-        hud.add_message("Exploração LAN: edição, combates, inventário e comandos desativados.")
+        if _lan_build_enabled:
+            hud.add_message("Construção LAN: direito coloca tábua; esquerdo remove tábuas da sessão.")
+        else:
+            hud.add_message("Exploração LAN: edição, combates, inventário e comandos desativados.")
     else:
         mobs.request_population()
     for raw in _craft_recovery:
@@ -575,6 +842,10 @@ func _input(event: InputEvent) -> void:
     if chat.visible:
         if chat.handle_key(event):
             get_viewport().set_input_as_handled()
+        return
+    if _lan_build_enabled and (event.is_action_pressed("use") or event.is_action_pressed("attack")):
+        get_viewport().set_input_as_handled()
+        _lan_build_input(event.is_action_pressed("use"))
         return
     if player.seated and not inv_ui.visible and (event.is_action_pressed("jump") or event.is_action_pressed("crouch") or event.is_action_pressed("use")):
         player.stand_up()
@@ -976,7 +1247,7 @@ func _restore_world_entities() -> void:
 
 func save_game() -> bool:
     if _lan_mode:
-        return true
+        return save_lan_session_state()
     if world == null or player == null:
         return false
     var restore: Dictionary = inv_ui.storage_return()
@@ -1017,9 +1288,6 @@ func _leave_quit() -> void:
 func _try_save_exit(quitting: bool) -> void:
     if _leaving or is_instance_valid(_save_failure):
         return
-    if _lan_mode:
-        _finish_exit(quitting)
-        return
     if not quitting and inv_ui.visible:
         inv_ui.close()
     if save_game():
@@ -1027,7 +1295,8 @@ func _try_save_exit(quitting: bool) -> void:
         return
     var was_paused := get_tree().paused
     var was_enabled: bool = player.input_enabled
-    get_tree().paused = true
+    if not _lan_mode:
+        get_tree().paused = true
     set_gameplay(false)
     var dialog := ConfirmationDialog.new()
     _save_failure = dialog
