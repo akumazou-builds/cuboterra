@@ -105,9 +105,11 @@ func transport_displaced(actor: Node3D, _before: Vector3) -> void:
     if _boats.is_empty():
         return
     if _boats.has(actor):
-        if actor.has_meta(&"pending_boat_passenger") and not is_instance_valid(actor.boat_passenger):
+        if (actor.has_meta(&"pending_boat_passenger") and not is_instance_valid(actor.boat_passenger)
+                and actor.get_meta(&"pending_boat_cell", Vector3i.ZERO) != Vector3i(actor.global_position.floor())):
             var pending: Variant = actor.get_meta(&"pending_boat_passenger")
             actor.remove_meta(&"pending_boat_passenger")
+            actor.remove_meta(&"pending_boat_cell")
             _restore_passenger(actor, pending)
         _board_near(actor)
         return
@@ -460,6 +462,7 @@ func _restore_passenger(boat: Node3D, raw: Variant) -> void:
     if is_instance_valid(actor) and not boat.try_board_passenger(actor, false):
         # Solo ainda carregando ou teto editado: não perca o passageiro.
         boat.set_meta(&"pending_boat_passenger", raw.duplicate(true))
+        boat.set_meta(&"pending_boat_cell", Vector3i(boat.global_position.floor()))
         animals.erase(actor)
         mobs.erase(actor)
         actor.queue_free()

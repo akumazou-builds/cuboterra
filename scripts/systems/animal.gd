@@ -319,6 +319,9 @@ func _boat_vertical(delta: float, surface: float) -> void:
 
 ## Só chamadas em contato local; require_contact=false é reservado a restauração validada.
 func try_board_passenger(actor: Node3D, require_contact: bool = true) -> bool:
+    # Reserva a vaga do passageiro salvo enquanto o teto bloqueia seu retorno.
+    if require_contact and has_meta(&"pending_boat_passenger"):
+        return false
     if kind != Kind.BOAT or hp <= 0.0 or world == null or not is_instance_valid(actor) or actor == self \
             or actor.is_queued_for_deletion() or not actor.is_inside_tree() or not actor.visible \
             or is_instance_valid(boat_passenger) or actor.has_meta(BOAT_PASSENGER_OWNER):

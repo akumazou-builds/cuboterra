@@ -7,7 +7,9 @@ zumbi e esqueleto, mas não inclui chefes, moradores, criaturas voadoras ou
 aquáticas. Agache e clique direito no barco com a mão vazia para liberar o
 passageiro num espaço livre. O casco pode continuar navegando com passageiro
 e piloto; não atravessa um teto que não comporte o passageiro. A associação
-fica gravada no save do barco.
+fica gravada no save do barco. Se o teto bloquear a volta de um passageiro,
+a vaga fica reservada; mova o barco para um trecho livre. A sela e a carga
+continuam salvas.
 
 **Carrinho de mina.** No Criativo, procure em Utilidades. Na Sobrevivência,
 use a bancada: trilhos saem em lotes de oito com ferro e um graveto; o
@@ -20,7 +22,7 @@ ou recolher o carrinho. Suporte quebrado derruba o trilho.
 
 Não há rampas, cruzamentos, trilhos elétricos, acoplamento ou sincronização
 LAN neste primeiro recorte. O carrinho para no fim da linha e antes de
-chunks inativos. A ferrovia é salva em um registro aditivo; nenhum byte
+chunks inativos. Ocupado, o carrinho também para antes de um teto baixo. A ferrovia é salva em um registro aditivo; nenhum byte
 de bloco foi reutilizado. O carrinho reaparece parado, sem um jogador já
 montado. No Godot 4.8 headless, o ensaio `tools/check_transport_solo.gd`
 cobre colocação, curva entre chunks, embarque, contato por empurrão e a
