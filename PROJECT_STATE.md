@@ -1,4 +1,8 @@
-# Cuboterra 0.1.3.6 · fase 6 · LAN experimental
+# Cuboterra 0.1.3.7 · fase 7 em desenvolvimento
+
+A primeira entrega da fase 7 é o circuito elétrico solo e a interação entre Pedra Filosofal e bateria. Eólica e hidrelétrica acopladas ao ambiente são os próximos recortes.
+
+## Cuboterra 0.1.3.6 · fase 6 · LAN experimental
 
 A sessão **Multiplayer local** compartilha exploração e avatares em um mundo separado. A lotação é configurável, e a interface do Radmin VPN pode ser escolhida na criação da sala. Construções com tábuas, estoque pessoal e posições são guardados apenas pelo anfitrião. A sessão usa TLS e convite individual; não há combate, inventário de Sobrevivência ou criaturas sincronizadas. Veja [FASE_6.md](FASE_6.md) para o protocolo de teste e as limitações atuais.
 

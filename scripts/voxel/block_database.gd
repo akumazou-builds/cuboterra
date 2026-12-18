@@ -89,6 +89,10 @@ static func _build_defs() -> Dictionary:
     d[Ids.SAND_BLOCK] = _d("Bloco de areia", Atlas.SAND_BLOCK, Atlas.SAND_BLOCK, Atlas.SAND_BLOCK, 0.8, TOOL_PICKAXE, 0, -1, "stone")
     d[Ids.WATER] = _d("Água", Atlas.WATER, Atlas.WATER, Atlas.WATER, -1.0, TOOL_NONE, 0, 0, "grass", {"shape": SHAPE_LIQUID})
     d[Ids.TORCH] = _d("Tocha", Atlas.TORCH, Atlas.TORCH, Atlas.TORCH, 0.0, TOOL_NONE, 0, -1, "wood", {"shape": SHAPE_CROSS, "emit": 14})
+    for id: int in [Ids.ENERGY_MODULE, Ids.ENERGY_LIT]:
+        var powered := id == Ids.ENERGY_LIT
+        var tile := Atlas.ENERGY_ON if powered else Atlas.ENERGY_OFF
+        d[id] = _d("Módulo elétrico", tile, tile, tile, 1.6, TOOL_PICKAXE, 0, Ids.ENERGY_MODULE, "stone", {"emit": 13 if powered else 0})
     d[Ids.WORKBENCH] = _d("Bancada de trabalho", Atlas.BENCH_TOP, Atlas.PLANKS, Atlas.BENCH_SIDE, 2.5, TOOL_AXE, 0, -1, "wood", {"act": ACT_WORKBENCH})
     d[Ids.FURNACE] = _d("Fornalha", Atlas.FURNACE_TOP, Atlas.STONE, Atlas.FURNACE_SIDE, 3.5, TOOL_PICKAXE, 1, -1, "stone", {"act": ACT_FURNACE})
     d[Ids.CHEST] = _d("Baú", Atlas.CHEST_TOP, Atlas.CHEST_TOP, Atlas.CHEST_SIDE, 2.5, TOOL_AXE, 0, -1, "wood", {"act": ACT_CHEST})
@@ -258,7 +262,7 @@ static func _make_tiles() -> PackedInt32Array:
 
 
 static func is_valid(id: int) -> bool:
-    return (id >= 0 and id < Ids.PANELS+40) or Ids.is_flowing_water(id) or Ids.is_layer(id)
+    return (id >= 0 and id < Ids.PANELS+40) or Ids.is_energy_module(id) or Ids.is_flowing_water(id) or Ids.is_layer(id)
 
 
 static func block_name(id: int) -> String:

@@ -6,6 +6,8 @@ signal open_ui(kind: int, pos: Vector3i)
 signal selected_changed(index: int)
 signal progress_changed(value: float, label: String)
 signal message(text: String)
+signal energy_configuration_requested(cell: Vector3i)
+signal alchemical_charge_requested(cell: Vector3i)
 
 const Ids = preload("res://scripts/core/ids.gd")
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
@@ -23,6 +25,7 @@ var stats = null
 var drops: Node3D = null
 var mobs: Node = null
 var creative: bool = false
+var energy_controls_enabled := false
 var selected: int = 0
 var active_hand: int = 0
 ## Resultado do raycast atual: {} ou {"pos","normal","id","dist"}.
@@ -588,6 +591,15 @@ func _handle_use(delta: float) -> void:
             return
     var held: bool = Input.is_action_pressed("use")
     var s = inventory.get_stack(active_slot())
+    if energy_controls_enabled and not target.is_empty() and Ids.is_energy_module(int(target["id"])):
+        if s != null and s.id == Ids.PHILOSOPHER_STONE:
+            if pressed:
+                alchemical_charge_requested.emit(target["pos"])
+            return
+        if s == null or player.sneaking or Input.is_action_pressed("crouch"):
+            if pressed:
+                energy_configuration_requested.emit(target["pos"])
+            return
     if s != null and s.id in [Ids.BUCKET, Ids.WATER_BUCKET]:
         if pressed and _use_bucket(s):
             player.swing_arm(1)

@@ -105,7 +105,7 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,395)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,396)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
     check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
     var trophy_ids := [Ids.BROCACO_SEAL, Ids.BROTA_SEAL, Ids.VITRAL_SEAL, Ids.BARAO_SEAL,
@@ -149,7 +149,10 @@ func _audit_palette(catalog: Array) -> void:
     check(slots.count(Ids.ARDELUME_SEAL) == 1 and catalog.count(Ids.ARDELUME_SEAL) == 1
         and Items.max_stack(Ids.ARDELUME_SEAL) == 1 and not Items.is_block(Ids.ARDELUME_SEAL),
         "Selo da Brasa precisa de exatamente um slot Criativo e não pode virar bloco")
-    check(catalog.size() == 303 and not Items.is_valid(395), "303 itens e próximo ID 395 inválido")
+    check(catalog.size() == 305 and not Items.is_valid(396), "305 itens e próximo ID 396 inválido")
+    check(Ids.ENERGY_MODULE == 254 and Ids.ENERGY_LIT == 255 and catalog.count(Ids.ENERGY_MODULE) == 1
+        and slots.count(Ids.ENERGY_MODULE) == 1 and not Items.is_valid(Ids.ENERGY_LIT),
+        "Módulo de energia precisa de um único item e estado aceso só no terreno")
     var inventory := preload("res://scripts/player/inventory.gd").new()
     for id: int in expected:
         var original := Stack.new(id, Items.max_stack(id))
@@ -181,25 +184,44 @@ func _check_release() -> void:
     _audit_palette(catalog)
     var image: Image = Atlas.get_image()
     for block: int in preload("res://scripts/voxel/block_database.gd").DEFS:
+        if block == Ids.ENERGY_MODULE:
+            check(block in catalog and Items.is_block(block), "Módulo de energia deve ser colocável")
+            continue
+        if block == Ids.ENERGY_LIT:
+            check(block not in catalog and not Items.is_valid(block), "Estado aceso não é item")
+            continue
         if block >= Ids.BLOCK_COUNT and block != 91 and not (block >= 107 and block <= 148) and not Ids.decor_item(block):
             check(block not in catalog and not Items.is_valid(block), "Estado interno disponível %d" % block)
             continue
         if block not in [Ids.AIR,Ids.LONG_GRASS_TOP,Ids.FULL_HIVE] and not Ids.is_flowing_water(block):
             check(block in catalog,"Bloco ausente do Criativo %d"%block)
     check(Ids.FULL_HIVE not in catalog,"Estado interno de mel exposto")
-    var required := [Ids.CABINET, Ids.BOOKCASE, Ids.BUCKET] + range(109,149) + range(176,206) + range(210,214) + [214,222,224,232,234,242,244,252] + range(374,388)
+    var required := [Ids.CABINET, Ids.BOOKCASE, Ids.BUCKET, Ids.ENERGY_MODULE, Ids.PHILOSOPHER_STONE] + range(109,149) + range(176,206) + range(210,214) + [214,222,224,232,234,242,244,252] + range(374,388)
     var seal_recipes := 0
     var prism_recipes := 0
     var tide_recipes := 0
     var ferrum_recipes := 0
     var brasa_recipes := 0
     var brasa_ingredients := 0
+    var energy_recipes := 0
+    var alchemy_recipes := 0
     for recipe: Dictionary in Craft.RECIPES:
         seal_recipes += int(recipe.id == Ids.BROTA_SEAL)
         prism_recipes += int(recipe.id == Ids.VITRAL_SEAL)
         tide_recipes += int(recipe.id == Ids.BARAO_SEAL)
         ferrum_recipes += int(recipe.id == Ids.FERRUM_SEAL)
         brasa_recipes += int(recipe.id == Ids.ARDELUME_SEAL)
+        if recipe.id == Ids.ENERGY_MODULE:
+            energy_recipes += 1
+            check(recipe.get("bench", false) and recipe.n == 2
+                and recipe.get("pattern") == [[Ids.COPPER_INGOT], [Ids.GLASS], [Ids.IRON_INGOT]],
+                "Uma receita de bancada usa cobre, vidro e ferro para dois módulos")
+        if recipe.id == Ids.PHILOSOPHER_STONE:
+            alchemy_recipes += 1
+            check(recipe.get("bench", false) and recipe.n == 1 and recipe.get("pattern") == [
+                [0, Ids.GOLD_INGOT, 0], [Ids.GLASS, Ids.DEBORITE_INGOT, Ids.GLASS], [0, Ids.GOLD_INGOT, 0]],
+                "Pedra Filosofal: ouro, vidro e deborita em um padrão de bancada")
+        check(recipe.id != Ids.ENERGY_LIT, "Estado aceso interno não pode ter receita")
         required.erase(recipe.id)
         check(Items.is_valid(recipe.id), "Resultado sem registro %d" % recipe.id)
         var grid: Array=[]
@@ -229,8 +251,9 @@ func _check_release() -> void:
     check(tide_recipes == 0, "Selo da Maré não pode ter receita ou fundição")
     check(ferrum_recipes == 0, "Selo da Magnetita não pode ter receita ou fundição")
     check(brasa_recipes == 0 and brasa_ingredients == 0 and Craft.smelt_result(Ids.ARDELUME_SEAL) == 0
-        and Items.fuel_value(Ids.ARDELUME_SEAL) == 0.0 and Craft.RECIPES.size() == 210,
-        "Selo da Brasa sem receita ou fundição; preservar as 210 receitas")
+        and Items.fuel_value(Ids.ARDELUME_SEAL) == 0.0, "Selo da Brasa sem receita ou fundição")
+    check(energy_recipes == 1 and alchemy_recipes == 1 and Craft.RECIPES.size() == 212,
+        "212 receitas, uma para energia e uma para alquimia")
     var brota_icon := Items.icon_tile(Ids.BROTA_SEAL)
     var brocaco_icon := Items.icon_tile(Ids.BROCACO_SEAL)
     var brota_rect := Rect2i((brota_icon & 15) * 32, (brota_icon >> 4) * 32, 32, 32)

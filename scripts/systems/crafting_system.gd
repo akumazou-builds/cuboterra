@@ -33,6 +33,8 @@ static func _build_recipes() -> Array:
         _r(Ids.SHEARS,1,[[0,Ids.IRON_INGOT],[Ids.IRON_INGOT,0]]),
         _r(Ids.HIVE,1,[[plank,plank,plank],[Ids.HONEYCOMB,Ids.HONEYCOMB,Ids.HONEYCOMB],[plank,plank,plank]],true),
         _r(Ids.TORCH, 4, [[Ids.COAL], [stick]]),
+        _r(Ids.ENERGY_MODULE, 2, [[Ids.COPPER_INGOT], [Ids.GLASS], [Ids.IRON_INGOT]], true),
+        _r(Ids.PHILOSOPHER_STONE, 1, [[0, Ids.GOLD_INGOT, 0], [Ids.GLASS, Ids.DEBORITE_INGOT, Ids.GLASS], [0, Ids.GOLD_INGOT, 0]], true),
         {"id": Ids.CEMENT, "n": 2, "unordered": [Ids.SAND, Ids.GRAVEL]},
         _r(Ids.POLISHED_STONE, 4, [[stone, stone], [stone, stone]]),
         _r(Ids.SAND_BLOCK, 4, [[Ids.SAND, Ids.SAND], [Ids.SAND, Ids.SAND]]),

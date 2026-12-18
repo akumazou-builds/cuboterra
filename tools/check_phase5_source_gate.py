@@ -23,7 +23,13 @@ FAULT = re.compile(rb"^(?:FAIL |SCRIPT ERROR:|ERROR:|WARNING:)", re.MULTILINE)
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--godot", default="godot", help="Godot Standard 4.7.2 já instalado")
+    ap.add_argument("--creative-count", type=int, help="Entradas públicas esperadas no Criativo")
+    ap.add_argument("--recipe-count", type=int, help="Receitas estáticas esperadas")
     options = ap.parse_args()
+    project = (ROOT / "project.godot").read_text(encoding="utf-8")
+    phase7 = bool(re.search(r'^config/version="0\.1\.3\.7"$', project, re.M))
+    creative_count = options.creative_count if options.creative_count is not None else (305 if phase7 else 303)
+    recipe_count = options.recipe_count if options.recipe_count is not None else (212 if phase7 else 210)
     if not sys.platform.startswith("linux"):
         ap.error("Use Linux; a validação em janela no Windows tem checklist separado.")
     found = shutil.which(options.godot)
@@ -59,8 +65,8 @@ def main() -> int:
         n = len(re.findall(rb"^PASS ", data, re.MULTILINE))
         ok = status == 0 and not FAULT.search(data)
         if name == "check_release":
-            ok = ok and b"303 entradas no Criativo" in data and b"0 falhas" in data
-            ok = ok and b"Receitas est\xc3\xa1ticas testadas 210" in data
+            ok = ok and f"{creative_count} entradas no Criativo".encode() in data and b"0 falhas" in data
+            ok = ok and f"Receitas estáticas testadas {recipe_count}".encode() in data
         detail = f" · {n} PASS explícitos" if n else ""
         print(f"{name}: {'PASS' if ok else 'FALHOU'}{detail} ({log})", flush=True)
         return ok

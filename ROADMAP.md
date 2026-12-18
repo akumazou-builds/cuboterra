@@ -1,5 +1,9 @@
 # Próximos passos
 
+## 0.1.3.7 · energia e alquimia em desenvolvimento
+
+Primeiro circuito: fio, geração de teste, bateria e luminária. Evoluir para gerador eólico ligado ao vento regional e hidrelétrico ligado ao fluxo local, sem varreduras contínuas do mundo. Alquimia começa com a Pedra Filosofal, que carrega baterias consumindo um reagente. Ver [FASE_7.md](FASE_7.md).
+
 ## 0.1.3.6 · multiplayer local experimental
 
 Explorar o mesmo terreno-base em LAN ou numa rede privada Radmin VPN.

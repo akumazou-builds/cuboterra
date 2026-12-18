@@ -1,5 +1,10 @@
 # Histórico do Cuboterra
 
+## 0.1.3.7 · fase 7 em desenvolvimento
+
+- Primeiro circuito elétrico experimental em mundos solo: módulo configurável como fio, gerador de teste, bateria ou lâmpada.
+- Primeiro uso alquímico: a Pedra Filosofal catalisa carvão para carregar uma bateria.
+
 ## 0.1.3.6 · LAN experimental
 
 - Torna a lotação de uma sessão LAN configurável: 2 a 24 jogadores totais, sete por padrão. Acima de sete é experimental.

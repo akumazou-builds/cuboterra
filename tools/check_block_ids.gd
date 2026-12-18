@@ -1,5 +1,5 @@
 extends SceneTree
-## Contrato da 0.1.3.4. Ao ampliar a grade, mantenha os testes de leitura CBT1.
+## Contrato de IDs estáveis e novos estados da 0.1.3.7. Ao ampliar a grade, mantenha os testes de leitura CBT1.
 
 const Ids = preload("res://scripts/core/ids.gd")
 const Blocks = preload("res://scripts/voxel/block_database.gd")
@@ -60,6 +60,7 @@ func _check_constants() -> void:
         196: "COLOR_STONE",
         206: "BIRCH WALNUT BLUE_FLOWER WHITE_FLOWER BOARDS",
         214: "PANELS",
+        254: "ENERGY_MODULE ENERGY_LIT",
         256: "STICK COAL IRON_INGOT GOLD_INGOT COPPER_INGOT DIAMOND BRICK APPLE",
         264: "RAW_MEAT COOKED_MEAT BERRIES PICK_WOOD PICK_STONE PICK_IRON AXE_WOOD AXE_STONE",
         272: "AXE_IRON SHOVEL_WOOD SHOVEL_STONE SHOVEL_IRON SWORD_WOOD SWORD_STONE SWORD_IRON DEBORITE",
@@ -72,7 +73,7 @@ func _check_constants() -> void:
         366: "NUT BREAD APPLE_PIE BERRY_TART MUSHROOM_STEW SHIELD BUCKET WATER_BUCKET",
         374: "DYE",
         384: "BOATS",
-        388: "MILK BROCACO_SEAL BROTA_SEAL VITRAL_SEAL BARAO_SEAL FERRUM_SEAL ARDELUME_SEAL",
+        388: "MILK BROCACO_SEAL BROTA_SEAL VITRAL_SEAL BARAO_SEAL FERRUM_SEAL ARDELUME_SEAL PHILOSOPHER_STONE",
     }
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for start: int in groups:
@@ -89,10 +90,10 @@ func _check_constants() -> void:
 func _check_tables() -> void:
     var blocks := Blocks.DEFS.keys()
     blocks.sort()
-    _check(blocks == range(254), "Grade deve ter IDs de 0 a 253, com 254 e 255 livres")
+    _check(blocks == range(256), "Grade deve ocupar o byte inteiro, com 254 público e 255 interno")
     var items := Items.ITEMS.keys()
     items.sort()
-    _check(items == range(256,395), "Itens devem ocupar 256 a 394")
+    _check(items == range(256,396), "Itens devem ocupar 256 a 395")
     for table in [Blocks.SHAPE, Blocks.EMIT, Blocks.TINTED, Blocks.OPAQUE, Blocks.SOLID,
             Blocks.HARD_BLOCK, Blocks.SOFT_BLOCK]:
         _check(table.size() == 256, "Tabela de blocos fora do limite do byte")
@@ -103,7 +104,7 @@ func _check_tables() -> void:
     for id in items:
         var icon := Items.icon_tile(id)
         _check(icon >= 0 and icon < tile_count, "Ícone fora do atlas %d" % id)
-    for id in range(254):
+    for id in range(256):
         _check(Blocks.is_valid(id) and not Items.ITEMS.has(id), "Colisão ou bloco inválido %d" % id)
         if not Blocks.DEFS.has(id):
             continue
@@ -114,15 +115,21 @@ func _check_tables() -> void:
             var tile: int = Blocks.TILES[id * 3 + face]
             _check(tile == [d.t,d.b,d.s][face] and tile >= 0 and tile < tile_count,
                 "Textura inválida em %d, face %d" % [id,face])
-    for id in [-1,254,255,256,388,389,390,391,392,393,394,395,65535]:
+    for id in [-1,256,388,389,390,391,392,393,394,395,65535]:
         _check(not Blocks.is_valid(id), "ID externo aceito como bloco %d" % id)
 
 
 func _check_inventory() -> void:
     var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91]
-    expected += range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252] + range(256,395)
+    expected += range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,396)
     var palette := Items.creative_list()
+    _check(Ids.PHILOSOPHER_STONE == 395 and palette.count(Ids.PHILOSOPHER_STONE) == 1
+        and Items.max_stack(Ids.PHILOSOPHER_STONE) == 1 and not Items.is_block(Ids.PHILOSOPHER_STONE),
+        "Pedra Filosofal é item não empilhável e aparece uma vez no Criativo")
     _check(palette == expected, "Paleta com ausências, duplicatas ou estados internos")
+    _check(palette.count(Ids.ENERGY_MODULE) == 1 and Ids.ENERGY_LIT not in palette
+        and not Items.is_valid(Ids.ENERGY_LIT) and Blocks.EMIT[Ids.ENERGY_MODULE] == 0
+        and Blocks.EMIT[Ids.ENERGY_LIT] == 13, "Módulo público único; estado aceso interno")
     _check(palette.count(Ids.BROTA_SEAL) == 1 and Items.max_stack(Ids.BROTA_SEAL) == 1,
         "Selo da Raiz Desperta tem um único ID no Criativo e não empilha")
     _check(palette.count(Ids.VITRAL_SEAL) == 1 and Items.max_stack(Ids.VITRAL_SEAL) == 1,
@@ -145,7 +152,7 @@ func _check_inventory() -> void:
         restored.deserialize(JSON.parse_string(JSON.stringify(saved)))
         _check(restored.count_of(id) == count and restored.serialize() == saved,
             "Pilha alterada ao reabrir %d" % id)
-    for id in range(-1,256) + [395,65535]:
+    for id in range(-1,256) + [396,65535]:
         if id in expected:
             continue
         var stack = inv.unpack_slot([id,1,0])
@@ -164,7 +171,7 @@ func _check_storage() -> void:
     _check(Storage.MAGIC == 0x43425431 and Storage.VOLUME == 32768
         and Chunk.SIZE == 16 and Chunk.HEIGHT == 128 and chunk.blocks.size() == 32768,
         "Formato CBT1 alterado")
-    # Exercita todos os bytes, inclusive os dois livres, sem carregar o mundo.
+    # Exercita todos os bytes, inclusive os dois novos estados de energia, sem carregar o mundo.
     for i in range(chunk.blocks.size()):
         chunk.blocks[i] = i % 256
     var folder := ProjectSettings.globalize_path("user://check_ids_%d_%d" % [OS.get_process_id(),Time.get_ticks_usec()])

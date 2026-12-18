@@ -56,6 +56,8 @@ static func _build_items() -> Dictionary:
     d[Ids.FERRUM_SEAL].stack = 1
     d[Ids.ARDELUME_SEAL] = _mat("Selo da Brasa", Atlas.ARDELUME_SEAL)
     d[Ids.ARDELUME_SEAL].stack = 1
+    d[Ids.PHILOSOPHER_STONE] = _mat("Pedra Filosofal", Atlas.PHILOSOPHER_STONE)
+    d[Ids.PHILOSOPHER_STONE].stack = 1
     d[Ids.GLASS_BOTTLE] = _mat("Frasco de vidro",230)
     d[Ids.HONEY_BOTTLE] = _food("Frasco de mel",231,6.0)
     d[Ids.HONEY_BOTTLE]["stack"] = 16
@@ -178,14 +180,14 @@ static func armor_color(id: int) -> Color:
 
 
 static func is_block(id: int) -> bool:
-    return id > 0 and id < 256
+    return id > 0 and id < 256 and id != Ids.ENERGY_LIT
 
 
 static func is_valid(id: int) -> bool:
     if id <= 0:
         return false
     if id < 256:
-        return (id < Ids.BLOCK_COUNT or id == Ids.PETAL or (id >= Ids.CABINET and id < Ids.TURNED) or Ids.decor_item(id)) and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
+        return (id < Ids.BLOCK_COUNT or id == Ids.PETAL or id == Ids.ENERGY_MODULE or (id >= Ids.CABINET and id < Ids.TURNED) or Ids.decor_item(id)) and id != Ids.LONG_GRASS_TOP and not Ids.is_flowing_water(id)
     return ITEMS.has(id)
 
 

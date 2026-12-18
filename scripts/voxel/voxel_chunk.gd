@@ -95,7 +95,7 @@ func _update_ymax() -> void:
 
 func scan_torches() -> void:
     torches.clear()
-    for light_id in [Ids.TORCH, Ids.LANTERN]:
+    for light_id in [Ids.TORCH, Ids.LANTERN, Ids.ENERGY_LIT]:
         var i: int = blocks.find(light_id)
         while i >= 0:
             torches.append(Vector3i(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15)))

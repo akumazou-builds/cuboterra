@@ -1,5 +1,12 @@
 # Verificações da build
 
+## 0.1.3.7 · energia e alquimia
+
+- [x] Verificar catálogo, receita e estados de luz do módulo.
+- [x] Partir e remontar circuito, atravessar fronteira de chunk e preservar carga após salvar.
+- [x] Conferir carvão e carga antes/depois da Pedra Filosofal.
+- [ ] Implementar e testar geração eólica e hidrelétrica ligadas a vento e água.
+
 ## 0.1.3.6 · multiplayer local
 
 - [x] Rodar sete processos juntos na mesma sessão e observar o movimento de cada avatar.

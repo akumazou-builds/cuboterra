@@ -215,6 +215,9 @@ const BLUE_FLOWER := 208
 const WHITE_FLOWER := 209
 const BOARDS := 210
 const PANELS := 214
+# Dois últimos IDs do CBT1; só o estado desligado existe como item.
+const ENERGY_MODULE := 254
+const ENERGY_LIT := 255
 const DYE := 374
 const BOATS := 384
 const MILK := 388
@@ -224,6 +227,7 @@ const VITRAL_SEAL := 391
 const BARAO_SEAL := 392
 const FERRUM_SEAL := 393
 const ARDELUME_SEAL := 394
+const PHILOSOPHER_STONE := 395
 const COLORS := ["vermelho", "amarelo", "azul", "branco", "preto", "laranja", "verde", "violeta", "rosa", "azul-claro"]
 const PAINTS := ["c7443f","eab731","3158b8","eeeae2","393746","df702a","44965a","8443b6","e783a5","63bddc"]
 const WOODS := ["pinheiro", "cerejeira", "bétula", "nogueira"]
@@ -237,6 +241,10 @@ static func panel_base(id: int) -> int:
 
 static func decor_item(id: int) -> bool:
     return (id >= COLOR_WOOL and id < PANELS) or (id >= PANELS and id < PANELS+40 and (id-PANELS)%10 in [0,8])
+
+
+static func is_energy_module(id: int) -> bool:
+    return id == ENERGY_MODULE or id == ENERGY_LIT
 
 
 static func boat_item(id: int) -> bool:
@@ -335,7 +343,7 @@ static func world_difficulty(data: Dictionary) -> int:
 static func creative_catalog(block_ids: Array, item_ids: Array) -> Array:
     var result: Array = []
     for id: int in block_ids:
-        if (id < BLOCK_COUNT or id == PETAL or (id >= CABINET and id < TURNED) or decor_item(id)) and id != FULL_HIVE and id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
+        if (id < BLOCK_COUNT or id == PETAL or id == ENERGY_MODULE or (id >= CABINET and id < TURNED) or decor_item(id)) and id != FULL_HIVE and id != AIR and id != LONG_GRASS_TOP and not is_flowing_water(id):
             result.append(id)
     result.append_array(item_ids)
     result.sort()

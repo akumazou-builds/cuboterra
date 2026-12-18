@@ -1,0 +1,310 @@
+extends Node
+## A rede usa apenas módulos conhecidos nos chunks simulados. Sem varrer terreno
+## ou processar por quadro: os sinais remontam a topologia e um timer paga a energia.
+
+const Ids = preload("res://scripts/core/ids.gd")
+const Grid = preload("res://scripts/systems/energy_grid.gd")
+const MAX_NODES := 128
+const TICK_SECONDS := 1.0
+const _SAVE_VERSION := 1
+const _MAX_COORD := 1048576
+const _MODE_LABELS := ["Condutor", "Gerador", "Bateria", "Lâmpada"]
+
+var _world: Node3D
+var _wake: Timer
+var _nodes: Dictionary[Vector3i, Dictionary] = {}
+var _by_chunk: Dictionary[Vector2i, Dictionary] = {}
+var _active: Dictionary[Vector3i, Dictionary] = {}
+var _groups: Dictionary[Vector3i, Array] = {}
+var _working: Dictionary[Vector3i, bool] = {}
+var _dirty_modes: Dictionary[Vector3i, bool] = {}
+var _dirty_charges: Dictionary[Vector3i, bool] = {}
+var _darken: Dictionary[Vector3i, bool] = {}
+var _visual_write: Dictionary[Vector3i, bool] = {}
+var _topology_dirty := false
+var _settle_pending := false
+
+
+func setup(voxel_world: Node3D, restored: Dictionary) -> void:
+    if _world != null or voxel_world == null:
+        return
+    _world = voxel_world
+    _wake = Timer.new()
+    _wake.one_shot = true
+    _wake.timeout.connect(_on_tick)
+    add_child(_wake)
+    _restore(restored)
+    _world.block_changed.connect(_on_block_changed)
+    _world.simulation_activated.connect(_on_activate)
+    _world.simulation_deactivated.connect(_on_deactivate)
+    # Também permite setup após os chunks iniciais, sem percorrer chunks vazios.
+    for key: Vector2i in _by_chunk.keys():
+        if _world.is_simulation_active(key.x * 16, key.y * 16):
+            _on_activate(key)
+
+
+func cycle(cell: Vector3i) -> String:
+    if not _valid_cell(cell) or _world == null or not _world.is_simulation_active(cell.x, cell.z):
+        return "Módulo fora da área ativa."
+    if not _is_module(_world.get_block(cell.x, cell.y, cell.z)):
+        return ""
+    if not _nodes.has(cell):
+        if not _remember(cell):
+            return "Limite de %d módulos no mundo. Este condutor está inativo." % MAX_NODES
+        _enable(cell)
+    var row: Dictionary = _nodes[cell]
+    var next := (int(row.role) + 1) % _MODE_LABELS.size()
+    row.role = next
+    row.charge = 0
+    _dirty_modes[cell] = true
+    if next != Grid.LAMP:
+        _darken[cell] = true
+    _queue_settle()
+    return "Módulo elétrico: %s" % _MODE_LABELS[next]
+
+
+func role_at(cell: Vector3i) -> int:
+    return int(_nodes[cell].role) if _nodes.has(cell) else -1
+
+
+func charge_at(cell: Vector3i) -> int:
+    return int(_nodes[cell].charge) if _nodes.has(cell) else 0
+
+
+func alchemical_charge_available(cell: Vector3i) -> int:
+    if not _active.has(cell) or role_at(cell) != Grid.BATTERY:
+        return 0
+    if not _world.is_simulation_active(cell.x, cell.z) or not _is_module(_world.get_block(cell.x, cell.y, cell.z)):
+        return 0
+    return Grid.BATTERY_CAPACITY - charge_at(cell)
+
+
+## O chamador verifica e desconta o ingrediente; o timer normal paga o uso.
+func add_alchemical_charge(cell: Vector3i, amount: int) -> int:
+    var accepted := mini(maxi(amount, 0), alchemical_charge_available(cell))
+    if accepted > 0:
+        _nodes[cell].charge += accepted
+        _dirty_charges[cell] = true
+        _queue_settle()
+    return accepted
+
+
+func tracked_count() -> int:
+    return _nodes.size()
+
+
+func is_ticking() -> bool:
+    return _wake != null and not _wake.is_stopped()
+
+
+func save_state() -> Dictionary:
+    var rows := []
+    var cells := _nodes.keys()
+    cells.sort_custom(_before)
+    for cell: Vector3i in cells:
+        var data: Dictionary = _nodes[cell]
+        rows.append([cell.x, cell.y, cell.z, data.role, data.charge])
+    return {"version": _SAVE_VERSION, "nodes": rows}
+
+
+func _restore(restored: Dictionary) -> void:
+    var rows: Variant = restored.get("nodes")
+    if _exact_int(restored.get("version"), _SAVE_VERSION, _SAVE_VERSION) == null or not rows is Array:
+        return
+    for i in range(mini(rows.size(), MAX_NODES)):
+        var row: Variant = rows[i]
+        if not row is Array or row.size() != 5:
+            continue
+        var x: Variant = _exact_int(row[0], -_MAX_COORD, _MAX_COORD)
+        var y: Variant = _exact_int(row[1], 0, 127)
+        var z: Variant = _exact_int(row[2], -_MAX_COORD, _MAX_COORD)
+        var role: Variant = _exact_int(row[3], Grid.WIRE, Grid.LAMP)
+        var charge: Variant = _exact_int(row[4], 0, Grid.BATTERY_CAPACITY)
+        if x == null or y == null or z == null or role == null or charge == null:
+            continue
+        if role != Grid.BATTERY and charge != 0:
+            continue
+        var cell := Vector3i(x, y, z)
+        if not _nodes.has(cell):
+            _remember(cell, role, charge)
+
+
+static func _exact_int(value: Variant, lo: int, hi: int) -> Variant:
+    if not (value is int or value is float) or not is_finite(value) or value < lo or value > hi:
+        return null
+    return int(value) if value == int(value) else null
+
+
+static func _valid_cell(cell: Vector3i) -> bool:
+    return cell.y >= 0 and cell.y < 128 and absi(cell.x) <= _MAX_COORD and absi(cell.z) <= _MAX_COORD
+
+
+static func _key(cell: Vector3i) -> Vector2i:
+    return Vector2i(cell.x >> 4, cell.z >> 4)
+
+
+static func _before(a: Vector3i, b: Vector3i) -> bool:
+    return a.x < b.x if a.x != b.x else (a.y < b.y if a.y != b.y else a.z < b.z)
+
+
+static func _is_module(id: int) -> bool:
+    return id == Ids.ENERGY_MODULE or id == Ids.ENERGY_LIT
+
+
+func _remember(cell: Vector3i, role: int = Grid.WIRE, charge: int = 0) -> bool:
+    if not _valid_cell(cell) or _nodes.size() >= MAX_NODES:
+        return false
+    var key := _key(cell)
+    _nodes[cell] = {"role": role, "charge": charge}
+    if not _by_chunk.has(key):
+        _by_chunk[key] = {}
+    _by_chunk[key][cell] = true
+    return true
+
+
+func _forget(cell: Vector3i) -> void:
+    if not _nodes.erase(cell):
+        return
+    var key := _key(cell)
+    _by_chunk[key].erase(cell)
+    if _by_chunk[key].is_empty():
+        _by_chunk.erase(key)
+    if _active.erase(cell):
+        _topology_dirty = true
+        _queue_settle()
+
+
+func _enable(cell: Vector3i) -> void:
+    if _active.has(cell):
+        return
+    _active[cell] = _nodes[cell]
+    _topology_dirty = true
+    _dirty_modes[cell] = true
+    _queue_settle()
+
+
+func _on_activate(key: Vector2i) -> void:
+    var indexed: Dictionary = _by_chunk.get(key, {})
+    for cell: Vector3i in indexed.keys():
+        var id: int = _world.get_block(cell.x, cell.y, cell.z)
+        if _is_module(id):
+            _enable(cell)
+            if id == Ids.ENERGY_LIT and role_at(cell) != Grid.LAMP:
+                _darken[cell] = true
+        elif id >= 0:
+            _forget(cell)
+    # Recupera cópias incompletas de entidades que deixaram luz gravada no
+    # terreno. Reutiliza somente o índice de emissores já montado na carga.
+    var chunk: Variant = _world.chunks.get(key)
+    if chunk != null:
+        for cell: Vector3i in chunk.torches.duplicate():
+            if not _nodes.has(cell) and _world.get_block(cell.x, cell.y, cell.z) == Ids.ENERGY_LIT:
+                _set_lamp(cell, false)
+
+
+func _on_deactivate(key: Vector2i) -> void:
+    var indexed: Dictionary = _by_chunk.get(key, {})
+    for cell: Vector3i in indexed:
+        if _active.erase(cell):
+            _darken[cell] = true
+            _topology_dirty = true
+    if _topology_dirty:
+        _queue_settle()
+
+
+func _on_block_changed(cell: Vector3i, old_id: int, new_id: int) -> void:
+    if not _is_module(old_id) and not _is_module(new_id):
+        return
+    if _visual_write.has(cell):
+        return
+    if not _is_module(new_id):
+        _forget(cell)
+        return
+    if not _nodes.has(cell):
+        if not _remember(cell):
+            if new_id == Ids.ENERGY_LIT:
+                _set_lamp(cell, false)
+            return
+    if _world.is_simulation_active(cell.x, cell.z):
+        _enable(cell)
+        _dirty_modes[cell] = true
+        _queue_settle()
+    if new_id == Ids.ENERGY_LIT and (not _active.has(cell) or role_at(cell) != Grid.LAMP):
+        _set_lamp(cell, false)
+
+
+func _queue_settle() -> void:
+    if _settle_pending:
+        return
+    _settle_pending = true
+    _settle.call_deferred()
+
+
+func _settle() -> void:
+    if not _settle_pending or not is_inside_tree():
+        return
+    _settle_pending = false
+    for cell: Vector3i in _darken:
+        if not _active.has(cell) or role_at(cell) != Grid.LAMP:
+            _set_lamp(cell, false)
+    _darken.clear()
+    var previous := _groups
+    if _topology_dirty:
+        _topology_dirty = false
+        _groups = {}
+        for group: Array in Grid.components(_active):
+            _groups[group[0]] = group
+    for anchor: Vector3i in _working.keys():
+        if not _groups.has(anchor):
+            _working.erase(anchor)
+    for anchor: Vector3i in _groups:
+        var group: Array = _groups[anchor]
+        var changed: bool = previous.get(anchor) != group
+        if not changed:
+            for cell: Vector3i in group:
+                if _dirty_modes.has(cell) or (_dirty_charges.has(cell) and not _working.has(anchor)):
+                    changed = true
+                    break
+        if changed:
+            _apply(anchor, Grid.preview_group(group, _active))
+    _dirty_modes.clear()
+    _dirty_charges.clear()
+    _schedule_tick()
+
+
+func _on_tick() -> void:
+    if _settle_pending:
+        # Um evento simultâneo não paga energia usando a topologia velha.
+        _settle()
+        return
+    for anchor: Vector3i in _working.keys():
+        _apply(anchor, Grid.step_group(_groups[anchor], _active))
+    _schedule_tick()
+
+
+func _apply(anchor: Vector3i, snapshot: Dictionary) -> void:
+    for cell: Vector3i in snapshot.charge:
+        _active[cell].charge = snapshot.charge[cell]
+    for cell: Vector3i in snapshot.lamps:
+        _set_lamp(cell, snapshot.lamps[cell])
+    if snapshot.needs_tick:
+        _working[anchor] = true
+    else:
+        _working.erase(anchor)
+
+
+func _schedule_tick() -> void:
+    if _working.is_empty():
+        _wake.stop()
+    elif _wake.is_stopped():
+        _wake.start(TICK_SECONDS)
+
+
+func _set_lamp(cell: Vector3i, on: bool) -> void:
+    var id: int = _world.get_block(cell.x, cell.y, cell.z)
+    var wanted := Ids.ENERGY_LIT if on else Ids.ENERGY_MODULE
+    if id == wanted or not _is_module(id):
+        return
+    _visual_write[cell] = true
+    _world.set_block(cell.x, cell.y, cell.z, wanted)
+    _visual_write.erase(cell)

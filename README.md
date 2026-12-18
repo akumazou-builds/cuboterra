@@ -1,4 +1,8 @@
-# Cuboterra 0.1.3.6 · multiplayer local experimental
+# Cuboterra 0.1.3.7 · energia e alquimia
+
+A fase 7 inicia em mundos solo com circuitos elétricos e a Pedra Filosofal. Consulte [FASE_7.md](FASE_7.md). A LAN/TLS da fase anterior continua disponível.
+
+## Cuboterra 0.1.3.6 · multiplayer local experimental
 
 No menu **Multiplayer local**, hospede uma sessão ou entre pelo
 IPv4 e pela porta do anfitrião, em LAN ou numa rede privada do

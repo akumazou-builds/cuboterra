@@ -18,6 +18,9 @@ const DistantSurfaceScript = preload("res://scripts/voxel/distant_surface.gd")
 const ChatScript = preload("res://scripts/ui/command_chat.gd")
 const WeatherScript = preload("res://scripts/systems/weather.gd")
 const FurnaceScript = preload("res://scripts/systems/furnace.gd")
+const EnergyWorldScript = preload("res://scripts/systems/energy_world.gd")
+const ENERGY_ENTITY_KEY := "energy_grid"
+const ALCHEMICAL_CHARGE := 6
 const InventoryScript = preload("res://scripts/player/inventory.gd")
 const StatsScript = preload("res://scripts/player/player_stats.gd")
 const InteractionScript = preload("res://scripts/player/player_interaction.gd")
@@ -58,6 +61,7 @@ var pause_menu: Control = null
 var inventory = null
 var weather: Node3D = null
 var stats = null
+var energy: Node
 ## Conteúdo dos baús: "x,y,z" -> lista de 27 espaços (pilha ou null).
 var chests: Dictionary = {}
 var action_stats: Dictionary = {}
@@ -1201,6 +1205,10 @@ func _on_furnace_block_changed(pos: Vector3i, previous: int, current: int) -> vo
 
 func _world_entities_to_dict(restore := {}) -> Dictionary:
     var out: Dictionary = {}
+    if is_instance_valid(energy):
+        var grid: Dictionary = energy.save_state()
+        if not grid.get("nodes", []).is_empty():
+            out[ENERGY_ENTITY_KEY] = grid
     for key in chests:
         var arr: Array = chests[key]
         var packed: Array = []
@@ -1221,8 +1229,19 @@ func _world_entities_to_dict(restore := {}) -> Dictionary:
 
 func _restore_world_entities() -> void:
     var ents: Dictionary = SaveManager.load_entities(world_id)
+    if not _lan_mode and not hunger_games:
+        var saved_grid: Variant = ents.get(ENERGY_ENTITY_KEY)
+        energy = EnergyWorldScript.new()
+        energy.name = "EnergyGrid"
+        add_child(energy)
+        energy.setup(world, saved_grid if saved_grid is Dictionary else {})
+        interaction.energy_controls_enabled = true
+        interaction.energy_configuration_requested.connect(cycle_energy_module)
+        interaction.alchemical_charge_requested.connect(charge_energy_alchemically)
     interaction.paintings.restore(ents)
     for key in ents:
+        if key == ENERGY_ENTITY_KEY:
+            continue
         var e = ents[key]
         if e is Dictionary and e.get("type",3)==6:
             var coords:=str(key).split(",")
@@ -1241,6 +1260,35 @@ func _restore_world_entities() -> void:
             for i in range(mini(27, src.size())):
                 arr[i] = inventory.unpack_slot(src[i])
             chests[str(key)] = arr
+
+
+## A interação de uso já limita a ação à mira e à mão ativa.
+func cycle_energy_module(cell: Vector3i) -> bool:
+    if not started or _leaving or _lan_mode or hunger_games or not is_instance_valid(energy):
+        return false
+    var notice: String = energy.cycle(cell)
+    if notice.is_empty():
+        return false
+    hud.add_message(notice)
+    return true
+
+
+## O carvão só é consumido após a bateria aceitar carga. A pedra é catalisador.
+func charge_energy_alchemically(cell: Vector3i) -> bool:
+    if not started or _leaving or _lan_mode or hunger_games or not is_instance_valid(energy):
+        return false
+    if not creative and inventory.count_of(Ids.COAL) == 0:
+        hud.add_message("A Pedra Filosofal precisa de um carvão para carregar a bateria.")
+        return false
+    var accepted: int = energy.add_alchemical_charge(cell, ALCHEMICAL_CHARGE)
+    if accepted <= 0:
+        hud.add_message("Aponte a Pedra Filosofal para uma bateria ativa com espaço para carga.")
+        return false
+    if not creative:
+        inventory.remove_item(Ids.COAL, 1)
+    player.swing_arm(1)
+    hud.add_message("Bateria carregada por alquimia: +%d." % accepted)
+    return true
 
 
 # ------------------------------------------------------------------ salvar / sair

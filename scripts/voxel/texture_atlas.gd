@@ -9,6 +9,9 @@ const VITRAL_SEAL := 314
 const BARAO_SEAL := 315
 const FERRUM_SEAL := 316
 const ARDELUME_SEAL := 317
+const ENERGY_OFF := 318
+const ENERGY_ON := 319
+const PHILOSOPHER_STONE := 320
 const ATLAS_SIZE := TILE_SIZE * 16
 
 const AtlasData = preload("res://scripts/voxel/atlas_data.gd")
@@ -354,7 +357,59 @@ static func _expanded(base: Image) -> Image:
     BaraoSealIcon.draw(out, Vector2i((BARAO_SEAL & 15) * TILE_SIZE, (BARAO_SEAL >> 4) * TILE_SIZE))
     FerrumSealIcon.draw(out, Vector2i((FERRUM_SEAL & 15) * TILE_SIZE, (FERRUM_SEAL >> 4) * TILE_SIZE))
     ArdelumeSealIcon.draw(out, Vector2i((ARDELUME_SEAL & 15) * TILE_SIZE, (ARDELUME_SEAL >> 4) * TILE_SIZE))
+    _energy_tile(out, ENERGY_OFF, false)
+    _energy_tile(out, ENERGY_ON, true)
+    _philosopher_stone(out)
     return out
+
+
+static func _energy_tile(image: Image, tile: int, powered: bool) -> void:
+    # Gerador do atlas expandido: ardósia rebocada, contatos de cobre e louça com visor.
+    var p := Vector2i((tile & 15) * TILE_SIZE, (tile >> 4) * TILE_SIZE)
+    image.fill_rect(Rect2i(p, Vector2i(32, 32)), Color("34373d"))
+    image.fill_rect(Rect2i(p + Vector2i(2, 2), Vector2i(28, 28)), Color("5a5c61"))
+    image.fill_rect(Rect2i(p + Vector2i(2, 2), Vector2i(28, 2)), Color("74777a"))
+    image.fill_rect(Rect2i(p + Vector2i(2, 28), Vector2i(28, 2)), Color("48494f"))
+    for stone: Vector2i in [Vector2i(4, 8), Vector2i(23, 6), Vector2i(6, 24), Vector2i(24, 23)]:
+        image.fill_rect(Rect2i(p + stone, Vector2i(4, 2)), Color("505258"))
+    for side: int in [4, 22]:
+        image.fill_rect(Rect2i(p + Vector2i(side, 13), Vector2i(6, 8)), Color("54362b"))
+        image.fill_rect(Rect2i(p + Vector2i(side, 13), Vector2i(6, 3)), Color("a76643"))
+    image.fill_rect(Rect2i(p + Vector2i(7, 7), Vector2i(18, 18)), Color("4b352d"))
+    image.fill_rect(Rect2i(p + Vector2i(8, 8), Vector2i(16, 16)), Color("b4704d"))
+    image.fill_rect(Rect2i(p + Vector2i(8, 8), Vector2i(16, 2)), Color("deaa71"))
+    image.fill_rect(Rect2i(p + Vector2i(8, 22), Vector2i(16, 2)), Color("794b38"))
+    image.fill_rect(Rect2i(p + Vector2i(11, 11), Vector2i(10, 10)), Color("232c31"))
+    image.fill_rect(Rect2i(p + Vector2i(12, 12), Vector2i(8, 8)), Color("f4b34b" if powered else "39525b"))
+    if powered:
+        image.fill_rect(Rect2i(p + Vector2i(14, 13), Vector2i(4, 6)), Color("ffee9c"))
+        image.fill_rect(Rect2i(p + Vector2i(13, 15), Vector2i(6, 2)), Color("ffee9c"))
+    else:
+        image.fill_rect(Rect2i(p + Vector2i(13, 15), Vector2i(6, 2)), Color("68818a"))
+
+
+static func _philosopher_stone(image: Image) -> void:
+    # Pedra magenta lapidada com aro alquímico de ouro: deixa o fundo transparente.
+    var p := Vector2i((PHILOSOPHER_STONE & 15) * TILE_SIZE, (PHILOSOPHER_STONE >> 4) * TILE_SIZE)
+    var widths := [2, 4, 5, 6, 6, 6, 6, 6, 5, 4, 3, 2]
+    for j in range(widths.size()):
+        var y := j + 2
+        var half_width: int = widths[j]
+        for x in range(8 - half_width, 8 + half_width):
+            var ink := Color("a12b65")
+            var left := 8 - half_width
+            var right := 7 + half_width
+            if x == left or x == right or j == 0 or j == widths.size() - 1:
+                ink = Color("562738")
+            elif x == left + 1 or x == right - 1 or j == 1 or j == widths.size() - 2:
+                ink = Color("ffd583" if x < 8 and y < 9 else "bf784b")
+            elif x + y < 15:
+                ink = Color("ea689e")
+            elif x - y > 2 or y > 9:
+                ink = Color("6d204a")
+            if (x == 7 and y in [5, 6, 7, 8, 9]) or (x in [5, 6, 8, 9] and y == 7):
+                ink = Color("ffd0b8" if x == 7 and y == 7 else "f38db5")
+            image.fill_rect(Rect2i(p + Vector2i(x, y) * 2, Vector2i(2, 2)), ink)
 
 
 static func _brocaco_seal(image: Image) -> void:

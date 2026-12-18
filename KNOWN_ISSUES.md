@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## 0.1.3.7 · primeiro recorte elétrico
+
+O gerador de teste tem produção fixa: vento regional e fluxo de água ainda não geram eletricidade. Redes simulam apenas os módulos ativos de mundos solo; o protótipo LAN da fase 6 não sincroniza energia ou alquimia. A validação visual em janela continua pendente.
+
 ## 0.1.3.6 · multiplayer local
 
 A sessão LAN/Radmin guarda e sincroniza construções com tábuas. Não sincroniza combate, criaturas, baús, crafting, relógio ou clima. O estoque de tábuas é o único inventário LAN. Só o host grava o mundo. O host precisa permanecer no mundo. A lotação configurável é um teto de conexões, não garantia de desempenho. Windows em dois PCs pelo adaptador Radmin, firewall e redes com latência real permanecem sem verificação. Use rede VPN privada só com pessoas de confiança; cada convite é individual e deve ser enviado de modo privado.
