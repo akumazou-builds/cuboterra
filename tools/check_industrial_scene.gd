@@ -154,6 +154,26 @@ func _run() -> void:
     await _click()
     _check(paused and not player.input_enabled and is_instance_valid(industry.get("_panel")),
         "menu nativo da bancada pausa mundo e bloqueia comando")
+    var panel: Window = industry.get("_panel")
+    var take_output: Button = panel.find_child("TakeOutput", true, false)
+    var row: Dictionary = industry.get_row(BENCH)
+    for slot in range(inventory.SIZE):
+        inventory.slots[slot] = Stack.new(Ids.STONE, 64)
+    # Stone sorts before cobble: stone cannot fit, but two cobble can.
+    inventory.slots[0] = Stack.new(Ids.COBBLE, 62)
+    row.output[Ids.STONE] = 4
+    row.output[Ids.COBBLE] = 5
+    industry.call("_refresh_panel")
+    _check(not take_output.disabled, "retirada disponível quando há espaço para parte de um item")
+    take_output.pressed.emit()
+    _check(inventory.count_of(Ids.COBBLE) == 64 and row.output.get(Ids.COBBLE) == 3
+            and row.output.get(Ids.STONE) == 4, "retirada pula a pilha bloqueada e transfere só o que cabe")
+    _check(take_output.disabled, "painel desabilita retirada quando nenhuma pilha cabe")
+    inventory.slots[1] = null
+    industry.call("_refresh_panel")
+    take_output.pressed.emit()
+    _check(inventory.count_of(Ids.STONE) == 34 * 64 + 4 and not row.output.has(Ids.STONE)
+            and row.output.get(Ids.COBBLE) == 3, "liberar um espaço permite retirar o estoque restante por tipo")
     industry.call("_close")
     _check(not paused and player.input_enabled, "fechar menu retoma mundo e controle")
     await create_timer(.25).timeout

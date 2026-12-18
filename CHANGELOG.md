@@ -2,6 +2,7 @@
 
 ## Oficina industrial · revisão da fase 7
 
+- Funis não travam por um tipo sem vaga. O painel retira só o que cabe e avisa quando falta espaço. O guincho não reage à reativação de chunks e preserva um comando pendente de abertura ou fechamento no save.
 - Melhora a leitura de entrada e saída, a carga no painel e o feedback sonoro da oficina. O dispensador não repete um pulso ao reabrir o mundo ou recarregar um chunk.
 - O guincho 3×3 ganha manivela de três voltas que funciona sem bateria, preservando o motor elétrico.
 - Inclui pistões, bancada automática, prensa, triturador, funil, dispensador e guincho.

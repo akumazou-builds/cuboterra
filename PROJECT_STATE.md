@@ -4,6 +4,8 @@
 
 A continuação da fase 7 adiciona 14 kits, com circuitos simples separados da alimentação. A oficina, a porta de quatro aderentes e a porta de guincho rodam em mundos solo. Veja [OFICINA_INDUSTRIAL.md](OFICINA_INDUSTRIAL.md).
 
+O funil deixa passar itens compatíveis com o baú, mesmo com outros tipos bloqueados. A retirada manual respeita o espaço real da mochila. Na porta 3×3, carregar ou descarregar a fonte não aciona o motor; pedidos feitos antes de salvar podem ser retomados.
+
 A fase 7 tem circuito elétrico solo, recarga por Pedra Filosofal, transmutação de tulameenita e bancada com três poções. A Pedra é liberada pelos seis selos no modo Sobrevivência. Eólica e hidrelétrica respondem ao ambiente. As missões de clérigos, magos e bruxas liberam livros de nível distinto, com casas de clérigo e mago próprias em mundos novos.
 
 O polimento inclui as duas mãos e três modos de câmera, modelos próprios de escudo, arco, barcos, ferramentas e consumíveis, além dos três especialistas e sete chefes. Veja [FASE_7.md](FASE_7.md) para o registro de validação. Janela e áudio físico ainda não verificados; sem nova exportação.

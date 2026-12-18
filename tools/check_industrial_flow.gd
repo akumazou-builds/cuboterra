@@ -171,6 +171,28 @@ func _run() -> void:
     _check(_count(BENCH,"output",Ids.PLANKS) == 0 and _count(TAKE,"input",Ids.PLANKS) == 0
         and _game.drops.events.size() == 1 and _energy.charge_at(BENCH_BAT) == 5, "transporte termina sem cópia, queda ou consumo extra")
 
+    var full: Array = []
+    for slot in range(26):
+        full.append(Stack.new(Ids.STONE, 64))
+    full.append(Stack.new(Ids.PLANKS, 63))
+    _game.chests[CHEST] = full
+    Stock.put(_row(TAKE).input, Ids.DIRT, 1)
+    Stock.put(_row(TAKE).input, Ids.PLANKS, 2)
+    _industry.wake_near(CHEST)
+    _check(await _until(func() -> bool: return _chest_count(CHEST, Ids.PLANKS) == 64),
+        "funil enche a pilha compatível mesmo quando o primeiro tipo não cabe")
+    _check(_count(TAKE, "input", Ids.DIRT) == 1 and _count(TAKE, "input", Ids.PLANKS) == 1,
+        "itens sem espaço continuam no funil, sem perda nem duplicação")
+    full[0] = null
+    _industry.wake_near(CHEST)
+    _check(await _until(func() -> bool: return _chest_count(CHEST, Ids.DIRT) == 1),
+        "evento de espaço livre faz o funil retomar o tipo em espera")
+    full[1] = null
+    _industry.wake_near(CHEST)
+    _check(await _until(func() -> bool: return _count(TAKE, "input", Ids.PLANKS) == 0),
+        "espaço adicional esvazia o funil sem repetir a produção")
+    _game.chests[CHEST] = [Stack.new(Ids.PLANKS, 4)]
+
     var saved: Dictionary = JSON.parse_string(JSON.stringify({"industry": _industry.save_state(), "energy": _energy.save_state()}))
     _industry.free()
     _energy.free()

@@ -33,7 +33,9 @@ Funis movem um item de cada vez, sem usar bateria. O buffer aceita até
 quatro tipos e 16 unidades por tipo (ou menos, se a pilha já for menor),
 sem pintura, encantamento ou desgaste. A saída cheia pausa sem gastar
 insumos nem carga. O dispensador solta um item por pulso, não lança
-projéteis. Para depositar pelo painel, deixe o ingrediente na mão.
+projéteis. Para depositar pelo painel, deixe o ingrediente na mão. Se um
+tipo não cabe no baú, o funil tenta transportar outro. O painel também
+retira apenas o que cabe na mochila, sem perder o restante.
 
 ## Porta 2×2
 
@@ -61,7 +63,10 @@ Um movimento elétrico custa seis unidades. Sinal alto tem prioridade
 sobre a manivela; desligue-o antes de girar. O guincho não move se o
 painel estiver incompleto, se o curso estiver bloqueado ou se um chunk
 necessário estiver inativo. Em vez de ficar no fundo do vão, o painel
-inteiro sobe.
+inteiro sobe. Carregar ou descarregar a região da alavanca, por si só,
+não move o painel. Ao voltar, alterne o comando para pedir outro
+movimento. Um movimento solicitado antes de salvar continua pendente
+se faltava carga ou se havia um bloqueio.
 
 Referência de pesquisa: [demonstração do extensor vertical em uma porta de pistões](https://www.youtube.com/watch?v=pZhJRU44Jys).
 A oficina usa uma solução própria, sem importar mapa, código ou assets.

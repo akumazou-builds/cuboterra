@@ -2,6 +2,8 @@
 
 A fase 7 inicia em mundos solo com circuitos elétricos e a Pedra Filosofal. Consulte [FASE_7.md](FASE_7.md). A LAN/TLS da fase anterior continua disponível.
 
+A [oficina industrial experimental](OFICINA_INDUSTRIAL.md) traz máquinas, funis e duas portas nos mundos solo.
+
 ## Cuboterra 0.1.3.6 · multiplayer local experimental
 
 No menu **Multiplayer local**, hospede uma sessão ou entre pelo

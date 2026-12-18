@@ -73,15 +73,21 @@ func count_of(id: int) -> int:
 
 
 func can_add(id: int, count: int) -> bool:
+    return room_for(id) >= count
+
+
+func room_for(id: int) -> int:
+    if Ids.is_petal(id):
+        id = Ids.PETAL
     var maxs: int = ItemDB.max_stack(id)
     var room: int = 0
     for i in range(SIZE):
         var s = slots[i]
         if s == null:
             room += maxs
-        elif s.id == id:
-            room += maxs - s.count
-    return room >= count
+        elif maxs > 1 and s.id == id:
+            room += maxi(0, maxs - s.count)
+    return room
 
 
 ## Remove `count` itens do tipo `id`; retorna false (sem alterar nada) se não houver o suficiente.

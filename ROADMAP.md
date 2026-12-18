@@ -2,7 +2,7 @@
 
 ## Expansão industrial · fase 7
 
-Oficina mecânica, controles de sinal e duas portas experimentais. A validação gráfica e a integração futura ao multiplayer permanecem separadas. Ver [OFICINA_INDUSTRIAL.md](OFICINA_INDUSTRIAL.md).
+Oficina mecânica, controles de sinal e duas portas experimentais. O fluxo de estoque parcial e a passagem do guincho por fronteiras de chunk foram testados em Godot. A validação gráfica e a integração futura ao multiplayer permanecem separadas. Ver [OFICINA_INDUSTRIAL.md](OFICINA_INDUSTRIAL.md).
 
 ## 0.1.3.7 · energia, alquimia e polimento nos fontes
 

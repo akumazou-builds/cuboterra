@@ -259,11 +259,35 @@ func _run() -> void:
         await _free_fixture()
         quit(1)
         return
+    var source_chunk := Vector2i(0, -1)
+    world.chunks[source_chunk].simulating = false
+    world.simulation_deactivated.emit(source_chunk)
+    await _wait_seconds(.45)
+    _check(_matches(true) and _charge() == 6 and industry.get_row(SWITCH).level,
+        "descarregar alavanca não fecha o painel nem gasta carga")
+    world.chunks[source_chunk].simulating = true
+    world.simulation_activated.emit(source_chunk)
+    await _wait_seconds(.45)
+    _check(_matches(true) and _charge() == 6 and industry.get_row(HOIST).last_input,
+        "retorno da alavanca restaura leitura sem movimentar a porta")
     game.place_actor(Vector3(-0.5, 2.05, 0.5))
     _check(industry.manual(SWITCH), "alavanca restaurada pede descer sobre o vão ocupado")
     var tried_actor := await _wait_until(func() -> bool: return _reason().contains("obstru"))
     _check(tried_actor and _matches(true) and _route_clear() and _charge() == 6 and not game.player.body.overlaps(world, game.player.body.pos),
         "um ator veta todo o painel; sem esmagamento, edição parcial ou débito")
+    var saved_pending: Dictionary = industry.save_state()
+    _check(saved_pending.get("pending_hoists", {}).get("0,8,0") == false
+        and saves.save_entities(world_id, {"industrial_workshop": saved_pending, "energy_grid": energy.save_state()})
+        and world.save_modified_chunks() == 0, "salva pedido legítimo enquanto o jogador bloqueia a porta")
+    await _free_fixture()
+    if not _check(_boot(true), "reabre a arena com pedido de fechar salvo"):
+        await _free_fixture()
+        quit(1)
+        return
+    game.place_actor(Vector3(-0.5, 2.05, 0.5))
+    await _wait_seconds(.45)
+    _check(_matches(true) and _charge() == 6 and not industry.get_row(HOIST).demand,
+        "pedido de fechar sobrevive ao save, ainda sem passar pelo jogador")
     game.place_actor(PARKED)
     _check(await _wait_until(func() -> bool: return _matches(false)),
         "sair da lateral do vão faz retry local sem religar a alavanca")

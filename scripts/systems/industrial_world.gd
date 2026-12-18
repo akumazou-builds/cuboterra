@@ -66,6 +66,7 @@ func setup(game: Node, world: Node3D, energy: Node, restored: Dictionary = {}) -
     _energy.industrial_supply_changed.connect(_power_changed)
     var cells: Variant = restored.get("cells", [])
     var saved_turns: Variant = restored.get("cranks",{})
+    var saved_hoists: Variant = restored.get("pending_hoists", {})
     if restored.get("v",0) == 1 and cells is Array:
         for raw: Variant in cells.slice(0, LIMIT):
             if raw is Array and raw.size() == 10:
@@ -84,6 +85,10 @@ func setup(game: Node, world: Node3D, energy: Node, restored: Dictionary = {}) -
                 row.output = Stock.sanitize(raw[7])
                 row.extended = raw[8] == true and kind in ["piston", "sticky", "hoist"]
                 row.demand = row.extended
+                if saved_hoists is Dictionary and kind == "hoist":
+                    var pending: Variant = saved_hoists.get(_cell_key(point))
+                    if pending is bool:
+                        row.demand = pending
                 if saved_turns is Dictionary and kind == "hoist":
                     row.crank_turns = maxi(0,_integer(saved_turns.get(_cell_key(point),0),0,CRANK_TURNS-1))
                 row.level = raw[9] == true and kind in ["switch","repeater","inverter"]
@@ -133,17 +138,23 @@ static func _cell_key(cell: Vector3i) -> String:
 func save_state() -> Dictionary:
     var cells: Array = []
     var turns := {}
+    var pending_hoists := {}
     var keys := _rows.keys()
     keys.sort_custom(_before)
     for cell: Vector3i in keys:
         var row: Dictionary = _rows[cell]
         cells.append([cell.x,cell.y,cell.z,row.kind,row.dir,row.recipe,row.input.duplicate(),row.output.duplicate(),
             row.extended,row.level])
-        if row.kind == "hoist" and row.crank_turns > 0:
-            turns[_cell_key(cell)] = row.crank_turns
+        if row.kind == "hoist":
+            if row.crank_turns > 0:
+                turns[_cell_key(cell)] = row.crank_turns
+            if row.demand != row.extended:
+                pending_hoists[_cell_key(cell)] = row.demand
     var state := {"v":1, "cells":cells}
     if not turns.is_empty():
         state["cranks"] = turns
+    if not pending_hoists.is_empty():
+        state["pending_hoists"] = pending_hoists
     return state
 
 static func _before(a: Vector3i, b: Vector3i) -> bool:
@@ -248,6 +259,8 @@ func _queue_signals(live := false) -> void:
         _settle_signals.call_deferred()
 
 func _settle_signals() -> void:
+    if not _signal_queued:
+        return
     _signal_queued = false
     var live := _signal_live and not _signal_quiet
     _signal_live = false
@@ -287,9 +300,10 @@ func _settle_signals() -> void:
                     row.pulse = true
                     _wake(cell)
             elif row.kind == "hoist":
-                # Sem uma borda elétrica, o estado manual permanece mesmo se
-                # outro circuito mudar a topologia.
-                if high != row.last_input:
+                # Reconstruir o circuito não equivale a acionar a porta.
+                # O nível mostrado acompanha a rede; só uma borda ao vivo
+                # substitui uma decisão manual ou um pedido já gravado.
+                if live and high != row.last_input:
                     row.demand = high
                     row.crank_turns = 0
                     _show(cell)
@@ -348,6 +362,10 @@ func _wake_above_passage(cell: Vector3i) -> void:
 func _level(cell: Vector3i, active: bool, live := true) -> void:
     var row: Dictionary = _active[cell]
     if row.level != active:
+        # Fecha a leitura inicial da rede antes de um comando real no
+        # mesmo frame, sem confundir montagem com o clique do jogador.
+        if live and _signal_quiet:
+            _settle_signals()
         row.level = active
         _show(cell)
         _queue_signals(live)
@@ -549,20 +567,7 @@ func _funnel(cell: Vector3i,row:Dictionary)->bool:
         if sent:
             _wake(below)
     else:
-        var slots := _slots(below)
-        var id := Stock.first(row.input)
-        if id > 0:
-            for i in slots.size():
-                var stack: Variant = slots[i]
-                if stack == null:
-                    slots[i] = Stack.new(id,1)
-                elif stack.id == id and Stock.accepts_stack(stack) and stack.count < Items.max_stack(id):
-                    stack.count += 1
-                else:
-                    continue
-                Stock.take(row.input,id,1)
-                sent = true
-                break
+        sent = _send_to_chest(row.input, _slots(below))
     if sent:
         row.message = "Moveu um item."
         wake_near(below)
@@ -581,6 +586,29 @@ func _funnel(cell: Vector3i,row:Dictionary)->bool:
                 slots[i] = null
             return true
     row.message = "Esperando um item acima ou uma saída livre."
+    return false
+
+# Tentamos os tipos que realmente cabem; um tipo bloqueado não paralisa o funil.
+func _send_to_chest(buffer: Dictionary, slots: Array) -> bool:
+    if slots.is_empty():
+        return false
+    var ids := buffer.keys()
+    ids.sort()
+    for id: int in ids:
+        var empty := -1
+        for i in slots.size():
+            var stack: Variant = slots[i]
+            if stack == null:
+                if empty == -1:
+                    empty = i
+            elif stack.id == id and Stock.accepts_stack(stack) and stack.count < Items.max_stack(id):
+                if not Stock.take(buffer,id,1):
+                    return false
+                stack.count += 1
+                return true
+        if empty != -1 and Stock.take(buffer,id,1):
+            slots[empty] = Stack.new(id,1)
+            return true
     return false
 
 func manual(cell: Vector3i) -> bool:
@@ -723,8 +751,8 @@ func _refresh_panel() -> void:
         var may_deposit := Stock.accepts_stack(held) and Stock.can_put(row.input, held.id, 1)
         ui.deposit_one.disabled = not may_deposit
         ui.deposit_many.disabled = not may_deposit
-        ui.take_output.disabled = row.output.is_empty()
-        ui.take_input.disabled = row.input.is_empty()
+        _set_take_state(ui.take_output, row.output)
+        _set_take_state(ui.take_input, row.input)
 
     if initial or (previous is BaseButton and previous.disabled):
         _focus_panel_later.call_deferred(_panel, _panel_preferred_focus(ui))
@@ -905,16 +933,33 @@ func _deposit(limit: int) -> void:
             wake_near(_panel_cell)
     _refresh_panel()
 
+func _first_retrievable(buffer: Dictionary) -> Vector2i:
+    var ids := buffer.keys()
+    ids.sort()
+    for id: int in ids:
+        var count := mini(int(buffer[id]), _game.inventory.room_for(id))
+        if count > 0:
+            return Vector2i(id, count)
+    return Vector2i.ZERO
+
+func _set_take_state(button: Button, buffer: Dictionary) -> void:
+    var pick := _first_retrievable(buffer)
+    button.disabled = pick.y == 0
+    if buffer.is_empty():
+        button.tooltip_text = "Este estoque está vazio."
+    elif button.disabled:
+        button.tooltip_text = "Sem espaço na mochila para estes itens."
+    else:
+        button.tooltip_text = "Retirar %d× %s." % [pick.y, Items.item_name(pick.x)]
+
 func _take(from_input: bool) -> void:
     var row: Dictionary = _active[_panel_cell]
     var buffer: Dictionary = row.input if from_input else row.output
-    var id := Stock.first(buffer)
-    if id > 0:
-        var count: int = buffer[id]
-        if _game.inventory.can_add(id,count):
-            Stock.take(buffer,id,count)
-            _game.inventory.add_item(id,count)
-            wake_near(_panel_cell)
+    var pick := _first_retrievable(buffer)
+    if pick.y > 0 and Stock.take(buffer, pick.x, pick.y):
+        _game.inventory.add_item(pick.x, pick.y)
+        row.message = "Retirou %d× %s." % [pick.y, Items.item_name(pick.x)]
+        wake_near(_panel_cell)
     _refresh_panel()
 
 func _buffer_label(buffer: Dictionary) -> String:

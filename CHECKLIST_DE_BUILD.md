@@ -8,6 +8,7 @@
 - [x] Testar guincho 3×3, passagem com colisão do jogador, bloqueio seguro e save CBT1 reaberto.
 - [x] Conferir pulso único do dispensador ao reabrir saves e reativar chunks.
 - [x] Conferir foco e leitura de estado, receita e carga no painel; validar os seis efeitos da oficina em PCM e no cache.
+- [x] Conferir estoque misto em baú cheio, retirada parcial na mochila e guincho durante a saída e o retorno do chunk da alavanca.
 - [ ] Validar controles, aparência e som da oficina em janela do Windows.
 
 ## 0.1.3.7 · energia e alquimia
