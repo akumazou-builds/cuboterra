@@ -21,7 +21,7 @@ static func accepts(id: int) -> bool:
 
 
 static func accepts_stack(stack: Stack) -> bool:
-    return stack != null and stack.count > 0 and stack.art.is_empty() and stack.protection == 0 \
+    return stack != null and stack.count > 0 and stack.art.is_empty() and stack.protection == 0 and stack.sharpness == 0 \
         and stack.durability == 0 and accepts(stack.id)
 
 

@@ -33,6 +33,8 @@ const RISE_GRAVITY := 2.0 * JUMP_HEIGHT / (JUMP_RISE_TIME * JUMP_RISE_TIME)
 # Perfil de queda por tick, convertido para a física do Godot em blocos/s.
 const FALL_TICKS_PER_SECOND := 20.0
 const FALL_TICK_DRAG := 0.98
+const SLOW_FALL_SPEED := 2.0
+const SLOW_FALL_GRAVITY := 4.0
 const FALL_TICK_GRAVITY := 0.08
 const FALL_TERMINAL_SPEED := FALL_TICK_GRAVITY * FALL_TICK_DRAG * FALL_TICKS_PER_SECOND / (1.0 - FALL_TICK_DRAG)
 const JUMP_V := 2.0 * JUMP_HEIGHT / JUMP_RISE_TIME
@@ -1213,6 +1215,12 @@ func _gravity_displacement(delta: float) -> float:
         if delta <= 0.0:
             return distance
         velocity.y = 0.0
+    if stats != null and stats.has_slow_falling():
+        # Clamp the existing descent even when the effect starts mid-air.
+        var initial := maxf(velocity.y, -SLOW_FALL_SPEED)
+        var ramp := minf(delta, (initial + SLOW_FALL_SPEED) / SLOW_FALL_GRAVITY)
+        velocity.y = maxf(-SLOW_FALL_SPEED, initial - SLOW_FALL_GRAVITY * ramp)
+        return distance + (initial + velocity.y) * 0.5 * ramp - SLOW_FALL_SPEED * (delta - ramp)
     var drag_rate: float = -log(FALL_TICK_DRAG) * FALL_TICKS_PER_SECOND
     var retention: float = exp(-drag_rate * delta)
     var speed_above_terminal: float = velocity.y + FALL_TERMINAL_SPEED
@@ -1223,6 +1231,9 @@ func _gravity_displacement(delta: float) -> float:
 func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
     # queda
     var landed_now: bool = body.on_floor and not was_floor
+    if stats != null and stats.has_slow_falling() and velocity.y <= 0.0 and not flying and not in_water:
+        # On expiry a new fall begins here, rather than counting distance already protected.
+        fall_peak = body.pos.y
     if body.on_floor or in_water or flying:
         if landed_now and not in_water and not flying:
             var dist: float = fall_peak - body.pos.y

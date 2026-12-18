@@ -1,10 +1,10 @@
 extends RefCounted
 ## Encantamentos aplicáveis por comando no mundo solo.
-## A Proteção usa o mesmo atributo das armaduras encantadas na bancada.
 
 const ItemDB = preload("res://scripts/systems/item_database.gd")
-const USAGE := "Uso: /enchant [@s] protection [1–4]"
-const LEVELS := ["1", "2", "3", "4"]
+const USAGE := "Uso: /enchant [@s] <protection|sharpness> [nível]"
+const LEVELS := ["1", "2", "3", "4", "5"]
+const ROMAN := ["I", "II", "III", "IV", "V"]
 
 
 static func apply(game: Node, args: PackedStringArray) -> String:
@@ -15,24 +15,38 @@ static func apply(game: Node, args: PackedStringArray) -> String:
         enchant_index = 2
     if args.size() < enchant_index + 1 or args.size() > enchant_index + 2:
         return _tr(USAGE)
-    var enchantment := args[enchant_index].to_lower()
-    if enchantment not in ["protection", "minecraft:protection", "cuboterra:protection", "proteção", "protecao"]:
-        return _tr("Encantamento indisponível. Tente protection.")
+    var enchantment := args[enchant_index].to_lower().trim_prefix("minecraft:").trim_prefix("cuboterra:")
+    var protection := enchantment in ["protection", "proteção", "protecao"]
+    var sharpness := enchantment in ["sharpness", "afiação", "afiacao"]
+    if not protection and not sharpness:
+        return _tr("Encantamento indisponível. Tente protection ou sharpness.")
     var level := 1
     if args.size() == enchant_index + 2:
-        if args[enchant_index + 1] not in LEVELS:
-            return _tr("O nível de Proteção deve estar entre 1 e 4.")
-        level = int(args[enchant_index + 1])
+        var rank := LEVELS.find(args[enchant_index + 1])
+        if rank < 0 or (protection and rank == 4):
+            return _tr("O nível de Proteção deve estar entre 1 e 4." if protection else "O nível de Afiação deve estar entre 1 e 5.")
+        level = rank + 1
 
     var stack = game.inventory.get_stack(game.interaction.active_slot())
-    if (stack == null or ItemDB.armor_piece(stack.id) < 0 or stack.count != 1
-            or stack.durability <= 0 or stack.durability > ItemDB.max_durability(stack.id)):
-        return _tr("Segure uma peça de armadura utilizável na mão ativa.")
-    if stack.protection >= level:
-        return _tr("Esta armadura já tem Proteção de nível igual ou superior.")
-    stack.protection = level
+    var usable: bool = (stack != null and stack.count == 1
+        and stack.durability > 0 and stack.durability <= ItemDB.max_durability(stack.id))
+    var result := ""
+    if protection:
+        if not usable or ItemDB.armor_piece(stack.id) < 0:
+            return _tr("Segure uma peça de armadura utilizável na mão ativa.")
+        if stack.protection >= level:
+            return _tr("Esta armadura já tem Proteção de nível igual ou superior.")
+        stack.protection = level
+        result = _tr("Proteção %s aplicada: %s.")
+    else:
+        if not usable or not ItemDB.is_sword(stack.id):
+            return _tr("Segure uma espada utilizável na mão ativa.")
+        if stack.sharpness >= level:
+            return _tr("Esta espada já tem Afiação de nível igual ou superior.")
+        stack.sharpness = level
+        result = _tr("Afiação %s aplicada: %s.")
     game.inventory.changed.emit()
-    return _tr("Proteção %s aplicada: %s.") % [["I", "II", "III", "IV"][level - 1], ItemDB.item_name(stack.id)]
+    return result % [ROMAN[level - 1], ItemDB.item_name(stack.id)]
 
 
 static func _tr(message: String) -> String:

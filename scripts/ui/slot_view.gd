@@ -17,6 +17,7 @@ var selected: bool = false
 var output_only: bool = false
 var stack = null
 var _art := ""
+var _sharpness := 0
 var _shown := Vector4i(-2,0,0,0)
 
 var _icon: TextureRect = null
@@ -123,8 +124,10 @@ func set_stack(s) -> void:
     stack = s
     var next := Vector4i(-1,0,0,0) if s == null else Vector4i(s.id,s.count,s.durability,s.protection)
     var art: String = s.art if s!=null else ""
-    if next == _shown and art==_art:
+    var sharpness: int = s.sharpness if s != null else 0
+    if next == _shown and art == _art and sharpness == _sharpness:
         return
+    _sharpness = sharpness
     _art = art
     _shown = next
     if s == null:
@@ -165,6 +168,8 @@ func _refresh_tooltip() -> void:
     var protection := protection_label(stack.protection)
     if not protection.is_empty():
         tooltip_text += "\n" + protection
+    if stack.sharpness > 0:
+        tooltip_text += "\n" + tr("Afiação %s") % ["I", "II", "III", "IV", "V"][stack.sharpness - 1]
     var bonus := roundi((ItemDB.enchantability(stack.id) - 1.0) * 100.0)
     if bonus > 0:
         tooltip_text += "\n" + tr("Encantabilidade: +%d%% de efeito de Proteção") % bonus

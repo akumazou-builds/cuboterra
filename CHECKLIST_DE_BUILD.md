@@ -1,5 +1,11 @@
 # Verificações da build
 
+## Comandos solo
+
+- [x] Rodar testes de chat, efeitos, encantamentos, invocação, placar, regras, inventário e renascimento em perfis descartáveis.
+- [ ] Repetir HUD de títulos, placar e barras no Windows.
+
+
 ## Mira e Espectador
 
 - [x] Validar o clique do meio e o giro da roda separadamente no motor.

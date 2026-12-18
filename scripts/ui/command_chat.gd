@@ -3,6 +3,15 @@ extends PanelContainer
 
 signal closed
 
+const CommandBossbar = preload("res://scripts/systems/command_bossbar.gd")
+const CommandSound = preload("res://scripts/systems/command_sound.gd")
+const CommandSpawn = preload("res://scripts/systems/command_spawn.gd")
+const CommandGameRules = preload("res://scripts/systems/command_game_rules.gd")
+const CommandItem = preload("res://scripts/systems/command_item.gd")
+const CommandTags = preload("res://scripts/systems/command_tags.gd")
+const CommandScoreboard = preload("res://scripts/systems/command_scoreboard.gd")
+const CommandSummon = preload("res://scripts/systems/command_summon.gd")
+const CommandTitle = preload("res://scripts/systems/command_title.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
@@ -10,6 +19,19 @@ const CommandEnchant = preload("res://scripts/systems/command_enchant.gd")
 const PlayerStats = preload("res://scripts/player/player_stats.gd")
 const HISTORY_LIMIT := 32
 const COMMANDS := {
+    "tag": "/tag <@s|@p|@a> <add|remove> <tag> · /tag <target> list",
+    "scoreboard": "/scoreboard <objectives|players> …",
+    "trigger": "/trigger <objective> [add|set <value>]",
+    "execute": "/execute <if|unless> <score|entity> … [run <command>]",
+    "summon": "/summon <entity> [x y z]",
+    "title": CommandTitle.USAGE,
+    "setworldspawn": "/setworldspawn [x y z]",
+    "spawnpoint": "/spawnpoint [@s] [x y z]",
+    "gamerule": "/gamerule [rule] [true|false]",
+    "item": "/item replace entity @s <slot> <with <item> [count]|from entity @s <slot>>",
+    "playsound": "/playsound <sound> <source> @s [x y z [volume [pitch]]]",
+    "stopsound": "/stopsound @s [source|* [sound]]",
+    "bossbar": "/bossbar <add|remove|list|get|set> …",
     "help": "/help [command]",
     "pos": "/pos",
     "village": "/village",
@@ -22,6 +44,9 @@ const COMMANDS := {
     "clear": "/clear [@s] [item] [maxCount]",
     "enchant": "/enchant [@s] <enchantment> [level]",
     "effect": "/effect <give|clear> @s [effect] [seconds] [amplifier]",
+    "random": "/random <value|roll> <min..max>",
+    "damage": "/damage @s <amount> [generic]",
+    "kill": "/kill [@s]",
     "setblock": "/setblock <x> <y> <z> <block> [keep]",
     "fill": "/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [keep]",
     "teleport": "/tp [@s] <x> <y> <z>",
@@ -38,13 +63,16 @@ const ALIASES := {
     "dificuldade": "difficulty", "dar": "give", "tp": "teleport",
     "raio": "lightning", "salvar": "save", "save-all": "save",
 }
-const SPECTATOR_COMMANDS := ["help", "pos", "village", "locate", "teleport", "save", "seed", "list"]
+const SPECTATOR_COMMANDS := ["help", "pos", "village", "locate", "teleport", "save", "seed", "list", "random"]
+const RANDOM_BOUND := 1000000
+const MAX_COMMAND_DAMAGE := 1000.0
 const MAX_FILL_CELLS := 128
 const EFFECT_NAMES := {
     "speed": "Velocidade", "slowness": "Lentidão", "jump_boost": "Salto ampliado",
     "water_breathing": "Respiração aquática", "resistance": "Resistência",
     "regeneration": "Regeneração", "poison": "Veneno",
     "instant_health": "Cura instantânea", "instant_damage": "Dano instantâneo",
+    "slow_falling": "Queda lenta", "saturation": "Saturação",
 }
 # Materiais comuns, sem estado especial, suporte próprio ou simulação.
 const BUILD_BLOCKS := [Ids.DIRT, Ids.STONE, Ids.COBBLE, Ids.LOG_OAK, Ids.PLANKS,
@@ -65,16 +93,24 @@ const ITEM_IDS := {
     "powered_rail": Ids.POWERED_TRACK,
 }
 
+var _scoreboard = CommandScoreboard.new()
+var _tags = CommandTags.new()
 var game: Node
 var input: LineEdit
 var _log: RichTextLabel
 var _entries: Array[String] = []
 var _history: Array[String] = []
 var _history_index: int = 0
+var _command_rng := RandomNumberGenerator.new()
 
 
 func setup(game_world: Node) -> void:
     game = game_world
+    if not game._lan_mode and not game.hunger_games and not game.solo_spectator:
+        _scoreboard.setup(game.meta, game.hud)
+        _tags.setup(game.meta)
+        CommandBossbar.restore(game)
+    _command_rng.randomize()
     theme = UI.get_theme()
     var panel: StyleBoxFlat = UI.box(Color(0.06, 0.10, 0.12, 0.97), Color("#65776d"), 1, 12)
     panel.set_corner_radius_all(8)
@@ -202,10 +238,14 @@ func _help(args: PackedStringArray) -> String:
         if COMMANDS.has(key) and (not game.solo_spectator or key in SPECTATOR_COMMANDS):
             if key in ["setblock", "fill"]:
                 return _usage(key) + "\n" + tr("Construção criativa: só ar livre na área carregada, sem substituição, até %d blocos.") % MAX_FILL_CELLS
+            if key == "scoreboard":
+                return _usage(key) + "\n/scoreboard objectives add <id> <dummy|trigger> [name]\n/scoreboard objectives setdisplay sidebar [id]\n/scoreboard players set <holder> <id> <score>\n/scoreboard players enable @s <id>"
+            if key == "execute":
+                return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait"
             if key == "effect":
                 return _usage(key) + "\n" + tr("Efeitos disponíveis: %s.") % ", ".join(PlayerStats.EFFECTS)
             if key == "enchant":
-                return _usage(key) + "\n" + tr("Encantamento disponível: protection (1–4), em armaduras.")
+                return _usage(key) + "\n" + tr("Encantamentos: protection (1–4) em armaduras; sharpness (1–5) em espadas.")
             return _usage(key)
         return tr("Comando indisponível. Use /help.")
     var lines := PackedStringArray()
@@ -215,7 +255,7 @@ func _help(args: PackedStringArray) -> String:
     return "\n".join(lines)
 
 
-func _command(text: String) -> String:
+func _command(text: String, depth: int = 0) -> String:
     if game._lan_mode:
         return tr("Comandos de mundo só funcionam no modo solo.")
     if game.hunger_games and not game.spectator:
@@ -227,7 +267,52 @@ func _command(text: String) -> String:
     var key := _canonical(raw)
     if game.solo_spectator and key not in SPECTATOR_COMMANDS:
         return tr("Comando indisponível. Use /help.")
+    if key in ["scoreboard", "trigger", "execute", "tag"] and game.hunger_games:
+        return tr("Placar e execução condicional só funcionam nos mundos solo comuns.")
     match key:
+        "bossbar":
+            return CommandBossbar.apply(game, key + text.strip_edges().substr(args[0].length()))
+        "playsound":
+            return CommandSound.play(game, args)
+        "stopsound":
+            return CommandSound.stop(game, args)
+        "setworldspawn", "spawnpoint":
+            return CommandSpawn.execute(game, key, args)
+        "gamerule":
+            return CommandGameRules.apply(game, args)
+        "item":
+            return CommandItem.apply(game, args, _item_id)
+        "summon":
+            return CommandSummon.apply(game, args)
+        "title":
+            return CommandTitle.apply(game, key + text.strip_edges().substr(args[0].length()))
+        "tag":
+            return _tags.command(args, _usage(key))
+        "scoreboard":
+            return _scoreboard.command(args, game.hud, _usage(key))
+        "trigger":
+            return _scoreboard.trigger(args, game.hud, _usage(key))
+        "execute":
+            if depth >= 4:
+                return tr("Comandos encadeados demais.")
+            var predicate: Array = _tags.predicate(args) if args.size() >= 3 and args[2] == "entity" else _scoreboard.predicate(args)
+            if predicate.is_empty():
+                return _usage(key)
+            var end: int = predicate[1]
+            if args.size() != end and (args.size() < end + 2 or args[end] != "run"):
+                return _usage(key)
+            if not predicate[0]:
+                return tr("Condição não satisfeita.")
+            if args.size() == end:
+                return tr("Condição satisfeita.")
+            # Preserve quoted/multi-space text (for /title, /say, etc.).
+            var cursor := 0
+            var normalized := text.strip_edges().replace("\t", " ")
+            for i in range(end + 1):
+                while cursor < normalized.length() and normalized[cursor] == " ":
+                    cursor += 1
+                cursor += args[i].length()
+            return _command(normalized.substr(cursor), depth + 1)
         "help":
             return _help(args)
         "village":
@@ -264,6 +349,12 @@ func _command(text: String) -> String:
             return _clear(args)
         "effect":
             return _effect(args)
+        "random":
+            return _random(args)
+        "damage":
+            return _damage(args)
+        "kill":
+            return _kill(args)
         "enchant":
             return CommandEnchant.apply(game, args)
         "setblock", "fill":
@@ -413,9 +504,49 @@ func _effect(args: PackedStringArray) -> String:
     if not game.stats.give_effect(id, float(seconds), amplifier):
         return tr("Não foi possível aplicar o efeito.")
     var name_text := tr(EFFECT_NAMES.get(id, id))
-    if id in ["instant_health", "instant_damage"]:
+    if id in PlayerStats.INSTANT_EFFECTS:
         return tr("Efeito aplicado: %s %d.") % [name_text, amplifier + 1]
     return tr("Efeito aplicado: %s %d por %d s.") % [name_text, amplifier + 1, seconds]
+
+
+func _random(args: PackedStringArray) -> String:
+    if args.size() != 3 or args[1] not in ["value", "roll"]:
+        return _usage("random")
+    var ends := args[2].split("..", true)
+    if ends.size() > 2 or not ends[0].is_valid_int() or not ends[-1].is_valid_int():
+        return _usage("random")
+    var lower := int(ends[0])
+    var upper := int(ends[-1])
+    if lower < -RANDOM_BOUND or upper > RANDOM_BOUND or lower > upper:
+        return tr("Use um intervalo crescente entre −%d e %d.") % [RANDOM_BOUND, RANDOM_BOUND]
+    var result := _command_rng.randi_range(lower, upper)
+    if args[1] == "roll":
+        return tr("Você sorteou %d (%d–%d).") % [result, lower, upper]
+    return tr("Valor aleatório: %d.") % result
+
+
+func _damage(args: PackedStringArray) -> String:
+    if args.size() < 3 or args.size() > 4 or args[1] != "@s" or not args[2].is_valid_float():
+        return _usage("damage")
+    if args.size() == 4 and _registry_id(args[3]) != "generic":
+        return _usage("damage")
+    if game.spectator:
+        return tr("Comando indisponível. Use /help.")
+    var amount := float(args[2])
+    if not is_finite(amount) or amount <= 0.0 or amount > MAX_COMMAND_DAMAGE:
+        return tr("O dano deve ser maior que 0 e no máximo %d.") % int(MAX_COMMAND_DAMAGE)
+    var health_before: float = game.stats.health
+    if not game.stats.damage(amount):
+        return tr("Nenhum dano foi aplicado.")
+    return tr("Dano recebido: %.2f.") % (health_before - float(game.stats.health))
+
+
+func _kill(args: PackedStringArray) -> String:
+    if args.size() > 2 or (args.size() == 2 and args[1] != "@s"):
+        return _usage("kill")
+    if game.spectator:
+        return tr("Comando indisponível. Use /help.")
+    return tr("Você morreu.") if game.stats.kill() else tr("Você já está morto.")
 
 
 func _clear(args: PackedStringArray) -> String:

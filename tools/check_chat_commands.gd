@@ -178,6 +178,44 @@ func _run() -> void:
     game.solo_spectator = false
     _check(game.stats.effect_level("speed") == -1, "effect respeita restrição do espectador solo")
 
+    TranslationServer.set_locale("en")
+    var oracle := RandomNumberGenerator.new()
+    oracle.seed = 58231
+    chat._command_rng.seed = 58231
+    var exact := true
+    for i in 24:
+        exact = exact and chat._command("random value -3..6") == "Random value: %d." % oracle.randi_range(-3, 6)
+    _check(exact, "random usa todo o intervalo inteiro inclusivo do gerador isolado")
+    _check(chat._command("random roll -2..-2") == "You rolled -2 (-2–-2)."
+        and chat._command("random value 8") == "Random value: 8.", "random aceita negativos e intervalos de um único valor")
+    _check("ascending range" in chat._command("random roll 8..2")
+        and "ascending range" in chat._command("random roll -1000001..1")
+        and "Usage:" in chat._command("random value ..2")
+        and "Usage:" in chat._command("random reset *"), "random rejeita intervalo inválido e sequências que não existem")
+    game.solo_spectator = true
+    _check(chat._command("random value 5") == "Random value: 5." and "usage" not in chat._command("damage @s 5").to_lower(),
+        "espectador sorteia, mas não recebe comandos de dano")
+    game.solo_spectator = false
+
+    game.stats.health = 20.0
+    game.stats.invuln = 0.0
+    chat._command("effect give @s resistance")
+    var damage_result: String = chat._command("damage @s 2.5 minecraft:generic")
+    _check(is_equal_approx(game.stats.health, 18.0) and damage_result == "Damage taken: 2.00.", "damage usa resistência e informa dano real")
+    chat._command("damage @s 2.5")
+    chat._command("damage @a 2.5")
+    chat._command("damage @s 1001")
+    chat._command("damage @s 1 attack")
+    _check(is_equal_approx(game.stats.health, 18.0), "damage respeita invulnerabilidade e rejeita argumentos não suportados")
+    chat._command("effect clear @s")
+    game.stats.hunger = 10.0
+    game.stats.exhaustion = 1.0
+    var fed: String = chat._command("effect give @s saturation 30 1")
+    _check(game.stats.hunger > 10.0 and game.stats.exhaustion < 1.0 and not " for " in fed, "saturation alimenta já, sem anunciar temporizador")
+    chat._command("effect give @s slow_falling 4 0")
+    _check(game.stats.effect_level("slow_falling") == 0 and "slow_falling" in chat._command("help effect"), "slow_falling aceita o ID real e aparece na ajuda")
+    chat._command("effect clear @s")
+
     for locale in ["en", "es", "zh_CN", "pt_BR"]:
         TranslationServer.set_locale(locale)
         var expected := {"en": "Seed:", "es": "Semilla:", "zh_CN": "种子：", "pt_BR": "Semente:"}
@@ -185,6 +223,25 @@ func _run() -> void:
         var prefixes := {"en": "Applied effect:", "es": "Efecto aplicado:", "zh_CN": "已施加效果：", "pt_BR": "Efeito aplicado:"}
         _check(chat._command("effect give @s speed").begins_with(prefixes[locale]), "resposta do efeito em " + locale)
         chat._command("effect clear @s")
+        var random_prefixes := {"en": "Random value:", "es": "Valor aleatorio:", "zh_CN": "随机值：", "pt_BR": "Valor aleatório:"}
+        _check(chat._command("random value 4").begins_with(random_prefixes[locale]), "resposta do sorteio em " + locale)
+    game._lan_mode = true
+    chat._command("kill @s")
+    _check(not game.stats.dead, "kill continua bloqueado em LAN")
+    game._lan_mode = false
+    chat._command("gamemode creative")
+    chat._command("effect give @s resistance 30 4")
+    game.stats.invuln = 10.0
+    chat._command("kill @a")
+    _check(not game.stats.dead and game.creative, "kill rejeita seletor não suportado")
+    var deaths_before: int = int(game.action_stats.get("Mortes", 0))
+    chat.open("/kill @s")
+    chat._submit("/kill @s")
+    _check(game.stats.dead and game.stats.health == 0.0 and game._death.visible and not chat.visible
+        and int(game.action_stats.get("Mortes", 0)) == deaths_before + 1
+        and game.stats.effect_level("resistance") == -1, "kill ignora resistência/Criativo e dispara morte real uma vez")
+    chat._command("kill")
+    _check(int(game.action_stats.get("Mortes", 0)) == deaths_before + 1, "kill repetido não conta outra morte")
     root.get_node("Sfx").stop_playback()
     await create_timer(0.2).timeout
     print("CHAT COMMANDS ", checks - failures, "/", checks)

@@ -15,9 +15,10 @@ const WARD_DAMAGE_FACTOR := 0.80
 const EFFECT_MIN_SECONDS := 1.0
 const EFFECT_MAX_SECONDS := 3600.0
 const EFFECT_MAX_AMPLIFIER := 4
+const INSTANT_EFFECTS := ["instant_health", "instant_damage", "saturation"]
 const EFFECTS := [
     "speed", "slowness", "jump_boost", "water_breathing", "resistance",
-    "regeneration", "poison", "instant_health", "instant_damage",
+    "regeneration", "poison", "instant_health", "instant_damage", "slow_falling", "saturation",
 ]
 var _command_effects: Dictionary = {}
 
@@ -26,6 +27,7 @@ var hunger: float = 20.0
 var exhaustion: float = 0.0
 var air: float = 10.0
 var regen_timer: float = 0.0
+var natural_regeneration_enabled := true
 var starve_timer: float = 0.0
 var drown_timer: float = 0.0
 var invuln: float = 0.0
@@ -66,11 +68,21 @@ func damage(amount: float, ignore_invuln: bool = false) -> bool:
             return false
     health = maxf(0.0, health - amount * factor)
     invuln = 0.5
-    changed.emit()
     if health <= 0.0:
-        dead = true
-        _command_effects.clear()
-        died.emit()
+        return kill()
+    changed.emit()
+    return true
+
+
+## Explicit command kill uses the same death handler without combat protections.
+func kill() -> bool:
+    if dead:
+        return false
+    health = 0.0
+    dead = true
+    _command_effects.clear()
+    changed.emit()
+    died.emit()
     return true
 
 
@@ -101,6 +113,10 @@ func give_effect(id: String, seconds: float, amplifier: int = 0) -> bool:
         return true
     if id == "instant_damage":
         return damage(float(6 << amplifier), true)
+    if id == "saturation":
+        exhaustion = 0.0
+        eat(float(amplifier + 1))
+        return true
     _command_effects[id] = {"seconds": seconds, "amplifier": amplifier, "elapsed": 0.0}
     if id == "water_breathing":
         air = MAX_AIR
@@ -133,6 +149,10 @@ func movement_effect_factor() -> float:
 
 func jump_effect_bonus() -> float:
     return 0.45 * (effect_level("jump_boost") + 1)
+
+
+func has_slow_falling() -> bool:
+    return effect_level("slow_falling") >= 0
 
 
 func can_breathe_underwater() -> bool:
@@ -177,7 +197,7 @@ func restore_command_effects(data: Variant) -> void:
     if dead or not data is Dictionary:
         return
     for id: String in EFFECTS:
-        if id.begins_with("instant_"):
+        if id in INSTANT_EFFECTS:
             continue
         var effect: Variant = data.get(id)
         if not effect is Dictionary:
@@ -215,6 +235,12 @@ static func _read_duration(value: Variant, maximum: float) -> float:
     return clampf(float(value), 0.0, maximum)
 
 
+func set_natural_regeneration(enabled_now: bool) -> void:
+    if natural_regeneration_enabled != enabled_now:
+        natural_regeneration_enabled = enabled_now
+        regen_timer = 0.0
+
+
 ## difficulty: 0 pacífico, 1 fácil, 2 normal, 3 complicado, 4 difícil.
 func tick(delta: float, difficulty: int) -> void:
     if dead:
@@ -232,14 +258,14 @@ func tick(delta: float, difficulty: int) -> void:
     if difficulty == 0:
         hunger = MAX_HUNGER
         exhaustion = 0.0
-        if health < MAX_HEALTH:
+        if natural_regeneration_enabled and health < MAX_HEALTH:
             heal(delta * 0.5)
         return
     if exhaustion >= 4.0:
         exhaustion -= 4.0
         hunger = maxf(0.0, hunger - 1.0)
         changed.emit()
-    if hunger >= 18.0 and health < MAX_HEALTH:
+    if natural_regeneration_enabled and hunger >= 18.0 and health < MAX_HEALTH:
         regen_timer += delta
         if regen_timer >= 3.0:
             regen_timer = 0.0

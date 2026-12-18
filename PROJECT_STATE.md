@@ -2,6 +2,8 @@
 
 Veja [FASE_9.md](FASE_9.md). Inglês é a língua padrão; o catálogo cobre menus e interfaces de jogo nos quatro idiomas disponíveis, sem alterar o formato dos mundos ou IDs. [COMANDOS.md](COMANDOS.md) descreve o subconjunto solo inspirado no Minecraft Java.
 
+Os comandos cobrem 35 de 90 nomes da referência Java 1.21.11, com escopo solo parcial. Placar, tags, barras, regras, pontos de renascimento e Afiação persistem no mundo. Não há promessa de paridade ou sincronização LAN.
+
 ## Cuboterra 0.1.3.8 · fase 8
 
 Veja [FASE_8.md](FASE_8.md). A fase começa com limite de FPS por escolha e economia fora de foco, preservando o formato dos mundos.

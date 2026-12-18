@@ -36,7 +36,7 @@ func _first_empty() -> int:
 
 
 ## Adiciona itens; retorna a quantidade que NÃO coube.
-func add_item(id: int, count: int, durability: int = -1, protection: int = 0, art := "") -> int:
+func add_item(id: int, count: int, durability: int = -1, protection: int = 0, art := "", sharpness := 0) -> int:
     if Ids.is_petal(id):
         id = Ids.PETAL
     var left: int = count
@@ -57,7 +57,7 @@ func add_item(id: int, count: int, durability: int = -1, protection: int = 0, ar
         if e < 0:
             break
         var n2: int = mini(maxs, left)
-        slots[e] = Stack.new(id, n2, durability, protection, art)
+        slots[e] = Stack.new(id, n2, durability, protection, art, sharpness)
         left -= n2
     changed.emit()
     return left
@@ -166,8 +166,10 @@ static func pack_slot(s) -> Variant:
     if s == null:
         return null
     var packed := [s.id,s.count,s.durability,s.protection]
-    if not s.art.is_empty():
+    if not s.art.is_empty() or s.sharpness > 0:
         packed.append(s.art)
+    if s.sharpness > 0:
+        packed.append(s.sharpness)
     return packed
 
 
@@ -180,7 +182,11 @@ func unpack_slot(e) -> Variant:
     if not ItemDB.is_valid(id):
         return null
     var cnt: int = clampi(int(e[1]), 1, maxi(1, ItemDB.max_stack(id)))
-    return Stack.new(id, cnt, int(e[2]), int(e[3]) if e.size() > 3 else 0, e[4] if e.size()>4 and e[4] is String else "")
+    # Os manifests JSON podem devolver float mesmo para números inteiros.
+    var raw: Variant = e[5] if e.size() > 5 else 0
+    var sharpness: int = int(raw) if (raw is int or raw is float) and float(raw) in [1.0, 2.0, 3.0, 4.0, 5.0] else 0
+    return Stack.new(id, cnt, int(e[2]), int(e[3]) if e.size() > 3 else 0,
+        e[4] if e.size() > 4 and e[4] is String else "", sharpness)
 
 
 func serialize() -> Array:

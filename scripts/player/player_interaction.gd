@@ -479,7 +479,7 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
         return false
     var s = inventory.get_stack(active_slot())
     var item_id: int = s.id if s != null else Ids.AIR
-    var damage := hand_damage(item_id, active_hand)
+    var damage := hand_damage(item_id, active_hand, s.sharpness if s != null else 0)
     if player.consume_jump_critical():
         damage *= 1.5
         message.emit(tr("Golpe crítico! ×1,5"))
@@ -503,8 +503,10 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
     return true
 
 
-func hand_damage(id: int, hand: int) -> float:
+func hand_damage(id: int, hand: int, sharpness := 0) -> float:
     var damage: float = ItemDB.attack_damage(id)
+    if sharpness > 0 and ItemDB.is_sword(id):
+        damage += 0.5 * float(mini(sharpness, 5)) + 0.5
     return damage if hand == Settings.preferred_hand else damage * NON_PREFERRED_DAMAGE
 
 
@@ -1126,4 +1128,4 @@ func _drop_selected(whole: bool) -> void:
     var protection: int = s.protection
     inventory.consume_from_slot(active_slot(), n)
     var dir: Vector3 = -player.head.global_transform.basis.z
-    drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection, s.art)
+    drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection, s.art, s.sharpness)

@@ -15,9 +15,12 @@ game language. Command keywords stay the same across languages.
 | `/weather <clear\|rain\|thunder\|drizzle\|snow>` | Forces the selected weather; no duration argument. |
 | `/give [@s] <id\|item> [1–64]` | Adds to the local inventory. Use a Cuboterra numeric ID or a supported name such as `apple`, `minecraft:oak_planks`, `stone`, or `shield`. |
 | `/clear [@s] [item] [maxCount]` | Removes matching items, including equipped slots. Specifying an item and count `0` counts matches without removing anything. |
-| `/enchant [@s] protection [1–4]` | Applies real Protection to armor in the active hand. It cannot downgrade a piece. |
+| `/enchant [@s] <protection\|sharpness> [level]` | Applies Protection I–IV to armor or Sharpness I–V to swords in the active hand. Neither can be downgraded. |
 | `/effect give @s <effect> [seconds] [amplifier]` | Applies one of the effects below. Defaults: 30 seconds and amplifier 0 (level I). Bounds: 1–3600 seconds, amplifier 0–4. |
 | `/effect clear @s [effect]` | Clears one matching command effect, or all command effects if no name is given. Does not clear potions from the brewing system. |
+| `/random <value\|roll> <min..max>` | Draws a local integer from the inclusive range, limited to −1,000,000 through 1,000,000. A single integer is also accepted. No named sequences or reset command. |
+| `/damage @s <amount> [generic]` | Applies up to 1,000 damage points through the local player's health system. Existing invulnerability, Ward, Resistance and Creative rules still apply. |
+| `/kill [@s]` | Ends the local player's life through the normal death flow, including in Creative. Does not target other players or mobs. |
 | `/tp [@s] <x> <y> <z>`, `/teleport` | Absolute or relative `~` coordinates, loaded and unobstructed destinations only. Example: `/tp @s ~ ~8 ~`. |
 | `/setblock <x> <y> <z> <block> [keep]` | Places one simple block in loaded outdoor air, in solo Creative. |
 | `/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [keep]` | Same rules as `/setblock`; validates the entire box before placing up to 128 cells. |
@@ -27,6 +30,41 @@ game language. Command keywords stay the same across languages.
 | `/save`, `/save-all` | Requests saving the local world. |
 | `/say <message>`, `/me <message>` | Writes to the local chat and HUD. |
 
+### Additional solo world commands
+
+| Command | Implemented behavior |
+| --- | --- |
+| `/summon <entity> [x y z]` | Spawns an actual creature nearby or at finite absolute/relative coordinates in a free, loaded area (48-block limit). Sheep, cows, oxen, horses, ponies, rabbits, deer, bees, squirrels, snow guardians, zombies and skeletons. Passive animals use existing persistence; hostiles follow normal despawn. No arbitrary entity data. |
+| `/setworldspawn [x y z]`, `/spawnpoint [@s] [x y z]` | Set the world or personal respawn anchor on a loaded dry floor. Death tries personal, then world, then the original location if blocked; opening a world alive does not move the player. |
+| `/gamerule [rule] [true\|false]` | Persistent rules: `advance_time`, `advance_weather`, `natural_health_regeneration` and their `minecraft:` or legacy names. Disabling natural healing does not suppress effects. Keep-inventory/drop rules are unchanged. |
+| `/item replace entity @s <slot> with <item> [count]` | Replaces one actual inventory/equipment slot; `air` clears it. Or use `from entity @s <slot>` to copy an existing stack, including its durability, enchantments and artwork. No block targets or item components. |
+| `/tag <@s\|@p\|@a> <list\|add <tag>\|remove <tag>>` | Persistent local player tags (max 64). Selectors can filter the player with `tag=` or `tag=!`. |
+| `/scoreboard objectives add <id> <dummy\|trigger> [label]` | Persistent objectives. Also `list`, `remove`, `modify <id> displayname <label>` and `setdisplay sidebar [id]`. |
+| `/scoreboard players <set\|add\|remove\|get\|reset\|list\|operation\|enable> …` | Real signed 32-bit scores for the local player and named counters. Arithmetic and swap supported. At most 32 objectives and 64 holders each. |
+| `/trigger <objective> [add\|set <value>]` | A trigger objective must be enabled using `/scoreboard players enable @s <objective>` for each invocation. |
+| `/execute <if\|unless> score <holder> <objective> matches <range> [run <command>]` | Check a score or compare two score holders with `=`, `<`, `<=`, `>`, `>=`. Also supports `if/unless entity @s[tag=<name>]`. Runs a supported command only when its condition passes; nesting limited to four. No other execution contexts or automation. |
+| `/title <@s\|@p\|@a> <title\|subtitle\|actionbar> <text>` | Shows text in the real HUD. Also supports `times <fadeIn> <stay> <fadeOut>`, `clear` and `reset`. Plain text and literal JSON/SNBT text, not rich components. |
+| `/bossbar <add\|remove\|list\|get\|set> …` | Persistent custom HUD bars: name, max, value, visibility, color, style and solo viewer. Add a viewer with `/bossbar set <id> players @s`. |
+| `/playsound <sound> <source> @s [x y z [volume [pitch]]]`, `/stopsound @s [source\|* [sound]]` | Plays Cuboterra sounds such as `cuboterra:craft` by name on the actual SFX bus. Supports local/spatial playback and stops matching command voices without interrupting normal sounds. No Minecraft sound assets. |
+
+Examples:
+
+```text
+/scoreboard objectives add caves dummy Cave runs
+/scoreboard objectives setdisplay sidebar caves
+/scoreboard players add @s caves 1
+/execute if score @s caves matches 1.. run title @s title Expedition started
+/item replace entity @s weapon.mainhand with iron_sword
+/enchant @s sharpness 5
+/effect give @s slow_falling 60
+/summon minecraft:horse ~2 ~ ~
+```
+
+Sharpness is saved in an optional stack field. An earlier build can open the
+world but will not keep Sharpness if it writes the inventory back; use a copy
+when testing older builds. The Creative catalogue and gameplay quests do not
+require command-granted equipment.
+
 Building commands accept dirt, stone, cobblestone, oak logs, oak planks,
 polished stone, bricks, glass, and concrete (or their numeric IDs).
 They never replace an existing block or edit underground. They reject a
@@ -34,9 +72,10 @@ box reaching an unloaded column, encounter barrier, occupied space, painting,
 rail, or machine. They do not implement Minecraft's replacement modes.
 
 Available effect IDs: `speed`, `slowness`, `jump_boost`, `water_breathing`,
-`resistance`, `regeneration`, `poison`, `instant_health`, and `instant_damage`.
-The first seven affect actual movement, breathing, damage or health over
-time. Instant effects change health immediately and have no lasting timer.
+`resistance`, `regeneration`, `poison`, `slow_falling`, `instant_health`,
+`instant_damage`, and `saturation`. Timed effects affect actual movement,
+breathing, damage or health over time. Instant effects change health or
+hunger immediately and have no lasting timer.
 You can give an effect with a `minecraft:` prefix; this still uses
 Cuboterra's game rules and duration limits. Timed command effects are
 stored with the solo player and continue after reopening the world. The
@@ -52,10 +91,12 @@ See the [Java command coverage matrix](COMPATIBILIDADE_COMANDOS.md) for the pinn
 
 These are Cuboterra commands inspired by
 [Minecraft's documented game commands](https://www.minecraft.net/en-us/article/minecraft-commands).
-This is not a Java Edition compatibility layer. Selectors beyond local
-`@s`, tagged item data, functions, command blocks, dimensions, teams,
-scoreboards, server administration, and commands not listed by **/help**
-are not implemented by this pass.
+See Mojang's [random syntax](https://feedback.minecraft.net/hc/en-us/articles/19703470383757-Minecraft-Java-Edition-1-20-2)
+and [damage syntax](https://feedback.minecraft.net/hc/en-us/articles/13987663727757-Minecraft-Java-Edition-1-19-4)
+for the original command behaviors.
+This is not a Java Edition compatibility layer. Arbitrary components and
+NBT, functions, command blocks, dimensions, teams, server administration,
+and commands not listed by **/help** are outside this release.
 
 Automated checks: `tools/check_chat_commands.gd` on Godot Standard 4.8.
 Use a new disposable `XDG_DATA_HOME` under `/tmp`; never use a real save.

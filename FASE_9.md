@@ -21,6 +21,10 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
   A fonte original é do [projeto Noto CJK](https://github.com/notofonts/noto-cjk);
   o subconjunto renomeado é distribuído com a licença OFL 1.1 ao lado.
 
+## Comandos e mecânicas solo
+
+[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 35 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
+
 ## Validação
 
 - `tools/check_localization.gd`: 23 verificações com a cena principal e a

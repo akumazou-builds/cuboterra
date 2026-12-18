@@ -16,7 +16,9 @@ const VoxelWorldScript = preload("res://scripts/voxel/voxel_world.gd")
 const PlayerScript = preload("res://scripts/player/player_controller.gd")
 const DistantSurfaceScript = preload("res://scripts/voxel/distant_surface.gd")
 const ChatScript = preload("res://scripts/ui/command_chat.gd")
+const SpawnCommands = preload("res://scripts/systems/command_spawn.gd")
 const WeatherScript = preload("res://scripts/systems/weather.gd")
+const CommandGameRules = preload("res://scripts/systems/command_game_rules.gd")
 const FurnaceScript = preload("res://scripts/systems/furnace.gd")
 const EnergyWorldScript = preload("res://scripts/systems/energy_world.gd")
 const BrewingStationScript = preload("res://scripts/systems/brewing_station.gd")
@@ -103,6 +105,7 @@ var _death: Control = null
 var _start_pos: Vector3 = Vector3.ZERO
 var _needs_ground: bool = false
 var _spawn_xz: Vector2i = Vector2i.ZERO
+var _command_spawn_candidates: Array[Vector3i] = []
 var _autosave: float = 0.0
 var _autosave_chunks: Array = []
 var _autosave_index := 0
@@ -603,6 +606,8 @@ func _build_player() -> void:
                 if not solo_spectator:
                     stats.restore_command_effects(pdata.get("command_effects"))
             player.flying = spectator or (bool(pdata.get("flying", false)) and creative)
+    if _needs_ground:
+        _select_command_spawn(bool(pdata.get("dead", false)) if pdata is Dictionary else false)
     player.teleport(_start_pos)
     player.frozen = true
     world.focus = _start_pos
@@ -622,6 +627,8 @@ func _build_systems() -> void:
         weather.process_mode = Node.PROCESS_MODE_DISABLED
     add_child(weather)
     weather.setup(self, int(meta["seed"]))
+    if not _lan_mode and not hunger_games and not solo_spectator:
+        CommandGameRules.restore(self)
     # O HUD observa o sinal picked, mas em LAN não há conexão do
     # gerenciador com o mapa; chamadas de spawn não criam entidades.
     drops = DropManagerScript.new()
@@ -868,6 +875,14 @@ func _check_ready() -> void:
                 _needs_ground = true
                 _loading_elapsed = 0.0
                 return
+    if not _command_spawn_candidates.is_empty():
+        var point: Vector3i = _command_spawn_candidates.pop_front()
+        if not SpawnCommands.is_safe(world, player.body, point):
+            _needs_ground = _command_spawn_candidates.is_empty()
+            _start_pos = _legacy_spawn_position() if _needs_ground else SpawnCommands.feet(_command_spawn_candidates.front())
+            _loading_elapsed = 0.0
+            return
+        _command_spawn_candidates.clear()
     if _needs_ground:
         _resolve_ground_spawn()
     if hunger_games and not bool(meta.get("hg_structure",false)):
@@ -901,6 +916,20 @@ func _check_ready() -> void:
     print("[Cuboterra] Mundo pronto.")
     _loading.visible = false
     set_gameplay(true)
+
+
+func _legacy_spawn_position() -> Vector3:
+    return Vector3(float(_spawn_xz.x) + 0.5, 100.0, float(_spawn_xz.y) + 0.5)
+
+
+func _select_command_spawn(use_personal: bool) -> void:
+    _command_spawn_candidates.clear()
+    if _lan_mode or hunger_games or solo_spectator:
+        return
+    _command_spawn_candidates = SpawnCommands.candidates(meta, use_personal)
+    if not _command_spawn_candidates.is_empty():
+        _start_pos = SpawnCommands.feet(_command_spawn_candidates.front())
+        _needs_ground = false
 
 
 func _resolve_ground_spawn() -> void:
@@ -1094,7 +1123,8 @@ func _respawn() -> void:
     _loading_log = 0.0
     world.set_startup_loading(true)
     _needs_ground = true
-    _start_pos = Vector3(float(_spawn_xz.x) + 0.5, 100.0, float(_spawn_xz.y) + 0.5)
+    _start_pos = _legacy_spawn_position()
+    _select_command_spawn(true)
     _loading.visible = true
     if is_instance_valid(mobs):
         mobs.clear_all()
@@ -1373,7 +1403,7 @@ func spill_chest(pos: Vector3i, previous: int = -1) -> void:
     inv_ui.storage_removed(arr)
     for s in arr:
         if s != null:
-            drops.spawn(Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5), s.id, s.count, s.durability, Vector3.ZERO, s.protection, s.art)
+            drops.spawn(Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5), s.id, s.count, s.durability, Vector3.ZERO, s.protection, s.art, s.sharpness)
     chests.erase(key)
 
 
@@ -1431,7 +1461,7 @@ func _on_furnace_block_changed(pos: Vector3i, previous: int, current: int) -> vo
         return
     for stack in furnaces[pos].slots:
         if stack != null:
-            drops.spawn(Vector3(pos) + Vector3.ONE * 0.5, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection, stack.art)
+            drops.spawn(Vector3(pos) + Vector3.ONE * 0.5, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection, stack.art, stack.sharpness)
     _active_furnaces.erase(pos)
     var key := Vector2i(pos.x >> 4, pos.z >> 4)
     _furnaces_by_chunk[key].erase(pos)
@@ -1728,7 +1758,7 @@ func save_game() -> bool:
     meta["difficulty"] = difficulty
     meta["difficulty_v2"] = true
     meta["play_time"] = play_time
-    meta["weather"] = weather.climate.save_state()
+    meta["weather"] = weather.save_state()
     meta["last_played"] = SaveManager.now_unix()
     meta["render_distance"] = Settings.render_distance
     if not SaveManager.save_meta(world_id, meta):

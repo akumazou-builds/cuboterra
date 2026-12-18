@@ -279,6 +279,10 @@ static func tool_type(id: int) -> int:
     return BlockDB.TOOL_NONE
 
 
+static func is_sword(id: int) -> bool:
+    return tool_type(id) == BlockDB.TOOL_SWORD
+
+
 static func tool_tier(id: int) -> int:
     if id >= 256 and ITEMS.has(id):
         return ITEMS[id]["tier"]

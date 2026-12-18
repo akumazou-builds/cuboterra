@@ -243,7 +243,7 @@ func _erase(cell: Vector3i, spill: bool) -> void:
             for stack: Variant in row.slots:
                 if stack != null:
                     _game.drops.spawn(Vector3(cell) + Vector3.ONE * .5, stack.id, stack.count,
-                        stack.durability, Vector3.ZERO, stack.protection, stack.art)
+                        stack.durability, Vector3.ZERO, stack.protection, stack.art, stack.sharpness)
     if spill:
         for buffer: Dictionary in [row.input, row.output]:
             for id: int in buffer:
@@ -705,7 +705,7 @@ func _dispense(cell: Vector3i, row: Dictionary) -> void:
         else:
             var outlet := Vector3(front) + Vector3(.5, .38, .5)
             if stack != null:
-                _game.drops.spawn(outlet, id, 1, stack.durability, Vector3(facing) * 2.0, stack.protection, stack.art)
+                _game.drops.spawn(outlet, id, 1, stack.durability, Vector3(facing) * 2.0, stack.protection, stack.art, stack.sharpness)
             else:
                 _game.drops.spawn(outlet, id, 1, -1, Vector3(facing) * 2.0)
             row.message = "Soltou um item."

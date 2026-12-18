@@ -6,6 +6,7 @@ var time_of_day: float = 0.30
 ## Duração de um dia completo, em segundos.
 var day_length: float = 720.0
 var running: bool = true
+var cycle_enabled := true
 var daylight: float = 1.0
 var underwater: bool = false
 var cloud_cover: float = 0.0
@@ -123,7 +124,7 @@ func _process(delta: float) -> void:
 
 
 func update_sky(delta: float) -> void:
-    if running:
+    if running and cycle_enabled:
         time_of_day = fposmod(time_of_day + delta / maxf(day_length, 10.0), 1.0)
     var ang: float = (time_of_day - 0.25) * TAU
     var elev: float = sin(ang)

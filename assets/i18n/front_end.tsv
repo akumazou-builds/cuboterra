@@ -1236,3 +1236,122 @@ Perfil de visitante incompatível.	Incompatible guest profile.	Perfil de invitad
 Alteração de terreno LAN incompatível.	Incompatible LAN terrain change.	Cambio de terreno LAN incompatible.	局域网地形更改不兼容。
 Não foi possível abrir o mundo isolado da sessão local.	Could not open the separate world for this LAN session.	No se pudo abrir el mundo separado de esta sesión LAN.	无法打开此局域网会话的独立世界。
 Não foi possível salvar a sessão. O mundo continua aberto.	Could not save the session. The world is still open.	No se pudo guardar la sesión. El mundo sigue abierto.	无法保存会话。世界仍然开启。
+Nenhum objetivo no placar.	No scoreboard objectives.	No hay objetivos en el marcador.	计分板没有目标。
+Objetivos: %s.	Objectives: %s.	Objetivos: %s.	目标：%s。
+Objetivo já existe: %s.	Objective already exists: %s.	El objetivo ya existe: %s.	目标已存在：%s。
+Limite do placar atingido.	Scoreboard limit reached.	Se alcanzó el límite del marcador.	已达到计分板上限。
+Objetivo não encontrado: %s.	Objective not found: %s.	Objetivo no encontrado: %s.	找不到目标：%s。
+Exibição do placar atualizada.	Scoreboard display updated.	Se actualizó la vista del marcador.	已更新计分板显示。
+Objetivo atualizado: %s.	Objective updated: %s.	Objetivo actualizado: %s.	已更新目标：%s。
+Nenhuma pontuação registrada.	No scores recorded.	No hay puntuaciones registradas.	没有记录的分数。
+Pontuações:\n%s	Scores:\n%s	Puntuaciones:\n%s	分数：\n%s
+Pontuações apagadas: %s.	Scores cleared: %s.	Puntuaciones eliminadas: %s.	已清除分数：%s。
+Não é possível dividir por zero.	Cannot divide by zero.	No se puede dividir entre cero.	不能除以零。
+Gatilho não habilitado: %s.	Trigger not enabled: %s.	Activador no habilitado: %s.	触发器未启用：%s。
+Condição satisfeita.	Condition passed.	Se cumplió la condición.	条件成立。
+Condição não satisfeita.	Condition failed.	No se cumplió la condición.	条件不成立。
+Comandos encadeados demais.	Command nesting limit reached.	Se alcanzó el límite de comandos anidados.	已达到命令嵌套上限。
+Placar e execução condicional só funcionam nos mundos solo comuns.	Scoreboards and conditional execution are only available in regular solo worlds.	Los marcadores y la ejecución condicional solo están disponibles en mundos individuales normales.	计分板和条件执行仅适用于普通单人世界。
+Queda lenta	Slow Falling	Caída lenta	缓降
+Saturação	Saturation	Saturación	饱和
+Encantamentos: protection (1–4) em armaduras; sharpness (1–5) em espadas.	Enchantments: protection (1–4) on armor; sharpness (1–5) on swords.	Encantamientos: protection (1–4) en armaduras; sharpness (1–5) en espadas.	附魔：盔甲可施加保护（1 至 4 级），剑可施加锋利（1 至 5 级）。
+Use um intervalo crescente entre −%d e %d.	Use an ascending range between −%d and %d.	Usa un intervalo ascendente entre −%d y %d.	请输入介于 −%d 和 %d 之间的升序范围。
+Você sorteou %d (%d–%d).	You rolled %d (%d–%d).	Sacaste %d (%d–%d).	你掷出了 %d（%d–%d）。
+Valor aleatório: %d.	Random value: %d.	Valor aleatorio: %d.	随机值：%d。
+O dano deve ser maior que 0 e no máximo %d.	Damage must be greater than 0 and at most %d.	El daño debe ser mayor que 0 y como máximo de %d.	伤害须大于 0 且不超过 %d。
+Nenhum dano foi aplicado.	No damage was dealt.	No se infligió daño.	未造成伤害。
+Dano recebido: %.2f.	Damage taken: %.2f.	Daño recibido: %.2f.	受到伤害：%.2f。
+Você morreu.	You died.	Has muerto.	你死了。
+Você já está morto.	You are already dead.	Ya estás muerto.	你已经死亡。
+Uso: /enchant [@s] <protection|sharpness> [nível]	Usage: /enchant [@s] <protection|sharpness> [level]	Uso: /enchant [@s] <protection|sharpness> [nivel]	用法：/enchant [@s] <protection|sharpness> [等级]
+Encantamento indisponível. Tente protection ou sharpness.	Enchantment unavailable. Try protection or sharpness.	Encantamiento no disponible. Prueba protection o sharpness.	此附魔不可用。请试试 protection 或 sharpness。
+O nível de Afiação deve estar entre 1 e 5.	Sharpness level must be between 1 and 5.	El nivel de Filo debe estar entre 1 y 5.	锋利等级必须在 1 到 5 之间。
+Segure uma espada utilizável na mão ativa.	Hold a usable sword in your active hand.	Sostén una espada utilizable en tu mano activa.	请用当前手持一把可用的剑。
+Esta espada já tem Afiação de nível igual ou superior.	This sword already has the same or a higher Sharpness level.	Esta espada ya tiene un nivel de Filo igual o superior.	此剑的锋利等级已达到或超过所选等级。
+Afiação %s aplicada: %s.	Applied Sharpness %s to %s.	Se aplicó Filo %s a %s.	已施加锋利 %s：%s。
+Afiação %s	Sharpness %s	Filo %s	锋利 %s
+O alvo de /title precisa ser @s, @p ou @a no modo solo.	The /title target must be @s, @p, or @a in solo mode.	El objetivo de /title debe ser @s, @p o @a en modo individual.	单人模式下，/title 的目标必须是 @s、@p 或 @a。
+O texto de /title é inválido ou vazio.	The /title text is invalid or empty.	El texto de /title no es válido o está vacío.	/title 的文本无效或为空。
+Texto de /title exibido.	/title text displayed.	Texto de /title mostrado.	已显示 /title 文本。
+Subtítulo de /title preparado.	/title subtitle set.	Subtítulo de /title preparado.	已设置 /title 副标题。
+Os tempos de /title devem ser inteiros entre 0 e 12000 ticks.	/title timings must be integers from 0 to 12000 ticks.	Los tiempos de /title deben ser enteros de 0 a 12000 ticks.	/title 的时长必须是 0 到 12000 刻之间的整数。
+Tempos de /title atualizados.	/title timings updated.	Tiempos de /title actualizados.	已更新 /title 时长。
+Configuração de /title restaurada.	/title settings reset.	Configuración de /title restablecida.	已重置 /title 设置。
+Texto de /title removido.	/title text cleared.	Texto de /title borrado.	已清除 /title 文本。
+Uso: /summon <entidade> [<x> <y> <z>]	Usage: /summon <entity> [<x> <y> <z>]	Uso: /summon <entidad> [<x> <y> <z>]	用法：/summon <实体> [<x> <y> <z>]
+Invocação disponível apenas nos mundos solo normais.	Summoning is only available in regular single-player worlds.	La invocación solo está disponible en mundos individuales normales.	只能在普通单人世界中召唤实体。
+Entidade não suportada por /summon.	This entity is not supported by /summon.	Esta entidad no es compatible con /summon.	/summon 不支持该实体。
+Limite de criaturas hostis atingido.	Hostile creature limit reached.	Se alcanzó el límite de criaturas hostiles.	敌对生物已达上限。
+Limite de animais invocados nesta área ou neste mundo.	Animal limit reached for this area or world.	Se alcanzó el límite de animales en esta zona o mundo.	此区域或世界的动物已达上限。
+Entidade invocada: %s.	Summoned %s.	Entidad invocada: %s.	已召唤%s。
+Invocação bloqueada: escolha um local livre, próximo e carregado.	Cannot summon here. Choose a clear, nearby, loaded position.	Elige un lugar despejado, cercano y cargado para invocar.	无法在此召唤。请选择附近已加载的空旷位置。
+Ovelha	Sheep	Oveja	绵羊
+Vaca	Cow	Vaca	奶牛
+Boi	Ox	Buey	公牛
+Cavalo	Horse	Caballo	马
+Pônei	Pony	Poni	小马
+Coelho	Rabbit	Conejo	兔子
+Veado	Deer	Ciervo	鹿
+Abelha	Bee	Abeja	蜜蜂
+Esquilo	Squirrel	Ardilla	松鼠
+Guardião de neve	Snow Guardian	Guardián de nieve	雪地守护者
+Zumbi	Zombie	Zombi	僵尸
+Esqueleto	Skeleton	Esqueleto	骷髅
+Nenhum jogador corresponde ao seletor.	No player matches the selector.	Ningún jugador coincide con el selector.	没有玩家符合选择器。
+Nenhuma tag registrada.	No tags recorded.	No hay etiquetas registradas.	没有记录的标签。
+Tags: %s.	Tags: %s.	Etiquetas: %s.	标签：%s。
+Tag já atribuída: %s.	Tag already assigned: %s.	La etiqueta ya está asignada: %s.	已分配标签：%s。
+Limite de tags atingido.	Tag limit reached.	Se alcanzó el límite de etiquetas.	已达到标签上限。
+Tag não encontrada: %s.	Tag not found: %s.	Etiqueta no encontrada: %s.	找不到标签：%s。
+Tags atualizadas: %s.	Tags updated: %s.	Etiquetas actualizadas: %s.	已更新标签：%s。
+Mais %d titulares. Consulte um titular pelo nome.	%d more holders. Query an individual holder by name.	Hay %d titulares más. Consulta un titular por su nombre.	还有 %d 个记分对象。可按名称查询单个对象。
+Pontos de retorno só podem ser alterados em mundos solo de Sobrevivência ou Criativo.	Spawn points can only be changed in single-player Survival or Creative worlds.	Los puntos de reaparición solo se pueden cambiar en mundos individuales de Supervivencia o Creativo.	只能在单人创造或生存世界中更改重生点。
+Uso: /spawnpoint [@s] [<x> <y> <z>]	Usage: /spawnpoint [@s] [<x> <y> <z>]	Uso: /spawnpoint [@s] [<x> <y> <z>]	用法：/spawnpoint [@s] [<x> <y> <z>]
+Uso: /setworldspawn [<x> <y> <z>]	Usage: /setworldspawn [<x> <y> <z>]	Uso: /setworldspawn [<x> <y> <z>]	用法：/setworldspawn [<x> <y> <z>]
+Coordenadas inválidas para o ponto de retorno.	Invalid spawn coordinates.	Coordenadas de reaparición no válidas.	重生点坐标无效。
+O ponto de retorno precisa de piso seco e firme e espaço livre em um trecho carregado.	The spawn point needs firm, dry ground and clear space in a loaded chunk.	El punto de reaparición requiere suelo seco y firme y espacio libre en un sector cargado.	重生点必须位于已加载区块内，拥有干燥稳固的地面和足够的空间。
+Ponto de retorno pessoal definido em %d, %d, %d.	Personal respawn point set to %d, %d, %d.	Punto de reaparición personal establecido en %d, %d, %d.	个人重生点已设为%d，%d，%d。
+Ponto inicial do mundo definido em %d, %d, %d.	World spawn point set to %d, %d, %d.	Punto de aparición del mundo establecido en %d, %d, %d.	世界出生点已设为%d，%d，%d。
+Uso: /item replace entity @s <slot> with <item> [quantidade] | from entity @s <slot>	Usage: /item replace entity @s <slot> with <item> [count] | from entity @s <slot>	Uso: /item replace entity @s <slot> with <item> [cantidad] | from entity @s <slot>	用法：/item replace entity @s <槽位> with <物品> [数量] | from entity @s <槽位>
+Feche o inventário antes de usar /item.	Close the inventory before using /item.	Cierra el inventario antes de usar /item.	请关闭物品栏后再使用 /item。
+Espaço desconhecido: %s.	Unknown slot: %s.	Espacio desconocido: %s.	未知槽位：%s。
+Item desconhecido: %s.	Unknown item: %s.	Objeto desconocido: %s.	未知物品：%s。
+Use uma quantidade de 1 a %d para esse item.	Use a count from 1 to %d for this item.	Usa una cantidad entre 1 y %d para este objeto.	此物品的数量必须在 1 到 %d 之间。
+Escolha espaços diferentes para origem e destino.	Choose different source and destination slots.	Elige espacios diferentes para el origen y el destino.	来源和目标槽位不能相同。
+O espaço de origem está vazio.	The source slot is empty.	El espacio de origen está vacío.	来源槽位为空。
+Esse item não cabe neste espaço.	This item does not fit in this slot.	Este objeto no cabe en este espacio.	此物品无法放入该槽位。
+Espaço esvaziado: %s.	Cleared slot %s.	Se vació el espacio %s.	已清空槽位 %s。
+Espaço %s preenchido com %d × %s.	Slot %s now holds %d × %s.	Se colocó en %s: %d × %s.	已在槽位 %s 放入 %d × %s。
+Uso: /gamerule [advance_time|advance_weather|natural_health_regeneration] [true|false]	Usage: /gamerule [advance_time|advance_weather|natural_health_regeneration] [true|false]	Uso: /gamerule [advance_time|advance_weather|natural_health_regeneration] [true|false]	用法：/gamerule [advance_time|advance_weather|natural_health_regeneration] [true|false]
+Regras do mundo só podem ser consultadas ou alteradas no Sobrevivência e Criativo solo.	World rules can only be viewed or changed in single-player Survival and Creative.	Las reglas del mundo solo se pueden consultar o cambiar en Supervivencia y Creativo individual.	只能在单人生存或创造模式中查看或更改世界规则。
+Regras do mundo: %s.	World rules: %s.	Reglas del mundo: %s.	世界规则：%s。
+Regra desconhecida. Use /gamerule para listar as regras disponíveis.	Unknown rule. Use /gamerule to list supported rules.	Regla desconocida. Usa /gamerule para ver las reglas disponibles.	未知规则。请使用 /gamerule 查看支持的规则。
+Os comandos de som são exclusivos do mundo solo.	Sound commands are only available in single-player worlds.	Los comandos de sonido solo están disponibles en mundos individuales.	声音命令仅在单人世界中可用。
+Uso: /playsound <som> <fonte> @s [<x> <y> <z> [volume [tom]]]	Usage: /playsound <sound> <source> @s [<x> <y> <z> [volume [pitch]]]	Uso: /playsound <sonido> <fuente> @s [<x> <y> <z> [volumen [tono]]]	用法：/playsound <声音> <来源> @s [<x> <y> <z> [音量 [音调]]]
+Som desconhecido. Experimente cuboterra:craft ou cuboterra:break_stone.	Unknown sound. Try cuboterra:craft or cuboterra:break_stone.	Sonido desconocido. Prueba cuboterra:craft o cuboterra:break_stone.	未知声音。请尝试 cuboterra:craft 或 cuboterra:break_stone。
+O som deve estar a até 32 blocos do jogador.	The sound must be within 32 blocks of the player.	El sonido debe estar a no más de 32 bloques del jugador.	声音位置与玩家的距离不得超过32个方块。
+Use volume de 0 a 1 e tom de 0,5 a 2.	Use volume 0 to 1 and pitch 0.5 to 2.	Usa un volumen de 0 a 1 y un tono de 0,5 a 2.	音量范围为0至1，音调范围为0.5至2。
+O limite de sons de comando simultâneos foi atingido.	The simultaneous command sound limit has been reached.	Se alcanzó el límite de sonidos de comando simultáneos.	同时播放的命令声音已达上限。
+Som iniciado: %s.	Playing %s.	Sonido iniciado: %s.	正在播放%s。
+Uso: /stopsound @s [<fonte|*> [som]]	Usage: /stopsound @s [<source|*> [sound]]	Uso: /stopsound @s [<fuente|*> [sonido]]	用法：/stopsound @s [<来源|*> [声音]]
+Sons de comando interrompidos: %d.	Command sounds stopped: %d.	Sonidos de comando detenidos: %d.	已停止%d个命令声音。
+Nenhuma barra personalizada.	No custom boss bars.	No hay barras de jefe personalizadas.	没有自定义首领血条。
+Barras personalizadas: %s.	Custom boss bars: %s.	Barras de jefe personalizadas: %s.	自定义首领血条：%s。
+Identificador de barra inválido. Use namespace:caminho.	Invalid boss bar ID. Use namespace:path.	ID de barra no válido. Usa espacio_de_nombres:ruta.	首领血条 ID 无效。请使用命名空间:路径。
+A barra %s já existe.	Boss bar %s already exists.	La barra de jefe %s ya existe.	首领血条 %s 已存在。
+Limite de %d barras personalizadas atingido.	The limit of %d custom boss bars has been reached.	Se ha alcanzado el límite de %d barras personalizadas.	已达到 %d 条自定义首领血条的上限。
+O nome da barra precisa ter de 1 a 96 caracteres de texto simples.	Boss bar names must contain 1 to 96 plain text characters.	El nombre debe tener entre 1 y 96 caracteres de texto simple.	首领血条名称须为 1 到 96 个纯文本字符。
+Barra %s criada. Use /bossbar set %s players @s para exibi-la.	Boss bar %s created. Use /bossbar set %s players @s to show it.	Barra %s creada. Usa /bossbar set %s players @s para mostrarla.	已创建首领血条 %s。使用 /bossbar set %s players @s 显示血条。
+A barra %s não existe.	Boss bar %s does not exist.	La barra de jefe %s no existe.	首领血条 %s 不存在。
+Barra %s removida.	Boss bar %s removed.	Barra de jefe %s eliminada.	已删除首领血条 %s。
+Barra %s: você.	Boss bar %s: you.	Barra de jefe %s: tú.	首领血条 %s：你。
+Barra %s: sem jogadores.	Boss bar %s: no players.	Barra de jefe %s: sin jugadores.	首领血条 %s：无玩家。
+Barra %s: visível.	Boss bar %s: visible.	Barra de jefe %s: visible.	首领血条 %s：可见。
+Barra %s: oculta.	Boss bar %s: hidden.	Barra de jefe %s: oculta.	首领血条 %s：隐藏。
+Barra %s atualizada.	Boss bar %s updated.	Barra de jefe %s actualizada.	已更新首领血条 %s。
+Informe um valor de %d a %d.	Enter a value from %d to %d.	Introduce un valor de %d a %d.	请输入 %d 到 %d 之间的值。
+Use @s, @a, @p ou @r no modo solo, ou deixe o alvo vazio para removê-lo.	Use @s, @a, @p, or @r in solo mode, or omit the target to remove it.	Usa @s, @a, @p o @r en modo individual, u omite el objetivo para retirarlo.	单人模式下可用 @s、@a、@p 或 @r；省略目标则移除玩家。
+Cores: %s.	Colors: %s.	Colores: %s.	颜色：%s。
+Estilos: %s.	Styles: %s.	Estilos: %s.	样式：%s。
+Barra %s: máximo %d.	Boss bar %s: maximum %d.	Barra de jefe %s: máximo %d.	首领血条 %s：最大值 %d。
+Barra %s: valor %d.	Boss bar %s: value %d.	Barra de jefe %s: valor %d.	首领血条 %s：当前值 %d。

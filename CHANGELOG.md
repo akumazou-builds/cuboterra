@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Implementa 16 nomes adicionais de comando Java em mundos solo: invocação, inventário, respawn, regras, placar/gatilhos/tags, execução condicional, títulos, barras, sons, sorteio, dano e morte. Adiciona Afiação I–V, Queda Lenta e Saturação; veja COMANDOS.md para os limites.
+
 - Amplia inglês, português brasileiro, espanhol e chinês simplificado para F3, HUD, inventário, nomes de itens e blocos, diálogos, pintura e outras interfaces de mundo.
 - Amplia o chat solo com sintaxe inspirada no Minecraft Java e ajuda/contexto localizados; preserva aliases em português e as restrições de LAN.
 - Ao atravessar chunks, o terreno pula a consulta aos vizinhos para malhas limpas que permanecem no mesmo nível de detalhe.

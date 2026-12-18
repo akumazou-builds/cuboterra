@@ -1,6 +1,8 @@
 # Cuboterra 0.1.3.9 · fase 9 em desenvolvimento
 
-[Idiomas](FASE_9.md): inglês por padrão e seleção em Settings → Interface → Language. A tradução dos menus é o primeiro incremento; os textos internos do mundo ainda não foram traduzidos.
+[Idiomas](FASE_9.md): inglês por padrão e seleção em Settings → Interface → Language. Inclui menus, F3, inventário, itens, diálogos e outros textos de mundo.
+
+No chat solo, digite `/help`: veja [comandos, exemplos e limites](COMANDOS.md).
 
 No solo, selecione **Espectador** ao criar um mundo. Pressione o botão do meio para pegar o bloco na mira: a Sobrevivência não cria itens.
 

@@ -2,7 +2,7 @@
 
 ## 0.1.3.9 · idiomas
 
-Veja [FASE_9.md](FASE_9.md) e [COMANDOS.md](COMANDOS.md). Próximos: completar textos pontuais e conferir layout e fontes em janela no Windows; ampliar comandos por mecânica suportada.
+Veja [FASE_9.md](FASE_9.md) e [COMANDOS.md](COMANDOS.md). Próximos: completar textos pontuais e conferir layout e fontes em janela no Windows; ampliar a [cobertura parcial dos comandos Java](COMPATIBILIDADE_COMANDOS.md), separando permissões LAN e novas mecânicas.
 
 ## 0.1.3.8 · configurações e validação
 

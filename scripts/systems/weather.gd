@@ -18,6 +18,8 @@ var game: Node
 var kind: Kind = Kind.CLEAR
 var intensity: float = 0.0
 var climate: Forecast
+var cycle_enabled := true
+var _frozen_kind := -1
 var _region := Vector2i(2147483647, 2147483647)
 var _thunder_clock: float = 0.0
 var _thunder_delay: float = -1.0
@@ -71,13 +73,14 @@ func _process(delta: float) -> void:
         return
     var position_now: Vector3 = game.player.global_position
     var region := Forecast.region_at(floori(position_now.x), floori(position_now.z))
-    var changed: bool = game.sky.running and climate.advance(delta, game.sky.day_length)
+    var changed: bool = cycle_enabled and game.sky.running and climate.advance(delta, game.sky.day_length)
     if changed:
         energy_wind_changed.emit()
     if changed or region != _region:
         _region = region
         _patch_ticks = 0
-        _set_kind(climate.forecast(region))
+        if cycle_enabled:
+            _set_kind(climate.forecast(region))
     var target: float = _target_intensity()
     intensity = move_toward(intensity, target, delta * 0.38)
     game.sky.cloud_cover = intensity
@@ -106,8 +109,36 @@ func set_from_command(value: String) -> bool:
         return false
     climate.force(modes[value])
     _set_kind(modes[value])
+    if not cycle_enabled:
+        _frozen_kind = int(kind)
     energy_wind_changed.emit()
     return true
+
+
+func set_cycle_enabled(enabled: bool, restored: Variant = null) -> void:
+    if cycle_enabled == enabled:
+        return
+    cycle_enabled = enabled
+    var p: Vector3 = game.player.global_position
+    var region := Forecast.region_at(floori(p.x), floori(p.z))
+    if enabled:
+        _frozen_kind = -1
+        _set_kind(climate.forecast(region))
+    else:
+        _frozen_kind = int(climate.forecast(region)) if _region.x == 2147483647 else int(kind)
+        if restored is int or restored is float:
+            var numeric := float(restored)
+            if is_finite(numeric) and numeric == floorf(numeric) and numeric >= Kind.CLEAR and numeric <= Kind.SNOW:
+                _frozen_kind = int(numeric)
+        _set_kind(_frozen_kind as Kind)
+    energy_wind_changed.emit()
+
+
+func save_state() -> Dictionary:
+    var state := climate.save_state()
+    if not cycle_enabled:
+        state["frozen_kind"] = _frozen_kind
+    return state
 
 
 ## Vento por região e período já persistidos no clima, sem novo relógio.
@@ -115,7 +146,8 @@ func wind_output_at(x: int, z: int) -> int:
     var region := Forecast.region_at(x, z)
     var base := 3 if region == Vector2i.ZERO and climate.period == 0 else posmod(
         hash([climate.world_seed, region, climate.period, 17381]), 5)
-    var boost := 2 if climate.forecast(region) == Kind.STORM else 0
+    var forecast := climate.forecast(region) if cycle_enabled else kind
+    var boost := 2 if forecast == Kind.STORM else 0
     return mini(5, base + boost)
 
 

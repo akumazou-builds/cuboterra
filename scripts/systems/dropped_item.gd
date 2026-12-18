@@ -10,6 +10,7 @@ var item_id: int = 0
 var count: int = 1
 var durability: int = -1
 var protection: int = 0
+var sharpness: int = 0
 var art := ""
 var body = VoxelBody.new()
 var vel: Vector3 = Vector3.ZERO
@@ -22,7 +23,7 @@ var manager: Node = null
 var _mesh: MeshInstance3D = null
 
 
-func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n: int, dur: int, pos: Vector3, v: Vector3, protection_level: int, painting := "") -> void:
+func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n: int, dur: int, pos: Vector3, v: Vector3, protection_level: int, painting := "", blade_sharpness := 0) -> void:
     art = painting
     manager = p_manager
     world = p_world
@@ -32,6 +33,7 @@ func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n
     count = n
     durability = dur
     protection = protection_level
+    sharpness = blade_sharpness
     vel = v
     body.half_w = 0.14
     body.height = 0.28
@@ -89,7 +91,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _collect() -> void:
-    var left: int = inventory.add_item(item_id, count, durability, protection, art)
+    var left: int = inventory.add_item(item_id, count, durability, protection, art, sharpness)
     if left < count:
         Sfx.play("pickup", -6.0, randf_range(0.9, 1.25))
         if manager != null:

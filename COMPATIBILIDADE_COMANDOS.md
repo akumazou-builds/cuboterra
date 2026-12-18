@@ -8,7 +8,7 @@ available in a normal solo session. The verified server SHA-1 was
 `64bb6d763bed0a9f1d632ec347938594144943ed`. No Mojang code, game assets or
 binaries are included in Cuboterra.
 
-**19 of 90 names have a Cuboterra implementation.** Supported means
+**35 of 90 names have a Cuboterra implementation.** Supported means
 an actual, tested solo subset, not identical syntax or semantics. See
 [the current signatures](COMANDOS.md). Cuboterra-only `/pos`, `/village`,
 `/lightning` and `/save` do not count toward the Java list. Aliases do
@@ -16,16 +16,16 @@ not add capabilities. Unsupported commands are not exposed in `/help`.
 
 ## Already playable
 
-`/clear`, `/difficulty`, `/effect`, `/enchant`, `/fill`, `/gamemode`, `/give`, `/help`, `/list`, `/locate`, `/me`, `/save-all`, `/say`, `/seed`, `/setblock`, `/teleport`, `/time`, `/tp`, `/weather`
+`/bossbar`, `/clear`, `/damage`, `/difficulty`, `/effect`, `/enchant`, `/execute`, `/fill`, `/gamemode`, `/gamerule`, `/give`, `/help`, `/item`, `/kill`, `/list`, `/locate`, `/me`, `/playsound`, `/random`, `/save-all`, `/say`, `/scoreboard`, `/seed`, `/setblock`, `/setworldspawn`, `/spawnpoint`, `/stopsound`, `/summon`, `/tag`, `/teleport`, `/time`, `/title`, `/tp`, `/trigger`, `/weather`
 
 ## Still missing
 
 | Implementation group | Java names without an implementation |
 | --- | --- |
-| World edits | `/clone`, `/fillbiome`, `/forceload`, `/place`, `/setworldspawn`, `/spawnpoint`, `/spreadplayers`, `/worldborder` |
-| Entities and gameplay | `/advancement`, `/attribute`, `/damage`, `/defaultgamemode`, `/experience`, `/item`, `/kill`, `/loot`, `/random`, `/recipe`, `/ride`, `/rotate`, `/spectate`, `/summon`, `/tag`, `/tick`, `/waypoint`, `/xp` |
-| Script and metadata | `/data`, `/datapack`, `/execute`, `/function`, `/gamerule`, `/return`, `/schedule`, `/scoreboard`, `/stopwatch`, `/test`, `/trigger` |
-| Presentation and communication | `/bossbar`, `/dialog`, `/msg`, `/particle`, `/playsound`, `/stopsound`, `/team`, `/teammsg`, `/tell`, `/tellraw`, `/title`, `/tm`, `/w` |
+| World edits | `/clone`, `/fillbiome`, `/forceload`, `/place`, `/spreadplayers`, `/worldborder` |
+| Entities and gameplay | `/advancement`, `/attribute`, `/defaultgamemode`, `/experience`, `/loot`, `/recipe`, `/ride`, `/rotate`, `/spectate`, `/tick`, `/waypoint`, `/xp` |
+| Script and metadata | `/data`, `/datapack`, `/function`, `/return`, `/schedule`, `/stopwatch`, `/test` |
+| Presentation and communication | `/dialog`, `/msg`, `/particle`, `/team`, `/teammsg`, `/tell`, `/tellraw`, `/tm`, `/w` |
 | Server and diagnostics | `/ban`, `/ban-ip`, `/banlist`, `/debug`, `/deop`, `/fetchprofile`, `/jfr`, `/kick`, `/op`, `/pardon`, `/pardon-ip`, `/perf`, `/publish`, `/reload`, `/save-off`, `/save-on`, `/setidletimeout`, `/stop`, `/transfer`, `/version`, `/whitelist` |
 
 ## Order for further compatibility
