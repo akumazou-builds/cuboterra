@@ -888,6 +888,31 @@ quadros/RAM no i3. A passada manual está em CHECKLIST_DE_BUILD.md.
 A correção de uma variável duplicada na fixture da Dona Brota não
 muda o executável.
 
+### Duelo final no Normal a partir do rito
+
+Em uma segunda sessão, foi reaberta uma cópia íntegra do
+checkpoint Normal de seis conquistas e rito da rodada acima.
+A cópia não recebeu itens, atalhos nem mudanças de dificuldade;
+a entrada, o clique no altar, a luta e os movimentos de defesa
+ocorreram pelos controles do jogo. O duelo, o pórtico e a
+reabertura passaram 12 verificações. Houve quatro avisos e 11
+golpes no chefe, sem mortes, voo ou teleporte. Os hostis permaneceram
+habilitados; a origem do dano recebido não foi identificada. A auditoria
+de disco comparou os 74 chunks preexistentes byte a byte: o jogo não os
+reescreveu e gerou quatro novos chunks CBT1 no percurso.
+O mundo manteve os seis selos e v3/CBT1. Isto complementa a
+rodada anterior; não é uma campanha Normal contínua do início ao fim.
+A prova controlada da área de dano da coroa permanece nos
+testes do Pacífico.
+
+Para repetir, copie o mundo Normal da semente 1557406479 para um
+perfil XDG descartável. O checkpoint deve ter os seis registros,
+rito concluído e o jogador parado no patamar do altar do rito,
+antes de invocar Odran. Passe o nome da pasta do mundo e o SHA-256
+do `world.json` da cópia:
+`godot --headless --script res://tools/check_odran_normal_checkpoint.gd -- "<mundo>" "<sha256>"`.
+Não rode no perfil original: a vitória altera a cópia.
+
 ### Travessia natural das Ferruginosas às Fornalhas
 
 Ensaio isolado em Sobrevivência/Pacífico, v3/CBT1, semente
@@ -897,10 +922,14 @@ altar de Ardelume, com 32 subidas de um bloco. O ponto inicial faz
 parte da preparação do save descartável; depois dele, toda a
 travessia usa movimento e salto, com streaming normal, sem
 teleporte, voo, mineração ou abertura artificial. Nenhum selo ou
-vitória foi fornecido ao teste. Ferrúm sai de cena antes de
-Ardelume aparecer; o novo altar só invoca ao clique direito.
+vitória foi fornecido ao teste. Nenhum chefe estava ativo durante
+a caminhada: o altar e a arena de Ferrúm foram descarregados
+antes de aparecer o altar de Ardelume, que só invoca ao clique direito.
 
-Uma cópia do checkpoint reabriu na mesma posição e com o altar opcional, sem criar selos, progresso ou chefe. Os 20 chunks CBT1, o manifesto, seu backup e as entidades ficaram byte a byte iguais (oito verificações).
+Uma cópia do checkpoint reabriu na mesma posição e com o altar
+opcional, sem criar selos, progresso ou chefe. Os 20 chunks CBT1, o
+manifesto, seu backup e as entidades ficaram byte a byte iguais
+(oito verificações).
 
 Este trecho reaproveita a geração existente e não cria corredor,
 marcadores, auto-salto, gravação automática ou migração. A prova

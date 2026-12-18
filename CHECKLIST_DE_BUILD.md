@@ -37,7 +37,9 @@
 - [x] Testar o ritual do Jardim com 0, 5 e 6 registros, mundos pré-Lagos, item físico sem registro, clique reentrante e reabertura sem consumo.
 - [x] Desafiar Odran no altar separado, testar coroa e troca de abertura, escudo, vitória única e pórtico após reabrir.
 - [x] Executar sete duelos e seis coletas legítimas no mesmo save novo em Sobrevivência/Pacífico, incluindo persistência e pórtico. Nenhum registro pré-carregado; seis deslocamentos técnicos entre regiões.
-- [ ] Completar o ensaio de pressão no Normal com hostis ativos, percorrer entre regiões a pé, conferir o combate em janela e avaliar outra semente.
+- [x] Terminar Odran no Normal em uma cópia do checkpoint real de seis selos e rito, com hostis ativos, e reabrir o pórtico.
+- [ ] Completar uma única campanha Normal contínua desde a superfície, as ligações restantes a pé e outra semente.
+- [ ] Conferir o combate em janela.
 - [x] Percorrer Lumélia pelos controles, conferir lotes, vizinhos e apoio fixo, e reabrir com os mesmos bytes de terreno em v3/CBT1. O trial CBT2 permanece sem o tema.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.
 - [x] Reproduzir a base com as 19 suítes e conferir a versão do menu.
