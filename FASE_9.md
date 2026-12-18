@@ -23,7 +23,7 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
 
 ## Comandos e mecânicas solo
 
-[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 35 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
+[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 37 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
 
 ## Validação
 

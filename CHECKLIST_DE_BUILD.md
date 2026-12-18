@@ -2,6 +2,8 @@
 
 ## Comandos solo
 
+- [x] Conferir XP no chat, extração válida, combate, HUD e reabertura depois da morte.
+
 - [x] Rodar testes de chat, efeitos, encantamentos, invocação, placar, regras, inventário e renascimento em perfis descartáveis.
 - [ ] Repetir HUD de títulos, placar e barras no Windows.
 

@@ -32,6 +32,7 @@ const COMMANDS := {
     "playsound": "/playsound <sound> <source> @s [x y z [volume [pitch]]]",
     "stopsound": "/stopsound @s [source|* [sound]]",
     "bossbar": "/bossbar <add|remove|list|get|set> …",
+    "experience": "/experience <add|set> <@s|@p|@a> <amount> [points|levels] · /experience query <target> <points|levels>",
     "help": "/help [command]",
     "pos": "/pos",
     "village": "/village",
@@ -58,6 +59,7 @@ const COMMANDS := {
     "say": "/say <message>",
 }
 const ALIASES := {
+    "xp": "experience",
     "ajuda": "help", "?": "help", "posição": "pos", "vila": "village",
     "hora": "time", "clima": "weather", "modo": "gamemode",
     "dificuldade": "difficulty", "dar": "give", "tp": "teleport",
@@ -219,6 +221,8 @@ func _complete_command() -> void:
             matches.append("/" + candidate)
     if (not game.solo_spectator or "teleport" in SPECTATOR_COMMANDS) and "tp".begins_with(prefix):
         matches.append("/tp")
+    if not game.solo_spectator and not game.hunger_games and "xp".begins_with(prefix):
+        matches.append("/xp")
     if matches.size() == 1:
         input.text = matches[0] + " "
         input.caret_column = input.text.length()
@@ -244,6 +248,8 @@ func _help(args: PackedStringArray) -> String:
                 return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait"
             if key == "effect":
                 return _usage(key) + "\n" + tr("Efeitos disponíveis: %s.") % ", ".join(PlayerStats.EFFECTS)
+            if key == "experience":
+                return _usage(key) + "\n/xp add @s 7 points\n/xp query @s levels"
             if key == "enchant":
                 return _usage(key) + "\n" + tr("Encantamentos: protection (1–4) em armaduras; sharpness (1–5) em espadas.")
             return _usage(key)
@@ -270,6 +276,10 @@ func _command(text: String, depth: int = 0) -> String:
     if key in ["scoreboard", "trigger", "execute", "tag"] and game.hunger_games:
         return tr("Placar e execução condicional só funcionam nos mundos solo comuns.")
     match key:
+        "experience":
+            if game.experience == null or game.hunger_games or game.player.spectator:
+                return tr("Comando indisponível. Use /help.")
+            return game.experience.command(args)
         "bossbar":
             return CommandBossbar.apply(game, key + text.strip_edges().substr(args[0].length()))
         "playsound":

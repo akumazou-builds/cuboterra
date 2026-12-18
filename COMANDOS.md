@@ -30,6 +30,22 @@ game language. Command keywords stay the same across languages.
 | `/save`, `/save-all` | Requests saving the local world. |
 | `/say <message>`, `/me <message>` | Writes to the local chat and HUD. |
 
+### Experience
+
+- `/experience add @s 7 points` (or `/xp add @s 7`) adds points.
+- `/xp add @s 3 levels` adds levels; negative values subtract.
+- `/xp set @s 12 levels` sets the level. `/xp set @s 5 points` sets
+  progress within the current level and must fit that level's bar.
+- `/xp query @s points` and `/xp query @s levels` report progress and level.
+  `@p` and `@a` select the same local player in solo.
+
+In Survival, proper extraction of coal (1 XP), diamond/deborita (5 XP),
+player kills of regular hostiles (5 XP) and recorded boss victories (25 XP)
+grant XP. Points, levels and the HUD are saved for the regular solo world;
+there are no XP orbs, XP is retained on death, and the book quests and
+enchanting recipes are unchanged. Creative awards no gameplay XP.
+The level ceiling is 10,000; the absolute command amount is capped at 1 billion.
+
 ### Additional solo world commands
 
 | Command | Implemented behavior |

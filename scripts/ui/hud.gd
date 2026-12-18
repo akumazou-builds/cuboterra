@@ -17,6 +17,9 @@ var _hearts: Array = []
 var _food: Array = []
 var _bubbles: Array = []
 var _stat_rows: Control = null
+var _experience = null
+var _xp_bar: ProgressBar = null
+var _xp_level: Label = null
 var _bar_holder: Control = null
 var _bar_fill: ColorRect = null
 var _bar_label: Label = null
@@ -41,6 +44,12 @@ func setup(g: Node) -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     _build()
+    _experience = game.get("experience")
+    if is_instance_valid(_experience):
+        _build_experience()
+        _experience.changed.connect(_refresh_experience)
+        Settings.language_changed.connect(_refresh_experience)
+        _refresh_experience()
     game.inventory.changed.connect(refresh_hotbar)
     game.interaction.selected_changed.connect(_on_selected_changed)
     game.stats.changed.connect(refresh_stats)
@@ -175,6 +184,41 @@ func _build() -> void:
         _mode_label.text = "Espectador"
     else:
         _mode_label.text = "Criativo" if game.creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty])
+
+
+func _build_experience() -> void:
+    # Entre os ícones de vida e fome; preserva o nome do item e as bolhas.
+    _xp_bar = ProgressBar.new()
+    _xp_bar.name = "ExperienceProgress"
+    _xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _xp_bar.show_percentage = false
+    _xp_bar.add_theme_stylebox_override("background", UI.box(Color("#18252a"), Color("#10181d"), 1, 1))
+    _xp_bar.add_theme_stylebox_override("fill", UI.box(Color("#9bd366"), Color("#5b8a4a"), 1, 1))
+    UI.place(_xp_bar, 0.5, 1.0, -54.0, -82.0, 54.0, -76.0)
+    add_child(_xp_bar)
+
+    _xp_level = UI.outlined(UI.label("", 17, Color("#c6f28e")), 5)
+    _xp_level.name = "ExperienceLevel"
+    _xp_level.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _xp_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _xp_level.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    UI.place(_xp_level, 0.5, 1.0, -54.0, -108.0, 54.0, -86.0)
+    add_child(_xp_level)
+
+
+func _refresh_experience() -> void:
+    var level: int = _experience.level
+    var points: int = _experience.points
+    var shown := level > 0 or points > 0
+    _xp_bar.visible = shown
+    _xp_level.visible = shown
+    if not shown:
+        return
+    var required := maxi(1, int(_experience.required_for_next(level)))
+    _xp_bar.max_value = required
+    _xp_bar.value = clampi(points, 0, required)
+    _xp_level.text = str(level)
+    _xp_bar.accessibility_name = tr("Nível %d · experiência %d/%d") % [level, points, required]
 
 
 func _unhandled_input(event: InputEvent) -> void:

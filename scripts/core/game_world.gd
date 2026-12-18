@@ -32,6 +32,8 @@ const RAILWAY_ENTITY_KEY := "railway_v1"
 const NO_INDUSTRIAL_STORAGE := Vector3i(0, -1, 0)
 const ALCHEMICAL_CHARGE := 6
 const InventoryScript = preload("res://scripts/player/inventory.gd")
+const ExperienceScript = preload("res://scripts/systems/player_experience.gd")
+const EXPERIENCE_SAVE_KEY := "player_experience_v1"
 const StatsScript = preload("res://scripts/player/player_stats.gd")
 const InteractionScript = preload("res://scripts/player/player_interaction.gd")
 const SkyScript = preload("res://scripts/systems/day_night_cycle.gd")
@@ -83,6 +85,7 @@ var _quest_enabled_movement := false
 ## Conteúdo dos baús: "x,y,z" -> lista de 27 espaços (pilha ou null).
 var chests: Dictionary = {}
 var action_stats: Dictionary = {}
+var experience: ExperienceScript
 var hunger_games: bool = false
 var spectator: bool = false
 var solo_spectator: bool = false
@@ -164,6 +167,9 @@ func _ready() -> void:
     solo_spectator = not _lan_mode and mode == Ids.MODE_SPECTATOR
     spectator = solo_spectator or (hunger_games and bool(meta.get("spectator", false)))
     action_stats = meta.get("statistics", {})
+    if not _lan_mode and not hunger_games and not solo_spectator:
+        experience = ExperienceScript.new()
+        experience.restore(meta.get(EXPERIENCE_SAVE_KEY))
     creative = not _lan_mode and int(meta.get("mode", 0)) == Ids.MODE_CREATIVE
     difficulty = Ids.world_difficulty(meta)
     play_time = float(meta.get("play_time", 0.0))
@@ -1137,6 +1143,15 @@ func count_event(key: String, by: int = 1) -> void:
     if _lan_mode:
         return
     action_stats[key] = int(action_stats.get(key,0)) + by
+    if key == "Chefes derrotados" and by == 1:
+        award_experience(25)
+
+
+func award_experience(points: int) -> void:
+    # Only real, ordinary solo survival actions earn XP. Creative commands
+    # still work, but Creative actions don't feed progression.
+    if experience != null and not creative and not spectator and stats != null and not stats.dead:
+        experience.award(points)
 
 
 func _open_statistics() -> void:
@@ -1753,6 +1768,8 @@ func save_game() -> bool:
         meta[EnchantmentQuest.SAVE_KEY] = EnchantmentQuest.sanitize(_enchantment_quest)
     meta["spawn"] = [_spawn_xz.x, _spawn_xz.y]
     meta["statistics"] = action_stats
+    if experience != null and (experience.level > 0 or experience.points > 0 or meta.has(EXPERIENCE_SAVE_KEY)):
+        meta[EXPERIENCE_SAVE_KEY] = experience.save_state()
     meta["spectator"] = spectator
     meta["time_of_day"] = sky.time_of_day
     meta["difficulty"] = difficulty

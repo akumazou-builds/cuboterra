@@ -10,6 +10,8 @@ signal energy_configuration_requested(cell: Vector3i)
 signal alchemical_charge_requested(cell: Vector3i)
 
 const Ids = preload("res://scripts/core/ids.gd")
+const ORE_EXPERIENCE := {Ids.COAL_ORE: 1, Ids.DIAMOND_ORE: 5, Ids.DEBORITE_ORE: 5}
+const HOSTILE_EXPERIENCE := 5
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const BedPose = preload("res://scripts/voxel/bed_pose.gd")
@@ -432,6 +434,8 @@ func _break_block(pos: Vector3i) -> void:
             [Ids.BREWING_STAND, 1] if is_brewing else BlockDB.drop_for(id, tt, tier))
         if drop.size() == 2:
             drops.spawn(center, drop[0], drop[1])
+            if ORE_EXPERIENCE.has(id):
+                get_parent().award_experience(ORE_EXPERIENCE[id])
         _use_tool_durability(1)
         stats.add_exhaustion(0.005)
     _drop_unsupported(pos)
@@ -485,6 +489,7 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
         message.emit(tr("Golpe crítico! ×1,5"))
         if res.mob != mobs.practice_actor:
             get_parent().count_event("Golpes críticos")
+    var reward_hostile: bool = mobs.mobs.has(res.mob) and res.mob.hp > 0.0
     if res.get("human",false):
         if res.mob.sleeping and target.get("id",-1) in [Ids.BED,Ids.BED_END,Ids.BED_END+1,Ids.BED_END+2,Ids.BED_END+3]:
             return false
@@ -496,6 +501,8 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
         res.mob.hurt(damage, player.global_position)
     if res.mob != mobs.practice_actor and not res.get("human",false) and res["mob"].hp <= 0.0:
         get_parent().count_event("Criaturas abatidas")
+        if reward_hostile:
+            get_parent().award_experience(HOSTILE_EXPERIENCE)
     _attack_ready_at[active_hand] = Time.get_ticks_msec() + roundi(hand_cooldown(item_id, active_hand) * 1000.0)
     if not creative:
         _use_tool_durability(2)
@@ -598,6 +605,7 @@ func _shoot() -> void:
     var hit: Dictionary = mobs.raycast_mob(origin, aim, distance)
     if not hit.is_empty():
         distance = hit.dist
+        var reward_hostile: bool = mobs.mobs.has(hit.mob) and hit.mob.hp > 0.0
         if hit.get("human",false):
             hit.mob.hurt(5.0,player.position)
             mobs.village.report_attack(hit.mob)
@@ -607,6 +615,8 @@ func _shoot() -> void:
             hit.mob.hurt(5.0, player.position)
         if hit.mob != mobs.practice_actor and not hit.get("human",false) and hit.mob.hp <= 0:
             get_parent().count_event("Criaturas abatidas")
+            if reward_hostile:
+                get_parent().award_experience(HOSTILE_EXPERIENCE)
     mobs.trace_shot(origin + Vector3.DOWN * .18, origin + aim * distance)
     player.swing_arm(player.SWING_BOW)
     _attack_ready_at[active_hand] = now + 850

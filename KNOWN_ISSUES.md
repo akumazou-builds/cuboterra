@@ -7,6 +7,8 @@ Os comandos ainda não são uma camada de compatibilidade Java: seleção de ent
 
 O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, incluindo itens, inventário e F3. A fonte chinesa cobre o catálogo, não todos os possíveis nomes livres. A largura das telas e a leitura dos glifos ainda precisam de verificação gráfica no Windows. Módulos que não têm equivalente no Cuboterra não aceitam comandos Minecraft; veja COMANDOS.md.
 
+**Experiência:** não há orbes, gasto de XP nem sincronização LAN. O jogador mantém XP ao morrer, e as missões de livros não mudam.
+
 ## Transporte solo
 
 Trilhos planos em reta e curva; sem ramificações, rampa, energia ou LAN. O barco não transporta chefes, moradores nem fauna aquática/voadora.

@@ -1355,3 +1355,13 @@ Cores: %s.	Colors: %s.	Colores: %s.	颜色：%s。
 Estilos: %s.	Styles: %s.	Estilos: %s.	样式：%s。
 Barra %s: máximo %d.	Boss bar %s: maximum %d.	Barra de jefe %s: máximo %d.	首领血条 %s：最大值 %d。
 Barra %s: valor %d.	Boss bar %s: value %d.	Barra de jefe %s: valor %d.	首领血条 %s：当前值 %d。
+Uso: /experience add|set <alvo> <quantidade> [points|levels], ou /experience query <alvo> <points|levels>	Usage: /experience add|set <target> <amount> [points|levels], or /experience query <target> <points|levels>	Uso: /experience add|set <objetivo> <cantidad> [points|levels], o /experience query <objetivo> <points|levels>	用法：/experience add|set <目标> <数量> [points|levels]，或 /experience query <目标> <points|levels>
+Use @s, @p ou @a para o jogador local.	Use @s, @p or @a for the local player.	Usa @s, @p o @a para el jugador local.	请使用 @s、@p 或 @a 选择本地玩家。
+Nível de experiência: %d.	Experience level: %d.	Nivel de experiencia: %d.	经验等级：%d。
+Pontos de experiência neste nível: %d.	Experience points in this level: %d.	Puntos de experiencia en este nivel: %d.	本级经验值：%d。
+Quantidade de experiência fora do limite.	Experience amount out of bounds.	La cantidad de experiencia está fuera de los límites.	经验数量超出范围。
+A experiência não pode ser definida como negativa.	Experience cannot be set to a negative value.	No se puede establecer una cantidad de experiencia negativa.	经验不能设为负数。
+O nível máximo de experiência é %d.	The maximum experience level is %d.	El nivel máximo de experiencia es %d.	最高经验等级为 %d。
+Este nível aceita de 0 a %d pontos.	This level accepts 0 to %d points.	Este nivel acepta de 0 a %d puntos.	本级可设置 0 至 %d 点经验。
+Experiência: nível %d · %d/%d pontos.	Experience: level %d · %d/%d points.	Experiencia: nivel %d · %d/%d puntos.	经验：%d 级 · %d/%d 点。
+Nível %d · experiência %d/%d	Level %d · experience %d/%d	Nivel %d · experiencia %d/%d	等级 %d · 经验 %d/%d
