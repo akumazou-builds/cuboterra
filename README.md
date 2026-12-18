@@ -329,7 +329,8 @@ pórtico visual do salão e permanece após reabrir o mundo.
 
 Um playtest automatizado validou as sete vitórias e seis coletas no
 mesmo save novo em Sobrevivência/Pacífico. Usou a semente 1557406479,
-equipamento inicial de teste e seis deslocamentos técnicos entre regiões;
+equipamento inicial de teste e cinco deslocamentos técnicos entre regiões.
+Ferruginosas → Fornalhas foi percorrido a pé após a coleta da Magnetita;
 os acessos locais, duelos, coletas e ritual usaram os controles do jogo.
 
 Os mundos existentes conservam seu layout e suas passagens; as novas

@@ -804,7 +804,7 @@ integrado sem registros pré-semeados, veja a seção seguinte.
 
 ### Jornada no mesmo save
 
-`tools/check_phase5_full_journey.gd` passou 132 verificações no Godot
+`tools/check_phase5_full_journey.gd` passou 135 verificações no Godot
 4.7.2 headless. Começou em um mundo descartável Sobrevivência/Pacífico,
 semente 1557406479, layout 2, manifesto v3/CBT1 e Lagos habilitados ao
 criar o mundo. O kit inicial fabricável de QA inclui três espadas de
@@ -813,9 +813,13 @@ ou qualquer registro de vitória.
 
 A sequência começou no patamar de superfície da Mina. Passou por Brocaço,
 Dona Brota, Vitral, Barão das Comportas, Ferrúm, Ardelume e Odran, sem
-trocar de mundo ou repor equipamento por código. O teste usa seis
-transferências declaradas de uma região ao corredor de entrada da
-seguinte, sem outras transferências durante a partida. Chave, portão, caminhos locais, duelos, coleta e rito usam os controles.
+trocar de mundo ou repor equipamento por código. Após coletar a
+Magnetita de Ferrúm, a campanha faz os 143 passos e 32 saltos da ligação
+natural Ferruginosas → Fornalhas pelos controles do jogo. O streaming
+segue ativo. O altar de Ardelume só é acionado ao chegar e clicar.
+As cinco transferências técnicas restantes cortam outras ligações
+entre regiões, nunca duelos ou coletas. Chave, portão, caminhos locais,
+duelos, coleta e rito usam os controles.
 Os registros e a mochila são verificados no disco antes dos checkpoints
 manuais. Ao fechar e reabrir o mesmo mundo, os sete resultados, os seis
 troféus e o pórtico único permanecem. Pacífico é selecionado ao criar
@@ -933,9 +937,10 @@ manifesto, seu backup e as entidades ficaram byte a byte iguais
 
 Este trecho reaproveita a geração existente e não cria corredor,
 marcadores, auto-salto, gravação automática ou migração. A prova
-não substitui a campanha consolidada de sete chefes, cujo log
-anterior ainda registra seis deslocamentos técnicos. Ainda faltam
-as outras ligações e uma passada de leitura em janela.
+é usada como regressão independente. A campanha de sete chefes
+também percorre o trecho pelos controles, saindo do ponto real de
+retorno após a coleta da Magnetita. As cinco outras transferências
+da campanha e a passada em janela seguem separadas.
 
 `tools/check_ferrum_furnaces_route.gd` verifica geometria offline.
 `tools/check_phase5_ferrum_furnaces.gd` usa a cena e os controles.

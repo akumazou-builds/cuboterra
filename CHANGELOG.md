@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Retira um corte do teste dos sete chefes: Ferruginosas → Fornalhas é percorrido a pé no mesmo save.
 - Revalida Odran no Normal em uma cópia do checkpoint legítimo, sem alterar IA, combate ou formato.
 - Adiciona verificações da ligação seca Ferruginosas → Fornalhas pelos controles, sem mudar a geração.
 - Revalida a jornada e os polimentos juntos em v3/CBT1; corrige uma declaração duplicada na fixture da Dona Brota, sem tocar produção. Acrescenta a checagem manual para janela.
@@ -14,7 +15,7 @@
 - Ferrúm: contorno duplo na próxima placa, indicação curta de impacto e hachuras nas placas que já dispararam. A marca só avança com um impacto confirmado; sem alterar arena, dano ou timing.
 - Vitral: contorno fixo e setas em movimento durante o aviso; barras e losango no impacto. O efeito respeita pausa e cancelamento, sem mudar área, tempo ou dano.
 - Jardins de Lumélia em salões naturais aptos, depois das outras variantes. Vegetação com formas voxel, bateladas por chunk e apoio fixo. Sem mudar iluminação, colisão, terreno, saves ou trial CBT2.
-- Adiciona a regressão dos sete chefes em um único save normal: seis coletas naturais, ritual, vitória e pórtico após reabrir. O teste encurta os seis deslocamentos entre regiões; não altera o jogo.
+- Adiciona a regressão dos sete chefes em um único save normal: seis coletas naturais, ritual, vitória e pórtico após reabrir. O primeiro ensaio encurtava seis ligações entre regiões; não alterava o jogo.
 - Odran pode ser desafiado em um segundo altar após o ritual. Sua coroa avança com uma abertura segura que alterna abaixo de meia vida, sempre no próximo aviso. A vitória restaura visualmente o pórtico e persiste no save, sem mudar blocos.
 - Jardim Petrificado e ritual de Odran: altar verifica os seis registros de coleta e abre uma vez por mundo sem consumir troféus.
 - Adiciona o Selo da Brasa (ID 394), uma coleta natural por mundo em Fornalhas onde Ardelume já foi vencido.

@@ -2,8 +2,8 @@ extends "res://tools/check_odran_scene.gd"
 ## Um save real de Sobrevivência. Normal por padrão; --pacifico verifica
 ## a progressão sem encontros aleatórios, na dificuldade escolhida ao criar. Os seis selos e o estado de vitória
 ## não são pré-semeados: cada desafio é escolhido, vencido e coletado com
-## Input; só a mochila inicial de QA é preparada. Seis cortes declarados de
-## tempo levam de região para região, nunca para o altar, luta ou prêmio.
+## Input; só a mochila inicial de QA é preparada. Cinco cortes declarados levam
+## entre temas; Ferruginosas → Fornalhas agora é travessia contínua por Input.
 const Early = preload("res://tools/chain_early_bosses.gd")
 const Late = preload("res://tools/phase5_chain_fights_late.gd")
 const JourneySave = preload("res://tools/phase5_seven_journey_save.gd")
@@ -12,14 +12,16 @@ const MineRoute = preload("res://tools/phase5_journey_route.gd")
 const LakeFixture = preload("res://tools/check_silent_lakes_scene.gd")
 const RustFixture = preload("res://tools/check_rust_gallery_scene.gd")
 const FerrumFixture = preload("res://tools/check_ferrum_scene.gd")
-const FurnaceFixture = preload("res://tools/check_earth_furnace_scene.gd")
-const ArdelumeFixture = preload("res://tools/check_ardelume_scene.gd")
+const FerrumFurnacesRoute = preload("res://tools/phase5_ferrum_furnaces_route.gd")
+const FerrumFurnacesInput = preload("res://tools/phase5_ferrum_furnaces_input.gd")
 const ChainInventory = preload("res://scripts/player/inventory.gd")
 
 const EXPECTED_REGIONS: Array[Vector2i] = [
     Vector2i(-2,2), Vector2i(-2,3), Vector2i(-4,3), Vector2i(6,-1),
     Vector2i(-2,4), Vector2i(-1,4), Vector2i(0,1),
 ]
+# Etapa anterior ao corte, não o total de cortes já feito. A etapa 5 é a pé.
+const CUT_AFTER: Array[int] = [1, 2, 3, 4, 6]
 const BARAO_ALTAR_APPROACH: Array[Vector3i] = [Vector3i(826,8,-42)]
 const BARAO_RETURN: Array[Vector3i] = [
     Vector3i(827,8,-46), Vector3i(827,8,-45), Vector3i(827,8,-44),
@@ -34,6 +36,7 @@ const ARDELUME_RETURN: Array[Vector3i] = [
 ]
 
 var hop_log: Array[Dictionary] = []
+var walked_between_regions := 0
 var expected_hop: Vector3 = Vector3.INF
 var stray_teleports := 0
 var deaths := 0
@@ -173,7 +176,11 @@ func region_hop(label: String, target: Vector3i) -> bool:
     var from := chain_region(current)
     var to := chain_region(goal)
     var index := hop_log.size()
-    if index + 1 >= EXPECTED_REGIONS.size() or from == to or from != EXPECTED_REGIONS[index]             or to != EXPECTED_REGIONS[index + 1] or last_verified != index + 1             or is_instance_valid(game.mobs.encounter_actor):
+    if index >= CUT_AFTER.size():
+        return false
+    var after := CUT_AFTER[index]
+    if last_verified != after or from != EXPECTED_REGIONS[after - 1] or to != EXPECTED_REGIONS[after] \
+            or from == to or is_instance_valid(game.mobs.encounter_actor):
         print("CHAIN corte rejeitado ", label, " ", from, "→", to, " reg=", last_verified,
             " actor=", game.mobs.encounter_actor)
         return false
@@ -182,7 +189,7 @@ func region_hop(label: String, target: Vector3i) -> bool:
         Input.action_release(action)
     hop_log.append({"from":from, "to":to, "point":target, "after":last_verified})
     chain_stage_label = label
-    print("CHAIN HOP [", hop_log.size(), "/6] ", label, " ", from, " -> ", to, " chegada=", target)
+    print("CHAIN HOP [", hop_log.size(), "/", CUT_AFTER.size(), "] ", label, " ", from, " -> ", to, " chegada=", target)
     expected_hop = goal
     game.player.frozen = true
     game.player.teleport(goal)
@@ -343,11 +350,24 @@ func ferrum_leg() -> bool:
 
 
 func ardelume_leg() -> bool:
-    if not result(await region_hop("Ferrúm → corredor das Fornalhas", FurnaceFixture.FURNACE_ROUTE.front()),
-            "corte somente Ferruginosas→Fornalhas, fora do duelo"):
+    chain_stage_label = "caminhada Ferruginosas → Fornalhas"
+    var hops_before := hop_log.size()
+    var crossing := FerrumFurnacesInput.new()
+    if not result(last_verified == 5 and hops_before == 4 and stray_teleports == 0 \
+            and game.inventory.count_of(Ids.FERRUM_SEAL) == 1 and game.inventory.count_of(Ids.ARDELUME_SEAL) == 0 \
+            and FERRUM_RETURN.back() == FerrumFurnacesRoute.SEAL_APPROACH,
+            "liga a caminhada ao retorno real do selo de Ferrúm no mesmo mundo"):
         return false
-    if not result(await walk_palace(FurnaceFixture.FURNACE_ROUTE.slice(1,8)) and await late_altar(&"ardelume")             and await walk_palace(ArdelumeFixture.ARD_TO_APPROACH) and await walk_palace(ArdelumeFixture.ARD_TO_INSIDE),
-            "chega a pé do corredor oeste ao altar de Ardelume"):
+    if not result(await crossing.run(self, chain_difficulty == 0) and last_verified == 5 \
+            and hop_log.size() == hops_before and stray_teleports == 0 and game.world_id == world_id \
+            and game.inventory.count_of(Ids.FERRUM_SEAL) == 1 and game.inventory.count_of(Ids.ARDELUME_SEAL) == 0,
+            "Ferruginosas→Fornalhas por Input, sem corte, com 143 passos secos e selo de Ferrúm intacto"):
+        return false
+    walked_between_regions += 1
+    var altar := await late_altar(&"ardelume")
+    if not result(altar and usable_boss(&"ardelume").duel_bounds.has_point(game.player.global_position) and await medium_safe_recovery()
+            and not is_instance_valid(game.mobs.encounter_actor),
+            "chega a pé ao altar de Ardelume, ainda sem invocar o chefe"):
         return false
     if not result(await challenge_late(&"ardelume"), "Ardelume vencido pelos controles"):
         return false
@@ -436,8 +456,9 @@ func full_chain() -> void:
         return
     if not await baron_leg() or not await ferrum_leg() or not await ardelume_leg() or not await odran_leg():
         return
-    completed_chain = result(hop_log.size() == 6 and stray_teleports == 0 and deaths == 0 and last_verified == 7,
-        "sete chefes, seis selos, seis cortes entre regiões, zero teleporte interno/voo/morte")
+    completed_chain = result(hop_log.size() == CUT_AFTER.size() and walked_between_regions == 1 and stray_teleports == 0
+        and deaths == 0 and last_verified == 7,
+        "sete chefes, seis selos, cinco cortes, uma ligação a pé sem teleporte interno/voo/morte")
 
 
 func run() -> void:
@@ -455,7 +476,7 @@ func run() -> void:
         Input.action_release(action)
     result(completed_chain, "execução chegou às sete vitórias e reabertura; nenhum retorno silencioso")
     print("CHAIN COMPLETE ", completed_chain, " stage=", last_verified," hops=",hop_log.size()," deaths=",deaths,
-        " stray=",stray_teleports," elapsed_ms=",Time.get_ticks_msec()-started_msec," failures=",failures)
+        " stray=",stray_teleports," walked=",walked_between_regions," elapsed_ms=",Time.get_ticks_msec()-started_msec," failures=",failures)
     if is_instance_valid(game):
         game.queue_free()
         await process_frame
