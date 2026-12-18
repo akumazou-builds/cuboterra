@@ -46,6 +46,9 @@ var _line := 0
 var _hurt_time := 0.0
 var sleeping := false
 var _rest_face_position := Vector3.ZERO
+var _wake_pending := false
+var _wake_preferred := Vector3i.ZERO
+var _wake_retry: Timer
 var _returning := false
 var _entered := false
 var _retry := 0.0
@@ -105,8 +108,9 @@ func _changed(cell: Vector3i, old: int, current: int) -> void:
             route.clear()
             goal = Vector3i(position.floor())
             return
-        else:
-            return
+        if _wake_pending and (cell.distance_squared_to(room.head) <= 9 or cell.distance_squared_to(room.head + room.dir) <= 9):
+            _retry_wake.call_deferred()
+        return
     var foot := Vector3i(body.pos.floor())
     if cell.distance_squared_to(foot) <= 4 or cell in route or cell+Vector3i.UP in route or cell-Vector3i.UP in route or (not room.is_empty() and cell == room.entry):
         _segments = 0
@@ -115,23 +119,76 @@ func _changed(cell: Vector3i, old: int, current: int) -> void:
         manager.enqueue(self)
 
 
-func _wake(at: Vector3i = Vector3i.ZERO) -> void:
+## Abre espaço somente no cômodo: corredor preferido ou lado imediato da cama.
+func _wake(at: Vector3i = Vector3i.ZERO) -> bool:
     if not sleeping:
-        return
-    sleeping = false
-    _model.rotation = Vector3.ZERO
-    _model.position = Vector3.ZERO
-    _model.get_node("Rosto").position = _rest_face_position
+        return true
+    if at != Vector3i.ZERO:
+        _wake_preferred = at
+    var head: Vector3i = room.head
+    var foot: Vector3i = head + room.dir
+    var side := Vector3i(-room.dir.z, 0, room.dir.x)
+    var candidates: Array[Vector3i] = [
+        _wake_preferred if _wake_preferred != Vector3i.ZERO else room.aisle,
+        room.aisle, foot + side, foot - side, head + side, head - side, head - room.dir,
+    ]
+    var old_height := body.height
     body.height = who.height
+    var stand := Vector3.INF
+    var temporary_blocker := false
+    for cell in candidates:
+        if not world.is_simulation_active(cell.x, cell.z):
+            continue
+        var spot := Vector3(cell) + Vector3(.5, .002, .5)
+        if not Nav.stance(world, body, spot):
+            continue
+        if world.contacts.contact(body, spot) != null:
+            temporary_blocker = true
+            continue
+        stand = spot
+        break
+    if not stand.is_finite():
+        body.height = old_height
+        _wake_pending = true
+        # Terreno volta por sinal. Somente outro corpo pode exigir uma nova
+        # tentativa sem edição; um timer pontual, criado só neste caso.
+        if temporary_blocker:
+            if not is_instance_valid(_wake_retry):
+                _wake_retry = Timer.new()
+                _wake_retry.one_shot = true
+                add_child(_wake_retry)
+                _wake_retry.timeout.connect(_retry_wake)
+            if _wake_retry.is_stopped():
+                _wake_retry.start(1.5)
+        return false
+    _restore_awake_model()
     show()
-    var stand: Vector3 = Vector3(at if at != Vector3i.ZERO else room.aisle) + Vector3(.5,.002,.5)
-    body.pos = Vector3(room.aisle) + Vector3(.5,.002,.5) if body.overlaps(world,stand) else stand
-    world.contacts.place(world,body)
+    body.pos = stand
+    world.contacts.track(body)
     position = body.pos
     _rise = 0.0
     set_physics_process(true)
     manager.track(self)
+    return true
 
+
+func _restore_awake_model() -> void:
+    sleeping = false
+    _wake_pending = false
+    _wake_preferred = Vector3i.ZERO
+    if is_instance_valid(_wake_retry):
+        _wake_retry.stop()
+    _model.rotation = Vector3.ZERO
+    _model.position = Vector3.ZERO
+    _model.get_node("Rosto").position = _rest_face_position
+    body.height = who.height
+
+
+func _retry_wake() -> void:
+    if not _wake_pending or hp <= 0.0 or not sleeping:
+        return
+    if _wake() and phase >= 0 and phase != 0:
+        choose(phase)
 
 func _sleep() -> void:
     var head: Vector3i = room.head
@@ -177,7 +234,8 @@ func choose(turn: int) -> void:
     phase = turn
     if hp <= 0.0:
         return
-    _wake()
+    if not _wake():
+        return
     route.clear()
     _segments = 0
     _stalls = 0
@@ -305,7 +363,8 @@ func say(line: String) -> void:
 func flee(from: Vector3) -> void:
     if not visible or _flee > 0:
         return
-    _wake()
+    if not _wake():
+        return
     stop_work()
     _returning = false
     _retry = 0.0
@@ -330,6 +389,8 @@ func hurt(amount: float, source: Vector3) -> void:
     _hurt_time = .32
     preload("res://scripts/systems/mob_feedback.gd").flash(_model)
     if hp == 0.0:
+        if sleeping:
+            _restore_awake_model()
         stop_work()
         route.clear()
         _enemy = null

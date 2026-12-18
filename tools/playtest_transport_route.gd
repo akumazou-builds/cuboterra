@@ -151,6 +151,67 @@ func _boat_low_roof() -> void:
     _key(KEY_SHIFT,false)
 
 
+func _horse_loaded_roof(id: String) -> void:
+    for x in range(0,4):
+        for z in range(-6,-1):
+            world.set_block(x,107,z,Ids.STONE)
+    var point := Vector3(-4.5,104.82,-3.5)
+    var boat: Node3D = game.mobs.spawn_animal(game.mobs.Animal.Kind.BOAT,point,{"persistent":true,"heading":-PI/2.0})
+    var horse: Node3D = game.mobs.spawn_animal(game.mobs.Animal.Kind.HORSE,point+Vector3(.1,0,.72),{"persistent":true,"saddle":true,"cargo":[[Ids.COBBLE,7,0,0]]})
+    horse.set_physics_process(false)
+    if not _record(boat.try_board_passenger(horse),"sonda teto y107: cavalo maior entra no casco", "altura=%.2f" % horse.body.height):
+        return
+    player.teleport(Vector3(-2.75,105.001,-3.5))
+    _look_at(point+Vector3.UP*.28)
+    await _click()
+    if not _record(player.mount == boat,"sonda teto: jogador embarca",str(player.position)):
+        return
+    player.rotation.y = -PI / 2.0
+    _record(not player.body.overlaps(world,Vector3(1.5,105.1375,-3.5)) and horse.body.overlaps(world,Vector3(1.5,105.1575,-3.5)),
+        "fixture distingue teto permitido para jogador de teto obstruindo cavalo")
+    _key(KEY_A,true)
+    _key(KEY_D,true)
+    var until := Time.get_ticks_msec()+2100
+    var tidy := true
+    var ejected := false
+    while Time.get_ticks_msec()<until:
+        tidy = tidy and not player.body.overlaps(world,player.position) and not horse.body.overlaps(world,horse.position)
+        ejected = ejected or not is_instance_valid(boat.boat_passenger)
+        if ejected and boat.position.x>2.0:
+            break
+        await physics_frame
+    _key(KEY_A,false)
+    _key(KEY_D,false)
+    _record(tidy,"sem clip em ambos durante travessia","casco=%s cavalo=%s saiu=%s" % [str(boat.position),str(horse.position),str(ejected)])
+    _record(horse.saddle and horse.cargo[0].id==Ids.COBBLE and horse.cargo[0].count==7,"continua com sela e sete itens")
+    _key(KEY_SHIFT,true)
+    _key(KEY_SHIFT,false)
+    if not _record(game.save_game(),"salva em fronteira do chunk",id):
+        return
+    var session := root.get_node("Game")
+    session.return_to_menu()
+    await scene_changed
+    if not session.start_world(id) or not await _wait_until(func() -> bool: return is_instance_valid(current_scene) and current_scene.get("started")==true,8):
+        _record(false,"reabre mesma cena")
+        return
+    game=current_scene
+    var loaded := await _wait_until(func() -> bool:
+        for actor in game.mobs.animals:
+            if actor.kind==actor.Kind.HORSE and actor.saddle:
+                return true
+        return false,6)
+    if not _record(loaded,"reabre com cavalo selado"):
+        return
+    var num := 0
+    var goods := 0
+    for actor in game.mobs.animals:
+        if actor.kind==actor.Kind.HORSE and actor.saddle:
+            num+=1
+            if actor.cargo[0]!=null and actor.cargo[0].id==Ids.COBBLE:
+                goods+=actor.cargo[0].count
+    _record(num==1 and goods==7,"sete itens em um único cavalo, sem duplicar","cavalos=%d itens=%d" % [num,goods])
+
+
 func _cart() -> void:
     var rails: Node3D = game.railway
     var count := 0
@@ -233,6 +294,13 @@ func _run() -> void:
         await _boat_low_roof()
         root.get_node("Sfx").stop_playback()
         await create_timer(.25).timeout
+        quit(int(failed > 0))
+        return
+    if "--horse-roof-probe" in OS.get_cmdline_user_args():
+        await _horse_loaded_roof(id)
+        root.get_node("Sfx").stop_playback()
+        await create_timer(.25).timeout
+        print("HORSE ROOF %d/%d" % [passed, passed+failed])
         quit(int(failed > 0))
         return
     await _horse()

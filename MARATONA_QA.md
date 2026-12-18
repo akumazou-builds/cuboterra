@@ -38,3 +38,11 @@ evidência do render em janela no Windows.
   um degrau seco no eixo lateral. A procura usa o mesmo princípio de eixos
   separados da colisão. Na seed 121126, a rota voltou de 2/6 para 6/6; os
   quatro testes de água passaram, sem impulsos em água aberta.
+
+- Cama ocupada e saída bloqueada: `tools/qa_bed_occupied_edge.gd` vai
+  de 37/39 a 39/39. Se o corredor estiver bloqueado, o morador acorda numa
+  posição lateral livre. Se todas estiverem fechadas, fica na cama sem
+  atravessar a parede e volta a tentar quando uma passagem fica livre.
+- Barco com cavalo sob um teto que só o jogador consegue atravessar:
+  `tools/playtest_transport_route.gd -- --horse-roof-probe`. O cavalo
+  sai em local livre, sem duplicar e sem perder a sela nem a carga ao reabrir.
