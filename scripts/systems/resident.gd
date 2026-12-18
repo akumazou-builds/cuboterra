@@ -222,6 +222,8 @@ func plan() -> void:
             return
         goal = start + Vector3i(_away.round()) * 2
     var destination := goal
+    if not _returning and _flee <= 0.0:
+        destination = manager.production.forge_destination(self, start)
     if _returning:
         if start == room.entry or start == room.aisle:
             _entered = true

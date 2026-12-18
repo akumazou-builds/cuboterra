@@ -342,11 +342,8 @@ func shield_test(game, origin: Vector3i) -> String:
     player.guard_slot = actor.shield_slot()
     var hp: float = game.stats.health
     for ranged in [false,true]:
-        var mob = load("res://scripts/systems/mob.gd").new()
-        game.mobs.add_child(mob)
-        mob.skeleton = ranged
-        mob.position = player.position+Vector3.FORWARD*(4.0 if ranged else 1.1)
-        mob.setup(game.mobs,w,player,2.0)
+        var mob: Node3D = game.mobs._new_hostile(player.global_position + Vector3.FORWARD * (4.0 if ranged else 1.1), ranged)
+        mob.damage_amount = 2.0
         mob._physics_process(.016)
         check(game.stats.health==hp and shield.durability==(158 if ranged else 159),"bloqueia "+("flecha" if ranged else "golpe"))
         if ranged:
@@ -355,6 +352,7 @@ func shield_test(game, origin: Vector3i) -> String:
             mob._physics_process(.016)
             check(shield.durability==158 and mob._attack_cd==0,"parede intercepta a flecha")
             w.set_block(origin.x,origin.y+1,origin.z-2,Ids.AIR)
+        game.mobs.mobs.erase(mob)
         mob.free()
     player.take_damage(2,player.position+Vector3.BACK,4)
     check(game.stats.health<hp and shield.durability==158,"costas expostas")

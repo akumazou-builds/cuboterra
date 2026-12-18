@@ -262,10 +262,11 @@ func equip_saddle() -> void:
 func start_ride(player: Node3D) -> bool:
     if not can_ride() or is_instance_valid(rider):
         return false
+    var seat: float = 0.32 if kind == Kind.BOAT else body.height * 0.71
+    if player.body.overlaps(world, body.pos + Vector3.UP * seat):
+        return false
     if kind != Kind.BOAT:
         if _land_mount_water_depth() > 1:
-            return false
-        if player.body.overlaps(world, body.pos + Vector3.UP * (body.height * 0.71)):
             return false
         _trail.clear()
         _reroute = false
@@ -562,6 +563,7 @@ func ride_step(player: Node3D, delta: float) -> void:
     if body.blocked_z:
         _velocity.z = 0.0
     if boat:
+        _keep_boat_rider_clear(player, before, seat)
         _follow_boat_passenger(before, previous_yaw)
     _sync_position()
     _animate_legs(delta)
@@ -577,6 +579,21 @@ func ride_step(player: Node3D, delta: float) -> void:
         player.velocity = Vector3.ZERO
         player.fall_peak = player.global_position.y
         player._update_water()
+
+
+## O casco baixo cabe em locais onde a cabeça do remador não cabe.
+## Testa só o volume daquele jogador montado; sem ampliar a hitbox do casco.
+func _keep_boat_rider_clear(player: Node3D, before: Vector3, seat: float) -> void:
+    if not player.body.overlaps(world, body.pos + Vector3.UP * seat):
+        return
+    var same_column := Vector3(before.x, body.pos.y, before.z)
+    if player.body.overlaps(world, same_column + Vector3.UP * seat):
+        body.pos = before
+        _velocity.y = 0.0
+    else:
+        body.pos = same_column
+    _velocity.x = 0.0
+    _velocity.z = 0.0
 
 
 func visual_seat_height() -> float:

@@ -72,7 +72,7 @@ static func _transport_key(at: Vector3) -> Vector2i:
     return Vector2i(floori(at.x) >> 2, floori(at.z) >> 2)
 
 
-func _unindex_transport(actor: Node3D) -> void:
+func _unindex_transport(actor: Variant) -> void:
     if _transport_index.has(actor):
         var key: Vector2i = _transport_index[actor]
         _transport_index.erase(actor)
@@ -101,7 +101,8 @@ func _track_transport(actor: Node3D, is_boat: bool) -> void:
 
 
 func transport_displaced(actor: Node3D, _before: Vector3) -> void:
-    if actor.has_meta(PASSENGER):
+    # Só atores cadastrados por _track_transport têm limpeza ao sair da árvore.
+    if actor.has_meta(PASSENGER) or not _transport_index.has(actor):
         return
     _index_transport(actor)
     if _boats.is_empty():
@@ -185,10 +186,17 @@ func _active_chunk_added(key: Vector2i) -> void:
 func _active_chunk_removed(key: Vector2i) -> void:
     for dz in range(4):
         for dx in range(4):
-            var bucket: Dictionary = _transport_cells.get(key * 4 + Vector2i(dx, dz), {})
-            for actor: Node3D in bucket.keys():
+            var sector := key * 4 + Vector2i(dx, dz)
+            var bucket: Dictionary = _transport_cells.get(sector, {})
+            for actor: Variant in bucket.keys():
+                if not is_instance_valid(actor):
+                    _unindex_transport(actor)
+                    bucket.erase(actor)
+                    continue
                 if actor is Animal and actor.saddle:
                     _park_saddled(actor)
+            if bucket.is_empty():
+                _transport_cells.erase(sector)
 
 
 func saddled_chunk_crossed(actor: Node3D) -> bool:

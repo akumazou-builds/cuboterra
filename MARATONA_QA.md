@@ -1,0 +1,34 @@
+# Rotas de QA do Cuboterra
+
+Referência: Godot Standard 4.8. Cada script cria um perfil e mundo de teste
+quando invocado com `XDG_DATA_HOME` e `XDG_CONFIG_HOME` descartáveis em /tmp.
+São rotas automatizadas por entradas no motor, não testes humanos nem
+evidência do render em janela no Windows.
+
+- `tools/playtest_terrain_route.gd`: Sobrevivência/Normal, seed 121126,
+  spawn natural → lago → outra margem, sem teleporte durante a rota.
+- `tools/playtest_transport_route.gd`: sela, barco e trilho em terreno
+  preparado, cruzando chunks; `-- --roof-probe` reproduz o teto baixo.
+- `tools/qa_marathon_village.gd`: vila real na seed 1; cama, trigo irrigado
+  e baú com posicionamento inicial assistido; saída e reabertura.
+- `tools/check_phase5_journey.gd -- --normal`: tentativa longa com
+  Brocaço e retomada por save. O processo foi interrompido externamente
+  antes de fechar a rota; as provas curtas de Vitral e Dona Brota completaram
+  lutas e reabertura separadamente. Não confundir os recortes com campanha.
+- `tools/playtest_workshop_walk.gd`: clique no piso, circuito e grade
+  do dispenser; movimento real e ajustes instrumentados de yaw/pitch,
+  porque a captura do mouse não existe no driver headless.
+
+## Achados e regressões
+
+- Barco montado interrompe avanço antes do teto que bloquearia o jogador,
+  sem mudar flutuação, comandos ou persistência do passageiro.
+- Segurar W+Espaço em água aberta não dá mais o impulso de margem repetido.
+  A saída desta forma funciona na margem natural e numa margem construída.
+- O teste histórico da fase 2 criava um inimigo fora do caminho normal
+  de registro e o liberava sem limpar o setor. A prova usa o spawn oficial
+  e o índice também tolera entradas inválidas ao descarregar.
+- Na seed 1, o ferreiro ficava preso na lateral da oficina por 40 s sem
+  produzir. Agora passa pela entrada antes de mirar na bancada interna,
+  sem mudar o terreno. Ensaio de jogo e comércio em
+  `tools/check_village_smith_route.gd` e `tools/check_phase2.gd`.

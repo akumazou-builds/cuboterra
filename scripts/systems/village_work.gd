@@ -1,11 +1,14 @@
 extends RefCounted
 ## Lotes fixos da vila e referência fraca à vaca da ordenha atual.
 const Ids = preload("res://scripts/core/ids.gd")
+const Village = preload("res://scripts/voxel/villages.gd")
+const Navigation = preload("res://scripts/systems/mob_navigation.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 const Items = preload("res://scripts/systems/item_database.gd")
 const PRICE := {Ids.WHEAT:1, Ids.HONEY_BOTTLE:3, Ids.MILK:2, Ids.SHEARS:4}
 const REPAIR_PRICE := 2
 var forges := {}
+var _forge_routes := {}
 const CAPACITY := 32
 var dairy := -1
 var plots := {}
@@ -17,6 +20,7 @@ func index(session: Node, town: Dictionary) -> void:
     game = session
     plots.clear()
     forges.clear()
+    _forge_routes.clear()
     hives.clear()
     var adults := []
     for i in range(town.population):
@@ -54,6 +58,35 @@ func index(session: Node, town: Dictionary) -> void:
         var front := Vector3i(plot[1].x,0,plot[1].y)
         var anchor: Vector3i = plot[0]
         forges[smith] = [anchor-front*2,anchor-front]
+        _forge_routes[smith] = [anchor, front, Village._width("Ferraria", int(plot[3]))]
+
+
+## A fornalha está atrás de paredes. Use a fachada antes de apontar
+## para a bancada, para a busca local não estagnar no lado de trás.
+func forge_destination(actor, from: Vector3i) -> Vector3i:
+    var index: int = actor.who.index
+    var pair: Array = forges.get(index, [])
+    if actor.phase != 1 or pair.is_empty() or actor.goal != pair[1]:
+        return actor.goal
+    var layout: Array = _forge_routes[index]
+    var anchor: Vector3i = layout[0]
+    var front: Vector3i = layout[1]
+    var width: int = layout[2]
+    var relative := from - anchor
+    var along := relative.x * front.x + relative.z * front.z
+    var side := relative.x * front.z - relative.z * front.x
+    if relative.y == 0 and ((absi(side) < width and along > -3 and along < 3)
+            or (side == 0 and along == 3)):
+        return actor.goal
+    var approach := anchor + front * 5
+    if not game.world.is_simulation_active(approach.x, approach.z):
+        return actor.goal
+    for step: int in [0, -1, 1]:
+        var spot := approach + Vector3i.UP * step
+        if not Navigation.stance(game.world, actor.body, Vector3(spot) + Vector3(.5, .002, .5)):
+            continue
+        return anchor + front * 3 if from == spot else spot
+    return actor.goal
 
 
 func stock(actor) -> Dictionary:

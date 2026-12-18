@@ -929,6 +929,34 @@ func _update_water() -> void:
             splash.emit()
 
 
+## Só empurra para fora ao nadar em direção a apoio seco e alcançável.
+## Consulta até três posições à frente, apenas na ação subir à superfície.
+func _water_has_exit(direction: Vector3, surface_y: float) -> bool:
+    if direction.length_squared() < 0.01:
+        return false
+    direction = direction.normalized()
+    var level := floori(surface_y)
+    for reach: float in [0.44, 0.72, 1.02]:
+        var ahead: Vector3 = body.pos + direction * reach
+        var x := floori(ahead.x)
+        var z := floori(ahead.z)
+        if not world.is_simulation_active(x, z):
+            continue
+        for y in [level + 1, level]:
+            var top: float = world.collision_height(x, y, z,
+                ahead.z - body.half_w, ahead.x - body.half_w, body.half_w * 2.0)
+            if top < 0.01:
+                continue
+            var foot := Vector3(ahead.x, y + top + 0.002, ahead.z)
+            if foot.y <= body.pos.y or foot.y - body.pos.y > 1.56:
+                continue
+            if world.water_contains(foot + Vector3.UP * 0.08) or body.overlaps(world, foot):
+                continue
+            if not body.overlaps(world, Vector3(body.pos.x, foot.y, body.pos.z)):
+                return true
+    return false
+
+
 func _update_sneak(want: bool) -> void:
     if want:
         sneaking = true
@@ -1011,12 +1039,17 @@ func _physics_process(delta: float) -> void:
         velocity.y -= 1.875 * delta
         if want_jump:
             velocity.y = move_toward(velocity.y, 4.4, 32.0 * delta)
-            # O último impulso acontece junto à superfície, mesmo chegando de frente ou na diagonal.
             if not world.water_contains(body.pos + Vector3.UP * 0.42):
-                velocity.y = maxf(velocity.y, JUMP_V + 1.1)
-                _water_exit = true
-                _launch_speed = SWIM_SPEED
-                fall_peak = body.pos.y
+                var cell := Vector3i((body.pos + Vector3.UP * 0.08).floor())
+                var surface_y: float = cell.y + Ids.water_height(world.get_block(cell.x, cell.y, cell.z))
+                if _water_has_exit(wish, surface_y):
+                    velocity.y = maxf(velocity.y, JUMP_V + 1.1)
+                    _water_exit = true
+                    _launch_speed = SWIM_SPEED
+                    fall_peak = body.pos.y
+                else:
+                    # Em água aberta mantenha os pés dentro da lâmina ao subir.
+                    velocity.y = minf(velocity.y, maxf(0.0, surface_y - 0.1 - body.pos.y) / maxf(delta, 0.001))
         else:
             velocity.y = move_toward(velocity.y, -1.4, 12.0 * delta)
     else:
