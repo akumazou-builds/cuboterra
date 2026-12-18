@@ -2,6 +2,7 @@
 
 ## Oficina industrial · revisão da fase 7
 
+- O guincho 3×3 ganha manivela de três voltas que funciona sem bateria, preservando o motor elétrico.
 - Inclui pistões, bancada automática, prensa, triturador, funil, dispensador e guincho.
 - Separa alimentação de bateria dos sinais de alavanca, placa, botão, repetidor, inversor e fio de comando.
 - Acrescenta montagens verificáveis de porta 2×2 e 3×3.

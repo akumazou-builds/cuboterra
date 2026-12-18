@@ -13,6 +13,7 @@ const Look = preload("res://scripts/systems/industrial_look.gd")
 const FACES := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
 const SOURCES := ["switch", "button", "plate", "inverter", "repeater", "cable"]
 const LIMIT := 64
+const CRANK_TURNS := 3
 const STORAGE := [Ids.CHEST, Ids.BARREL, Ids.CRATE, Ids.CABINET, Ids.BOOKCASE]
 const NOWHERE := Vector3i(0, -1, 0)
 
@@ -62,7 +63,8 @@ func setup(game: Node, world: Node3D, energy: Node, restored: Dictionary = {}) -
     _world.block_changed.connect(_block_changed)
     _energy.industrial_supply_changed.connect(_power_changed)
     var cells: Variant = restored.get("cells", [])
-    if restored.get("v", 0) == 1 and cells is Array:
+    var saved_turns: Variant = restored.get("cranks",{})
+    if restored.get("v",0) == 1 and cells is Array:
         for raw: Variant in cells.slice(0, LIMIT):
             if raw is Array and raw.size() == 10:
                 var point := Vector3i(_integer(raw[0], -1048576, 1048576), _integer(raw[1], 0, 127),
@@ -80,6 +82,8 @@ func setup(game: Node, world: Node3D, energy: Node, restored: Dictionary = {}) -
                 row.output = Stock.sanitize(raw[7])
                 row.extended = raw[8] == true and kind in ["piston", "sticky", "hoist"]
                 row.demand = row.extended
+                if saved_turns is Dictionary and kind == "hoist":
+                    row.crank_turns = maxi(0,_integer(saved_turns.get(_cell_key(point),0),0,CRANK_TURNS-1))
                 row.level = raw[9] == true and kind in ["switch","repeater","inverter"]
                 if kind == "repeater":
                     row.last_input = row.level
@@ -107,7 +111,7 @@ func register(cell: Vector3i, kind: String, dir: int) -> bool:
     return true
 
 func _remember(cell: Vector3i, kind: String, dir: int) -> void:
-    _rows[cell] = {"kind":kind, "dir":dir, "input":{}, "output":{}, "recipe":0, "extended":false,
+    _rows[cell] = {"kind":kind, "dir":dir, "input":{}, "output":{}, "recipe":0, "extended":false, "crank_turns":0,
         "level":false, "demand":false, "controlled":false, "last_input":false, "pulse":false,
         "signal_due":0, "signal_events":[], "release_due":0, "cooldown_until":0, "message":""}
     var key := _chunk(cell)
@@ -121,15 +125,24 @@ func get_row(cell: Vector3i) -> Dictionary:
 func kit_at(cell: Vector3i) -> int:
     return kit_id(String(get_row(cell).get("kind", "")))
 
+static func _cell_key(cell: Vector3i) -> String:
+    return "%d,%d,%d" % [cell.x,cell.y,cell.z]
+
 func save_state() -> Dictionary:
     var cells: Array = []
+    var turns := {}
     var keys := _rows.keys()
     keys.sort_custom(_before)
     for cell: Vector3i in keys:
         var row: Dictionary = _rows[cell]
         cells.append([cell.x,cell.y,cell.z,row.kind,row.dir,row.recipe,row.input.duplicate(),row.output.duplicate(),
             row.extended,row.level])
-    return {"v":1, "cells":cells}
+        if row.kind == "hoist" and row.crank_turns > 0:
+            turns[_cell_key(cell)] = row.crank_turns
+    var state := {"v":1, "cells":cells}
+    if not turns.is_empty():
+        state["cranks"] = turns
+    return state
 
 static func _before(a: Vector3i, b: Vector3i) -> bool:
     return a.x < b.x if a.x != b.x else (a.y < b.y if a.y != b.y else a.z < b.z)
@@ -221,7 +234,8 @@ func _show(cell: Vector3i) -> void:
         view.position = Vector3(cell)+Vector3(.5,0,.5)
         _views[cell] = view
     view.rotation.y = float(row.dir)*PI*.5
-    view.mesh = Look.world_mesh(row.kind, row.extended or row.level, _world.sky_exposed(cell.x, cell.y+1, cell.z))
+    view.mesh = Look.world_mesh(row.kind, row.extended or row.level,
+        _world.sky_exposed(cell.x, cell.y+1, cell.z), int(row.crank_turns))
 
 func _queue_signals() -> void:
     if not _signal_queued:
@@ -262,6 +276,15 @@ func _settle_signals() -> void:
                 if high and not row.last_input:
                     row.pulse = true
                     _wake(cell)
+            elif row.kind == "hoist":
+                # Sem uma borda elétrica, o estado manual permanece mesmo se
+                # outro circuito mudar a topologia.
+                if high != row.last_input:
+                    row.demand = high
+                    row.crank_turns = 0
+                    _show(cell)
+                    if row.demand != row.extended:
+                        _wake(cell)
             elif connected or row.controlled:
                 row.controlled = connected
                 row.demand = high
@@ -437,9 +460,47 @@ func _move_hoist(cell: Vector3i, row: Dictionary) -> void:
         row.message = "O guincho precisa de seis unidades de carga."
         return
     if Hoist.apply(_world,cell,direction,opening,_solid_actor):
-        row.extended = opening
-        row.message = "Painel recolhido." if opening else "Painel baixado."
+        _finish_hoist(cell,row,opening)
+
+
+## Três ações do jogador armam a catraca; só a última desloca o painel,
+## pelo mesmo caminho validado do motor, sem consultar nem gastar bateria.
+func crank(cell: Vector3i) -> bool:
+    var row: Dictionary = _active.get(cell,{})
+    if row.get("kind","") != "hoist":
+        return false
+    if row.last_input:
+        row.message = "Desligue o sinal antes de girar a manivela."
+        return false
+    row.demand = row.extended
+    if row.crank_turns < CRANK_TURNS-1:
+        row.crank_turns += 1
+        row.message = "Manivela armada: %d/%d." % [row.crank_turns,CRANK_TURNS]
         _show(cell)
+        _crank_sound(cell,.84 + float(row.crank_turns)*.08)
+        return true
+    var opening: bool = not row.extended
+    var direction: Vector3i = Wires.direction(row.dir)
+    if not Hoist.apply(_world,cell,direction,opening,_solid_actor):
+        row.message = "Passagem obstruída ou painel incompleto. As voltas foram mantidas."
+        return false
+    _finish_hoist(cell,row,opening)
+    return true
+
+
+func _finish_hoist(cell: Vector3i, row: Dictionary, opening: bool) -> void:
+    row.extended = opening
+    row.demand = opening
+    row.crank_turns = 0
+    row.message = "Painel recolhido." if opening else "Painel baixado."
+    _show(cell)
+    _crank_sound(cell,.70)
+
+
+func _crank_sound(cell: Vector3i, pitch: float) -> void:
+    var sfx := get_node_or_null("/root/Sfx")
+    if sfx != null:
+        sfx.play_effect_at("panel_open",Vector3(cell)+Vector3.ONE*.5,0,-9.0,pitch,16.0)
 
 
 func _dispense(cell: Vector3i,row:Dictionary) -> void:
@@ -522,6 +583,8 @@ func manual(cell: Vector3i) -> bool:
             row.release_due = Time.get_ticks_msec()+750
             _schedule(cell,row.release_due)
         "sticky","piston","hoist":
+            if row.kind == "hoist" and row.last_input:
+                return false
             row.demand = not row.demand
             _wake(cell)
         "dispenser":
@@ -580,7 +643,10 @@ func _refresh_panel() -> void:
     var settings := HBoxContainer.new()
     _panel_body.add_child(settings)
     _button(settings, "Girar", _rotate).disabled = row.extended
-    if row.kind in ["switch","button","piston","sticky","dispenser","hoist"]:
+    if row.kind == "hoist":
+        _button(settings,"Girar manivela (%d/3)" % int(row.crank_turns),_use_panel_crank).disabled = row.last_input
+        _button(settings,"Acionar motor",_use_panel_manual).disabled = row.last_input
+    elif row.kind in ["switch","button","piston","sticky","dispenser"]:
         _button(settings,"Acionar",_use_panel_manual)
     elif row.kind == "repeater":
         _button(settings,"Atraso: %ds" % int(Wires.delay_seconds(row.recipe)),_delay)
@@ -592,7 +658,7 @@ func _refresh_panel() -> void:
     if row.kind in ["piston","sticky","hoist"]:
         if row.kind == "hoist":
             var guide := Label.new()
-            guide.text = "Monte o painel 3×3 de 4 a 6 blocos abaixo da viga.\nDeixe os 3 níveis imediatamente abaixo da viga livres."
+            guide.text = "Monte o painel 3×3 de 4 a 6 blocos abaixo da viga.\nDeixe os 3 níveis imediatamente abaixo da viga livres.\nManivela: três voltas sem bateria. Motor: seis unidades de carga."
             _panel_body.add_child(guide)
         return
     var recipes := Recipes.recipes(row.kind)
@@ -626,6 +692,11 @@ func _use_panel_manual() -> void:
     manual(_panel_cell)
     _refresh_panel()
 
+func _use_panel_crank() -> void:
+    crank(_panel_cell)
+    _refresh_panel()
+
+
 func _delay() -> void:
     var row: Dictionary = _active[_panel_cell]
     row.recipe = (int(row.recipe)+1)%3
@@ -639,6 +710,7 @@ func _rotate() -> void:
     if row.extended:
         return
     row.dir = (int(row.dir)+1)%4
+    row.crank_turns = 0
     _show(_panel_cell)
     _queue_signals()
     wake_near(_panel_cell)

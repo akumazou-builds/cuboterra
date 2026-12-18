@@ -49,10 +49,17 @@ são visuais; os painéis movimentados são blocos com colisão.
 Instale o **Guincho** no meio da verga. Fechado, o painel de nove blocos
 está a quatro, cinco e seis blocos abaixo do guincho. Os três primeiros
 níveis abaixo dele precisam ficar livres para guardar o painel quando
-aberto. Alinhe a frente, ligue a bateria por uma face e o comando atrás.
-A manobra custa seis unidades. O guincho não move se o painel estiver
-incompleto, o curso estiver bloqueado ou um chunk necessário estiver
-inativo. Em vez de ficar no fundo do vão, o painel inteiro sobe.
+aberto. Alinhe a frente. No painel do guincho, use **Girar manivela**
+três vezes para abrir ou fechar sem bateria. Se o curso estiver bloqueado,
+as duas primeiras voltas ficam guardadas. Quando liberar a passagem,
+gire mais uma vez. A posição da porta e as voltas são salvas.
+
+Para automatizar, ligue a bateria por uma face e o comando atrás.
+Um movimento elétrico custa seis unidades. Sinal alto tem prioridade
+sobre a manivela; desligue-o antes de girar. O guincho não move se o
+painel estiver incompleto, se o curso estiver bloqueado ou se um chunk
+necessário estiver inativo. Em vez de ficar no fundo do vão, o painel
+inteiro sobe.
 
 Referência de pesquisa: [demonstração do extensor vertical em uma porta de pistões](https://www.youtube.com/watch?v=pZhJRU44Jys).
 A oficina usa uma solução própria, sem importar mapa, código ou assets.

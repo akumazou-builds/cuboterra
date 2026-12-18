@@ -11,6 +11,7 @@ const COVER := 1.005
 const FACE := 0.504
 const HAND_SCALE := 0.36
 const RAM_STROKE := 0.795
+const CRANK_PIVOT := Vector3(-.041, .404, 0.0)
 
 enum Ink { OAK, END_GRAIN, IRON, FORGE, SOOT, COPPER, BRASS, RESIN, STONE, SIGNAL }
 
@@ -35,17 +36,21 @@ static func item_mesh(kind: String) -> ArrayMesh:
     return _item_meshes[kind]
 
 
-static func world_mesh(kind: String, extended: bool = false, sky_exposed: bool = true) -> ArrayMesh:
+static func world_mesh(kind: String, extended: bool = false, sky_exposed: bool = true, crank_turns: int = 0) -> ArrayMesh:
     if kind not in KINDS:
         return null
     var active := extended and kind in MOVING
     var key := "%s:%d:%d" % [kind, int(active), int(sky_exposed)]
+    var phase := 0
+    if kind == "hoist":
+        phase = clampi(crank_turns, 0, 2)
+        key += ":%d" % phase
     if not _world_meshes.has(key):
-        _world_meshes[key] = _make(kind, active, false, sky_exposed)
+        _world_meshes[key] = _make(kind, active, false, sky_exposed, phase)
     return _world_meshes[key]
 
 
-static func _make(kind: String, active: bool, held: bool, sky: bool) -> ArrayMesh:
+static func _make(kind: String, active: bool, held: bool, sky: bool, crank_phase: int = 0) -> ArrayMesh:
     var chassis: int
     var pieces: Array = []
     match kind:
@@ -84,7 +89,7 @@ static func _make(kind: String, active: bool, held: bool, sky: bool) -> ArrayMes
             _cable(pieces, active)
         "hoist":
             chassis = Ink.FORGE
-            _hoist(pieces, active)
+            _hoist(pieces, active, crank_phase)
         _:
             chassis = Ink.STONE
             _button(pieces, active)
@@ -260,7 +265,7 @@ static func _cable(parts: Array, active: bool) -> void:
         parts.append([Vector3(.066,.042,.012), Vector3(0,.477,side*.522), wire])
 
 
-static func _hoist(parts: Array, open: bool) -> void:
+static func _hoist(parts: Array, open: bool, crank_phase: int) -> void:
     # Viga, mancais e tambor prensados contra a fachada. Sem cabo pendurado no vão.
     _front(parts,.871,.656,0,.562,Ink.IRON,.513,.037)
     _front(parts,.789,.122,0,.849,Ink.IRON,.538,.058)
@@ -272,11 +277,23 @@ static func _hoist(parts: Array, open: bool) -> void:
     _front(parts,.435,.216,0,.586,Ink.FORGE,.581,.090)
     for j in range(5):
         _front(parts,.036,.198,-.160+j*.079,.585,Ink.COPPER,.627,.022)
-    _front(parts,.253,.066,-.152,.404,Ink.IRON,.572,.049)
-    _front(parts,.068,.133,-.239,.438,Ink.OAK,.607,.053)
+    _crank(parts, crank_phase)
     _front(parts,.223,.097,.217,.336,Ink.SOOT,.543,.031)
     _front(parts,.056,.054,.263 if open else .170,.337,Ink.BRASS if open else Ink.IRON,.565,.025)
     _nuts(parts, Ink.COPPER)
+
+
+static func _crank(parts: Array, phase: int) -> void:
+    var stem := [Vector3(.253,.066,.049), Vector3(-.152,.404,.572), Ink.IRON]
+    var grip := [Vector3(.068,.133,.053), Vector3(-.239,.438,.607), Ink.OAK]
+    # Gira no plano da fachada; preserva a profundidade frente à passagem da porta.
+    if phase != 0:
+        var spin := Basis(Vector3.BACK, -float(phase) * TAU / 6.0)
+        for part: Array in [stem, grip]:
+            part[1] = CRANK_PIVOT + spin * (part[1] - CRANK_PIVOT)
+            part.append(spin)
+    parts.append(stem)
+    parts.append(grip)
 
 
 static func _button(parts: Array, active: bool) -> void:
@@ -310,12 +327,17 @@ static func _mesh(pieces: Array, chassis: int, held: bool, sky: bool, height: fl
         var start := vertices.size()
         var ink: int = part[2]
         var texel: Vector2i = SWATCH.get(ink, Vector2i(-1,-1))
+        var rotate := part.size() > 3
+        var spin: Basis = part[3] if rotate else Basis.IDENTITY
         for i in source_vertices.size():
             var n := source_normals[i]
             var local := source_vertices[i]
-            var point: Vector3 = local * part[0] + part[1]
+            var point: Vector3 = local * part[0]
+            if rotate:
+                point = spin * point
+            point += part[1]
             vertices.append((point - Vector3.UP*y_center) * scale if held else point)
-            normals.append(n)
+            normals.append(spin * n if rotate else n)
             var uv := (Vector2(texel) + Vector2(.5,.5)) / Atlas.TILE_SIZE if texel.x >= 0 else _face_uv(local + Vector3.ONE*.5, n)
             uvs.append(_atlas_uv(TILES[ink], uv))
             var shade := .80 if absf(n.x) > .5 else (.91 if absf(n.z) > .5 else (1.0 if n.y > .5 else .56))

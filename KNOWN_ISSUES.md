@@ -2,7 +2,7 @@
 
 ## Oficina industrial
 
-As máquinas industriais não simulam em LAN. O dispensador solta itens, não atira. Cabeças de pistão são visuais; só os blocos transportados têm colisão. Redes carregam máquinas por baterias, não diretamente pelo fio de sinal. Não regrave um mundo com oficina num executável anterior: ele não reconhece os kits 408–421.
+As máquinas industriais não simulam em LAN. O dispensador solta itens, não atira. Cabeças de pistão são visuais; só os blocos transportados têm colisão. Redes carregam máquinas por baterias, não diretamente pelo fio de sinal. Não regrave um mundo com oficina num executável anterior: versões sem a oficina não reconhecem os kits 408–421, e a primeira versão da oficina não guarda as voltas parciais da manivela. Use cópias para testar versões antigas.
 
 ## 0.1.3.7 · primeiro recorte elétrico
 
