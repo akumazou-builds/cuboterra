@@ -127,6 +127,13 @@ static func stamp(gen, blocks: PackedByteArray, x0: int, z0: int) -> void:
             blocks[base] = Ids.COBBLE
         blocks[base - 256] = Ids.STONE
         _clear_headroom(blocks, base)
+        # A abertura remove o suporte original do primeiro bloco do teto.
+        # Reforce apenas essa face, sem trocar a rota ou tocar em água.
+        var ceiling := base + (4 << 8)
+        if blocks[ceiling] == Ids.SAND:
+            blocks[ceiling] = Ids.SANDSTONE
+        elif blocks[ceiling] == Ids.GRAVEL:
+            blocks[ceiling] = Ids.STONE
 
 
 static func _clear_headroom(blocks: PackedByteArray, floor_index: int) -> void:
