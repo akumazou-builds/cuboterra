@@ -309,11 +309,19 @@ func set_active_hand(hand: int) -> void:
     _refresh_left_visibility()
 
 
+var _interface_hidden := false
+
+
+func set_interface_hidden(hidden: bool) -> void:
+    _interface_hidden = hidden
+    _refresh_left_visibility()
+
+
 func _refresh_left_visibility() -> void:
     if _first_person_arm != null:
-        _first_person_arm.visible = not spectator and camera_view == 0 and (_swim_weight>0.0 or not active_left or _held_item_id != Ids.AIR)
+        _first_person_arm.visible = not _interface_hidden and not spectator and camera_view == 0 and (_swim_weight>0.0 or not active_left or _held_item_id != Ids.AIR)
     if _left_arm != null:
-        _left_arm.visible = not spectator and camera_view == 0 and (_swim_weight>0.0 or active_left or _left_id != Ids.AIR)
+        _left_arm.visible = not _interface_hidden and not spectator and camera_view == 0 and (_swim_weight>0.0 or active_left or _left_id != Ids.AIR)
 
 
 func set_left_item(id: int) -> void:
@@ -929,6 +937,11 @@ func _update_water() -> void:
             splash.emit()
 
 
+func _swim_surface_y() -> float:
+    var cell := Vector3i((body.pos + Vector3.UP * 0.08).floor())
+    return cell.y + Ids.water_height(world.get_block(cell.x, cell.y, cell.z))
+
+
 ## Só empurra para fora ao nadar em direção a apoio seco e alcançável.
 ## Consulta posições próximas, apenas na ação subir à superfície.
 func _water_has_exit(direction: Vector3, surface_y: float) -> bool:
@@ -1017,7 +1030,12 @@ func _physics_process(delta: float) -> void:
         speed = SWIM_SPEED
     elif sprinting:
         speed = SPRINT_SPEED
+    var steer_swim: bool = in_water and not flying and want_sprint and not want_sneak and dir_in.y < -0.01
     var wish: Vector3 = global_transform.basis * Vector3(dir_in.x, 0.0, dir_in.y)
+    if steer_swim:
+        # A ação de corrida durante o nado segue a mira, inclusive em altura.
+        wish = global_basis.x * dir_in.x + head.global_basis.z * dir_in.y
+    var swim_vertical := wish.y
     wish.y = 0.0
     if guard_slot>=0:
         speed *= .52
@@ -1051,8 +1069,7 @@ func _physics_process(delta: float) -> void:
         if want_jump:
             velocity.y = move_toward(velocity.y, 4.4, 32.0 * delta)
             if not world.water_contains(body.pos + Vector3.UP * 0.42):
-                var cell := Vector3i((body.pos + Vector3.UP * 0.08).floor())
-                var surface_y: float = cell.y + Ids.water_height(world.get_block(cell.x, cell.y, cell.z))
+                var surface_y := _swim_surface_y()
                 if _water_has_exit(wish, surface_y):
                     velocity.y = maxf(velocity.y, JUMP_V + 1.1)
                     _water_exit = true
@@ -1061,6 +1078,12 @@ func _physics_process(delta: float) -> void:
                 else:
                     # Em água aberta mantenha os pés dentro da lâmina ao subir.
                     velocity.y = minf(velocity.y, maxf(0.0, surface_y - 0.1 - body.pos.y) / maxf(delta, 0.001))
+        elif steer_swim:
+            velocity.y = move_toward(velocity.y, swim_vertical * speed, 12.0 * delta)
+            if velocity.y > 0.0 and not world.water_contains(body.pos + Vector3.UP * 0.42):
+                # Nadar para cima alcança a lâmina, sem lançar o jogador
+                # ao ar. Espaço continua com a saída assistida na margem.
+                velocity.y = minf(velocity.y, maxf(0.0, _swim_surface_y() - 0.1 - body.pos.y) / maxf(delta, 0.001))
         else:
             velocity.y = move_toward(velocity.y, -1.4, 12.0 * delta)
     else:

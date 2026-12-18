@@ -15,14 +15,14 @@ const RESOLUTIONS: Array = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1
 const DEFAULT_KEYS: Dictionary = {
     "move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
     "jump": KEY_SPACE, "sprint": KEY_CTRL, "crouch": KEY_SHIFT, "interact": KEY_E,
-    "drop_item": KEY_Q, "pause": KEY_ESCAPE, "debug_info": KEY_F3, "camera_view": KEY_F5, "command_chat": KEY_T, "switch_hand": KEY_K,
+    "drop_item": KEY_Q, "pause": KEY_ESCAPE, "toggle_hud": KEY_F1, "debug_info": KEY_F3, "camera_view": KEY_F5, "command_chat": KEY_T, "switch_hand": KEY_K,
 }
 const ACTION_LABELS: Dictionary = {
     "move_forward": "Andar para frente", "move_back": "Andar para trás",
     "move_left": "Andar para a esquerda", "move_right": "Andar para a direita",
     "jump": "Pular / subir no voo", "sprint": "Correr", "crouch": "Agachar / descer / desmontar",
     "interact": "Inventário pessoal e montaria",
-    "drop_item": "Soltar item", "pause": "Pausar", "debug_info": "Informações de depuração", "camera_view": "Alternar câmera", "command_chat": "Abrir chat", "switch_hand": "Alternar mão ativa",
+    "drop_item": "Soltar item", "pause": "Pausar", "toggle_hud": "HUD", "debug_info": "Informações de depuração", "camera_view": "Alternar câmera", "command_chat": "Abrir chat", "switch_hand": "Alternar mão ativa",
 }
 
 var preferred_hand: int = 0
@@ -106,6 +106,11 @@ func load_settings() -> void:
         for k in saved:
             if DEFAULT_KEYS.has(k):
                 bindings[k] = int(saved[k])
+    if saved is Dictionary and not saved.has("toggle_hud"):
+        for action in saved:
+            if DEFAULT_KEYS.has(action) and int(saved[action]) == KEY_F1:
+                bindings["toggle_hud"] = 0
+                break
     if int(cf.get_value("controls", "binding_version", 0)) == 0:
         if bindings["sprint"] == KEY_SHIFT and bindings["crouch"] == KEY_CTRL:
             bindings["sprint"] = KEY_CTRL
@@ -165,6 +170,8 @@ func _ensure_action(action: String) -> void:
 
 func _bind_key(action: String, code: int) -> void:
     _ensure_action(action)
+    if code == 0:
+        return
     var ev := InputEventKey.new()
     ev.physical_keycode = code as Key
     InputMap.action_add_event(action, ev)
