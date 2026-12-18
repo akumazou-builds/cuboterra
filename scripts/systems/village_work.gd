@@ -179,6 +179,17 @@ func offer(actor) -> void:
     game.open_trade(actor,item,Items.item_name(item),PRICE[item])
 
 
+## A irrigação é consultada somente quando o agricultor visita um plantio pronto.
+## Água até 4 blocos na horizontal, na altura do solo ou um bloco acima.
+static func has_irrigation(world, crop: Vector3i) -> bool:
+    for y in [crop.y - 1, crop.y]:
+        for dx in range(-4, 5):
+            for dz in range(-4, 5):
+                if Ids.is_water(world.get_block(crop.x + dx, y, crop.z + dz)):
+                    return true
+    return false
+
+
 func start(actor) -> void:
     actor.work_queue.clear()
     if forges.has(actor.who.index):
@@ -216,10 +227,11 @@ func start(actor) -> void:
         else:
             var key := str(p)
             if crops.has(key) and game.play_time >= float(crops[key]):
-                if id==Ids.AIR and game.world.get_block(p.x,p.y-1,p.z)==Ids.DIRT:
-                    game.world.set_block(p.x,p.y,p.z,Ids.WHEAT)
+                if id != Ids.AIR or game.world.get_block(p.x, p.y - 1, p.z) != Ids.DIRT:
+                    crops.erase(key)
+                elif has_irrigation(game.world, p) and game.world.set_block(p.x, p.y, p.z, Ids.WHEAT):
                     id = Ids.WHEAT
-                crops.erase(key)
+                    crops.erase(key)
             if id==Ids.WHEAT and actor.work_queue.size()<6:
                 actor.work_queue.append(pair)
     if not plot.apiary:

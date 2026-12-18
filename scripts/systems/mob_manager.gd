@@ -26,6 +26,7 @@ var guardian_revision := 0
 var mobs: Array = []
 var animals: Array = []
 var _stored_guardians: Array = []
+var _stored_saddled: Dictionary = {}
 var _population_timer: Timer
 var _lighting_step := -1
 var _night := false
@@ -63,6 +64,7 @@ func setup(p_world: Node3D, p_player: CharacterBody3D, p_drops: Node3D, p_sky: N
     _population_timer.timeout.connect(_refresh_population)
     world.surface_window_changed.connect(request_population)
     world.simulation_activated.connect(_active_chunk_added)
+    world.simulation_deactivated.connect(_active_chunk_removed)
     request_population()
     _schedule_spawn()
 
@@ -171,9 +173,49 @@ func _boat_near(at: Vector3) -> bool:
     return false
 
 func _active_chunk_added(key: Vector2i) -> void:
+    var waiting: Array = _stored_saddled.get(key, [])
+    _stored_saddled.erase(key)
+    for state: Dictionary in waiting:
+        spawn_animal(int(state["kind"]), _saved_animal_position(state), state)
     var center := Vector2i(floori(player.position.x)>>4,floori(player.position.z)>>4)
     if (key-center).length_squared()<=9:
         request_population()
+
+## O mesmo índice espacial dos transportes cobre só os 16 setores deste chunk.
+func _active_chunk_removed(key: Vector2i) -> void:
+    for dz in range(4):
+        for dx in range(4):
+            var bucket: Dictionary = _transport_cells.get(key * 4 + Vector2i(dx, dz), {})
+            for actor: Node3D in bucket.keys():
+                if actor is Animal and actor.saddle:
+                    _park_saddled(actor)
+
+
+func saddled_chunk_crossed(actor: Node3D) -> bool:
+    return not _in_active_area(actor.global_position) and _park_saddled(actor)
+
+
+func _park_saddled(actor: Node3D) -> bool:
+    if (actor.hp <= 0.0 or actor.is_queued_for_deletion()
+            or actor.has_meta(PASSENGER) or is_instance_valid(actor.rider)):
+        return false
+    _store_saddled(_guard_state(actor))
+    _unindex_transport(actor)
+    animals.erase(actor)
+    actor.set_physics_process(false)
+    actor.queue_free()
+    return true
+
+
+static func _saved_animal_position(state: Dictionary) -> Vector3:
+    return Vector3(float(state.x), float(state.y), float(state.z))
+
+
+func _store_saddled(state: Dictionary) -> void:
+    var point := _saved_animal_position(state)
+    var key := Vector2i(floori(point.x) >> 4, floori(point.z) >> 4)
+    _stored_saddled.get_or_add(key, []).append(state)
+
 
 func request_population() -> void:
     if _population_timer.is_stopped():
@@ -251,6 +293,9 @@ func _update_animals() -> void:
         var animal = animals[i]
         if not is_instance_valid(animal):
             animals.remove_at(i)
+        elif animal.saddle:
+            if not _in_active_area(animal.global_position):
+                _park_saddled(animal)
         elif (not animal.has_meta(PASSENGER) and not is_instance_valid(animal.rider)
                 and (not _in_active_area(animal.global_position) or animal.global_position.distance_squared_to(player.global_position) > 68.0 * 68.0)):
             if animal.persistent or animal.kind == Animal.Kind.SNOW_GUARDIAN or animal.kind == Animal.Kind.BOAT:
@@ -433,6 +478,8 @@ func _guard_state(animal: Node3D) -> Dictionary:
 
 func saved_guardians() -> Array:
     var saved: Array = _stored_guardians.duplicate()
+    for bucket: Array in _stored_saddled.values():
+        saved.append_array(bucket)
     for animal in animals:
         if (is_instance_valid(animal) and not animal.is_queued_for_deletion() and not animal.has_meta(PASSENGER)
                 and (animal.persistent or animal.kind in [Animal.Kind.SNOW_GUARDIAN, Animal.Kind.BOAT]) and animal.hp > 0.0):
@@ -441,7 +488,15 @@ func saved_guardians() -> Array:
 
 
 func restore_guardian(data: Dictionary) -> void:
-    if data.has_all(["x", "y", "z", "hp"]):
+    if not data.has_all(["x", "y", "z", "hp"]):
+        return
+    if bool(data.get("saddle", false)) and int(data.get("kind", -1)) in [Animal.Kind.HORSE, Animal.Kind.PONY]:
+        var point := _saved_animal_position(data)
+        if _in_active_area(point):
+            spawn_animal(int(data["kind"]), point, data)
+        else:
+            _store_saddled(data)
+    else:
         _stored_guardians.append(data)
 
 

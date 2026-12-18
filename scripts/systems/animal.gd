@@ -92,6 +92,8 @@ func _sync_position() -> void:
     var cell := Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
     if cell != _population_cell:
         _population_cell = cell
+        if saddle and manager.saddled_chunk_crossed(self):
+            return
         manager.request_population()
     if (Vector2(before.x, before.z) - Vector2(body.pos.x, body.pos.z)).length_squared() > 0.000001:
         actor_displaced.emit(self, before)
@@ -285,6 +287,8 @@ func end_ride() -> void:
     if kind != Kind.BOAT:
         _velocity.x = 0.0
         _velocity.z = 0.0
+        if saddle:
+            manager.saddled_chunk_crossed(self)
 
 
 func _step_up(motion: Vector3) -> void:

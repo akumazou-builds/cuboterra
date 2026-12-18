@@ -82,3 +82,21 @@ Godot 4.8 headless: 44 verificações de malha, textura, cobertura e sincronia
 da mochila, e 52 de alquimia e persistência. Revisar iluminação em janela
 no Windows. A comparação externa em Blender usa os modelos reais, mas
 não é uma captura da luz do jogo.
+
+## Irrigação e cavalos selados
+
+O trigo das vilas só rebrota durante o trabalho do agricultor com água a até
+quatro blocos na horizontal, no nível do solo ou no nível do trigo. Se
+faltar água, o plantio permanece pendente e retoma ao ser irrigado. Fazendas
+de mundos novos têm fontes contidas. Terreno de mundos antigos não muda
+sozinho: irrigue a fazenda para voltar a crescer. Não há plantio de sementes
+separado nesta rodada.
+
+Cavalos selados desmontados andam sozinhos enquanto o terreno está ativo.
+Ao sair da área simulada, a ficha do animal é guardada; ao voltar, a montaria
+é reposta uma vez com a sela, o inventário e os atributos. Não há IA rodando
+fora da área ativa.
+
+Godot 4.8: irrigação 20/20, cavalo selado 14/14. O roteiro antigo de comércio
+e ferreiros teve as mesmas 10 falhas antes e depois; a safra no roteiro passou.
+Janela Windows ainda não verificada.

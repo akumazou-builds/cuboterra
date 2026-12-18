@@ -613,7 +613,8 @@ func _launch(key: Vector3i, urgent: bool, far_job: bool) -> void:
     var worker = Job.new()
     worker.eye = _eye_cell
     var task: Callable = worker.build.bind(key, world.seed_value, _results, world.biome_scale,
-        world.legacy_biomes, true, int(world.generator.enchanter_layout))
+        world.legacy_biomes, true, int(world.generator.enchanter_layout),
+        int(world.generator.farm_water_layout))
     var id: int = WorkerThreadPool.add_task(task,urgent,"relevo distante")
     _jobs[id] = {"key": key, "worker": worker, "far_job": far_job}
     _building[key] = true

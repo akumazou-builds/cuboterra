@@ -129,7 +129,8 @@ var _indices := PackedInt32Array()
 
 
 func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: float = 1.0,
-        legacy_layout: bool = false, partition: bool = false, enchanter_layout: int = 0) -> void:
+        legacy_layout: bool = false, partition: bool = false, enchanter_layout: int = 0,
+        farm_water_layout: int = 0) -> void:
     if results.cancelled:
         return
     _batching = partition
@@ -157,7 +158,7 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     var samples := PackedInt32Array()
     if spacing == 1:
         samples.resize(stride * stride)
-    var gen := Terrain.new(seed_value, biome_scale, legacy_layout, 0, 0, enchanter_layout)
+    var gen := Terrain.new(seed_value, biome_scale, legacy_layout, 0, 0, enchanter_layout, farm_water_layout)
     var town := Villages.plan(gen, Vector2i(key.x, key.z))
     var pieces := {}
     if not town.is_empty() and spacing <= 4:

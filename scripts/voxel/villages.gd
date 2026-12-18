@@ -115,6 +115,8 @@ static func plan(generator, region: Vector2i) -> Dictionary:
         if town.has("enchanter_kind"):
             town["enchanter_lot"] = 0
             town["enchanter_variant"] = posmod(generator._hash3(region.x, region.y, 7199), 3)
+    if generator.farm_water_layout == 1:
+        town["farm_water"] = true
     return town
 
 
@@ -360,6 +362,12 @@ func _build_plot(info: Dictionary, plot: Array) -> void:
             EnchanterHouses.build(kind, int(info["enchanter_variant"]), _put, _bed)
             return
     _build(role, info.biome, plot[3])
+    if role == "Fazenda" and info.get("farm_water", false):
+        # Duas fontes contidas em terra, sem molhar o corredor de trabalho central.
+        for side in [-3, 3]:
+            _put(side, -2, 0, Ids.DIRT)
+            _put(side, -1, 0, Ids.WATER)
+            _put(side, 0, 0, Ids.AIR)
 
 
 func _build(role:String, biome:int, style:int) -> void:

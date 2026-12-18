@@ -533,9 +533,12 @@ func _build_world(chunk_format: int) -> void:
     var house_flag: Variant = meta.get("enchanter_layout")
     var house_layout := int(chunk_format == 1 and not _lan_mode and not hunger_games
         and typeof(house_flag) in [TYPE_INT, TYPE_FLOAT] and house_flag == 1)
+    var farm_flag: Variant = meta.get("farm_water_layout")
+    var farm_layout := int(chunk_format == 1 and not _lan_mode and not hunger_games
+        and typeof(farm_flag) in [TYPE_INT, TYPE_FLOAT] and farm_flag == 1)
     world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance,
         Settings.quality > 0, float(meta.get("biome_scale", 1.0)), int(meta.get("biome_layout", 1)) < 2,
-        int(meta.get("cave_layout", 0)), chunk_format, lake_layout, house_layout)
+        int(meta.get("cave_layout", 0)), chunk_format, lake_layout, house_layout, farm_layout)
 
 
 func _build_player() -> void:
