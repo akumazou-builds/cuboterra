@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Validação no Windows
+
+A revisão usa Godot Standard 4.8. Reimporte em uma pasta nova, sem copiar o cache .godot antigo. A confirmação em janela do crash relatado e de picos médios/longos no hardware Windows continua pendente. Ensaios headless medem trabalho da CPU, não FPS com renderização.
+
 ## Ovos de chefes
 
 Apenas um chefe de treino por vez no Criativo solo. Invocar exige chão seco e três blocos livres na área 3×3. A onda de treino do Barão não cria água. As invocações não são salvas.

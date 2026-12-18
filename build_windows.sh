@@ -1,12 +1,26 @@
 #!/bin/sh
-# Gera FINAL_GAME/Cuboterra.exe (Windows 64 bits) a partir do Linux/macOS. Requer Godot Standard 4.7.2 e templates instalados.
-# Uso: ./build_windows.sh /caminho/para/godot
+# Exporta Windows x64 no Linux/macOS. Requer Godot Standard 4.8 estável e templates 4.8.
 set -eu
-GODOT="${1:-godot}"
-cd "$(dirname "$0")" || exit 1
-mkdir -p FINAL_GAME
-"$GODOT" --headless --path . --import
-"$GODOT" --headless --path . --script res://tools/check_release.gd
-"$GODOT" --headless --path . --export-release "Windows Desktop" FINAL_GAME/Cuboterra.exe
-"$GODOT" --headless --main-pack "$PWD/FINAL_GAME/Cuboterra.exe" --script "$PWD/tools/check_release.gd"
-echo "Pronto: FINAL_GAME/Cuboterra.exe"
+GODOT=${1:-godot}
+case "$GODOT" in
+    */*) GODOT="$(cd "$(dirname "$GODOT")" && pwd)/$(basename "$GODOT")" ;;
+    *) GODOT="$(command -v "$GODOT")" ;;
+esac
+VERSION=$("$GODOT" --version)
+case "$VERSION" in
+    4.8.stable.official.*) ;;
+    *) printf 'Use Godot Standard 4.8 stable oficial. Encontrado: %s\n' "$VERSION" >&2; exit 1 ;;
+esac
+cd "$(dirname "$0")"
+PROJECT="$PWD"
+OUT="$PROJECT/FINAL_GAME"
+mkdir -p "$OUT"
+WORK=$(mktemp -d "$OUT/_build.XXXXXX")
+trap 'rm -f -- "$WORK/Cuboterra.exe"; rmdir -- "$WORK"' EXIT
+"$GODOT" --headless --path "$PROJECT" --import
+"$GODOT" --headless --path "$PROJECT" --script res://tools/check_release.gd
+"$GODOT" --headless --path "$PROJECT" --export-release "Windows Desktop" "$WORK/Cuboterra.exe"
+test -s "$WORK/Cuboterra.exe"
+(cd "$WORK" && "$GODOT" --headless --main-pack "$WORK/Cuboterra.exe" --script "$PROJECT/tools/check_release.gd")
+mv -f -- "$WORK/Cuboterra.exe" "$OUT/Cuboterra.exe"
+printf 'Pronto: %s\n' "$OUT/Cuboterra.exe"

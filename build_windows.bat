@@ -1,11 +1,11 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Cuboterra: Godot Standard 4.7.2, templates 4.7.2, Windows x64.
-rem Uso: build_windows.bat "C:\caminho\Godot_v4.7.2-stable_win64.exe"
+rem Cuboterra: Godot Standard 4.8, templates 4.8, Windows x64.
+rem Uso: build_windows.bat "C:\caminho\Godot_v4.8-stable_win64.exe"
 
 set "EXITCODE=1"
 set "GODOT=%~1"
-if not defined GODOT set /p "GODOT=Cole o caminho completo do executavel da Godot 4.7.2: "
+if not defined GODOT set /p "GODOT=Cole o caminho completo do executavel da Godot 4.8: "
 set "GODOT=%GODOT:"=%"
 if not defined GODOT goto no_editor
 if not exist "%GODOT%" goto no_editor
@@ -30,6 +30,16 @@ if not exist "%WORK%\" goto no_output
 if errorlevel 1 goto no_output
 >> "%LOG%" echo Godot: "%GODOT%"
 >> "%LOG%" echo Projeto: "%PROJECT%"
+set "STAGE=Conferencia da versao da Godot"
+"%GODOT%" --version > "%WORK%\versao.log" 2>&1
+set "RESULT=%ERRORLEVEL%"
+call :finish_stage "%WORK%\versao.log"
+if not "%RESULT%"=="0" goto failed
+findstr /B /L /C:"4.8.stable.official." "%WORK%\versao.log" >nul
+if errorlevel 1 (
+    echo Use a Godot Standard 4.8 stable oficial e seus templates 4.8.
+    goto failed
+)
 set "TEMP_EXE=%WORK%\Cuboterra-%RANDOM%-%RANDOM%.exe"
 if exist "%TEMP_EXE%" goto no_output
 
@@ -89,7 +99,7 @@ if exist "%~1" type "%~1" >> "%LOG%"
 exit /b %RESULT%
 
 :export_failed
-echo Se o log disser que falta um template, instale os templates 4.7.2
+echo Se o log disser que falta um template, instale os templates 4.8
 echo em Editor ^> Gerenciar templates de exportacao.
 goto failed
 
@@ -114,7 +124,7 @@ echo Nao foi possivel escrever em FINAL_GAME. Extraia para uma pasta gravavel.
 goto done
 
 :no_editor
-echo Godot nao encontrada. Use o caminho do .exe Standard 4.7.2 ja extraido.
+echo Godot nao encontrada. Use o caminho do .exe Standard 4.8 ja extraido.
 goto finish
 
 :no_project

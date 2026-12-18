@@ -93,6 +93,9 @@ func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void
     world = manager.world
     _voice_time = randf_range(1.1, 4.0)
     kind = animal_kind
+    # Evita que toda a fauna ativada junto escolha a primeira rota no
+    # mesmo quadro, sem mudar a sequência aleatória de outras mecânicas.
+    _wander_time = 0.65 + float(hash(Vector3i(global_position.floor())) & 31) * 0.025
     if kind == Kind.COW and data.has("pasture"):
         var cell: Array = data.pasture
         pasture = Vector3(cell[0],cell[1],cell[2])
@@ -275,35 +278,63 @@ func _step_up(motion: Vector3) -> void:
     body.blocked_z = false
 
 
+## Distância até a superfície da coluna no centro do casco. Não depende de
+## um único ponto dentro d'água, que oscila entre empuxo e gravidade.
+func _boat_surface() -> float:
+    var cell := Vector3i(body.pos.floor())
+    for dy in [0, -1, 1]:
+        var y: int = cell.y + dy
+        var id: int = world.get_block(cell.x, y, cell.z)
+        if not Ids.is_water(id):
+            continue
+        # O avanço vertical deste passo é curto, inclusive se um barco
+        # de save antigo estiver enterrado em uma coluna profunda.
+        for offset in range(1, 9):
+            var upper: int = world.get_block(cell.x, y + 1, cell.z)
+            if not Ids.is_water(upper):
+                break
+            id = upper
+            y += 1
+        return float(y) + Ids.water_height(id)
+    return -INF
+
+
+func _boat_vertical(delta: float, surface: float) -> void:
+    if not is_finite(surface):
+        _velocity.y = maxf(-12.0, _velocity.y - 18.0 * delta)
+        return
+    var waterline := surface - 0.12
+    var correction := clampf((waterline - body.pos.y) * 8.0, -2.4, 4.8)
+    _velocity.y = move_toward(_velocity.y, correction, 24.0 * delta)
+
+
 func ride_step(player: Node3D, delta: float) -> void:
     var enabled: bool = player.input_enabled
-    var steering: Vector2 = Input.get_vector("move_left","move_right","move_forward","move_back") if enabled else Vector2.ZERO
-    var water: bool = world.water_contains(global_position + Vector3.UP * 0.08)
-    var speed: float = 16.5 if dwarf else run_speed
-    var direction: Vector3
     var boat := kind == Kind.BOAT
+    var steering := Vector2.ZERO
+    var direction: Vector3
+    var surface := -INF
+    var speed: float = 16.5 if dwarf else run_speed
     if boat:
-        speed = 7.3 if water else 0.9
+        surface = _boat_surface()
+        speed = 7.3 if is_finite(surface) else 0.9
         var left := enabled and Input.is_action_pressed("move_left")
         var right := enabled and Input.is_action_pressed("move_right")
-        var ahead := enabled and Input.is_action_pressed("move_forward")
-        var reverse := enabled and Input.is_action_pressed("move_back")
         var turn := float(left) - float(right)
-        _yaw_speed = move_toward(_yaw_speed,turn*1.95,delta*6.0)
+        _yaw_speed = move_toward(_yaw_speed, turn * 1.95, delta * 6.0)
         rotation.y += _yaw_speed * delta
-        var thrust := 1.0 if ahead or (left and right) else absf(turn)*.28
-        if reverse:
-            thrust = -.55
-        if thrust != 0:
-            _stroke = fposmod(_stroke + delta*6.0,TAU)
+        var thrust := 1.0 if left and right else absf(turn) * .28
+        if thrust > 0.0:
+            _stroke = fposmod(_stroke + delta * 6.0, TAU)
         for i in range(2):
-            var rowing := ahead or reverse or (right if i == 0 else left)
+            var rowing := left if i == 0 else right
             var side := -1.0 if i == 0 else 1.0
             var oar: Node3D = _oars[i]
-            oar.rotation.y = lerp_angle(oar.rotation.y,side*signf(thrust)*sin(_stroke)*.65 if rowing else 0.0,minf(1,delta*18))
-            oar.rotation.z = -side*(.36 + (.24*cos(_stroke) if rowing else 0.0))
+            oar.rotation.y = lerp_angle(oar.rotation.y, side * sin(_stroke) * .65 if rowing else 0.0, minf(1, delta * 18))
+            oar.rotation.z = -side * (.36 + (.24 * cos(_stroke) if rowing else 0.0))
         direction = -global_basis.z * thrust * speed
     else:
+        steering = Input.get_vector("move_left", "move_right", "move_forward", "move_back") if enabled else Vector2.ZERO
         rotation.y = lerp_angle(rotation.y, player.rotation.y, minf(1.0, delta * 13.0))
         direction = player.global_basis * Vector3(steering.x, 0.0, steering.y) * speed
     var acceleration := 12.0 if boat else speed * 5.0
@@ -313,7 +344,11 @@ func ride_step(player: Node3D, delta: float) -> void:
     if not boat and pressed and not _ride_jump and body.on_floor:
         _velocity.y = sqrt(36.0 * (2.2 if dwarf else jump_height))
     _ride_jump = pressed
-    _velocity.y = move_toward(_velocity.y, 0.16, 15.0 * delta) if water else maxf(-12.0, _velocity.y - 18.0 * delta)
+    if boat:
+        _boat_vertical(delta, surface)
+    else:
+        var water: bool = world.water_contains(global_position + Vector3.UP * 0.08)
+        _velocity.y = move_toward(_velocity.y, 0.16, 15.0 * delta) if water else maxf(-12.0, _velocity.y - 18.0 * delta)
     var seat: float = 0.32 if boat else body.height * 0.71
     var height: float = body.height
     if not boat:
@@ -326,13 +361,16 @@ func ride_step(player: Node3D, delta: float) -> void:
     body.height = height
     if body.blocked_y:
         _velocity.y = 0.0
-    if not boat and body.blocked_x:
+    if body.blocked_x:
         _velocity.x = 0.0
-    if not boat and body.blocked_z:
+    if body.blocked_z:
         _velocity.z = 0.0
     _sync_position()
     _animate_legs(delta)
     player.global_position = global_position + Vector3.UP * seat
+    if boat:
+        player.body.pos = player.global_position
+        player._update_water()
 
 
 func visual_seat_height() -> float:
@@ -734,6 +772,17 @@ func hurt(amount: float, from_position: Vector3, player_hit: bool = false) -> vo
 func _physics_process(delta: float) -> void:
     if world == null or hp <= 0.0 or is_instance_valid(rider):
         return
+    if kind == Kind.BOAT:
+        _boat_vertical(delta, _boat_surface())
+        _velocity.x = move_toward(_velocity.x, 0.0, delta * 4.0)
+        _velocity.z = move_toward(_velocity.z, 0.0, delta * 4.0)
+        var current: Vector3 = world.water_current(body.pos + Vector3.UP * 0.05)
+        current.y = 0.0
+        body.move(world, (_velocity + current) * delta)
+        if body.blocked_y:
+            _velocity.y = 0.0
+        _sync_position()
+        return
     _update_voice(delta)
     if kind == Kind.SNOW_GUARDIAN:
         _guard(delta)
@@ -1052,6 +1101,10 @@ func _graze(delta: float) -> void:
             _land_goal = Vector3i((body.pos + heading*randf_range(3.0,6.0)).floor())
             _reroute = true
     if _reroute:
+        if (_flee_time <= 0.0 and is_instance_valid(manager) and manager.has_method("claim_grazing_route")
+                and not manager.claim_grazing_route()):
+            _direction = Vector3.ZERO
+            return
         var start := Vector3i(body.pos.floor())
         var away := _escape_heading if _flee_time > 0.0 else Vector3.ZERO
         _trail = Navigation.route(world, start, _land_goal, body, away)

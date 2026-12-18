@@ -53,13 +53,13 @@ func allocate() -> void:
     biomes.resize(256)
 
 
-func _column_heights(i: int) -> void:
+func _column_heights(i: int, start_y := HEIGHT - 1) -> void:
     var hard_tbl: PackedByteArray = BlockDB.HARD_BLOCK
     var soft_tbl: PackedByteArray = BlockDB.SOFT_BLOCK
     var th: int = 0
     var ts: int = 0
     var occupied: int = -1
-    var y: int = HEIGHT - 1
+    var y: int = start_y
     while y >= 0:
         var b: int = blocks[i + (y << 8)]
         if occupied < 0 and b != Ids.AIR:
@@ -84,6 +84,31 @@ func compute_heights() -> void:
 func recompute_column(lx: int, lz: int) -> void:
     _column_heights(lx + (lz << 4))
     _update_ymax()
+
+
+## Caminho de uma edição conhecida, depois de alterar o byte. Se ela não
+## toca os atributos da superfície, os índices já calculados continuam válidos.
+func update_edited_column(lx: int, lz: int, y: int, old_id: int, new_id: int) -> void:
+    var column := lx + (lz << 4)
+    if y < top_hard[column]:
+        return
+    if ((old_id != Ids.AIR) == (new_id != Ids.AIR)
+            and BlockDB.HARD_BLOCK[old_id] == BlockDB.HARD_BLOCK[new_id]
+            and BlockDB.SOFT_BLOCK[old_id] == BlockDB.SOFT_BLOCK[new_id]):
+        return
+    var previous_top: int = top_occupied[column]
+    _column_heights(column, maxi(previous_top, y))
+    var current_top: int = top_occupied[column]
+    if current_top > ymax:
+        ymax = current_top
+    elif previous_top == ymax and current_top < previous_top:
+        # Se outra coluna ainda alcança o teto antigo, ninguém passou dele.
+        var next_max := 0
+        for top: int in top_occupied:
+            if top == ymax:
+                return
+            next_max = maxi(next_max, top)
+        ymax = next_max
 
 
 func _update_ymax() -> void:

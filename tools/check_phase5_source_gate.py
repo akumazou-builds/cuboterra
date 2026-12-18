@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regressão curta da fase 5, offline, exclusivamente no Linux com Godot 4.7.2."""
+"""Regressão curta da fase 5, offline, no Linux com a versão definida no projeto."""
 from __future__ import annotations
 
 import argparse
@@ -22,7 +22,7 @@ FAULT = re.compile(rb"^(?:FAIL |SCRIPT ERROR:|ERROR:|WARNING:)", re.MULTILINE)
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--godot", default="godot", help="Godot Standard 4.7.2 já instalado")
+    ap.add_argument("--godot", default="godot", help="Godot Standard oficial já instalado")
     ap.add_argument("--creative-count", type=int, help="Entradas públicas esperadas no Criativo")
     ap.add_argument("--recipe-count", type=int, help="Receitas estáticas esperadas")
     options = ap.parse_args()
@@ -37,8 +37,9 @@ def main() -> int:
         ap.error("Executável Godot não encontrado.")
     godot = str(Path(found).resolve())
     version = subprocess.check_output([godot, "--version"], timeout=10, text=True).strip()
-    if not version.startswith("4.7.2.stable"):
-        ap.error(f"Godot 4.7.2 stable esperado, encontrado {version}.")
+    engine_version = "4.8" if 'PackedStringArray("4.8", "GL Compatibility")' in project else "4.7.2"
+    if not version.startswith(f"{engine_version}.stable.official."):
+        ap.error(f"Godot Standard {engine_version} stable esperado, encontrado {version}.")
 
     logs = Path(tempfile.mkdtemp(prefix="cuboterra-phase5-gate.", dir="/tmp"))
     print(f"Gate da fase 5 · {version}\nLogs descartáveis: {logs}", flush=True)

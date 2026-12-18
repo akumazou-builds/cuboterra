@@ -101,6 +101,11 @@ var _start_pos: Vector3 = Vector3.ZERO
 var _needs_ground: bool = false
 var _spawn_xz: Vector2i = Vector2i.ZERO
 var _autosave: float = 0.0
+var _autosave_chunks: Array = []
+var _autosave_index := 0
+var _autosave_running := false
+var _autosave_second_pass := false
+var _autosave_had_error := false
 var _leaving: bool = false
 var _save_failure: ConfirmationDialog
 var _craft_recovery: Array = []
@@ -770,13 +775,58 @@ func _process(delta: float) -> void:
     play_time += delta
     stats.tick(delta, difficulty)
     sky.underwater = player.head_in_water
+    if _autosave_running:
+        _advance_autosave()
+        return
     _autosave += delta
     if _autosave >= AUTOSAVE_SECONDS:
         _autosave = 0.0
-        if save_game():
-            hud.add_message("Jogo salvo.")
-        else:
-            hud.add_message("Não foi possível salvar tudo. O jogo vai tentar novamente.")
+        _autosave_chunks = world.modified_chunk_keys()
+        _autosave_index = 0
+        _autosave_second_pass = false
+        _autosave_had_error = false
+        _autosave_running = true
+        _advance_autosave()
+
+
+func _advance_autosave() -> void:
+    if _autosave_index < _autosave_chunks.size():
+        var key: Vector2i = _autosave_chunks[_autosave_index]
+        _autosave_index += 1
+        if not world.save_modified_chunk(key):
+            _autosave_had_error = true
+        return
+    if _autosave_had_error:
+        # Um arquivo ruim não impede os demais chunks de chegar ao disco;
+        # deixamos o problemático sujo e não anunciamos um checkpoint completo.
+        _finish_autosave(false)
+        return
+    if world.has_unsaved_chunks():
+        if _autosave_second_pass:
+            _finish_autosave(false)
+            return
+        # Edições feitas enquanto a fila andava têm uma segunda passagem
+        # limitada; não regrava em laço se água/neve continuarem mexendo.
+        _autosave_second_pass = true
+        _autosave_chunks = world.modified_chunk_keys()
+        _autosave_index = 0
+        return
+    # Sem terreno pendente, o caminho usual publica o jogador e entidades.
+    _finish_autosave(save_game())
+
+
+func _cancel_autosave() -> void:
+    _autosave_running = false
+    _autosave_chunks.clear()
+    _autosave_index = 0
+
+
+func _finish_autosave(ok: bool) -> void:
+    _cancel_autosave()
+    if ok:
+        hud.add_message("Jogo salvo.")
+    else:
+        hud.add_message("Não foi possível salvar tudo. O jogo vai tentar novamente.")
 
 
 ## Espera os chunks ao redor do ponto de partida e então libera o jogador.
@@ -1613,6 +1663,9 @@ func drink_potion(slot: int) -> bool:
 # ------------------------------------------------------------------ salvar / sair
 
 func save_game() -> bool:
+    # Salvar manualmente, registrar um evento ou sair não deixa um autosave
+    # antigo continuar após publicar o estado novo.
+    _cancel_autosave()
     if _lan_mode:
         return save_lan_session_state()
     if world == null or player == null:

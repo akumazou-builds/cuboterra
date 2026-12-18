@@ -1,8 +1,15 @@
 # Verificações da build
 
+## Revisão de estabilidade
+
+- [x] Comparar 12.000 edições com o cálculo completo das alturas.
+- [x] Validar a cota de rotas e a estabilidade do raio do horizonte.
+- [x] Verificar em cena flutuação, remos A/D, A+D, ausência de movimento por W/S e desmontagem.
+- [ ] Repetir o teste gráfico e os tempos de quadro no Windows de referência.
+
 ## Compilação local no Windows
 
-- Extraia os fontes e use Godot Standard 4.7.2 com os templates 4.7.2.
+- Extraia os fontes e use Godot Standard 4.8 stable com os templates 4.8.
 - Execute `build_windows.bat` na raiz. A auditoria dos fontes precede a exportação e a auditoria do EXE temporário.
 - Se falhar, confira a etapa na janela e `FINAL_GAME/compilacao.log`. O EXE anterior só é substituído depois de passar as duas auditorias.
 

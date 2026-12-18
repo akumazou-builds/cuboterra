@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## Estabilidade e Godot 4.8
+
+- Mantém Compatibility e fixa a versão oficial 4.8 no compilador da build.
+- Divide o autosave de terreno sujo em uma chave por quadro; salvar manualmente e sair continuam usando o caminho de gravação completo.
+- Evita replanejar o horizonte por oscilações mínimas de altura, reduz releituras após edições e distribui os recálculos de rota dos animais.
+- Corrige a flutuação do barco ocupado e vazio. A ou D rema e vira; A+D avança reto. W/S não acionam os remos.
+
 ## Polimento dos ovos e bugs de jogo
 
 - Sete ovos de chefes seguem o recorte, o contorno e a grade de 2×2 px dos ovos existentes. Cada casca traz cores e marcas do próprio chefe.

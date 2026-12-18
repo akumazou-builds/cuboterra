@@ -29,6 +29,17 @@ var _stored_guardians: Array = []
 var _population_timer: Timer
 var _lighting_step := -1
 var _night := false
+var _grazing_route_frame := -1
+
+
+## Um recálculo de passeio por passo de física no mundo. O animal conserva
+## seu pedido até o próximo passo; fuga e montaria não usam essa cota.
+func claim_grazing_route() -> bool:
+    var frame := Engine.get_physics_frames()
+    if frame == _grazing_route_frame:
+        return false
+    _grazing_route_frame = frame
+    return true
 
 
 func setup(p_world: Node3D, p_player: CharacterBody3D, p_drops: Node3D, p_sky: Node3D, p_difficulty: int) -> void:

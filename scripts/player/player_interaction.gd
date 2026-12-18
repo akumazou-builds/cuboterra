@@ -811,7 +811,11 @@ func _use_vehicle_or_animal(stack) -> bool:
             if world.water_contains(point):
                 var cell := Vector3i(point.floor())
                 if Ids.boat_item(id):
-                    point.y = cell.y + Ids.water_height(world.get_block(cell.x,cell.y,cell.z))
+                    # O raio pode alcançar a água por baixo da superfície.
+                    # Suba só nesta coluna e só em água contígua.
+                    while cell.y < 127 and Ids.is_water(world.get_block(cell.x, cell.y + 1, cell.z)):
+                        cell.y += 1
+                    point.y = cell.y + Ids.water_height(world.get_block(cell.x, cell.y, cell.z)) - 0.12
                 found = true
                 break
         if not found:

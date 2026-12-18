@@ -4,6 +4,8 @@ A fase 7 inicia em mundos solo com circuitos elétricos e a Pedra Filosofal. Con
 
 No Criativo solo, abra a categoria **Criaturas** para encontrar os sete ovos de chefes. Use com clique direito num piso seco e livre (3×3 e três blocos de altura). Um ovo troca o chefe de treino anterior, sem conceder selo, loot ou vitória da campanha.
 
+Os [testes de estabilidade e a migração para Godot 4.8](DESEMPENHO_0.1.3.7.md) registram as correções de travadas e dos remos.
+
 A [oficina industrial experimental](OFICINA_INDUSTRIAL.md) traz máquinas, funis e duas portas nos mundos solo.
 
 ## Cuboterra 0.1.3.6 · multiplayer local experimental
@@ -151,7 +153,7 @@ As provisões variam por estabelecimento. Um recipiente saqueado continua vazio 
 
 ## 0.1.3.1 em teste · mãos, inventário e movimento
 
-Para experimentar esta fase, importe project.godot na Godot Standard 4.7.2 e pressione F5. As instruções de pacote abaixo se referem à 0.1.2.
+Para experimentar esta revisão, extraia o projeto em uma pasta nova, importe `project.godot` na Godot Standard 4.8 e pressione F5.
 
 - K transfere a pilha e alterna a mão. Com as duas ocupadas, troca as pilhas. Com a mão ativa vazia, seleciona a outra.
 - Shift + K alterna a mão ativa mantendo cada item no lugar. Se você reconfigurou a troca de mão, use Shift com a nova tecla. A pé, Shift também agacha.
@@ -181,7 +183,7 @@ Jogo voxel offline de exploração, sobrevivência e construção em Godot. Para
 
 ## Jogar
 
-Extraia o ZIP. No Windows, abra FINAL_GAME/Jogar_com_Godot.bat e indique o executável Godot Standard 4.7.2. Pelo terminal, use `godot --main-pack FINAL_GAME/Cuboterra.pck`. O ZIP contém o pacote de dados e o código. Para jogar a partir do Git, importe project.godot e pressione F5. Para compilar os fontes no Windows, extraia todo o repositório, instale os templates da Godot Standard 4.7.2 e execute `build_windows.bat` na raiz. Cole o caminho do executável da Godot quando solicitado. O jogo será gerado em `FINAL_GAME/Cuboterra.exe`. Se falhar, a janela informa a etapa e os detalhes ficam em `FINAL_GAME/compilacao.log`. `Jogar_com_Godot.bat` é só para rodar um pacote `.pck` existente; ele não compila.
+O ZIP de código-fonte não contém um PCK pronto. Para compilar no Windows, extraia todo o ZIP em uma pasta nova, instale a Godot Standard 4.8 e os templates 4.8 da mesma edição e execute `build_windows.bat` na raiz. Cole o caminho do executável da Godot quando solicitado. O jogo será gerado em `FINAL_GAME/Cuboterra.exe`. O renderer permanece em Compatibility (OpenGL). Se falhar, a janela informa a etapa e os detalhes ficam em `FINAL_GAME/compilacao.log`. `Jogar_com_Godot.bat` é só para rodar um pacote `.pck` existente; ele não compila.
 
 Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos. Terreno já salvo pode não conter recursos novos.
 
@@ -204,7 +206,7 @@ Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos.
 | Soltar unidade ou pilha | Q ou Ctrl+Q |
 | Câmera, diagnóstico, menu | F5 ou V, F3, Esc |
 | Chat, comandos, enviar e fechar | T, /, Enter |
-| Barco | A ou D para remar e virar, A + D para avançar, W/S para avançar ou recuar, Shift para sair |
+| Barco | A ou D para remar e virar, A + D para avançar, Shift para sair |
 
 A pé, E abre seu inventário mesmo de frente para uma bancada, baú ou fornalha. Tab deixou de abrir o inventário. Montado a cavalo ou em pônei anão, E mostra sua mochila e os nove espaços de carga do animal lado a lado. Clique ou arraste para transferir pilhas. Feche com E antes de desmontar. A montaria sobe degraus de um bloco quando há espaço livre. Ao morrer, o animal deixa cair a sela e a carga.
 

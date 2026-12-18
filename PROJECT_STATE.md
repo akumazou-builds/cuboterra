@@ -1,5 +1,7 @@
 # Cuboterra 0.1.3.7 · fase 7 nos fontes
 
+A revisão atual usa **Godot Standard 4.8 stable**, com o renderer Compatibility (OpenGL). Para migrar uma cópia local, reimporte os fontes em uma pasta nova para não reaproveitar o cache .godot da 4.7.2. Os mundos continuam no mesmo formato. Não apague saves para reimportar.
+
 A exportação local usa Godot Standard 4.7.2. Em Linux headless, uma extração limpa em caminho com espaços exportou um EXE Windows x64 e a auditoria do pacote confirmou 330 entradas criativas e 226 receitas. Isso valida os dados exportados, não a execução do .bat ou do EXE no Windows. Não foi criada uma distribuição nova.
 
 Os sete chefes agora têm ovos no Criativo solo, IDs 422–428. Invocações de treino reutilizam os atores e avisos, não ferem o jogador e não ficam no save.

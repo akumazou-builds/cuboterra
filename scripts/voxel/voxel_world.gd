@@ -989,7 +989,7 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
     _modified_chunks[key] = true
     var oh: int = ch.top_hard[col]
     var os: int = ch.top_soft[col]
-    ch.recompute_column(lx, lz)
+    ch.update_edited_column(lx, lz, wy, old, id)
     var nh: int = ch.top_hard[col]
     var ns: int = ch.top_soft[col]
     _mark_edit(ch, lx, wy, lz)
@@ -1473,19 +1473,36 @@ func has_unsaved_chunks() -> bool:
     return not _modified_chunks.is_empty()
 
 
+## Somente as chaves já marcadas por set_block; não percorre o mapa.
+func modified_chunk_keys() -> Array:
+    return _modified_chunks.keys()
+
+
+## A escrita ocorre na thread dona do chunk. O autosave pode chamar uma
+## vez por quadro sem competir com a saída, descarga ou outra gravação.
+func save_modified_chunk(key: Vector2i) -> bool:
+    if not _modified_chunks.has(key):
+        return true
+    if _lan_overlay_enabled or world_dir == "":
+        return false
+    var ch = chunks.get(key)
+    if ch == null or ch.state != 1 or not ch.modified:
+        return false
+    if not Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks, _chunk_format):
+        return false
+    ch.modified = false
+    _modified_chunks.erase(key)
+    return true
+
+
 func save_modified_chunks() -> int:
     if _lan_overlay_enabled or world_dir == "":
         return 0
     var n: int = 0
-    for key in _modified_chunks.keys():
-        var ch = chunks[key]
-        if ch.modified and ch.state == 1:
-            if Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks, _chunk_format):
-                ch.modified = false
-                _modified_chunks.erase(key)
-                n += 1
+    for key: Vector2i in modified_chunk_keys():
+        if save_modified_chunk(key):
+            n += 1
     return n
-
 
 func debug_counts() -> String:
     return "chunks %d (dados %d, malha %d) · aguardando GPU %d" % [chunks.size(), _ready_count, _meshed_count, _mesh_uploads.size()]

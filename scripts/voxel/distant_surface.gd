@@ -250,6 +250,17 @@ static func radius_for(altitude: float) -> int:
     return clampi(12 + ceili(sqrt(maxf(0.0, altitude - 42.0)) * 0.66), 12, 28)
 
 
+## Segura o raio dentro de 18 cm do limiar para não refazer centenas
+## de páginas por oscilações pequenas da câmera na altura de transição.
+static func radius_with_margin(altitude: float, previous: int) -> int:
+    var wanted := radius_for(altitude)
+    if previous > 0 and wanted != previous:
+        var margin := 0.18 if wanted > previous else -0.18
+        if radius_for(altitude - margin) == previous:
+            return previous
+    return wanted
+
+
 func cache_mb() -> float:
     return float(_bytes) / 1048576.0
 
@@ -278,7 +289,7 @@ func _process(delta: float) -> void:
         _motion_time = _elapsed
     var center := Vector2i(floori(p.x) >> 8, floori(p.z) >> 8)
     var forward: Vector3 = -camera.global_basis.z
-    var radius: int = radius_for(p.y)
+    var radius: int = radius_with_margin(p.y, _view_radius)
     if center != _origin or forward.dot(_direction) < 0.985 or radius != _view_radius or absf(camera.fov - _view_fov) > 4.0:
         _origin = center
         _direction = forward

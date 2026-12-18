@@ -1,5 +1,7 @@
 # Próximos passos
 
+A referência atual é Godot Standard 4.8 com Compatibility. Consolidar a abertura e o tempo de quadro no Windows do portfólio antes de ampliar escopo.
+
 Os ovos dos sete chefes já ficam no Criativo solo. Acompanhar em janela a leitura dos avisos no terreno construído.
 
 ## Expansão industrial · fase 7
