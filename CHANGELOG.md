@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## Polimento dos ovos e bugs de jogo
+
+- Sete ovos de chefes seguem o recorte, o contorno e a grade de 2×2 px dos ovos existentes. Cada casca traz cores e marcas do próprio chefe.
+- Não é mais possível colocar um bloco dentro de um chefe vivo; outro ovo ainda pode substituir o chefe de treino.
+- Perfil de personagem usa a opção padrão de luvas se um arquivo alterado tiver um valor de tipo inválido.
+
 ## Inventário
 
 - Rolar sobre o catálogo Criativo não adiciona itens. A roda percorre a lista; clique direito coleta uma unidade e clique esquerdo coleta uma pilha.

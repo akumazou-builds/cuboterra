@@ -36,6 +36,8 @@ const INDUSTRIAL_BUTTON := 344
 const INDUSTRIAL_CABLE := 345
 const INDUSTRIAL_HOIST := 346
 const BOSS_EGG_FIRST := 347
+const EGG_ROWS := [2,3,4,4,5,5,6,6,6,6,6,5,4,2]
+const EGG_OUTLINE := Color("#422635")
 const BossEggIcons = preload("res://scripts/voxel/boss_egg_icons.gd")
 const ATLAS_SIZE := TILE_SIZE * 16
 
@@ -190,9 +192,9 @@ static func _icons_013(image: Image, original := false) -> void:
             continue
         if tile not in [205,206]:
             var shell: Color = Color(shells[tile])
-            var outline := Color("#422635")
+            var outline := EGG_OUTLINE
             for y in range(1,15):
-                var width: int = [2,3,4,4,5,5,6,6,6,6,6,5,4,2][y-1]
+                var width: int = EGG_ROWS[y-1]
                 if tile == 186:
                     width = [1,1,4,6,6,5,5,5,5,4,4,3,2,1][y-1]
                 for x in range(8-width,8+width):
@@ -389,7 +391,7 @@ static func _expanded(base: Image) -> Image:
     _brewing_tiles(out)
     _enchant_books(out)
     _industrial_tiles(out)
-    BossEggIcons.paint(out, BOSS_EGG_FIRST)
+    BossEggIcons.paint(out, BOSS_EGG_FIRST, EGG_ROWS, EGG_OUTLINE)
     return out
 
 

@@ -82,7 +82,10 @@ func _clear_space(cell: Vector3i) -> bool:
                 return false
             for dy in range(3):
                 var p := base + Vector3i.UP * dy
-                if world.get_block(p.x, p.y, p.z) != Ids.AIR or _game.player.body.intersects_cell(p.x, p.y, p.z)                         or _game.mobs.cell_blocked(p):
+                var cover: int = world.get_block(p.x, p.y, p.z)
+                var terrain_blocked := cover != Ids.AIR and not Ids.is_grass_plant(cover) and not Ids.is_petal(cover)
+                if (terrain_blocked or _game.player.body.intersects_cell(p.x, p.y, p.z)
+                        or _game.mobs.cell_blocked(p, _game.mobs.practice_actor)):
                     return false
     return true
 

@@ -55,7 +55,7 @@ func _is_aimed() -> bool:
     return input.target.get("pos") == PAD + Vector3i.DOWN and input.target.get("normal") == Vector3i.UP
 
 
-func _select_egg(id: int) -> void:
+func _select_item(id: int) -> void:
     scene.inventory.slots[7] = Stack.new(id, 1)
     scene.inventory.changed.emit()
     input.select(7)
@@ -112,7 +112,7 @@ func _run() -> void:
         var label := Items.item_name(egg)
         _point_at_pad()
         await _wait(_is_aimed)
-        _select_egg(egg)
+        _select_item(egg)
         await _click()
         await _wait(func() -> bool: return is_instance_valid(scene.mobs.practice_actor) and scene.mobs.practice_actor.hp > 0.0, 150)
         var actor: Node3D = scene.mobs.practice_actor
@@ -122,6 +122,18 @@ func _run() -> void:
             continue
         _check(scene.inventory.slots[7].count == 1 and scene.mobs.encounter_actor == original_encounter,
             label + " reutilizável sem substituir encontros naturais")
+        if index == 0:
+            _select_item(Ids.STONE)
+            await _click()
+            _check(scene.mobs.cell_blocked(PAD) and world.get_block(PAD.x, PAD.y, PAD.z) == Ids.AIR,
+                "clique real não coloca pedra dentro de um chefe vivo")
+            _select_item(egg)
+            await _click()
+            var replacement: Node3D = scene.mobs.practice_actor
+            _check(is_instance_valid(replacement) and replacement != actor,
+                "o ovo ainda pode trocar o chefe no mesmo piso")
+            if is_instance_valid(replacement):
+                actor = replacement
         var aim := actor.global_position + Vector3.UP
         var start: Vector3 = aim - Vector3.BACK * 3.0
         _check(scene.mobs.raycast_mob(start, Vector3.BACK, 4.5).get("mob") == actor,
@@ -144,7 +156,7 @@ func _run() -> void:
     _check(scene.mobs.practice_actor == null, "sair do Criativo remove o duelo de teste")
     _point_at_pad()
     await _wait(_is_aimed)
-    _select_egg(Ids.BOSS_EGG_FIRST)
+    _select_item(Ids.BOSS_EGG_FIRST)
     await _click()
     _check(scene.mobs.practice_actor == null and scene.inventory.slots[7].count == 1,
         "em Sobrevivência, não invoca e não consome")

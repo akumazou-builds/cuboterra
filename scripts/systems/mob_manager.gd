@@ -537,7 +537,11 @@ func raycast_mob(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
 
 
 ## Algum mob ocupa a célula (para impedir colocar blocos dentro de criaturas)?
-func cell_blocked(pos: Vector3i) -> bool:
+func cell_blocked(pos: Vector3i, ignored_actor: Node3D = null) -> bool:
+    for actor: Node3D in [encounter_actor, practice_actor]:
+        if (is_instance_valid(actor) and actor != ignored_actor and not actor.is_queued_for_deletion()
+                and actor.hp > 0.0 and actor.body.intersects_cell(pos.x, pos.y, pos.z)):
+            return true
     if village != null and village.cell_blocked(pos):
         return true
     for m in mobs + animals:

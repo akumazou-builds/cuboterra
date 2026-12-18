@@ -41,7 +41,8 @@ static func read_profile() -> Dictionary:
         var n = cfg.get_value("skin",key,p[key])
         if n is int and n>=0 and n<int({"cut":CUTS.size(),"beard":BEARDS.size(),"outfit":OUTFITS.size()}[key]):
             p[key] = n
-    p.gloves = cfg.get_value("skin","gloves",false) == true
+    var saved_gloves: Variant = cfg.get_value("skin", "gloves", false)
+    p.gloves = saved_gloves is bool and saved_gloves
     var paint = cfg.get_value("skin","paint",{})
     if paint is Dictionary:
         for k in paint:

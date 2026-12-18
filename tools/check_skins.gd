@@ -18,6 +18,14 @@ func run() -> void:
     if FileAccess.file_exists(Profile.PATH) or not root.get_node("SaveManager").list_worlds().is_empty():
         quit(2)
         return
+    var invalid := ConfigFile.new()
+    invalid.set_value("skin", "gloves", "true")
+    invalid.set_value("skin", "cut", 5)
+    check(invalid.save(Profile.PATH) == OK, "prepara perfil descartável com tipo de luvas inválido")
+    var recovered := Profile.read_profile()
+    check(recovered.get("gloves") == false and recovered.get("cut") == 5,
+        "tipo inválido desliga luvas sem perder o restante do perfil")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.PATH))
     change_scene_to_file("res://scenes/main_menu.tscn")
     await scene_changed
     current_scene._edit_skin()
