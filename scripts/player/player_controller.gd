@@ -1080,7 +1080,9 @@ func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
         stats.add_exhaustion(moved * 0.1)
     # afogamento
     if stats != null and stats.enabled:
-        if head_in_water:
+        if head_in_water and stats.breath_seconds > 0.0:
+            _drown_timer = 0.0
+        elif head_in_water:
             stats.air = maxf(0.0, stats.air - delta)
             if stats.air <= 0.0:
                 _drown_timer += delta

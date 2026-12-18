@@ -4,6 +4,10 @@ extends RefCounted
 const Ids = preload("res://scripts/core/ids.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
+const _ENCHANTMENT_BOOKS := [
+    Ids.ENCHANT_PROTECTION_BOOK, Ids.ENCHANT_RENEWAL_BOOK,
+    Ids.ENCHANT_MINOR_PROTECTION_BOOK, Ids.ENCHANT_MINOR_RENEWAL_BOOK,
+]
 
 static var RECIPES: Array = _build_recipes()
 static var SMELT: Dictionary = _build_smelt()
@@ -43,7 +47,6 @@ static func _build_recipes() -> Array:
         _r(Ids.CHEST, 1, [[plank, plank, plank], [plank, 0, plank], [plank, plank, plank]], true),
         _r(Ids.COPPER_INGOT, 1, [[Ids.COPPER_ORE], [Ids.COPPER_ORE]]),
         {"id": Ids.DEBORITE_INGOT, "n": 1, "unordered": [Ids.DEBORITE, Ids.PLATINUM_INGOT]},
-        {"id": Ids.PROTECTION_RUNE, "n": 1, "unordered": [Ids.COAL, Ids.GOLD_INGOT]},
         _r(Ids.BOAT, 1, [[plank,0,plank],[plank,plank,plank]],true),
         _r(Ids.SADDLE, 1, [[Ids.WOOL, Ids.WOOL, Ids.WOOL],[Ids.IRON_INGOT,0,Ids.IRON_INGOT]],true),
         _r(Ids.PLATINUM_INGOT, 1, [[Ids.PLATINUM_ORE], [Ids.PLATINUM_ORE]]),
@@ -78,6 +81,8 @@ static func _build_recipes() -> Array:
         _r(Ids.BED, 1, [[Ids.WOOL, Ids.WOOL], [plank, plank]]),
         _r(Ids.SIGN, 2, [[plank, plank, plank], [0, stick, 0]], true),
         _r(Ids.POT, 1, [[clay, 0, clay], [0, clay, 0]], true),
+        _r(Ids.BREWING_STAND, 1, [[Ids.GLASS, 0, Ids.GLASS],
+            [Ids.IRON_INGOT, Ids.POT, Ids.IRON_INGOT], [0, Ids.IRON_INGOT, 0]], true),
         _r(Ids.DOOR, 2, [[plank, plank], [plank, plank], [plank, plank]], true),
         _r(Ids.STAIRS, 4, [[stone, 0, 0], [stone, stone, 0], [stone, stone, stone]], true),
         _r(Ids.SLAB, 6, [[stone, stone, stone]], true),
@@ -147,13 +152,28 @@ static func _build_recipes() -> Array:
 static func available_recipes(slots: Array) -> Array:
     var owned: Dictionary = {}
     var available: Array = []
-    var armor: Dictionary = {}
+    var enchantable: Array[Stack] = []
+    var books: Dictionary[int, bool] = {}
+    var transmutable: Dictionary = {}
+    var has_carbon := false
+    var has_catalyst := false
     for i in range(mini(36,slots.size())):
         var s = slots[i]
         if s==null: continue
         owned[s.id]=int(owned.get(s.id,0))+s.count
-        if ItemDB.armor_piece(s.id)>=0 and s.protection<4:
-            armor[Vector2i(s.id,s.protection+1)]=true
+        if s is Stack:
+            if _valid_enchantment_book(s):
+                books[s.id] = true
+            elif ItemDB.armor_piece(s.id) >= 0:
+                enchantable.append(s)
+            if s.id == Ids.COAL:
+                has_carbon = has_carbon or _valid_alchemy_reagent(s, Ids.COAL)
+            elif s.id == Ids.PHILOSOPHER_STONE:
+                has_catalyst = has_catalyst or _valid_alchemy_reagent(s, Ids.PHILOSOPHER_STONE)
+            else:
+                var result := ItemDB.transmuted_armor_result(s.id)
+                if result > 0 and _transmuted_durability(s, result) > 0:
+                    transmutable[Vector2i(s.id, s.protection)] = result
     var boards := []
     for id in [Ids.PLANKS,Ids.BOARDS,Ids.BOARDS+1,Ids.BOARDS+2,Ids.BOARDS+3]:
         for i in range(mini(9,owned.get(id,0))):
@@ -183,10 +203,144 @@ static func available_recipes(slots: Array) -> Array:
             available.append(shown)
         else:
             available.append(recipe)
-    if owned.has(Ids.PROTECTION_RUNE):
-        for piece: Vector2i in armor:
-            available.append({"id":piece.x,"n":1,"protection":piece.y,"unordered":[piece.x,Ids.PROTECTION_RUNE],"need":{piece.x:1,Ids.PROTECTION_RUNE:1}})
+    for book_id: int in _ENCHANTMENT_BOOKS:
+        if not books.has(book_id):
+            continue
+        var shown: Dictionary[Vector2i, bool] = {}
+        for piece in enchantable:
+            var application := _enchantment_recipe(piece, book_id)
+            if application.is_empty():
+                continue
+            var effect := Vector2i(piece.id, application["protection"])
+            if shown.has(effect):
+                continue
+            shown[effect] = true
+            # O livro informa a aplicação, não o desgaste de uma peça específica.
+            application.erase("durability")
+            if application["protection"] == 0:
+                application.erase("protection")
+            available.append(application)
+    if has_carbon and has_catalyst:
+        for piece: Vector2i in transmutable:
+            available.append(_transmutation_recipe(piece.x, transmutable[piece], piece.y))
     return available
+
+
+static func _valid_enchantment_book(book: Stack) -> bool:
+    return _ENCHANTMENT_BOOKS.has(book.id) \
+        and book.count > 0 and book.count <= ItemDB.max_stack(book.id) \
+        and book.durability == 0 and book.protection == 0 and book.art.is_empty()
+
+
+static func _enchantment_recipe(piece: Stack, book_id: int) -> Dictionary:
+    if ItemDB.armor_piece(piece.id) < 0 or piece.count != 1 or piece.protection < 0 or piece.protection > 4:
+        return {}
+    var maximum := ItemDB.max_durability(piece.id)
+    if piece.durability <= 0 or piece.durability > maximum:
+        return {}
+    var protection := piece.protection
+    var durability := piece.durability
+    var minor := book_id == Ids.ENCHANT_MINOR_PROTECTION_BOOK or book_id == Ids.ENCHANT_MINOR_RENEWAL_BOOK
+    var renewal := book_id == Ids.ENCHANT_RENEWAL_BOOK or book_id == Ids.ENCHANT_MINOR_RENEWAL_BOOK
+    if renewal:
+        if durability == maximum:
+            return {}
+        var repair_pct := 15 if minor else 35
+        # Teto exato da fração de durabilidade máxima, sem conversão a float.
+        @warning_ignore("integer_division")
+        var restore := (maximum * repair_pct + 99) / 100
+        durability = mini(maximum, durability + restore)
+    else:
+        var protection_cap := 2 if book_id == Ids.ENCHANT_MINOR_PROTECTION_BOOK else 4
+        if book_id not in [Ids.ENCHANT_PROTECTION_BOOK, Ids.ENCHANT_MINOR_PROTECTION_BOOK] or protection >= protection_cap:
+            return {}
+        protection += 1
+    return {
+        "id": piece.id, "n": 1, "protection": protection, "durability": durability,
+        "enchantment": "renewal" if renewal else "protection", "renewal": renewal,
+        "enchantment_tier": "minor" if minor else "superior",
+        "unordered": [piece.id, book_id], "need": {piece.id: 1, book_id: 1},
+    }
+
+
+static func _match_enchantment(slots: Array) -> Dictionary:
+    var piece_slot := -1
+    var book_slot := -1
+    for i in range(slots.size()):
+        var stack: Stack = slots[i]
+        if stack == null:
+            continue
+        if book_slot < 0 and _valid_enchantment_book(stack):
+            book_slot = i
+        elif piece_slot < 0 and ItemDB.armor_piece(stack.id) >= 0:
+            piece_slot = i
+        else:
+            return {}
+    if piece_slot < 0 or book_slot < 0:
+        return {}
+    var recipe := _enchantment_recipe(slots[piece_slot], slots[book_slot].id)
+    if not recipe.is_empty():
+        recipe["consume_slots"] = PackedInt32Array([piece_slot, book_slot])
+    return recipe
+
+
+## Entrada informativa: a Pedra é necessária, mas não está entre os consumos.
+static func _transmutation_recipe(original: int, result: int, protection: int) -> Dictionary:
+    var recipe := {
+        "id": result, "n": 1, "bench": true, "transmutation": true,
+        "catalyst": Ids.PHILOSOPHER_STONE, "unordered": [original, Ids.COAL, Ids.PHILOSOPHER_STONE],
+        "need": {original: 1, Ids.COAL: 1, Ids.PHILOSOPHER_STONE: 1},
+    }
+    if protection > 0:
+        recipe["protection"] = protection
+    return recipe
+
+
+static func _valid_alchemy_reagent(stack: Stack, expected: int) -> bool:
+    return stack.id == expected and stack.count > 0 and stack.count <= ItemDB.max_stack(expected) \
+        and (expected != Ids.PHILOSOPHER_STONE or stack.count == 1) \
+        and stack.durability == 0 and stack.protection == 0 and stack.art.is_empty()
+
+
+static func _transmuted_durability(piece: Stack, result: int) -> int:
+    if piece.count != 1 or piece.protection < 0 or piece.protection > 4:
+        return 0
+    var previous_max := ItemDB.max_durability(piece.id)
+    var next_max := ItemDB.max_durability(result)
+    if previous_max <= 0 or next_max <= 0 or piece.durability <= 0 or piece.durability > previous_max:
+        return 0
+    # Truncar evita aumentar a proporção de durabilidade já disponível.
+    @warning_ignore("integer_division")
+    return piece.durability * next_max / previous_max
+
+
+static func _match_transmutation(slots: Array) -> Dictionary:
+    var piece_slot := -1
+    var carbon_slot := -1
+    var stone_found := false
+    for i in range(slots.size()):
+        var stack: Stack = slots[i]
+        if stack == null:
+            continue
+        if stack.id == Ids.COAL and carbon_slot < 0 and _valid_alchemy_reagent(stack, Ids.COAL):
+            carbon_slot = i
+        elif stack.id == Ids.PHILOSOPHER_STONE and not stone_found and _valid_alchemy_reagent(stack, Ids.PHILOSOPHER_STONE):
+            stone_found = true
+        elif piece_slot < 0 and ItemDB.transmuted_armor_result(stack.id) > 0:
+            piece_slot = i
+        else:
+            return {}
+    if piece_slot < 0 or carbon_slot < 0 or not stone_found:
+        return {}
+    var piece: Stack = slots[piece_slot]
+    var result := ItemDB.transmuted_armor_result(piece.id)
+    var left := _transmuted_durability(piece, result)
+    if left <= 0:
+        return {}
+    var recipe := _transmutation_recipe(piece.id, result, piece.protection)
+    recipe["durability"] = left
+    recipe["consume_slots"] = PackedInt32Array([piece_slot, carbon_slot])
+    return recipe
 
 
 static func _build_smelt() -> Dictionary:
@@ -202,12 +356,16 @@ static func _build_smelt() -> Dictionary:
 
 ## Desloca a receita dentro da grade, aceitando também o espelho horizontal.
 static func match_grid(slots: Array, width: int) -> Dictionary:
+    if (width != 2 and width != 3) or slots.size() != width * width:
+        return {}
     var left: int = width
     var top: int = width
     var right: int = -1
     var bottom: int = -1
     for i in range(slots.size()):
         if slots[i] != null:
+            if not (slots[i] is Stack):
+                return {}
             left = mini(left, i % width)
             right = maxi(right, i % width)
             @warning_ignore("integer_division")
@@ -225,6 +383,13 @@ static func match_grid(slots: Array, width: int) -> Dictionary:
             ingredients.append(stack.id)
             if stack.id >= Ids.BOARDS and stack.id < Ids.BOARDS+4:
                 wood_grid = true
+    if width == 3 and ingredients.size() == 3:
+        var alchemy := _match_transmutation(slots)
+        if not alchemy.is_empty():
+            return alchemy
+    if ingredients.size() == 2 and (_ENCHANTMENT_BOOKS.has(ingredients[0]) \
+            or _ENCHANTMENT_BOOKS.has(ingredients[1])):
+        return _match_enchantment(slots)
     ingredients.sort()
     if ingredients.size() == 2 and ingredients[0] >= Ids.COLOR_WOOL and ingredients[0] < Ids.COLOR_GLASS and ingredients[1] >= Ids.DYE and ingredients[1] < Ids.DYE+10:
         return {"id":Ids.COLOR_WOOL+ingredients[1]-Ids.DYE,"n":1}
@@ -255,39 +420,37 @@ static func match_grid(slots: Array, width: int) -> Dictionary:
         var fallback := match_grid(generic,width)
         if fallback.get("id",0) not in [Ids.DOOR,Ids.TRAPDOOR,Ids.BOAT]:
             return fallback
-    var piece = null
-    var rune: bool = false
-    var count: int = 0
-    for stack in slots:
-        if stack != null:
-            count += 1
-            if ItemDB.armor_piece(stack.id) >= 0:
-                piece = stack
-            elif stack.id == Ids.PROTECTION_RUNE:
-                rune = true
-    if count == 2 and rune and piece != null and piece.protection < 4:
-        return {"id":piece.id, "n":1, "protection":piece.protection+1, "durability":piece.durability}
     return {}
 
 
-## Entrega um lote e consome uma unidade em cada espaço ocupado.
+## Entrega um lote e consome somente os ingredientes, nunca o catalisador.
 static func take_grid(slots: Array, width: int, cursor):
     var recipe: Dictionary = match_grid(slots, width)
     if recipe.is_empty():
         return null
     var id: int = recipe["id"]
     var amount: int = recipe["n"]
-    if cursor != null and (cursor.id != id or cursor.count + amount > ItemDB.max_stack(id)):
+    if cursor != null and (recipe.has("consume_slots") or cursor.id != id \
+            or cursor.count + amount > ItemDB.max_stack(id)):
         return null
+    if recipe.has("consume_slots"):
+        var created := Stack.new(id, amount, recipe["durability"], recipe.get("protection", 0))
+        for index: int in recipe["consume_slots"]:
+            _consume_one(slots, index)
+        return created
     for i in range(slots.size()):
         if slots[i] != null:
-            slots[i].count -= 1
-            if slots[i].count <= 0:
-                slots[i] = null
+            _consume_one(slots, i)
     if cursor == null:
         return Stack.new(id, amount, recipe.get("durability",-1), recipe.get("protection",0))
     cursor.count += amount
     return cursor
+
+
+static func _consume_one(slots: Array, index: int) -> void:
+    slots[index].count -= 1
+    if slots[index].count <= 0:
+        slots[index] = null
 
 
 # ------------------------------------------------------------------ fornalha

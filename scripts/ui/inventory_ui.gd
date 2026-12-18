@@ -16,6 +16,8 @@ const SlotView = preload("res://scripts/ui/slot_view.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const Crafting = preload("res://scripts/systems/crafting_system.gd")
+const Ritual = preload("res://scripts/core/odran_ritual_progress.gd")
+const PHILOSOPHER_STONE_LOCK := "Pedra Filosofal: colete os seis selos para fabricar."
 
 var game: Node = null
 var mode: int = 0
@@ -43,6 +45,7 @@ var _cook_progress: ProgressBar
 var _craft_width: int = 0
 var _craft_slots: Array = []
 var _craft_output: Control
+var _craft_lock_hint: Label
 var _craft_group: VBoxContainer
 var _palette_cache: VBoxContainer
 var _palette_group: VBoxContainer
@@ -130,14 +133,23 @@ func _inventory_changed() -> void:
 func _refresh_book() -> void:
     if not _book.visible:
         return
-    var recipes := Crafting.available_recipes(game.inventory.slots)
-    if _book_signature==recipes and _book_list.get_child_count()>0:
+    var recipes: Array = []
+    var locked_stone := false
+    for recipe: Dictionary in Crafting.available_recipes(game.inventory.slots):
+        if _craft_recipe_allowed(recipe):
+            recipes.append(recipe)
+        else:
+            locked_stone = true
+    var signature := [recipes, locked_stone]
+    if _book_signature == signature and _book_list.get_child_count() > 0:
         return
-    _book_signature=recipes
+    _book_signature = signature
     for child in _book_list.get_children():
         _book_list.remove_child(child)
         child.queue_free()
-    if recipes.is_empty():
+    if locked_stone:
+        _book_list.add_child(UI.label(PHILOSOPHER_STONE_LOCK, 14, UI.TEXT_DIM))
+    elif recipes.is_empty():
         _book_list.add_child(UI.label("A mochila ainda não tem ingredientes para uma receita.",14,UI.TEXT_DIM))
     for r: Dictionary in recipes:
         var line:=HBoxContainer.new()
@@ -168,19 +180,28 @@ func _refresh_book() -> void:
                     cell.add_child(icon)
                     icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
                     cell.tooltip_text=ItemDB.item_name(id)
+                    if id == int(r.get("catalyst", -1)):
+                        cell.tooltip_text += "\nCatalisador: não é consumido nesta receita."
         var info:=VBoxContainer.new()
         info.size_flags_vertical=Control.SIZE_SHRINK_CENTER
         line.add_child(info)
         var label: String = ItemDB.item_name(r.id)
         if r.n>1: label+=" ×%d"%r.n
-        if r.has("protection"): label+=" · Proteção %d"%r.protection
+        var protection := SlotView.protection_label(int(r.get("protection", 0)))
+        if not protection.is_empty():
+            label += " · " + protection
         info.add_child(UI.label(label,15,UI.TEXT))
         var station := "Mochila 2 × 2"
-        if r.get("bench",false):
+        var transmutation := bool(r.get("transmutation", false))
+        if transmutation:
+            station = "Bancada 3 × 3 · qualquer ordem"
+        elif r.get("bench",false):
             station="Bancada 3 × 3"
         elif r.has("unordered"):
             station="Mochila · qualquer ordem"
         info.add_child(UI.label(station,12,UI.TEXT_DIM))
+        if transmutation:
+            info.add_child(UI.label("A Pedra Filosofal não é consumida.", 12, UI.TEXT_DIM))
 
 
 func _make_slot(arr: Array, i: int) -> Control:
@@ -392,6 +413,7 @@ func _clear_right() -> void:
     _craft_width = 0
     _craft_slots = []
     _craft_output = null
+    _craft_lock_hint = null
     _craft_group = null
     _palette_group = null
     _drag_from = null
@@ -484,9 +506,7 @@ func quick_transfer(view, target: int) -> bool:
     var hot: Array = game.inventory.slots
     var old = hot[target]
     if view == _craft_output:
-        if old != null and old.protection != int(Crafting.match_grid(_craft_slots,_craft_width).get("protection",0)):
-            return false
-        var made = Crafting.take_grid(_craft_slots,_craft_width,old)
+        var made = _take_craft_result(old)
         if made == null:
             return false
         hot[target] = made
@@ -593,9 +613,7 @@ func refresh() -> void:
     if _furnace != null:
         game.wake_furnace(_furnace_pos)
     refresh_furnace()
-    if _craft_output != null:
-        var recipe: Dictionary = Crafting.match_grid(_craft_slots, _craft_width)
-        _craft_output.set_stack(null if recipe.is_empty() else Stack.new(recipe["id"], recipe["n"], recipe.get("durability",-1),recipe.get("protection",0)))
+    _refresh_craft_output()
 
 
 # ------------------------------------------------------------------ baú
@@ -616,6 +634,32 @@ func _build_storage(slots: Array, heading: String) -> void:
 
 
 # ------------------------------------------------------------------ fabricação
+
+func _craft_recipe_allowed(recipe: Dictionary) -> bool:
+    return int(recipe.get("id", -1)) != Ids.PHILOSOPHER_STONE or game.creative or Ritual.is_ready(game.meta)
+
+
+func _refresh_craft_output() -> void:
+    if _craft_output == null:
+        return
+    var recipe: Dictionary = Crafting.match_grid(_craft_slots, _craft_width)
+    var locked := not _craft_recipe_allowed(recipe)
+    _craft_lock_hint.visible = locked
+    if recipe.is_empty() or locked:
+        _craft_output.set_stack(null)
+    else:
+        _craft_output.set_stack(Stack.new(recipe["id"], recipe["n"], recipe.get("durability", -1), recipe.get("protection", 0)))
+
+
+func _take_craft_result(existing):
+    var recipe: Dictionary = Crafting.match_grid(_craft_slots, _craft_width)
+    if not _craft_recipe_allowed(recipe):
+        _refresh_craft_output()
+        return null
+    if recipe.is_empty() or (existing != null and existing.protection != int(recipe.get("protection", 0))):
+        return null
+    return Crafting.take_grid(_craft_slots, _craft_width, existing)
+
 
 func _build_craft_grid(width: int, parent: VBoxContainer) -> void:
     _craft_width = width
@@ -645,6 +689,10 @@ func _build_craft_grid(width: int, parent: VBoxContainer) -> void:
     _craft_output.output_only = true
     _craft_output.slot_pressed.connect(_on_craft_output)
     result.add_child(_craft_output)
+    _craft_lock_hint = UI.label(PHILOSOPHER_STONE_LOCK, 14, UI.AMBER)
+    _craft_lock_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _craft_lock_hint.hide()
+    parent.add_child(_craft_lock_hint)
     var hint: Label = UI.label("Arraste os ingredientes até a grade e retire o resultado. Use o botão direito para colocar uma unidade por vez.", 14, UI.TEXT_DIM)
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     parent.add_child(hint)
@@ -658,7 +706,7 @@ func _on_craft_output(_view, button: int) -> void:
     if button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT:
         return
     var was_empty: bool = cursor == null
-    var taken = Crafting.take_grid(_craft_slots, _craft_width, cursor)
+    var taken = _take_craft_result(cursor)
     if taken == null:
         return
     cursor = taken

@@ -15,6 +15,7 @@ const ItemDB = preload("res://scripts/systems/item_database.gd")
 const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
 
 const REACH := 5.0
+const POTION_ITEMS := [Ids.POTION_HEAL, Ids.POTION_BREATH, Ids.POTION_WARD]
 const NON_PREFERRED_DAMAGE := 0.70
 const NON_PREFERRED_COOLDOWNS := [0.45, 1.1, 1.7, 0.8, 1.0]
 
@@ -26,6 +27,7 @@ var drops: Node3D = null
 var mobs: Node = null
 var creative: bool = false
 var energy_controls_enabled := false
+var brewing_enabled := false
 var selected: int = 0
 var active_hand: int = 0
 ## Resultado do raycast atual: {} ou {"pos","normal","id","dist"}.
@@ -315,14 +317,16 @@ func _break_block(pos: Vector3i) -> void:
         tt = ItemDB.tool_type(s.id)
         tier = ItemDB.tool_tier(s.id)
     var center := Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5)
+    var is_brewing: bool = brewing_enabled and id == Ids.POT and get_parent().is_brewing_station(pos)
     var mate := _bed_mate(pos,id) if id == Ids.BED or (id >= Ids.BED_END and id <= Ids.LAST_STATE) else _door_mate(pos,id)
     if mate != pos:
         world.set_block(mate.x, mate.y, mate.z, Ids.AIR)
-    world.set_block(pos.x, pos.y, pos.z, Ids.AIR)
+    if not world.set_block(pos.x, pos.y, pos.z, Ids.AIR):
+        return
     get_parent().count_event("Blocos quebrados")
     Sfx.play_block("break", BlockDB.sound_of(id))
     if not creative:
-        var drop: Array = BlockDB.drop_for(id, tt, tier)
+        var drop: Array = [Ids.BREWING_STAND, 1] if is_brewing else BlockDB.drop_for(id, tt, tier)
         if drop.size() == 2:
             drops.spawn(center, drop[0], drop[1])
         _use_tool_durability(1)
@@ -564,6 +568,11 @@ func _rest(cell: Vector3i, id: int) -> void:
 func _handle_use(delta: float) -> void:
     var pressed := _use_pending or Input.is_action_just_pressed("use")
     _use_pending = false
+    var s = inventory.get_stack(active_slot())
+    if brewing_enabled and s != null and s.id in POTION_ITEMS:
+        if pressed:
+            get_parent().drink_potion(active_slot())
+        return
     if pressed:
         var encounter = get_parent().mine_encounter
         if encounter != null and encounter.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
@@ -590,7 +599,12 @@ func _handle_use(delta: float) -> void:
         if odran != null and odran.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
             return
     var held: bool = Input.is_action_pressed("use")
-    var s = inventory.get_stack(active_slot())
+    if (brewing_enabled and not target.is_empty() and int(target["id"]) == Ids.POT
+            and not player.sneaking and not Input.is_action_pressed("crouch")
+            and get_parent().is_brewing_station(target["pos"])):
+        if pressed:
+            get_parent().open_brewing_station(target["pos"])
+        return
     if energy_controls_enabled and not target.is_empty() and Ids.is_energy_module(int(target["id"])):
         if s != null and s.id == Ids.PHILOSOPHER_STONE:
             if pressed:
@@ -663,7 +677,9 @@ func _handle_use(delta: float) -> void:
         return
     if not held:
         return
-    if _place_cd > 0.0 or s == null or target.is_empty() or not ItemDB.is_block(s.id):
+    if _place_cd > 0.0 or s == null or target.is_empty():
+        return
+    if not ItemDB.is_block(s.id) and not (brewing_enabled and s.id == Ids.BREWING_STAND):
         return
     if _try_place(s):
         player.swing_arm(1)
@@ -811,7 +827,12 @@ func _try_place(s) -> bool:
         return false
     if pos.y < 1 or pos.y > 126:
         return false
-    var id: int = s.id
+    var is_brewing: bool = brewing_enabled and s.id == Ids.BREWING_STAND
+    if is_brewing and (not world.is_solid(pos.x, pos.y - 1, pos.z)
+            or player.body.intersects_cell(pos.x, pos.y, pos.z)
+            or not get_parent().can_place_brewing_station(pos)):
+        return false
+    var id: int = Ids.POT if is_brewing else s.id
     if join_slab:
         id = Ids.STONE if tid == Ids.SLAB else Ids.BUILD_MATERIALS[tid - Ids.SLABS]
     if Ids.is_stair(id):
@@ -857,6 +878,9 @@ func _try_place(s) -> bool:
         id = Ids.DOOR_X if id == Ids.DOOR else id + 4
     var placed: bool = id == Ids.BED or (world.place_long_grass(pos) if id == Ids.LONG_GRASS else world.set_block(pos.x, pos.y, pos.z, id))
     if not placed:
+        return false
+    if is_brewing and not get_parent().register_brewing_station(pos):
+        world.set_block(pos.x, pos.y, pos.z, cur)
         return false
     if BlockDB.DOOR_UPPER.has(id):
         world.set_block(pos.x, pos.y+1, pos.z, BlockDB.DOOR_UPPER[id])

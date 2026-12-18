@@ -3,6 +3,7 @@ extends Node3D
 const Villages = preload("res://scripts/voxel/villages.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const Resident = preload("res://scripts/systems/resident.gd")
+const ENCHANTER_RARITY := 12
 const JOBS := {"Casa":"Costureira", "Sobrado":"Tintureiro", "Fazenda":"Lavrador", "Moinho":"Moleiro",
     "Ferraria":"Ferreiro", "Mercado":"Mercador", "Taverna":"Taberneira", "Padaria":"Padeira",
     "Celeiro":"Lavrador", "Estábulo":"Tratador", "Carpintaria":"Carpinteiro", "Prefeitura":"Escrivã",
@@ -28,6 +29,7 @@ var production = preload("res://scripts/systems/village_work.gd").new()
 var closing := {}
 var alarm_until := 0.0
 var _rooms: Array[Dictionary] = []
+var _enchanter: Dictionary = {}
 var _pending: Array[int] = []
 var _jobs: Array[Node3D] = []
 var _refresh := true
@@ -37,10 +39,14 @@ var _hello: AudioStreamWAV
 var _talk_after := 0.0
 
 
+static func _age(index: int) -> String:
+    return "criança" if index % 7 == 4 else ("idoso" if index % 9 == 6 else "adulto")
+
+
 static func profile(seed_value: int, region: Vector2i, index: int) -> Dictionary:
     var rng := RandomNumberGenerator.new()
     rng.seed = hash([seed_value, region, index])
-    var age := "criança" if index%7 == 4 else ("idoso" if index%9 == 6 else "adulto")
+    var age := _age(index)
     var mood := rng.randi_range(0,3)
     @warning_ignore("integer_division")
     var family: int = (index / 3 + absi(region.x + region.y + seed_value)) % FAMILY.size()
@@ -163,6 +169,9 @@ func _sync(at: Vector3i) -> void:
         _post_knights(center)
         _assign_rooms()
         production.index(game,info)
+        var generator = game.world.generator
+        var layout := int(generator.enchanter_layout) if "enchanter_layout" in generator else 0
+        _enchanter = select_enchanter(game.world.seed_value, _region, info, production, _rooms, layout)
     _sync_archers(center)
     _pending.clear()
     for i in range(info.population):
@@ -232,6 +241,7 @@ func _clear() -> void:
     production.plots.clear()
     production.hives.clear()
     _rooms.clear()
+    _enchanter.clear()
     for knight in knights:
         knight.queue_free()
     knights.clear()
@@ -277,23 +287,73 @@ func _assign_turn(person: Node3D) -> void:
 # Uma vaga por cama, calculada na ativação da vila. Nunca procurar camas no mapa.
 func _assign_rooms() -> void:
     _rooms.clear()
+    var enchanter_lot := int(info.get("enchanter_lot", -1))
     for plot in info.plots.values():
         var anchor: Vector3i = plot[0]
         var front := Vector3i(plot[1].x,0,plot[1].y)
         var side := Vector3i(front.z,0,-front.x)
-        var role: String = info.roles[plot[2]]
+        var lot: int = plot[2]
+        var role: String = info.roles[lot]
+        var width := 3 if lot == enchanter_lot else Villages._width(role, plot[3])
         var first_room := _rooms.size()
-        for bed: Vector3i in Villages.beds_for(role,Villages._width(role,plot[3])):
+        for bed: Vector3i in Villages.beds_for(role, width):
             var head := anchor + side*bed.x + front*bed.z + Vector3i.UP*bed.y
             var dir := -side*signi(bed.x)
             var approach := anchor+Vector3i.BACK*2
             if front.x == 0:
-                approach += side*(1-Villages._width(role,plot[3]))
+                approach += side * (1 - width)
             else:
                 approach -= front*2
-            _rooms.append({"order":_rooms.size()-first_room,"approach":approach,"door":anchor+front*5,"entry":anchor+front*3,"head":head,"dir":dir,"aisle":head+dir*2})
+            _rooms.append({"lot": lot, "order": _rooms.size() - first_room, "approach": approach,
+                "door": anchor + front * 5, "entry": anchor + front * 3, "head": head, "dir": dir, "aisle": head + dir * 2})
             if _rooms.size() >= info.population:
                 return
+
+
+## Um residente comum por vila rara, escolhido depois de reservar todos
+## os trabalhadores. O cálculo só ocorre quando a vila é ativada.
+static func select_enchanter(seed_value: int, region: Vector2i, town: Dictionary, workers,
+        rooms: Array = [], layout: int = 0) -> Dictionary:
+    if region == Vector2i.ZERO or town.is_empty():
+        return {}
+    var population := int(town.population)
+    var lot_count: int = town.homes.size()
+    if population <= 0 or lot_count == 0:
+        return {}
+    var kind := String(town.get("enchanter_kind", ""))
+    if layout > 0 or not kind.is_empty():
+        var lot := int(town.get("enchanter_lot", -1))
+        if kind not in ["cleric", "mage", "witch"] or lot < 0 or lot >= lot_count:
+            return {}
+        if kind == "witch" and int(town.get("biome", -1)) != Ids.BIOME_SWAMP:
+            return {}
+        # A vaga é a cama real da casa temática, não a lotação por profissão.
+        for index in range(mini(population, rooms.size())):
+            if rooms[index].get("lot", -1) == lot and _can_enchant_resident(index, town, workers):
+                return {"index": index, "role": kind}
+        return {}
+
+    # Mundos antigos usam a planta original e os especialistas moram em casas comuns.
+    var roll := hash([seed_value, region, 70381])
+    if roll % ENCHANTER_RARITY != 0:
+        return {}
+    var first := hash([seed_value, region, 25163]) % population
+    if int(town.get("biome", -1)) == Ids.BIOME_SWAMP:
+        kind = "witch"
+    else:
+        kind = "cleric" if roll % (2 * ENCHANTER_RARITY) == 0 else "mage"
+    for offset in range(population):
+        var index := (first + offset) % population
+        if _can_enchant_resident(index, town, workers):
+            return {"index": index, "role": kind}
+    return {}
+
+
+static func _can_enchant_resident(index: int, town: Dictionary, workers) -> bool:
+    if _age(index) != "adulto" or workers.dairy == index or workers.forges.has(index) or workers.plots.has(index):
+        return false
+    # Lotação profissional residencial: nenhum ofício de edifício é substituído.
+    return town.roles[index % town.homes.size()] in ["Casa", "Sobrado"]
 
 
 func _spawn(index: int) -> void:
@@ -317,6 +377,22 @@ func _spawn(index: int) -> void:
         var plot: Dictionary = production.plots[index]
         who.job = "Apicultor" if plot.apiary else "Lavrador"
         work = plot.entry
+    elif index == int(_enchanter.get("index", -1)):
+        who.enchanter = _enchanter.role
+        match who.enchanter:
+            "cleric":
+                who.job = "Clérigo"
+                who.tunic = Color("#275c60")
+                who.livery = Color("#e3c388")
+            "witch":
+                who.job = "Bruxa"
+                who.tunic = Color("#414c39")
+                who.livery = Color("#bd80a7")
+            _:
+                who.job = "Mago"
+                who.tunic = Color("#524376")
+                who.livery = Color("#88cfbe")
+        work = plaza
     elif who.job in ["Lavrador","Apicultor","Ferreiro"]:
         who.job = "Ajudante"
     door += along * member

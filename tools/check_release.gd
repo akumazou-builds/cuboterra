@@ -105,7 +105,8 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,396)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,408)
+    expected.erase(Ids.PROTECTION_RUNE)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
     check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
     var trophy_ids := [Ids.BROCACO_SEAL, Ids.BROTA_SEAL, Ids.VITRAL_SEAL, Ids.BARAO_SEAL,
@@ -120,7 +121,7 @@ func _audit_palette(catalog: Array) -> void:
             continue
         check(not assigned.has(value),"Constantes duplicadas para %d" % value)
         assigned[value] = name
-        check(value in expected,"Atualize o contrato para o item %s" % name)
+        check(value in expected or value == Ids.PROTECTION_RUNE, "Atualize o contrato para o item %s" % name)
     check([Ids.ZOMBIE_EGG,Ids.SKELETON_EGG,Ids.SQUIRREL_EGG,Ids.NUT] == [363,364,365,366],"IDs de ovos ou noz alterados")
     var ui = load("res://scripts/ui/inventory_ui.gd").new()
     var panel := VBoxContainer.new()
@@ -149,7 +150,8 @@ func _audit_palette(catalog: Array) -> void:
     check(slots.count(Ids.ARDELUME_SEAL) == 1 and catalog.count(Ids.ARDELUME_SEAL) == 1
         and Items.max_stack(Ids.ARDELUME_SEAL) == 1 and not Items.is_block(Ids.ARDELUME_SEAL),
         "Selo da Brasa precisa de exatamente um slot Criativo e não pode virar bloco")
-    check(catalog.size() == 305 and not Items.is_valid(396), "305 itens e próximo ID 396 inválido")
+    check(catalog.size() == 316 and not Items.is_valid(408) and Items.is_valid(Ids.PROTECTION_RUNE)
+        and Ids.PROTECTION_RUNE not in catalog, "316 itens; runa só carrega saves antigos")
     check(Ids.ENERGY_MODULE == 254 and Ids.ENERGY_LIT == 255 and catalog.count(Ids.ENERGY_MODULE) == 1
         and slots.count(Ids.ENERGY_MODULE) == 1 and not Items.is_valid(Ids.ENERGY_LIT),
         "Módulo de energia precisa de um único item e estado aceso só no terreno")
@@ -205,6 +207,7 @@ func _check_release() -> void:
     var brasa_ingredients := 0
     var energy_recipes := 0
     var alchemy_recipes := 0
+    var brewing_recipes := 0
     for recipe: Dictionary in Craft.RECIPES:
         seal_recipes += int(recipe.id == Ids.BROTA_SEAL)
         prism_recipes += int(recipe.id == Ids.VITRAL_SEAL)
@@ -221,6 +224,9 @@ func _check_release() -> void:
             check(recipe.get("bench", false) and recipe.n == 1 and recipe.get("pattern") == [
                 [0, Ids.GOLD_INGOT, 0], [Ids.GLASS, Ids.DEBORITE_INGOT, Ids.GLASS], [0, Ids.GOLD_INGOT, 0]],
                 "Pedra Filosofal: ouro, vidro e deborita em um padrão de bancada")
+        if recipe.id == Ids.BREWING_STAND:
+            brewing_recipes += 1
+            check(recipe.get("bench", false), "A bancada de poções é feita na bancada maior")
         check(recipe.id != Ids.ENERGY_LIT, "Estado aceso interno não pode ter receita")
         required.erase(recipe.id)
         check(Items.is_valid(recipe.id), "Resultado sem registro %d" % recipe.id)
@@ -252,8 +258,8 @@ func _check_release() -> void:
     check(ferrum_recipes == 0, "Selo da Magnetita não pode ter receita ou fundição")
     check(brasa_recipes == 0 and brasa_ingredients == 0 and Craft.smelt_result(Ids.ARDELUME_SEAL) == 0
         and Items.fuel_value(Ids.ARDELUME_SEAL) == 0.0, "Selo da Brasa sem receita ou fundição")
-    check(energy_recipes == 1 and alchemy_recipes == 1 and Craft.RECIPES.size() == 212,
-        "212 receitas, uma para energia e uma para alquimia")
+    check(energy_recipes == 1 and alchemy_recipes == 1 and brewing_recipes == 1 and Craft.RECIPES.size() == 212,
+        "212 receitas estáticas; grimórios não são fabricados")
     var brota_icon := Items.icon_tile(Ids.BROTA_SEAL)
     var brocaco_icon := Items.icon_tile(Ids.BROCACO_SEAL)
     var brota_rect := Rect2i((brota_icon & 15) * 32, (brota_icon >> 4) * 32, 32, 32)
@@ -311,7 +317,7 @@ func _check_release() -> void:
     for id in range(Ids.SNOW_LAYER_FIRST, Ids.SNOW_LAYER_LAST + 1):
         check(id in catalog, "Camada de neve ausente do Criativo: %d" % id)
     for id in Items.ITEMS.keys():
-        check(id in catalog, "Item ausente do Criativo: %d" % id)
+        check(id in catalog or id == Ids.PROTECTION_RUNE, "Item ausente do Criativo: %d" % id)
     for id in catalog:
         var tile: int = Items.icon_tile(id)
         var rect := Rect2i((tile & 15) * 32, (tile >> 4) * 32, 32, 32)
@@ -327,7 +333,7 @@ func _check_release() -> void:
     var deborite := Craft.match_grid([Stack.new(Ids.DEBORITE,1),Stack.new(Ids.PLATINUM_INGOT,1),null,null],2)
     check(deborite.get("id") == Ids.DEBORITE_INGOT, "Receita de deborita ausente")
     var chestplate: int = Ids.ARMOR_FIRST + 5 * Ids.ARMOR_PIECES + 1
-    var bonus := Craft.match_grid([Stack.new(chestplate,1,45,2),Stack.new(Ids.PROTECTION_RUNE,1),null,null],2)
+    var bonus := Craft.match_grid([Stack.new(chestplate,1,45,2),Stack.new(Ids.ENCHANT_PROTECTION_BOOK,1),null,null],2)
     check(bonus.get("protection") == 3 and bonus.get("durability") == 45
         and is_equal_approx(Items.enchantability(chestplate),1.30), "Proteção de tulameenita incorreta")
     print("Cuboterra · %d entradas no Criativo · %d falhas" % [catalog.size(), failures])

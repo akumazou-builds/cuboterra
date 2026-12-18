@@ -10,6 +10,7 @@ var chunk_id: int = 0
 var seed_value: int = 0
 var cave_layout := 0
 var silent_lakes_layout := 0
+var enchanter_layout := 0
 var allow_cbt2 := false
 var legacy_biomes := false
 var biome_scale: float = 1.0
@@ -22,7 +23,7 @@ func run() -> void:
     if results.cancelled:
         return
     var gen = Gen.new(seed_value, biome_scale, legacy_biomes, cave_layout,
-        silent_lakes_layout if not allow_cbt2 else 0)
+        silent_lakes_layout if not allow_cbt2 else 0, enchanter_layout if not allow_cbt2 else 0)
     var chunk = Chunk.new(key.x, key.y)
     var loaded: bool = false
     if world_dir != "":

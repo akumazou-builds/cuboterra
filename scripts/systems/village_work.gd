@@ -152,6 +152,10 @@ func smith_service(actor, held, supply: bool) -> String:
 func offer(actor) -> void:
     if actor.sleeping or actor._flee>0 or actor.manager.wanted():
         return
+    if actor.is_enchanter():
+        if not game.open_enchanter_dialog(actor):
+            actor.greet(game.player.eye_position())
+        return
     var item := product(actor)
     if item == 0:
         actor.greet(game.player.eye_position())

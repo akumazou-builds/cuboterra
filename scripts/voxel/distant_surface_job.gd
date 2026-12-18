@@ -128,7 +128,8 @@ var _uv := PackedVector2Array()
 var _indices := PackedInt32Array()
 
 
-func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: float = 1.0, legacy_layout: bool = false, partition: bool = false) -> void:
+func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: float = 1.0,
+        legacy_layout: bool = false, partition: bool = false, enchanter_layout: int = 0) -> void:
     if results.cancelled:
         return
     _batching = partition
@@ -156,7 +157,7 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     var samples := PackedInt32Array()
     if spacing == 1:
         samples.resize(stride * stride)
-    var gen := Terrain.new(seed_value, biome_scale, legacy_layout)
+    var gen := Terrain.new(seed_value, biome_scale, legacy_layout, 0, 0, enchanter_layout)
     var town := Villages.plan(gen, Vector2i(key.x, key.z))
     var pieces := {}
     if not town.is_empty() and spacing <= 4:
@@ -380,9 +381,17 @@ func _buildings(pieces: Dictionary, heights: PackedInt32Array, stride: int, spac
                 continue
             var corners: Array = Geo.FACE_VERTS[face]
             var axis := 0 if face < 2 else (2 if face < 4 else 1)
-            var color := _with_tile(Color("#896b51"),DB.tile_for_face(block,face))
+            var tile: int = DB.tile_for_face(block, face)
+            # ArrayMesh guarda COLOR em 8 bits; a segunda metade do atlas
+            # usa um bit livre nos dados auxiliares desta face.
+            var tone := Color("#896b51")
+            if block >= Ids.COLOR_GLASS and block < Ids.COLOR_GLASS + Ids.COLORS.size():
+                tone = Color(Ids.PAINTS[block - Ids.COLOR_GLASS])
+            elif block >= Ids.COLOR_STONE and block < Ids.COLOR_STONE + Ids.COLORS.size():
+                tone = Color(Ids.PAINTS[block - Ids.COLOR_STONE])
+            var color := _with_tile(tone, tile & 255)
             _quad(base+box.size*corners[0],base+box.size*corners[1],base+box.size*corners[2],
-                base+box.size*corners[3],color,axis,shade if face != 2 else 0)
+                base+box.size*corners[3],color,axis,(shade if face != 2 else 0) + (32 if tile >= 256 else 0))
 
 
 func _flower(gen: Terrain, wx: int, wz: int, biome: int, origin: Vector3) -> void:

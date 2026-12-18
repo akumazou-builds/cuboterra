@@ -12,6 +12,15 @@ const ARDELUME_SEAL := 317
 const ENERGY_OFF := 318
 const ENERGY_ON := 319
 const PHILOSOPHER_STONE := 320
+const ARMOR_TRANSMUTED_FIRST := 321
+const BREWING_STAND := 325
+const POTION_HEAL := 326
+const POTION_BREATH := 327
+const POTION_WARD := 328
+const ENCHANT_PROTECTION_BOOK := 329
+const ENCHANT_RENEWAL_BOOK := 330
+const ENCHANT_MINOR_PROTECTION_BOOK := 331
+const ENCHANT_MINOR_RENEWAL_BOOK := 332
 const ATLAS_SIZE := TILE_SIZE * 16
 
 const AtlasData = preload("res://scripts/voxel/atlas_data.gd")
@@ -360,6 +369,9 @@ static func _expanded(base: Image) -> Image:
     _energy_tile(out, ENERGY_OFF, false)
     _energy_tile(out, ENERGY_ON, true)
     _philosopher_stone(out)
+    _transmuted_armor(out)
+    _brewing_tiles(out)
+    _enchant_books(out)
     return out
 
 
@@ -410,6 +422,87 @@ static func _philosopher_stone(image: Image) -> void:
             if (x == 7 and y in [5, 6, 7, 8, 9]) or (x in [5, 6, 8, 9] and y == 7):
                 ink = Color("ffd0b8" if x == 7 and y == 7 else "f38db5")
             image.fill_rect(Rect2i(p + Vector2i(x, y) * 2, Vector2i(2, 2)), ink)
+
+
+static func _transmuted_armor(image: Image) -> void:
+    # Quatro silhuetas, grafite com placas violetas e inlay de ouro envelhecido.
+    var shapes := [
+        ["....ooooooo.....", "...ogggggggo....", "..oggggvgGggo...", "..oggffvfgGgo...", "..oggaavagggo...", "..odooooooogo...", "..odooooooogo...", "..odggggggdgo...", "..odgoooogdgo...", "...oo....ooo...."],
+        ["..ooo.....ooo...", ".ogggooooooggo..", "ogofvggggvfoggo.", "ogggfvvvvfggggo.", ".odoofGGfooogo..", "..odggooggdoo...", "..odaggggado....", "..odgvvvvddo....", "..odddggdddo....", "...oooooooo....."],
+        ["...oooooooo.....", "..oggaaaaggdo...", "..oggggggggdo...", "..oggvvggvgdo...", "..ogfvfofvgdo...", "..odggdodggdo...", "..odavdodvado...", "..odggdodggdo...", "..odggd.dggdo...", "...oooo.oooo...."],
+        ["...oooo.oooo....", "..ogggo.ogggo...", "..ogvgo.ogvgo...", "..ogvgo.ogvgo...", "..oddgo.oggdo...", "..odago.ogado...", "..ogggo.oggdo...", ".ogggdo.oggddo..", ".offddo.oddfoo..", ".oooooo.oooooo.."],
+    ]
+    var inks := {
+        "o": Color("242333"), "d": Color("41394e"), "g": Color("66607a"),
+        "v": Color("a17cb3"), "f": Color("aaa0bd"), "a": Color("c39465"), "G": Color("f4cb83"),
+    }
+    for piece in range(shapes.size()):
+        var tile := ARMOR_TRANSMUTED_FIRST + piece
+        var p := Vector2i((tile & 15) * TILE_SIZE, (tile >> 4) * TILE_SIZE)
+        var shape: Array = shapes[piece]
+        for y in range(shape.size()):
+            var row: String = shape[y]
+            for x in range(row.length()):
+                if row[x] != ".":
+                    image.fill_rect(Rect2i(p + Vector2i(x, y + 3) * 2, Vector2i(2, 2)), inks[row[x]])
+
+
+static func _brewing_tiles(image: Image) -> void:
+    var p := Vector2i((BREWING_STAND & 15) * TILE_SIZE, (BREWING_STAND >> 4) * TILE_SIZE)
+    var stand := [".......gg.......", ".......ga.......", "....o..ga..o....", "...ozooagoozo...", "...ozwogaozwo...", "...ozwogaowzo...", "....oooagooo....", ".....ooagoo.....", "......ogao......", "..oooooooooooo..", "..ogagagagagao..", "..oogggggggooo..", "...go......og..."]
+    var ink := {"o": Color("362937"), "g": Color("765442"), "a": Color("dba66b"), "z": Color("61abb2"), "w": Color("c9e7da")}
+    for y in range(stand.size()):
+        for x in range(stand[y].length()):
+            var pixel: String = stand[y][x]
+            if pixel != ".":
+                image.fill_rect(Rect2i(p + Vector2i(x, y + 2) * 2, Vector2i(2, 2)), ink[pixel])
+    var bottle := ["......oooo......", "......occo......", "......oooo......", "......owzo......", "......owzo......", ".....oozzoo.....", "....owzzzzoo....", "...owzzzzzzoo...", "...owlllllloo...", "...ollllllloo...", "...ollllllloo...", "...odllllldoo...", "....odddddoo....", ".....oooooo....."]
+    var symbols := [
+        [Vector2i(7, 10), Vector2i(8, 10), Vector2i(9, 10), Vector2i(8, 9), Vector2i(8, 11)],
+        [Vector2i(7, 8), Vector2i(8, 8), Vector2i(6, 9), Vector2i(9, 9), Vector2i(7, 10), Vector2i(8, 10), Vector2i(6, 11)],
+        [Vector2i(6, 9), Vector2i(7, 9), Vector2i(8, 9), Vector2i(9, 9), Vector2i(6, 10), Vector2i(9, 10), Vector2i(7, 11), Vector2i(8, 11)],
+    ]
+    for i in range(3):
+        var tile := POTION_HEAL + i
+        p = Vector2i((tile & 15) * TILE_SIZE, (tile >> 4) * TILE_SIZE)
+        var liquid: Color = [Color("c4506a"), Color("4187aa"), Color("b88b43")][i]
+        var colors := {"o": Color("34273e"), "c": Color("b87b52"), "z": Color("83a5b1"), "w": Color("e4ebdf"),
+            "l": liquid, "d": liquid.darkened(0.27)}
+        for y in range(bottle.size()):
+            for x in range(bottle[y].length()):
+                var pixel: String = bottle[y][x]
+                if pixel != ".":
+                    image.fill_rect(Rect2i(p + Vector2i(x, y + 1) * 2, Vector2i(2, 2)), colors[pixel])
+        for mark: Vector2i in symbols[i]:
+            image.fill_rect(Rect2i(p + (mark + Vector2i(0, 1)) * 2, Vector2i(2, 2)), Color("fff1c7"))
+
+
+static func _enchant_books(image: Image) -> void:
+    var stamps := [
+        ["ohoohoo", "occccco", ".occco.", ".occco.", "..oco..", "...o..."],
+        ["....hoo", "...hcco", "..hccco", ".hccco.", "hccoo..", "hoo...."],
+        [".ooo.", "occco", ".oco.", "..o.."],
+        ["...cc", "..cco", ".cco.", "oo..."],
+    ]
+    for i in range(stamps.size()):
+        var tile := ENCHANT_PROTECTION_BOOK + i
+        var p := Vector2i((tile & 15) * TILE_SIZE, (tile >> 4) * TILE_SIZE)
+        var leather: Color = [Color("426e9a"), Color("4c7a58"), Color("795744"), Color("777449")][i]
+        var badge: Color = [Color("9ed7eb"), Color("a5dd88"), Color("bdc5c7"), Color("ced292")][i]
+        var margin := 2 if i >= 2 else 0
+        image.fill_rect(Rect2i(p + Vector2i(4 + margin, 4 + margin), Vector2i(24 - 2 * margin, 24 - 2 * margin)), Color("36283d"))
+        image.fill_rect(Rect2i(p + Vector2i(6 + margin, 20), Vector2i(20 - 2 * margin, 6 - margin)), Color("ead8b2"))
+        image.fill_rect(Rect2i(p + Vector2i(6 + margin, 24 - margin), Vector2i(20 - 2 * margin, 2)), Color("c2ab91"))
+        image.fill_rect(Rect2i(p + Vector2i(6 + margin, 4 + margin), Vector2i(20 - 2 * margin, 18 - margin)), leather)
+        image.fill_rect(Rect2i(p + Vector2i(6 + margin, 4 + margin), Vector2i(20 - 2 * margin, 2)), leather.lightened(0.25))
+        image.fill_rect(Rect2i(p + Vector2i(7 + margin, 5 + margin), Vector2i(3, 19 - 2 * margin)), leather.darkened(0.33))
+        var shades := {"o": leather.darkened(0.38), "c": badge, "h": Color("fff0bd")}
+        var stamp: Array = stamps[i]
+        for y in range(stamp.size()):
+            for x in range(stamp[y].length()):
+                var pixel: String = stamp[y][x]
+                if pixel != ".":
+                    image.fill_rect(Rect2i(p + Vector2i(12 + margin + x * 2, 8 + margin + y * 2), Vector2i(2, 2)), shades[pixel])
 
 
 static func _brocaco_seal(image: Image) -> void:

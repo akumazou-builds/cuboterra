@@ -7,6 +7,7 @@ const Ids = preload("res://scripts/core/ids.gd")
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
+const PROTECTION_LEVELS := ["", "I", "II", "III", "IV"]
 
 ## Array de slots ao qual este espaço pertence e seu índice.
 var container: Array = []
@@ -112,6 +113,12 @@ func set_selected(v: bool) -> void:
         queue_redraw()
 
 
+static func protection_label(level: int) -> String:
+    if level <= 0 or level >= PROTECTION_LEVELS.size():
+        return ""
+    return "Proteção %s" % PROTECTION_LEVELS[level]
+
+
 func set_stack(s) -> void:
     stack = s
     var next := Vector4i(-1,0,0,0) if s == null else Vector4i(s.id,s.count,s.durability,s.protection)
@@ -134,8 +141,12 @@ func set_stack(s) -> void:
             _icon.texture = painted
     _count.text = str(s.count) if s.count > 1 else ""
     tooltip_text = ItemDB.item_name(s.id)
-    if s.protection > 0:
-        tooltip_text += "\nProteção %d" % s.protection
+    var protection := protection_label(s.protection)
+    if not protection.is_empty():
+        tooltip_text += "\n" + protection
+    var bonus := roundi((ItemDB.enchantability(s.id) - 1.0) * 100.0)
+    if bonus > 0:
+        tooltip_text += "\nEncantabilidade: +%d%% de efeito de Proteção" % bonus
     var md: int = ItemDB.max_durability(s.id)
     if md > 0 and s.durability < md:
         var ratio: float = clampf(float(s.durability) / float(md), 0.0, 1.0)

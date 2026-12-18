@@ -6,12 +6,13 @@ Circuito em mundo solo. Fabrique um **Módulo elétrico** na bancada;
 uma coluna com lingote de cobre, vidro e lingote de ferro rende
 dois módulos, que também aparecem no Criativo. Conecte módulos por uma
 face, não apenas pela quina. Mire e use o botão direito com a mão
-ativa vazia para alternar **fio → gerador de teste → bateria →
-lâmpada → fio**. Agachar e clicar com o botão direito também
+ativa vazia para alternar **fio → eólico → bateria → luminária → hidrelétrico → fio**. Agachar e clicar com o botão direito também
 configura o módulo.
 
-O gerador de teste fornece 3 unidades por segundo. Uma lâmpada
-gasta 1 unidade por segundo. A bateria guarda até 12 unidades:
+O eólico fornece de 0 a 5 unidades por segundo, conforme o vento
+regional, e para se o céu acima ficar coberto. O hidrelétrico
+fornece 4 unidades/s com água corrente adjacente; fonte parada
+não funciona. Uma lâmpada gasta 1 unidade por segundo. A bateria guarda até 12 unidades:
 a rede dá prioridade ao consumo e armazena o excedente. Sem
 geração disponível, a bateria alimenta a lâmpada até acabar.
 O módulo ligado usa a emissão de luz dos voxels. Remover um fio
@@ -37,9 +38,6 @@ voxels a cada quadro. Um circuito sem atividade não fica rodando.
 
 ## Escopo seguinte
 
-- Geradores eólico e hidrelétrico reais, separados do gerador de
-  teste. A produção deve reagir ao vento regional e ao fluxo de
-  água relevante, sem varrer todos os chunks.
 - Modelos e sinalização próprios para cada função. A Pedra
   Filosofal é o primeiro experimento com alquimia, não um sistema
   completo de experimentação ou transmutações.
@@ -56,7 +54,89 @@ voxels a cada quadro. Um circuito sem atividade não fica rodando.
   um fio e descarregou a bateria. A Pedra forneceu 6 + 6 unidades
   por dois carvões; a terceira tentativa não consumiu nada e a
   Pedra foi preservada. A plataforma e pilhas eram do ensaio.
-- `tools/check_block_ids.gd`: 2.647/2.647; catálogo com 305 IDs
-  e 212 receitas, sem expor a lâmpada acesa como item.
+- O catálogo final tem 316 IDs e 212 receitas estáticas. A
+  lâmpada acesa e a runa antiga não aparecem no Criativo.
 - A regressão WSS da fase anterior passou no loopback; não
   implica energia no multiplayer ou validação no Windows.
+
+## Alquimia avançada
+
+A receita da Pedra Filosofal em Sobrevivência é liberada pela
+coleta dos seis selos reconhecidos pelo ritual, **antes** do
+confronto com Odran. Os selos não são consumidos e não basta
+copiá-los para a mochila. Criativo mantém acesso de teste. O
+lugar narrativo definitivo da Pedra poderá mudar; neste recorte,
+ela é fabricada na bancada após a condição de fim de jogo.
+
+Na bancada 3×3, coloque uma peça de tulameenita normal, carvão
+(fonte de carbono) e a Pedra Filosofal em qualquer ordem. A troca
+equivalente consome só a peça original e o carvão, devolvendo a
+mesma parte de armadura em tulameenita transmutada. Preserva o
+nível de Proteção e a proporção de desgaste, sem reparar a peça.
+A receita existente da tulameenita comum não é substituída.
+
+O bônus de **30% da tulameenita** multiplica a parcela de
+Proteção das runas, não toda a redução de dano. Um conjunto
+de diamante sem runas reduz 48%, contra 45% da tulameenita
+normal. Com Proteção III em todas as peças, os valores passam
+para **66%** no diamante e **68,4%** na tulameenita normal.
+A transmutada também herda o bônus; aumenta proteção base
+e durabilidade, sem tornar o jogador invulnerável.
+
+## Bancada de Poções
+
+Na bancada 3×3, use **vidro / vazio / vidro** na primeira linha,
+**lingote de ferro / vaso / lingote de ferro** na segunda, e
+**vazio / lingote de ferro / vazio** na terceira. Coloque a bancada
+de poções no mundo e interaja para ver as fórmulas. Cada mistura
+rende uma poção e exige uma garrafa vazia; a água da mistura já
+vem da bancada. Um vaso normal sozinho não faz poções.
+
+| Mistura | Além da garrafa vazia | Efeito |
+|---|---|---|
+| Cura | Favo de mel + frutas silvestres | Recupera até 6 pontos de vida |
+| Fôlego | Cogumelo marrom + flor azul | Não perde ar debaixo d'água por 30 s |
+| Resistência | Lingote de ferro + cogumelo vermelho | Reduz o dano recebido em 20% por 20 s |
+
+## Livros por missão, sem comércio
+
+NPCs raros oferecem missões em mundos solo no modo Sobrevivência.
+O **clérigo** pede três biomas diferentes do bioma onde a missão
+começou. O **mago** pede subir a Y≥90 e descer a Y≤32. A **bruxa
+do pântano** pede entrar na água de dois chunks diferentes do
+pântano. Aceite antes de explorar e volte a um especialista da
+mesma classe. Depois da missão, escolha um livro. Não há moeda,
+troca de ingredientes ou fabricação do livro pelo jogador.
+
+- Clérigo e mago: **Proteção** sobe um nível até IV;
+  **Renovação** recupera 35% da durabilidade máxima.
+- Bruxa: **Proteção Menor** sobe um nível até II;
+  **Renovação Menor** recupera 15% da durabilidade máxima.
+
+Aplique o livro à armadura na grade de fabricação, em qualquer
+ordem. A Runa de Proteção de versões antigas ainda é lida nos
+saves, mas não pode ser obtida ou aplicada nesta versão. A
+Bancada de Poções não é uma mesa de encantamento.
+
+Cada especialista usa som próprio e curto. Em mundos novos,
+as casas dos clérigos variam entre capela com campanário,
+claustro e santuário baixo; os magos aparecem no observatório,
+na biblioteca em degraus ou na estufa. A escolha é determinística
+pela semente e a mesma na geração perto e no horizonte. Mundos
+antigos não têm suas vilas redesenhadas.
+
+## Verificação do fechamento nos fontes
+
+- **22/22** nas fontes de energia, incluindo turbina na fronteira
+  de chunks e mudança de vento/cobertura por evento.
+- **38/38** na Bancada de Poções pelos controles, efeitos, frascos,
+  quebra e retomada de mundo. **45/45** na armadura alquímica.
+- **44/44** nos fluxos de conversa, missão e recompensa dos
+  três NPCs com interação real; destinos e deslocamentos longos
+  usam pontos de teste, não uma viagem contínua a pé.
+- Plantas verificadas com portas livres, três camas alcançáveis
+  por construção e três formatos por classe. Som verificado
+  no sinal do mixer, não em alto-falantes.
+
+Fechamento nos fontes para o modo solo. Não inclui uma nova
+exportação Windows, nem sincronização dessas mecânicas na LAN.

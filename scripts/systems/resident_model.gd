@@ -57,6 +57,7 @@ func make(parent: Node3D, who: Dictionary) -> void:
     var knight: bool = who.job == "Cavaleiro"
     var iris: Color = who.get("iris",Color("54352d"))
     var heraldry: Color = who.get("livery",tunic)
+    var enchanter := String(who.get("enchanter", ""))
     var steel := Color("#92a9be")
     var dark := Color("#44576e")
     var apron: bool = who.job in ["Ferreiro", "Padeira", "Carpinteiro", "Taberneira"]
@@ -76,6 +77,14 @@ func make(parent: Node3D, who: Dictionary) -> void:
         for i in 3:
             _box(Vector3(.03,.18,.034),Vector3(-.19+i*.05,1.28+i*.024,.24),trim)
         _box(Vector3(.12,.12,.04),Vector3(-.10,.92,-.185),heraldry)
+    elif enchanter in ["cleric", "mage", "witch"]:
+        _box(Vector3(width*.88,.46,.055), Vector3(0,.77,.20), tunic.darkened(.18))
+        _box(Vector3(.08,.44,.035), Vector3(-.095,.78,-.19), heraldry)
+        _box(Vector3(.12,.11,.035), Vector3(-.095,.94,-.213), heraldry.lightened(.28))
+        if enchanter == "mage":
+            _box(Vector3(width+.09,.12,.39), Vector3(0,1.0,.035), heraldry.darkened(.24))
+        elif enchanter == "witch":
+            _box(Vector3(.14,.16,.11), Vector3(width*.44,.65,-.19), heraldry.darkened(.18))
     elif who.job == "Ordenhador":
         _box(Vector3(width*.77,.49,.045),Vector3(0,.745,-.22),Color("e8dcc3"))
         _box(Vector3(.18,.13,.025),Vector3(0,.685,-.251),Color("9eb7af"))
@@ -112,6 +121,21 @@ func make(parent: Node3D, who: Dictionary) -> void:
         _box(Vector3(.09,.16,.33), Vector3(0,.69,.06), tunic)
         for side in [-1,1]:
             _box(Vector3(.09,.33,.49), Vector3(.30*side,.23,.02), dark)
+    elif enchanter == "cleric":
+        _box(Vector3(.61,.12,.54), Vector3(0,.55,.015), heraldry)
+        _box(Vector3(.53,.095,.48), Vector3(0,.63,.02), tunic.lightened(.13))
+    elif enchanter == "mage":
+        _box(Vector3(.75,.07,.68), Vector3(0,.545,.01), tunic.darkened(.24))
+        _box(Vector3(.49,.15,.45), Vector3(0,.63,.025), tunic)
+        _box(Vector3(.31,.115,.30), Vector3(.045,.744,.05), tunic.lightened(.12))
+        _box(Vector3(.15,.095,.17), Vector3(.087,.83,.065), tunic.lightened(.23))
+    elif enchanter == "witch":
+        var felt := Color("#403047")
+        _box(Vector3(.86,.061,.72), Vector3(.048,.531,-.016), felt)
+        _box(Vector3(.60,.095,.49), Vector3(.018,.598,.033), heraldry)
+        _box(Vector3(.46,.16,.40), Vector3(-.059,.69,.06), felt)
+        _box(Vector3(.30,.12,.28), Vector3(-.16,.789,.071), felt.lightened(.12))
+        _box(Vector3(.15,.085,.16), Vector3(-.235,.841,.069), felt.lightened(.18))
     elif who.style == 0:
         _box(Vector3(.46,.13,.11), Vector3(0,.043,-.21), hair)
         _box(Vector3(.29,.10,.095), Vector3(0,-.05,-.22), hair)

@@ -6,6 +6,7 @@ const Nav = preload("res://scripts/systems/mob_navigation.gd")
 const Model = preload("res://scripts/systems/resident_model.gd")
 var knight := false
 var archer := false
+var enchanter := ""
 var hp := 12.0
 var bucket := Vector2i.ZERO
 var _enemy: Node3D
@@ -59,6 +60,8 @@ func setup(town: Node3D, identity: Dictionary, door: Vector3i, job: Vector3i, pl
     work_timer.timeout.connect(func(): manager.production.finish(self))
     world = town.game.world
     who = identity
+    var specialty := String(who.get("enchanter", ""))
+    enchanter = specialty if specialty in ["cleric", "mage", "witch"] else ""
     archer = who.job == "Arqueiro"
     knight = archer or who.job == "Cavaleiro"
     if knight:
@@ -246,6 +249,10 @@ func converse(friend: Vector3) -> void:
     _chat = 4.0
 
 
+func is_enchanter() -> bool:
+    return not enchanter.is_empty()
+
+
 func greet(point: Vector3) -> void:
     if sleeping or _returning or not visible or _flee > 0.0 or manager.game.play_time - _last_greeting < 20.0:
         return
@@ -255,7 +262,9 @@ func greet(point: Vector3) -> void:
         return
     _last_greeting = manager.game.play_time
     var lines := [who.greeting,"O pão sai cedo da padaria.","A praça fica bonita ao entardecer."]
-    if who.age=="criança":
+    if is_enchanter():
+        lines = ["Tenho uma missão para quem quer aprender encantamentos. Fale comigo."]
+    elif who.age=="criança":
         lines.append_array(["Você viu o esquilo esconder a noz?","Aposto que chego primeiro ao poço!"])
     elif knight:
         lines.append_array(["Fique perto da vila à noite.","Vou vigiar a estrada."])

@@ -29,6 +29,7 @@ var n_fungi: FastNoiseLite
 
 var cave_layout := 0
 var silent_lakes_layout := 0
+var enchanter_layout := 0
 var legacy_biomes := false
 var biome_scale: float = 1.0
 var n_cherry: FastNoiseLite
@@ -42,9 +43,11 @@ const REGIONS := [
 ]
 
 
-func _init(p_seed: int = 0, scale: float = 1.0, legacy_layout: bool = false, caves: int = 0, lake_layout: int = 0) -> void:
+func _init(p_seed: int = 0, scale: float = 1.0, legacy_layout: bool = false, caves: int = 0,
+        lake_layout: int = 0, houses: int = 0) -> void:
     cave_layout = caves
     silent_lakes_layout = 1 if caves == 2 and lake_layout == 1 else 0
+    enchanter_layout = 1 if houses == 1 and not legacy_layout else 0
     legacy_biomes = legacy_layout
     biome_scale = clampf(scale,1.0,2.0)
     seed_value = p_seed & 0x7fffffff

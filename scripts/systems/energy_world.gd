@@ -8,9 +8,11 @@ const MAX_NODES := 128
 const TICK_SECONDS := 1.0
 const _SAVE_VERSION := 1
 const _MAX_COORD := 1048576
-const _MODE_LABELS := ["Condutor", "Gerador", "Bateria", "Lâmpada"]
+const _MODE_LABELS := ["Condutor", "Gerador eólico", "Bateria", "Lâmpada", "Gerador hidrelétrico"]
+const _INTAKES := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.DOWN, Vector3i.UP, Vector3i.BACK, Vector3i.FORWARD]
 
 var _world: Node3D
+var _weather: Node
 var _wake: Timer
 var _nodes: Dictionary[Vector3i, Dictionary] = {}
 var _by_chunk: Dictionary[Vector2i, Dictionary] = {}
@@ -19,16 +21,24 @@ var _groups: Dictionary[Vector3i, Array] = {}
 var _working: Dictionary[Vector3i, bool] = {}
 var _dirty_modes: Dictionary[Vector3i, bool] = {}
 var _dirty_charges: Dictionary[Vector3i, bool] = {}
+var _dirty_sources: Dictionary[Vector3i, bool] = {}
+var _wind: Dictionary[Vector3i, bool] = {}
+var _wind_columns: Dictionary = {}
+var _water_faces: Dictionary = {}
+var _water_chunks: Dictionary = {}
 var _darken: Dictionary[Vector3i, bool] = {}
 var _visual_write: Dictionary[Vector3i, bool] = {}
 var _topology_dirty := false
 var _settle_pending := false
 
 
-func setup(voxel_world: Node3D, restored: Dictionary) -> void:
+func setup(voxel_world: Node3D, restored: Dictionary, weather_system: Node = null) -> void:
     if _world != null or voxel_world == null:
         return
     _world = voxel_world
+    _weather = weather_system
+    if _weather != null:
+        _weather.energy_wind_changed.connect(_on_wind_changed)
     _wake = Timer.new()
     _wake.one_shot = true
     _wake.timeout.connect(_on_tick)
@@ -54,12 +64,17 @@ func cycle(cell: Vector3i) -> String:
         _enable(cell)
     var row: Dictionary = _nodes[cell]
     var next := (int(row.role) + 1) % _MODE_LABELS.size()
+    _unwatch_source(cell, int(row.role))
     row.role = next
     row.charge = 0
+    row.erase("output")
+    _watch_source(cell, next)
     _dirty_modes[cell] = true
     if next != Grid.LAMP:
         _darken[cell] = true
     _queue_settle()
+    if next == Grid.GENERATOR or next == Grid.HYDRO:
+        return "Módulo elétrico: %s · produção %d/s" % [_MODE_LABELS[next], _read_output(cell, next)]
     return "Módulo elétrico: %s" % _MODE_LABELS[next]
 
 
@@ -118,7 +133,7 @@ func _restore(restored: Dictionary) -> void:
         var x: Variant = _exact_int(row[0], -_MAX_COORD, _MAX_COORD)
         var y: Variant = _exact_int(row[1], 0, 127)
         var z: Variant = _exact_int(row[2], -_MAX_COORD, _MAX_COORD)
-        var role: Variant = _exact_int(row[3], Grid.WIRE, Grid.LAMP)
+        var role: Variant = _exact_int(row[3], Grid.WIRE, Grid.HYDRO)
         var charge: Variant = _exact_int(row[4], 0, Grid.BATTERY_CAPACITY)
         if x == null or y == null or z == null or role == null or charge == null:
             continue
@@ -163,6 +178,8 @@ func _remember(cell: Vector3i, role: int = Grid.WIRE, charge: int = 0) -> bool:
 
 
 func _forget(cell: Vector3i) -> void:
+    if _active.has(cell):
+        _unwatch_source(cell, role_at(cell))
     if not _nodes.erase(cell):
         return
     var key := _key(cell)
@@ -178,6 +195,7 @@ func _enable(cell: Vector3i) -> void:
     if _active.has(cell):
         return
     _active[cell] = _nodes[cell]
+    _watch_source(cell, role_at(cell))
     _topology_dirty = true
     _dirty_modes[cell] = true
     _queue_settle()
@@ -200,22 +218,33 @@ func _on_activate(key: Vector2i) -> void:
         for cell: Vector3i in chunk.torches.duplicate():
             if not _nodes.has(cell) and _world.get_block(cell.x, cell.y, cell.z) == Ids.ENERGY_LIT:
                 _set_lamp(cell, false)
+    _sources_for_chunk(key)
 
 
 func _on_deactivate(key: Vector2i) -> void:
     var indexed: Dictionary = _by_chunk.get(key, {})
     for cell: Vector3i in indexed:
-        if _active.erase(cell):
+        if _active.has(cell):
+            _unwatch_source(cell, role_at(cell))
+            _active.erase(cell)
             _darken[cell] = true
             _topology_dirty = true
+    _sources_for_chunk(key)
     if _topology_dirty:
         _queue_settle()
 
 
 func _on_block_changed(cell: Vector3i, old_id: int, new_id: int) -> void:
-    if not _is_module(old_id) and not _is_module(new_id):
-        return
     if _visual_write.has(cell):
+        return
+    var wind: Dictionary = _wind_columns.get(Vector2i(cell.x, cell.z), {})
+    for generator: Vector3i in wind:
+        if cell.y > generator.y:
+            _source_dirty(generator)
+    if Ids.is_water(old_id) or Ids.is_water(new_id):
+        for generator: Vector3i in _water_faces.get(cell, {}):
+            _source_dirty(generator)
+    if not _is_module(old_id) and not _is_module(new_id):
         return
     if not _is_module(new_id):
         _forget(cell)
@@ -244,6 +273,15 @@ func _settle() -> void:
     if not _settle_pending or not is_inside_tree():
         return
     _settle_pending = false
+    for cell: Vector3i in _dirty_sources:
+        if not _active.has(cell):
+            continue
+        var row: Dictionary = _active[cell]
+        var amount: int = _read_output(cell, int(row.role))
+        if row.get("output") != amount:
+            row.output = amount
+            _dirty_modes[cell] = true
+    _dirty_sources.clear()
     for cell: Vector3i in _darken:
         if not _active.has(cell) or role_at(cell) != Grid.LAMP:
             _set_lamp(cell, false)
@@ -308,3 +346,71 @@ func _set_lamp(cell: Vector3i, on: bool) -> void:
     _visual_write[cell] = true
     _world.set_block(cell.x, cell.y, cell.z, wanted)
     _visual_write.erase(cell)
+
+
+## Os índices são dos geradores ativos, não dos voxels. Água escuta só as
+## faces conectadas; vento escuta sua coluna e a transição regional do clima.
+func _watch_source(cell: Vector3i, role: int) -> void:
+    if role == Grid.GENERATOR:
+        _wind[cell] = true
+        _index_source(_wind_columns, Vector2i(cell.x, cell.z), cell)
+    elif role == Grid.HYDRO:
+        for step: Vector3i in _INTAKES:
+            _index_source(_water_faces, cell + step, cell)
+            _index_source(_water_chunks, _key(cell + step), cell)
+    else:
+        return
+    _source_dirty(cell)
+
+
+func _unwatch_source(cell: Vector3i, role: int) -> void:
+    if role == Grid.GENERATOR:
+        _wind.erase(cell)
+        _unindex_source(_wind_columns, Vector2i(cell.x, cell.z), cell)
+    elif role == Grid.HYDRO:
+        for step: Vector3i in _INTAKES:
+            _unindex_source(_water_faces, cell + step, cell)
+            _unindex_source(_water_chunks, _key(cell + step), cell)
+    _dirty_sources.erase(cell)
+
+
+static func _index_source(index: Dictionary, key: Variant, cell: Vector3i) -> void:
+    if not index.has(key):
+        index[key] = {}
+    index[key][cell] = true
+
+
+static func _unindex_source(index: Dictionary, key: Variant, cell: Vector3i) -> void:
+    if index.has(key):
+        index[key].erase(cell)
+        if index[key].is_empty():
+            index.erase(key)
+
+
+func _source_dirty(cell: Vector3i) -> void:
+    _dirty_sources[cell] = true
+    _queue_settle()
+
+
+func _on_wind_changed() -> void:
+    for cell: Vector3i in _wind:
+        _source_dirty(cell)
+
+
+func _sources_for_chunk(key: Vector2i) -> void:
+    for cell: Vector3i in _water_chunks.get(key, {}):
+        _source_dirty(cell)
+
+
+func _read_output(cell: Vector3i, role: int) -> int:
+    if role == Grid.GENERATOR:
+        if not _world.sky_exposed(cell.x, cell.y + 1, cell.z):
+            return 0
+        return Grid.GENERATION if _weather == null else _weather.wind_output_at(cell.x, cell.z)
+    if role == Grid.HYDRO:
+        for step: Vector3i in _INTAKES:
+            var neighbor := cell + step
+            if _world.is_simulation_active(neighbor.x, neighbor.z) and Ids.is_flowing_water(
+                    _world.get_block(neighbor.x, neighbor.y, neighbor.z)):
+                return 4
+    return 0

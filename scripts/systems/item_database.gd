@@ -10,11 +10,12 @@ const KIND_TOOL := 1
 const KIND_FOOD := 2
 const KIND_ARMOR := 3
 const ARMOR_NAMES := ["Capacete", "Peitoral", "Calças", "Botas"]
-const ARMOR_SUFFIXES := ["de carvão", "de ferro", "de ouro", "de diamante", "de deborita", "de tulameenita"]
-const ARMOR_PROTECTION := [0.12, 0.32, 0.25, 0.48, 0.63, 0.41]
+const ARMOR_SUFFIXES := ["de carvão", "de ferro", "de ouro", "de diamante", "de deborita", "de tulameenita", "de tulameenita transmutada"]
+const TRANSMUTED_MATERIAL := 6
+const ARMOR_PROTECTION := [0.12, 0.32, 0.25, 0.48, 0.63, 0.45, 0.65]
 const ARMOR_WEIGHTS := [0.20, 0.35, 0.30, 0.15]
-const ARMOR_DURABILITY := [62, 180, 103, 440, 730, 570]
-const ARMOR_COLORS: Array[Color] = [Color("#443e48"), Color("#adb9bc"), Color("#d7a747"), Color("#6acfc8"), Color("#75559f"), Color("#ad827d")]
+const ARMOR_DURABILITY := [62, 180, 103, 440, 730, 570, 980]
+const ARMOR_COLORS: Array[Color] = [Color("#443e48"), Color("#adb9bc"), Color("#d7a747"), Color("#6acfc8"), Color("#75559f"), Color("#ad827d"), Color("#60596f")]
 
 static var ITEMS: Dictionary = _build_items()
 
@@ -42,6 +43,14 @@ static func _food(n: String, tile: int, points: float) -> Dictionary:
     return d
 
 
+static func _armor_item(material: int, piece: int, tile: int) -> Dictionary:
+    var item := _mat("%s %s" % [ARMOR_NAMES[piece], ARMOR_SUFFIXES[material]], tile)
+    item["kind"] = KIND_ARMOR
+    item["stack"] = 1
+    item["dur"] = roundi(float(ARMOR_DURABILITY[material]) * (0.8 + ARMOR_WEIGHTS[piece]))
+    return item
+
+
 static func _build_items() -> Dictionary:
     var d: Dictionary = {}
     d[Ids.BROCACO_SEAL] = _mat("Selo do Sino Partido", Atlas.BROCACO_SEAL)
@@ -58,6 +67,20 @@ static func _build_items() -> Dictionary:
     d[Ids.ARDELUME_SEAL].stack = 1
     d[Ids.PHILOSOPHER_STONE] = _mat("Pedra Filosofal", Atlas.PHILOSOPHER_STONE)
     d[Ids.PHILOSOPHER_STONE].stack = 1
+    d[Ids.BREWING_STAND] = _mat("Bancada de Poções", Atlas.BREWING_STAND)
+    d[Ids.POTION_HEAL] = _mat("Poção de Cura", Atlas.POTION_HEAL)
+    d[Ids.POTION_BREATH] = _mat("Poção de Fôlego", Atlas.POTION_BREATH)
+    d[Ids.POTION_WARD] = _mat("Poção de Resistência", Atlas.POTION_WARD)
+    for potion: int in [Ids.POTION_HEAL, Ids.POTION_BREATH, Ids.POTION_WARD]:
+        d[potion].stack = 16
+    d[Ids.ENCHANT_PROTECTION_BOOK] = _mat("Livro de Proteção", Atlas.ENCHANT_PROTECTION_BOOK)
+    d[Ids.ENCHANT_PROTECTION_BOOK].stack = 1
+    d[Ids.ENCHANT_RENEWAL_BOOK] = _mat("Livro de Renovação", Atlas.ENCHANT_RENEWAL_BOOK)
+    d[Ids.ENCHANT_RENEWAL_BOOK].stack = 1
+    d[Ids.ENCHANT_MINOR_PROTECTION_BOOK] = _mat("Livro de Proteção Menor", Atlas.ENCHANT_MINOR_PROTECTION_BOOK)
+    d[Ids.ENCHANT_MINOR_PROTECTION_BOOK].stack = 1
+    d[Ids.ENCHANT_MINOR_RENEWAL_BOOK] = _mat("Livro de Renovação Menor", Atlas.ENCHANT_MINOR_RENEWAL_BOOK)
+    d[Ids.ENCHANT_MINOR_RENEWAL_BOOK].stack = 1
     d[Ids.GLASS_BOTTLE] = _mat("Frasco de vidro",230)
     d[Ids.HONEY_BOTTLE] = _food("Frasco de mel",231,6.0)
     d[Ids.HONEY_BOTTLE]["stack"] = 16
@@ -110,11 +133,9 @@ static func _build_items() -> Dictionary:
     for material in range(Ids.ARMOR_MATERIALS.size()):
         for piece in range(Ids.ARMOR_PIECES):
             var index: int = material * Ids.ARMOR_PIECES + piece
-            var item: Dictionary = _mat("%s %s" % [ARMOR_NAMES[piece], ARMOR_SUFFIXES[material]], Atlas.ARMOR_FIRST + index)
-            item["kind"] = KIND_ARMOR
-            item["stack"] = 1
-            item["dur"] = roundi(float(ARMOR_DURABILITY[material]) * (0.8 + ARMOR_WEIGHTS[piece]))
-            d[Ids.ARMOR_FIRST + index] = item
+            d[Ids.ARMOR_FIRST + index] = _armor_item(material, piece, Atlas.ARMOR_FIRST + index)
+    for piece in range(Ids.ARMOR_PIECES):
+        d[Ids.TULAMEENITE_TRANSMUTED_FIRST + piece] = _armor_item(TRANSMUTED_MATERIAL, piece, Atlas.ARMOR_TRANSMUTED_FIRST + piece)
     var pk: int = BlockDB.TOOL_PICKAXE
     var ax: int = BlockDB.TOOL_AXE
     var sh: int = BlockDB.TOOL_SHOVEL
@@ -141,7 +162,7 @@ static func _build_items() -> Dictionary:
             d[Ids.EXTRA_TOOL_FIRST + index] = _tool("%s de %s" % [names[kind],extras[material]], 152 + index,
                 bases[kind], [3,4,4,5][material], [7.0,8.0,7.5,10.0][material], [90,510,620,840][material], damage[material][kind])
     d[Ids.DEBORITE_INGOT] = _mat("Lingote de deborita", 168)
-    d[Ids.PROTECTION_RUNE] = _mat("Runa de Proteção", 169)
+    d[Ids.PROTECTION_RUNE] = _mat("Runa de Proteção (legado)", 169)
     d[Ids.SADDLE] = _mat("Sela", 170)
     d[Ids.BOAT] = _mat("Barco de carvalho", 171)
     d[Ids.HG_BOOK] = _mat("Livro de introdução", 172)
@@ -151,15 +172,30 @@ static func _build_items() -> Dictionary:
     return d
 
 
+static func _is_transmuted_armor(id: int) -> bool:
+    return id >= Ids.TULAMEENITE_TRANSMUTED_FIRST and id < Ids.TULAMEENITE_TRANSMUTED_FIRST + Ids.ARMOR_PIECES
+
+
 static func armor_piece(id: int) -> int:
+    if _is_transmuted_armor(id):
+        return id - Ids.TULAMEENITE_TRANSMUTED_FIRST
     if id < Ids.ARMOR_FIRST or id >= Ids.ARMOR_FIRST + Ids.ARMOR_MATERIALS.size() * Ids.ARMOR_PIECES:
         return -1
     return (id - Ids.ARMOR_FIRST) % Ids.ARMOR_PIECES
 
 
 static func _armor_material(id: int) -> int:
+    if _is_transmuted_armor(id):
+        return TRANSMUTED_MATERIAL
     @warning_ignore("integer_division")
     return (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES
+
+
+## Só a armadura comum de tulameenita pode ser transmutada, mantendo a peça.
+static func transmuted_armor_result(id: int) -> int:
+    if id < Ids.TULAMEENITE_ARMOR_FIRST or id >= Ids.TULAMEENITE_ARMOR_FIRST + Ids.ARMOR_PIECES:
+        return -1
+    return Ids.TULAMEENITE_TRANSMUTED_FIRST + id - Ids.TULAMEENITE_ARMOR_FIRST
 
 
 static func armor_protection(id: int) -> float:
@@ -171,12 +207,11 @@ static func armor_protection(id: int) -> float:
 
 
 static func enchantability(id: int) -> float:
-    return 1.30 if armor_piece(id) >= 0 and _armor_material(id) == 5 else 1.0
+    return 1.30 if transmuted_armor_result(id) >= 0 or _is_transmuted_armor(id) else 1.0
 
 
 static func armor_color(id: int) -> Color:
-    var material: int = _armor_material(id)
-    return ARMOR_COLORS[material] if armor_piece(id) >= 0 else Color.WHITE
+    return ARMOR_COLORS[_armor_material(id)] if armor_piece(id) >= 0 else Color.WHITE
 
 
 static func is_block(id: int) -> bool:

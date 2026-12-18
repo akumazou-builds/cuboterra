@@ -1,6 +1,6 @@
 # Cuboterra 0.1.3.7 · fase 7 em desenvolvimento
 
-A primeira entrega da fase 7 é o circuito elétrico solo e a interação entre Pedra Filosofal e bateria. Eólica e hidrelétrica acopladas ao ambiente são os próximos recortes.
+A fase 7 tem circuito elétrico solo, recarga por Pedra Filosofal, transmutação de tulameenita e bancada com três poções. A Pedra é liberada pelos seis selos no modo Sobrevivência. Eólica e hidrelétrica respondem ao ambiente. As missões de clérigos, magos e bruxas liberam livros de nível distinto, com casas de clérigo e mago próprias em mundos novos.
 
 ## Cuboterra 0.1.3.6 · fase 6 · LAN experimental
 

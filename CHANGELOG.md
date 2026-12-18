@@ -2,8 +2,12 @@
 
 ## 0.1.3.7 · fase 7 em desenvolvimento
 
-- Primeiro circuito elétrico experimental em mundos solo: módulo configurável como fio, gerador de teste, bateria ou lâmpada.
-- Primeiro uso alquímico: a Pedra Filosofal catalisa carvão para carregar uma bateria.
+- Primeiro circuito elétrico experimental em mundos solo: módulo configurável como fio, gerador eólico, bateria, lâmpada ou gerador hidrelétrico.
+- A Pedra Filosofal catalisa carvão para carregar baterias e transmutar armaduras de tulameenita.
+- A tulameenita com Proteção III supera a armadura de diamante com o mesmo encantamento, sem inverter o equilíbrio sem runas.
+- A receita da Pedra é liberada pelos seis selos registrados no mundo.
+- A Bancada de Poções prepara cura, fôlego e resistência com fórmulas próprias.
+- Clérigos, magos e bruxas oferecem missões com escolha de livros. Casas de clérigos e magos ganham três estilos cada, em mundos novos.
 
 ## 0.1.3.6 · LAN experimental
 

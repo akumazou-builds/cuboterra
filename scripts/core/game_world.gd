@@ -19,6 +19,11 @@ const ChatScript = preload("res://scripts/ui/command_chat.gd")
 const WeatherScript = preload("res://scripts/systems/weather.gd")
 const FurnaceScript = preload("res://scripts/systems/furnace.gd")
 const EnergyWorldScript = preload("res://scripts/systems/energy_world.gd")
+const BrewingStationScript = preload("res://scripts/systems/brewing_station.gd")
+const EnchantmentQuest = preload("res://scripts/systems/enchantment_quest.gd")
+const EnchantmentDialogue = preload("res://scripts/systems/enchantment_dialog.gd")
+const EnchanterSounds = preload("res://scripts/systems/enchanter_sounds.gd")
+const BREWING_ENTITY_KEY := "brewing_stands"
 const ENERGY_ENTITY_KEY := "energy_grid"
 const ALCHEMICAL_CHARGE := 6
 const InventoryScript = preload("res://scripts/player/inventory.gd")
@@ -62,6 +67,11 @@ var inventory = null
 var weather: Node3D = null
 var stats = null
 var energy: Node
+var brewing: Node
+var _enchantment_quest: Dictionary = {}
+var _enchantment_popup: AcceptDialog
+var _enchantment_provider := ""
+var _quest_enabled_movement := false
 ## Conteúdo dos baús: "x,y,z" -> lista de 27 espaços (pilha ou null).
 var chests: Dictionary = {}
 var action_stats: Dictionary = {}
@@ -161,6 +171,9 @@ func _ready() -> void:
     _build_player()
     _build_systems()
     _build_ui()
+    if _enchantment_enabled():
+        _enchantment_quest = EnchantmentQuest.sanitize(meta.get(EnchantmentQuest.SAVE_KEY))
+        _sync_enchantment_movement()
     if not _lan_mode and world.cave_layout > 0 and int(meta.get("brocaco_layout", 0)) == 1 and not hunger_games:
         mine_encounter = preload("res://scripts/systems/mine_encounter.gd").new()
         add_child(mine_encounter)
@@ -503,9 +516,12 @@ func _build_world(chunk_format: int) -> void:
     var lake_flag: Variant = meta.get("silent_lakes_layout")
     var lake_layout := int(chunk_format == 1 and not hunger_games
         and typeof(lake_flag) in [TYPE_INT, TYPE_FLOAT] and lake_flag == 1)
+    var house_flag: Variant = meta.get("enchanter_layout")
+    var house_layout := int(chunk_format == 1 and not _lan_mode and not hunger_games
+        and typeof(house_flag) in [TYPE_INT, TYPE_FLOAT] and house_flag == 1)
     world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance,
         Settings.quality > 0, float(meta.get("biome_scale", 1.0)), int(meta.get("biome_layout", 1)) < 2,
-        int(meta.get("cave_layout", 0)), chunk_format, lake_layout)
+        int(meta.get("cave_layout", 0)), chunk_format, lake_layout, house_layout)
 
 
 func _build_player() -> void:
@@ -563,6 +579,8 @@ func _build_player() -> void:
             stats.health = clampf(float(pdata.get("health", 20.0)), 1.0, 20.0)
             stats.hunger = clampf(float(pdata.get("hunger", 20.0)), 0.0, 20.0)
             stats.air = clampf(float(pdata.get("air", 10.0)), 0.0, 10.0)
+            if not _lan_mode and not hunger_games:
+                stats.restore_brewing_effects(pdata.get("brewing_effects"))
             player.flying = bool(pdata.get("flying", false)) and creative
     player.teleport(_start_pos)
     player.frozen = true
@@ -1044,6 +1062,152 @@ func _open_popup(popup: AcceptDialog) -> void:
     popup.popup_centered(Vector2i(480,420))
 
 
+func _enchantment_enabled() -> bool:
+    return not _lan_mode and not hunger_games and int(meta.get("mode", Ids.MODE_SURVIVAL)) == Ids.MODE_SURVIVAL
+
+
+func open_enchanter_dialog(actor: Node3D) -> bool:
+    if not started or _leaving or not _enchantment_enabled() or not player.input_enabled \
+            or not is_instance_valid(actor) or not actor.is_enchanter() or actor.sleeping \
+            or not actor.visible or actor._flee > 0.0 or not is_finite(actor.hp) or actor.hp <= 0.0 \
+            or player.global_position.distance_squared_to(actor.global_position) > 6.5 * 6.5 \
+            or is_instance_valid(_enchantment_popup):
+        return false
+    var popup := EnchantmentDialogue.new()
+    _enchantment_popup = popup
+    _enchantment_provider = actor.enchanter
+    popup.title = "%s · %s" % [actor.who.full_name, actor.who.job]
+    popup.quest_accepted.connect(_accept_enchantment_quest)
+    popup.book_selected.connect(_claim_enchantment_book)
+    popup.confirmed.connect(_close_enchanter_dialog)
+    popup.canceled.connect(_close_enchanter_dialog)
+    popup.close_requested.connect(_close_enchanter_dialog)
+    add_child(popup)
+    _refresh_enchanter_dialog()
+    set_gameplay(false)
+    get_tree().paused = true
+    popup.popup_centered(Vector2i(520, 260))
+    _play_enchanter_greeting(actor)
+    return true
+
+
+func _play_enchanter_greeting(actor: Node3D) -> void:
+    var sound: AudioStream = EnchanterSounds.clip(actor.enchanter)
+    if sound == null:
+        return
+    var voice := AudioStreamPlayer3D.new()
+    voice.process_mode = Node.PROCESS_MODE_ALWAYS
+    voice.stream = sound
+    voice.bus = &"SFX"
+    voice.volume_db = -8.0
+    voice.max_distance = 10.0
+    add_child(voice)
+    voice.global_position = actor.global_position + Vector3.UP * 1.2
+    voice.finished.connect(voice.queue_free)
+    voice.play()
+
+
+func _enchantment_biome(at: Vector3) -> int:
+    if not at.is_finite():
+        return -1
+    var x := floori(at.x)
+    var z := floori(at.z)
+    return world.get_biome(x, z) if world.is_simulation_active(x, z) else -1
+
+
+func _accept_enchantment_quest() -> void:
+    if not is_instance_valid(_enchantment_popup):
+        return
+    var biome := _enchantment_biome(player.global_position)
+    if EnchantmentQuest.start(_enchantment_quest, biome, _enchantment_provider):
+        meta[EnchantmentQuest.SAVE_KEY] = EnchantmentQuest.sanitize(_enchantment_quest)
+        _sync_enchantment_movement()
+        var notice := "Missão aceita. O bioma atual não conta." if _enchantment_provider == "cleric" else "Missão aceita."
+        _refresh_enchanter_dialog(notice)
+    else:
+        _refresh_enchanter_dialog("A missão não pôde começar aqui. Tente quando o terreno estiver carregado.")
+
+
+func _claim_enchantment_book(book: int) -> void:
+    if not is_instance_valid(_enchantment_popup):
+        return
+    if not EnchantmentQuest.claim(_enchantment_quest, book, inventory, _enchantment_provider):
+        _refresh_enchanter_dialog("Não foi possível entregar o livro. A recompensa continua disponível.")
+        return
+    meta[EnchantmentQuest.SAVE_KEY] = EnchantmentQuest.sanitize(_enchantment_quest)
+    _sync_enchantment_movement()
+    _refresh_enchanter_dialog("", true)
+
+
+func _refresh_enchanter_dialog(notice: String = "", delivered: bool = false) -> void:
+    var active: bool = EnchantmentQuest.is_active(_enchantment_quest)
+    var owner: String = EnchantmentQuest.provider_for(_enchantment_quest)
+    var other := _enchantment_provider_name(owner) if active and owner != _enchantment_provider else ""
+    var options: Array[int] = EnchantmentQuest.reward_options(_enchantment_provider)
+    var first: int = options[0] if not options.is_empty() else 0
+    var second: int = options[1] if options.size() > 1 else 0
+    _enchantment_popup.show_state(active, EnchantmentQuest.is_ready(_enchantment_quest),
+        EnchantmentQuest.progress(_enchantment_quest), EnchantmentQuest.target_count(_enchantment_quest),
+        EnchantmentQuest.description(_enchantment_provider), first, second,
+        EnchantmentQuest.can_claim(_enchantment_quest, first, inventory, _enchantment_provider),
+        EnchantmentQuest.can_claim(_enchantment_quest, second, inventory, _enchantment_provider),
+        other, notice, delivered)
+
+
+static func _enchantment_provider_name(provider: String) -> String:
+    match provider:
+        "mage": return "Mago"
+        "witch": return "Bruxa do pântano"
+        _: return "Clérigo"
+
+
+func _close_enchanter_dialog() -> void:
+    if not is_instance_valid(_enchantment_popup):
+        return
+    var popup := _enchantment_popup
+    _enchantment_popup = null
+    _enchantment_provider = ""
+    popup.hide()
+    popup.queue_free()
+    get_tree().paused = false
+    if started and not _leaving and not stats.dead:
+        set_gameplay(true)
+
+
+func _sync_enchantment_movement() -> void:
+    var active: bool = EnchantmentQuest.is_active(_enchantment_quest) and not EnchantmentQuest.is_ready(_enchantment_quest)
+    var connected: bool = player.moved_cell.is_connected(_on_enchantment_moved)
+    if active and not connected:
+        _quest_enabled_movement = not player.report_moved_cell
+        player.report_moved_cell = true
+        player.moved_cell.connect(_on_enchantment_moved)
+    elif not active and connected:
+        # Outros sistemas usam moved_cell; retire apenas nosso próprio callback.
+        player.moved_cell.disconnect(_on_enchantment_moved)
+        if _quest_enabled_movement and player.moved_cell.get_connections().is_empty():
+            player.report_moved_cell = false
+        _quest_enabled_movement = false
+
+
+func _on_enchantment_moved(at: Vector3) -> void:
+    if not started or _leaving:
+        return
+    var biome := _enchantment_biome(at)
+    var provider: String = EnchantmentQuest.provider_for(_enchantment_quest)
+    var in_swamp_water: bool = (provider == "witch" and biome == Ids.BIOME_SWAMP
+        and world.water_contains(at + Vector3.UP * 0.08))
+    if not EnchantmentQuest.observe(_enchantment_quest, biome, Vector3i(at.floor()), in_swamp_water):
+        return
+    var teacher := _enchantment_provider_name(provider)
+    if EnchantmentQuest.is_ready(_enchantment_quest):
+        hud.add_message("Missão concluída. Volte ao mesmo tipo de especialista: %s." % teacher)
+        _sync_enchantment_movement()
+    else:
+        hud.add_message("Missão · %s: %d/%d." % [
+            teacher, EnchantmentQuest.progress(_enchantment_quest), EnchantmentQuest.target_count(_enchantment_quest)
+        ])
+
+
 func open_trade(actor, item: int, title: String, price: int) -> void:
     var question := "Comprar uma unidade de %s?\nPreço em lingotes de cobre: %d\nNa mochila: %d" % [title,price,inventory.count_of(Ids.COPPER_INGOT)]
     confirm_service(actor,question,"Comprar",residents.production.buy.bind(actor,item))
@@ -1209,6 +1373,10 @@ func _world_entities_to_dict(restore := {}) -> Dictionary:
         var grid: Dictionary = energy.save_state()
         if not grid.get("nodes", []).is_empty():
             out[ENERGY_ENTITY_KEY] = grid
+    if is_instance_valid(brewing):
+        var stations: Dictionary = brewing.save_state()
+        if not stations.get("cells", []).is_empty():
+            out[BREWING_ENTITY_KEY] = stations
     for key in chests:
         var arr: Array = chests[key]
         var packed: Array = []
@@ -1234,13 +1402,20 @@ func _restore_world_entities() -> void:
         energy = EnergyWorldScript.new()
         energy.name = "EnergyGrid"
         add_child(energy)
-        energy.setup(world, saved_grid if saved_grid is Dictionary else {})
+        energy.setup(world, saved_grid if saved_grid is Dictionary else {}, weather)
         interaction.energy_controls_enabled = true
         interaction.energy_configuration_requested.connect(cycle_energy_module)
         interaction.alchemical_charge_requested.connect(charge_energy_alchemically)
+        var saved_brewing: Variant = ents.get(BREWING_ENTITY_KEY)
+        brewing = BrewingStationScript.new()
+        brewing.name = "BrewingStations"
+        add_child(brewing)
+        brewing.setup(world, saved_brewing if saved_brewing is Dictionary else {})
+        brewing.menu_closed.connect(_on_brewing_menu_closed)
+        interaction.brewing_enabled = true
     interaction.paintings.restore(ents)
     for key in ents:
-        if key == ENERGY_ENTITY_KEY:
+        if key in [ENERGY_ENTITY_KEY, BREWING_ENTITY_KEY]:
             continue
         var e = ents[key]
         if e is Dictionary and e.get("type",3)==6:
@@ -1291,6 +1466,90 @@ func charge_energy_alchemically(cell: Vector3i) -> bool:
     return true
 
 
+func can_place_brewing_station(cell: Vector3i) -> bool:
+    if not started or _leaving or not is_instance_valid(brewing):
+        return false
+    if not brewing.can_register(cell):
+        hud.add_message("Esta bancada não pode ser colocada aqui ou o limite de bancadas foi atingido.")
+        return false
+    return true
+
+
+func register_brewing_station(cell: Vector3i) -> bool:
+    return is_instance_valid(brewing) and brewing.register(cell)
+
+
+func is_brewing_station(cell: Vector3i) -> bool:
+    return is_instance_valid(brewing) and brewing.has_station(cell)
+
+
+func open_brewing_station(cell: Vector3i) -> bool:
+    if not started or _leaving or not player.input_enabled or not is_instance_valid(brewing):
+        return false
+    if not brewing.open_menu(cell, inventory, creative):
+        return false
+    set_gameplay(false)
+    get_tree().paused = true
+    return true
+
+
+func _on_brewing_menu_closed() -> void:
+    get_tree().paused = false
+    if started and not _leaving and not stats.dead:
+        set_gameplay(true)
+
+
+func drink_potion(slot: int) -> bool:
+    if not started or _leaving or not player.input_enabled or stats.dead or not is_instance_valid(brewing):
+        return false
+    var stack = inventory.get_stack(slot)
+    if stack == null:
+        return false
+    var kind: int = stack.id
+    match kind:
+        Ids.POTION_HEAL:
+            if stats.health >= StatsScript.MAX_HEALTH:
+                hud.add_message("Você já está com a vida cheia.")
+                return false
+        Ids.POTION_BREATH:
+            if stats.breath_seconds > 0.0:
+                hud.add_message("Você ainda está sob o efeito da Poção de fôlego.")
+                return false
+        Ids.POTION_WARD:
+            if stats.ward_seconds > 0.0:
+                hud.add_message("Você ainda está sob o efeito da Poção de resistência.")
+                return false
+        _:
+            return false
+    if not creative:
+        # O último frasco libera o próprio espaço (inclusive na mão secundária).
+        # Se ainda sobrar uma pilha, verifique espaço antes de alterar o estado.
+        if stack.count == 1:
+            inventory.slots[slot] = Stack.new(Ids.GLASS_BOTTLE, 1)
+            inventory.changed.emit()
+        else:
+            if not inventory.can_add(Ids.GLASS_BOTTLE, 1):
+                hud.add_message("Abra espaço na mochila para o frasco vazio.")
+                return false
+            stack.count -= 1
+            inventory.add_item(Ids.GLASS_BOTTLE, 1)
+    match kind:
+        Ids.POTION_HEAL:
+            stats.heal(6.0)
+            hud.add_message("Poção de cura: até 6 pontos de vida recuperados.")
+        Ids.POTION_BREATH:
+            stats.breath_seconds = StatsScript.BREATH_DURATION
+            stats.air = StatsScript.MAX_AIR
+            stats.changed.emit()
+            hud.add_message("Poção de fôlego: respiração subaquática por 30 s.")
+        Ids.POTION_WARD:
+            stats.ward_seconds = StatsScript.WARD_DURATION
+            stats.changed.emit()
+            hud.add_message("Poção de resistência: 20% menos dano por 20 s.")
+    player.swing_arm(2)
+    return true
+
+
 # ------------------------------------------------------------------ salvar / sair
 
 func save_game() -> bool:
@@ -1307,7 +1566,11 @@ func save_game() -> bool:
             "flying": player.flying, "inventory": inventory.serialize(), "heat": inventory.furnace_heat,
             "selected": interaction.selected, "active_hand": interaction.active_hand, "dead": stats.dead,
             "craft_recovery": inv_ui.recovery_stacks(restore.is_empty()),
+            "brewing_effects": stats.save_brewing_effects(),
         }
+    if _enchantment_enabled() and (meta.has(EnchantmentQuest.SAVE_KEY) or EnchantmentQuest.is_active(_enchantment_quest)):
+        # O estado e o inventário são publicados juntos no manifesto do mundo.
+        meta[EnchantmentQuest.SAVE_KEY] = EnchantmentQuest.sanitize(_enchantment_quest)
     meta["spawn"] = [_spawn_xz.x, _spawn_xz.y]
     meta["statistics"] = action_stats
     meta["spectator"] = spectator

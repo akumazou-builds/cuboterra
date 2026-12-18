@@ -73,8 +73,12 @@ func _check_constants() -> void:
         366: "NUT BREAD APPLE_PIE BERRY_TART MUSHROOM_STEW SHIELD BUCKET WATER_BUCKET",
         374: "DYE",
         384: "BOATS",
-        388: "MILK BROCACO_SEAL BROTA_SEAL VITRAL_SEAL BARAO_SEAL FERRUM_SEAL ARDELUME_SEAL PHILOSOPHER_STONE",
+        388: "MILK BROCACO_SEAL BROTA_SEAL VITRAL_SEAL BARAO_SEAL FERRUM_SEAL ARDELUME_SEAL PHILOSOPHER_STONE TULAMEENITE_TRANSMUTED_FIRST",
     }
+    if _item_cap() >= 404:
+        groups[400] = "BREWING_STAND POTION_HEAL POTION_BREATH POTION_WARD"
+    if _item_cap() == 408:
+        groups[404] = "ENCHANT_PROTECTION_BOOK ENCHANT_RENEWAL_BOOK ENCHANT_MINOR_PROTECTION_BOOK ENCHANT_MINOR_RENEWAL_BOOK"
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for start: int in groups:
         var expected := start
@@ -87,13 +91,25 @@ func _check_constants() -> void:
     _check(Ids.PANEL_BASE == [80,86,87,88,98,99,100,101,84,90], "Ordem dos estados dos painéis")
 
 
+## As poções estendem o catálogo, mas os quatro IDs de armadura não mudam.
+func _item_cap() -> int:
+    for candidate in range(404, 408):
+        if Items.is_valid(candidate):
+            return 408
+    for candidate in range(400, 404):
+        if Items.is_valid(candidate):
+            return 404
+    return 400
+
+
 func _check_tables() -> void:
     var blocks := Blocks.DEFS.keys()
     blocks.sort()
     _check(blocks == range(256), "Grade deve ocupar o byte inteiro, com 254 público e 255 interno")
     var items := Items.ITEMS.keys()
     items.sort()
-    _check(items == range(256,396), "Itens devem ocupar 256 a 395")
+    var cap := _item_cap()
+    _check(items == range(256, cap), "Itens devem ocupar 256 a %d sem lacunas" % (cap - 1))
     for table in [Blocks.SHAPE, Blocks.EMIT, Blocks.TINTED, Blocks.OPAQUE, Blocks.SOLID,
             Blocks.HARD_BLOCK, Blocks.SOFT_BLOCK]:
         _check(table.size() == 256, "Tabela de blocos fora do limite do byte")
@@ -115,18 +131,46 @@ func _check_tables() -> void:
             var tile: int = Blocks.TILES[id * 3 + face]
             _check(tile == [d.t,d.b,d.s][face] and tile >= 0 and tile < tile_count,
                 "Textura inválida em %d, face %d" % [id,face])
-    for id in [-1,256,388,389,390,391,392,393,394,395,65535]:
+    for id in [-1, 256, 65535] + range(388, 409):
         _check(not Blocks.is_valid(id), "ID externo aceito como bloco %d" % id)
 
 
 func _check_inventory() -> void:
     var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91]
-    expected += range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,396)
+    var cap := _item_cap()
+    expected += range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,cap)
+    expected.erase(Ids.PROTECTION_RUNE)
     var palette := Items.creative_list()
+    _check(Items.is_valid(Ids.PROTECTION_RUNE) and Ids.PROTECTION_RUNE not in palette,
+        "Runa 324 é legado válido para saídas antigas, mas não aparece no Criativo")
     _check(Ids.PHILOSOPHER_STONE == 395 and palette.count(Ids.PHILOSOPHER_STONE) == 1
         and Items.max_stack(Ids.PHILOSOPHER_STONE) == 1 and not Items.is_block(Ids.PHILOSOPHER_STONE),
         "Pedra Filosofal é item não empilhável e aparece uma vez no Criativo")
     _check(palette == expected, "Paleta com ausências, duplicatas ou estados internos")
+    var armor_tiles := {}
+    for piece in range(Ids.ARMOR_PIECES):
+        var transmuted: int = Ids.TULAMEENITE_TRANSMUTED_FIRST + piece
+        var tile: int = Items.icon_tile(transmuted)
+        armor_tiles[tile] = true
+        _check(palette.count(transmuted) == 1 and Items.armor_piece(transmuted) == piece
+            and Items.max_stack(transmuted) == 1 and not Items.is_block(transmuted) and tile == 321 + piece,
+            "Peça transmutada única, não empilhável e no slot correto %d" % transmuted)
+    _check(armor_tiles.size() == Ids.ARMOR_PIECES, "Armadura transmutada tem um ícone distinto por peça")
+    if cap >= 404:
+        var brewing_icons := {}
+        for id in range(400, 404):
+            brewing_icons[Items.icon_tile(id)] = true
+            _check(palette.count(id) == 1 and not Items.is_block(id) and Items.icon_tile(id) == 325 + id - 400,
+                "Item do alambique no catálogo único com ícone próprio %d" % id)
+            if id > 400:
+                _check(Items.max_stack(id) == 16, "Poções empilham até 16 %d" % id)
+        _check(brewing_icons.size() == 4, "Bancada e poções não compartilham ícones")
+    if cap == 408:
+        for book in range(404, 408):
+            _check(palette.count(book) == 1 and not Items.is_block(book)
+                and Items.max_stack(book) == 1 and Items.icon_tile(book) == 329 + book - 404,
+                "Livro de encantamento único com ícone dedicado %d" % book)
+
     _check(palette.count(Ids.ENERGY_MODULE) == 1 and Ids.ENERGY_LIT not in palette
         and not Items.is_valid(Ids.ENERGY_LIT) and Blocks.EMIT[Ids.ENERGY_MODULE] == 0
         and Blocks.EMIT[Ids.ENERGY_LIT] == 13, "Módulo público único; estado aceso interno")
@@ -142,6 +186,8 @@ func _check_inventory() -> void:
         "Selo da Brasa tem um único ID no Criativo e não empilha")
     var inv := Inventory.new()
     var restored := Inventory.new()
+    var legacy = inv.unpack_slot([Ids.PROTECTION_RUNE, 1, 0, 0])
+    _check(legacy != null and legacy.id == Ids.PROTECTION_RUNE, "Inventário lê a runa de save legado")
     for id in expected:
         var count := Items.max_stack(id)
         _check(Items.is_valid(id) and Items.is_block(id) == (id < 256) and count > 0
@@ -152,7 +198,7 @@ func _check_inventory() -> void:
         restored.deserialize(JSON.parse_string(JSON.stringify(saved)))
         _check(restored.count_of(id) == count and restored.serialize() == saved,
             "Pilha alterada ao reabrir %d" % id)
-    for id in range(-1,256) + [396,65535]:
+    for id in range(-1,256) + [cap,65535]:
         if id in expected:
             continue
         var stack = inv.unpack_slot([id,1,0])

@@ -3,10 +3,13 @@ extends RefCounted
 ## Monte a topologia em eventos; cada passo liquida um segundo de energia.
 
 const WIRE := 0
-const GENERATOR := 1
+const GENERATOR := 1  # Eólico; o padrão fixo só vale sem output explícito.
 const BATTERY := 2
 const LAMP := 3
+const HYDRO := 4
 const GENERATION := 3
+const MAX_WIND_OUTPUT := 5
+const MAX_HYDRO_OUTPUT := 4
 const LAMP_DEMAND := 1
 const BATTERY_CAPACITY := 12
 
@@ -65,9 +68,10 @@ static func _evaluate(group: Array, nodes: Dictionary, advance: bool) -> Diction
     var stored := 0
     for cell: Vector3i in group:
         var node: Variant = nodes.get(cell)
-        match _role(node):
-            GENERATOR:
-                generation += GENERATION
+        var role := _role(node)
+        match role:
+            GENERATOR, HYDRO:
+                generation += _output(node, role)
             BATTERY:
                 var old := _charge(node.get("charge", 0))
                 charge[cell] = old
@@ -115,9 +119,17 @@ static func _role(node: Variant) -> int:
     if typeof(node) != TYPE_DICTIONARY:
         return -1
     var role: Variant = node.get("role")
-    if typeof(role) != TYPE_INT or role < WIRE or role > LAMP:
+    if typeof(role) != TYPE_INT or role < WIRE or role > HYDRO:
         return -1
     return role
+
+
+static func _output(node: Dictionary, role: int) -> int:
+    var wind := role == GENERATOR
+    var value: Variant = node.get("output", GENERATION if wind else 0)
+    if typeof(value) != TYPE_INT:
+        return 0
+    return clampi(value, 0, MAX_WIND_OUTPUT if wind else MAX_HYDRO_OUTPUT)
 
 
 static func _charge(value: Variant) -> int:

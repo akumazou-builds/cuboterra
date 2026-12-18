@@ -1,6 +1,7 @@
 extends RefCounted
 ## Cada região decide o plano pela seed. O worker escreve só na coluna que está gerando.
 const Ids = preload("res://scripts/core/ids.gd")
+const EnchanterHouses = preload("res://scripts/voxel/enchanter_houses.gd")
 const REGION := 256
 const LOT := 14
 const ROLES := ["Casa", "Fazenda", "Moinho", "Ferraria", "Mercado", "Taverna", "Padaria",
@@ -102,8 +103,19 @@ static func plan(generator, region: Vector2i) -> Dictionary:
         homes.append(anchor + Vector3i(front.x*5,0,front.y*5))
         roles.append("Casa")
         capacity += 3
-    return {"center":center,"homes":homes,"population":population,
+    var town := {"center":center,"homes":homes,"population":population,
         "biome":surface.y,"size":size,"radius":radius,"roles":roles,"plots":plots,"slope":slope}
+    if generator.enchanter_layout == 1 and not initial and population >= 6 and roles[0] == "Casa":
+        # Isto não consome a sequência de números da vila antiga.
+        var specialist_roll: int = posmod(generator._hash3(region.x, region.y, 7193), 100)
+        if surface.y == Ids.BIOME_SWAMP and specialist_roll < 30:
+            town["enchanter_kind"] = "witch"
+        elif specialist_roll < 16:
+            town["enchanter_kind"] = "cleric" if specialist_roll < 8 else "mage"
+        if town.has("enchanter_kind"):
+            town["enchanter_lot"] = 0
+            town["enchanter_variant"] = posmod(generator._hash3(region.x, region.y, 7199), 3)
+    return town
 
 
 static func _grade(distance: int, rise: int) -> int:
@@ -154,7 +166,7 @@ func skyline(info: Dictionary, origin: Vector2i) -> Dictionary:
         _watch_posts()
     for plot in info.plots.values():
         _orient(plot[0],plot[1])
-        _build(info.roles[plot[2]],info.biome,plot[3])
+        _build_plot(info, plot)
     _street_lights(info)
     _capture = false
     return _pieces
@@ -200,7 +212,7 @@ func stamp(gen, blocks: PackedByteArray, heights: PackedInt32Array, origin: Vect
             continue
         var plot: Array = plots[cell]
         _orient(plot[0],plot[1])
-        _build(info.roles[plot[2]],info.biome,plot[3])
+        _build_plot(info, plot)
 
     _street_lights(info)
 
@@ -338,6 +350,16 @@ func _bed(x: int, y: int, z: int, toward: int) -> void:
     var direction := Vector3i(_side.x,0,_side.y) * toward
     _put(x,y,z,Ids.BED)
     _put(x+toward,y,z,Ids.BED_END+Ids.BED_DIR.find(direction))
+
+
+func _build_plot(info: Dictionary, plot: Array) -> void:
+    var role := String(info.roles[plot[2]])
+    if int(info.get("enchanter_lot", -1)) == int(plot[2]):
+        var kind := String(info.get("enchanter_kind", ""))
+        if kind in ["cleric", "mage"]:
+            EnchanterHouses.build(kind, int(info["enchanter_variant"]), _put, _bed)
+            return
+    _build(role, info.biome, plot[3])
 
 
 func _build(role:String, biome:int, style:int) -> void:

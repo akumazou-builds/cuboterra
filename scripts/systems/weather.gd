@@ -1,6 +1,8 @@
 extends Node3D
 ## Precipitação local em uma MultiMesh. Neve acumula em pequenas amostras do terreno carregado.
 
+signal energy_wind_changed
+
 const Ids = preload("res://scripts/core/ids.gd")
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
 
@@ -70,6 +72,8 @@ func _process(delta: float) -> void:
     var position_now: Vector3 = game.player.global_position
     var region := Forecast.region_at(floori(position_now.x), floori(position_now.z))
     var changed: bool = game.sky.running and climate.advance(delta, game.sky.day_length)
+    if changed:
+        energy_wind_changed.emit()
     if changed or region != _region:
         _region = region
         _patch_ticks = 0
@@ -102,7 +106,17 @@ func set_from_command(value: String) -> bool:
         return false
     climate.force(modes[value])
     _set_kind(modes[value])
+    energy_wind_changed.emit()
     return true
+
+
+## Vento por região e período já persistidos no clima, sem novo relógio.
+func wind_output_at(x: int, z: int) -> int:
+    var region := Forecast.region_at(x, z)
+    var base := 3 if region == Vector2i.ZERO and climate.period == 0 else posmod(
+        hash([climate.world_seed, region, climate.period, 17381]), 5)
+    var boost := 2 if climate.forecast(region) == Kind.STORM else 0
+    return mini(5, base + boost)
 
 
 func _set_kind(next: Kind) -> void:

@@ -89,7 +89,7 @@ void fragment() {
     }
 #endif
     vec2 projected = fract(world_uv);
-    int tile = int(COLOR.a * 255.0 + 0.5);
+    int tile = int(COLOR.a * 255.0 + 0.5) + (UV.y >= 31.5 ? 256 : 0);
     vec2 atlas_offset = vec2(float(tile % 16), float(tile / 16)) / 16.0;
     vec2 sample_uv = atlas_offset + (vec2(0.5) + projected * 31.0) / 512.0;
     float dist = length(VERTEX);
@@ -108,7 +108,7 @@ void fragment() {
         texel = mix(vec3(0.13,0.20,0.25),texel,sample_color.a);
     }
     float shade = UV.x > 1.5 ? 1.0 : (UV.x < 0.5 ? 0.824 : 0.904);
-    shade *= UV.y >= 15.5 ? 0.71 : 1.0;
+    shade *= mod(UV.y, 32.0) >= 15.5 ? 0.71 : 1.0;
     vec3 material = texel * biome_tint(int(UV.y + 0.5) % 16) * shade;
     vec3 col = mix(COLOR.rgb, material, detail * 0.88) * max(vec3(0.22), sky_tint * light);
     if (visual_style == 0) {
@@ -601,7 +601,8 @@ func _schedule() -> void:
 func _launch(key: Vector3i, urgent: bool, far_job: bool) -> void:
     var worker = Job.new()
     worker.eye = _eye_cell
-    var task: Callable = worker.build.bind(key, world.seed_value, _results, world.biome_scale, world.legacy_biomes, true)
+    var task: Callable = worker.build.bind(key, world.seed_value, _results, world.biome_scale,
+        world.legacy_biomes, true, int(world.generator.enchanter_layout))
     var id: int = WorkerThreadPool.add_task(task,urgent,"relevo distante")
     _jobs[id] = {"key": key, "worker": worker, "far_job": far_job}
     _building[key] = true
