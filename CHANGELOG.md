@@ -1,5 +1,9 @@
 # Histórico do Cuboterra
 
+## Iluminação dos modelos 3D
+
+- Configura a luz ambiente dos materiais usados pelos chefes, que ficavam pretos mesmo de dia. A noite continua mais escura; o terreno mantém o shader anterior.
+
 ## Ovos dos sete chefes
 
 - Brocaço, Dona Brota, Vitral, Barão das Comportas, Ferrúm, Ardelume e Odran ganham ovos no Criativo solo, com ícones próprios. Os chefes de treino não dão selos nem alteram a campanha.

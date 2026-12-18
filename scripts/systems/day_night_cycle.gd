@@ -20,6 +20,8 @@ var _clouds: MultiMeshInstance3D
 var _cloud_mat: ShaderMaterial
 var _last_angle := -100.0
 var _last_clear := false
+var _last_ambient_color := Color.TRANSPARENT
+var _last_ambient_energy := -1.0
 
 
 func setup(p_world: Node3D, p_camera: Camera3D, p_env: Environment) -> void:
@@ -60,6 +62,9 @@ void sky() {
         env.sky = background
         env.background_mode = Environment.BG_SKY
         env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        env.ambient_light_sky_contribution = 0.0
+        _last_ambient_color = Color.TRANSPARENT
+        _last_ambient_energy = -1.0
         env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
     _make_clouds()
     update_sky(0.0)
@@ -148,6 +153,20 @@ func update_sky(delta: float) -> void:
         var tint: Vector3 = Vector3(0.65, 0.78, 1.0).lerp(Vector3.ONE, daylight)
         var weather_light: float = lerpf(1.0, 0.63, cloud_cover)
         world.set_lighting(lerpf(0.14, 1.0, daylight) * weather_light + lightning * 0.6, tint)
+    # O terreno usa shaders próprios. Modelos 3D nativos precisam de uma
+    # luz ambiente não preta para exibir as cores, inclusive em cavernas.
+    if env != null:
+        var ambient := Color("#a6bbde").lerp(Color("#fff3df"), daylight)
+        if underwater:
+            ambient = ambient.lerp(Color("#7da9da"), 0.42)
+        var energy := lerpf(0.42, 0.93, daylight) * lerpf(1.0, 0.80, cloud_cover) + lightning * 0.30
+        if absf(energy - _last_ambient_energy) > 0.005:
+            env.ambient_light_energy = energy
+            _last_ambient_energy = energy
+        if absf(ambient.r - _last_ambient_color.r) + absf(ambient.g - _last_ambient_color.g) \
+                + absf(ambient.b - _last_ambient_color.b) > 0.009:
+            env.ambient_light_color = ambient
+            _last_ambient_color = ambient
     var clear := not underwater and cloud_cover < 0.60
     if _gradient != null and (absf(ang - _last_angle) > 0.00045 or clear != _last_clear):
         _last_angle = ang

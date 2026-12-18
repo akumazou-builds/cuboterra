@@ -10,6 +10,7 @@
 
 - [x] Auditar sete ícones, IDs 422–428 e 337 entradas no Criativo.
 - [x] Exercitar invocação por clique, fases e derrota sem alterar o progresso.
+- [x] Verificar os materiais dos sete chefes com luz ambiente de dia, à noite e sob tempestade.
 - [ ] Conferir os ovos e avisos dos chefes em janela no Windows.
 
 ## Oficina industrial
