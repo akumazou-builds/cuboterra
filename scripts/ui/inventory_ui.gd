@@ -8,6 +8,7 @@ const MODE_WORKBENCH := 1
 const MODE_FURNACE := 2
 const MODE_CHEST := 3
 const MODE_MOUNT := 4
+const MODE_DISPENSER := 5
 
 const Ids = preload("res://scripts/core/ids.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
@@ -26,6 +27,9 @@ var cursor = null
 var _dim: ColorRect = null
 var _title: Label = null
 var _left: VBoxContainer = null
+var _player_profile: HBoxContainer
+var _column_divider: VSeparator
+var _dispenser_panel: VBoxContainer
 var _at_bookcase := false
 var _shelf_button: Button
 var _book: VBoxContainer
@@ -93,7 +97,8 @@ func setup(g: Node) -> void:
     _left = VBoxContainer.new()
     _left.add_theme_constant_override("separation", 6)
     content.add_child(_left)
-    content.add_child(VSeparator.new())
+    _column_divider = VSeparator.new()
+    content.add_child(_column_divider)
     _right = VBoxContainer.new()
     _right.add_theme_constant_override("separation", 8)
     _right.custom_minimum_size = Vector2(420.0, 0.0)
@@ -214,6 +219,7 @@ func _make_slot(arr: Array, i: int) -> Control:
 
 func _build_player_grid() -> void:
     var profile := HBoxContainer.new()
+    _player_profile = profile
     profile.add_theme_constant_override("separation", 16)
     _left.add_child(profile)
     var portrait := PanelContainer.new()
@@ -281,7 +287,15 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
     _storage_origin = -1
     cursor = null
     _clear_right()
-    if kind == MODE_WORKBENCH:
+    var dispenser := kind == MODE_DISPENSER
+    _player_profile.visible = not dispenser
+    _column_divider.visible = not dispenser
+    _right.visible = not dispenser
+    _shelf_button.visible = not dispenser
+    if dispenser:
+        _title.text = "Dispensador"
+        _build_dispenser(game.industry.dispenser_slots(pos))
+    elif kind == MODE_WORKBENCH:
         _title.text = "Bancada de trabalho"
         _build_craft_grid(3, _right)
     elif kind == MODE_FURNACE:
@@ -337,13 +351,19 @@ func close() -> void:
     _drag_from = null
     visible = false
     _preview.reset_pose()
-    _preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+    if is_instance_valid(_preview.viewport):
+        _preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
     closed.emit()
 
 
 func storage_removed(slots: Array) -> void:
-    if visible and mode == MODE_CHEST and is_same(_chest_slots,slots):
+    if visible and mode in [MODE_CHEST, MODE_DISPENSER] and is_same(_chest_slots,slots):
         close()
+
+
+func storage_changed(slots: Array) -> void:
+    if visible and mode == MODE_DISPENSER and is_same(_chest_slots, slots):
+        refresh()
 
 
 # Uma pilha retirada do móvel pode ficar no cursor mesmo com a mochila cheia.
@@ -400,6 +420,10 @@ func _on_dim_input(event: InputEvent) -> void:
 
 
 func _clear_right() -> void:
+    if is_instance_valid(_dispenser_panel):
+        _left.remove_child(_dispenser_panel)
+        _dispenser_panel.queue_free()
+        _dispenser_panel = null
     if _palette_cache != null and _palette_cache.get_parent() == _right:
         _palette_cache.reparent(self)
         _palette_cache.hide()
@@ -449,8 +473,46 @@ func _shift_stack(index: int) -> bool:
     return stack.count != original
 
 
+func _shift_dispenser(view) -> bool:
+    var inv = game.inventory
+    var source: Array = view.container
+    var from_dispenser := is_same(source, _chest_slots)
+    if not from_dispenser and (not is_same(source, inv.slots) or view.index >= inv.SIZE):
+        return false
+    var stack = source[view.index]
+    if stack == null:
+        return false
+    var target: Array = inv.slots if from_dispenser else _chest_slots
+    var last: int = inv.SIZE if from_dispenser else target.size()
+    var empty := -1
+    var before: int = stack.count
+    for index in last:
+        var other = target[index]
+        if other == null:
+            if empty < 0:
+                empty = index
+        elif (other.id == stack.id and other.durability == stack.durability
+                and other.protection == stack.protection and other.art == stack.art):
+            var move: int = mini(stack.count, maxi(0, stack.max_count() - other.count))
+            other.count += move
+            stack.count -= move
+            if stack.count == 0:
+                source[view.index] = null
+                return true
+    if empty >= 0:
+        target[empty] = stack
+        source[view.index] = null
+        return true
+    return stack.count != before
+
+
 func _on_slot_pressed(view, button: int) -> void:
     if not SlotView.is_item_click(button):
+        return
+    if button == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_SHIFT) and cursor == null and mode == MODE_DISPENSER:
+        _drag_from = null
+        if _shift_dispenser(view):
+            game.inventory.changed.emit()
         return
     if button == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_SHIFT) and cursor == null and is_same(view.container, game.inventory.slots) and view.index < game.inventory.SIZE:
         _drag_from = null
@@ -602,7 +664,8 @@ func refresh() -> void:
     if not visible:
         return
     _refresh_book()
-    _update_portrait()
+    if mode != MODE_DISPENSER:
+        _update_portrait()
     for v in _views:
         v.set_selected(v.index == game.interaction.active_slot())
         v.set_stack(v.container[v.index])
@@ -619,6 +682,25 @@ func refresh() -> void:
 
 
 # ------------------------------------------------------------------ baú
+
+func _build_dispenser(slots: Array) -> void:
+    _chest_slots = slots
+    _dispenser_panel = VBoxContainer.new()
+    _left.add_child(_dispenser_panel)
+    _left.move_child(_dispenser_panel, 0)
+    var grid := GridContainer.new()
+    grid.name = "DispenserGrid"
+    grid.columns = 3
+    grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    grid.add_theme_constant_override("h_separation", 3)
+    grid.add_theme_constant_override("v_separation", 3)
+    _dispenser_panel.add_child(grid)
+    for i in slots.size():
+        var view := _make_slot(slots, i)
+        grid.add_child(view)
+        _extra_views.append(view)
+    _dispenser_panel.add_child(UI.label("Agache e clique no bloco para configurar a direção.", 13, UI.TEXT_DIM))
+
 
 func _build_storage(slots: Array, heading: String) -> void:
     _chest_slots = slots

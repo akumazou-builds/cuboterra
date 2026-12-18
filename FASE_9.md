@@ -124,3 +124,27 @@ anterior quando o personagem se levanta. IDs, cabeceiras e pés persistidos
 não mudam. A prova `check_bed_pose.gd` passou de 13/33 para 33/33 no
 Godot 4.8, com quatro orientações, clique nas duas metades e verificação do
 contato de costas e cabeça. Sem confirmação gráfica no Windows.
+
+## Fiação de sinal e dispensador
+
+1. Ponha a **Alavanca industrial** no piso com clique direito. Use o mesmo
+   botão na alavanca para ligar/desligar. O braço no topo indica o estado.
+2. Ponha **Cabos de sinal** lado a lado. Eles desenham reta, canto ou subida
+   de um bloco onde houver apoio e folga. A alavanca alimenta os quatro
+   lados. Repetidores mantêm entrada atrás e saída pela frente.
+3. Leve o sinal até a traseira do **Dispensador**, com a boca voltada para
+   onde deve agir. Alimente-o com a rede de energia e uma bateria com carga.
+   O cabo azul leva sinal; o Condutor de cobre leva energia.
+4. Clique direito no dispenser para abrir os nove espaços e a mochila.
+   Agache e clique para abrir a configuração. A subida do sinal gasta
+   uma unidade quando a ação é bem-sucedida: lança uma flecha no jogo,
+   coloca/recolhe água com balde ou ejeta um item comum. Sinal mantido alto
+   não repete, nem a reabertura de um save repete o pulso antigo.
+
+O novo estoque posicional é gravado no mundo e traz as pilhas antigas.
+O sinal é binário, sem atenuação de 15 níveis nem condução através de
+blocos sólidos. Não é uma cópia integral da Redstone ou do dispenser
+do Minecraft. Use uma cópia do save para abrir em versões anteriores.
+
+Godot 4.8: lógica de sinal 72/72, circuito no piso 16/16, visual 20/20,
+dispenser 19/19, portas 2×2 34/34 e 3×3 38/38. Sem teste gráfico Windows.

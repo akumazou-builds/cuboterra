@@ -992,7 +992,7 @@ func _on_open_ui(kind: int, pos: Vector3i) -> void:
     if _lan_mode or solo_spectator or inv_ui.visible or pause_menu.visible or _death.visible:
         return
     set_gameplay(false)
-    _industrial_storage = pos if kind == BlockDB.ACT_CHEST else NO_INDUSTRIAL_STORAGE
+    _industrial_storage = pos if kind in [BlockDB.ACT_CHEST, inv_ui.MODE_DISPENSER] else NO_INDUSTRIAL_STORAGE
     inv_ui.open(kind, pos)
     if kind == 2:
         count_event("Fornalhas abertas")
@@ -1627,6 +1627,9 @@ func open_industrial(cell: Vector3i, configure := false) -> bool:
     if not started or _leaving or not player.input_enabled or not is_instance_valid(industry):
         return false
     var kind := Ids.industrial_kind(industry.kit_at(cell))
+    if not configure and kind == "dispenser":
+        _on_open_ui(inv_ui.MODE_DISPENSER, cell)
+        return inv_ui.visible
     if not configure and kind in ["switch", "button"]:
         return industry.manual(cell)
     if not industry.open_menu(cell):

@@ -18,7 +18,7 @@ Apenas um chefe de treino por vez no Criativo solo. Invocar exige chão seco e t
 
 ## Oficina industrial
 
-As máquinas industriais não simulam em LAN. O dispensador solta itens, não atira. Cabeças de pistão são visuais; só os blocos transportados têm colisão. Redes carregam máquinas por baterias, não diretamente pelo fio de sinal. Não regrave um mundo com oficina num executável anterior: versões sem a oficina não reconhecem os kits 408–421, e a primeira versão da oficina não guarda as voltas parciais da manivela. Revisões anteriores a esta rodada também não preservam pedidos pendentes do guincho. Use cópias para testar versões antigas.
+As máquinas industriais não simulam em LAN. O dispensador dispara flechas e usa baldes de água; os demais itens são ejetados. Não cobre todas as ações do Minecraft. Cabeças de pistão são visuais; só os blocos transportados têm colisão. Redes carregam máquinas por baterias, não diretamente pelo fio de sinal. Não regrave um mundo com oficina num executável anterior: versões sem a oficina não reconhecem os kits 408–421, e a primeira versão da oficina não guarda as voltas parciais da manivela. Revisões anteriores a esta rodada também não preservam pedidos pendentes do guincho. Use cópias para testar versões antigas.
 
 ## 0.1.3.7 · primeiro recorte elétrico
 

@@ -8,6 +8,7 @@ signal industrial_supply_changed
 
 const Ids = preload("res://scripts/core/ids.gd")
 const Grid = preload("res://scripts/systems/energy_grid.gd")
+const Look = preload("res://scripts/systems/industrial_look.gd")
 const MAX_NODES := 128
 const TICK_SECONDS := 1.0
 const _SAVE_VERSION := 1
@@ -33,6 +34,8 @@ var _water_faces: Dictionary = {}
 var _water_chunks: Dictionary = {}
 var _darken: Dictionary[Vector3i, bool] = {}
 var _visual_write: Dictionary[Vector3i, bool] = {}
+var _wire_views: Dictionary[Vector3i, MeshInstance3D] = {}
+var _wire_levels: Dictionary[Vector3i, bool] = {}
 var _topology_dirty := false
 var _settle_pending := false
 var _processing_supply := false
@@ -234,6 +237,7 @@ func _remember(cell: Vector3i, role: int = Grid.WIRE, charge: int = 0) -> bool:
 
 
 func _forget(cell: Vector3i) -> void:
+    _remove_wire_view(cell)
     if _active.has(cell):
         _unwatch_source(cell, role_at(cell))
     if not _nodes.erase(cell):
@@ -281,6 +285,7 @@ func _on_deactivate(key: Vector2i) -> void:
     var indexed: Dictionary = _by_chunk.get(key, {})
     for cell: Vector3i in indexed:
         if _active.has(cell):
+            _remove_wire_view(cell)
             _unwatch_source(cell, role_at(cell))
             _active.erase(cell)
             _darken[cell] = true
@@ -355,6 +360,9 @@ func _settle() -> void:
                 _group_for[cell] = group[0]
         if previous_index != _group_for:
             _supply_changed = true
+        for anchor: Vector3i in _wire_levels.keys():
+            if not _groups.has(anchor):
+                _wire_levels.erase(anchor)
     for anchor: Vector3i in _working.keys():
         if not _groups.has(anchor):
             _working.erase(anchor)
@@ -368,6 +376,10 @@ func _settle() -> void:
                     break
         if changed:
             _apply(anchor, Grid.preview_group(group, _active))
+        elif not _dirty_charges.is_empty():
+            # Débitos no grupo dormindo/rodando devem mudar o visor logo,
+            # sem trazer efeito de jogo a esta atualização visual.
+            _draw_wires(anchor, group, false)
     _dirty_modes.clear()
     _dirty_charges.clear()
     _schedule_tick()
@@ -386,12 +398,12 @@ func _on_tick() -> void:
         return
     _processing_supply = true
     for anchor: Vector3i in _working.keys():
-        _apply(anchor, Grid.step_group(_groups[anchor], _active))
+        _apply(anchor, Grid.step_group(_groups[anchor], _active), false)
     _schedule_tick()
     _finish_supply_batch()
 
 
-func _apply(anchor: Vector3i, snapshot: Dictionary) -> void:
+func _apply(anchor: Vector3i, snapshot: Dictionary, force_visual := true) -> void:
     for cell: Vector3i in snapshot.charge:
         var charge: int = snapshot.charge[cell]
         if _active[cell].charge != charge:
@@ -403,6 +415,47 @@ func _apply(anchor: Vector3i, snapshot: Dictionary) -> void:
         _working[anchor] = true
     else:
         _working.erase(anchor)
+    _draw_wires(anchor, _groups[anchor], force_visual)
+
+
+func _draw_wires(anchor: Vector3i, group: Array, force: bool) -> void:
+    var available := false
+    for cell: Vector3i in group:
+        var row: Dictionary = _active[cell]
+        if (row.role == Grid.BATTERY and row.charge > 0) or int(row.get("output", 0)) > 0:
+            available = true
+            break
+    if not force and _wire_levels.get(anchor) == available:
+        return
+    _wire_levels[anchor] = available
+    var workshop := get_parent().get_node_or_null("IndustrialWorkshop")
+    for cell: Vector3i in group:
+        if role_at(cell) != Grid.WIRE or (workshop != null and workshop.kit_at(cell) > 0):
+            _remove_wire_view(cell)
+            continue
+        var mask := 0
+        for index in Look.WIRE_FACES.size():
+            if _active.has(cell + Look.WIRE_FACES[index]):
+                mask |= 1 << index
+        var mesh := Look.conductor_mesh(mask, available, _world.sky_exposed(cell.x, cell.y + 1, cell.z))
+        var view: MeshInstance3D = _wire_views.get(cell)
+        if view == null:
+            view = MeshInstance3D.new()
+            view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            view.material_override = _world.mat_opaque
+            add_child(view)
+            view.position = Vector3(cell) + Vector3(.5, 0, .5)
+            _wire_views[cell] = view
+        if view.mesh != mesh:
+            view.mesh = mesh
+
+
+func _remove_wire_view(cell: Vector3i) -> void:
+    var view: MeshInstance3D = _wire_views.get(cell)
+    if view != null:
+        view.hide()
+        view.queue_free()
+        _wire_views.erase(cell)
 
 
 func _finish_supply_batch() -> void:

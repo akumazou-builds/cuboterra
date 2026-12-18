@@ -955,7 +955,8 @@ func _refresh_lan_cell(ch, cell: Vector3i, index: int, id: int) -> void:
 
 
 ## Troca um bloco e marca apenas as seções afetadas para nova malha.
-func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
+## A cobrança opcional só acontece quando a edição já passou por todas as validações.
+func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Callable()) -> bool:
     if _lan_overlay_enabled or wy < 0 or wy > 127 or not BlockDB.is_valid(id):
         return false
     var key := Vector2i(wx >> 4, wz >> 4)
@@ -979,7 +980,7 @@ func set_block(wx: int, wy: int, wz: int, id: int) -> bool:
                     break
     elif Ids.is_water(id) and old == Ids.CEMENT:
         id = Ids.CONCRETE
-    if old == id:
+    if old == id or (before_write.is_valid() and not before_write.call()):
         return false
     ch.blocks[i] = id
     if old in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER,Ids.CHERRY_LEAVES] or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER,Ids.CHERRY_LEAVES] or Ids.is_hive(old) or Ids.is_hive(id):

@@ -16,7 +16,7 @@ static func accepts(id: int) -> bool:
     # identidade ou metadados. Ferramentas e armaduras são vetadas mesmo se
     # o registro de empilhamento delas mudar.
     return ItemDB.is_valid(id) and id not in [Ids.PAINTING, Ids.SHIELD, Ids.PROTECTION_RUNE] \
-        and ItemDB.max_stack(id) > 1 and ItemDB.max_durability(id) == 0 \
+        and (ItemDB.max_stack(id) > 1 or id in [Ids.BUCKET, Ids.WATER_BUCKET]) and ItemDB.max_durability(id) == 0 \
         and not ItemDB.is_tool_item(id) and ItemDB.armor_piece(id) < 0
 
 

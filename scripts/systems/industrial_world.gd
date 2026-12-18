@@ -4,6 +4,7 @@ signal menu_closed
 const Ids = preload("res://scripts/core/ids.gd")
 const Items = preload("res://scripts/systems/item_database.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
+const Inventory = preload("res://scripts/player/inventory.gd")
 const Stock = preload("res://scripts/systems/industrial_stock.gd")
 const Recipes = preload("res://scripts/systems/industrial_recipes.gd")
 const Wires = preload("res://scripts/systems/industrial_signal.gd")
@@ -31,6 +32,7 @@ var _signal_live := false
 var _signal_quiet := false
 var _motion_devices := 0
 var _active_hoists := 0
+var _active_cables := 0
 var _plate := NOWHERE
 var _contact_cell := NOWHERE
 var _panel: AcceptDialog
@@ -67,6 +69,7 @@ func setup(game: Node, world: Node3D, energy: Node, restored: Dictionary = {}) -
     var cells: Variant = restored.get("cells", [])
     var saved_turns: Variant = restored.get("cranks",{})
     var saved_hoists: Variant = restored.get("pending_hoists", {})
+    var saved_dispensers: Variant = restored.get("dispensers", {})
     if restored.get("v",0) == 1 and cells is Array:
         for raw: Variant in cells.slice(0, LIMIT):
             if raw is Array and raw.size() == 10:
@@ -83,6 +86,12 @@ func setup(game: Node, world: Node3D, energy: Node, restored: Dictionary = {}) -
                 row.recipe = clampi(_integer(raw[5], 0, 32), 0, 2 if kind == "repeater" else maxi(0, recipes.size()-1))
                 row.input = Stock.sanitize(raw[6])
                 row.output = Stock.sanitize(raw[7])
+                if kind == "dispenser" and saved_dispensers is Dictionary:
+                    var packed: Variant = saved_dispensers.get(_cell_key(point))
+                    if packed is Array:
+                        var inventory := Inventory.new()
+                        for i in mini(9, packed.size()):
+                            row.slots[i] = inventory.unpack_slot(packed[i])
                 row.extended = raw[8] == true and kind in ["piston", "sticky", "hoist"]
                 row.demand = row.extended
                 if saved_hoists is Dictionary and kind == "hoist":
@@ -121,6 +130,8 @@ func _remember(cell: Vector3i, kind: String, dir: int) -> void:
     _rows[cell] = {"kind":kind, "dir":dir, "input":{}, "output":{}, "recipe":0, "extended":false, "crank_turns":0,
         "level":false, "demand":false, "controlled":false, "last_input":false, "pulse":false,
         "signal_due":0, "signal_live":false, "signal_events":[], "release_due":0, "cooldown_until":0, "message":""}
+    if kind == "dispenser":
+        _rows[cell].slots = [null, null, null, null, null, null, null, null, null]
     var key := _chunk(cell)
     if not _chunks.has(key):
         _chunks[key] = {}
@@ -139,12 +150,15 @@ func save_state() -> Dictionary:
     var cells: Array = []
     var turns := {}
     var pending_hoists := {}
+    var dispensers := {}
     var keys := _rows.keys()
     keys.sort_custom(_before)
     for cell: Vector3i in keys:
         var row: Dictionary = _rows[cell]
         cells.append([cell.x,cell.y,cell.z,row.kind,row.dir,row.recipe,row.input.duplicate(),row.output.duplicate(),
             row.extended,row.level])
+        if row.kind == "dispenser":
+            dispensers[_cell_key(cell)] = row.slots.map(Inventory.pack_slot)
         if row.kind == "hoist":
             if row.crank_turns > 0:
                 turns[_cell_key(cell)] = row.crank_turns
@@ -155,6 +169,8 @@ func save_state() -> Dictionary:
         state["cranks"] = turns
     if not pending_hoists.is_empty():
         state["pending_hoists"] = pending_hoists
+    if not dispensers.is_empty():
+        state["dispensers"] = dispensers
     return state
 
 static func _before(a: Vector3i, b: Vector3i) -> bool:
@@ -186,6 +202,8 @@ func _enable(cell: Vector3i) -> void:
         _motion_devices += 1
     if row.kind == "hoist":
         _active_hoists += 1
+    if row.kind == "cable":
+        _active_cables += 1
     _show(cell)
     _wake(cell)
     _queue_signals()
@@ -205,6 +223,8 @@ func _disable(cell: Vector3i) -> void:
             _motion_devices -= 1
         if row.get("kind","") == "hoist":
             _active_hoists -= 1
+        if row.get("kind","") == "cable":
+            _active_cables -= 1
     _due.erase(cell)
     if _views.has(cell):
         _views[cell].queue_free()
@@ -214,6 +234,15 @@ func _erase(cell: Vector3i, spill: bool) -> void:
     var row := get_row(cell)
     if row.is_empty():
         return
+    if row.kind == "dispenser":
+        var ui = _game.get("inv_ui")
+        if ui != null:
+            ui.storage_removed(row.slots)
+        if spill:
+            for stack: Variant in row.slots:
+                if stack != null:
+                    _game.drops.spawn(Vector3(cell) + Vector3.ONE * .5, stack.id, stack.count,
+                        stack.durability, Vector3.ZERO, stack.protection, stack.art)
     if spill:
         for buffer: Dictionary in [row.input, row.output]:
             for id: int in buffer:
@@ -226,7 +255,26 @@ func _erase(cell: Vector3i, spill: bool) -> void:
     _rows.erase(cell)
     _queue_signals()
 
+func _signal_solid(cell: Vector3i) -> bool:
+    return _world.collision_height(cell.x, cell.y, cell.z) >= .99
+
+
+func _signal_near(cell: Vector3i) -> bool:
+    if _active_cables == 0:
+        return false
+    # Um bloco movido pode ser o piso da subida ou o teto que a corta.
+    # Só consulta as células que poderiam ter uma ligação na borda afetada.
+    for offset: Vector3i in [Vector3i.ZERO, Vector3i.BACK, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.LEFT]:
+        for y: int in [-1, 0, 1]:
+            var nearby := cell + offset + Vector3i(0, y, 0)
+            if _active.has(nearby) and _active[nearby].kind == "cable":
+                return true
+    return false
+
+
 func _block_changed(cell: Vector3i, _old: int, next: int) -> void:
+    if _signal_near(cell):
+        _queue_signals(true)
     if _rows.has(cell) and next != backing(_rows[cell].kind):
         _erase(cell,true)
     wake_near(cell)
@@ -246,9 +294,34 @@ func _show(cell: Vector3i) -> void:
         add_child(view)
         view.position = Vector3(cell)+Vector3(.5,0,.5)
         _views[cell] = view
-    view.rotation.y = float(row.dir)*PI*.5
-    view.mesh = Look.world_mesh(row.kind, row.extended or row.level,
-        _world.sky_exposed(cell.x, cell.y+1, cell.z), int(row.crank_turns))
+    var sky: bool = _world.sky_exposed(cell.x, cell.y+1, cell.z)
+    if row.kind == "cable":
+        view.rotation.y = 0.0
+        var cable := Look.signal_cable_mesh(_visible_wire_connections(cell), row.level, sky)
+        if view.mesh != cable:
+            view.mesh = cable
+    else:
+        view.rotation.y = float(row.dir)*PI*.5
+        view.mesh = Look.world_mesh(row.kind, row.extended or row.level, sky, int(row.crank_turns))
+
+
+## Somente portas do circuito de sinal real, não portas de energia.
+func _visible_wire_connections(cell: Vector3i) -> int:
+    var mask := 0
+    for neighbor: Vector3i in Wires.cable_links(_active, cell, Callable(self, "_signal_solid")):
+        var delta := neighbor - cell
+        var face := Vector3i(delta.x, 0, delta.z)
+        var bit: int
+        if face == Vector3i.ZERO:
+            bit = 4 if delta.y > 0 else 5
+        else:
+            var horizontal: int = Look.WIRE_FACES.find(face)
+            if horizontal < 0:
+                continue
+            bit = horizontal + (6 if delta.y > 0 else (10 if delta.y < 0 else 0))
+        mask |= 1 << bit
+    return mask
+
 
 func _queue_signals(live := false) -> void:
     # Remontar após save, chunk ou fiação estabelece o nível, não um disparo.
@@ -265,11 +338,14 @@ func _settle_signals() -> void:
     var live := _signal_live and not _signal_quiet
     _signal_live = false
     _signal_quiet = false
-    for cell: Vector3i in Wires.recompute_cables(_active):
-        _show(cell)
+    Wires.recompute_cables(_active, Callable(self, "_signal_solid"))
     for cell: Vector3i in _active:
         var row: Dictionary = _active[cell]
-        if row.kind == "repeater":
+        if row.kind == "cable":
+            # A máscara pode mudar sem alterar o nível. A mesma malha fica
+            # guardada enquanto vizinhos e potência não mudarem.
+            _show(cell)
+        elif row.kind == "repeater":
             var incoming := Wires.input_on(_active,cell)
             if incoming != row.last_input:
                 row.last_input = incoming
@@ -290,11 +366,9 @@ func _settle_signals() -> void:
             else:
                 row.signal_due = 0
         elif row.kind in ["piston","sticky","dispenser","hoist"]:
-            var back: Vector3i = cell - Wires.direction(row.dir)
-            var other: Dictionary = get_row(back)
-            var connected: bool = other.get("kind", "") == "cable" or (other.get("kind","") in SOURCES \
-                and back + Wires.direction(int(other.dir)) == cell)
-            var high: bool = connected and _active.has(back) and other.get("level",false)
+            var signal_input := Wires.connection_input(_active, cell, Wires.direction(row.dir))
+            var connected := signal_input > 0
+            var high := signal_input == 2
             if row.kind == "dispenser":
                 if live and high and not row.last_input:
                     row.pulse = true
@@ -532,26 +606,143 @@ func _sound(cell: Vector3i, clip: String, db: float, pitch: float, radius: float
         sfx.play_effect_at(clip,Vector3(cell)+Vector3.ONE*.5,hash(cell),db,pitch,radius)
 
 
-func _dispense(cell: Vector3i,row:Dictionary) -> void:
-    var id := Stock.first(row.input)
-    if id == 0:
-        row.pulse = false
-        row.message = "Sem itens para soltar."
+func dispenser_slots(cell: Vector3i) -> Array:
+    var row := get_row(cell)
+    if row.get("kind") != "dispenser":
+        return []
+    # Versões antigas guardavam até quatro tipos sem ordem ou metadados.
+    # A primeira abertura move essas pilhas para espaços livres reais.
+    for id: int in row.input.keys():
+        while int(row.input.get(id, 0)) > 0 and _put_dispenser(row.slots, id):
+            Stock.take(row.input, id)
+    return row.slots
+
+
+static func _put_dispenser(slots: Array, id: int) -> bool:
+    var empty := -1
+    for i in slots.size():
+        var stack: Variant = slots[i]
+        if stack == null:
+            if empty < 0:
+                empty = i
+        elif stack.id == id and Stock.accepts_stack(stack) and stack.count < Items.max_stack(id):
+            stack.count += 1
+            return true
+    if empty < 0:
+        return false
+    slots[empty] = Stack.new(id)
+    return true
+
+
+func _dispenser_fail(row: Dictionary, note: String) -> void:
+    row.pulse = false
+    row.message = note
+
+
+func _dispense(cell: Vector3i, row: Dictionary) -> void:
+    var slot := -1
+    var stack: Variant = null
+    for i in row.slots.size():
+        if row.slots[i] != null:
+            slot = i
+            stack = row.slots[i]
+            break
+    var id: int = stack.id if stack != null else Stock.first(row.input)
+    if id == Ids.AIR:
+        _dispenser_fail(row, "Sem itens para dispensar.")
         return
     var facing := Wires.direction(row.dir)
     var front := cell + facing
-    if _block(front) != Ids.AIR or not _world.is_simulation_active(front.x,front.z):
-        row.pulse = false
-        row.message = "Saída obstruída."
+    var old := _block(front)
+    if not _world.is_simulation_active(front.x, front.z):
+        _dispenser_fail(row, "Saída fora da área ativa.")
         return
-    if not _energy.spend_at(cell,1):
-        row.message = "Sem carga na bateria da rede."
-        return
+    if id in [Ids.BUCKET, Ids.WATER_BUCKET]:
+        var fill := id == Ids.BUCKET
+        if (fill and old != Ids.WATER) or (not fill and old != Ids.AIR and not Ids.is_flowing_water(old)):
+            _dispenser_fail(row, "O balde precisa de uma fonte de água ou de espaço livre.")
+            return
+        var next: Dictionary = row.input.duplicate()
+        var result := Ids.WATER_BUCKET if fill else Ids.BUCKET
+        if stack == null and (not Stock.take(next, id) or not Stock.put(next, result)):
+            _dispenser_fail(row, "Não há espaço para devolver o balde.")
+            return
+        # Sem cobrança se o terreno rejeitar a edição, e sem consumar a troca
+        # se a rede não tiver energia. O estoque fica consistente em ambos.
+        var attempted := [false]
+        var payment := func() -> bool:
+            attempted[0] = true
+            return _energy.spend_at(cell, 1)
+        if not _world.set_block(front.x, front.y, front.z, Ids.AIR if fill else Ids.WATER, payment):
+            if attempted[0]:
+                row.message = "Sem carga na bateria da rede."
+            else:
+                _dispenser_fail(row, "Saída obstruída.")
+            return
+        if slot >= 0:
+            row.slots[slot] = Stack.new(result)
+        else:
+            row.input = next
+        row.message = "Recolheu a água." if fill else "Colocou uma fonte de água."
+    else:
+        if (old != Ids.AIR and not (id == Ids.ARROW and Ids.is_water(old))) or (id == Ids.ARROW and _game.mobs == null):
+            _dispenser_fail(row, "Saída obstruída.")
+            return
+        if not _energy.spend_at(cell, 1):
+            row.message = "Sem carga na bateria da rede."
+            return
+        if stack != null:
+            stack.count -= 1
+            if stack.count <= 0:
+                row.slots[slot] = null
+        else:
+            Stock.take(row.input, id, 1)
+        var origin := Vector3(cell) + Vector3.ONE * .5 + Vector3(facing) * .501
+        if id == Ids.ARROW:
+            _dispenser_arrow(origin, Vector3(facing))
+            row.message = "Disparou uma flecha."
+        else:
+            var outlet := Vector3(front) + Vector3(.5, .38, .5)
+            if stack != null:
+                _game.drops.spawn(outlet, id, 1, stack.durability, Vector3(facing) * 2.0, stack.protection, stack.art)
+            else:
+                _game.drops.spawn(outlet, id, 1, -1, Vector3(facing) * 2.0)
+            row.message = "Soltou um item."
     row.pulse = false
-    Stock.take(row.input,id,1)
-    _game.drops.spawn(Vector3(front)+Vector3(.5,.38,.5),id,1,-1,Vector3(facing)*2.0)
-    row.message = "Soltou um item."
-    _sound(cell,"dispenser_click",-15.0,1.0,12.0)
+    _sound(cell, "dispenser_click", -15.0, 1.0, 12.0)
+    _notify_dispenser(row.slots)
+
+
+func _notify_dispenser(slots: Array) -> void:
+    var ui = _game.get("inv_ui")
+    if ui != null:
+        ui.storage_changed(slots)
+
+
+func _dispenser_arrow(origin: Vector3, direction: Vector3) -> void:
+    const REACH := 24.0
+    const DAMAGE := 5.0
+    var obstruction: Dictionary = _world.raycast(origin, direction, REACH, true)
+    var distance := float(obstruction.get("dist", REACH))
+    var mobs = _game.mobs
+    var hit: Dictionary = mobs.raycast_mob(origin, direction, distance)
+    var player = _game.player
+    if is_instance_valid(player) and not player.spectator and not player.creative and not player.stats.dead:
+        var half := float(player.body.half_w)
+        var bounds := AABB(player.global_position - Vector3(half, 0, half), Vector3(half * 2.0, player.body.height, half * 2.0))
+        var contact: Variant = bounds.intersects_segment(origin, origin + direction * distance)
+        if contact != null and (hit.is_empty() or origin.distance_to(contact) < float(hit.dist)):
+            player.take_damage(DAMAGE, origin, 2.0)
+            mobs.trace_shot(origin, contact)
+            return
+    if not hit.is_empty():
+        distance = float(hit.dist)
+        if mobs.animals.has(hit.mob):
+            hit.mob.hurt(DAMAGE, origin, true)
+        else:
+            hit.mob.hurt(DAMAGE, origin)
+    mobs.trace_shot(origin, origin + direction * distance)
+
 
 func _slots(cell:Vector3i)->Array:
     if _world.is_simulation_active(cell.x,cell.z) and _block(cell) in STORAGE:
@@ -562,7 +753,17 @@ func _funnel(cell: Vector3i,row:Dictionary)->bool:
     var below := cell + Wires.direction(row.dir)
     var destination: Dictionary = _active.get(below,{})
     var sent := false
-    if not destination.is_empty() and (destination.kind == "dispenser" or not Recipes.recipes(destination.kind).is_empty()):
+    if destination.get("kind") == "dispenser":
+        var ids: Array = row.input.keys()
+        ids.sort()
+        for id: int in ids:
+            if _put_dispenser(destination.slots, id):
+                Stock.take(row.input, id)
+                sent = true
+                _wake(below)
+                _notify_dispenser(destination.slots)
+                break
+    elif not destination.is_empty() and not Recipes.recipes(destination.kind).is_empty():
         sent = Stock.move_one(row.input,destination.input)
         if sent:
             _wake(below)
@@ -735,6 +936,7 @@ func _refresh_panel() -> void:
         if row.kind == "dispenser":
             _panel_text(ui.state, "Entrada de sinal: %s.%s" % [_signal_label(row.last_input), " Acionamento pendente." if row.pulse else ""])
             _panel_text(ui.charge, _panel_charge_text(1))
+            return
         if ui.has("recipe"):
             var recipes: Array = ui.recipes
             var selected_recipe := clampi(int(row.recipe), 0, recipes.size() - 1)
@@ -788,14 +990,16 @@ func _build_workshop_panel(row: Dictionary) -> Dictionary:
         _panel_label("HoistGuide", "Monte o painel 3×3 de 4 a 6 blocos abaixo da viga. Deixe livres os 3 níveis logo abaixo.")
     elif row.kind in ["switch", "button", "piston", "sticky", "dispenser"]:
         var actions := {"switch": "Alternar sinal", "button": "Enviar pulso", "piston": "Mover pistão",
-            "sticky": "Mover pistão", "dispenser": "Soltar item"}
+            "sticky": "Mover pistão", "dispenser": "Acionar dispensador"}
         ui.manual = _panel_button(settings, "Manual", actions[row.kind], _use_panel_manual)
         if row.kind in ["piston", "sticky", "dispenser"]:
             ui.charge = _panel_label("BatteryStatus")
+        if row.kind == "dispenser":
+            _panel_label("DispenserGuide", "Flechas são disparadas; baldes usam a água da frente. Outros itens são ejetados.", Color("#ebe7d9"), true)
     elif row.kind == "repeater":
         ui.delay = _panel_button(settings, "SignalDelay", "Atraso do sinal", _delay)
 
-    if row.kind in SOURCES or row.kind in ["piston", "sticky", "hoist"]:
+    if row.kind in SOURCES or row.kind in ["piston", "sticky", "hoist", "dispenser"]:
         return ui
 
     var recipes := Recipes.recipes(row.kind)

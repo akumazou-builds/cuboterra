@@ -15,14 +15,19 @@ const CRANK_PIVOT := Vector3(-.041, .404, 0.0)
 const DIRECTIONAL := ["repeater", "inverter", "dispenser"]
 const FACE_RECESS := .0015
 
-enum Ink { OAK, END_GRAIN, IRON, FORGE, SOOT, COPPER, BRASS, RESIN, STONE, SIGNAL }
+enum Ink { OAK, END_GRAIN, IRON, FORGE, SOOT, COPPER, BRASS, RESIN, STONE, SIGNAL,
+    INSULATOR, SIGNAL_IDLE, SIGNAL_LIVE, COPPER_RIM, AMBER }
+const WIRE_FACES := [Vector3i.BACK, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN]
 
 # Tiles do atlas original, amostras pequenas só para metais e resina.
 const TILES := [Atlas.PLANKS, Atlas.OAK_LOG_TOP, Atlas.POLISHED, Atlas.FURNACE_TOP,
-    Atlas.BREWING_STAND, Atlas.ENERGY_OFF, Atlas.ENERGY_OFF, Atlas.ENCHANT_MINOR_RENEWAL_BOOK, Atlas.STONE, Atlas.ENERGY_ON]
+    Atlas.BREWING_STAND, Atlas.ENERGY_OFF, Atlas.ENERGY_OFF, Atlas.ENCHANT_MINOR_RENEWAL_BOOK, Atlas.STONE, Atlas.ENERGY_ON, Atlas.ENERGY_OFF, Atlas.ENERGY_OFF,
+    Atlas.ENERGY_OFF, Atlas.ENERGY_OFF, Atlas.ENERGY_ON]
 const SWATCH := {
     Ink.SOOT: Vector2i(15, 22), Ink.COPPER: Vector2i(9, 12), Ink.BRASS: Vector2i(10, 9),
     Ink.RESIN: Vector2i(10, 11), Ink.SIGNAL: Vector2i(16, 16),
+    Ink.INSULATOR: Vector2i(17, 24), Ink.SIGNAL_IDLE: Vector2i(13, 13),
+    Ink.SIGNAL_LIVE: Vector2i(15, 15), Ink.COPPER_RIM: Vector2i(13, 9), Ink.AMBER: Vector2i(13, 13),
 }
 
 static var _world_meshes: Dictionary[String, ArrayMesh] = {}
@@ -49,6 +54,25 @@ static func world_mesh(kind: String, extended: bool = false, sky_exposed: bool =
         key += ":%d" % phase
     if not _world_meshes.has(key):
         _world_meshes[key] = _make(kind, active, false, sky_exposed, phase)
+    return _world_meshes[key]
+
+
+## Um mesh compartilhado por máscara, potência e céu; jamais um mesh por célula.
+static func signal_cable_mesh(mask: int, active: bool, sky: bool) -> ArrayMesh:
+    var key := "signal-wire:%d:%d:%d" % [mask, int(active), int(sky)]
+    if not _world_meshes.has(key):
+        var pieces := []
+        _cable(pieces, active, mask)
+        _world_meshes[key] = _mesh(pieces, Ink.STONE, false, sky, .5, "cable")
+    return _world_meshes[key]
+
+
+static func conductor_mesh(mask: int, charged: bool, sky: bool) -> ArrayMesh:
+    var key := "power-wire:%d:%d:%d" % [mask, int(charged), int(sky)]
+    if not _world_meshes.has(key):
+        var pieces := []
+        _conductor(pieces, charged, mask)
+        _world_meshes[key] = _mesh(pieces, Ink.IRON, false, sky, 1.0, "", false)
     return _world_meshes[key]
 
 
@@ -228,15 +252,26 @@ static func _output_flag(parts: Array, x: float, y: float, active: bool, z: floa
 
 
 static func _switch(parts: Array, active: bool) -> void:
-    _front(parts,.762,.693,0,.525,Ink.END_GRAIN,.511,.031)
-    _front(parts,.309,.463,0,.537,Ink.FORGE,.534,.047)
-    _front(parts,.187,.161,0,.532,Ink.COPPER,.569,.075)
-    var sign_y := 1.0 if active else -1.0
-    for step in range(1,4):
-        _front(parts,.086,.077,0,.533 + sign_y*step*.058,Ink.IRON,.589 + step*.024,.076)
-    _front(parts,.171,.102,0,.533 + sign_y*.204,Ink.OAK,.693,.102)
-    _pilot(parts,.267,.348,active)
-    _nuts(parts, Ink.SOOT)
+    # Alavanca no topo: a sapata fica rente ao módulo legado e o manche muda
+    # de lado, além de cor. A base/salvamento do equipamento não mudam.
+    parts.append([Vector3(.49, .042, .64), Vector3(0, 1.022, 0), Ink.FORGE])
+    parts.append([Vector3(.34, .055, .39), Vector3(0, 1.053, 0), Ink.INSULATOR])
+    parts.append([Vector3(.226, .084, .152), Vector3(0, 1.091, 0), Ink.IRON])
+    for x in [-.162, .162]:
+        for z in [-.236, .236]:
+            parts.append([Vector3(.045, .022, .045), Vector3(x, 1.055, z), Ink.COPPER_RIM])
+    # O braço alto fica para trás e o baixo repousa à frente, legíveis sem cor.
+    var tilt := Basis(Vector3.RIGHT, -.36 if active else .93)
+    var pivot := Vector3(0, 1.107, 0)
+    parts.append([Vector3(.088, .213, .09), pivot + tilt * Vector3(0, .117, 0), Ink.IRON, tilt])
+    parts.append([Vector3(.174, .104, .138), pivot + tilt * Vector3(0, .252, 0), Ink.END_GRAIN, tilt])
+    parts.append([Vector3(.119, .018, .142), pivot + tilt * Vector3(0, .284, 0), Ink.COPPER_RIM, tilt])
+    for z in [-.258,.258]:
+        parts.append([Vector3(.08, .011, .059), Vector3(0, 1.051, z),
+            Ink.SIGNAL if active else Ink.SIGNAL_IDLE])
+    # Pequena placa frontal de nível; clicar no módulo continua acionando.
+    _front(parts,.283,.180,0,.556,Ink.SOOT,.511,.023)
+    _output_flag(parts,0,.556,active,.531)
 
 
 static func _repeater(parts: Array, active: bool, held: bool) -> void:
@@ -280,20 +315,68 @@ static func _plate(parts: Array, active: bool) -> void:
     _front(parts,.165,.039,0,.372,Ink.SIGNAL if active else Ink.SOOT,.536,.021)
 
 
-static func _cable(parts: Array, active: bool) -> void:
-    # Cruza o topo com uma emenda central e espelhos nas quatro faces.
-    var wire := Ink.SIGNAL if active else Ink.COPPER
-    parts.append([Vector3(.935,.034,.152), Vector3(0,.508,0), Ink.SOOT])
-    parts.append([Vector3(.152,.035,.935), Vector3(0,.508,0), Ink.SOOT])
-    parts.append([Vector3(.976,.024,.067), Vector3(0,.529,0), wire])
-    parts.append([Vector3(.067,.026,.976), Vector3(0,.528,0), wire])
-    parts.append([Vector3(.169,.037,.169), Vector3(0,.545,0), Ink.COPPER])
-    parts.append([Vector3(.084,.010,.084), Vector3(0,.567,0), Ink.SIGNAL if active else Ink.SOOT])
-    for side in [-1,1]:
-        parts.append([Vector3(.026,.095,.118), Vector3(side*.504,.472,0), Ink.COPPER])
-        parts.append([Vector3(.118,.094,.026), Vector3(0,.472,side*.504), Ink.COPPER])
-        parts.append([Vector3(.012,.042,.066), Vector3(side*.522,.477,0), wire])
-        parts.append([Vector3(.066,.042,.012), Vector3(0,.477,side*.522), wire])
+# Isolação azul no sinal: uma trilha sobre suportes de ardósia, sem saídas fictícias.
+static func _cable(parts: Array, active: bool, mask: int = 15) -> void:
+    var state := Ink.SIGNAL_LIVE if active else Ink.SIGNAL_IDLE
+    parts.append([Vector3(.166, .033, .166), Vector3(0, .516, 0), Ink.SOOT])
+    parts.append([Vector3(.125, .035, .125), Vector3(0, .535, 0), Ink.INSULATOR])
+    parts.append([Vector3(.064, .006, .064), Vector3(0, .556, 0), state])
+    if active: # Dois traços curtos distinguem nível alto inclusive sem cor.
+        for x: float in [-.042, .042]:
+            parts.append([Vector3(.016, .006, .069), Vector3(x, .556, 0), Ink.SIGNAL_LIVE])
+    for index in range(4):
+        var rising := (mask & (1 << (index + 6))) != 0
+        var falling := (mask & (1 << (index + 10))) != 0
+        if (mask & (1 << index)) == 0 and not rising and not falling:
+            continue
+        var facing := Vector3(WIRE_FACES[index])
+        _track_strip(parts, facing, .5, .11, .036, Ink.SOOT)
+        _track_strip(parts, facing, .525, .063, .024, state)
+        parts.append([Vector3(.105, .02, .105), facing * .325 + Vector3.UP * .523, Ink.INSULATOR])
+        # A perna sobe pela face voltada ao nível inferior. O cabo de cima
+        # fecha a junta pelo chão, sem desenhar duas tiras no mesmo espelho.
+        if rising:
+            var resin := Vector3(.118, 1.018, .024) if facing.z != 0.0 else Vector3(.024, 1.018, .118)
+            var trace := Vector3(.060, 1.015, .009) if facing.z != 0.0 else Vector3(.009, 1.015, .060)
+            parts.append([resin, facing * .488 + Vector3.UP * 1.018, Ink.SOOT])
+            parts.append([trace, facing * .472 + Vector3.UP * 1.018, state])
+    # O cabo empilhado, válido no circuito, recebe uma subida de lateral. Só o
+    # cabo inferior desenha o montante inteiro para não sobrepor o vizinho.
+    if mask & (1 << 4):
+        parts.append([Vector3(.07, .06, .48), Vector3(0, .531, -.258), state])
+        parts.append([Vector3(.103, .998, .024), Vector3(0, 1.027, -.504), Ink.SOOT])
+        parts.append([Vector3(.053, .998, .009), Vector3(0, 1.027, -.520), state])
+    if mask & (1 << 5):
+        parts.append([Vector3(.07, .06, .48), Vector3(0, .531, -.258), state])
+
+
+# Condutor de bateria: par de barramentos de cobre com isoladores claros.
+# O volume CBT1, a colisão e o bloco iluminado ficam intocados.
+static func _conductor(parts: Array, charged: bool, mask: int) -> void:
+    var copper := Ink.COPPER_RIM if charged else Ink.COPPER
+    parts.append([Vector3(.211, .021, .211), Vector3(0, 1.012, 0), Ink.SOOT])
+    parts.append([Vector3(.16, .024, .16), Vector3(0, 1.033, 0), Ink.INSULATOR])
+    parts.append([Vector3(.092, .011, .092), Vector3(0, 1.05, 0), Ink.AMBER if charged else Ink.COPPER])
+    for index in range(4):
+        if (mask & (1 << index)) == 0:
+            continue
+        var facing := Vector3(WIRE_FACES[index])
+        var aside := Vector3(facing.z, 0, -facing.x)
+        _track_strip(parts, facing, 1.009, .188, .015, Ink.SOOT)
+        for side in [-.053, .053]:
+            _track_strip(parts, facing, 1.019, .036, .022, copper, aside * side)
+        var clip := Vector3(.19, .022, .071) if facing.z != 0.0 else Vector3(.071, .022, .19)
+        parts.append([clip, facing * .338 + Vector3.UP * 1.022, Ink.INSULATOR])
+    if mask & 48:
+        for side in [-.053, .053]:
+            var height := 1.00 if (mask & 48) == 48 else .54
+            var y := .5 if height > .9 else (.735 if mask & 16 else .265)
+            parts.append([Vector3(.036, height, .017), Vector3(side, y, -.506), copper])
+
+
+static func _track_strip(parts: Array, facing: Vector3, y: float, width: float, height: float, ink: int, lateral := Vector3.ZERO) -> void:
+    var dim := Vector3(width, height, .506) if facing.z != 0.0 else Vector3(.506, height, width)
+    parts.append([dim, facing * .247 + Vector3.UP * y + lateral, ink])
 
 
 static func _hoist(parts: Array, open: bool, crank_phase: int) -> void:
@@ -338,7 +421,7 @@ static func _button(parts: Array, active: bool) -> void:
     _nuts(parts, Ink.COPPER)
 
 
-static func _mesh(pieces: Array, chassis: int, held: bool, sky: bool, height: float, kind: String) -> ArrayMesh:
+static func _mesh(pieces: Array, chassis: int, held: bool, sky: bool, height: float, kind: String, backing := true) -> ArrayMesh:
     if _cube.is_empty():
         var box := BoxMesh.new()
         box.size = Vector3.ONE
@@ -356,8 +439,9 @@ static func _mesh(pieces: Array, chassis: int, held: bool, sky: bool, height: fl
     var ports := not held and kind in DIRECTIONAL
     var roof_inset := FACE_RECESS if ports and kind != "dispenser" else 0.0
     var rear_inset := FACE_RECESS if ports else 0.0
-    pieces.push_front([Vector3(COVER,height+.005-roof_inset,COVER-rear_inset),
-        Vector3(0,(height-roof_inset)*.5,rear_inset*.5), chassis])
+    if backing:
+        pieces.push_front([Vector3(COVER,height+.005-roof_inset,COVER-rear_inset),
+            Vector3(0,(height-roof_inset)*.5,rear_inset*.5), chassis])
     for part: Array in pieces:
         var start := vertices.size()
         var ink: int = part[2]

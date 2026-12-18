@@ -2,6 +2,7 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Redesenha alavanca e cabos conectados no piso. O dispensador ganha estoque 3×3, disparo de flechas e manuseio de água.
 - Alinha jogador e moradores à cabeceira, com o corpo apoiado no colchão e câmera sob o teto.
 - Liga trilhos em rampa, facilita embarque e adiciona trilho energizado.
 - Exige irrigação na rebrota do trigo e mantém cavalos selados andando na área ativa.

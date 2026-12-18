@@ -39,10 +39,10 @@ func run() -> void:
         rows[cell + Vector3i.UP] = signal_row("switch", i, true)
         check(not SignalLogic.input_on(rows, cell), "dir %d ignora frente, lado e vertical" % i)
         rows[before] = signal_row("switch", (i + 2) % 4, true)
-        check(not SignalLogic.input_on(rows, cell), "dir %d ignora fonte virada para fora" % i)
+        check(SignalLogic.input_on(rows, cell), "dir %d alavanca atrás alimenta sem depender da rotação" % i)
         rows[before] = signal_row("switch", i, true)
         check(SignalLogic.input_on(rows, cell) and SignalLogic.needs_change(rows, cell),
-            "dir %d recebe só a saída ativa de trás apontada para a entrada" % i)
+            "dir %d recebe sinal ativo de trás" % i)
         check(not rows[cell].level and SignalLogic.step(rows, cell) and rows[cell].level,
             "dir %d a leitura não muda nível; step muda o repetidor" % i)
         check(not SignalLogic.needs_change(rows, cell) and not SignalLogic.step(rows, cell),
@@ -79,11 +79,11 @@ func run() -> void:
             "%s baixa não emite e não é controlada pela regra de step" % kind)
         source_fixture[source].level = true
         check(SignalLogic.input_on(source_fixture, cell) and SignalLogic.needs_change(source_fixture, cell),
-            "%s alta emite na direção apontada" % kind)
+            "%s alta emite para a entrada vizinha" % kind)
         check(not SignalLogic.step(source_fixture, source) and source_fixture[source].level,
             "%s só muda pelo controle externo de física/duração" % kind)
         source_fixture[source].dir = 0
-        check(not SignalLogic.input_on(source_fixture, cell), "%s apontada para fora não emite na entrada" % kind)
+        check(SignalLogic.input_on(source_fixture, cell), "%s continua emitindo mesmo virada para fora" % kind)
 
     var isolated := {cell: signal_row("inverter", 0, false)}
     check(SignalLogic.needs_change(isolated, cell) and SignalLogic.step(isolated, cell) and isolated[cell].level,
@@ -102,6 +102,7 @@ func run() -> void:
         and SignalLogic.delay_seconds(2) == 4.0 and SignalLogic.delay_seconds(-1) == 1.0
         and SignalLogic.delay_seconds(3) == 1.0, "índices 0, 1, 2 dão 1, 2 e 4s; inválido usa 1s")
     check_cables()
+    check_ground_links()
     print("Sinal industrial: ", passes, " verificações, ", fails, " falhas")
     quit(1 if fails else 0)
 
@@ -152,9 +153,12 @@ func check_cables() -> void:
     check(SignalLogic.recompute_cables(rows).is_empty() and rows[bottom].level,
         "a segunda fonte mantém a rede quando a primeira se apaga")
     rows[right_button].dir = 2
+    check(SignalLogic.recompute_cables(rows).is_empty() and rows[here].level,
+        "girar a fonte não corta a rede que ela alimenta")
+    rows[right_button].level = false
     changed = SignalLogic.recompute_cables(rows)
     check(changed.size() == cabled.size() and not rows[here].level and not rows[north].level
-        and not SignalLogic.input_on(rows, cable_input), "a última fonte virada para fora desliga toda a rede, inclusive a entrada")
+        and not SignalLogic.input_on(rows, cable_input), "a última fonte desativada desliga toda a rede, inclusive a entrada")
     rows[left_switch] = signal_row("inverter", 1, true)
     check(SignalLogic.recompute_cables(rows).size() == cabled.size() and rows[north].level,
         "inversor é fonte apenas pela saída direcional vigente")
@@ -185,3 +189,39 @@ func check_cables() -> void:
     many.erase(first)
     check(SignalLogic.recompute_cables(many).size() == 2048 and not many[origin + Vector3i.RIGHT * 2047].level,
         "rede longa desliga ao remover a única fonte ativa")
+
+func check_ground_links() -> void:
+    var lever := Vector3i(15, 62, -16)
+    var wire := lever + Vector3i.RIGHT
+    var side := wire + Vector3i.BACK
+    var step := wire + Vector3i.RIGHT
+    var upper := step + Vector3i.UP
+    var next := upper + Vector3i.RIGHT
+    var repeater := next + Vector3i.RIGHT
+    var output := repeater + Vector3i.RIGHT
+    var wrong := repeater + Vector3i.FORWARD
+    var solids := {step: true, upper + Vector3i.RIGHT + Vector3i.DOWN: true}
+    var solid := func(at: Vector3i) -> bool: return solids.has(at)
+    var rows := {
+        lever: signal_row("switch", 2, true), wire: cable_row(), side: cable_row(),
+        upper: cable_row(), next: cable_row(),
+        repeater: signal_row("repeater", 1, false), output: cable_row(), wrong: cable_row(),
+    }
+    check(SignalLogic.cable_links(rows, wire, solid).has(upper)
+        and SignalLogic.cable_links(rows, upper, solid).has(wire), "degrau com piso faz ligação nos dois sentidos")
+    check(SignalLogic.cable_links(rows, next, solid).has(repeater)
+        and SignalLogic.cable_links(rows, output, solid).has(repeater)
+        and not SignalLogic.cable_links(rows, wrong, solid).has(repeater), "desenho usa apenas as portas traseira e dianteira")
+    SignalLogic.recompute_cables(rows, solid)
+    check(rows[wire].level and rows[side].level and rows[upper].level and rows[next].level
+        and not rows[output].level and not rows[wrong].level, "entra pelos lados e pelo canto, sobe um bloco e preserva isolamento")
+    check(SignalLogic.step(rows, repeater), "solicitação chega à entrada traseira do repetidor")
+    SignalLogic.recompute_cables(rows, solid)
+    check(rows[output].level and not rows[wrong].level, "a frente do repetidor fala com o cabo sem alimentar o lado")
+    solids[wire + Vector3i.UP] = true
+    SignalLogic.recompute_cables(rows, solid)
+    check(not rows[upper].level and not rows[next].level, "teto sobre o cabo de baixo interrompe a subida nas duas direções")
+    solids.erase(wire + Vector3i.UP)
+    solids.erase(step)
+    SignalLogic.recompute_cables(rows, solid)
+    check(not rows[upper].level, "sem apoio lateral não inventa subida no vazio")
