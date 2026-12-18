@@ -12,6 +12,7 @@ signal alchemical_charge_requested(cell: Vector3i)
 const Ids = preload("res://scripts/core/ids.gd")
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
+const BedPose = preload("res://scripts/voxel/bed_pose.gd")
 const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
 
 const REACH := 5.0
@@ -627,16 +628,53 @@ func _rest(cell: Vector3i, id: int) -> void:
     player.set_process(false)
     _rest_pose = player._avatar.transform
     _rest_camera = player.camera.transform
-    var dir := Vector3(foot-head)
-    var center := Vector3(head)+Vector3(.5,.70,.5)+dir*.5
-    player._avatar.global_transform = Transform3D(Basis(Vector3.UP,atan2(-dir.x,-dir.z))*Basis(Vector3.RIGHT,PI*.5),center+dir*.9)
+    var rest_parts: Dictionary = {}
+    var joints: Array = player._knees + player._elbows
+    var joint_states: Array = []
+    for joint in joints:
+        joint_states.append([joint.pivot.rotation.x, joint.active])
+        joint.set_bend(0.0, false)
+    for part: Node3D in player._avatar_arms + player._avatar_legs + [player._avatar_head]:
+        rest_parts[part] = part.transform
+        part.rotation = Vector3.ZERO
+        part.scale = Vector3.ONE
+    player._avatar_head.position = Vector3.UP * player.EYE_STAND
+    for arm: Node3D in player._avatar_arms:
+        arm.position.y = 1.34
+    var right_hand: bool = player._held_world.visible
+    var left_hand: bool = player._left_world_item.visible
+    player._held_world.hide()
+    player._left_world_item.hide()
+
+    var dir := Vector3(foot - head)
+    var back := BedPose.rear_depth(player._avatar.get_child(0))
+    if player._armor[1][0].visible:
+        back = maxf(back, BedPose.rear_depth(player._armor[1][0]))
+    player._avatar.global_transform = BedPose.laid_on_bed(head, dir, player.EYE_STAND, back)
+    var head_back := BedPose.rear_depth(player._face_box)
+    if player._armor[0][0].visible:
+        head_back = maxf(head_back, BedPose.rear_depth(player._armor[0][0]))
+    player._avatar_head.position.z -= BedPose.head_lift(back, head_back)
     player._avatar.show()
     player._first_person_arm.hide()
     player._left_arm.hide()
-    player.camera.global_position = center+Vector3.UP*1.85+dir*.55
-    player.camera.look_at(center,-dir)
+
+    # Evita pôr a câmera acima do teto ou fora da cama em casas baixas.
+    var center := Vector3(head) + Vector3(.5, .61, .5) + dir * .5
+    var camera_offset := Vector3.UP * 1.28 + dir * .60
+    var roof: Dictionary = world.raycast(center, camera_offset, camera_offset.length(), true)
+    if not roof.is_empty():
+        camera_offset = camera_offset.normalized() * maxf(.28, float(roof.dist) - .16)
+    player.camera.global_position = center + camera_offset
+    player.camera.look_at(center, -dir)
     message.emit("Dormindo…")
     await get_tree().create_timer(1.6,false).timeout
+    for part: Node3D in rest_parts:
+        part.transform = rest_parts[part]
+    for index in joints.size():
+        joints[index].set_bend(joint_states[index][0], joint_states[index][1])
+    player._held_world.visible = right_hand
+    player._left_world_item.visible = left_hand
     player._avatar.transform = _rest_pose
     player._avatar.visible = player.camera_view != 0
     player.camera.transform = _rest_camera

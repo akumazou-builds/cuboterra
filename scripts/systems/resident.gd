@@ -3,6 +3,7 @@ extends Node3D
 const Ids = preload("res://scripts/core/ids.gd")
 const Body = preload("res://scripts/voxel/voxel_body.gd")
 const Nav = preload("res://scripts/systems/mob_navigation.gd")
+const BedPose = preload("res://scripts/voxel/bed_pose.gd")
 const Model = preload("res://scripts/systems/resident_model.gd")
 var knight := false
 var archer := false
@@ -44,6 +45,7 @@ var _door := Vector3i(0,-1,0)
 var _line := 0
 var _hurt_time := 0.0
 var sleeping := false
+var _rest_face_position := Vector3.ZERO
 var _returning := false
 var _entered := false
 var _retry := 0.0
@@ -119,6 +121,7 @@ func _wake(at: Vector3i = Vector3i.ZERO) -> void:
     sleeping = false
     _model.rotation = Vector3.ZERO
     _model.position = Vector3.ZERO
+    _model.get_node("Rosto").position = _rest_face_position
     body.height = who.height
     show()
     var stand: Vector3 = Vector3(at if at != Vector3i.ZERO else room.aisle) + Vector3(.5,.002,.5)
@@ -149,10 +152,16 @@ func _sleep() -> void:
     world.contacts.track(body)
     position = body.pos
     rotation.y = atan2(-dir.x,-dir.z)
-    _model.position = Vector3(0,.28,-(who.height-.86))
-    _model.rotation.x = PI*.5
-    for part in _model.get_children():
-        part.rotation.x = 0.0
+    for part: Node3D in _model.get_children():
+        part.rotation = Vector3.ZERO
+    var face: MeshInstance3D = _model.get_node("Rosto")
+    var torso: MeshInstance3D = _model.get_node("Tronco")
+    _rest_face_position = face.position
+    var scale_now := _model.scale.y
+    var person_back := BedPose.rear_depth(torso) * scale_now
+    var face_back := BedPose.rear_depth(face) * scale_now
+    _model.global_transform = BedPose.laid_on_bed(head, Vector3(dir), face.position.y + .27, person_back, scale_now)
+    face.position.z -= BedPose.head_lift(person_back, face_back) / scale_now
     manager.track(self)
     set_physics_process(false)
 

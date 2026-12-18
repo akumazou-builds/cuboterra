@@ -115,3 +115,12 @@ Janela Windows ainda não verificada.
 - Godot 4.8: rampa e direção 22/22; energizado 14/14; trilho plano/curvo e
   transporte 19/19. Os dados ferroviários v1 são lidos sem migração de mundos.
   Não regrave os novos trilhos em versões antigas.
+
+## Repouso na cama
+
+O travesseiro da malha vira a referência de orientação e apoio do jogador e
+do morador deitados. A câmera do repouso evita o teto e volta à posição
+anterior quando o personagem se levanta. IDs, cabeceiras e pés persistidos
+não mudam. A prova `check_bed_pose.gd` passou de 13/33 para 33/33 no
+Godot 4.8, com quatro orientações, clique nas duas metades e verificação do
+contato de costas e cabeça. Sem confirmação gráfica no Windows.

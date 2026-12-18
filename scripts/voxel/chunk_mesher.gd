@@ -379,6 +379,9 @@ func _emit_cross(b: int, x: int, y: int, local_y: int, z: int, hard: PackedByteA
             _oc.push_back(col)
         _oi.append_array(PackedInt32Array([qbase, qbase + 1, qbase + 2, qbase, qbase + 2, qbase + 3, qbase, qbase + 2, qbase + 1, qbase, qbase + 3, qbase + 2]))
 
+const BedPose = preload("res://scripts/voxel/bed_pose.gd")
+
+
 # Peças pequenas usam as mesmas texturas e o mesmo lote opaco da seção.
 func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: PackedByteArray, idx: int) -> void:
     var parts: Array[AABB] = []
@@ -420,7 +423,7 @@ func _detail(b: int, at: Vector3, sky: float, light: float, rect: Rect2, pad: Pa
                 for dz in [.09,.80]:
                     parts.append(AABB(Vector3(dx,0,dz),Vector3(.11,.13,.11)))
             parts.append(AABB(Vector3(.08,.23,.08),Vector3(.84,.18,.92 if bed_direction >= 0 else .89)))
-            parts.append(AABB(Vector3(.18,.41,.11),Vector3(.64,.09,.21)))
+            parts.append(AABB(BedPose.PILLOW_AT, BedPose.PILLOW_SIZE))
         Ids.TABLE, Ids.CHAIR, Ids.BENCH:
             var level := 0.84 if b == Ids.TABLE else 0.5
             var thickness := 0.15
