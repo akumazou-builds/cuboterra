@@ -930,11 +930,22 @@ func _update_water() -> void:
 
 
 ## Só empurra para fora ao nadar em direção a apoio seco e alcançável.
-## Consulta até três posições à frente, apenas na ação subir à superfície.
+## Consulta posições próximas, apenas na ação subir à superfície.
 func _water_has_exit(direction: Vector3, surface_y: float) -> bool:
     if direction.length_squared() < 0.01:
         return false
     direction = direction.normalized()
+    if _water_exit_along(direction, surface_y):
+        return true
+    # A colisão resolve X e Z separadamente: uma quina alta pode bloquear
+    # a diagonal, mas deixar um degrau seco livre em um de seus eixos.
+    if absf(direction.x) <= 0.2 or absf(direction.z) <= 0.2:
+        return false
+    return (_water_exit_along(Vector3(signf(direction.x), 0.0, 0.0), surface_y)
+        or _water_exit_along(Vector3(0.0, 0.0, signf(direction.z)), surface_y))
+
+
+func _water_exit_along(direction: Vector3, surface_y: float) -> bool:
     var level := floori(surface_y)
     for reach: float in [0.44, 0.72, 1.02]:
         var ahead: Vector3 = body.pos + direction * reach

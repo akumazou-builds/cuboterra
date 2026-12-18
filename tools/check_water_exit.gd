@@ -51,6 +51,23 @@ func _sample(game: Node3D, use_space: bool) -> Dictionary:
     _key(KEY_SPACE,false)
     return {"water_top_cell":water_y,"peak_y":peak_y,"wet_ticks":wet,"open_water_air_ticks":above_water,"impulses_y_over_5.8":impulse_hits,"pulse_positions":samples,"end":p.global_position}
 
+func _natural_corner(game: Node3D) -> bool:
+    var p: Node3D = game.player
+    p.teleport(Vector3(1.699, 40.60, 1.699))
+    p.rotation.y = atan2(-18.8, -14.8)
+    await physics_frame
+    await physics_frame
+    var began_wet: bool = p.in_water
+    _key(KEY_W, true)
+    _key(KEY_SPACE, true)
+    for i in 160:
+        await physics_frame
+    _key(KEY_W, false)
+    _key(KEY_SPACE, false)
+    print("Quina natural W+Espaço: ", p.global_position, " seco=", not p.in_water)
+    return began_wet and not p.in_water and p.global_position.z >= 2.2
+
+
 func _natural_shore(game: Node3D) -> bool:
     var p: Node3D = game.player
     p.teleport(Vector3(50.25, 40.5, 16.5))
@@ -114,10 +131,12 @@ func _run() -> void:
     var stays_in_water: bool = (jump.get("open_water_air_ticks", 999) == 0
         and jump.get("impulses_y_over_5.8", 999) == 0 and normal.get("impulses_y_over_5.8", 999) == 0)
     print("PASS" if stays_in_water else "FAIL", " mar aberto sem saltos repetidos")
+    var corner: bool = await _natural_corner(game)
+    print("PASS" if corner else "FAIL", " saída diagonal pela quina natural")
     var natural: bool = await _natural_shore(game)
     print("PASS" if natural else "FAIL", " saída na margem natural")
     var exits: bool = await _shore(game)
     print("PASS" if exits else "FAIL", " sai da água e anda dois blocos na margem")
     root.get_node("Sfx").stop_playback()
     await create_timer(.15).timeout
-    quit(int(not stays_in_water or not exits or not natural))
+    quit(int(not stays_in_water or not exits or not natural or not corner))

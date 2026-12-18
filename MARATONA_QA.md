@@ -32,3 +32,9 @@ evidência do render em janela no Windows.
   produzir. Agora passa pela entrada antes de mirar na bancada interna,
   sem mudar o terreno. Ensaio de jogo e comércio em
   `tools/check_village_smith_route.gd` e `tools/check_phase2.gd`.
+
+- Regressão encontrada no primeiro circuito natural: a quina submersa perto
+  de (1,7; 40,8; 1,7) bloqueava a mira diagonal do impulso apesar de haver
+  um degrau seco no eixo lateral. A procura usa o mesmo princípio de eixos
+  separados da colisão. Na seed 121126, a rota voltou de 2/6 para 6/6; os
+  quatro testes de água passaram, sem impulsos em água aberta.
