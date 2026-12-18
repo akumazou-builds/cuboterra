@@ -659,7 +659,7 @@ func _handle_use(delta: float) -> void:
     var s = inventory.get_stack(active_slot())
     var transport_id: int = s.id if s != null else Ids.AIR
     var railway: Node3D = get_parent().get("railway")
-    if transport_id in [Ids.MINE_TRACK, Ids.MINECART] and not is_instance_valid(railway):
+    if transport_id in [Ids.MINE_TRACK, Ids.POWERED_TRACK, Ids.MINECART] and not is_instance_valid(railway):
         if pressed:
             message.emit("Transporte sobre trilhos disponível em mundos solo.")
         return

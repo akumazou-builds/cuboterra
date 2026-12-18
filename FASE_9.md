@@ -100,3 +100,18 @@ fora da área ativa.
 Godot 4.8: irrigação 20/20, cavalo selado 14/14. O roteiro antigo de comércio
 e ferreiros teve as mesmas 10 falhas antes e depois; a safra no roteiro passou.
 Janela Windows ainda não verificada.
+
+## Carrinho, rampas e energia
+
+- Trilhos alinhados sobre pisos com um bloco de desnível montam uma rampa
+  reta automaticamente. Curvas no plano continuam funcionando; sem T ou curva
+  na rampa. O carrinho para se o cavaleiro não couber sob o teto.
+- Clique direito olhando para o carrinho embarca mesmo segurando trilho ou
+  carrinho na mão. W avança, S recua, Agachar desmonta. Ao embarcar, a
+  direção escolhe uma saída disponível, sem auto-inverter no fim do percurso.
+- O [trilho energizado](TRILHO_ENERGIZADO.md) funciona manualmente sem
+  carga. Com Condutor vizinho ligado à bateria, a partida acionada ou a
+  chegada nessa peça debita duas unidades para dar impulso.
+- Godot 4.8: rampa e direção 22/22; energizado 14/14; trilho plano/curvo e
+  transporte 19/19. Os dados ferroviários v1 são lidos sem migração de mundos.
+  Não regrave os novos trilhos em versões antigas.

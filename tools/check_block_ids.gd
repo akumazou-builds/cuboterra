@@ -83,6 +83,8 @@ func _check_constants() -> void:
         groups[408] = "INDUSTRIAL_PISTON INDUSTRIAL_STICKY INDUSTRIAL_BENCH INDUSTRIAL_PRESS INDUSTRIAL_CRUSHER INDUSTRIAL_HOPPER INDUSTRIAL_DISPENSER INDUSTRIAL_SWITCH INDUSTRIAL_REPEATER INDUSTRIAL_INVERTER INDUSTRIAL_PLATE INDUSTRIAL_BUTTON INDUSTRIAL_CABLE INDUSTRIAL_HOIST"
     if _item_cap() >= 429:
         groups[422] = "BOSS_EGG_FIRST"
+    if _item_cap() >= 432:
+        groups[429] = "MINE_TRACK MINECART POWERED_TRACK"
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for start: int in groups:
         var expected := start
@@ -97,6 +99,8 @@ func _check_constants() -> void:
 
 ## As poções estendem o catálogo, mas os quatro IDs de armadura não mudam.
 func _item_cap() -> int:
+    if Items.is_valid(431):
+        return 432
     if Items.is_valid(430):
         return 431
     if Items.is_valid(428):

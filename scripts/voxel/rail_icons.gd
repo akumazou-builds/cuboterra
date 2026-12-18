@@ -1,6 +1,7 @@
 extends RefCounted
 ## Ferro patinado e travessas de madeira, em píxeis lógicos 2×2.
 const INK := ["#00000000", "#45333a", "#896745", "#ab855a", "#52646b", "#84979a", "#bdc6bb"]
+const POWER := ["#00000000", "#45333a", "#764241", "#b55943", "#8d5d35", "#d6a347", "#ffda83"]
 const TRACK := [
     "0000000000000000","0004400000440000","0004600000640000","0014633333641000",
     "0014622222641000","0004600000640000","0004600000640000","0014633333641000",
@@ -14,10 +15,11 @@ const CART := [
 
 
 static func paint(image: Image, first: int) -> void:
-    for index in range(2):
+    for index in range(3):
         var tile := first + index
         var pos := Vector2i((tile & 15) * 32, (tile >> 4) * 32)
-        var art: Array = TRACK if index == 0 else CART
+        var art: Array = CART if index == 1 else TRACK
+        var palette: Array = POWER if index == 2 else INK
         for y in range(16):
             for x in range(16):
-                image.fill_rect(Rect2i(pos + Vector2i(x, y) * 2, Vector2i(2, 2)), Color(INK[int(art[y][x])]))
+                image.fill_rect(Rect2i(pos + Vector2i(x, y) * 2, Vector2i(2, 2)), Color(palette[int(art[y][x])]))

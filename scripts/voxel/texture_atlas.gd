@@ -38,6 +38,7 @@ const INDUSTRIAL_HOIST := 346
 const BOSS_EGG_FIRST := 347
 const MINE_TRACK := 354
 const MINECART := 355
+const POWERED_TRACK := 356
 const RailIcons = preload("res://scripts/voxel/rail_icons.gd")
 const EGG_ROWS := [2,3,4,4,5,5,6,6,6,6,6,5,4,2]
 const EGG_OUTLINE := Color("#422635")

@@ -30,6 +30,7 @@ const CENTER := Vector3(0.5, 0.0, 0.5)
 static var _material: StandardMaterial3D
 static var _track_cache: Dictionary[int, ArrayMesh] = {}
 static var _cart: ArrayMesh
+static var _powered_cache: Dictionary[ArrayMesh, ArrayMesh] = {}
 
 
 static func material() -> StandardMaterial3D:
@@ -83,6 +84,54 @@ static func track_mesh(mask: int) -> ArrayMesh:
         st.index()
         _track_cache[mask] = st.commit()
     return _track_cache[mask]
+
+
+static func slope_mesh(port: int) -> ArrayMesh:
+    var key := PORT_MASK + port
+    if not _track_cache.has(key):
+        var base := track_mesh(port | (1 << ((PORTS.find(port) + 2) % 4)))
+        var data := base.surface_get_arrays(0)
+        var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+        var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+        var rise := Vector3(direction(port))
+        for index in vertices.size():
+            vertices[index].y += .5 + (vertices[index] - CENTER).dot(rise)
+            normals[index] = (normals[index] - rise * normals[index].y).normalized()
+        data[Mesh.ARRAY_VERTEX] = vertices
+        data[Mesh.ARRAY_NORMAL] = normals
+        var mesh := ArrayMesh.new()
+        mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+        mesh.surface_set_material(0, material())
+        _track_cache[key] = mesh
+    return _track_cache[key]
+
+
+## Metal dourado e travessas de cobre no mesmo traçado, inclusive se a
+## geometria original for uma rampa. A cor identifica o tipo, não o saldo.
+static func powered_skin(source: ArrayMesh) -> ArrayMesh:
+    if _powered_cache.has(source):
+        return _powered_cache[source]
+    var mesh := ArrayMesh.new()
+    var colors := {
+        TRACK_BED: Color("#74433c"), TRACK_GRAIN: Color("#a65a43"),
+        RAIL_TOP: Color("#eaba65"), RAIL_SIDES: Color("#9a693f"), RAIL_SHADOW: Color("#68492e"),
+        BRONZE: Color("#d58854"),
+    }
+    for i in source.get_surface_count():
+        var arrays: Array = source.surface_get_arrays(i)
+        var vertices: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+        for j in vertices.size():
+            for key: Color in colors:
+                if vertices[j].is_equal_approx(key) or (
+                        absf(vertices[j].r - key.r) < .005 and absf(vertices[j].g - key.g) < .005
+                        and absf(vertices[j].b - key.b) < .005):
+                    vertices[j] = colors[key]
+                    break
+        arrays[Mesh.ARRAY_COLOR] = vertices
+        mesh.add_surface_from_arrays(source.surface_get_primitive_type(i), arrays)
+        mesh.surface_set_material(i, source.surface_get_material(i))
+    _powered_cache[source] = mesh
+    return mesh
 
 
 ## Adiciona a uma malha de chunk; chamar num SurfaceTool já em begin(TRIANGLES).
