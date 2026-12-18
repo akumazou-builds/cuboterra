@@ -159,8 +159,13 @@ func set_stack(s) -> void:
         _bar_fill.visible = false
 
 
+static func is_item_click(button: int) -> bool:
+    return button == MOUSE_BUTTON_LEFT or button == MOUSE_BUTTON_RIGHT
+
+
 func _gui_input(event: InputEvent) -> void:
     var mb := event as InputEventMouseButton
-    if mb != null and mb.pressed:
+    # A roda continua subindo até o ScrollContainer da lista.
+    if mb != null and mb.pressed and is_item_click(mb.button_index):
         slot_pressed.emit(self, mb.button_index)
         accept_event()

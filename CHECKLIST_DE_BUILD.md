@@ -6,6 +6,10 @@
 - Execute `build_windows.bat` na raiz. A auditoria dos fontes precede a exportação e a auditoria do EXE temporário.
 - Se falhar, confira a etapa na janela e `FINAL_GAME/compilacao.log`. O EXE anterior só é substituído depois de passar as duas auditorias.
 
+## Inventário
+
+- [x] Enviar eventos reais de roda sobre a paleta e a mochila na cena de jogo. Conferir que só cliques esquerdo e direito coletam itens da paleta.
+
 ## Ovos de chefes
 
 - [x] Auditar sete ícones, IDs 422–428 e 337 entradas no Criativo.

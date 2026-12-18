@@ -450,6 +450,8 @@ func _shift_stack(index: int) -> bool:
 
 
 func _on_slot_pressed(view, button: int) -> void:
+    if not SlotView.is_item_click(button):
+        return
     if button == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_SHIFT) and cursor == null and is_same(view.container, game.inventory.slots) and view.index < game.inventory.SIZE:
         _drag_from = null
         if _shift_stack(view.index):
@@ -919,6 +921,8 @@ func _build_palette(parent: VBoxContainer) -> void:
 
 
 func _on_palette_pressed(_view, button: int, item_id: int) -> void:
+    if not SlotView.is_item_click(button):
+        return
     var n: int = ItemDB.max_stack(item_id) if button == MOUSE_BUTTON_LEFT else 1
     var remaining: int = game.inventory.add_item(item_id, n)
     if remaining > 0:

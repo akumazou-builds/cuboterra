@@ -1,5 +1,9 @@
 # Histórico do Cuboterra
 
+## Inventário
+
+- Rolar sobre o catálogo Criativo não adiciona itens. A roda percorre a lista; clique direito coleta uma unidade e clique esquerdo coleta uma pilha.
+
 ## Iluminação dos modelos 3D
 
 - Configura a luz ambiente dos materiais usados pelos chefes, que ficavam pretos mesmo de dia. A noite continua mais escura; o terreno mantém o shader anterior.
