@@ -2,6 +2,9 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- F, quando livre, troca as pilhas das mãos sem mudar a mão ativa. K preserva a mecânica original. Ctrl+Q reconhece o modificador do próprio evento.
+- Agachar preserva o apoio ao andar junto de bordas, inclusive ao soltar a tecla de andar, sem impedir a descida de uma laje.
+
 - Ao acordar com o corredor bloqueado, moradores usam uma saída lateral livre ou permanecem na cama até que uma saída abra.
 - QA: corrige teto baixo de barco ocupado, impulsos ao nadar em água aberta e rota do ferreiro.
 - Redesenha alavanca e cabos conectados no piso. O dispensador ganha estoque 3×3, disparo de flechas e manuseio de água.

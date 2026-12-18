@@ -46,3 +46,13 @@ evidência do render em janela no Windows.
 - Barco com cavalo sob um teto que só o jogador consegue atravessar:
   `tools/playtest_transport_route.gd -- --horse-roof-probe`. O cavalo
   sai em local livre, sem duplicar e sem perder a sela nem a carga ao reabrir.
+
+## Controles
+
+- `tools/check_java_hands.gd`: ações na cena real, troca com F (inclusive um
+  slot vazio), metadados, K, carga de atalhos remapeados, foco do inventário,
+  contagem de objetos soltos com Q e Ctrl+Q, e troca durante alimentação.
+- `tools/check_sneak_edge.gd`: borda, inércia sem W, laje, remapeamento,
+  corrida, câmera e pausa com entradas no motor.
+- Faça a importação do projeto no Godot antes dos ensaios. Estes testes
+  são automatizados; eles não substituem uma execução física no Windows.

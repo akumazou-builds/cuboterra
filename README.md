@@ -211,6 +211,7 @@ Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos.
 | Quebrar ou atacar, usar ou colocar | Botão esquerdo, direito |
 | Abrir ou fechar inventário, alternar mão | E, K |
 | Alternar a mão sem mover itens | Shift + K |
+| Trocar as duas pilhas sem mudar a mão ativa | F, quando livre no seu mapa de teclas |
 | Abrir bancada, baú ou fornalha | Botão direito, sem agachar |
 | Equipar sela e montar | Botão direito com sela, depois botão direito novamente |
 | Cavalgar | WASD em relação à câmera, A/D para os lados, Espaço para saltar, Shift para desmontar |
@@ -224,7 +225,9 @@ A pé, E abre seu inventário mesmo de frente para uma bancada, baú ou fornalha
 
 Faça uma cópia dos mundos antes de testar. A versão 0.1.1 não conhece a carga da montaria e pode descartá-la ao salvar.
 
-K leva a pilha da mão ativa para a outra. Se ambas estiverem ocupadas, as pilhas trocam de lugar. Se a mão ativa estiver vazia, K ativa a outra sem mover itens.
+K leva a pilha da mão ativa para a outra. Se ambas estiverem ocupadas, as pilhas trocam de lugar. Se a mão ativa estiver vazia, K ativa a outra sem mover itens. F troca o slot selecionado e a mão secundária mesmo com um slot vazio, sem mudar a mão ativa. Se F já estiver atribuído nas configurações, a ação configurada tem prioridade. Q solta uma unidade e Ctrl+Q solta a pilha ativa.
+
+Agachado em terra, o personagem pode avançar um pouco sobre a borda sem perder o apoio. A proteção também vale se você soltar a tecla de andar mantendo o agachamento; não bloqueia salto nem natação.
 
 Shift + clique esquerdo move pilhas entre a barra rápida (1 a 9) e a mochila. Primeiro completa pilhas compatíveis. O que não couber fica na origem.
 

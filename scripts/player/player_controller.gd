@@ -981,6 +981,44 @@ func _water_exit_along(direction: Vector3, surface_y: float) -> bool:
     return false
 
 
+## Apoio embaixo da sola, com tolerância para lajes e escadas.
+## O jogador agachado pode espiar para fora do bloco sem largar o pé.
+func _sneak_support(at: Vector3) -> bool:
+    var lower := at.y - 0.55
+    var left: float = at.x - body.half_w
+    var front: float = at.z - body.half_w
+    var width: float = body.half_w * 2.0
+    for y in range(floori(lower), floori(at.y) + 1):
+        for z in range(floori(front + 0.004), ceili(front + width - 0.004)):
+            for x in range(floori(left + 0.004), ceili(left + width - 0.004)):
+                if world.get_block(x, y, z) < 0:
+                    continue
+                var thickness: float = world.collision_height(x, y, z, front, left, width)
+                if thickness > 0.0 and y + thickness >= lower and y + thickness <= at.y + 0.003:
+                    return true
+    return false
+
+
+func _sneak_axis(at: Vector3, along: Vector3) -> Vector3:
+    if along.is_zero_approx() or _sneak_support(at + along):
+        return along
+    var safe := 0.0
+    var beyond := 1.0
+    for _slice in 5:
+        var fraction := (safe + beyond) * 0.5
+        if _sneak_support(at + along * fraction):
+            safe = fraction
+        else:
+            beyond = fraction
+    return along * safe
+
+
+func _sneak_horizontal(displacement: Vector3) -> Vector3:
+    var x := _sneak_axis(body.pos, Vector3(displacement.x, 0.0, 0.0))
+    var z := _sneak_axis(body.pos + x, Vector3(0.0, 0.0, displacement.z))
+    return Vector3(x.x, displacement.y, z.z)
+
+
 func _update_sneak(want: bool) -> void:
     if want:
         sneaking = true
@@ -1098,6 +1136,10 @@ func _physics_process(delta: float) -> void:
     var displacement: Vector3 = (velocity + current) * delta
     if ballistic:
         displacement.y = vertical_step
+        if sneaking and was_floor and not want_jump and velocity.y <= 0.0 and not horizontal.is_zero_approx():
+            displacement = _sneak_horizontal(displacement)
+            velocity.x = displacement.x / maxf(delta, 0.001)
+            velocity.z = displacement.z / maxf(delta, 0.001)
     if spectator:
         world.contacts.remove(body)
         body.pos += displacement

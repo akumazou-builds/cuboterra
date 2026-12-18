@@ -191,6 +191,10 @@ func register_inputs() -> void:
         var alternate := InputEventKey.new()
         alternate.physical_keycode = KEY_V
         InputMap.action_add_event("camera_view", alternate)
+    if not bindings.values().has(KEY_F):
+        _bind_key("swap_offhand_java", KEY_F)
+    else:
+        _ensure_action("swap_offhand_java")
     _bind_mouse("attack", MOUSE_BUTTON_LEFT)
     _bind_mouse("use", MOUSE_BUTTON_RIGHT)
     for i in range(1, 10):

@@ -168,6 +168,21 @@ func _unhandled_input(event: InputEvent) -> void:
         if event.is_action_pressed("slot_%d" % (i + 1)):
             select(i)
             return
+    # F troca as pilhas sem alterar a mão ativa do Cuboterra.
+    if event.is_action_pressed("swap_offhand_java", false, true):
+        var primary = inventory.slots[selected]
+        var secondary = inventory.slots[inventory.OFF_HAND]
+        inventory.slots[selected] = secondary
+        inventory.slots[inventory.OFF_HAND] = primary
+        if primary != null or secondary != null:
+            _stop_mining()
+            if _eat_time > 0.0:
+                _eat_time = 0.0
+                _eat_sound_t = 0.0
+                progress_changed.emit(0.0, "")
+            inventory.changed.emit()
+        get_viewport().set_input_as_handled()
+        return
     if event.is_action_pressed("switch_hand"):
         if event is InputEventKey and event.shift_pressed:
             set_active_hand(1 - active_hand)
@@ -176,7 +191,7 @@ func _unhandled_input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
         return
     if event.is_action_pressed("drop_item"):
-        _drop_selected(Input.is_key_pressed(KEY_CTRL))
+        _drop_selected((event is InputEventKey and event.ctrl_pressed) or Input.is_key_pressed(KEY_CTRL))
 
 
 var _aim_revision := -1
