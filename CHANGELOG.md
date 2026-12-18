@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Adiciona verificações da ligação seca Ferruginosas → Fornalhas pelos controles, sem mudar a geração.
 - Revalida a jornada e os polimentos juntos em v3/CBT1; corrige uma declaração duplicada na fixture da Dona Brota, sem tocar produção. Acrescenta a checagem manual para janela.
 - Brocaço: o visor mostra a preparação em segmentos e o atordoamento em traço partido, sem mudar a investida, as poses ou a mira na broca.
 - Dona Brota: contorno fixo e raízes desenhadas no aviso, separados da erupção 3D. Pausa e saída limpam o efeito sem alterar o golpe.

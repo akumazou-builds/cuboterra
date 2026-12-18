@@ -888,6 +888,31 @@ quadros/RAM no i3. A passada manual está em CHECKLIST_DE_BUILD.md.
 A correção de uma variável duplicada na fixture da Dona Brota não
 muda o executável.
 
+### Travessia natural das Ferruginosas às Fornalhas
+
+Ensaio isolado em Sobrevivência/Pacífico, v3/CBT1, semente
+1557406479: 10 checagens da sessão com controles. Parte da
+posição de retorno do Selo da Magnetita e segue 143 passos até o
+altar de Ardelume, com 32 subidas de um bloco. O ponto inicial faz
+parte da preparação do save descartável; depois dele, toda a
+travessia usa movimento e salto, com streaming normal, sem
+teleporte, voo, mineração ou abertura artificial. Nenhum selo ou
+vitória foi fornecido ao teste. Ferrúm sai de cena antes de
+Ardelume aparecer; o novo altar só invoca ao clique direito.
+
+Uma cópia do checkpoint reabriu na mesma posição e com o altar opcional, sem criar selos, progresso ou chefe. Os 20 chunks CBT1, o manifesto, seu backup e as entidades ficaram byte a byte iguais (oito verificações).
+
+Este trecho reaproveita a geração existente e não cria corredor,
+marcadores, auto-salto, gravação automática ou migração. A prova
+não substitui a campanha consolidada de sete chefes, cujo log
+anterior ainda registra seis deslocamentos técnicos. Ainda faltam
+as outras ligações e uma passada de leitura em janela.
+
+`tools/check_ferrum_furnaces_route.gd` verifica geometria offline.
+`tools/check_phase5_ferrum_furnaces.gd` usa a cena e os controles.
+Rode ambos com o Godot 4.7.2 headless em perfis XDG separados e
+descartáveis.
+
 ## Proteção dos arquivos
 
 A escrita continua em CBT1. check_chunk_guard cobre 26 casos. Uma carga
