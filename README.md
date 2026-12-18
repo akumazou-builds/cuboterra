@@ -1,4 +1,4 @@
-# Cuboterra 0.1.3.5 · fase 5 em desenvolvimento
+# Cuboterra 0.1.3.5 · fase 5 encerrada nos fontes
 
 Consulte [FASE_5.md](FASE_5.md) para a progressão prevista e os testes desta versão em desenvolvimento.
 

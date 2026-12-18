@@ -31,14 +31,19 @@ static func move_cell(driver, cell: Vector3i, limit := 215, tolerance := 0.25) -
     return false
 
 
-static func guided_leg(driver, points: Array[Vector3i], name: String, report: Callable) -> bool:
+static func guided_leg(driver, points: Array[Vector3i], name: String, report: Callable, guard: RefCounted = null) -> bool:
     if points.size() < 2:
         return report.call(false, name + " não tem trajeto")
     var first: Vector3 = driver.game.player.global_position
     if first.distance_to(driver.feet(points.front())) >= 0.75:
         return report.call(false, name + " começa fora do primeiro pé: " + str(points.front()))
     for i in range(1, points.size()):
-        if not await move_cell(driver, points[i]):
+        var reached: bool
+        if guard == null:
+            reached = await move_cell(driver, points[i])
+        else:
+            reached = await guard.move_cell(points[i])
+        if not reached:
             return report.call(false, "%s travou na célula %d/%d: %s" % [name, i, points.size() - 1, points[i]])
         var prior := _region(points[i - 1])
         var next := _region(points[i])

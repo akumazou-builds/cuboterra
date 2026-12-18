@@ -1,6 +1,6 @@
 # Verificações da build
 
-## 0.1.3.5 · em desenvolvimento
+## 0.1.3.5 · encerrada nos fontes, validação em janela pendente
 
 - [x] Executar as 26 suítes nos fontes em e121439, inclusive o Criativo com 297 entradas e 210 receitas.
 
@@ -38,7 +38,10 @@
 - [x] Desafiar Odran no altar separado, testar coroa e troca de abertura, escudo, vitória única e pórtico após reabrir.
 - [x] Executar sete duelos e seis coletas legítimas no mesmo save novo em Sobrevivência/Pacífico, incluindo persistência e pórtico. Nenhum registro pré-carregado; quatro deslocamentos técnicos, com Mina → Grutas das Raízes e Ferruginosas → Fornalhas a pé após os respectivos selos.
 - [x] Terminar Odran no Normal em uma cópia do checkpoint real de seis selos e rito, com hostis ativos, e reabrir o pórtico.
-- [ ] Completar uma única campanha Normal contínua desde a superfície, as ligações restantes a pé e outra semente.
+- [ ] Completar uma campanha Normal desde a superfície, com os quatro cortes técnicos declarados. Na margem do Barão, testar guarda e resposta a hostis de longe com equipamento fabricável; não desabilitar a IA ou mudar a dificuldade.
+- [x] Verificar sítios aptos de outra semente sem inferir campanha completa.
+- [ ] Verificar em jogo as quatro ligações omitidas pelo teste e uma campanha completa em outra semente.
+- [x] Executar o gate Linux de fontes (`python tools/check_phase5_source_gate.py --godot /caminho/para/godot`).
 - [ ] Conferir o combate em janela.
 - [x] Percorrer Lumélia pelos controles, conferir lotes, vizinhos e apoio fixo, e reabrir com os mesmos bytes de terreno em v3/CBT1. O trial CBT2 permanece sem o tema.
 - [ ] Jogar em janela, da superfície à mina; verificar sinal visual e áudio da investida, as duas câmeras e a leitura do pedestal.

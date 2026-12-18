@@ -8,6 +8,7 @@ const Brota = preload("res://scripts/core/dona_brota_progress.gd")
 const Vitral = preload("res://scripts/core/vitral_progress.gd")
 const JourneyRoute = preload("res://tools/phase5_journey_route.gd")
 const GuidedWalk = preload("res://tools/phase5_guided_walk_input.gd")
+const CorridorGuard = preload("res://tools/phase5_corridor_normal_input.gd")
 
 const MINE_REGION := Vector2i(-2, 2)
 const MINE_KEY := "-2,2"
@@ -193,7 +194,10 @@ static func _mine_to_grotto(d) -> bool:
             regions.append(region)
     roots.interior_entered.connect(note_entry)
     d.game.player.moved_cell.connect(note_region)
-    var walked := await GuidedWalk.guided_leg(d, points, "Mina→Raízes", Callable(d, "result"))
+    var guard = CorridorGuard.new(d) if d.game.difficulty == 2 else null
+    var walked := await GuidedWalk.guided_leg(d, points, "Mina→Raízes", Callable(d, "result"), guard)
+    if guard != null:
+        guard.close()
     roots.interior_entered.disconnect(note_entry)
     d.game.player.moved_cell.disconnect(note_region)
     if not walked:

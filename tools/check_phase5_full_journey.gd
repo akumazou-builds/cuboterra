@@ -8,6 +8,7 @@ const Early = preload("res://tools/chain_early_bosses.gd")
 const Late = preload("res://tools/phase5_chain_fights_late.gd")
 const JourneySave = preload("res://tools/phase5_seven_journey_save.gd")
 const Rest = preload("res://tools/phase5_full_journey_rest.gd")
+const NormalOdran = preload("res://tools/phase5_odran_normal_input.gd")
 const MineRoute = preload("res://tools/phase5_journey_route.gd")
 const LakeFixture = preload("res://tools/check_silent_lakes_scene.gd")
 const RustFixture = preload("res://tools/check_rust_gallery_scene.gd")
@@ -403,6 +404,23 @@ func opening_without_spend() -> bool:
         "RMB no rito arma o mesmo Jardim sem consumir selos ou invocar Odran automaticamente")
 
 
+func duel_chain_odran() -> bool:
+    # Pacífico ainda força um controle positivo dentro da coroa e prova a
+    # abertura e o bloqueio. No Normal não planta o jogador sob dois ataques.
+    if chain_difficulty != 2:
+        return await late.fight(game, &"odran")
+    var actor := palace_actor()
+    if not is_instance_valid(actor) or actor != game.mobs.encounter_actor:
+        return false
+    var observed := {"wins": 0}
+    actor.defeated.connect(func() -> void: observed.wins += 1)
+    var pilot := NormalOdran.new()
+    var verify_travel := func() -> bool:
+        return stray_teleports == 0 and game.world_id == world_id and hop_log.size() == CUT_AFTER.size()
+    return await pilot.fight(self, actor, GARDEN_REGION, feet(ENDING_STRIKE), verify_travel) \
+        and observed.wins == 1 and warn_samples.size() > 0 and ring_steps > 0 and ring_valid
+
+
 func odran_leg() -> bool:
     if not result(await region_hop("Ardelume → corredor do Jardim", GARDEN_ROUTE.front()),
             "último corte termina no corredor antes do Jardim, não no altar"):
@@ -428,7 +446,7 @@ func odran_leg() -> bool:
             "só o clique no altar leste invoca Odran"):
         return false
     chain_stage_label = "duelo Odran"
-    if not result(await late.fight(game,&"odran") and await wait_palace_restored(),
+    if not result(await duel_chain_odran() and await wait_palace_restored(),
             "Odran vencido por Input; queda termina e o pórtico reaparece"):
         return false
     if not result(palace_trophy_counts(game.inventory) == fixed_trophy_counts, "os seis troféus continuam todos na mochila"):

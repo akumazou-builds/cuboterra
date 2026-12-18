@@ -1,9 +1,56 @@
 # Cuboterra 0.1.3.5 · Os Reinos Sob a Terra
 
 Base da branch dev/0.1.3.5 em 36a6faaaf6efdf242d228b745f68f9aa9824a998.
-Godot Standard 4.7.2, GDScript e GL Compatibility. Fase 5 de 9 em desenvolvimento.
+Godot Standard 4.7.2, GDScript e GL Compatibility.
+Fechamento do escopo entregue nos fontes; validação gráfica e release pendentes.
 
-## Percurso planejado
+## Fechamento nos fontes
+
+O escopo integrado é uma mina com chave, portão e atalho, sete
+ambientes subterrâneos, sete chefes opcionais da progressão, seis
+selos naturais, ritual e pórtico restaurado. O Brocaço começa ao
+entrar em sua arena com a chave; os outros encontros têm interação
+voluntária. Foram conferidos inventário, pausas, descarregamento
+local, a reabertura de mundos e a compatibilidade do armazenamento.
+Não equivale a uma release nem a um executável exportado.
+
+- **Pacífico:** a campanha anterior completou 140/140 checagens,
+  num save novo da superfície ao pórtico reaberto. Mina → Raízes
+  e Ferruginosas → Fornalhas foram percorridos pelos controles.
+- **Normal:** o duelo final passou 12/12 ao retomar uma cópia legítima dos
+  seis selos e do rito. Em duas novas tentativas contínuas, a primeira morreu
+  no caminho da Mina (1/7); a segunda atravessou a ligação e obteve três
+  selos, mas morreu sob pressão de hostis no duelo do Barão (3/7). Não foi
+  comprovada uma campanha contínua no Normal.
+- **Outra semente:** 121126 passou 47/47 verificações geométricas locais. O
+  gerador agora estabiliza apenas areia/cascalho no primeiro teto acima da
+  folga da rampa, sem mover o traçado ou alterar água. Os 35 passos ficaram
+  livres após o assentamento; arquivos previamente gravados não são reparados
+  nem convertidos.
+- **Regressão:** o gate de fontes passou 8/8 suítes no Godot 4.7.2 headless.
+  As auditorias independentes de armazenamento, aparência no motor, ícones e
+  áudio digital complementam a campanha. Os 84 chunks percorridos na
+  referência Pacífico mantiveram blocos e biomas idênticos no gerador antes e
+  depois do ajuste da rampa.
+  O relatório do Criativo confere 303 IDs e 210 receitas.
+- **Sem mudanças de formato:** mundos normais continuam v3/CBT1.
+  CBT2 é um trial isolado; não migra mundos existentes. Mundos
+  pré-Lagos podem ficar em 5/6, sem um lago ou selo inserido à força.
+
+Os quatro cortes restantes são artifícios do teste automatizado,
+não atalhos oferecidos ao jogador. Não se provou a viagem a pé
+dessas quatro ligações nem uma campanha inteira na segunda semente.
+A lista de janela no i3 ainda vale: imagem, som audível, tempo de
+quadro e pico de memória com renderização. O pico Linux de 498 MiB
+foi de uma execução curta headless, não RAM no Windows nem VRAM.
+O objetivo de 3,33 ms e 4 GB no hardware de referência não foi medido.
+
+O plano original abaixo era mais amplo: esta revisão não entrega
+lava nas Fornalhas, um sistema amplo de novas ruínas e armadilhas
+nem a restauração de um palácio inteiro. Lumélia é ambientação e a
+vitória final restaura o pórtico visual, mantendo a passagem livre.
+
+## Percurso planejado (histórico)
 
 Entrar por uma galeria, explorar as Grutas das Raízes, minerar e alcançar a
 Mina do Sino Partido. Resolver um mecanismo, enfrentar Brocaço, coletar a

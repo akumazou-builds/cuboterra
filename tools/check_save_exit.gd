@@ -17,6 +17,8 @@ func run() -> void:
         printerr("Use um XDG_DATA_HOME descartável.")
         quit(1)
         return
+    # Este teste não usa áudio. Evita iniciar a música no driver Dummy.
+    root.get_node("Sfx").stop_playback()
     var saves := root.get_node("SaveManager")
     var manager := root.get_node("Game")
     var id: String = saves.create_world("QA save e saída", 1557406479, 0, 2, 2)

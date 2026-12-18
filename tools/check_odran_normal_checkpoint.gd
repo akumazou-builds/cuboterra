@@ -5,9 +5,7 @@ extends "res://tools/check_odran_scene.gd"
 ## SHA-256 do world.json da cópia de um checkpoint verdadeiro, pós-rito/pré-Odran.
 ## A rota desta fixture é a semente de referência e o patamar final de GARDEN_ROUTE.
 const JourneySave = preload("res://tools/phase5_seven_journey_save.gd")
-const Rest = preload("res://tools/phase5_full_journey_rest.gd")
-const FIGHT_BUDGET_MS := 125_000
-const ATTACK_INTERVAL_MS := 1060
+const NormalInput = preload("res://tools/phase5_odran_normal_input.gd")
 
 var travel_events := 0
 var hostile_hurts := 0
@@ -15,7 +13,6 @@ var ring_hurts := 0
 var hostile_strikes := 0
 var boss_strikes := 0
 var threats_seen := {}
-var attack_at := -ATTACK_INTERVAL_MS
 var hp_before_hit := 20.0
 var velocity_before_hit := Vector3.ZERO
 var victory_events := 0
@@ -65,16 +62,6 @@ func log_pressure_hit() -> void:
         " pés=", at, " fase=", boss.phase if is_instance_valid(boss) else &"fora do duelo")
 
 
-func select_sword() -> bool:
-    for slot: int in [game.interaction.selected, 0, 3, 4]:
-        var stack = game.inventory.get_stack(slot)
-        if stack != null and stack.id == Ids.SWORD_IRON:
-            if game.interaction.selected != slot:
-                await press("slot_%d" % (slot + 1))
-            return game.interaction.selected == slot
-    return false
-
-
 func approach_pressure() -> bool:
     for cell: Vector3i in TO_PALACE_ALTAR:
         var point := feet(cell)
@@ -91,80 +78,13 @@ func approach_pressure() -> bool:
     return not game.stats.dead and game.player.body.on_floor and not game.player.flying and not game.player.in_water
 
 
-func observe_threats() -> void:
-    var at: Vector3 = game.player.global_position
-    for mob in game.mobs.mobs:
-        if not is_instance_valid(mob) or mob.hp <= 0.0 or mob.global_position.distance_squared_to(at) > 64.0:
-            continue
-        var id: int = mob.get_instance_id()
-        if not threats_seen.has(id):
-            threats_seen[id] = true
-            print("NORMAL HOSTIL ", "esqueleto" if mob.skeleton else "zumbi", " visto no raio de 8 blocos ",
-                " posição=", mob.global_position, " jogador=", at)
-
-
 func fight_in_normal(actor: Node3D) -> bool:
-    # Lugar natural, dentro da sala e alcance da espada, fora da frente.
-    # Se um adversário deslocar os pés, a IA de teste retorna por Input.
-    var anchor := feet(ENDING_STRIKE)
-    var deadline := Time.get_ticks_msec() + FIGHT_BUDGET_MS
-    var next_threat_check := 0
-    var intruder: Node3D
-    var next_food_check := 0
-    while Time.get_ticks_msec() < deadline and not game.stats.dead:
-        if OdranProgress.is_defeated(game.meta, GARDEN_REGION):
-            stop_motion()
-            return true
-        if not is_instance_valid(actor) or travel_events > 0 or game.player.flying:
-            break
-        var now := Time.get_ticks_msec()
-        if now >= next_threat_check:
-            # Amostragem restrita ao QA em execução; nada entra no jogo.
-            next_threat_check = now + 135
-            observe_threats()
-            intruder = Rest.visible_hostile(game, true)
-        if now >= attack_at + ATTACK_INTERVAL_MS and is_instance_valid(intruder):
-            var reach: Vector3 = Rest._find_clear_shot(game, intruder, game.interaction.REACH)
-            if reach.is_finite():
-                stop_motion()
-                attack_at = now
-                if await Rest.repel(self, intruder):
-                    hostile_strikes += 1
-                    print("NORMAL DEFESA golpe normal no hostil; total=", hostile_strikes)
-                continue
-        if not steer_to(anchor, 0.12):
-            await physics_frame
-            continue
-        if now >= next_food_check and game.stats.health < 13.0 and game.stats.hunger < 18.0 and not is_instance_valid(intruder):
-            next_food_check = now + 4700
-            if await Rest._eat_once(self) == 1:
-                print("NORMAL RECUPERAÇÃO bife pelo uso; hp=", game.stats.health, " fome=", game.stats.hunger)
-            if not await select_sword():
-                return false
-            continue
-        if now >= attack_at + ATTACK_INTERVAL_MS and actor.phase == &"exposed":
-            if not await select_sword():
-                break
-            var hp: float = actor.hp
-            if can_strike_from_here(actor):
-                stop_motion()
-                attack_at = now
-                await press("attack")
-                if is_instance_valid(actor) and actor.hp < hp:
-                    boss_strikes += 1
-                    print("NORMAL ODRAN golpe regular anterior=", hp, " atual=", actor.hp,
-                        " fase=", actor.phase, " pés=", game.player.global_position)
-        await physics_frame
-    print("NORMAL DUELO parou após espera máx=", FIGHT_BUDGET_MS, " morte=", game.stats.dead,
-        " chefe_hp=", actor.hp if is_instance_valid(actor) else -1.0, " jogador_hp=", game.stats.health,
-        " fase=", actor.phase if is_instance_valid(actor) else &"ausente", " pés=", game.player.global_position)
-    stop_motion()
-    return false
-
-
-func can_strike_from_here(actor: Node3D) -> bool:
-    look_at_point(actor.global_position + Vector3.UP * 1.14)
-    return can_strike(actor)
+    var pilot := NormalInput.new()
+    var won := await pilot.fight(self, actor, GARDEN_REGION, feet(ENDING_STRIKE), func() -> bool: return travel_events == 0)
+    hostile_strikes = pilot.hostile_strikes
+    boss_strikes = pilot.boss_strikes
+    threats_seen = pilot.threats_seen
+    return won
 
 
 func checkpoint_entry(expected_sha: String) -> Vector3:

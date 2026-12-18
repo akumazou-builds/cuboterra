@@ -1,6 +1,6 @@
 # Próximos passos
 
-## 0.1.3.5 · em desenvolvimento
+## 0.1.3.5 · encerrada nos fontes, validação gráfica pendente
 
 A Mina do Sino Partido é a entrada da jornada de chefes. Conferir em
 janela a descoberta pela superfície, a leitura do visor de Brocaço
@@ -18,10 +18,11 @@ espuma do Barão das Comportas e a volta ao seco. A geometria foi
 conferida; a aparência real ainda não. O Selo da Maré já pode ser
 coletado de um Barão vencido.
 Sete chefes, seis selos, ritual e vitória final passaram em um mundo
-novo em Sobrevivência/Pacífico, com atalhos técnicos entre regiões.
-No Normal, o fim foi comprovado ao retomar uma cópia intacta do mesmo
-save com seis selos e rito. Ainda faltam uma rodada contínua no Normal,
-ligações entre regiões a pé, outra semente e validação em janela.
+novo em Sobrevivência/Pacífico. Duas ligações têm teste a pé e quatro
+transferências restantes pertencem apenas ao roteiro automatizado.
+Veja a conclusão no Normal e a sonda de segunda semente em
+[FASE_5.md](FASE_5.md); falta a validação em janela no i3. Lava e
+a ampliação de ruínas e armadilhas não entraram no escopo entregue.
 No controle pré-Lagos, o Barão não existe e a Maré pode faltar mesmo com
 as outras cinco coletas. Uma rota de compatibilidade, se for planejada
 no futuro, deve ser separada; não converter gerador ou água em silêncio.
