@@ -23,9 +23,21 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
 
 ## Comandos e mecânicas solo
 
-[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 40 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
+[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 41 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
+
+## Borda do mundo
+
+`/worldborder get/set/add/center` define um limite horizontal persistente
+para o jogador sem montaria no solo comum. Mundos antigos não ganham borda
+automaticamente. O limite não teleporta o jogador: se ficar do lado de fora
+após encolher ou mover a borda, ele ainda pode voltar. Não afeta teleporte,
+montarias, criaturas e edição de terreno. Sem parede visual, dano ou transições.
 
 ## Validação
+
+- Borda na Godot 4.8 (janela Linux com renderer Compatibility): deslocamento
+  a pé em X e Z, voo, retorno após reduzir/mover a borda e reabertura do
+  mundo descartável. Regressões de natação, montarias e chat passaram.
 
 - `tools/check_localization.gd`: 23 verificações com a cena principal e a
   pausa reais, incluindo os quatro idiomas, interpolação, nomes literais,

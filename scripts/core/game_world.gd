@@ -33,6 +33,8 @@ const NO_INDUSTRIAL_STORAGE := Vector3i(0, -1, 0)
 const ALCHEMICAL_CHARGE := 6
 const InventoryScript = preload("res://scripts/player/inventory.gd")
 const ExperienceScript = preload("res://scripts/systems/player_experience.gd")
+const WorldBorderScript = preload("res://scripts/systems/command_world_border.gd")
+var _command_world_border: WorldBorderScript
 const EXPERIENCE_SAVE_KEY := "player_experience_v1"
 const StatsScript = preload("res://scripts/player/player_stats.gd")
 const InteractionScript = preload("res://scripts/player/player_interaction.gd")
@@ -170,6 +172,8 @@ func _ready() -> void:
     if not _lan_mode and not hunger_games and not solo_spectator:
         experience = ExperienceScript.new()
         experience.restore(meta.get(EXPERIENCE_SAVE_KEY))
+        _command_world_border = WorldBorderScript.new()
+        _command_world_border.restore(meta.get(WorldBorderScript.SAVE_KEY))
     creative = not _lan_mode and int(meta.get("mode", 0)) == Ids.MODE_CREATIVE
     difficulty = Ids.world_difficulty(meta)
     play_time = float(meta.get("play_time", 0.0))
@@ -533,6 +537,18 @@ func _build_environment() -> void:
     add_child(we)
 
 
+func command_world_border_get_diameter() -> float:
+    return WorldBorderScript.DEFAULT_DIAMETER if _command_world_border == null else _command_world_border.diameter
+
+
+func command_world_border_set_diameter(value: float) -> bool:
+    return _command_world_border != null and _command_world_border.set_diameter(value)
+
+
+func command_world_border_set_center(value: Vector2) -> bool:
+    return _command_world_border != null and _command_world_border.set_center(value)
+
+
 func _build_world(chunk_format: int) -> void:
     world = VoxelWorldScript.new()
     world.name = "VoxelWorld"
@@ -558,6 +574,7 @@ func _build_player() -> void:
     player = PlayerScript.new()
     player.name = "Player"
     player.world = world
+    player.body.movement_border = _command_world_border
     player.inventory = inventory
     player.spectator = spectator
     player.flying = spectator
@@ -1764,6 +1781,8 @@ func save_game() -> bool:
     meta["statistics"] = action_stats
     if experience != null and (experience.level > 0 or experience.points > 0 or meta.has(EXPERIENCE_SAVE_KEY)):
         meta[EXPERIENCE_SAVE_KEY] = experience.save_state()
+    if _command_world_border != null and _command_world_border.active:
+        meta[WorldBorderScript.SAVE_KEY] = _command_world_border.save_state()
     meta["spectator"] = spectator
     meta["time_of_day"] = sky.time_of_day
     meta["difficulty"] = difficulty

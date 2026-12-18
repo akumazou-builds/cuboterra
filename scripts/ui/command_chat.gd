@@ -31,6 +31,7 @@ const COMMANDS := {
     "setworldspawn": "/setworldspawn [x y z]",
     "spawnpoint": "/spawnpoint [@s] [x y z]",
     "gamerule": "/gamerule [rule] [true|false]",
+    "worldborder": "/worldborder <get|set <diameter>|add <delta>|center <x> <z>>",
     "item": "/item replace entity @s <slot> <with <item> [count]|from entity @s <slot>>",
     "playsound": "/playsound <sound> <source> @s [x y z [volume [pitch]]]",
     "stopsound": "/stopsound @s [source|* [sound]]",
@@ -254,6 +255,8 @@ func _help(args: PackedStringArray) -> String:
                 return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait"
             if key == "effect":
                 return _usage(key) + "\n" + tr("Efeitos disponíveis: %s.") % ", ".join(PlayerStats.EFFECTS)
+            if key == "worldborder":
+                return _usage(key) + "\n/worldborder get\n/worldborder center ~ ~\n/worldborder set 64\n/worldborder add -8"
             if key == "experience":
                 return _usage(key) + "\n/xp add @s 7 points\n/xp query @s levels"
             if key == "enchant":
@@ -302,6 +305,8 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandSpawn.execute(game, key, args)
         "gamerule":
             return CommandGameRules.apply(game, args)
+        "worldborder":
+            return _worldborder(args)
         "item":
             return CommandItem.apply(game, args, _item_id)
         "summon":
@@ -397,6 +402,46 @@ func _command(text: String, depth: int = 0) -> String:
             var message := " ".join(args.slice(1))
             return tr("* Você %s") % message if key == "me" else tr("[Você] %s") % message
     return tr("Comando desconhecido. Use /help.")
+
+
+func _worldborder(args: PackedStringArray) -> String:
+    const KEY := "worldborder"
+    if game.hunger_games or game.player.spectator or not game.started or game._leaving:
+        return tr("Comando indisponível. Use /help.")
+    if args.size() < 2:
+        return _usage(KEY)
+    match args[1]:
+        "get":
+            if args.size() == 2:
+                return tr("Diâmetro da borda do mundo: %.2f blocos.") % game.command_world_border_get_diameter()
+        "set", "add":
+            if args.size() != 3 or not args[2].is_valid_float():
+                return _usage(KEY)
+            var change := float(args[2])
+            var previous: float = game.command_world_border_get_diameter()
+            var diameter := change + previous if args[1] == "add" else change
+            if not is_finite(diameter):
+                return tr("O diâmetro da borda deve estar entre 1 e 60.000.000 de blocos.")
+            # Um delta zero não ativa a borda num mundo que ainda não a usa.
+            if args[1] == "add" and diameter == previous:
+                return tr("Diâmetro da borda do mundo: %.2f blocos.") % previous
+            if not game.command_world_border_set_diameter(diameter):
+                return tr("O diâmetro da borda deve estar entre 1 e 60.000.000 de blocos.")
+            return tr("Diâmetro da borda do mundo: %.2f blocos.") % game.command_world_border_get_diameter()
+        "center":
+            if args.size() != 4:
+                return _usage(KEY)
+            var p: Vector3 = game.player.global_position
+            var x := _coordinate(args[2], p.x)
+            var z := _coordinate(args[3], p.z)
+            const CENTER_LIMIT := 29999984.0
+            if not is_finite(x) or not is_finite(z) or absf(x) > CENTER_LIMIT or absf(z) > CENTER_LIMIT:
+                return tr("O centro da borda exige coordenadas X/Z válidas entre −29.999.984 e 29.999.984.")
+            var center := Vector2(x, z)
+            if not game.command_world_border_set_center(center):
+                return tr("O centro da borda exige coordenadas X/Z válidas entre −29.999.984 e 29.999.984.")
+            return tr("Centro da borda do mundo: X %.2f · Z %.2f.") % [center.x, center.y]
+    return _usage(KEY)
 
 
 func _village() -> String:

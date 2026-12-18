@@ -4,6 +4,7 @@ extends RefCounted
 
 const Ids = preload("res://scripts/core/ids.gd")
 const EPS := 0.001
+const WorldBorder = preload("res://scripts/systems/command_world_border.gd")
 
 ## Centro da base da caixa.
 var pos: Vector3 = Vector3.ZERO
@@ -13,23 +14,43 @@ var on_floor: bool = false
 var blocked_x: bool = false
 var blocked_y: bool = false
 var blocked_z: bool = false
+var border_blocked_x: bool = false
+var border_blocked_z: bool = false
+var movement_border: WorldBorder
 
 
 func move(world, motion: Vector3, actor := false, steer := false, full_half_step := false) -> void:
     blocked_x = false
     blocked_y = false
     blocked_z = false
+    border_blocked_x = false
+    border_blocked_z = false
     on_floor = false
     var m: float = maxf(absf(motion.x), maxf(absf(motion.y), absf(motion.z)))
     var steps: int = maxi(1, ceili(m / 0.4))
     var step: Vector3 = motion / float(steps)
+    var has_border := movement_border != null and movement_border.active
     for i in range(steps):
         var old := pos
-        _axis(world, 1, step.y)
-        _axis(world, 0, step.x, full_half_step)
-        _axis(world, 2, step.z, full_half_step)
+        var allowed := step
+        if has_border:
+            var proposed := old + step
+            var limited := movement_border.restrict_step(old, proposed)
+            if limited.x != proposed.x:
+                border_blocked_x = true
+                allowed.x = limited.x - old.x
+            if limited.z != proposed.z:
+                border_blocked_z = true
+                allowed.z = limited.z - old.z
+        _axis(world, 1, allowed.y)
+        _axis(world, 0, allowed.x, full_half_step)
+        _axis(world, 2, allowed.z, full_half_step)
         if actor:
             world.contacts.resolve(world,self,old,steer)
+
+
+func contact_step_allowed(from: Vector3, to: Vector3) -> bool:
+    return movement_border == null or not movement_border.active or movement_border.restrict_step(from, to) == to
 
 
 func _axis(world, axis: int, amount: float, full_half_step := false) -> void:

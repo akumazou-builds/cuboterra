@@ -1388,3 +1388,7 @@ Use dispersão de 0 a 2, velocidade de 0 a 1 e quantidade de 1 a 24.	Use spread 
 Escolha um ponto livre e carregado, a até 32 blocos de você.	Choose a clear, loaded point within 32 blocks.	Elige un punto libre y cargado a no más de 32 bloques.	请选择 32 格以内已加载且无遮挡的位置。
 Já há %d efeitos de partículas ativos. Aguarde alguns instantes.	There are already %d active particle effects. Wait a moment.	Ya hay %d efectos de partículas activos. Espera un momento.	已有 %d 个粒子效果。请稍等。
 Partículas emitidas: %d (%s).	Particles emitted: %d (%s).	Partículas emitidas: %d (%s).	已发射粒子：%d（%s）。
+Diâmetro da borda do mundo: %.2f blocos.	World border diameter: %.2f blocks.	Diámetro del borde del mundo: %.2f bloques.	世界边界直径：%.2f 个方块。
+O diâmetro da borda deve estar entre 1 e 60.000.000 de blocos.	The border diameter must be between 1 and 60,000,000 blocks.	El diámetro del borde debe estar entre 1 y 60 000 000 de bloques.	边界直径须为 1 至 60,000,000 个方块。
+O centro da borda exige coordenadas X/Z válidas entre −29.999.984 e 29.999.984.	The border center requires valid X/Z coordinates from −29,999,984 to 29,999,984.	El centro del borde requiere coordenadas X/Z válidas entre −29 999 984 y 29 999 984.	边界中心的 X、Z 坐标须为 −29,999,984 至 29,999,984。
+Centro da borda do mundo: X %.2f · Z %.2f.	World border center: X %.2f · Z %.2f.	Centro del borde del mundo: X %.2f · Z %.2f.	世界边界中心：X %.2f · Z %.2f。

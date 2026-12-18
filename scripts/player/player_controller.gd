@@ -1149,9 +1149,9 @@ func _physics_process(delta: float) -> void:
         body.pos += displacement
     else:
         body.move(world, displacement, true, false, ballistic)
-    if body.blocked_x:
+    if body.blocked_x or body.border_blocked_x:
         velocity.x = 0.0
-    if body.blocked_z:
+    if body.blocked_z or body.border_blocked_z:
         velocity.z = 0.0
     if body.blocked_y:
         velocity.y = 0.0
@@ -1169,6 +1169,10 @@ func _physics_process(delta: float) -> void:
     global_position = body.pos
     if transport_push.is_valid() and input_enabled and not spectator and not flying and not dir_in.is_zero_approx():
         var push := Vector3(displacement.x, 0.0, displacement.z)
+        if body.border_blocked_x:
+            push.x = 0.0
+        if body.border_blocked_z:
+            push.z = 0.0
         if not push.is_zero_approx():
             transport_push.call(body.pos, push.normalized())
     if report_moved_cell:

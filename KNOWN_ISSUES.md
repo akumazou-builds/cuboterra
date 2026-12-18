@@ -9,6 +9,8 @@ O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, in
 
 **Experiência:** não há orbes, gasto de XP nem sincronização LAN. O jogador mantém XP ao morrer, e as missões de livros não mudam.
 
+**Borda do mundo:** limita o movimento do jogador sem montaria no solo. Ainda não há parede visível, duração de transição, avisos nem dano, e não impede teleporte, montarias, criaturas ou edições de terreno.
+
 ## Transporte solo
 
 Trilhos planos em reta e curva; sem ramificações, rampa, energia ou LAN. O barco não transporta chefes, moradores nem fauna aquática/voadora.

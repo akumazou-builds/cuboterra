@@ -72,7 +72,7 @@ func resolve(world, body, old: Vector3, steer: bool) -> void:
                 candidate += tangent * minf(.04,absf(delta.dot(normal))*1.6)
                 if body.overlaps(world,candidate):
                     candidate -= tangent * 2.0 * minf(.04,absf(delta.dot(normal))*1.6)
-            if not body.overlaps(world,candidate) and contact(body,candidate)==null:
+            if body.contact_step_allowed(old, candidate) and not body.overlaps(world,candidate) and contact(body,candidate)==null:
                 body.pos = candidate
             else:
                 body.pos = old

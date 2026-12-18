@@ -49,6 +49,20 @@ there are no XP orbs, XP is retained on death, and the book quests and
 enchanting recipes are unchanged. Creative awards no gameplay XP.
 The level ceiling is 10,000; the absolute command amount is capped at 1 billion.
 
+### World border
+
+`/worldborder center ~ ~` centers the square on your current position.
+`/worldborder set 64` gives it a 64-block diameter; `/worldborder add -8`
+reduces it to 56, and `/worldborder get` reports the current diameter.
+A new or older world has no active border until you configure one; before
+that, `get` reports its default diameter of 60,000,000.
+
+The border constrains ordinary unmounted movement on the horizontal plane,
+including walking, swimming, jumping and Creative flight. Moving the
+border does not forcibly move the player; a player outside can move back
+toward it. Teleports, mounts, mobs and block edits are unaffected.
+No animated resize, damage, visual wall or warning settings are supported.
+
 ### Additional solo world commands
 
 | Command | Implemented behavior |
@@ -56,6 +70,7 @@ The level ceiling is 10,000; the absolute command amount is capped at 1 billion.
 | `/summon <entity> [x y z]` | Spawns an actual creature nearby or at finite absolute/relative coordinates in a free, loaded area (48-block limit). Sheep, cows, oxen, horses, ponies, rabbits, deer, bees, squirrels, snow guardians, zombies and skeletons. Passive animals use existing persistence; hostiles follow normal despawn. No arbitrary entity data. |
 | `/setworldspawn [x y z]`, `/spawnpoint [@s] [x y z]` | Set the world or personal respawn anchor on a loaded dry floor. Death tries personal, then world, then the original location if blocked; opening a world alive does not move the player. |
 | `/gamerule [rule] [true\|false]` | Persistent rules: `advance_time`, `advance_weather`, `natural_health_regeneration` and their `minecraft:` or legacy names. Disabling natural healing does not suppress effects. Keep-inventory/drop rules are unchanged. |
+| `/worldborder <get\|set <diameter>\|add <delta>\|center <x> <z>>` | Gets or changes the persistent horizontal world border in regular solo worlds. Diameter 1 to 60,000,000 blocks; each center axis ±29,999,984. Center accepts `~` offsets. |
 | `/item replace entity @s <slot> with <item> [count]` | Replaces one actual inventory/equipment slot; `air` clears it. Or use `from entity @s <slot>` to copy an existing stack, including its durability, enchantments and artwork. No block targets or item components. |
 | `/tag <@s\|@p\|@a> <list\|add <tag>\|remove <tag>>` | Persistent local player tags (max 64). Selectors can filter the player with `tag=` or `tag=!`. |
 | `/scoreboard objectives add <id> <dummy\|trigger> [label]` | Persistent objectives. Also `list`, `remove`, `modify <id> displayname <label>` and `setdisplay sidebar [id]`. |

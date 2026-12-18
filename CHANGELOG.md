@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona `/worldborder get/set/add/center`: limite quadrado persistente para andar, pular, nadar ou voar sem montaria no solo. Se a borda mudar com o jogador fora, ele pode voltar andando.
+
 - Adiciona `/clone` com cópia seletiva, `/fill outline` e `/rotate`. Protege a área completa de murais contra construções por comando ou pela oficina. Adiciona três efeitos visuais locais com `/particle`.
 
 - Adiciona experiência persistente com nível e barra, mineração e combate em Sobrevivência e os comandos `/experience` e `/xp` no solo.
