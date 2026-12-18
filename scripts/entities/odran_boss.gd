@@ -175,7 +175,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
             or not from_pos.is_finite() or not _bounds.has_point(from_pos):
         return
     if phase != &"exposed":
-        _play_cue("place_stone", global_position + Vector3.UP * 0.60, -8.0, 0.93)
+        _play_cue("odran_deflect", global_position + Vector3.UP * 0.60, -8.0, 0.93)
         deflected.emit()
         return
     var applied := minf(hp, amount)
@@ -189,7 +189,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
     _enter(&"dead")
     if not is_queued_for_deletion():
         _pose(0.0)
-        _play_cue("break_glass", global_position + Vector3.UP * 1.01, -4.0, 0.65)
+        _play_cue("odran_break", global_position + Vector3.UP * 1.01, -4.0, 0.65)
     damaged.emit(applied)
     defeated.emit()
 
@@ -226,7 +226,7 @@ func _physics_process(delta: float) -> void:
             if _remaining == 0.0:
                 _enter(&"ring")
                 if _continues(id, &"ring"):
-                    _play_cue("break_stone", _ring_origin + Vector3.UP * 0.48, -5.0, 0.62)
+                    _play_cue("odran_impact", _ring_origin + Vector3.UP * 0.48, -5.0, 0.62)
                     _advance(id, step)
         &"ring":
             if not _advertised or _outer >= _reach:
@@ -255,7 +255,7 @@ func _warn(id: int) -> void:
             _visual.set_ritual_stage(ritual_stage == 2)
     _advertised = true
     if not get_tree().paused:
-        _play_cue("dig_glass", _ring_origin + Vector3.UP * 0.86, -5.0, 0.76)
+        _play_cue("odran_warn", _ring_origin + Vector3.UP * 0.86, -5.0, 0.76)
     telegraph.emit(_ring_origin, _gap_axis, _reach, _half_angle, WINDUP_TIME)
     _same_run(id, &"windup")
 

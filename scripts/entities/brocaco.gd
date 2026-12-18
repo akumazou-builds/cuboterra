@@ -207,11 +207,11 @@ func _enter(next_phase: StringName, duration := 0.0) -> void:
     # Uma indicação por transição, sem som em loops de preparação/recuperação.
     match phase:
         &"windup":
-            _play_cue("panel_open", -5.0, 0.65)
+            _play_cue("brocaco_windup", -5.0, 0.65)
         &"stunned":
-            _play_cue("break_stone", -3.0, 0.72)
+            _play_cue("brocaco_stun", -3.0, 0.72)
         &"dead":
-            _play_cue("craft", -2.0, 0.94)
+            _play_cue("brocaco_down", -2.0, 0.94)
     phase_changed.emit(phase)
 
 
@@ -246,7 +246,7 @@ func _advance_charge(delta: float) -> void:
             Vector2(nearest.x - target_pos.x, nearest.z - target_pos.z).length_squared() <= CHARGE_HIT_HALF_WIDTH * CHARGE_HIT_HALF_WIDTH \
             and _clear_strike(target_pos):
         _enter(&"recover", RECOVER_TIME)
-        _play_cue("dig_stone", -4.0, 0.57)
+        _play_cue("brocaco_impact", -4.0, 0.57)
         _target.take_damage(CHARGE_DAMAGE, before - _charge_dir * 0.1, CHARGE_KNOCKBACK)
     elif body.blocked_x or body.blocked_z or not next.is_equal_approx(before + motion):
         _enter(&"stunned", STUN_TIME)

@@ -9,6 +9,8 @@ const RUST := Color("#885039")
 const COPPER := Color("#b06c45")
 const BRONZE := Color("#d89c66")
 const SLAG := Color("#584241")
+const PATINA := Color("#56776b")
+const SCALE := Color("#3c4646")
 const CORE := Color("#dba375")
 const CORE_EDGE := Color("#eecca0")
 const BODY_HOME := Vector3(0.0, 0.44, 0.0)
@@ -188,6 +190,10 @@ static func _build() -> void:
         _box(s, Vector3(side * 0.43, 0.61, -0.30), Vector3(0.22, 0.58, 0.13), SLAG)
     _box(s, Vector3(0.0, 0.61, -0.30), Vector3(0.62, 0.59, 0.085), CHARCOAL)
     _box(s, Vector3(0.0, 0.34, -0.34), Vector3(0.68, 0.09, 0.09), COPPER)
+    # Grelha fria rebitada nas costas; a frente guarda a leitura do núcleo.
+    _box(s, Vector3(0.0, 0.771, 0.344), Vector3(0.56, 0.235, 0.047), PATINA)
+    for vent in [-1, 0, 1]:
+        _box(s, Vector3(vent * 0.141, 0.775, 0.370), Vector3(0.063, 0.155, 0.017), SCALE)
     _cache(s)
 
     s = _surface(mat)
@@ -198,6 +204,7 @@ static func _build() -> void:
     for side in [-1.0, 1.0]:
         _box(s, Vector3(side * 0.17, 0.17, -0.337), Vector3(0.175, 0.052, 0.035), BRONZE)
     _box(s, Vector3(0.0, 0.095, -0.328), Vector3(0.102, 0.17, 0.08), RUST)
+    _box(s, Vector3(-0.195, 0.078, -0.294), Vector3(0.194, 0.027, 0.026), SCALE)
     _cache(s)
 
     s = _surface(mat)
@@ -215,6 +222,7 @@ static func _build() -> void:
     _box(s, Vector3(0.0, -0.65, -0.414), Vector3(0.46, 0.056, 0.127), RUST)
     for x in [-0.16, 0.16]:
         _box(s, Vector3(x, -0.52, -0.46), Vector3(0.076, 0.11, 0.056), BRONZE)
+    _box(s, Vector3(0.009, -0.601, -0.455), Vector3(0.151, 0.056, 0.029), SCALE)
     _cache(s)
 
     s = _surface(mat)
@@ -222,6 +230,7 @@ static func _build() -> void:
     _box(s, Vector3(0.189, 0.27, -0.064), Vector3(0.35, 0.36, 0.086), RUST)
     _box(s, Vector3(0.31, 0.312, -0.118), Vector3(0.097, 0.31, 0.052), COPPER)
     _box(s, Vector3(0.095, 0.27, -0.127), Vector3(0.064, 0.085, 0.048), BRONZE)
+    _box(s, Vector3(0.231, 0.137, -0.109), Vector3(0.174, 0.056, 0.023), PATINA)
     _cache(s)
 
 

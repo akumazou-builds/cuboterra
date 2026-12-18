@@ -114,7 +114,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
     if not from_pos.is_finite() or not _bounds.has_point(from_pos):
         return
     if phase != &"exposed":
-        _play_cue("place_glass", global_position + Vector3.UP * 0.80, -8.0, 1.16)
+        _play_cue("vitral_deflect", global_position + Vector3.UP * 0.80, -8.0, 1.16)
         deflected.emit()
         return
     var applied := minf(hp, amount)
@@ -124,7 +124,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
         set_active(false)
         if not is_queued_for_deletion():
             _pose(0.0)
-            _play_cue("break_glass", global_position + Vector3.UP, -3.0, 0.72)
+            _play_cue("vitral_break", global_position + Vector3.UP, -3.0, 0.72)
         damaged.emit(applied)
         defeated.emit()
     else:
@@ -204,7 +204,7 @@ func _warn() -> bool:
     if not _fighting() or phase != &"windup" or not _target_available():
         return false
     attack_center = center
-    _play_cue("dig_glass", center + Vector3.UP * 0.55, -5.5, 0.84)
+    _play_cue("vitral_warn", center + Vector3.UP * 0.55, -5.5, 0.84)
     telegraph.emit(center, cross_half_length, CROSS_HALF_WIDTH, WINDUP_TIME)
     return true
 
@@ -218,7 +218,7 @@ func _refract() -> void:
     if not _fighting() or phase != &"refraction" or not _target_available() \
             or not center.is_finite() or not _flat_dry_floor(center):
         return
-    _play_cue("break_glass", center, -4.0, 1.05)
+    _play_cue("vitral_impact", center, -4.0, 1.05)
     refraction_at.emit(center, cross_half_length, CROSS_HALF_WIDTH)
     # Os ouvintes podem deslocar o jogador, invalidar o encontro ou pausar.
     if not _fighting() or phase != &"refraction" or not _target_available():

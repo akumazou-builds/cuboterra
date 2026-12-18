@@ -39,15 +39,25 @@ const JUMP_V := 2.0 * JUMP_HEIGHT / JUMP_RISE_TIME
 const TERMINAL_V := 50.0
 const EYE_STAND := 1.62
 const EYE_SNEAK := 1.27
+const Bow = preload("res://scripts/voxel/bow_mesh.gd")
+const ConsumableMeshes = preload("res://scripts/player/held_consumables.gd")
+const SWING_BOW := 3
 const SWING_DURATION := 0.33
 const EQUIP_DURATION := 0.20
 
 const HELD_ITEM_SHADER := """
 shader_type spatial;
-render_mode unshaded, depth_test_disabled, depth_draw_never;
+render_mode unshaded;
 
 uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
 uniform float view_light = 1.0;
+
+// Aproxima o item do plano de frente SEM destruir a sua profundidade relativa.
+void vertex() {
+    vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+    clip.z = mix(clip.z, clip.w, 0.96);
+    POSITION = clip;
+}
 
 void fragment() {
     vec4 texel = texture(atlas, UV);
@@ -55,7 +65,6 @@ void fragment() {
         discard;
     }
     ALBEDO = texel.rgb * mix(0.32, 1.0, COLOR.b) * max(view_light, 0.52);
-    ALPHA = 1.0;
 }
 """
 
@@ -267,19 +276,23 @@ var _guard_hit := 0.0
 
 
 func sync_art(right: String, left: String) -> void:
+    right = right if _held_item_id == Ids.SHIELD else ""
+    left = left if _left_id == Ids.SHIELD else ""
     if right != right_art:
         right_art = right
         Art.apply(_held_world,right)
-        Art.apply(_held_first_person,right)
+        Art.apply_view(_held_first_person,right)
     if left != left_art:
         left_art = left
         Art.apply(_left_world_item,left)
-        Art.apply(_left_view_item,left)
+        Art.apply_view(_left_view_item,left)
 
 
 func set_held_item(id: int) -> void:
     if id == _held_item_id:
         return
+    if _held_item_id == Ids.BOW and _swing_style == SWING_BOW and not _swing_left:
+        _swing = 0.0
     _held_item_id = id
     _refresh_left_visibility()
     _pose_item(id, _held_first_person, _held_world, 1.0)
@@ -302,6 +315,8 @@ func _refresh_left_visibility() -> void:
 func set_left_item(id: int) -> void:
     if _left_id == id:
         return
+    if _left_id == Ids.BOW and _swing_style == SWING_BOW and _swing_left:
+        _swing = 0.0
     _left_id = id
     _pose_item(id, _left_view_item, _left_world_item, -1.0)
     if not frozen:
@@ -310,7 +325,11 @@ func set_left_item(id: int) -> void:
 
 
 func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float) -> void:
-    view.mesh = Geo.item_mesh(id) if id != Ids.AIR else null
+    view.scale = Vector3.ONE
+    held.scale = Vector3.ONE
+    view.mesh = ConsumableMeshes.mesh_for(id) if id != Ids.AIR else null
+    if id != Ids.AIR and view.mesh == null:
+        view.mesh = Geo.hand_mesh(id)
     held.mesh = view.mesh
     held.material_override = world.mat_opaque
     if id == Ids.AIR:
@@ -320,11 +339,14 @@ func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float
         view.rotation = Vector3(-.25,-.38*side,.14*side)
         held.position = Vector3(0,0,-.16)
         held.rotation = Vector3(-.4,-.4*side,0)
+    elif Ids.boat_item(id):
+        view.position = Vector3(-0.022 * side, .12, -.10)
+        view.rotation = Vector3(.33, -.39 * side, -.12 * side)
+        held.position = Vector3(.012 * side, .04, -.13)
+        held.rotation = Vector3(.24, -.33 * side, .16 * side)
     elif id==Ids.BOW:
-        view.position = Vector3(0,.06,-.1)
-        view.rotation = Vector3(-.2,-PI*.5,.12*side)
-        held.position = Vector3(0,0,-.07)
-        held.rotation = Vector3(-.4,-PI*.5,.08*side)
+        view.transform = Bow.first_person_pose(side)
+        held.transform = Bow.third_person_pose(side)
     elif ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH]:
         view.position = Vector3(0.018 * side, 0.012, -0.02)
         view.rotation = Vector3(0.12, 0.58 * side, -0.22 * side)
@@ -340,6 +362,17 @@ func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float
         view.rotation = Vector3(-0.18, -0.44 * side, 0.12 * side)
         held.position = Vector3(0, 0.06, -0.13)
         held.rotation = Vector3(-0.36, -0.24 * side, 0.14 * side)
+
+
+func _apply_bow_draw(view: MeshInstance3D, held: MeshInstance3D, side: float, pull: float) -> void:
+    var step := roundf(pull * (Bow.POSE_COUNT - 1)) / (Bow.POSE_COUNT - 1)
+    var next := Bow.mesh(step)
+    if view.mesh == next:
+        return
+    view.mesh = next
+    held.mesh = next
+    view.transform = Bow.first_person_pose(side, step)
+    held.transform = Bow.third_person_pose(side, step)
 
 
 func refresh_armor() -> void:
@@ -436,6 +469,15 @@ func _animate_player(delta: float) -> void:
     _turn_sway = _turn_sway.lerp(Vector2.ZERO, minf(delta * 8.0, 1.0))
     var action_size: float = 1.0 if _swing_style == 0 else 0.62
     var swing_item: int = _left_id if _swing_left else _held_item_id
+    var is_bow_swing := _swing_style == SWING_BOW and swing_item == Ids.BOW
+    var bow_pulse := Bow.rebound(t) if is_bow_swing else 0.0
+    if is_bow_swing:
+        swing = 0.0
+        windup = 0.0
+    if _held_item_id == Ids.BOW:
+        _apply_bow_draw(_held_first_person, _held_world, 1.0, 0.0 if _swing_left else bow_pulse)
+    if _left_id == Ids.BOW:
+        _apply_bow_draw(_left_view_item, _left_world_item, -1.0, bow_pulse if _swing_left else 0.0)
     var sword_slash: bool = swing > 0.0 and _swing_style == 0 and ItemDB.tool_type(swing_item) == BlockDB.TOOL_SWORD
     var slash: float = swing if sword_slash else 0.0
     var hit: float = swing * action_size
@@ -463,6 +505,7 @@ func _animate_player(delta: float) -> void:
         _left_world_wrist.rotation.x = -0.27 * left_hit
         var hold: float = 0.42 if _held_item_id != Ids.AIR else 0.0
         _avatar_arms[1].rotation.x = hold + 0.34 * stride_angle + 1.18 * hit - 0.27 * windup + 0.24 * jump_pose
+        _avatar_arms[0 if _swing_left else 1].rotation.x += .45 * bow_pulse
         _avatar_wrist.rotation.x = -0.27 * hit + 0.23 * eat
         if riding:
             if _left_id == Ids.AIR and left_hit==0.0:
@@ -472,10 +515,13 @@ func _animate_player(delta: float) -> void:
         if _guard_raise>0:
             var idx := 0 if left_guard else 1
             _avatar_arms[idx].rotation.x = lerpf(_avatar_arms[idx].rotation.x,1.36,lift_guard)
+        var two_shields := _held_item_id == Ids.SHIELD and _left_id == Ids.SHIELD
         if _held_item_id==Ids.SHIELD:
             _held_world.rotation.x = -_avatar_arms[1].rotation.x
+            _held_world.position.x = .072 if two_shields else 0.0
         if _left_id==Ids.SHIELD:
             _left_world_item.rotation.x = -_avatar_arms[0].rotation.x
+            _left_world_item.position.x = -.072 if two_shields else 0.0
         _pose_body(delta, stride_angle, lift, dip, riding)
         if _swim_weight > 0.0:
             _crawl(lift_guard,left_guard,hit,left_hit)
@@ -485,6 +531,8 @@ func _animate_player(delta: float) -> void:
     _left_wrist.rotation = Vector3(-0.17 * left_hit + 0.32 * left_eat, -0.38 * left_hit + 0.21 * left_windup, 0.35 * left_hit + (slash * 0.58 if _swing_left else 0.0))
     _arm_bob = Vector2(sway * 0.047 - 0.19 * hit - 0.09 * eat + 0.06 * windup, bounce + 0.060 * hit + 0.14 * eat - 0.23 * equip - 0.057 * jump_pose)
     _left_arm_bob = Vector2(-sway * 0.047 + left_hit * 0.19 + 0.09 * left_eat - left_windup * 0.06, bounce + left_hit * 0.060 + 0.14 * left_eat - 0.23 * left_equip - 0.057 * jump_pose)
+    _arm_bob += Vector2(-.07,.09) * bow_pulse if not _swing_left else Vector2.ZERO
+    _left_arm_bob += Vector2(.07,.09) * bow_pulse if _swing_left else Vector2.ZERO
     if in_water and stepping:
         _arm_bob.y += 0.025 * sin(_stride)
         _left_arm_bob.y -= 0.025 * sin(_stride)

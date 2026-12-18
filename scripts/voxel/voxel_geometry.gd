@@ -6,6 +6,12 @@ extends RefCounted
 const Ids = preload("res://scripts/core/ids.gd")
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
+const Bow = preload("res://scripts/voxel/bow_mesh.gd")
+const BrewingLook = preload("res://scripts/systems/brewing_look.gd")
+const HandToolDetail = preload("res://scripts/voxel/hand_tool_detail.gd")
+const HeldIcons = preload("res://scripts/voxel/held_icon_mesh.gd")
+const HeldBlocks = preload("res://scripts/voxel/held_block_parts.gd")
+const ShieldMesh = preload("res://scripts/player/shield_mesh.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 
 const TILE_UV := 0.0625
@@ -40,6 +46,7 @@ const AO_S2: Array = [-17, 19, 19, -17, -19, -19, 17, 17, 306, 306, 342, 342, -3
 const AO_C: Array = [-341, -305, 343, 307, -343, 305, 341, -307, 305, 307, 343, 341, -343, -307, -305, -341, -307, 341, 343, -305, -343, -341, 307, 305]
 
 static var _item_meshes: Dictionary = {}
+static var _hand_blocks: Dictionary = {}
 static var RECTS: Array = _make_rects()
 
 
@@ -117,7 +124,15 @@ static func item_mesh(id: int) -> ArrayMesh:
     if _item_meshes.has(id):
         return _item_meshes[id]
     var m: ArrayMesh
-    if ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH]:
+    if id == Ids.BOW:
+        m = Bow.mesh()
+    elif id == Ids.BREWING_STAND:
+        m = BrewingLook.item_mesh()
+    elif id == Ids.SHIELD:
+        m = ShieldMesh.mesh(tile_rect, FACE_VERTS, FACE_UVS, FACE_SHADE)
+    elif Ids.boat_item(id):
+        m = item_parts_mesh(HeldBlocks.boat(id))
+    elif ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH]:
         m = _tool_mesh(id)
     elif ItemDB.is_block(id) and BlockDB.shape_of(id) != BlockDB.SHAPE_CROSS:
         m = cube_mesh(BlockDB.tile_for_face(id, 2), BlockDB.tile_for_face(id, 3), BlockDB.tile_for_face(id, 0), 0.28, 0.35)
@@ -125,6 +140,27 @@ static func item_mesh(id: int) -> ArrayMesh:
         m = sprite_mesh(ItemDB.icon_tile(id), 0.4, 0.35)
     _item_meshes[id] = m
     return m
+
+
+## Os drops baratos mantêm a malha anterior. Só o rig usa este LOD detalhado.
+static func hand_mesh(id: int) -> ArrayMesh:
+    if _hand_blocks.has(id):
+        return _hand_blocks[id]
+    if ItemDB.is_block(id):
+        var pieces: Array = HeldBlocks.layout(id)
+        if not pieces.is_empty():
+            var detailed := item_parts_mesh(pieces)
+            _hand_blocks[id] = detailed
+            return detailed
+        if BlockDB.shape_of(id) != BlockDB.SHAPE_CROSS and id != Ids.TORCH:
+            var cube := cube_mesh(BlockDB.tile_for_face(id,2), BlockDB.tile_for_face(id,3),
+                BlockDB.tile_for_face(id,0), .28, .35, BlockDB.icon_tile(id))
+            _hand_blocks[id] = cube
+            return cube
+    if Ids.boat_item(id) or ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH,Ids.BREWING_STAND,Ids.SHIELD,Ids.BOW]:
+        return item_mesh(id)
+    var tile := ItemDB.icon_tile(id)
+    return HeldIcons.mesh(tile,tile_rect(tile))
 
 
 ## Ferramentas centradas na pegada, com cabo longitudinal e lâmina volumétrica.
@@ -135,22 +171,11 @@ static func _tool_mesh(id: int) -> ArrayMesh:
         sword_style = 3 + ((id - Ids.EXTRA_TOOL_FIRST) >> 2)
     var head_tile: int = 209 + sword_style
     var parts: Array = []
-    if id == Ids.SHIELD:
-        parts.append([Vector3(.56,.56,.065),Vector3(0,.05,0),Atlas.PLANKS])
-        parts.append([Vector3(.30,.14,.06),Vector3(0,-.30,0),Atlas.PLANKS,Vector2(1.8,1)])
-        for side in [-1,1]:
-            parts.append([Vector3(.035,.59,.085),Vector3(side*.285,.05,0),210])
-        parts.append([Vector3(.60,.035,.085),Vector3(0,.33,0),210])
-        parts.append([Vector3(.06,.24,.095),Vector3(0,0,.07),Atlas.OAK_LOG_SIDE])
-    elif id == Ids.TORCH:
+    if id == Ids.TORCH:
         parts.append([Vector3(.062,.42,.062),Vector3(0,.08,0),Atlas.OAK_LOG_SIDE])
         parts.append([Vector3(.086,.09,.086),Vector3(0,.29,0),216])
         parts.append([Vector3(.095,.12,.095),Vector3(0,.38,0),211])
         parts.append([Vector3(.05,.06,.05),Vector3(0,.47,0),Atlas.SNOW])
-    elif id == Ids.BOW:
-        for i in range(-4, 5):
-            parts.append([Vector3(.052,.066,.052), Vector3(.008*i*i, i*.058, 0), 216 if absi(i)<2 else Atlas.PLANKS])
-        parts.append([Vector3(.009,.46,.009),Vector3(.135,0,0),Atlas.SNOW])
     elif id == Ids.STICK:
         parts.append([Vector3(0.063, 0.38, 0.058), Vector3(0, 0.08, 0), Atlas.OAK_LOG_SIDE])
     else:
@@ -173,7 +198,7 @@ static func _tool_mesh(id: int) -> ArrayMesh:
                 parts.append([Vector3(0.096, 0.052, 0.041), Vector3(0, 0.481, 0), head_tile, Vector2(.24,.60)])
             BlockDB.TOOL_SWORD:
                 var width: float = [0.10, 0.14, 0.09, 0.12, 0.10, 0.135, 0.16][sword_style]
-                var blade: float = [0.30, 0.32, 0.46, 0.38, 0.49, 0.43, 0.52][sword_style]
+                var blade: float = [0.30, 0.32, 0.46, 0.38, 0.49, 0.43, 0.48][sword_style]
                 var guard: float = [0.16, 0.19, 0.23, 0.25, 0.22, 0.27, 0.29][sword_style]
                 parts.append([Vector3(guard, 0.046, 0.088), Vector3(0, 0.126, 0), 216])
                 # Perfil da lâmina em cinco segmentos: sabre curvo, folha de diamante e gumes de deborita.
@@ -191,6 +216,11 @@ static func _tool_mesh(id: int) -> ArrayMesh:
                 if sword_style >= 3:
                     for side in [-1, 1]:
                         parts.append([Vector3(0.037, 0.078, 0.070), Vector3(side * (guard * 0.5 - 0.016), 0.148, 0), head_tile])
+        HandToolDetail.polish(parts, kind, sword_style, head_tile)
+    return item_parts_mesh(parts)
+
+
+static func item_parts_mesh(parts: Array) -> ArrayMesh:
     var vertices := PackedVector3Array()
     var uvs := PackedVector2Array()
     var colors := PackedColorArray()
@@ -208,11 +238,11 @@ static func _tool_mesh(id: int) -> ArrayMesh:
                 if part.size() > 3 and unit.y > 0.5:
                     local.x *= part[3].x
                     local.z *= part[3].y
-                if part.size() > 4 and unit.x < 0.5:
+                if part.size() > 4 and part[4] and unit.x < 0.5:
                     local.z *= 0.18
                 vertices.append(center + local)
                 uvs.append(rect.position + uv * rect.size)
-                colors.append(Color(1, 0.25, FACE_SHADE[face], 0))
+                colors.append(Color(1, 0.25, FACE_SHADE[face] * (float(part[5]) if part.size() > 5 else 1.0), 0))
             indices.append_array(PackedInt32Array([start, start + 1, start + 2, start, start + 2, start + 3]))
     return _finish(vertices, uvs, colors, indices)
 

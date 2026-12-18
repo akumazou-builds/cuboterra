@@ -22,7 +22,6 @@ const EnergyWorldScript = preload("res://scripts/systems/energy_world.gd")
 const BrewingStationScript = preload("res://scripts/systems/brewing_station.gd")
 const EnchantmentQuest = preload("res://scripts/systems/enchantment_quest.gd")
 const EnchantmentDialogue = preload("res://scripts/systems/enchantment_dialog.gd")
-const EnchanterSounds = preload("res://scripts/systems/enchanter_sounds.gd")
 const BREWING_ENTITY_KEY := "brewing_stands"
 const ENERGY_ENTITY_KEY := "energy_grid"
 const ALCHEMICAL_CHARGE := 6
@@ -1092,19 +1091,8 @@ func open_enchanter_dialog(actor: Node3D) -> bool:
 
 
 func _play_enchanter_greeting(actor: Node3D) -> void:
-    var sound: AudioStream = EnchanterSounds.clip(actor.enchanter)
-    if sound == null:
-        return
-    var voice := AudioStreamPlayer3D.new()
-    voice.process_mode = Node.PROCESS_MODE_ALWAYS
-    voice.stream = sound
-    voice.bus = &"SFX"
-    voice.volume_db = -8.0
-    voice.max_distance = 10.0
-    add_child(voice)
-    voice.global_position = actor.global_position + Vector3.UP * 1.2
-    voice.finished.connect(voice.queue_free)
-    voice.play()
+    Sfx.play_effect_at(actor.enchanter + "_talk", actor.global_position + Vector3.UP * 1.2,
+        actor.get_instance_id(), -8.0, 1.0, 10.0)
 
 
 func _enchantment_biome(at: Vector3) -> int:

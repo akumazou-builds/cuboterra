@@ -13,6 +13,10 @@ const PETAL_ROSE := Color("#ba6b73")
 const PETAL_TIP := Color("#e3a981")
 const HEART := Color("#e5bc75")
 const EYE := Color("#fff1c3")
+const BARK_EDGE := Color("#9b7354")
+const BARK_GRAIN := Color("#574936")
+const BUD_WARM := Color("#cb8b86")
+const BUD_PALE := Color("#efbd96")
 const BASE_STEM := Vector3(0.0, 0.29, 0.0)
 const CROWN := Vector3(0.045, 1.18, -0.062)
 const WILT_SECONDS := 0.72
@@ -256,6 +260,8 @@ static func _build_meshes() -> void:
     _box(ground, Vector3(0.45, 0.067, 0.34), Vector3(0.34, 0.134, 0.21), ROOT_DARK)
     _box(ground, Vector3(0.14, 0.063, 0.45), Vector3(0.16, 0.126, 0.34), STEM)
     _box(ground, Vector3(-0.19, 0.35, 0.20), Vector3(0.16, 0.16, 0.16), STEM_PALE)
+    _box(ground, Vector3(-0.419, 0.111, 0.274), Vector3(0.062, 0.027, 0.128), BARK_EDGE)
+    _box(ground, Vector3(0.465, 0.133, 0.308), Vector3(0.074, 0.028, 0.111), BARK_EDGE)
     _cache(ground)
 
     var stalk := _surface(material)
@@ -265,6 +271,9 @@ static func _build_meshes() -> void:
     _box(stalk, Vector3(0.047, 1.06, -0.06), Vector3(0.24, 0.29, 0.21), STEM_PALE)
     _box(stalk, Vector3(-0.15, 0.37, -0.13), Vector3(0.12, 0.27, 0.11), ROOT_WARM)
     _box(stalk, Vector3(0.11, 0.65, -0.14), Vector3(0.10, 0.25, 0.095), STEM_PALE)
+    # Fendas descontínuas no caule, sem alterar o pivô ou o gesto de brotar.
+    _box(stalk, Vector3(-0.14, 0.418, -0.181), Vector3(0.053, 0.147, 0.021), BARK_EDGE)
+    _box(stalk, Vector3(-0.069, 0.646, -0.155), Vector3(0.045, 0.165, 0.021), BARK_GRAIN)
     _cache(stalk)
 
     var bud := _surface(material)
@@ -277,6 +286,9 @@ static func _build_meshes() -> void:
     for side in [-1.0, 1.0]:
         _box(bud, Vector3(side * 0.146, 0.086, -0.267), Vector3(0.085, 0.081, 0.030), EYE)
         _box(bud, Vector3(side * 0.157, 0.086, -0.282), Vector3(0.028, 0.043, 0.022), ROOT_DARK)
+        # Botões menores junto ao cálice, arredondados em dois degraus voxel.
+        _box(bud, Vector3(side * 0.219, 0.322, -0.101), Vector3(0.127, 0.117, 0.140), BUD_WARM)
+        _box(bud, Vector3(side * 0.215, 0.369, -0.111), Vector3(0.080, 0.071, 0.109), BUD_PALE)
     _cache(bud)
 
     var petal := _surface(material)
@@ -297,6 +309,7 @@ static func _build_meshes() -> void:
     _box(roots, Vector3(0.048, 0.003, -0.39), Vector3(0.16, 0.125, 0.18), ROOT_WARM)
     _box(roots, Vector3(0.11, -0.02, -0.51), Vector3(0.11, 0.087, 0.15), STEM_PALE)
     _box(roots, Vector3(-0.065, -0.005, -0.39), Vector3(0.10, 0.08, 0.12), STEM)
+    _box(roots, Vector3(0.006, 0.137, -0.105), Vector3(0.139, 0.024, 0.049), BARK_EDGE)
     _cache(roots)
 
 

@@ -1,6 +1,6 @@
 # Histórico do Cuboterra
 
-## 0.1.3.7 · fase 7 em desenvolvimento
+## 0.1.3.7 · fase 7 nos fontes
 
 - Primeiro circuito elétrico experimental em mundos solo: módulo configurável como fio, gerador eólico, bateria, lâmpada ou gerador hidrelétrico.
 - A Pedra Filosofal catalisa carvão para carregar baterias e transmutar armaduras de tulameenita.
@@ -8,6 +8,9 @@
 - A receita da Pedra é liberada pelos seis selos registrados no mundo.
 - A Bancada de Poções prepara cura, fôlego e resistência com fórmulas próprias.
 - Clérigos, magos e bruxas oferecem missões com escolha de livros. Casas de clérigos e magos ganham três estilos cada, em mundos novos.
+- Refaz escudo pintável, arco articulado e cinco barcos de mão em 3D; dá volume aos ícones planos e aproxima mobília portátil da forma colocada.
+- Diferencia três especialistas e sete chefes por silhueta, detalhes voxel e 30 efeitos espaciais originais; preserva os avisos, o dano e a câmera.
+- A bancada de poções tem suporte de cobre e frascos na mão e no mundo, sem mudar o bloco nem o save.
 
 ## 0.1.3.6 · LAN experimental
 

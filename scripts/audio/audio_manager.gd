@@ -1,6 +1,7 @@
 extends Node
 ## Sfx combina amostras Ogg, efeitos PCM e música gerada numa thread separada.
 
+const ElencoCues = preload("res://scripts/audio/elenco_cues.gd")
 const SfxData = preload("res://scripts/audio/sfx_data.gd")
 const POOL := 14
 
@@ -218,7 +219,15 @@ func play_effect_at(clip: String, at: Vector3, source_id: int, db: float,
         pitch: float, radius: float) -> void:
     if _playback_stopped:
         return
-    _play_spatial(_streams.get(clip), at, source_id, true, db, pitch, radius)
+    var stream: AudioStream = _streams.get(clip)
+    if stream == null:
+        var camera := get_viewport().get_camera_3d()
+        if camera != null and camera.global_position.distance_squared_to(at) >= radius * radius:
+            return
+        stream = ElencoCues.render(clip)
+        if stream != null:
+            _streams[clip] = stream
+    _play_spatial(stream, at, source_id, true, db, pitch, radius)
 
 
 func _play_spatial(stream: AudioStream, at: Vector3, source_id: int, reaction: bool,

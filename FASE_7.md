@@ -130,7 +130,7 @@ antigos não têm suas vilas redesenhadas.
 - **22/22** nas fontes de energia, incluindo turbina na fronteira
   de chunks e mudança de vento/cobertura por evento.
 - **38/38** na Bancada de Poções pelos controles, efeitos, frascos,
-  quebra e retomada de mundo. **45/45** na armadura alquímica.
+  quebra e retomada de mundo. **52/52** na armadura alquímica.
 - **44/44** nos fluxos de conversa, missão e recompensa dos
   três NPCs com interação real; destinos e deslocamentos longos
   usam pontos de teste, não uma viagem contínua a pé.
@@ -140,3 +140,29 @@ antigos não têm suas vilas redesenhadas.
 
 Fechamento nos fontes para o modo solo. Não inclui uma nova
 exportação Windows, nem sincronização dessas mecânicas na LAN.
+
+## Polimento de modelos, mãos e sons
+
+- O escudo tem aro de ferro, rebites e empunhadura real; a pintura original do
+  jogador aparece no brasão de frente e na pequena insígnia traseira.
+  A mão e os itens usam profundidade no primeiro plano.
+- O arco tem perfil em facetas, corda ligada às extremidades e seis estados
+  cosméticos compartilhados. A pequena soltura acompanha o disparo existente;
+  não acrescenta uma etapa de carregamento ou muda dano, mira ou alcance.
+- Os cinco barcos têm miniaturas de casco aberto, com proa e popa em degraus,
+  bancos e remos recolhidos. Ferramentas ganham identidade por material;
+  os consumíveis e itens especiais, por silhueta. Formas menores de construção
+  e móveis são representadas na mão. Os demais ícones recortados ganham volume
+  pelas bordas, em uma malha compartilhada por tile, sem alterar o inventário.
+- A bancada de poções se distingue do vaso comum por suporte de cobre e frascos.
+  O mundo reutiliza a cerâmica existente, com lotes por chunk mantidos por evento.
+- Clérigo, mago e bruxa têm roupas, acessórios e saudações distintos. Brocaço,
+  Dona Brota, Vitral, Barão das Comportas, Ferrúm, Ardelume e Odran têm novas
+  marcas, materiais e efeitos de alerta ou impacto, sem mudança de ataque,
+  colisão, alcance ou câmera. São 30 efeitos originais em PCM mono no pool
+  espacial existente, sem amostras externas nem processamento contínuo.
+
+A auditoria do rig verifica os **316 itens do Criativo** nas duas mãos e nas
+três câmeras. A verificação de áudio exercita o cache e os acionamentos no
+barramento SFX. A janela em Windows, a qualidade em alto-falantes e a taxa de
+quadros no i3 não são cobertas pelas suítes headless.

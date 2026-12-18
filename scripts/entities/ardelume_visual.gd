@@ -9,6 +9,8 @@ const SOOT := Color("#2a242c")
 const CLAY := Color("#79443f")
 const RUBY := Color("#a45345")
 const RUBY_LIGHT := Color("#c87353")
+const CINDER := Color("#634b49")
+const GLAZE := Color("#a5684e")
 const AMBER := Color("#dda362")
 const AMBER_EDGE := Color("#edc591")
 const BODY_HOME := Vector3(0.0, 0.51, 0.09)
@@ -181,7 +183,7 @@ static func _build() -> void:
     _box(s, Vector3(0.0, 0.25, 0.04), Vector3(0.27, 0.30, 0.31), COAL_LIGHT)
     _box(s, Vector3(0.0, 0.38, 0.045), Vector3(0.30, 0.12, 0.28), CLAY)
     for toe in [-1, 1]:
-        _box(s, Vector3(toe * 0.076, 0.072, -0.21), Vector3(0.067, 0.086, 0.12), RUBY)
+        _box(s, Vector3(toe * 0.076, 0.072, -0.211 + toe * 0.012), Vector3(0.067, 0.086, 0.119), GLAZE)
     _cache(s)
 
     s = _surface(mat)
@@ -191,16 +193,18 @@ static func _build() -> void:
     _box(s, Vector3(0.0, 0.34, -0.026), Vector3(0.59, 0.19, 0.63), CLAY)
     _box(s, Vector3(0.0, 0.433, -0.026), Vector3(0.37, 0.075, 0.48), AMBER)
     _box(s, Vector3(0.0, 0.468, -0.025), Vector3(0.19, 0.022, 0.30), AMBER_EDGE)
+    # Escama tostada na base da crista, sem fechar o núcleo âmbar quando exposto.
+    _box(s, Vector3(0.041, 0.392, 0.39), Vector3(0.42, 0.093, 0.238), CINDER)
     for side in [-1, 1]:
-        _box(s, Vector3(side * 0.46, 0.21, 0.27), Vector3(0.15, 0.22, 0.33), CLAY)
-        _box(s, Vector3(side * 0.46, 0.19, -0.32), Vector3(0.16, 0.19, 0.29), RUBY)
+        _box(s, Vector3(side * 0.46, 0.236, 0.286), Vector3(0.15, 0.224, 0.305), GLAZE)
+        _box(s, Vector3(side * 0.464, 0.179, -0.329), Vector3(0.152, 0.178, 0.258), RUBY)
     _cache(s)
 
     s = _surface(mat)
     _box(s, Vector3(0.0, 0.09, -0.10), Vector3(0.66, 0.35, 0.42), COAL)
     _box(s, Vector3(0.0, 0.034, -0.36), Vector3(0.60, 0.212, 0.29), SOOT)
     _box(s, Vector3(0.0, 0.17, -0.18), Vector3(0.55, 0.15, 0.38), RUBY)
-    _box(s, Vector3(0.0, 0.255, -0.083), Vector3(0.31, 0.101, 0.23), CLAY)
+    _box(s, Vector3(-0.023, 0.255, -0.107), Vector3(0.31, 0.101, 0.23), GLAZE)
     for side in [-1, 1]:
         _box(s, Vector3(side * 0.29, 0.136, -0.27), Vector3(0.115, 0.111, 0.18), RUBY_LIGHT)
         _box(s, Vector3(side * 0.322, 0.125, -0.32), Vector3(0.055, 0.053, 0.094), AMBER_EDGE)
@@ -212,27 +216,27 @@ static func _build() -> void:
     _box(s, Vector3(0.0, 0.018, -0.202), Vector3(0.40, 0.04, 0.34), AMBER)
     _box(s, Vector3(0.0, 0.032, -0.285), Vector3(0.257, 0.022, 0.17), AMBER_EDGE)
     for side in [-1, 1]:
-        _box(s, Vector3(side * 0.218, 0.012, -0.35), Vector3(0.060, 0.075, 0.075), CLAY)
+        _box(s, Vector3(side * 0.218, 0.012, -0.35), Vector3(0.060, 0.075, 0.075), GLAZE)
     _cache(s)
 
     s = _surface(mat)
     _box(s, Vector3(0.0, 0.025, 0.16), Vector3(0.50, 0.31, 0.34), COAL)
     _box(s, Vector3(0.0, 0.015, 0.42), Vector3(0.366, 0.24, 0.37), COAL_LIGHT)
-    _box(s, Vector3(0.0, 0.155, 0.16), Vector3(0.31, 0.14, 0.22), RUBY)
-    _box(s, Vector3(0.0, 0.11, 0.44), Vector3(0.28, 0.09, 0.21), CLAY)
+    _box(s, Vector3(-0.023, 0.155, 0.16), Vector3(0.31, 0.14, 0.22), RUBY)
+    _box(s, Vector3(0.035, 0.11, 0.44), Vector3(0.25, 0.09, 0.205), GLAZE)
     _cache(s)
 
     s = _surface(mat)
     _box(s, Vector3(0.0, 0.0, 0.16), Vector3(0.29, 0.20, 0.33), COAL)
     _box(s, Vector3(0.0, 0.01, 0.43), Vector3(0.221, 0.14, 0.27), RUBY)
     _box(s, Vector3(0.0, 0.055, 0.555), Vector3(0.14, 0.11, 0.18), RUBY_LIGHT)
-    _box(s, Vector3(0.0, 0.095, 0.16), Vector3(0.199, 0.087, 0.22), CLAY)
+    _box(s, Vector3(-0.017, 0.095, 0.16), Vector3(0.199, 0.087, 0.22), CINDER)
     _cache(s)
 
     s = _surface(mat)
     # Arestas em escada nas duas metades da crista. Os lados abrem juntos.
-    _box(s, Vector3(0.14, 0.013, 0.012), Vector3(0.30, 0.108, 0.72), COAL_LIGHT)
-    _box(s, Vector3(0.159, 0.056, -0.189), Vector3(0.312, 0.114, 0.24), CLAY)
+    _box(s, Vector3(0.14, 0.013, 0.012), Vector3(0.30, 0.108, 0.72), CINDER)
+    _box(s, Vector3(0.159, 0.056, -0.189), Vector3(0.312, 0.114, 0.24), GLAZE)
     _box(s, Vector3(0.162, 0.113, -0.191), Vector3(0.23, 0.116, 0.17), RUBY_LIGHT)
     _box(s, Vector3(0.150, 0.077, 0.056), Vector3(0.303, 0.118, 0.21), RUBY)
     _box(s, Vector3(0.146, 0.125, 0.060), Vector3(0.20, 0.091, 0.137), RUBY_LIGHT)

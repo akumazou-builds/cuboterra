@@ -10,6 +10,9 @@ const IRON := Color("#332a2b")
 const COPPER := Color("#aa6040")
 const EDGE := Color("#d88f57")
 const CRACK := Color("#ffc879")
+const ORE_GREY := Color("#a49a95")
+const PATINA := Color("#67433d")
+const MACHINED_EDGE := Color("#e5a26f")
 
 const FOOT_Y := 0.48
 const DRILL_REST := -0.22
@@ -379,9 +382,14 @@ static func _build_meshes() -> void:
     for side in [-1.0, 1.0]:
         _cube(body, Vector3(side * 0.57, 0.06, 0.19), Vector3(0.19, 0.37, 0.75), SLATE)
         _cube(body, Vector3(side * 0.68, 0.10, 0.40), Vector3(0.06, 0.16, 0.19), COPPER)
+        # Lascas escuras e rebites no remendo de ferro; mesmo lote da carapaça.
+        _cube(body, Vector3(side * 0.665, 0.143, -0.106), Vector3(0.029, 0.083, 0.220), IRON)
+        _cube(body, Vector3(side * 0.680, 0.153, -0.149), Vector3(0.022, 0.041, 0.046), EDGE)
     _cube(body, Vector3(-0.30, 0.50, 0.18), Vector3(0.21, 0.20, 0.25), SLATE)
     _cube(body, Vector3(-0.37, 0.59, 0.22), Vector3(0.09, 0.12, 0.10), EDGE)
     _cube(body, Vector3(0.25, 0.55, 0.37), Vector3(0.17, 0.11, 0.12), BASALT)
+    _cube(body, Vector3(0.313, 0.574, 0.089), Vector3(0.142, 0.067, 0.135), ORE_GREY)
+    _cube(body, Vector3(0.191, 0.568, 0.024), Vector3(0.096, 0.058, 0.112), SLATE)
     _shared_meshes.append(body.commit())
 
     var head := _batch()
@@ -391,6 +399,8 @@ static func _build_meshes() -> void:
     for side in [-1.0, 1.0]:
         _cube(head, Vector3(side * 0.42, -0.13, -0.25), Vector3(0.19, 0.31, 0.36), BASALT)
         _cube(head, Vector3(side * 0.40, 0.08, -0.36), Vector3(0.13, 0.16, 0.14), EDGE)
+        _cube(head, Vector3(side * 0.394, 0.209, -0.375), Vector3(0.122, 0.035, 0.019), PATINA)
+        _cube(head, Vector3(side * 0.441, -0.192, -0.433), Vector3(0.087, 0.032, 0.018), ORE_GREY)
     _shared_meshes.append(head.commit())
 
     var auger := _batch()
@@ -402,6 +412,9 @@ static func _build_meshes() -> void:
         _cube(auger, Vector3(0, 0, z), Vector3(radius, radius * 0.69, 0.22), COPPER, roll)
         var edge := Basis(Vector3.BACK, roll) * Vector3(radius * 0.40, 0, 0)
         _cube(auger, Vector3(0, 0, z - 0.05) + edge, Vector3(radius * 0.22, radius * 0.71, 0.11), EDGE, roll)
+        # Marcas de usinagem na face dos anéis, dentro do AABB original da broca.
+        var cut := Basis(Vector3.BACK, roll) * Vector3(-radius * 0.30, 0, 0)
+        _cube(auger, Vector3(0, 0, z - 0.109) + cut, Vector3(radius * 0.14, radius * 0.49, 0.031), MACHINED_EDGE, roll)
     _cube(auger, Vector3(0, 0, -0.77), Vector3(0.12, 0.12, 0.20), DUST, PI * 0.25)
     var auger_mesh := auger.commit()
     _shared_meshes.append(auger_mesh)
@@ -411,6 +424,8 @@ static func _build_meshes() -> void:
     _cube(tread, Vector3(0, -0.12, 0), Vector3(0.31, 0.32, 0.34), SLATE)
     _cube(tread, Vector3(0, -0.34, -0.06), Vector3(0.37, 0.28, 0.47), BASALT)
     _cube(tread, Vector3(0, -0.35, -0.26), Vector3(0.31, 0.16, 0.14), COPPER)
+    for side in [-1.0, 1.0]:
+        _cube(tread, Vector3(side * 0.180, -0.363, -0.048), Vector3(0.020, 0.056, 0.151), PATINA)
     _shared_meshes.append(tread.commit())
 
     var eyes := _batch(true)

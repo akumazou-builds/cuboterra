@@ -7,7 +7,9 @@
 - [x] Conferir carvão e carga antes/depois da Pedra Filosofal.
 - [x] Implementar e testar geração eólica e hidrelétrica ligadas a vento e água.
 - [x] Verificar poções, transmutação e aplicação dos livros obtidos por missão.
-- [ ] Conferir casas, luz e sons em janela no Windows.
+- [x] Conferir modelos, UV e escala dos 316 itens do Criativo em cada mão e três câmeras no rig.
+- [x] Exercitar vozes e efeitos dos chefes no pool espacial, com exclusão fora do raio.
+- [ ] Conferir casas, luz, áudio audível e acabamento dos itens e chefes na janela Windows.
 
 ## 0.1.3.6 · multiplayer local
 

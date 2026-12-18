@@ -13,6 +13,11 @@ const PATINA := Color("#487b70")
 const PATINA_LIGHT := Color("#78a493")
 const BRASS := Color("#dab781")
 const EYE := Color("#ebd4a6")
+const WET_OAK := Color("#414644")
+const WET_EDGE := Color("#6d8279")
+const ALGA := Color("#52644d")
+const ALGA_DARK := Color("#374c40")
+const BRASS_OLD := Color("#9f8c68")
 const TORSO_HOME := Vector3(0.0, 0.48, 0.0)
 const OPEN := 0.34
 const FALL_SECONDS := 0.72
@@ -163,6 +168,7 @@ static func _build() -> void:
         _box(s, Vector3(side * 0.40, 0.13, -0.035), Vector3(0.47, 0.26, 0.67), STONE)
         _box(s, Vector3(side * 0.40, 0.30, 0.025), Vector3(0.33, 0.28, 0.42), STONE_LIT)
         _box(s, Vector3(side * 0.40, 0.26, -0.25), Vector3(0.39, 0.12, 0.09), PATINA)
+        _inlay(s, Vector3(side * 0.47, 0.085, -0.374), Vector2(0.25, 0.045), ALGA_DARK)
     _box(s, Vector3(0.0, 0.42, 0.08), Vector3(1.05, 0.18, 0.51), STONE)
     _cache(s)
 
@@ -202,14 +208,32 @@ static func _build() -> void:
     # Origem na dobradiça, tábuas até o centro; a outra folha usa a mesma malha espelhada.
     for k in 3:
         var color := OAK_LIGHT if k == 1 else OAK
-        _box(s, Vector3(0.107 + k * 0.179, 0.42 + 0.014 * (2 - k), 0.018),
+        var x := 0.107 + k * 0.179
+        _box(s, Vector3(x, 0.42 + 0.014 * (2 - k), 0.018),
                 Vector3(0.177, 0.80 - 0.036 * k, 0.14), color)
+    # A faixa irregular de madeira saturada cruza as tábuas sem acrescentar caixas.
+    _inlay(s, Vector3(0.267, 0.129, -0.055), Vector2(0.465, 0.069), WET_OAK)
+    _inlay(s, Vector3(0.389, 0.169, -0.057), Vector2(0.212, 0.033), ALGA)
     for y in [0.20, 0.64]:
         _box(s, Vector3(0.27, y, -0.057), Vector3(0.51, 0.075, 0.068), PATINA)
+        _inlay(s, Vector3(0.274, y + 0.032, -0.094), Vector2(0.429, 0.014), WET_EDGE)
         _box(s, Vector3(0.093, y, -0.096), Vector3(0.105, 0.108, 0.035), COPPER)
-        _box(s, Vector3(0.476, y, -0.096), Vector3(0.040, 0.043, 0.036), BRASS)
+        _inlay(s, Vector3(0.476, y, -0.094), Vector2(0.040, 0.043), BRASS_OLD)
     _box(s, Vector3(0.508, 0.411, -0.073), Vector3(0.076, 0.17, 0.09), COPPER)
+    _anchor_badge(s)
     _cache(s)
+
+
+## Emblema de latão rebatido na própria folha, longe da geometria da onda.
+static func _anchor_badge(s: SurfaceTool) -> void:
+    const X := 0.280
+    _inlay(s, Vector3(X, 0.428, -0.087), Vector2(0.029, 0.145), BRASS)
+    _inlay(s, Vector3(X, 0.464, -0.089), Vector2(0.113, 0.026), BRASS_OLD)
+    _inlay(s, Vector3(X, 0.354, -0.088), Vector2(0.123, 0.030), BRASS_OLD)
+    _inlay(s, Vector3(X, 0.518, -0.090), Vector2(0.053, 0.018), BRASS)
+    for side in [-1.0, 1.0]:
+        _inlay(s, Vector3(X + side * 0.025, 0.503, -0.089), Vector2(0.018, 0.035), BRASS_OLD)
+        _inlay(s, Vector3(X + side * 0.071, 0.374, -0.088), Vector2(0.027, 0.056), BRASS_OLD)
 
 
 static func _surface(mat: StandardMaterial3D) -> SurfaceTool:
@@ -222,6 +246,19 @@ static func _surface(mat: StandardMaterial3D) -> SurfaceTool:
 static func _cache(s: SurfaceTool) -> void:
     s.index()
     _parts.append(s.commit())
+
+
+## Pigmento voltado à frente, com uma única quadra indexada no portão.
+static func _inlay(s: SurfaceTool, at: Vector3, size: Vector2, tint: Color) -> void:
+    var half := size * 0.5
+    var a := at + Vector3(-half.x, -half.y, 0.0)
+    var b := at + Vector3(half.x, -half.y, 0.0)
+    var c := at + Vector3(half.x, half.y, 0.0)
+    var d := at + Vector3(-half.x, half.y, 0.0)
+    s.set_color(tint)
+    s.set_normal(Vector3.FORWARD)
+    for point: Vector3 in [a, b, c, a, c, d]:
+        s.add_vertex(point)
 
 
 static func _box(s: SurfaceTool, at: Vector3, size: Vector3, tint: Color) -> void:

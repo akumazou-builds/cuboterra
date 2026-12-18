@@ -199,6 +199,11 @@ static func _make() -> void:
     for side in [-1, 1]:
         _box(s, Vector3(side * 0.51, 0.97, -0.284), Vector3(0.22, 0.20, 0.19), GOLD)
         _box(s, Vector3(side * 0.37, 0.63, 0.328), Vector3(0.12, 0.88, 0.083), JADE)
+    # Filetes incrustados na pedra, sem emissão e sem ampliar o contorno.
+    for side in [-1, 1]:
+        _box(s, Vector3(side * 0.435, 0.69, -0.249), Vector3(0.052, 0.38, 0.021), PALE)
+        _box(s, Vector3(side * 0.382, 0.84, -0.251), Vector3(0.082, 0.042, 0.021), GOLD)
+        _box(s, Vector3(side * 0.326, 0.49, -0.251), Vector3(0.129, 0.042, 0.021), BRASS)
     _parts.append(_finish(s))
 
     s = _surface(_material)
@@ -213,6 +218,10 @@ static func _make() -> void:
     _box(s, Vector3(-0.02, 0.574, -0.233), Vector3(0.15, 0.23, 0.095), GOLD)
     _box(s, Vector3(0.238, 0.495, -0.219), Vector3(0.124, 0.11, 0.14), BRASS)
     _box(s, Vector3(0.278, 0.456, 0.142), Vector3(0.113, 0.091, 0.20), PALE)
+    # Fissura em degraus: deixa o encaixe da mandíbula e os olhos livres.
+    _box(s, Vector3(0.225, 0.181, -0.271), Vector3(0.104, 0.018, 0.017), SHADE)
+    _box(s, Vector3(0.266, 0.157, -0.271), Vector3(0.020, 0.051, 0.017), SHADE)
+    _box(s, Vector3(-0.19, 0.437, -0.298), Vector3(0.083, 0.055, 0.015), CREST)
     _parts.append(_finish(s))
 
     s = _surface(_material)
@@ -222,6 +231,8 @@ static func _make() -> void:
     for i in MARKS.size():
         var at := Vector3(float(i % 3 - 1) * 0.148, 0.083 if i < 3 else -0.081, -0.114)
         _box(s, at, Vector3(0.092, 0.094, 0.034), MARKS[i])
+        _box(s, at + Vector3(-0.012, 0.017, -0.018), Vector3(0.039, 0.023, 0.007),
+            MARKS[i].lerp(CREST, 0.44))
     _parts.append(_finish(s))
 
     s = _surface(_material)
@@ -230,6 +241,8 @@ static func _make() -> void:
     _box(s, Vector3(0.0, -0.387, -0.129), Vector3(0.407, 0.16, 0.43), BRASS)
     _box(s, Vector3(0.0, -0.512, -0.16), Vector3(0.31, 0.19, 0.34), PALE)
     _box(s, Vector3(0.0, 0.048, -0.277), Vector3(0.28, 0.094, 0.058), GOLD)
+    _box(s, Vector3(0.0, -0.197, -0.301), Vector3(0.19, 0.105, 0.018), JADE)
+    _box(s, Vector3(0.0, -0.197, -0.311), Vector3(0.073, 0.069, 0.012), PALE)
     _parts.append(_finish(s))
 
     s = _surface(_material)

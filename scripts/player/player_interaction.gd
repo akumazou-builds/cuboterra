@@ -502,7 +502,7 @@ func _shoot() -> void:
         if not hit.get("human",false) and hit.mob.hp <= 0:
             get_parent().count_event("Criaturas abatidas")
     mobs.trace_shot(origin + Vector3.DOWN * .18, origin + aim * distance)
-    player.swing_arm(1)
+    player.swing_arm(player.SWING_BOW)
     _attack_ready_at[active_hand] = now + 850
     if not creative:
         _use_tool_durability(1)

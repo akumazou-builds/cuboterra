@@ -133,7 +133,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
             or not from_pos.is_finite() or not _bounds.has_point(from_pos):
         return
     if phase != &"exposed":
-        _play_cue("place_stone", global_position + Vector3.UP * 0.75, -8.0, 1.12)
+        _play_cue("ferrum_deflect", global_position + Vector3.UP * 0.75, -8.0, 1.12)
         deflected.emit()
         return
     var applied := minf(amount, hp)
@@ -143,7 +143,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
         set_active(false)
         if not is_queued_for_deletion():
             _pose(0.0)
-            _play_cue("break_stone", global_position + Vector3.UP, -3.0, 0.70)
+            _play_cue("ferrum_break", global_position + Vector3.UP, -3.0, 0.70)
         damaged.emit(applied)
         defeated.emit()
     else:
@@ -219,7 +219,7 @@ func _warn() -> bool:
     for i in PULSE_COUNT:
         _pattern.append(_pads[(first + i) % PULSE_COUNT])
     pulse_index = -1
-    _play_cue("dig_stone", global_position + Vector3.UP * 0.7, -5.0, 0.78)
+    _play_cue("ferrum_warn", global_position + Vector3.UP * 0.7, -5.0, 0.78)
     telegraph.emit(_pattern.duplicate(), _radius, WINDUP_TIME, PULSE_SPACING)
     if _active and not _target_available():
         set_active(false)
@@ -243,7 +243,7 @@ func _pulse() -> void:
     if not _valid_plate(at):
         return
     _pulse_visible = true
-    _play_cue("break_stone", at, -5.0, 1.06 - float(pulse_index) * 0.08)
+    _play_cue("ferrum_impact", at, -5.0, 1.06 - float(pulse_index) * 0.08)
     impact_at.emit(pulse_index, at, _radius)
     if not _fighting() or phase != &"pulse":
         return

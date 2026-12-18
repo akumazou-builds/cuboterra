@@ -11,6 +11,7 @@ const PLUM := Color("#9261b2")
 const ROSE := Color("#c27295")
 const GOLD := Color("#f2c995")
 const IVORY := Color("#f5e6c7")
+const GLASS_LIGHT := Color("#cff4ef")
 const BODY_REST := Vector3(0.0, 0.81, 0.0)
 const FALL_SECONDS := 0.70
 
@@ -178,17 +179,17 @@ static func _build_meshes() -> void:
 
     s = _surface(material)
     _pane(s, Vector3(0.0, 0.37, 0.0), Vector2(0.63, 0.55), 0.32, 0.21, LEAD)
-    _pane(s, Vector3(0.0, 0.22, -0.23), Vector2(0.23, 0.31), 0.10, 0.09, BLUE)
-    _pane(s, Vector3(-0.31, 0.43, -0.24), Vector2(0.23, 0.33), 0.085, 0.11, AQUA)
-    _pane(s, Vector3(0.31, 0.43, -0.24), Vector2(0.23, 0.33), 0.085, 0.11, ROSE)
-    _pane(s, Vector3(0.0, 0.38, 0.295), Vector2(0.37, 0.37), 0.073, 0.12, PLUM)
+    _pane(s, Vector3(0.0, 0.22, -0.23), Vector2(0.23, 0.31), 0.10, 0.09, BLUE, true)
+    _pane(s, Vector3(-0.31, 0.43, -0.24), Vector2(0.23, 0.33), 0.085, 0.11, AQUA, true)
+    _pane(s, Vector3(0.31, 0.43, -0.24), Vector2(0.23, 0.33), 0.085, 0.11, ROSE, true)
+    _pane(s, Vector3(0.0, 0.38, 0.295), Vector2(0.37, 0.37), 0.073, 0.12, PLUM, true)
     _cache(s)
 
     s = _surface(material)
     _pane(s, Vector3(0.0, 0.20, 0.0), Vector2(0.36, 0.27), 0.20, 0.105, LEAD)
     _pane(s, Vector3(0.0, 0.42, 0.0), Vector2(0.14, 0.16), 0.13, 0.078, GOLD)
     for side in [-1.0, 1.0]:
-        _pane(s, Vector3(side * 0.26, 0.32, -0.052), Vector2(0.12, 0.16), 0.11, 0.06, PLUM)
+        _pane(s, Vector3(side * 0.26, 0.32, -0.052), Vector2(0.12, 0.16), 0.11, 0.06, PLUM, true)
         _box(s, Vector3(side * 0.15, 0.19, -0.185), Vector3(0.13, 0.075, 0.065), IVORY)
     _box(s, Vector3(0.0, 0.104, -0.184), Vector3(0.165, 0.032, 0.053), GOLD)
     _cache(s)
@@ -202,9 +203,9 @@ static func _build_meshes() -> void:
     s = _surface(material)
     # Frisos dos dois lados permitem compartilhar a mesma malha nas duas placas laterais.
     _pane(s, Vector3(0.27, 0.045, 0.0), Vector2(0.23, 0.32), 0.11, 0.105, LEAD)
-    _pane(s, Vector3(0.26, 0.135, -0.098), Vector2(0.135, 0.137), 0.032, 0.057, BLUE)
-    _pane(s, Vector3(0.26, -0.12, -0.098), Vector2(0.125, 0.104), 0.032, 0.042, ROSE)
-    _pane(s, Vector3(0.26, 0.02, 0.098), Vector2(0.147, 0.228), 0.035, 0.074, AQUA)
+    _pane(s, Vector3(0.26, 0.135, -0.098), Vector2(0.135, 0.137), 0.032, 0.057, BLUE, true)
+    _pane(s, Vector3(0.26, -0.12, -0.098), Vector2(0.125, 0.104), 0.032, 0.042, ROSE, true)
+    _pane(s, Vector3(0.26, 0.02, 0.098), Vector2(0.147, 0.228), 0.035, 0.074, AQUA, true)
     _box(s, Vector3(0.47, 0.05, 0.0), Vector3(0.103, 0.14, 0.218), GOLD)
     _cache(s)
 
@@ -235,7 +236,8 @@ static func _box(s: SurfaceTool, center: Vector3, size: Vector3, tint: Color) ->
 
 
 ## Peça octogonal com faces pigmentadas, não um shader de vidro transparente.
-static func _pane(s: SurfaceTool, center: Vector3, half: Vector2, depth: float, bevel: float, tint: Color) -> void:
+static func _pane(s: SurfaceTool, center: Vector3, half: Vector2, depth: float, bevel: float,
+        tint: Color, veined: bool = false) -> void:
     var x := half.x
     var y := half.y
     var b := minf(minf(x, y) * 0.92, bevel)
@@ -253,10 +255,32 @@ static func _pane(s: SurfaceTool, center: Vector3, half: Vector2, depth: float, 
         var an := center + Vector3(a.x, a.y, depth * 0.62)
         var cn := center + Vector3(c.x, c.y, depth * 0.62)
         var shade := tint.lightened(0.17) if i == 0 or i == 7 else tint.darkened(0.16 if i < 5 else 0.05)
+        if veined:
+            if i == 1 or i == 6:
+                shade = shade.lerp(GLASS_LIGHT, 0.19)
+            elif i == 3 or i == 4:
+                shade = shade.darkened(0.13)
         _tri(s, front, cp, ap, shade)
         _tri(s, back, an, cn, shade.darkened(0.11))
         _tri(s, ap, cp, cn, tint.darkened(0.25))
         _tri(s, ap, cn, an, tint.darkened(0.25))
+        if veined and center.z <= 0.0 and i == 6:
+            _vein(s, front, cp, ap, Vector3.FORWARD, tint)
+        if veined and center.z > 0.0 and i == 2:
+            _vein(s, back, an, cn, Vector3.BACK, tint.darkened(0.12))
+
+
+## Pigmento claro em dois triângulos dentro da própria faceta. A separação
+## mínima evita cintilação coplanar, sem levar a cor até a aresta da placa.
+static func _vein(s: SurfaceTool, tip: Vector3, right: Vector3, left: Vector3,
+        outward: Vector3, tint: Color) -> void:
+    var lift := outward * 0.0014
+    var start := tip.lerp(right.lerp(left, 0.31), 0.26) + lift
+    var knee_r := tip.lerp(right.lerp(left, 0.45), 0.57) + lift
+    var knee_l := tip.lerp(right.lerp(left, 0.56), 0.57) + lift
+    var end := tip.lerp(right.lerp(left, 0.68), 0.83) + lift
+    _tri(s, start, knee_r, knee_l, tint.lerp(GLASS_LIGHT, 0.67))
+    _tri(s, knee_r, end, knee_l, tint.lerp(GLASS_LIGHT, 0.40))
 
 
 static func _tri(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tint: Color) -> void:

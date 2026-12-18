@@ -162,7 +162,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
     if not from_pos.is_finite() or not _bounds.has_point(from_pos):
         return
     if phase != &"exposed":
-        _play_cue("place_wood", global_position + Vector3.UP * 0.78, -9.0, 0.76)
+        _play_cue("barao_deflect", global_position + Vector3.UP * 0.78, -9.0, 0.76)
         deflected.emit()
         return
     var applied := minf(hp, amount)
@@ -172,7 +172,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
         set_active(false)
         if not is_queued_for_deletion():
             _pose(0.0)
-            _play_cue("break_wood", global_position + Vector3.UP, -3.0, 0.76)
+            _play_cue("barao_break", global_position + Vector3.UP, -3.0, 0.76)
         damaged.emit(applied)
         defeated.emit()
     else:
@@ -255,7 +255,7 @@ func _warn() -> bool:
     if not _fighting() or phase != &"windup" or not _target_available():
         return false
     wave_origin = start
-    _play_cue("dig_wood", global_position + Vector3.UP * 0.8, -5.0, 0.78)
+    _play_cue("barao_warn", global_position + Vector3.UP * 0.8, -5.0, 0.78)
     telegraph.emit(start - _axis * WAVE_HALF_DEPTH, _axis, _length + 2.0 * WAVE_HALF_DEPTH,
         _half_width, WINDUP_TIME)
     if _active and not _target_available():
@@ -278,7 +278,7 @@ func _launch() -> void:
     if not _target_available():
         set_active(false)
         return
-    _play_cue("splash", wave_origin, -4.5, 0.79)
+    _play_cue("barao_impact", wave_origin, -4.5, 0.79)
     _advance(0.0)
 
 

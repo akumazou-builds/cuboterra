@@ -101,7 +101,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
         _enter(&"dead")
         set_active(false)
         _pose(0.0)
-        _play_cue("craft", global_position + Vector3.UP, -3.0, 1.13)
+        _play_cue("dona_brota_down", global_position + Vector3.UP, -3.0, 1.13)
         damaged.emit(applied)
         defeated.emit()
     else:
@@ -178,7 +178,7 @@ func _try_warn() -> bool:
     if not _active or phase != &"windup":
         return false
     attack_point = point
-    _play_cue("dig_grass", point + Vector3.UP * 0.14, -5.0, 0.76)
+    _play_cue("dona_brota_warn", point + Vector3.UP * 0.14, -5.0, 0.76)
     telegraph.emit(point, ERUPTION_RADIUS, WINDUP_TIME)
     return true
 
@@ -215,7 +215,7 @@ func _release() -> void:
         return
     if not _clear_line(global_position + Vector3.UP * 1.15, point + Vector3.UP * 0.42):
         return
-    _play_cue("break_dirt", point + Vector3.UP * 0.22, -2.0, 0.73)
+    _play_cue("dona_brota_burst", point + Vector3.UP * 0.22, -2.0, 0.73)
     eruption_at.emit(point, ERUPTION_RADIUS)
     if not _active or phase != &"eruption" or not _target_available():
         return

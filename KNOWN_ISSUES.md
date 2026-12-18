@@ -2,7 +2,7 @@
 
 ## 0.1.3.7 · primeiro recorte elétrico
 
-A geração eólica usa o vento do clima regional e exige céu aberto; a hidrelétrica só reconhece água corrente em uma face. Não simula pressão ou física de fluidos além do fluxo existente. Redes simulam apenas os módulos ativos de mundos solo; o protótipo LAN da fase 6 não sincroniza energia ou alquimia. A validação visual em janela continua pendente. A Bancada de Poções usa a malha do vaso como base e não tem animação própria. Não existe mesa de encantamento separada.
+A geração eólica usa o vento do clima regional e exige céu aberto; a hidrelétrica só reconhece água corrente em uma face. Não simula pressão ou física de fluidos além do fluxo existente. Redes simulam apenas os módulos ativos de mundos solo; o protótipo LAN da fase 6 não sincroniza energia ou alquimia. A validação visual em janela continua pendente. A Bancada de Poções acrescenta suporte e frascos à malha-base do vaso, sem animação própria. Não existe mesa de encantamento separada.
 
 ## 0.1.3.6 · multiplayer local
 

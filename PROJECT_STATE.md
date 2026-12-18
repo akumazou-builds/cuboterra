@@ -1,6 +1,8 @@
-# Cuboterra 0.1.3.7 · fase 7 em desenvolvimento
+# Cuboterra 0.1.3.7 · fase 7 nos fontes
 
 A fase 7 tem circuito elétrico solo, recarga por Pedra Filosofal, transmutação de tulameenita e bancada com três poções. A Pedra é liberada pelos seis selos no modo Sobrevivência. Eólica e hidrelétrica respondem ao ambiente. As missões de clérigos, magos e bruxas liberam livros de nível distinto, com casas de clérigo e mago próprias em mundos novos.
+
+O polimento inclui as duas mãos e três modos de câmera, modelos próprios de escudo, arco, barcos, ferramentas e consumíveis, além dos três especialistas e sete chefes. Veja [FASE_7.md](FASE_7.md) para o registro de validação. Janela e áudio físico ainda não verificados; sem nova exportação.
 
 ## Cuboterra 0.1.3.6 · fase 6 · LAN experimental
 
