@@ -88,6 +88,16 @@ func _run() -> void:
     _aim(Vector3(4.2,104,-3.5), cart.global_position + Vector3.UP * .32)
     _use(Ids.AIR, {"dist": 4.8})
     _check(game.player.mount == cart, "clique direito embarca no carrinho")
+    var overhead: Vector3i = TRACK[1] + Vector3i.UP
+    world.set_block(overhead.x, overhead.y, overhead.z, Ids.STONE)
+    Input.action_press("move_forward")
+    for frame in range(68):
+        cart.ride_step(game.player, 1.0 / 60.0)
+    Input.action_release("move_forward")
+    _check(cart.cell == TRACK[0] and cart.speed <= .02
+        and not game.player.body.overlaps(world, game.player.body.pos),
+        "carrinho ocupado não atravessa um teto baixo")
+    world.set_block(overhead.x, overhead.y, overhead.z, Ids.AIR)
     Input.action_press("move_forward")
     for i in range(160):
         cart.ride_step(game.player, 1.0/60.0)

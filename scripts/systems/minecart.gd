@@ -133,7 +133,9 @@ func _travel(delta: float) -> void:
         return
     var step := minf(1.0, progress + speed * minf(delta, .05))
     var destination := _center(cell).lerp(_center(next), step)
-    if body.overlaps(railway.world, destination) or railway.other_cart_at(self, destination):
+    var rider_blocked := (is_instance_valid(rider)
+        and bool(rider.body.overlaps(railway.world, destination + Vector3.UP * .38)))
+    if rider_blocked or body.overlaps(railway.world, destination) or railway.other_cart_at(self, destination):
         speed = 0.0
         return
     _place(destination)
