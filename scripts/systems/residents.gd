@@ -447,9 +447,9 @@ func arrival(actor: Node3D) -> void:
                 friend.say("Se a chuva der trégua!" if game.weather.kind!=0 else "Já vou com você.")
             actor.converse(friend.position)
             friend.converse(actor.position)
-            if actor.position.distance_squared_to(game.player.position) < 49 and game.play_time >= _talk_after:
+            if not game.spectator and actor.position.distance_squared_to(game.player.position) < 49 and game.play_time >= _talk_after:
                 speak(actor)
-    if game.play_time >= _talk_after and actor.position.distance_squared_to(game.player.position) < 15:
+    if not game.spectator and game.play_time >= _talk_after and actor.position.distance_squared_to(game.player.position) < 15:
         actor.greet(game.player.eye_position())
 
 
@@ -532,6 +532,8 @@ func cell_blocked(pos: Vector3i) -> bool:
 
 
 func _encounter() -> void:
+    if game.spectator:
+        return
     var nearest: Node3D
     var best := 15.0
     for actor in people.values():

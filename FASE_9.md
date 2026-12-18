@@ -36,3 +36,19 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
 - Pendente: conferir cortes, glifos e encadeamento de telas em janela no
   Windows em 1280×720 e nas escalas de UI permitidas; passar pelas telas de
   idioma incompletas antes de considerar a fase fechada.
+
+## Espectador e seleção pela mira
+
+- Solo: **Jogar → Criar mundo → Modo de jogo → Espectador**. Voo sem colisão
+  com o cenário e sem interação: WASD move, Espaço sobe, Agachar (Shift padrão)
+  desce e Correr (Ctrl padrão) acelera. O modo e a posição sobrevivem à
+  reabertura. Não converte mundos existentes nem altera a eliminação em Hunger
+  Games. Não carrega duelos de chefes.
+- Pressione o botão do meio apontando para um bloco. No Criativo, um item ausente
+  pode ser criado; uma mochila lotada não tem pilhas sobrescritas. Na
+  Sobrevivência, só seleciona ou traz uma pilha já existente. Girar a roda
+  continua trocando de slot no mundo e rolando as listas no inventário.
+- Para ampliar o catálogo chinês, gere a fonte com
+  `python tools/subset_ui_font.py /caminho/NotoSansCJK-Regular.ttc`.
+- Godot 4.8 headless: 17/17 em clique do meio, 17/17 em Espectador,
+  11/11 no inventário e 23/23 no catálogo. Ainda sem Windows em janela.

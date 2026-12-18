@@ -63,6 +63,42 @@ func add_item(id: int, count: int, durability: int = -1, protection: int = 0, ar
     return left
 
 
+## Seleciona uma pilha já existente ou a traz para a hotbar sem alterar seus dados.
+## No Criativo pode criar um item; se não houver espaço, não apaga uma pilha.
+func pick_to_hotbar(id: int, current: int, allow_create: bool) -> int:
+    if not ItemDB.is_valid(id) or current < 0 or current >= HOTBAR:
+        return -1
+    if slots[current] != null and slots[current].id == id:
+        return current
+    var matching := -1
+    var empty := -1
+    for i in range(SIZE):
+        if slots[i] == null:
+            if i < HOTBAR and empty < 0:
+                empty = i
+        elif slots[i].id == id:
+            matching = i
+            break
+    if matching >= 0 and matching < HOTBAR:
+        return matching
+    var destination := current if slots[current] == null or empty < 0 else empty
+    if matching >= HOTBAR:
+        var previous = slots[destination]
+        slots[destination] = slots[matching]
+        slots[matching] = previous
+    elif allow_create:
+        if slots[destination] != null:
+            var stash := _first_empty()
+            if stash < 0:
+                return -1
+            slots[stash] = slots[destination]
+        slots[destination] = Stack.new(id, 1)
+    else:
+        return -1
+    changed.emit()
+    return destination
+
+
 func count_of(id: int) -> int:
     var total: int = 0
     for i in range(SIZE):

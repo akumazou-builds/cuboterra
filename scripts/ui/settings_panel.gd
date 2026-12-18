@@ -222,6 +222,7 @@ func _build_controls(box: VBoxContainer) -> void:
         _key_buttons[act] = b
         _row(box, Settings.ACTION_LABELS[act], b)
     _note(box, "Fixos: botão esquerdo = quebrar/atacar · botão direito = colocar/usar · 1–9 ou roda do mouse = hotbar · duplo toque em pular (criativo) = voar")
+    _note(box, "No mundo, aperte a roda do mouse para pegar o bloco da mira.")
     var reset: Button = UI.button("Restaurar teclas padrão", 240.0, 36.0)
     reset.pressed.connect(_reset_keys)
     box.add_child(reset)

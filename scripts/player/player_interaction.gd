@@ -44,6 +44,7 @@ var _mine_sound_t: float = 0.0
 var _mining_active: bool = false
 var _use_pending := false
 var _attack_pending := false
+var _pick_pending := false
 var _attack_consumed: bool = false
 var _place_cd: float = 0.0
 var _attack_ready_at: Array[int] = [0, 0]
@@ -142,6 +143,7 @@ func _switch_hand() -> void:
 func cancel_pending_input() -> void:
     _attack_pending = false
     _use_pending = false
+    _pick_pending = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -153,6 +155,9 @@ func _unhandled_input(event: InputEvent) -> void:
             _attack_pending = true
         elif mb.button_index == MOUSE_BUTTON_RIGHT:
             _use_pending = true
+        elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+            _pick_pending = true
+            get_viewport().set_input_as_handled()
         elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
             select((selected + 8) % 9)
         elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -200,6 +205,9 @@ func _physics_process(delta: float) -> void:
         _aim_revision = world.terrain_revision
         target = world.raycast(origin, dir, REACH)
         _update_outline()
+    if _pick_pending:
+        _pick_pending = false
+        _pick_aimed_item(origin, dir)
     var guard := shield_slot()
     if guard>=0 and (Input.is_physical_key_pressed(KEY_R) or (guard==active_slot() and Input.is_action_pressed("use") and not _use_pending and not Input.is_action_just_pressed("use"))):
         player.guard_slot = guard
@@ -209,6 +217,82 @@ func _physics_process(delta: float) -> void:
         return
     _handle_attack_and_mining(delta, origin, dir)
     _handle_use(delta)
+
+
+## Usa o mesmo raio do cursor e ignora estados internos (porta aberta, escada girada etc.).
+func _block_pick_id() -> int:
+    if target.is_empty():
+        return Ids.AIR
+    var cell: Vector3i = target["pos"]
+    var id: int = target["id"]
+    if industrial_enabled:
+        var kit: int = get_parent().industry.kit_at(cell)
+        if kit > 0:
+            return kit
+    if brewing_enabled and id == Ids.POT and get_parent().is_brewing_station(cell):
+        return Ids.BREWING_STAND
+    if id >= Ids.PANELS and id < Ids.PANELS + 40:
+        var variant: int = (id - Ids.PANELS) % 10
+        return id - variant + (8 if variant >= 8 else 0)
+    if id >= Ids.TURNED and id <= Ids.LAST_TURNED:
+        @warning_ignore("integer_division")
+        var family: int = (id - Ids.TURNED) / 3
+        return Ids.STAIRS if family == 0 else Ids.STEPS + family - 1
+    if id >= Ids.BED_END and id <= Ids.LAST_STATE:
+        return Ids.BED
+    if Ids.is_petal(id):
+        return Ids.PETAL
+    if Ids.is_snow_layer(id):
+        return Ids.SNOW
+    match id:
+        Ids.DOOR_OPEN, Ids.DOOR_TOP, Ids.DOOR_TOP_OPEN, Ids.DOOR_X, Ids.DOOR_X_OPEN, Ids.DOOR_X_TOP, Ids.DOOR_X_TOP_OPEN:
+            return Ids.DOOR
+        Ids.TRAPDOOR_OPEN:
+            return Ids.TRAPDOOR
+        Ids.GATE_OPEN:
+            return Ids.GATE
+        Ids.FULL_HIVE:
+            return Ids.HIVE
+        Ids.ENERGY_LIT:
+            return Ids.ENERGY_MODULE
+        Ids.LONG_GRASS_TOP:
+            return Ids.LONG_GRASS
+        Ids.FALLEN_NUT:
+            return Ids.NUT
+    return id
+
+
+func _pick_aimed_item(origin: Vector3, dir: Vector3) -> void:
+    var id := _block_pick_id()
+    # No Criativo, criaturas catalogadas podem fornecer seu ovo quando não há bloco na frente.
+    if creative and is_instance_valid(mobs):
+        var reach := minf(REACH, float(target.get("dist", REACH)))
+        var hit: Dictionary = mobs.raycast_mob(origin, dir, reach)
+        if not hit.is_empty() and float(hit["dist"]) < reach:
+            var actor: Node3D = hit["mob"]
+            if mobs.animals.has(actor):
+                var kind: int = actor.kind
+                if kind >= 0 and kind < Ids.EGG_COUNT:
+                    id = Ids.EGG_FIRST + kind
+                elif kind == 10:
+                    id = actor.boat_item
+                elif kind == 11:
+                    id = Ids.SQUIRREL_EGG
+                else:
+                    return
+            elif mobs.mobs.has(actor):
+                id = Ids.SKELETON_EGG if actor.skeleton else Ids.ZOMBIE_EGG
+            else:
+                return
+    if not ItemDB.is_valid(id) or (creative and id not in ItemDB.creative_list()):
+        return
+    var slot: int = inventory.pick_to_hotbar(id, selected, creative)
+    if slot >= 0:
+        select(slot)
+        if active_hand != 0:
+            set_active_hand(0)
+        _stop_mining()
+        _eat_time = 0.0
 
 
 func shield_slot() -> int:

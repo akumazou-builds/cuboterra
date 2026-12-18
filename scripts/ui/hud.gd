@@ -126,6 +126,7 @@ func _build() -> void:
     _left_hand_slot.position = Vector2(-SLOT_PX - 17, 0)
     _left_hand_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
     holder.add_child(_left_hand_slot)
+    holder.visible = not game.solo_spectator
     # vida, fome e ar
     _stat_rows = Control.new()
     _stat_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -150,6 +151,7 @@ func _build() -> void:
     _name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     UI.place(_name_label, 0.5, 1.0, -250.0, -SLOT_PX - 14.0 - 82.0, 250.0, -SLOT_PX - 14.0 - 56.0)
     _name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _name_label.visible = not game.solo_spectator
     add_child(_name_label)
     # mensagens de coleta
     _msg_box = VBoxContainer.new()
@@ -169,7 +171,10 @@ func _build() -> void:
     _debug.visible = false
     _debug.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(_debug)
-    _mode_label.text = "Criativo" if game.creative else "Sobrevivência · %s" % Ids.DIFFICULTY_NAMES[game.difficulty]
+    if game.solo_spectator:
+        _mode_label.text = "Espectador"
+    else:
+        _mode_label.text = "Criativo" if game.creative else "Sobrevivência · %s" % Ids.DIFFICULTY_NAMES[game.difficulty]
 
 
 func _unhandled_input(event: InputEvent) -> void:

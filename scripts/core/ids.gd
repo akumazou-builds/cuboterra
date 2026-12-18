@@ -383,7 +383,8 @@ const BIOME_NAMES := ["Planície", "Floresta", "Floresta densa", "Deserto", "Mon
 const MODE_SURVIVAL := 0
 const MODE_CREATIVE := 1
 const MODE_HG := 2
-const MODE_NAMES := ["Sobrevivência", "Criativo", "Hunger Games"]
+const MODE_SPECTATOR := 3
+const MODE_NAMES := ["Sobrevivência", "Criativo", "Hunger Games", "Espectador"]
 const DIFFICULTY_NAMES := ["Pacífico", "Fácil", "Normal", "Complicado", "Difícil"]
 
 

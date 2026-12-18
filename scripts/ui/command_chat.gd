@@ -106,8 +106,12 @@ func _command(text: String) -> String:
     var args: PackedStringArray = text.strip_edges().split(" ", false)
     if args.is_empty():
         return "Use /ajuda para listar os comandos."
+    if game.solo_spectator and args[0].to_lower() not in ["ajuda", "help", "pos", "vila", "tp", "salvar", "save"]:
+        return tr("Espectador") + ": /pos · /vila · /tp · /salvar"
     match args[0].to_lower():
         "ajuda", "help":
+            if game.solo_spectator:
+                return "/pos · /vila · /tp <x> <y> <z> · /salvar"
             return "/pos   /vila   /hora <dia|noite|0–23>   /clima <limpo|leve|forte|tempestade|neve>\n/modo <criativo|sobrevivencia>   /dificuldade <nome>   /dar <id> [quantidade]   /tp <x> <y> <z>   /raio [x z]   /salvar"
         "vila":
             var village: Dictionary = preload("res://scripts/voxel/villages.gd").plan(game.world.generator, Vector2i.ZERO)

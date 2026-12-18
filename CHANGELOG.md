@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona Espectador na criação solo e seleção de blocos pelo botão do meio.
+
 - Inglês por padrão e seletor persistente com espanhol, português brasileiro e chinês simplificado.
 - Tradução inicial no menu principal, menus de mundos, configurações e pausa principal; itens, receitas e quests ficam para a próxima rodada.
 

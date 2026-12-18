@@ -171,6 +171,7 @@ func _ready() -> void:
     camera.add_child(listener)
     listener.make_current()
     _build_player_model()
+    _refresh_left_visibility()
     _fov_current = Settings.fov
     body.half_w = 0.3
     body.height = 1.8
@@ -253,6 +254,8 @@ func eye_position() -> Vector3:
 
 
 func cycle_camera() -> void:
+    if spectator:
+        return
     camera_view = (camera_view + 1) % 3
     _avatar.visible = camera_view != 0
     _first_person_arm.visible = camera_view == 0
@@ -308,9 +311,9 @@ func set_active_hand(hand: int) -> void:
 
 func _refresh_left_visibility() -> void:
     if _first_person_arm != null:
-        _first_person_arm.visible = camera_view == 0 and (_swim_weight>0.0 or not active_left or _held_item_id != Ids.AIR)
+        _first_person_arm.visible = not spectator and camera_view == 0 and (_swim_weight>0.0 or not active_left or _held_item_id != Ids.AIR)
     if _left_arm != null:
-        _left_arm.visible = camera_view == 0 and (_swim_weight>0.0 or active_left or _left_id != Ids.AIR)
+        _left_arm.visible = not spectator and camera_view == 0 and (_swim_weight>0.0 or active_left or _left_id != Ids.AIR)
 
 
 func set_left_item(id: int) -> void:
@@ -884,7 +887,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func take_damage(amount: float, source_pos: Vector3 = Vector3.ZERO, knock: float = 0.0) -> void:
-    if stats == null:
+    if stats == null or spectator:
         return
     if guard_slot>=0 and knock>0 and amount>0 and input_enabled and not frozen and not seated and not spectator and not is_instance_valid(mount):
         var shield = inventory.get_stack(guard_slot)

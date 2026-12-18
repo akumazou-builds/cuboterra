@@ -83,6 +83,7 @@ var chests: Dictionary = {}
 var action_stats: Dictionary = {}
 var hunger_games: bool = false
 var spectator: bool = false
+var solo_spectator: bool = false
 var furnaces: Dictionary = {}
 var _furnaces_by_chunk := {}
 var _active_furnaces := {}
@@ -155,8 +156,10 @@ func _ready() -> void:
         push_error("Formato de chunks incompatível; o mundo não será aberto.")
         Game.call_deferred("return_to_menu")
         return
-    hunger_games = int(meta.get("mode", 0)) == Ids.MODE_HG
-    spectator = hunger_games and bool(meta.get("spectator", false))
+    var mode := int(meta.get("mode", Ids.MODE_SURVIVAL))
+    hunger_games = mode == Ids.MODE_HG
+    solo_spectator = not _lan_mode and mode == Ids.MODE_SPECTATOR
+    spectator = solo_spectator or (hunger_games and bool(meta.get("spectator", false)))
     action_stats = meta.get("statistics", {})
     creative = not _lan_mode and int(meta.get("mode", 0)) == Ids.MODE_CREATIVE
     difficulty = Ids.world_difficulty(meta)
@@ -185,7 +188,7 @@ func _ready() -> void:
     if _enchantment_enabled():
         _enchantment_quest = EnchantmentQuest.sanitize(meta.get(EnchantmentQuest.SAVE_KEY))
         _sync_enchantment_movement()
-    if not _lan_mode and world.cave_layout > 0 and int(meta.get("brocaco_layout", 0)) == 1 and not hunger_games:
+    if not _lan_mode and world.cave_layout > 0 and int(meta.get("brocaco_layout", 0)) == 1 and not hunger_games and not solo_spectator:
         mine_encounter = preload("res://scripts/systems/mine_encounter.gd").new()
         add_child(mine_encounter)
         mine_encounter.setup(self)
@@ -195,7 +198,7 @@ func _ready() -> void:
         add_child(root_grotto)
         root_grotto.setup(self)
         player.report_moved_cell = true
-        if not _lan_mode and world.cave_layout == 2:
+        if not _lan_mode and world.cave_layout == 2 and not solo_spectator:
             dona_brota_encounter = preload("res://scripts/systems/dona_brota_encounter.gd").new()
             add_child(dona_brota_encounter)
             dona_brota_encounter.setup(self)
@@ -537,13 +540,14 @@ func _build_world(chunk_format: int) -> void:
 
 func _build_player() -> void:
     stats = StatsScript.new()
-    stats.enabled = not _lan_mode and not creative
+    stats.enabled = not _lan_mode and not creative and not spectator
     inventory = InventoryScript.new()
     player = PlayerScript.new()
     player.name = "Player"
     player.world = world
     player.inventory = inventory
     player.spectator = spectator
+    player.flying = spectator
     player.teleported.connect(world.chunk_priority.reset)
     add_child(player)
     player.stats = stats
@@ -592,7 +596,7 @@ func _build_player() -> void:
             stats.air = clampf(float(pdata.get("air", 10.0)), 0.0, 10.0)
             if not _lan_mode and not hunger_games:
                 stats.restore_brewing_effects(pdata.get("brewing_effects"))
-            player.flying = bool(pdata.get("flying", false)) and creative
+            player.flying = spectator or (bool(pdata.get("flying", false)) and creative)
     player.teleport(_start_pos)
     player.frozen = true
     world.focus = _start_pos
@@ -619,7 +623,7 @@ func _build_systems() -> void:
     add_child(drops)
     if not _lan_mode:
         drops.connect_world(world)
-        drops.player = player
+        drops.player = null if solo_spectator else player
         drops.inventory = inventory
         mobs = MobManagerScript.new()
         mobs.name = "Mobs"
@@ -644,7 +648,8 @@ func _build_systems() -> void:
         count_event("Saltos")
         Sfx.play("jump", -7.0))
     if not _lan_mode:
-        player.water_entered.connect(func(point: Vector3): mobs.try_lake_monster(point, play_time))
+        if not solo_spectator:
+            player.water_entered.connect(func(point: Vector3): mobs.try_lake_monster(point, play_time))
         drops.picked.connect(func(_item: int, n: int): count_event("Itens recolhidos", n))
     player.hurt.connect(func() -> void: Sfx.play("hurt", -4.0))
     stats.died.connect(_on_died)
@@ -970,7 +975,7 @@ func _pause() -> void:
     if not _lan_mode:
         get_tree().paused = true
     pause_menu.difficulty_option.select(difficulty)
-    pause_menu.difficulty_option.disabled = _lan_mode or (hunger_games and not spectator)
+    pause_menu.difficulty_option.disabled = _lan_mode or solo_spectator or (hunger_games and not spectator)
     pause_menu.open()
 
 
@@ -981,7 +986,7 @@ func _resume() -> void:
 
 
 func _on_open_ui(kind: int, pos: Vector3i) -> void:
-    if _lan_mode or inv_ui.visible or pause_menu.visible or _death.visible:
+    if _lan_mode or solo_spectator or inv_ui.visible or pause_menu.visible or _death.visible:
         return
     set_gameplay(false)
     _industrial_storage = pos if kind == BlockDB.ACT_CHEST else NO_INDUSTRIAL_STORAGE
@@ -1008,7 +1013,7 @@ func _on_chat_closed() -> void:
 
 
 func set_difficulty(level: int) -> void:
-    if _lan_mode or (hunger_games and not spectator) or level < 0 or level >= Ids.DIFFICULTY_NAMES.size():
+    if _lan_mode or solo_spectator or (hunger_games and not spectator) or level < 0 or level >= Ids.DIFFICULTY_NAMES.size():
         return
     difficulty = level
     mobs.set_level(level)
@@ -1017,7 +1022,7 @@ func set_difficulty(level: int) -> void:
 
 
 func set_command_mode(enable_creative: bool) -> void:
-    if _lan_mode or hunger_games:
+    if _lan_mode or hunger_games or solo_spectator:
         return
     creative = enable_creative
     meta["mode"] = Ids.MODE_CREATIVE if creative else Ids.MODE_SURVIVAL

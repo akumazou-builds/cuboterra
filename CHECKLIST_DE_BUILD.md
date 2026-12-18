@@ -1,5 +1,11 @@
 # Verificações da build
 
+## Mira e Espectador
+
+- [x] Validar o clique do meio e o giro da roda separadamente no motor.
+- [x] Criar, atravessar parede e reabrir mundo Espectador sem interações.
+- [ ] Repetir com mouse e teclado reais em janela no Windows.
+
 ## Idiomas
 
 - [x] Conferir quatro idiomas, inglês inicial, fallback, textos formatados e reabertura do perfil.
