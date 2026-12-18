@@ -15,7 +15,7 @@ var blocked_y: bool = false
 var blocked_z: bool = false
 
 
-func move(world, motion: Vector3, actor := false, steer := false) -> void:
+func move(world, motion: Vector3, actor := false, steer := false, full_half_step := false) -> void:
     blocked_x = false
     blocked_y = false
     blocked_z = false
@@ -26,13 +26,13 @@ func move(world, motion: Vector3, actor := false, steer := false) -> void:
     for i in range(steps):
         var old := pos
         _axis(world, 1, step.y)
-        _axis(world, 0, step.x)
-        _axis(world, 2, step.z)
+        _axis(world, 0, step.x, full_half_step)
+        _axis(world, 2, step.z, full_half_step)
         if actor:
             world.contacts.resolve(world,self,old,steer)
 
 
-func _axis(world, axis: int, amount: float) -> void:
+func _axis(world, axis: int, amount: float, full_half_step := false) -> void:
     if amount == 0.0:
         return
     var p: Vector3 = pos
@@ -76,6 +76,11 @@ func _axis(world, axis: int, amount: float) -> void:
                     step_up = maxf(step_up, float(by) + block_height + EPS - pos.y)
                 elif axis != 1 and block_height < 1.0:
                     step_up = maxf(step_up, float(by) + block_height + EPS - pos.y)
+                if full_half_step and axis != 1 and block_height == 1.0:
+                    # De uma laje para um bloco inteiro, a diferença pode ser só meio bloco.
+                    var rise := float(by) + block_height + EPS - pos.y
+                    if rise > 0.0 and rise <= 0.502:
+                        step_up = maxf(step_up, rise)
                 if amount > 0.0:
                     if float(coord) < cur + hi - 0.02:
                         continue

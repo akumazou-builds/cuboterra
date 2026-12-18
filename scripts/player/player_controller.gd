@@ -1036,7 +1036,7 @@ func _physics_process(delta: float) -> void:
         world.contacts.remove(body)
         body.pos += displacement
     else:
-        body.move(world, displacement,true)
+        body.move(world, displacement, true, false, ballistic)
     if body.blocked_x:
         velocity.x = 0.0
     if body.blocked_z:

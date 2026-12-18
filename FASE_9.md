@@ -52,3 +52,20 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
   `python tools/subset_ui_font.py /caminho/NotoSansCJK-Regular.ttc`.
 - Godot 4.8 headless: 17/17 em clique do meio, 17/17 em Espectador,
   11/11 no inventário e 23/23 no catálogo. Ainda sem Windows em janela.
+
+## Cavalo e degraus
+
+O cavalo selado vadeia apoiado no fundo em água rasa e desmonta o jogador
+ao entrar em água funda. Na margem rasa, sobe para o chão sem pular. A
+montaria não pode ser retomada em água funda. Valores inválidos de velocidade
+e salto vindos de um save são ajustados aos limites da espécie.
+
+A pé, o jogador no chão passa da laje para o bloco inteiro adjacente quando
+o desnível é de meio bloco, mesmo com pulo automático desligado. Montado,
+o cavalo tenta primeiro o meio degrau e depois um bloco, somente com piso
+e área livre para o cavaleiro. Não modifica o movimento dos outros mobs.
+
+Godot 4.8 headless: ver `tools/check_horse_water.gd` e
+`tools/check_slab_step.gd`. Resultados: montaria 20/20 e laje 5/5. Os cenários incluem sela por clique, W no solo,
+margem, água funda, laje, parede alta e teto baixo. Falta validar em janela
+no Windows.

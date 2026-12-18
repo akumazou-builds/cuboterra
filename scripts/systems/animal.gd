@@ -134,8 +134,8 @@ func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void
     if kind == Kind.HORSE or kind == Kind.PONY:
         mane_variant = clampi(int(data.get("mane", 0 if data.has("coat") else (pattern >> 8) % 4)), 0, 3)
         markings = clampi(int(data.get("markings", 0 if data.has("coat") else (pattern >> 12) % 4)), 0, 3)
-        run_speed = float(data["speed"]) if data.has("speed") else randf_range(7.0,15.0)
-        jump_height = float(data["jump"]) if data.has("jump") else randf_range(1.6,6.0)
+        run_speed = _ride_attribute(data, "speed", 7.0, 15.0)
+        jump_height = _ride_attribute(data, "jump", 1.6, 6.0)
     if saddle and kind in [Kind.HORSE, Kind.PONY]:
         persistent = true
         cargo.resize(CARGO_SIZE)
@@ -233,6 +233,17 @@ func _grow_up() -> void:
     rebuild_model()
 
 
+## Limites das mesmas características usadas nos nascimentos. Saves
+## inconsistentes não deixam a montaria parada nem provocam raiz inválida.
+static func _ride_attribute(data: Dictionary, key: String, minimum: float, maximum: float) -> float:
+    if not data.has(key):
+        return randf_range(minimum, maximum)
+    var value: Variant = data[key]
+    if (value is float or value is int) and is_finite(float(value)):
+        return clampf(float(value), minimum, maximum)
+    return minimum
+
+
 func can_ride() -> bool:
     return kind == Kind.BOAT or (not has_meta(BOAT_PASSENGER_OWNER) and saddle and ((kind == Kind.HORSE and not juvenile) or (kind == Kind.PONY and dwarf)))
 
@@ -250,6 +261,8 @@ func start_ride(player: Node3D) -> bool:
     if not can_ride() or is_instance_valid(rider):
         return false
     if kind != Kind.BOAT:
+        if _land_mount_water_depth() > 1:
+            return false
         if player.body.overlaps(world, body.pos + Vector3.UP * (body.height * 0.71)):
             return false
         _trail.clear()
@@ -277,14 +290,20 @@ func end_ride() -> void:
 func _step_up(motion: Vector3) -> void:
     # Só após colisão em solo. O corpo já inclui a altura do cavaleiro.
     var across := Vector3(motion.x if body.blocked_x else 0.0, 0.0, motion.z if body.blocked_z else 0.0)
-    var lifted: Vector3 = body.pos + Vector3.UP
-    if across.is_zero_approx() or body.overlaps(world, lifted) or body.overlaps(world, lifted + across):
+    if across.is_zero_approx():
         return
-    if not body.overlaps(world, lifted + across - Vector3.UP * 0.05):
+    # Da laje para um bloco inteiro, o desnível é de apenas meia unidade.
+    # O menor passo também preserva espaço sob tetos baixos.
+    for rise: float in [0.5, 1.0]:
+        var lifted: Vector3 = body.pos + Vector3.UP * rise
+        if body.overlaps(world, lifted) or body.overlaps(world, lifted + across):
+            continue
+        if not body.overlaps(world, lifted + across - Vector3.UP * 0.05):
+            continue
+        body.pos = lifted + across
+        body.blocked_x = false
+        body.blocked_z = false
         return
-    body.pos = lifted + across
-    body.blocked_x = false
-    body.blocked_z = false
 
 
 ## Distância até a superfície da coluna no centro do casco. Não depende de
@@ -462,6 +481,20 @@ func _exit_tree() -> void:
         release_boat_passenger(true)
 
 
+## 0: seco; 1: uma camada (vadear); 2: coluna funda. O segundo ponto
+## reconhece o cavalo sem cavaleiro boiando logo acima da superfície.
+func _land_mount_water_depth() -> int:
+    var wet: Vector3 = body.pos + Vector3.UP * .08
+    if not world.water_contains(wet):
+        wet = body.pos - Vector3.UP * .18
+        if not world.water_contains(wet):
+            return 0
+    var cell := Vector3i(wet.floor())
+    if Ids.is_water(world.get_block(cell.x, cell.y - 1, cell.z)) or Ids.is_water(world.get_block(cell.x, cell.y + 1, cell.z)):
+        return 2
+    return 1
+
+
 func ride_step(player: Node3D, delta: float) -> void:
     var enabled: bool = player.input_enabled
     var boat := kind == Kind.BOAT
@@ -492,6 +525,8 @@ func ride_step(player: Node3D, delta: float) -> void:
     else:
         steering = Input.get_vector("move_left", "move_right", "move_forward", "move_back") if enabled else Vector2.ZERO
         rotation.y = lerp_angle(rotation.y, player.rotation.y, minf(1.0, delta * 13.0))
+        if _land_mount_water_depth() > 0:
+            speed *= .55
         direction = player.global_basis * Vector3(steering.x, 0.0, steering.y) * speed
     var acceleration := (18.0 if direction.is_zero_approx() else 12.0) if boat else speed * 5.0
     _velocity.x = move_toward(_velocity.x, direction.x, delta * acceleration)
@@ -503,8 +538,9 @@ func ride_step(player: Node3D, delta: float) -> void:
     if boat:
         _boat_vertical(delta, surface)
     else:
-        var water: bool = world.water_contains(global_position + Vector3.UP * 0.08)
-        _velocity.y = move_toward(_velocity.y, 0.16, 15.0 * delta) if water else maxf(-12.0, _velocity.y - 18.0 * delta)
+        # Só o casco tem empuxo enquanto montado. A montaria terrestre
+        # pisa no fundo quando a água é rasa.
+        _velocity.y = maxf(-12.0, _velocity.y - 18.0 * delta)
     var seat: float = 0.32 if boat else body.height * 0.71
     var height: float = body.height
     if not boat:
@@ -528,6 +564,14 @@ func ride_step(player: Node3D, delta: float) -> void:
     player.global_position = global_position + Vector3.UP * seat
     if boat:
         player.body.pos = player.global_position
+        player._update_water()
+    elif _land_mount_water_depth() > 1:
+        # Usa a saída lateral normal. Se houver parede, a posição atual
+        # do cavaleiro já foi validada junto com a altura da montaria.
+        player.dismount()
+        player.body.pos = player.global_position
+        player.velocity = Vector3.ZERO
+        player.fall_peak = player.global_position.y
         player._update_water()
 
 
