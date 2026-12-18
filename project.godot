@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Cuboterra"
-config/version="0.1.3.8"
+config/version="0.1.3.9"
 config/description="Jogo de sobrevivência e construção em um mundo voxel infinito."
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
@@ -34,6 +34,10 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[internationalization]
+
+locale/fallback="pt_BR"
 
 [rendering]
 

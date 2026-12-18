@@ -3,6 +3,11 @@ extends Node
 ## Autoload "Settings". Também registra as ações de entrada (com teclas configuráveis).
 
 signal changed
+signal language_changed
+
+const Localization = preload("res://scripts/core/localization.gd")
+
+var locale: String = Localization.DEFAULT_LOCALE
 
 const PATH := "user://settings.cfg"
 const RESOLUTIONS: Array = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
@@ -53,7 +58,9 @@ var bindings: Dictionary = {}
 
 func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
+    Localization.register_catalog()
     load_settings()
+    TranslationServer.set_locale(locale)
     register_inputs()
     apply_video()
     changed.emit()
@@ -63,6 +70,7 @@ func load_settings() -> void:
     bindings = DEFAULT_KEYS.duplicate()
     var cf := ConfigFile.new()
     var err: int = cf.load(PATH)
+    locale = Localization.normalize_locale(cf.get_value("interface", "locale", Localization.DEFAULT_LOCALE)) if err == OK else Localization.DEFAULT_LOCALE
     if err != OK:
         return
     shader_quality = clampi(int(cf.get_value("visual", "shader", 1)),0,2)
@@ -107,6 +115,7 @@ func load_settings() -> void:
 func save_settings() -> void:
     var cf := ConfigFile.new()
     cf.set_value("interface", "preferred_hand", preferred_hand)
+    cf.set_value("interface", "locale", locale)
     cf.set_value("visual", "shader", shader_quality)
     cf.set_value("video", "res_x", resolution.x)
     cf.set_value("video", "res_y", resolution.y)
@@ -136,6 +145,16 @@ func save_settings() -> void:
     var err: int = cf.save(PATH)
     if err != OK:
         push_error("Não foi possível salvar as configurações (erro %d)." % err)
+
+
+func set_language(value: String) -> void:
+    var next := Localization.normalize_locale(value)
+    if locale == next:
+        return
+    locale = next
+    TranslationServer.set_locale(locale)
+    save_settings()
+    language_changed.emit()
 
 
 func _ensure_action(action: String) -> void:

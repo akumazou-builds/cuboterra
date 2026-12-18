@@ -1,5 +1,12 @@
 # Verificações da build
 
+## Idiomas
+
+- [x] Conferir quatro idiomas, inglês inicial, fallback, textos formatados e reabertura do perfil.
+- [x] Verificar a cobertura de glifos do catálogo chinês e inclusão no pacote exportado.
+- [ ] Conferir os menus em janela no Windows nas escalas suportadas e com nomes longos.
+- [ ] Cobrir inventário, receitas, HUD e diálogos antes de fechar a fase 9.
+
 ## Transporte solo
 
 - [x] Testar trilho em curva, passagem de chunk, carrinho montado, embarque no barco por contato e reabertura.

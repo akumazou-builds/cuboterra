@@ -1,0 +1,132 @@
+Português	English	Español	简体中文
+Jogar	Play	Jugar	开始游戏
+Multiplayer local	Local multiplayer	Multijugador local	局域网联机
+Personalizar personagem	Customize character	Personalizar personaje	自定义角色
+Configurações	Settings	Ajustes	设置
+Sair	Quit	Salir	退出
+Sobrevivência e construção em um mundo infinito de blocos	Survive and build in an endless world of blocks	Sobrevive y construye en un mundo infinito de bloques	在无尽的方块世界中生存和建造
+Criar mundo	Create world	Crear mundo	创建世界
+Mundos salvos	Saved worlds	Mundos guardados	已保存的世界
+Nome do mundo	World name	Nombre del mundo	世界名称
+Novo mundo	New world	Nuevo mundo	新世界
+número ou texto	number or text	número o texto	数字或文字
+Semente	Seed	Semilla	种子
+Semente aleatória	Random seed	Semilla aleatoria	随机种子
+Modo de jogo	Game mode	Modo de juego	游戏模式
+Tamanho dos biomas	Biome size	Tamaño de los biomas	生物群系大小
+Normal · ~32 chunks	Normal · ~32 chunks	Normal · ~32 chunks	普通 · 约32区块
+Expandido · ~64 chunks	Expanded · ~64 chunks	Ampliado · ~64 chunks	扩大 · 约64区块
+Dificuldade	Difficulty	Dificultad	难度
+Sobrevivência	Survival	Supervivencia	生存
+Criativo	Creative	Creativo	创造
+Hunger Games	Hunger Games	Juegos del Hambre	饥饿游戏
+Pacífico	Peaceful	Pacífico	和平
+Fácil	Easy	Fácil	简单
+Normal	Normal	Normal	普通
+Complicado	Challenging	Desafiante	挑战
+Difícil	Hard	Difícil	困难
+Distância de renderização	Render distance	Distancia de renderizado	渲染距离
+%d chunks	%d chunks	%d chunks	%d个区块
+Voltar	Back	Atrás	返回
+Fechar	Close	Cerrar	关闭
+Excluir mundo	Delete world	Eliminar mundo	删除世界
+Excluir	Delete	Eliminar	删除
+Cancelar	Cancel	Cancelar	取消
+Renomear mundo	Rename world	Cambiar nombre del mundo	重命名世界
+Renomear	Rename	Cambiar nombre	重命名
+Informações do mundo	World information	Información del mundo	世界信息
+Informações	Info	Información	信息
+Nenhum mundo salvo ainda. Use "Criar mundo" para começar.	No saved worlds yet. Select "Create world" to get started.	Aún no hay mundos guardados. Selecciona «Crear mundo» para empezar.	还没有保存的世界。选择“创建世界”开始。
+Não foi possível abrir este mundo.	Could not open this world.	No se pudo abrir este mundo.	无法打开此世界。
+Não foi possível criar o mundo (verifique o espaço em disco).	Could not create the world (check disk space).	No se pudo crear el mundo (comprueba el espacio en disco).	无法创建世界（请检查磁盘空间）。
+Mundo excluído.	World deleted.	Mundo eliminado.	已删除世界。
+Mundo renomeado.	World renamed.	Nombre del mundo actualizado.	已重命名世界。
+Nome inválido.	Invalid name.	Nombre no válido.	名称无效。
+Semente: %d · %s · %s	Seed: %d · %s · %s	Semilla: %d · %s · %s	种子：%d · %s · %s
+Criado em %s · Última sessão: %s	Created %s · Last played: %s	Creado el %s · Última sesión: %s	创建于%s · 上次游玩：%s
+Tempo de jogo: %s	Play time: %s	Tiempo de juego: %s	游玩时长：%s
+Excluir o mundo "%s"?\nTodo o progresso será apagado e esta ação não pode ser desfeita.	Delete the world "%s"?\nAll progress will be lost. This cannot be undone.	¿Eliminar el mundo «%s»?\nSe perderá todo el progreso. Esta acción no se puede deshacer.	删除世界“%s”？\n所有进度都将丢失，且无法撤销。
+Nome: %s\nSemente: %d\nModo: %s\nDificuldade: %s\n	Name: %s\nSeed: %d\nMode: %s\nDifficulty: %s\n	Nombre: %s\nSemilla: %d\nModo: %s\nDificultad: %s\n	名称：%s\n种子：%d\n模式：%s\n难度：%s\n
+Distância de renderização: %d chunks\n	Render distance: %d chunks\n	Distancia de renderizado: %d chunks\n	渲染距离：%d个区块\n
+Criado em: %s\nÚltima sessão: %s\nTempo de jogo: %s\n	Created: %s\nLast played: %s\nPlay time: %s\n	Creado el: %s\nÚltima sesión: %s\nTiempo de juego: %s\n	创建时间：%s\n上次游玩：%s\n游玩时长：%s\n
+Tamanho em disco: %.0f KB\nPasta: %s	Disk size: %.0f KB\nFolder: %s	Tamaño en disco: %.0f KB\nCarpeta: %s	磁盘占用：%.0f KB\n文件夹：%s
+Menu do jogo	Game menu	Menú del juego	游戏菜单
+Continuar	Resume	Continuar	继续
+Estatísticas	Statistics	Estadísticas	统计
+Salvar e voltar ao menu principal	Save and return to main menu	Guardar y volver al menú principal	保存并返回主菜单
+Salvar e sair do jogo	Save and quit	Guardar y salir	保存并退出
+Sair do jogo	Quit game	Salir del juego	退出游戏
+Sair da sessão LAN	Leave LAN session	Salir de la sesión LAN	离开局域网会话
+Copiar convite individual	Copy individual invite	Copiar invitación individual	复制个人邀请码
+Gráficos	Graphics	Gráficos	图形
+Controles	Controls	Controles	控制
+Interface	Interface	Interfaz	界面
+Áudio	Audio	Audio	音频
+Jogo	Game	Juego	游戏
+Idioma	Language	Idioma	语言
+Resolução (modo janela)	Windowed resolution	Resolución en ventana	窗口分辨率
+Modo de tela	Display mode	Modo de pantalla	显示模式
+Janela	Windowed	Ventana	窗口
+Tela cheia	Fullscreen	Pantalla completa	全屏
+Janela sem bordas	Borderless	Sin bordes	无边框窗口
+Sincronização vertical (VSync)	Vertical sync (VSync)	Sincronización vertical (VSync)	垂直同步（VSync）
+O VSync pode limitar o FPS à frequência da tela. Desligue para medir o desempenho livre. Podem aparecer cortes na imagem.	VSync may limit FPS to your display refresh rate. Turn it off for uncapped benchmarks. Screen tearing may occur.	VSync puede limitar los FPS a la frecuencia de la pantalla. Desactívalo para medir sin límite. Pueden aparecer cortes en la imagen.	垂直同步可能将帧率限制为屏幕刷新率。关闭后可测量无上限性能，但画面可能撕裂。
+Sem limite	Unlimited	Sin límite	无限制
+Limite de FPS	FPS limit	Límite de FPS	帧率上限
+Economizar fora da janela	Reduce FPS out of focus	Reducir FPS en segundo plano	失去焦点时降低帧率
+Opcional: fora de foco, limita a imagem a 15 FPS. Não pausa o mundo e não muda a distância de visão.	Optional: caps rendering at 15 FPS when the window loses focus. The world keeps running and view distance stays the same.	Opcional: limita la imagen a 15 FPS en segundo plano. No pausa el mundo ni cambia la distancia de visión.	可选：窗口失去焦点时将画面限制为15帧。世界不会暂停，视距不变。
+Ritmo de carregamento	Loading pace	Ritmo de carga	加载速度
+Lenta	Slow	Lenta	慢
+Média	Medium	Media	中
+Rápida	Fast	Rápida	快
+Campo de visão (FOV)	Field of view (FOV)	Campo de visión (FOV)	视野（FOV）
+Balanço em primeira pessoa	First-person sway	Balanceo en primera persona	第一人称晃动
+Distância ativa (chunks)	Active distance (chunks)	Distancia activa (chunks)	活动距离（区块）
+Cache visual em RAM	Visual cache in RAM	Caché visual en RAM	内存中的画面缓存
+Qualidade gráfica	Graphics quality	Calidad gráfica	图形质量
+Baixa	Low	Baja	低
+Alta	High	Alta	高
+Qualidade: Baixa = sem suavização e sem oclusão ambiente; Média = 2x MSAA; Alta = 4x MSAA. A oclusão ambiente vale para os próximos chunks carregados.	Low: no antialiasing or ambient occlusion. Medium: 2x MSAA. High: 4x MSAA. Ambient occlusion applies to newly loaded chunks.	Baja: sin antialiasing ni oclusión ambiental. Media: 2x MSAA. Alta: 4x MSAA. La oclusión se aplica a los próximos chunks.	低：无抗锯齿和环境光遮蔽；中：2倍MSAA；高：4倍MSAA。环境光遮蔽对之后加载的区块生效。
+Sensibilidade do mouse	Mouse sensitivity	Sensibilidad del ratón	鼠标灵敏度
+Inverter eixo vertical do mouse	Invert mouse Y	Invertir eje vertical del ratón	反转鼠标纵轴
+Pulo automático em degraus	Auto-jump up steps	Salto automático en escalones	自动跳上台阶
+Teclas (clique e pressione a nova tecla; Esc cancela)	Key bindings (click and press a new key; Esc cancels)	Teclas (haz clic y pulsa otra tecla; Esc cancela)	按键设置（点击后按新键，Esc取消）
+Fixos: botão esquerdo = quebrar/atacar · botão direito = colocar/usar · 1–9 ou roda do mouse = hotbar · duplo toque em pular (criativo) = voar	Fixed: left click to break/attack; right click to place/use; 1–9 or mouse wheel for hotbar; double-tap jump to fly in Creative.	Fijos: clic izquierdo para romper/atacar; derecho para colocar/usar; 1–9 o rueda para la barra rápida; doble salto para volar en creativo.	固定操作：左键破坏或攻击；右键放置或使用；数字键1–9或滚轮切换快捷栏；创造模式连按两次跳跃键飞行。
+Restaurar teclas padrão	Restore default keys	Restablecer teclas	恢复默认按键
+Pressione uma tecla...	Press a key...	Pulsa una tecla...	请按一个键……
+Andar para frente	Move forward	Avanzar	前进
+Andar para trás	Move backward	Retroceder	后退
+Andar para a esquerda	Move left	Moverse a la izquierda	向左移动
+Andar para a direita	Move right	Moverse a la derecha	向右移动
+Pular / subir no voo	Jump / fly up	Saltar / ascender en vuelo	跳跃／飞行上升
+Correr	Sprint	Correr	冲刺
+Agachar / descer / desmontar	Crouch / descend / dismount	Agacharse / bajar / desmontar	蹲下／下降／离开坐骑
+Inventário pessoal e montaria	Player and mount inventory	Inventario personal y de montura	玩家和坐骑物品栏
+Soltar item	Drop item	Soltar objeto	丢弃物品
+Pausar	Pause	Pausar	暂停
+Informações de depuração	Debug information	Información de depuración	调试信息
+Alternar câmera	Switch camera	Cambiar cámara	切换视角
+Abrir chat	Open chat	Abrir chat	打开聊天
+Alternar mão ativa	Switch active hand	Cambiar mano activa	切换当前手
+Efeitos do shader	Shader effects	Efectos de shaders	着色效果
+Nenhum	None	Ninguno	无
+Padrão	Default	Predeterminado	默认
+Bonito	Enhanced	Mejorado	增强
+Atlas PNG de 512 × 512, seguindo a disposição das texturas originais.	512 × 512 PNG atlas using the original texture layout.	Atlas PNG de 512 × 512 con la disposición de las texturas originales.	使用原始纹理布局的512 × 512 PNG图集。
+Adicionar texturas	Add textures	Añadir texturas	添加纹理
+Restaurar texturas originais	Restore original textures	Restaurar texturas originales	恢复原始纹理
+Texturas aplicadas.	Textures applied.	Texturas aplicadas.	已应用纹理。
+Escolha um PNG de 512 × 512.	Choose a 512 × 512 PNG.	Elige un PNG de 512 × 512.	请选择512 × 512的PNG图像。
+Texturas originais restauradas.	Original textures restored.	Texturas originales restauradas.	已恢复原始纹理。
+Escala da interface	Interface scale	Escala de la interfaz	界面缩放
+Mão prioritária	Dominant hand	Mano dominante	惯用手
+Direita	Right	Derecha	右手
+Esquerda	Left	Izquierda	左手
+A mão prioritária tem dano normal. A outra causa 30% menos dano e tem recarga por ferramenta. Use a tecla de alternar mão (K por padrão).	The dominant hand deals normal damage. The other deals 30% less and has a cooldown per tool. Switch hands with K by default.	La mano dominante causa daño normal. La otra causa un 30% menos y tiene un tiempo de recarga por herramienta. Pulsa K para cambiar de mano.	惯用手造成正常伤害。另一只手伤害降低30%，冷却时间取决于工具。默认按K切换。
+Saída de áudio	Audio output	Salida de audio	音频输出
+Testar som	Test sound	Probar sonido	测试声音
+Volume geral	Master volume	Volumen general	主音量
+Música	Music	Música	音乐
+Efeitos sonoros	Sound effects	Efectos de sonido	音效
+Duração do dia completo (minutos)	Full day length (minutes)	Duración del día completo (minutos)	完整昼夜时长（分钟）
+A mudança vale imediatamente no mundo aberto e é guardada para os próximos.	Applies immediately to the open world and is saved for future worlds.	Se aplica de inmediato al mundo abierto y se guarda para los siguientes.	立即应用到当前世界，并保存供之后使用。

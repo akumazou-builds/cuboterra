@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Idiomas
+
+O catálogo da fase 9 cobre os menus centrais. Outros textos, inclusive itens e receitas, continuam no idioma original. O subconjunto chinês cobre o catálogo, não todos os nomes livres. A largura das telas e a leitura dos glifos ainda precisam de verificação gráfica no Windows.
+
 ## Transporte solo
 
 Trilhos planos em reta e curva; sem ramificações, rampa, energia ou LAN. O barco não transporta chefes, moradores nem fauna aquática/voadora.

@@ -1,5 +1,10 @@
 # Histórico do Cuboterra
 
+## 0.1.3.9 · início da fase 9
+
+- Inglês por padrão e seletor persistente com espanhol, português brasileiro e chinês simplificado.
+- Tradução inicial no menu principal, menus de mundos, configurações e pausa principal; itens, receitas e quests ficam para a próxima rodada.
+
 ## 0.1.3.8 · início da fase 8
 
 - Limite de FPS e economia fora de foco no menu Gráficos.

@@ -1,5 +1,9 @@
 # Próximos passos
 
+## 0.1.3.9 · idiomas
+
+Primeiro recorte em [FASE_9.md](FASE_9.md). Próximos: itens, receitas, HUD e diálogos. Conferir layout e fontes em janela no Windows.
+
 ## 0.1.3.8 · configurações e validação
 
 Primeiro incremento em [FASE_8.md](FASE_8.md). Validar em janela no Windows antes da demonstração.

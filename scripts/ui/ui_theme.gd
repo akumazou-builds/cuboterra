@@ -30,6 +30,10 @@ static func get_theme() -> Theme:
         return _theme
     var t := Theme.new()
     t.default_font_size = 17
+    var ui_font := FontVariation.new()
+    ui_font.base_font = ThemeDB.fallback_font
+    ui_font.fallbacks = [preload("res://assets/i18n/CuboterraCJKInterface.otf")]
+    t.default_font = ui_font
     t.set_stylebox("normal", "Button", box(PANEL_LIGHT, BORDER, 2, 10))
     t.set_stylebox("hover", "Button", box(Color(0.17, 0.27, 0.30, 1.0), ACCENT, 2, 10))
     t.set_stylebox("pressed", "Button", box(ACCENT_DARK, ACCENT, 2, 10))

@@ -1,4 +1,8 @@
-# Cuboterra 0.1.3.8 · fase 8 em desenvolvimento
+# Cuboterra 0.1.3.9 · fase 9 em desenvolvimento
+
+[Idiomas](FASE_9.md): inglês por padrão e seleção em Settings → Interface → Language. A tradução dos menus é o primeiro incremento; os textos internos do mundo ainda não foram traduzidos.
+
+## Cuboterra 0.1.3.8 · configurações e validação
 
 Começo da [fase 8](FASE_8.md): opções de FPS, economia fora de foco e ajuste dos remos para aproximação da margem. Godot Standard 4.8.
 

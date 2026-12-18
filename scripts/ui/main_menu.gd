@@ -9,8 +9,9 @@ const SkyScript = preload("res://scripts/systems/day_night_cycle.gd")
 const TitleLogo = preload("res://scripts/ui/title_logo.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
+const BIOME_SIZES := ["Normal · ~32 chunks", "Expandido · ~64 chunks"]
 const MENU_SEED := 7313377
-const GAME_VERSION := "0.1.3.8"
+const GAME_VERSION := "0.1.3.9"
 
 var _world: Node3D = null
 var _sky: Node3D = null
@@ -57,6 +58,8 @@ func _ready() -> void:
     _build_backdrop()
     _build_ui()
     _show_screen("main")
+    Settings.language_changed.connect(_refresh_locale)
+    _refresh_locale()
     if not Game.lan_menu_notice.is_empty():
         _toast_msg(Game.lan_menu_notice)
         Game.lan_menu_notice = ""
@@ -180,6 +183,23 @@ func _build_ui() -> void:
     _root.add_child(_fade)
 
 
+func _refresh_locale() -> void:
+    for index in Ids.MODE_NAMES.size():
+        _mode_opt.set_item_text(index, tr(Ids.MODE_NAMES[index]))
+    for index in Ids.DIFFICULTY_NAMES.size():
+        _diff_opt.set_item_text(index, tr(Ids.DIFFICULTY_NAMES[index]))
+    for index in BIOME_SIZES.size():
+        _biomes.set_item_text(index, tr(BIOME_SIZES[index]))
+    _rd_label.text = tr("%d chunks") % int(_rd_slider.value)
+    _dlg_delete.get_ok_button().text = "Excluir"
+    _dlg_delete.get_cancel_button().text = "Cancelar"
+    _dlg_rename.get_ok_button().text = "Renomear"
+    _dlg_rename.get_cancel_button().text = "Cancelar"
+    _dlg_info.get_ok_button().text = "Fechar"
+    if _screens["worlds"].visible:
+        _refresh_worlds()
+
+
 func _show_screen(screen_name: String) -> void:
     for k in _screens:
         _screens[k].visible = (k == screen_name)
@@ -262,7 +282,7 @@ func _build_create() -> Control:
     panel.add_child(box)
     box.add_child(UI.label("Criar mundo", 30, UI.AMBER))
     _name_edit = LineEdit.new()
-    _name_edit.text = "Novo mundo"
+    _name_edit.placeholder_text = "Novo mundo"
     _name_edit.max_length = 32
     _row(box, "Nome do mundo", _name_edit)
     _seed_edit = LineEdit.new()
@@ -281,8 +301,8 @@ func _build_create() -> Control:
     _mode_opt.focus_mode = Control.FOCUS_NONE
     _row(box, "Modo de jogo", _mode_opt)
     _biomes = OptionButton.new()
-    _biomes.add_item("Normal · ~32 chunks")
-    _biomes.add_item("Expandido · ~64 chunks")
+    for label in BIOME_SIZES:
+        _biomes.add_item(label)
     _row(box, "Tamanho dos biomas", _biomes)
     _diff_opt = OptionButton.new()
     for j in range(Ids.DIFFICULTY_NAMES.size()):
@@ -300,9 +320,9 @@ func _build_create() -> Control:
     _rd_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     _rd_slider.custom_minimum_size = Vector2(160.0, 22.0)
     _rd_slider.focus_mode = Control.FOCUS_NONE
-    _rd_label = UI.label("%d chunks" % int(_rd_slider.value), 16, UI.AMBER)
+    _rd_label = UI.label(tr("%d chunks") % int(_rd_slider.value), 16, UI.AMBER)
     _rd_label.custom_minimum_size.x = 90.0
-    _rd_slider.value_changed.connect(func(v: float) -> void: _rd_label.text = "%d chunks" % int(v))
+    _rd_slider.value_changed.connect(func(v: float) -> void: _rd_label.text = tr("%d chunks") % int(v))
     rd.add_child(_rd_slider)
     rd.add_child(_rd_label)
     _row(box, "Distância de renderização", rd)
@@ -322,7 +342,7 @@ func _build_create() -> Control:
 func _on_create_confirm() -> void:
     var wname: String = _name_edit.text.strip_edges()
     if wname == "":
-        wname = "Novo mundo"
+        wname = tr("Novo mundo")
     var seed_text: String = _seed_edit.text.strip_edges()
     var seed_value: int = 0
     if _seed_random.button_pressed or seed_text == "":
@@ -382,6 +402,14 @@ func _refresh_worlds() -> void:
         _world_list.add_child(_world_card(w))
 
 
+func _world_name_label(value: String, font_size: int, color: Color) -> Label:
+    var label := UI.label(value, font_size, color)
+    label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+    label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    label.tooltip_text = value
+    return label
+
+
 func _world_card(w: Dictionary) -> Control:
     var id: String = w["id"]
     var card := PanelContainer.new()
@@ -398,7 +426,7 @@ func _world_card(w: Dictionary) -> Control:
     grid.add_theme_constant_override("v_separation", 6)
     h.add_child(grid)
     if w.has("error"):
-        info.add_child(UI.label(str(w["name"]), 20, UI.DANGER))
+        info.add_child(_world_name_label(str(w["name"]), 20, UI.DANGER))
         var e: Label = UI.label(str(w["error"]), 14, UI.TEXT_DIM)
         e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         e.custom_minimum_size.x = 340.0
@@ -406,10 +434,10 @@ func _world_card(w: Dictionary) -> Control:
     else:
         var mode: int = clampi(int(w.get("mode", 0)), 0, Ids.MODE_NAMES.size() - 1)
         var diff: int = Ids.world_difficulty(w)
-        info.add_child(UI.label(str(w["name"]), 21, UI.AMBER))
-        info.add_child(UI.label("Semente: %d · %s · %s" % [int(w["seed"]), Ids.MODE_NAMES[mode], Ids.DIFFICULTY_NAMES[diff]], 14, UI.TEXT_DIM))
-        info.add_child(UI.label("Criado em %s · Última sessão: %s" % [UI.format_date(int(w.get("created", 0))), UI.format_date(int(w.get("last_played", 0)))], 14, UI.TEXT_DIM))
-        info.add_child(UI.label("Tempo de jogo: %s" % UI.format_duration(float(w.get("play_time", 0.0))), 14, UI.TEXT_DIM))
+        info.add_child(_world_name_label(str(w["name"]), 21, UI.AMBER))
+        info.add_child(UI.label(tr("Semente: %d · %s · %s") % [int(w["seed"]), tr(Ids.MODE_NAMES[mode]), tr(Ids.DIFFICULTY_NAMES[diff])], 14, UI.TEXT_DIM))
+        info.add_child(UI.label(tr("Criado em %s · Última sessão: %s") % [UI.format_date(int(w.get("created", 0))), UI.format_date(int(w.get("last_played", 0)))], 14, UI.TEXT_DIM))
+        info.add_child(UI.label(tr("Tempo de jogo: %s") % UI.format_duration(float(w.get("play_time", 0.0))), 14, UI.TEXT_DIM))
         var b_play: Button = UI.button("Jogar", 110.0, 34.0)
         b_play.pressed.connect(_start.bind(id))
         grid.add_child(b_play)
@@ -427,7 +455,7 @@ func _world_card(w: Dictionary) -> Control:
 
 func _ask_delete(id: String, world_name: String) -> void:
     _pending_id = id
-    _dlg_delete.dialog_text = "Excluir o mundo \"%s\"?\nTodo o progresso será apagado e esta ação não pode ser desfeita." % world_name
+    _dlg_delete.dialog_text = tr("Excluir o mundo \"%s\"?\nTodo o progresso será apagado e esta ação não pode ser desfeita.") % world_name
     _dlg_delete.popup_centered()
 
 
@@ -462,10 +490,10 @@ func _show_info(w: Dictionary) -> void:
     var mode: int = clampi(int(w.get("mode", 0)), 0, Ids.MODE_NAMES.size() - 1)
     var diff: int = Ids.world_difficulty(w)
     var kb: float = float(SaveManager.world_size_bytes(id)) / 1024.0
-    var t: String = "Nome: %s\nSemente: %d\nModo: %s\nDificuldade: %s\n" % [str(w["name"]), int(w["seed"]), Ids.MODE_NAMES[mode], Ids.DIFFICULTY_NAMES[diff]]
-    t += "Distância de renderização: %d chunks\n" % int(w.get("render_distance", 6))
-    t += "Criado em: %s\nÚltima sessão: %s\nTempo de jogo: %s\n" % [UI.format_date(int(w.get("created", 0))), UI.format_date(int(w.get("last_played", 0))), UI.format_duration(float(w.get("play_time", 0.0)))]
-    t += "Tamanho em disco: %.0f KB\nPasta: %s" % [kb, ProjectSettings.globalize_path(SaveManager.world_path(id))]
+    var t: String = tr("Nome: %s\nSemente: %d\nModo: %s\nDificuldade: %s\n") % [str(w["name"]), int(w["seed"]), tr(Ids.MODE_NAMES[mode]), tr(Ids.DIFFICULTY_NAMES[diff])]
+    t += tr("Distância de renderização: %d chunks\n") % int(w.get("render_distance", 6))
+    t += tr("Criado em: %s\nÚltima sessão: %s\nTempo de jogo: %s\n") % [UI.format_date(int(w.get("created", 0))), UI.format_date(int(w.get("last_played", 0))), UI.format_duration(float(w.get("play_time", 0.0)))]
+    t += tr("Tamanho em disco: %.0f KB\nPasta: %s") % [kb, ProjectSettings.globalize_path(SaveManager.world_path(id))]
     _dlg_info.dialog_text = t
     _dlg_info.popup_centered()
 

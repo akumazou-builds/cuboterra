@@ -4,6 +4,7 @@ extends PanelContainer
 signal closed
 
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+const Localization = preload("res://scripts/core/localization.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
 
 var _rebind_action: String = ""
@@ -11,6 +12,9 @@ var _rebind_button: Button = null
 var _key_buttons: Dictionary = {}
 var tabs: TabContainer
 var _res_values: Array = []
+var _tab_labels: Array[String] = []
+var _translated_options: Array = []
+var _language_picker: OptionButton
 
 
 func _ready() -> void:
@@ -33,6 +37,19 @@ func _ready() -> void:
     var back: Button = UI.button("Voltar", 180.0, 42.0)
     back.pressed.connect(_on_back)
     root.add_child(back)
+    Settings.language_changed.connect(_refresh_locale)
+    _refresh_locale()
+
+
+func _refresh_locale() -> void:
+    for index in _tab_labels.size():
+        tabs.set_tab_title(index, tr(_tab_labels[index]))
+    for entry in _translated_options:
+        var option: OptionButton = entry[0]
+        var values: Array = entry[1]
+        for index in values.size():
+            option.set_item_text(index, tr(str(values[index])))
+    _language_picker.select(Localization.LOCALES.find(Settings.locale))
 
 
 func _on_back() -> void:
@@ -43,7 +60,8 @@ func _on_back() -> void:
 
 func _page(tabs: TabContainer, title: String) -> VBoxContainer:
     var sc := ScrollContainer.new()
-    sc.name = title
+    sc.name = "Page%d" % _tab_labels.size()
+    _tab_labels.append(title)
     sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     var box := VBoxContainer.new()
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -101,10 +119,14 @@ func _on_slider_changed(v: float, prop: String, as_int: bool, fmt: String, lbl: 
     Settings.apply_and_save()
 
 
-func _option(items: Array, selected: int, handler: Callable) -> OptionButton:
+func _option(items: Array, selected: int, handler: Callable, translate_items: bool = true) -> OptionButton:
     var o := OptionButton.new()
     for i in range(items.size()):
         o.add_item(str(items[i]), i)
+    if translate_items:
+        _translated_options.append([o, items])
+    else:
+        o.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
     o.select(selected)
     o.focus_mode = Control.FOCUS_NONE
     o.item_selected.connect(handler)
@@ -138,7 +160,7 @@ func _build_video(box: VBoxContainer) -> void:
         res_items.append("%d x %d" % [Settings.resolution.x, Settings.resolution.y])
         _res_values.append(Settings.resolution)
     var res_sel: int = maxi(_res_values.find(Settings.resolution), 0)
-    _row(box, "Resolução (modo janela)", _option(res_items, res_sel, _on_resolution_selected))
+    _row(box, "Resolução (modo janela)", _option(res_items, res_sel, _on_resolution_selected, false))
     var mode_sel: int = 0
     if Settings.fullscreen:
         mode_sel = 1
@@ -155,7 +177,7 @@ func _build_video(box: VBoxContainer) -> void:
     _note(box, "Opcional: fora de foco, limita a imagem a 15 FPS. Não pausa o mundo e não muda a distância de visão.")
     _row(box, "Ritmo de carregamento", _option(["Lenta", "Média", "Rápida"], Settings.render_pace, _on_render_pace_selected))
     _row(box, "Campo de visão (FOV)", _slider("fov", 50.0, 110.0, 1.0, "%d"))
-    _row(box, self.tr("Balanço em primeira pessoa"), _slider("view_motion", 0.0, 100.0, 5.0, "%d%%"))
+    _row(box, "Balanço em primeira pessoa", _slider("view_motion", 0.0, 100.0, 5.0, "%d%%"))
     _row(box, "Distância ativa (chunks)", _slider("render_distance", 2.0, 16.0, 1.0, "%d", true))
     _row(box, "Cache visual em RAM", _slider("surface_cache_mb", 24.0, Settings.MAX_CACHE_MIB, 8.0, "%d MiB", true))
     _row(box, "Qualidade gráfica", _option(["Baixa", "Média", "Alta"], Settings.quality, _on_quality_selected))
@@ -232,6 +254,11 @@ func _on_shader_quality(index: int) -> void:
 
 
 func _build_interface(box: VBoxContainer) -> void:
+    _language_picker = _option(Localization.LANGUAGE_NAMES, Localization.LOCALES.find(Settings.locale),
+        func(index: int) -> void: Settings.set_language(Localization.LOCALES[index]), false)
+    _language_picker.name = "Language"
+    _language_picker.focus_mode = Control.FOCUS_ALL
+    _row(box, "Idioma", _language_picker)
     _row(box,"Escala da interface",_slider("ui_scale",0.75,1.5,0.05,"%.2f"))
     _row(box, "Mão prioritária", _option(["Direita", "Esquerda"], Settings.preferred_hand, _on_preferred_hand))
     _note(box, "A mão prioritária tem dano normal. A outra causa 30% menos dano e tem recarga por ferramenta. Use a tecla de alternar mão (K por padrão).")
@@ -249,7 +276,7 @@ func _build_audio(box: VBoxContainer) -> void:
         _row(box, "Saída de áudio", _option(choices, maxi(0, choices.find(AudioServer.output_device)), func(i: int):
             AudioServer.output_device = choices[i]
             Settings.output_device = choices[i]
-            Settings.apply_and_save()))
+            Settings.apply_and_save(), false))
     var audition := Button.new()
     audition.text = "Testar som"
     audition.pressed.connect(func(): Sfx.play("craft", -2.0))

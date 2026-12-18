@@ -92,6 +92,13 @@ func _ready() -> void:
     _settings.visible = false
     _settings.closed.connect(_show_menu)
     center.add_child(_settings)
+    Settings.language_changed.connect(_refresh_locale)
+    _refresh_locale()
+
+
+func _refresh_locale() -> void:
+    for level in Ids.DIFFICULTY_NAMES.size():
+        difficulty_option.set_item_text(level, tr(Ids.DIFFICULTY_NAMES[level]))
 
 
 func open() -> void:

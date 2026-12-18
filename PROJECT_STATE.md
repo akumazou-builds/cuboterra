@@ -1,10 +1,14 @@
-# Cuboterra 0.1.3.8 · fase 8 aberta nos fontes
+# Cuboterra 0.1.3.9 · fase 9 aberta nos fontes
+
+Veja [FASE_9.md](FASE_9.md). O primeiro recorte traduz os menus centrais sem alterar mundo, IDs ou controles.
+
+## Cuboterra 0.1.3.8 · fase 8
 
 Veja [FASE_8.md](FASE_8.md). A fase começa com limite de FPS por escolha e economia fora de foco, preservando o formato dos mundos.
 
 A revisão atual usa **Godot Standard 4.8 stable**, com o renderer Compatibility (OpenGL). Para migrar uma cópia local, reimporte os fontes em uma pasta nova para não reaproveitar o cache .godot da 4.7.2. Os mundos continuam no mesmo formato. Não apague saves para reimportar.
 
-A exportação local usa Godot Standard 4.7.2. Em Linux headless, uma extração limpa em caminho com espaços exportou um EXE Windows x64 e a auditoria do pacote confirmou 330 entradas criativas e 226 receitas. Isso valida os dados exportados, não a execução do .bat ou do EXE no Windows. Não foi criada uma distribuição nova.
+A exportação local atual usa Godot Standard 4.8. Nesta rodada o pacote de dados do preset Windows abriu no Linux headless; isso não valida a execução do .bat ou do EXE no Windows. Nenhum EXE novo foi distribuído.
 
 Os sete chefes agora têm ovos no Criativo solo, IDs 422–428. Invocações de treino reutilizam os atores e avisos, não ferem o jogador e não ficam no save.
 
