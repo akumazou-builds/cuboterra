@@ -2,6 +2,7 @@
 
 ## Oficina industrial · revisão da fase 7
 
+- Melhora a leitura de entrada e saída, a carga no painel e o feedback sonoro da oficina. O dispensador não repete um pulso ao reabrir o mundo ou recarregar um chunk.
 - O guincho 3×3 ganha manivela de três voltas que funciona sem bateria, preservando o motor elétrico.
 - Inclui pistões, bancada automática, prensa, triturador, funil, dispensador e guincho.
 - Separa alimentação de bateria dos sinais de alavanca, placa, botão, repetidor, inversor e fio de comando.

@@ -148,6 +148,18 @@ func spend_at(cell: Vector3i, amount: int) -> bool:
     return true
 
 
+## Saldo para o painel, sem acordar timer, gerar energia, ou debitar carga.
+func available_at(cell: Vector3i) -> int:
+    if _topology_dirty or not _group_for.has(cell) or role_at(cell) != Grid.WIRE:
+        return 0
+    var amount := 0
+    for node: Vector3i in _groups.get(_group_for[cell], []):
+        var row: Dictionary = _active.get(node,{})
+        if row.get("role",-1) == Grid.BATTERY:
+            amount += int(row.charge)
+    return amount
+
+
 func tracked_count() -> int:
     return _nodes.size()
 

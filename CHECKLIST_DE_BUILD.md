@@ -6,6 +6,8 @@
 - [x] Conferir linha baú → funil → bancada → funil → baú, saída cheia e pulso atrasado.
 - [x] Testar porta 2×2 com quatro aderentes em mundo voxel, sinal e carga reais.
 - [x] Testar guincho 3×3, passagem com colisão do jogador, bloqueio seguro e save CBT1 reaberto.
+- [x] Conferir pulso único do dispensador ao reabrir saves e reativar chunks.
+- [x] Conferir foco e leitura de estado, receita e carga no painel; validar os seis efeitos da oficina em PCM e no cache.
 - [ ] Validar controles, aparência e som da oficina em janela do Windows.
 
 ## 0.1.3.7 · energia e alquimia

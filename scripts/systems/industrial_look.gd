@@ -12,6 +12,8 @@ const FACE := 0.504
 const HAND_SCALE := 0.36
 const RAM_STROKE := 0.795
 const CRANK_PIVOT := Vector3(-.041, .404, 0.0)
+const DIRECTIONAL := ["repeater", "inverter", "dispenser"]
+const FACE_RECESS := .0015
 
 enum Ink { OAK, END_GRAIN, IRON, FORGE, SOOT, COPPER, BRASS, RESIN, STONE, SIGNAL }
 
@@ -60,6 +62,8 @@ static func _make(kind: String, active: bool, held: bool, sky: bool, crank_phase
         "bench":
             chassis = Ink.OAK
             _bench(pieces)
+            if not held:
+                _bench_buffers(pieces)
         "press":
             chassis = Ink.IRON
             _press(pieces)
@@ -71,16 +75,17 @@ static func _make(kind: String, active: bool, held: bool, sky: bool, crank_phase
             _hopper(pieces)
         "dispenser":
             chassis = Ink.OAK
-            _dispenser(pieces)
+            _dispenser(pieces, held)
         "switch":
             chassis = Ink.OAK
             _switch(pieces, active)
         "repeater":
             chassis = Ink.OAK
-            _repeater(pieces, active)
+            _repeater(pieces, active, held)
         "inverter":
-            chassis = Ink.FORGE
-            _inverter(pieces, active)
+            # Tampa de fornalha nas laterais parecia uma segunda entrada de sinal.
+            chassis = Ink.FORGE if held else Ink.IRON
+            _inverter(pieces, active, held)
         "plate":
             chassis = Ink.STONE
             _plate(pieces, active)
@@ -93,7 +98,7 @@ static func _make(kind: String, active: bool, held: bool, sky: bool, crank_phase
         _:
             chassis = Ink.STONE
             _button(pieces, active)
-    return _mesh(pieces, chassis, held, sky, .50 if kind in ["plate","cable"] else 1.0)
+    return _mesh(pieces, chassis, held, sky, .50 if kind in ["plate","cable"] else 1.0, kind)
 
 
 static func _front(parts: Array, width: float, height: float, x: float, y: float, ink: int,
@@ -142,6 +147,17 @@ static func _bench(parts: Array) -> void:
     _nuts(parts, Ink.SOOT)
 
 
+static func _bench_buffers(parts: Array) -> void:
+    # Os compartimentos são estoques, não bocas direcionais de automação.
+    for side in [-1.0,1.0]:
+        var x := float(side)*.277
+        var metal := Ink.BRASS if side < 0.0 else Ink.COPPER
+        _front(parts,.135,.145,x,.337,Ink.SOOT,.535,.023)
+        _front(parts,.033,.057,x,.337-float(side)*.023,metal,.553,.009)
+        _front(parts,.082,.019,x,.337+float(side)*.022,metal,.555,.009)
+        _front(parts,.043,.019,x,.337+float(side)*.041,metal,.554,.009)
+
+
 static func _press(parts: Array) -> void:
     _front(parts,.733,.779,0,.554,Ink.SOOT,.509,.027)
     for x in [-.348,.348]:
@@ -184,7 +200,7 @@ static func _hopper(parts: Array) -> void:
     _nuts(parts, Ink.BRASS)
 
 
-static func _dispenser(parts: Array) -> void:
+static func _dispenser(parts: Array, held: bool) -> void:
     _front(parts,.881,.756,0,.559,Ink.FORGE,.512,.022)
     _front(parts,.669,.565,0,.573,Ink.IRON,.530,.040)
     _front(parts,.472,.451,0,.572,Ink.SOOT,.556,.037)
@@ -195,13 +211,20 @@ static func _dispenser(parts: Array) -> void:
     _front(parts,.261,.211,0,.578,Ink.SOOT,.616,.045)
     _front(parts,.177,.128,0,.576,Ink.FORGE,.643,.017)
     _front(parts,.536,.050,0,.268,Ink.BRASS,.560,.046)
-    parts.append([Vector3(.55,.027,.73), Vector3(0,1.008,0), Ink.END_GRAIN])
+    parts.append([Vector3(.55,.027,.73), Vector3(0,1.008 if held else 1.008-FACE_RECESS,0), Ink.END_GRAIN])
     _nuts(parts, Ink.BRASS)
 
 
 static func _pilot(parts: Array, x: float, y: float, active: bool, z: float = .557) -> void:
     _front(parts,.101,.101,x,y,Ink.COPPER,z-.013,.025)
     _front(parts,.060,.060,x,y,Ink.SIGNAL if active else Ink.SOOT,z,.019)
+
+
+static func _output_flag(parts: Array, x: float, y: float, active: bool, z: float) -> void:
+    _front(parts,.155,.151,x,y,Ink.SOOT,z-.016,.023)
+    # A lingueta em pé e o traço deitado se distinguem sem depender da cor.
+    _front(parts,.046 if active else .111,.109 if active else .035,
+        x,y,Ink.SIGNAL if active else Ink.IRON,z,.019)
 
 
 static func _switch(parts: Array, active: bool) -> void:
@@ -216,26 +239,34 @@ static func _switch(parts: Array, active: bool) -> void:
     _nuts(parts, Ink.SOOT)
 
 
-static func _repeater(parts: Array, active: bool) -> void:
+static func _repeater(parts: Array, active: bool, held: bool) -> void:
     _front(parts,.818,.643,0,.532,Ink.FORGE,.513,.039)
     for x in [-.190,.190]:
         _front(parts,.181,.356,x,.559,Ink.IRON,.554,.056)
         for y in [.458,.528,.598,.668]:
             _front(parts,.235,.038,x,y,Ink.COPPER,.587,.050)
     _front(parts,.579,.047,0,.328,Ink.IRON,.546,.043)
-    _pilot(parts,-.192,.322,true,.571)
-    _pilot(parts,.192,.322,active,.571)
+    if held:
+        _pilot(parts,-.192,.322,true,.571)
+        _pilot(parts,.192,.322,active,.571)
+    else:
+        _front(parts,.112,.064,-.192,.322,Ink.COPPER,.554,.026)
+        _output_flag(parts,.192,.322,active,.571)
     _nuts(parts, Ink.BRASS)
 
 
-static func _inverter(parts: Array, active: bool) -> void:
+static func _inverter(parts: Array, active: bool, held: bool) -> void:
     _front(parts,.816,.680,0,.536,Ink.IRON,.517,.042)
     _front(parts,.661,.525,0,.549,Ink.SOOT,.545,.039)
     _front(parts,.048,.366,0,.538,Ink.COPPER,.574,.048)
     _front(parts,.331,.058,-.125,.676,Ink.BRASS,.580,.034)
     _front(parts,.331,.058,.125,.394,Ink.BRASS,.581,.039)
-    _pilot(parts,-.230,.676,not active,.613)
-    _pilot(parts,.230,.394,active,.613)
+    if held:
+        _pilot(parts,-.230,.676,not active,.613)
+        _pilot(parts,.230,.394,active,.613)
+    else:
+        _front(parts,.113,.095,-.230,.676,Ink.COPPER,.604,.023)
+        _output_flag(parts,.230,.394,active,.613)
     _nuts(parts, Ink.COPPER)
 
 
@@ -307,7 +338,7 @@ static func _button(parts: Array, active: bool) -> void:
     _nuts(parts, Ink.COPPER)
 
 
-static func _mesh(pieces: Array, chassis: int, held: bool, sky: bool, height: float) -> ArrayMesh:
+static func _mesh(pieces: Array, chassis: int, held: bool, sky: bool, height: float, kind: String) -> ArrayMesh:
     if _cube.is_empty():
         var box := BoxMesh.new()
         box.size = Vector3.ONE
@@ -322,7 +353,11 @@ static func _mesh(pieces: Array, chassis: int, held: bool, sky: bool, height: fl
     var indices := PackedInt32Array()
     var scale := HAND_SCALE * (.93 / COVER)
     var y_center := height * .5 + (.02 if height > .5 else .03)
-    pieces.push_front([Vector3(COVER,height+.005,COVER), Vector3.UP * height*.5, chassis])
+    var ports := not held and kind in DIRECTIONAL
+    var roof_inset := FACE_RECESS if ports and kind != "dispenser" else 0.0
+    var rear_inset := FACE_RECESS if ports else 0.0
+    pieces.push_front([Vector3(COVER,height+.005-roof_inset,COVER-rear_inset),
+        Vector3(0,(height-roof_inset)*.5,rear_inset*.5), chassis])
     for part: Array in pieces:
         var start := vertices.size()
         var ink: int = part[2]
@@ -344,6 +379,8 @@ static func _mesh(pieces: Array, chassis: int, held: bool, sky: bool, height: fl
             colors.append(Color(1.0 if sky else 0.0, .38 if held else 0.0, shade, 0.0))
         for i in source_indices:
             indices.append(start + i)
+    if ports:
+        _port_stencils(kind, sky, vertices, normals, uvs, colors, indices)
     var arrays := []
     arrays.resize(Mesh.ARRAY_MAX)
     arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -354,6 +391,43 @@ static func _mesh(pieces: Array, chassis: int, held: bool, sky: bool, height: fl
     var mesh := ArrayMesh.new()
     mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
     return mesh
+
+
+static func _port_stencils(kind: String, sky: bool, vertices: PackedVector3Array,
+        normals: PackedVector3Array, uvs: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array) -> void:
+    var roof := 1.0215 if kind == "dispenser" else 1.0025
+    var rear := -COVER*.5
+    # Soquete atrás (recebe comando) e seta no topo apontando para +Z (frente).
+    # Micro-rebaixo da casca mantém o volume externo original sem z-fighting.
+    var marks: Array = [
+        [Vector2(0,.558), Vector2(.476,.333), Ink.SOOT, false, rear+.00055],
+        [Vector2(-.176,.560), Vector2(.065,.207), Ink.COPPER, false, rear],
+        [Vector2(.176,.560), Vector2(.065,.207), Ink.COPPER, false, rear],
+        [Vector2(0,.461), Vector2(.289,.060), Ink.BRASS, false, rear],
+        [Vector2(0,.570), Vector2(.063,.126), Ink.IRON, false, rear],
+        [Vector2(0,.001), Vector2(.404,.673), Ink.SOOT, true, roof-.00055],
+        [Vector2(0,-.133), Vector2(.078,.334), Ink.BRASS, true, roof],
+        [Vector2(0,.063), Vector2(.295,.058), Ink.BRASS, true, roof],
+        [Vector2(0,.124), Vector2(.233,.064), Ink.BRASS, true, roof],
+        [Vector2(0,.188), Vector2(.153,.064), Ink.BRASS, true, roof],
+        [Vector2(0,.245), Vector2(.072,.050), Ink.BRASS, true, roof],
+    ]
+    var corners := [Vector2(-.5,-.5), Vector2(.5,-.5), Vector2(.5,.5), Vector2(-.5,.5)]
+    for mark: Array in marks:
+        var start := vertices.size()
+        var ink: int = mark[2]
+        var top: bool = mark[3]
+        var plane: float = mark[4]
+        var texel: Vector2i = SWATCH.get(ink, Vector2i(11,11))
+        var uv := _atlas_uv(TILES[ink], (Vector2(texel)+Vector2(.5,.5))/Atlas.TILE_SIZE)
+        for corner: Vector2 in corners:
+            var p: Vector2 = mark[0] + corner * mark[1]
+            var v := Vector3(p.x,plane,p.y) if top else Vector3(p.x,p.y,plane)
+            vertices.append(v)
+            normals.append(Vector3.UP if top else Vector3.FORWARD)
+            uvs.append(uv)
+            colors.append(Color(1.0 if sky else 0.0,0.0,1.0 if top else .91,0.0))
+        indices.append_array(PackedInt32Array([start,start+1,start+2,start,start+2,start+3]))
 
 
 static func _atlas_uv(tile: int, fraction: Vector2) -> Vector2:

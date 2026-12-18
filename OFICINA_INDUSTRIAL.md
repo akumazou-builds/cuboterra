@@ -11,7 +11,9 @@ chunk não muda. Até 64 peças industriais e 128 módulos elétricos por mundo.
   não transmite comandos.
 - **Fio de Comando** passa sinal entre as faces, sem transmitir energia.
   A saída do controle aponta para o primeiro fio. Os atuadores leem
-  o fio ou o controle imediatamente atrás deles.
+  o fio ou o controle imediatamente atrás deles. Nos repetidores e
+  inversores, o encaixe atrás é entrada e a seta do topo aponta para
+  a saída na frente. O painel das máquinas mostra a carga disponível.
 - A alavanca alterna ligado/desligado. O botão dá um pulso de 0,75 s.
   A placa reage ao jogador no chão. O repetidor transporta as duas
   bordas, com atraso de 1, 2 ou 4 s, mesmo se o pulso for mais curto.

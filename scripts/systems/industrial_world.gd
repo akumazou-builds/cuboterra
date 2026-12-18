@@ -27,6 +27,8 @@ var _views: Dictionary = {}
 var _due: Dictionary = {}
 var _timer: Timer
 var _signal_queued := false
+var _signal_live := false
+var _signal_quiet := false
 var _motion_devices := 0
 var _active_hoists := 0
 var _plate := NOWHERE
@@ -113,7 +115,7 @@ func register(cell: Vector3i, kind: String, dir: int) -> bool:
 func _remember(cell: Vector3i, kind: String, dir: int) -> void:
     _rows[cell] = {"kind":kind, "dir":dir, "input":{}, "output":{}, "recipe":0, "extended":false, "crank_turns":0,
         "level":false, "demand":false, "controlled":false, "last_input":false, "pulse":false,
-        "signal_due":0, "signal_events":[], "release_due":0, "cooldown_until":0, "message":""}
+        "signal_due":0, "signal_live":false, "signal_events":[], "release_due":0, "cooldown_until":0, "message":""}
     var key := _chunk(cell)
     if not _chunks.has(key):
         _chunks[key] = {}
@@ -237,13 +239,19 @@ func _show(cell: Vector3i) -> void:
     view.mesh = Look.world_mesh(row.kind, row.extended or row.level,
         _world.sky_exposed(cell.x, cell.y+1, cell.z), int(row.crank_turns))
 
-func _queue_signals() -> void:
+func _queue_signals(live := false) -> void:
+    # Remontar após save, chunk ou fiação estabelece o nível, não um disparo.
+    _signal_live = _signal_live or live
+    _signal_quiet = _signal_quiet or not live
     if not _signal_queued:
         _signal_queued = true
         _settle_signals.call_deferred()
 
 func _settle_signals() -> void:
     _signal_queued = false
+    var live := _signal_live and not _signal_quiet
+    _signal_live = false
+    _signal_quiet = false
     for cell: Vector3i in Wires.recompute_cables(_active):
         _show(cell)
     for cell: Vector3i in _active:
@@ -255,14 +263,16 @@ func _settle_signals() -> void:
                 var edges: Array = row.signal_events
                 var deadline := Time.get_ticks_msec() + roundi(Wires.delay_seconds(row.recipe)*1000)
                 if edges.size() < 32:
-                    edges.append([deadline,incoming])
+                    edges.append([deadline,incoming,live])
                 else:
                     edges[-1][1] = incoming
+                    edges[-1][2] = live
                 _schedule(cell,int(edges[0][0]))
         elif row.kind == "inverter":
             if Wires.needs_change(_active, cell):
                 if row.signal_due == 0:
                     row.signal_due = Time.get_ticks_msec()+150
+                row.signal_live = live
                 _schedule(cell, row.signal_due)
             else:
                 row.signal_due = 0
@@ -273,7 +283,7 @@ func _settle_signals() -> void:
                 and back + Wires.direction(int(other.dir)) == cell)
             var high: bool = connected and _active.has(back) and other.get("level",false)
             if row.kind == "dispenser":
-                if high and not row.last_input:
+                if live and high and not row.last_input:
                     row.pulse = true
                     _wake(cell)
             elif row.kind == "hoist":
@@ -335,12 +345,14 @@ func _wake_above_passage(cell: Vector3i) -> void:
                     _wake(point)
 
 
-func _level(cell: Vector3i, active: bool) -> void:
+func _level(cell: Vector3i, active: bool, live := true) -> void:
     var row: Dictionary = _active[cell]
     if row.level != active:
         row.level = active
         _show(cell)
-        _queue_signals()
+        _queue_signals(live)
+        if live and row.kind in ["switch","plate","button"]:
+            _sound(cell,"industrial_switch",-17.0,1.04 if active else .88,10.0)
 
 func wake_near(cell: Vector3i) -> void:
     _wake(cell)
@@ -380,7 +392,7 @@ func _pump() -> void:
         if kind == "repeater" and not row.signal_events.is_empty():
             while not row.signal_events.is_empty() and int(row.signal_events[0][0]) <= now:
                 var edge: Array = row.signal_events.pop_front()
-                _level(cell,bool(edge[1]))
+                _level(cell,bool(edge[1]),bool(edge[2]))
             if not row.signal_events.is_empty():
                 _schedule(cell,int(row.signal_events[0][0]))
         if row.signal_due > 0:
@@ -388,7 +400,7 @@ func _pump() -> void:
                 row.signal_due = 0
                 if Wires.step(_active, cell):
                     _show(cell)
-                    _queue_signals()
+                    _queue_signals(bool(row.signal_live))
             else:
                 _schedule(cell,row.signal_due)
         if row.release_due > 0:
@@ -426,6 +438,7 @@ func _produce(cell: Vector3i, row: Dictionary) -> bool:
         return false
     Stock.make(row.input,row.output,recipe)
     row.message = "Produziu "+String(recipe.name)+"."
+    _sound(cell,"machine_work",-18.0,1.0,12.0)
     for face: Vector3i in FACES:
         _wake(cell+face)
     return true
@@ -446,9 +459,7 @@ func _move_piston(cell: Vector3i,row:Dictionary) -> void:
         row.extended = extending
         row.message = "Estendido." if extending else "Recolhido."
         _show(cell)
-        var sfx := get_node_or_null("/root/Sfx")
-        if sfx != null:
-            sfx.play_effect_at("panel_open",Vector3(cell)+Vector3.ONE*.5,0,-8.0,.72,16.0)
+        _sound(cell,"piston_stroke",-13.0,1.0 if extending else .86,16.0)
 
 func _move_hoist(cell: Vector3i, row: Dictionary) -> void:
     var direction: Vector3i = Wires.direction(row.dir)
@@ -477,7 +488,7 @@ func crank(cell: Vector3i) -> bool:
         row.crank_turns += 1
         row.message = "Manivela armada: %d/%d." % [row.crank_turns,CRANK_TURNS]
         _show(cell)
-        _crank_sound(cell,.84 + float(row.crank_turns)*.08)
+        _sound(cell,"crank_click",-12.0,.84+float(row.crank_turns)*.08,13.0)
         return true
     var opening: bool = not row.extended
     var direction: Vector3i = Wires.direction(row.dir)
@@ -494,13 +505,13 @@ func _finish_hoist(cell: Vector3i, row: Dictionary, opening: bool) -> void:
     row.crank_turns = 0
     row.message = "Painel recolhido." if opening else "Painel baixado."
     _show(cell)
-    _crank_sound(cell,.70)
+    _sound(cell,"hoist_move",-11.0,.96 if opening else .83,18.0)
 
 
-func _crank_sound(cell: Vector3i, pitch: float) -> void:
+func _sound(cell: Vector3i, clip: String, db: float, pitch: float, radius: float) -> void:
     var sfx := get_node_or_null("/root/Sfx")
     if sfx != null:
-        sfx.play_effect_at("panel_open",Vector3(cell)+Vector3.ONE*.5,0,-9.0,pitch,16.0)
+        sfx.play_effect_at(clip,Vector3(cell)+Vector3.ONE*.5,hash(cell),db,pitch,radius)
 
 
 func _dispense(cell: Vector3i,row:Dictionary) -> void:
@@ -522,6 +533,7 @@ func _dispense(cell: Vector3i,row:Dictionary) -> void:
     Stock.take(row.input,id,1)
     _game.drops.spawn(Vector3(front)+Vector3(.5,.38,.5),id,1,-1,Vector3(facing)*2.0)
     row.message = "Soltou um item."
+    _sound(cell,"dispenser_click",-15.0,1.0,12.0)
 
 func _slots(cell:Vector3i)->Array:
     if _world.is_simulation_active(cell.x,cell.z) and _block(cell) in STORAGE:
@@ -594,6 +606,10 @@ func manual(cell: Vector3i) -> bool:
             return false
     return true
 
+func available_charge(cell: Vector3i) -> int:
+    return _energy.available_at(cell) if _active.has(cell) else 0
+
+
 func open_menu(cell: Vector3i) -> bool:
     if _panel != null or not _active.has(cell):
         return false
@@ -628,65 +644,219 @@ func _button(line: Control, title: String, execute: Callable) -> Button:
 func _refresh_panel() -> void:
     if _panel == null:
         return
-    var row: Dictionary = _active.get(_panel_cell,{})
+    var row: Dictionary = _active.get(_panel_cell, {})
     if row.is_empty():
         _close()
         return
-    for child: Node in _panel_body.get_children():
-        _panel_body.remove_child(child)
-        child.queue_free()
+    var ui: Dictionary = _panel_body.get_meta(&"workshop_panel", {})
+    var initial := ui.is_empty()
+    if initial:
+        ui = _build_workshop_panel(row)
+        _panel_body.set_meta(&"workshop_panel", ui)
+    var previous: Control = _panel.gui_get_focus_owner()
     _panel.title = label(row.kind)
-    var facing := ["+Z","+X","−Z","−X"][row.dir] as String
-    var text := Label.new()
-    text.text = "Frente: %s   %s" % [facing,row.message]
-    _panel_body.add_child(text)
-    var settings := HBoxContainer.new()
-    _panel_body.add_child(settings)
-    _button(settings, "Girar", _rotate).disabled = row.extended
-    if row.kind == "hoist":
-        _button(settings,"Girar manivela (%d/3)" % int(row.crank_turns),_use_panel_crank).disabled = row.last_input
-        _button(settings,"Acionar motor",_use_panel_manual).disabled = row.last_input
-    elif row.kind in ["switch","button","piston","sticky","dispenser"]:
-        _button(settings,"Acionar",_use_panel_manual)
-    elif row.kind == "repeater":
-        _button(settings,"Atraso: %ds" % int(Wires.delay_seconds(row.recipe)),_delay)
+
+    var heading := _axis_label(int(row.dir))
+    var behind := _axis_label((int(row.dir) + 2) % 4)
+    match row.kind:
+        "cable":
+            _panel_text(ui.facing, "Fio de comando · Recebe e transmite pelas seis faces.")
+        "repeater", "inverter", "piston", "sticky", "dispenser", "hoist":
+            _panel_text(ui.facing, "Frente: %s · Entrada de sinal: %s (atrás)" % [heading, behind])
+        "switch", "button", "plate":
+            _panel_text(ui.facing, "Frente: %s · Saída de sinal pela frente" % heading)
+        "hopper":
+            _panel_text(ui.facing, "Entrada acima · Saída de itens: %s (frente)" % heading)
+        _:
+            _panel_text(ui.facing, "Frente: %s · Entrada e saída no estoque interno" % heading)
+    _panel_text(ui.message, String(row.message))
+    if ui.has("rotate"):
+        ui.rotate.disabled = row.extended
+        ui.rotate.tooltip_text = "Recolha o mecanismo antes de mudar a frente." if row.extended else "Muda a frente do dispositivo em 90°."
+
     if row.kind in SOURCES:
-        var status := Label.new()
-        status.text = "Sinal ligado" if row.level else "Sinal desligado"
-        _panel_body.add_child(status)
-        return
-    if row.kind in ["piston","sticky","hoist"]:
-        if row.kind == "hoist":
-            var guide := Label.new()
-            guide.text = "Monte o painel 3×3 de 4 a 6 blocos abaixo da viga.\nDeixe os 3 níveis imediatamente abaixo da viga livres.\nManivela: três voltas sem bateria. Motor: seis unidades de carga."
-            _panel_body.add_child(guide)
-        return
+        var status := "%s: %s." % ["Sinal na rede" if row.kind == "cable" else "Saída de sinal", _signal_label(row.level)]
+        if row.kind in ["repeater", "inverter"]:
+            status = "Entrada: %s · Saída: %s." % [_signal_label(Wires.input_on(_active, _panel_cell)), _signal_label(row.level)]
+            if row.kind == "repeater":
+                ui.delay.text = "Atraso do sinal: %d s" % int(Wires.delay_seconds(row.recipe))
+                if not row.signal_events.is_empty():
+                    status += " Mudança em espera."
+        _panel_text(ui.state, status)
+    elif row.kind == "hoist":
+        var state := "Porta aberta (painel suspenso)." if row.extended else "Porta fechada (painel baixado)."
+        if row.demand != row.extended:
+            state += " Comando pendente: %s." % ("abrir" if row.demand else "fechar")
+        _panel_text(ui.state, state)
+        ui.crank.disabled = row.last_input
+        ui.manual.disabled = row.last_input
+        ui.crank.tooltip_text = "O sinal alto tem prioridade." if row.last_input else "Três voltas para mover a porta sem bateria."
+        ui.manual.tooltip_text = "O sinal alto tem prioridade." if row.last_input else "Usa seis unidades de carga para mover a porta. Feche o painel para retomar a simulação."
+        var signal_note := "Entrada de sinal: %s. Manivela: %d/%d voltas, sem bateria." % [_signal_label(row.last_input), row.crank_turns, CRANK_TURNS]
+        if row.last_input:
+            signal_note += " Desligue o sinal para liberar a manivela e o acionamento manual do motor."
+        _panel_text(ui.detail, signal_note)
+        _panel_text(ui.charge, _panel_charge_text(6, "por movimento do motor"))
+    elif row.kind in ["piston", "sticky"]:
+        var stroke := "Pistão estendido." if row.extended else "Pistão recolhido."
+        if row.demand != row.extended:
+            stroke += " Comando pendente: %s." % ("estender" if row.demand else "recolher")
+        _panel_text(ui.state, "%s Entrada de sinal: %s." % [stroke, _signal_label(row.last_input)])
+        _panel_text(ui.charge, _panel_charge_text(2))
+    else:
+        if row.kind == "dispenser":
+            _panel_text(ui.state, "Entrada de sinal: %s.%s" % [_signal_label(row.last_input), " Acionamento pendente." if row.pulse else ""])
+            _panel_text(ui.charge, _panel_charge_text(1))
+        if ui.has("recipe"):
+            var recipes: Array = ui.recipes
+            var selected_recipe := clampi(int(row.recipe), 0, recipes.size() - 1)
+            if ui.recipe.selected != selected_recipe:
+                ui.recipe.select(selected_recipe)
+            var recipe: Dictionary = recipes[selected_recipe]
+            _panel_text(ui.detail, "Insumos por lote: %s\nResultado: %d × %s." % [
+                _buffer_label(recipe.need), recipe.count, Items.item_name(recipe.out)])
+            _panel_text(ui.charge, _panel_charge_text(int(recipe.cost), "por lote"))
+        _panel_text(ui.stock, "Estoque de entrada: %s\nEstoque de saída: %s" % [
+            _buffer_label(row.input), _buffer_label(row.output)])
+        var selected: int = _game.interaction.active_slot()
+        var held: Variant = _game.inventory.get_stack(selected)
+        var may_deposit := Stock.accepts_stack(held) and Stock.can_put(row.input, held.id, 1)
+        ui.deposit_one.disabled = not may_deposit
+        ui.deposit_many.disabled = not may_deposit
+        ui.take_output.disabled = row.output.is_empty()
+        ui.take_input.disabled = row.input.is_empty()
+
+    if initial or (previous is BaseButton and previous.disabled):
+        _focus_panel_later.call_deferred(_panel, _panel_preferred_focus(ui))
+
+
+func _build_workshop_panel(row: Dictionary) -> Dictionary:
+    var scroll := ScrollContainer.new()
+    scroll.name = "WorkshopScroll"
+    scroll.custom_minimum_size = Vector2(266, 191)
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.follow_focus = true
+    _panel.add_child(scroll)
+    _panel_body.reparent(scroll, false)
+    _panel_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _panel_body.add_theme_constant_override("separation", 7)
+    _panel.get_ok_button().text = "Fechar"
+    var ui := {
+        "facing": _panel_label("Orientation", "", Color("#ebe7d9")),
+        "state": _panel_label("DeviceState", "", Color("#c8e6db"), true),
+        "message": _panel_label("LastAction", "", Color("#ffd899"), true),
+    }
+    var settings := HBoxContainer.new()
+    settings.add_theme_constant_override("separation", 8)
+    _panel_body.add_child(settings)
+    if row.kind != "cable":
+        ui.rotate = _panel_button(settings, "RotateDevice", "Girar frente (90°)", _rotate)
+
+    if row.kind == "hoist":
+        ui.crank = _panel_button(settings, "Crank", "Girar manivela", _use_panel_crank)
+        ui.manual = _panel_button(settings, "Manual", "Acionar motor", _use_panel_manual)
+        ui.detail = _panel_label("CrankState", "", Color("#f4e5ca"), true)
+        ui.charge = _panel_label("BatteryStatus")
+        _panel_label("HoistGuide", "Monte o painel 3×3 de 4 a 6 blocos abaixo da viga. Deixe livres os 3 níveis logo abaixo.")
+    elif row.kind in ["switch", "button", "piston", "sticky", "dispenser"]:
+        var actions := {"switch": "Alternar sinal", "button": "Enviar pulso", "piston": "Mover pistão",
+            "sticky": "Mover pistão", "dispenser": "Soltar item"}
+        ui.manual = _panel_button(settings, "Manual", actions[row.kind], _use_panel_manual)
+        if row.kind in ["piston", "sticky", "dispenser"]:
+            ui.charge = _panel_label("BatteryStatus")
+    elif row.kind == "repeater":
+        ui.delay = _panel_button(settings, "SignalDelay", "Atraso do sinal", _delay)
+
+    if row.kind in SOURCES or row.kind in ["piston", "sticky", "hoist"]:
+        return ui
+
     var recipes := Recipes.recipes(row.kind)
     if not recipes.is_empty():
+        _panel_label("RecipeHeading", "Receita ativa", Color("#ebe7d9"))
         var selector := OptionButton.new()
+        selector.name = "Recipe"
+        selector.accessibility_name = "Receita ativa"
+        selector.fit_to_longest_item = false
+        selector.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+        selector.custom_minimum_size.y = 35
         for recipe: Dictionary in recipes:
-            selector.add_item("%s · %d de carga" %[recipe.name,recipe.cost])
-        selector.select(row.recipe)
+            selector.add_item(String(recipe.name))
         selector.item_selected.connect(_pick_recipe)
         _panel_body.add_child(selector)
-    var stock := Label.new()
-    stock.text = "Entrada: "+_buffer_label(row.input)+"\nSaída: "+_buffer_label(row.output)
-    _panel_body.add_child(stock)
-    var moves := HBoxContainer.new()
+        ui.recipe = selector
+        ui.recipes = recipes
+        ui.detail = _panel_label("RecipeDetails")
+        ui.charge = _panel_label("BatteryStatus")
+    ui.stock = _panel_label("Stock")
+    var moves := GridContainer.new()
+    moves.columns = 2
+    moves.add_theme_constant_override("h_separation", 8)
+    moves.add_theme_constant_override("v_separation", 6)
     _panel_body.add_child(moves)
-    var selected: int = _game.interaction.active_slot()
-    var held: Variant = _game.inventory.get_stack(selected)
-    if Stock.accepts_stack(held):
-        _button(moves, "Depositar 1", _deposit.bind(1))
-        _button(moves, "Depositar até 16", _deposit.bind(16))
-    if not row.output.is_empty():
-        _button(moves,"Pegar saída",_take.bind(false))
-    if not row.input.is_empty():
-        _button(moves,"Devolver entrada",_take.bind(true))
+    ui.deposit_one = _panel_button(moves, "DepositOne", "Depositar 1", _deposit.bind(1))
+    ui.deposit_many = _panel_button(moves, "DepositMany", "Depositar até 16", _deposit.bind(16))
+    ui.take_output = _panel_button(moves, "TakeOutput", "Pegar saída", _take.bind(false))
+    ui.take_input = _panel_button(moves, "TakeInput", "Devolver entrada", _take.bind(true))
     if row.kind == "hopper":
-        var tip := Label.new()
-        tip.text = "Puxa de cima e envia pra frente, sem gastar carga."
-        _panel_body.add_child(tip)
+        _panel_label("HopperGuide", "Puxa itens de cima e envia pela frente. Não consome carga.")
+    return ui
+
+
+func _panel_label(key: String, text: String = "", tint: Color = Color("#ebebe5"), live: bool = false) -> Label:
+    var node := Label.new()
+    node.name = key
+    node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    node.add_theme_color_override("font_color", tint)
+    if live:
+        node.accessibility_live = 1
+    _panel_text(node, text)
+    _panel_body.add_child(node)
+    return node
+
+
+static func _panel_text(node: Label, text: String) -> void:
+    if node.text != text:
+        node.text = text
+    node.visible = not text.is_empty()
+
+
+func _panel_button(container: Control, key: String, text: String, action: Callable) -> Button:
+    var node := _button(container, text, action)
+    node.name = key
+    node.custom_minimum_size.y = 35
+    node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    return node
+
+
+static func _axis_label(dir: int) -> String:
+    return ["+Z", "+X", "−Z", "−X"][dir]
+
+
+static func _signal_label(on: bool) -> String:
+    return "alto" if on else "baixo"
+
+
+func _panel_charge_text(cost: int, usage: String = "por acionamento") -> String:
+    var text := "Consumo: %d %s de carga %s." % [cost, "unidade" if cost == 1 else "unidades", usage]
+    if has_method("available_charge"):
+        var charge := int(call("available_charge", _panel_cell))
+        text += " Disponível na rede: %d." % charge
+    return text
+
+
+func _panel_preferred_focus(ui: Dictionary) -> Control:
+    for key in ["crank", "recipe", "manual", "delay", "rotate", "take_output", "take_input"]:
+        var button: BaseButton = ui.get(key)
+        if button != null and not button.disabled:
+            return button
+    return _panel.get_ok_button()
+
+
+func _focus_panel_later(dialog: AcceptDialog, control: Control) -> void:
+    if (is_instance_valid(dialog) and dialog == _panel and dialog.visible and is_instance_valid(control)
+            and control.is_visible_in_tree() and (not control is BaseButton or not control.disabled)):
+        control.grab_focus()
+
 
 func _use_panel_manual() -> void:
     manual(_panel_cell)
@@ -719,6 +889,7 @@ func _rotate() -> void:
 func _pick_recipe(index: int) -> void:
     _active[_panel_cell].recipe = index
     _wake(_panel_cell)
+    _refresh_panel()
 
 func _deposit(limit: int) -> void:
     var selected: int = _game.interaction.active_slot()
@@ -748,6 +919,8 @@ func _take(from_input: bool) -> void:
 
 func _buffer_label(buffer: Dictionary) -> String:
     var values := PackedStringArray()
-    for id: int in buffer:
-        values.append("%d× %s"%[buffer[id],Items.item_name(id)])
+    var ids := buffer.keys()
+    ids.sort()
+    for id: int in ids:
+        values.append("%d× %s" % [buffer[id], Items.item_name(id)])
     return ", ".join(values) if not values.is_empty() else "vazia"
