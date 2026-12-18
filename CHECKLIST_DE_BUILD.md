@@ -1,5 +1,10 @@
 # Verificações da build
 
+## Transporte solo
+
+- [x] Testar trilho em curva, passagem de chunk, carrinho montado, embarque no barco por contato e reabertura.
+- [ ] Conferir a posição dos passageiros e os trilhos em janela no Windows.
+
 ## Revisão de estabilidade
 
 - [x] Comparar 12.000 edições com o cálculo completo das alturas.

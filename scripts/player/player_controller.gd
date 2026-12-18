@@ -74,6 +74,7 @@ var inventory = null
 var active_left: bool = false
 var spectator: bool = false
 var mount: Node3D
+var transport_push := Callable()
 var _swing_left: bool = false
 var _left_id: int = 0
 var _left_arm: Node3D
@@ -626,13 +627,14 @@ func _pose_body(delta: float, stride: float, lift: float, dip: float, riding: bo
         var boat: bool = mount.kind == mount.Kind.BOAT
         offset = mount.global_position.y + mount.visual_seat_height() - global_position.y - .745
         yaw = wrapf(mount.global_rotation.y-global_rotation.y,-PI,PI)
-        spread = 0.0 if boat else .62
+        var cart := mount.has_method("shove")
+        spread = 0.0 if boat or cart else .62
         if boat:
             for i in 2:
                 if (_left_id if i==0 else _held_item_id)==Ids.AIR and _swing<=0.0:
                     _avatar_arms[i].rotation.x += mount._oars[i].rotation.y * (.48 if i==0 else -.48)
         for leg in _avatar_legs:
-            leg.rotation.x = 1.36 if boat else .32
+            leg.rotation.x = 1.36 if boat or cart else .32
     elif seated:
         offset = -.72
         for leg in _avatar_legs:
@@ -1050,6 +1052,10 @@ func _physics_process(delta: float) -> void:
         _sprint_moved = false
         sprinting = false
     global_position = body.pos
+    if transport_push.is_valid() and input_enabled and not spectator and not flying and not dir_in.is_zero_approx():
+        var push := Vector3(displacement.x, 0.0, displacement.z)
+        if not push.is_zero_approx():
+            transport_push.call(body.pos, push.normalized())
     if report_moved_cell:
         var cell := Vector3i(body.pos.floor())
         if cell != _reported_cell:

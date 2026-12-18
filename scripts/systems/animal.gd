@@ -3,6 +3,7 @@ const Feedback = preload("res://scripts/systems/mob_feedback.gd")
 ## Fauna voxel. Animais pastam e fogem; o guardião de neve só reage a inimigos.
 
 signal died(animal)
+signal actor_displaced(actor: Node3D, previous: Vector3)
 
 const Ids = preload("res://scripts/core/ids.gd")
 const Navigation = preload("res://scripts/systems/mob_navigation.gd")
@@ -30,6 +31,11 @@ var boat_item := Ids.BOAT
 var _oars: Array[Node3D] = []
 var _stroke := 0.0
 var _yaw_speed := 0.0
+const BOAT_PASSENGER_OWNER := &"boat_passenger_owner"
+const BOAT_PASSENGER_SEAT := Vector3(0.0, 0.34, 0.54)
+var boat_passenger: Node3D
+var _passenger_processing := false
+var _passenger_tracked := false
 var _forage_cell := Vector3i(0,-999,0)
 var _flight_target := Vector3.ZERO
 var _flight_planned := false
@@ -81,11 +87,14 @@ var _ride_jump: bool = false
 
 
 func _sync_position() -> void:
+    var before := global_position
     global_position = body.pos
     var cell := Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
     if cell != _population_cell:
         _population_cell = cell
         manager.request_population()
+    if (Vector2(before.x, before.z) - Vector2(body.pos.x, body.pos.z)).length_squared() > 0.000001:
+        actor_displaced.emit(self, before)
 
 
 func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void:
@@ -225,7 +234,7 @@ func _grow_up() -> void:
 
 
 func can_ride() -> bool:
-    return kind == Kind.BOAT or (saddle and ((kind == Kind.HORSE and not juvenile) or (kind == Kind.PONY and dwarf)))
+    return kind == Kind.BOAT or (not has_meta(BOAT_PASSENGER_OWNER) and saddle and ((kind == Kind.HORSE and not juvenile) or (kind == Kind.PONY and dwarf)))
 
 
 func equip_saddle() -> void:
@@ -308,9 +317,152 @@ func _boat_vertical(delta: float, surface: float) -> void:
     _velocity.y = move_toward(_velocity.y, correction, 24.0 * delta)
 
 
+## Só chamadas em contato local; require_contact=false é reservado a restauração validada.
+func try_board_passenger(actor: Node3D, require_contact: bool = true) -> bool:
+    if kind != Kind.BOAT or hp <= 0.0 or world == null or not is_instance_valid(actor) or actor == self \
+            or actor.is_queued_for_deletion() or not actor.is_inside_tree() or not actor.visible \
+            or is_instance_valid(boat_passenger) or actor.has_meta(BOAT_PASSENGER_OWNER):
+        return false
+    var hostile: bool = manager.mobs.has(actor)
+    if not hostile:
+        if not manager.animals.has(actor) or actor.kind not in [Kind.SHEEP, Kind.COW, Kind.OX, Kind.HORSE, Kind.PONY, Kind.RABBIT, Kind.DEER] \
+                or is_instance_valid(actor.rider):
+            return false
+    if actor.hp <= 0.0:
+        return false
+    if require_contact:
+        var local: Vector3 = to_local(actor.body.pos)
+        var radius: float = actor.body.half_w
+        if absf(local.x) > .65 + radius or absf(local.z) > .98 + radius or local.y < -.62 or local.y > .76:
+            return false
+        # Canto da caixa orientada: não puxe um ator que ainda não tocou o casco.
+        var outside := Vector2(maxf(0.0, absf(local.x) - .65), maxf(0.0, absf(local.z) - .98))
+        if outside.length_squared() > radius * radius:
+            return false
+    var seat := _boat_passenger_point()
+    if not _boat_passenger_clear(actor, seat):
+        return false
+    boat_passenger = actor
+    _passenger_processing = actor.is_physics_processing()
+    _passenger_tracked = hostile
+    actor.set_meta(BOAT_PASSENGER_OWNER, get_instance_id())
+    actor.set_physics_process(false)
+    actor.died.connect(_boat_passenger_died)
+    actor.tree_exiting.connect(_boat_passenger_exiting)
+    if _passenger_tracked:
+        world.contacts.remove(actor.body)
+    _place_boat_passenger(actor, seat)
+    return true
+
+
+func _boat_passenger_point() -> Vector3:
+    return body.pos + global_basis * BOAT_PASSENGER_SEAT
+
+
+func _boat_passenger_clear(actor: Node3D, point: Vector3) -> bool:
+    return world.is_simulation_active(floori(point.x), floori(point.z)) and not actor.body.overlaps(world, point)
+
+
+func _place_boat_passenger(actor: Node3D, seat: Vector3) -> void:
+    actor.global_position = seat
+    actor.body.pos = seat
+    actor.global_rotation.y = global_rotation.y
+
+
+func _boat_passenger_died(_actor: Node3D) -> void:
+    _forget_boat_passenger()
+
+
+func _boat_passenger_exiting() -> void:
+    _forget_boat_passenger()
+
+
+func _forget_boat_passenger() -> void:
+    var actor := boat_passenger
+    boat_passenger = null
+    if not is_instance_valid(actor):
+        return
+    if actor.died.is_connected(_boat_passenger_died):
+        actor.died.disconnect(_boat_passenger_died)
+    if actor.tree_exiting.is_connected(_boat_passenger_exiting):
+        actor.tree_exiting.disconnect(_boat_passenger_exiting)
+    actor.remove_meta(BOAT_PASSENGER_OWNER)
+
+
+## Tenta desembarcar primeiro em chão firme e depois em água livre.
+func release_boat_passenger(force: bool = false) -> bool:
+    var actor := boat_passenger
+    if not is_instance_valid(actor):
+        boat_passenger = null
+        return false
+    if actor.is_queued_for_deletion() or actor.hp <= 0.0 or not actor.is_inside_tree():
+        _forget_boat_passenger()
+        return true
+    if not is_instance_valid(world) or not world.is_inside_tree():
+        actor.set_physics_process(_passenger_processing)
+        _forget_boat_passenger()
+        return true
+    var point := Vector3.INF
+    var afloat := Vector3.INF
+    var clearance: float = actor.body.half_w
+    for side: Vector3 in [global_basis.x, -global_basis.x, global_basis.z, -global_basis.z]:
+        var step := side * (1.18 + clearance)
+        for up: float in [.45, .98, -.06]:
+            var p: Vector3 = body.pos + step + Vector3.UP * up
+            if not _boat_passenger_clear(actor, p) or world.contacts.contact(actor.body, p) != null:
+                continue
+            if Navigation.stance(world, actor.body, p):
+                point = p
+                break
+            if not afloat.is_finite() and world.water_contains(p - Vector3.UP * .38):
+                afloat = p
+        if point.is_finite():
+            break
+    if not point.is_finite():
+        point = afloat
+    if not point.is_finite() and not force:
+        return false
+    if point.is_finite():
+        _place_boat_passenger(actor, point)
+    # Na destruição do casco, o último lugar livre do assento vira o ponto de saída.
+    if _passenger_tracked:
+        actor.vel = Vector3.ZERO
+        actor._dirty_route = true
+        actor.yaw = float(actor.global_rotation.y)
+        world.contacts.track(actor.body)
+    else:
+        actor._velocity = Vector3.ZERO
+        actor._direction = Vector3.ZERO
+        actor._trail.clear()
+        actor._reroute = false
+    actor.set_physics_process(_passenger_processing)
+    _forget_boat_passenger()
+    return true
+
+
+func _follow_boat_passenger(previous: Vector3, previous_yaw: float) -> void:
+    if not is_instance_valid(boat_passenger):
+        return
+    var seat := _boat_passenger_point()
+    if _boat_passenger_clear(boat_passenger, seat):
+        _place_boat_passenger(boat_passenger, seat)
+    elif not release_boat_passenger():
+        # Nem o casco nem o passageiro são empurrados através de um teto baixo.
+        body.pos = previous
+        rotation.y = previous_yaw
+        _velocity = Vector3.ZERO
+        _yaw_speed = 0.0
+
+
+func _exit_tree() -> void:
+    if kind == Kind.BOAT and is_instance_valid(boat_passenger):
+        release_boat_passenger(true)
+
+
 func ride_step(player: Node3D, delta: float) -> void:
     var enabled: bool = player.input_enabled
     var boat := kind == Kind.BOAT
+    var previous_yaw := rotation.y
     var steering := Vector2.ZERO
     var direction: Vector3
     var surface := -INF
@@ -365,6 +517,8 @@ func ride_step(player: Node3D, delta: float) -> void:
         _velocity.x = 0.0
     if body.blocked_z:
         _velocity.z = 0.0
+    if boat:
+        _follow_boat_passenger(before, previous_yaw)
     _sync_position()
     _animate_legs(delta)
     player.global_position = global_position + Vector3.UP * seat
@@ -736,6 +890,7 @@ func hurt(amount: float, from_position: Vector3, player_hit: bool = false) -> vo
     hp -= amount
     if hp <= 0.0:
         if kind == Kind.BOAT:
+            release_boat_passenger(true)
             if is_instance_valid(rider):
                 rider.dismount()
             manager.drops.spawn(global_position,boat_item,1)
@@ -773,6 +928,7 @@ func _physics_process(delta: float) -> void:
     if world == null or hp <= 0.0 or is_instance_valid(rider):
         return
     if kind == Kind.BOAT:
+        var previous: Vector3 = body.pos
         _boat_vertical(delta, _boat_surface())
         _velocity.x = move_toward(_velocity.x, 0.0, delta * 4.0)
         _velocity.z = move_toward(_velocity.z, 0.0, delta * 4.0)
@@ -781,6 +937,7 @@ func _physics_process(delta: float) -> void:
         body.move(world, (_velocity + current) * delta)
         if body.blocked_y:
             _velocity.y = 0.0
+        _follow_boat_passenger(previous, rotation.y)
         _sync_position()
         return
     _update_voice(delta)

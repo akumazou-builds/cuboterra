@@ -36,6 +36,9 @@ const INDUSTRIAL_BUTTON := 344
 const INDUSTRIAL_CABLE := 345
 const INDUSTRIAL_HOIST := 346
 const BOSS_EGG_FIRST := 347
+const MINE_TRACK := 354
+const MINECART := 355
+const RailIcons = preload("res://scripts/voxel/rail_icons.gd")
 const EGG_ROWS := [2,3,4,4,5,5,6,6,6,6,6,5,4,2]
 const EGG_OUTLINE := Color("#422635")
 const BossEggIcons = preload("res://scripts/voxel/boss_egg_icons.gd")
@@ -392,6 +395,7 @@ static func _expanded(base: Image) -> Image:
     _enchant_books(out)
     _industrial_tiles(out)
     BossEggIcons.paint(out, BOSS_EGG_FIRST, EGG_ROWS, EGG_OUTLINE)
+    RailIcons.paint(out, MINE_TRACK)
     return out
 
 

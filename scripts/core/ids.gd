@@ -252,6 +252,8 @@ const INDUSTRIAL_BUTTON := 419
 const INDUSTRIAL_CABLE := 420
 const INDUSTRIAL_HOIST := 421
 # Itens de inventário, nunca blocos do chunk.
+const MINE_TRACK := 429
+const MINECART := 430
 const BOSS_EGG_FIRST := 422
 const BOSS_EGG_NAMES := ["Brocaço", "Dona Brota", "Vitral", "Barão das Comportas", "Ferrúm", "Ardelume", "Odran"]
 

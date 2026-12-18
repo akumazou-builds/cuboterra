@@ -1,5 +1,9 @@
 # Histórico do Cuboterra
 
+## Transporte solo
+
+- Embarque por contato no barco e vaga separada para o passageiro. Trilhos planos em reta/curva e carrinho montável, com reabertura.
+
 ## Estabilidade e Godot 4.8
 
 - Mantém Compatibility e fixa a versão oficial 4.8 no compilador da build.

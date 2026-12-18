@@ -832,7 +832,7 @@ static func catalog_of(id: int) -> int:
         return 15
     if id in [Ids.CHEST,Ids.BARREL,Ids.CRATE,Ids.TABLE,Ids.CHAIR,Ids.BED,Ids.SIGN,Ids.POT,Ids.BENCH,Ids.CABINET,Ids.BOOKCASE,Ids.PAINTING,Ids.LANTERN]:
         return 2
-    if id in [Ids.TORCH,Ids.WORKBENCH,Ids.FURNACE,Ids.HIVE,Ids.NATURAL_HIVE,Ids.BOAT,Ids.SADDLE,Ids.HG_BOOK,Ids.GLASS_BOTTLE,Ids.BUCKET,Ids.WATER_BUCKET]:
+    if id in [Ids.MINE_TRACK,Ids.MINECART,Ids.TORCH,Ids.WORKBENCH,Ids.FURNACE,Ids.HIVE,Ids.NATURAL_HIVE,Ids.BOAT,Ids.SADDLE,Ids.HG_BOOK,Ids.GLASS_BOTTLE,Ids.BUCKET,Ids.WATER_BUCKET]:
         return 9
     if id < 256:
         if id in [8,9,10,11,12,46,47,Ids.WHEAT]:

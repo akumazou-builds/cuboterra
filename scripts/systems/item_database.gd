@@ -176,6 +176,9 @@ static func _build_items() -> Dictionary:
     var animals: Array[String] = ["ovelha","vaca","boi","cavalo","guardião de neve","pônei","coelho","veado","abelha","Monstro do Lago Ness"]
     for i in range(animals.size()):
         d[Ids.EGG_FIRST + i] = _mat("Ovo de %s" % animals[i], 173 + i)
+    d[Ids.MINE_TRACK] = _mat("Trilho de mina", Atlas.MINE_TRACK)
+    d[Ids.MINECART] = _mat("Carrinho de mina", Atlas.MINECART)
+    d[Ids.MINECART].stack = 8
     for index in Ids.BOSS_EGG_NAMES.size():
         d[Ids.BOSS_EGG_FIRST + index] = _mat("Ovo de " + Ids.BOSS_EGG_NAMES[index], Atlas.BOSS_EGG_FIRST + index)
     return d

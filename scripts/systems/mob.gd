@@ -91,11 +91,14 @@ var _light: float = 1.0
 
 
 func _sync_position() -> void:
+    var before := global_position
     global_position = body.pos
     var cell := Vector2i(floori(body.pos.x)>>4,floori(body.pos.z)>>4)
     if cell != _population_cell:
         _population_cell = cell
         manager.request_population()
+    if (Vector2(before.x, before.z) - Vector2(body.pos.x, body.pos.z)).length_squared() > .000001             and manager.has_method("transport_displaced"):
+        manager.transport_displaced(self, before)
 
 
 func setup(p_manager: Node, p_world: Node3D, p_player: CharacterBody3D, p_damage: float) -> void:

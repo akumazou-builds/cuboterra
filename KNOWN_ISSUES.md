@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Transporte solo
+
+Trilhos planos em reta e curva; sem ramificações, rampa, energia ou LAN. O barco não transporta chefes, moradores nem fauna aquática/voadora.
+
 ## Validação no Windows
 
 A revisão usa Godot Standard 4.8. Reimporte em uma pasta nova, sem copiar o cache .godot antigo. A confirmação em janela do crash relatado e de picos médios/longos no hardware Windows continua pendente. Ensaios headless medem trabalho da CPU, não FPS com renderização.

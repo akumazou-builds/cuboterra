@@ -573,6 +573,22 @@ func _handle_use(delta: float) -> void:
     var pressed := _use_pending or Input.is_action_just_pressed("use")
     _use_pending = false
     var s = inventory.get_stack(active_slot())
+    var transport_id: int = s.id if s != null else Ids.AIR
+    var railway: Node3D = get_parent().get("railway")
+    if transport_id in [Ids.MINE_TRACK, Ids.MINECART] and not is_instance_valid(railway):
+        if pressed:
+            message.emit("Transporte sobre trilhos disponível em mundos solo.")
+        return
+    if pressed and is_instance_valid(railway) and not is_instance_valid(player.mount):
+        var rail: Dictionary = railway.use(player, transport_id, target, player.sneaking or Input.is_action_pressed("crouch"))
+        if rail.get("handled", false):
+            if rail.get("consume", false):
+                if not creative:
+                    inventory.consume_from_slot(active_slot(), 1)
+                player.swing_arm(1)
+            if not String(rail.get("message", "")).is_empty():
+                message.emit(rail.message)
+            return
     if s != null and Ids.boss_egg(s.id):
         if pressed:
             _use_boss_egg(s.id)
@@ -786,6 +802,10 @@ func _use_vehicle_or_animal(stack) -> bool:
         return true
     if not hit.is_empty() and mobs.animals.has(hit.mob):
         var animal = hit.mob
+        if animal.kind == animal.Kind.BOAT and player.sneaking and id == Ids.AIR and is_instance_valid(animal.boat_passenger):
+            if not animal.release_boat_passenger():
+                message.emit("Não há espaço livre para o passageiro desembarcar.")
+            return true
         if id == Ids.SADDLE and not animal.saddle and ((animal.kind == 3 and not animal.juvenile) or (animal.kind == 5 and animal.dwarf)):
             animal.equip_saddle()
             if not creative:

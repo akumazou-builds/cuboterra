@@ -6,6 +6,8 @@ No Criativo solo, abra a categoria **Criaturas** para encontrar os sete ovos de 
 
 Os [testes de estabilidade e a migração para Godot 4.8](DESEMPENHO_0.1.3.7.md) registram as correções de travadas e dos remos.
 
+[Transporte solo](TRANSPORTE.md): barco com passageiro e carrinho de mina em trilhos planos.
+
 A [oficina industrial experimental](OFICINA_INDUSTRIAL.md) traz máquinas, funis e duas portas nos mundos solo.
 
 ## Cuboterra 0.1.3.6 · multiplayer local experimental

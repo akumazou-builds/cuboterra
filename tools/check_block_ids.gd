@@ -97,6 +97,8 @@ func _check_constants() -> void:
 
 ## As poções estendem o catálogo, mas os quatro IDs de armadura não mudam.
 func _item_cap() -> int:
+    if Items.is_valid(430):
+        return 431
     if Items.is_valid(428):
         return 429
     if Items.is_valid(421):

@@ -26,6 +26,7 @@ const EnchantmentDialogue = preload("res://scripts/systems/enchantment_dialog.gd
 const BREWING_ENTITY_KEY := "brewing_stands"
 const ENERGY_ENTITY_KEY := "energy_grid"
 const INDUSTRIAL_ENTITY_KEY := "industrial_workshop"
+const RAILWAY_ENTITY_KEY := "railway_v1"
 const NO_INDUSTRIAL_STORAGE := Vector3i(0, -1, 0)
 const ALCHEMICAL_CHARGE := 6
 const InventoryScript = preload("res://scripts/player/inventory.gd")
@@ -71,6 +72,7 @@ var stats = null
 var energy: Node
 var brewing: Node
 var industry: Node
+var railway: Node3D
 var _industrial_storage := NO_INDUSTRIAL_STORAGE
 var _enchantment_quest: Dictionary = {}
 var _enchantment_popup: AcceptDialog
@@ -1403,6 +1405,13 @@ func _tick_furnaces(delta: float) -> void:
         inv_ui.refresh_furnace()
 
 
+func _push_transport(at: Vector3, motion: Vector3) -> void:
+    if is_instance_valid(railway):
+        railway.push(at, motion)
+    if is_instance_valid(mobs):
+        mobs.push_boats(at, motion)
+
+
 func _on_furnace_block_changed(pos: Vector3i, previous: int, current: int) -> void:
     if previous != Ids.FURNACE or current == Ids.FURNACE or not furnaces.has(pos):
         return
@@ -1431,6 +1440,10 @@ func _world_entities_to_dict(restore := {}) -> Dictionary:
         var workshop: Dictionary = industry.save_state()
         if not workshop.get("cells", []).is_empty():
             out[INDUSTRIAL_ENTITY_KEY] = workshop
+    if is_instance_valid(railway):
+        var train_data: Dictionary = railway.save_state()
+        if not train_data.rails.is_empty() or not train_data.carts.is_empty():
+            out[RAILWAY_ENTITY_KEY] = train_data
     for key in chests:
         var arr: Array = chests[key]
         var packed: Array = []
@@ -1452,6 +1465,12 @@ func _world_entities_to_dict(restore := {}) -> Dictionary:
 func _restore_world_entities() -> void:
     var ents: Dictionary = SaveManager.load_entities(world_id)
     if not _lan_mode and not hunger_games:
+        railway = preload("res://scripts/systems/railway.gd").new()
+        railway.name = "Railway"
+        add_child(railway)
+        var tracks: Variant = ents.get(RAILWAY_ENTITY_KEY, {})
+        railway.setup(self, tracks if tracks is Dictionary else {})
+        player.transport_push = _push_transport
         var saved_grid: Variant = ents.get(ENERGY_ENTITY_KEY)
         energy = EnergyWorldScript.new()
         energy.name = "EnergyGrid"
@@ -1481,7 +1500,7 @@ func _restore_world_entities() -> void:
         player.teleported.connect(func(at: Vector3): industry.actor_moved(at, false))
     interaction.paintings.restore(ents)
     for key in ents:
-        if key in [ENERGY_ENTITY_KEY, BREWING_ENTITY_KEY, INDUSTRIAL_ENTITY_KEY]:
+        if key in [ENERGY_ENTITY_KEY, BREWING_ENTITY_KEY, INDUSTRIAL_ENTITY_KEY, RAILWAY_ENTITY_KEY]:
             continue
         var e = ents[key]
         if e is Dictionary and e.get("type",3)==6:

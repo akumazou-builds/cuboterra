@@ -66,6 +66,8 @@ static func _build_recipes() -> Array:
         _r(Ids.COPPER_INGOT, 1, [[Ids.COPPER_ORE], [Ids.COPPER_ORE]]),
         {"id": Ids.DEBORITE_INGOT, "n": 1, "unordered": [Ids.DEBORITE, Ids.PLATINUM_INGOT]},
         _r(Ids.BOAT, 1, [[plank,0,plank],[plank,plank,plank]],true),
+        _r(Ids.MINE_TRACK, 8, [[iron, 0, iron], [iron, stick, iron], [iron, 0, iron]], true),
+        _r(Ids.MINECART, 1, [[iron, 0, iron], [iron, plank, iron]], true),
         _r(Ids.SADDLE, 1, [[Ids.WOOL, Ids.WOOL, Ids.WOOL],[Ids.IRON_INGOT,0,Ids.IRON_INGOT]],true),
         _r(Ids.PLATINUM_INGOT, 1, [[Ids.PLATINUM_ORE], [Ids.PLATINUM_ORE]]),
         {"id": Ids.TULAMEENITE_INGOT, "n": 1, "unordered": [Ids.IRON_INGOT, Ids.COPPER_INGOT, Ids.PLATINUM_INGOT]},

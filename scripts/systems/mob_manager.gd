@@ -30,6 +30,10 @@ var _population_timer: Timer
 var _lighting_step := -1
 var _night := false
 var _grazing_route_frame := -1
+var _boats: Dictionary = {}
+var _transport_cells: Dictionary = {}
+var _transport_index: Dictionary = {}
+const PASSENGER := &"boat_passenger_owner"
 
 
 ## Um recálculo de passeio por passo de física no mundo. O animal conserva
@@ -61,6 +65,108 @@ func setup(p_world: Node3D, p_player: CharacterBody3D, p_drops: Node3D, p_sky: N
     world.simulation_activated.connect(_active_chunk_added)
     request_population()
     _schedule_spawn()
+
+static func _transport_key(at: Vector3) -> Vector2i:
+    return Vector2i(floori(at.x) >> 2, floori(at.z) >> 2)
+
+
+func _unindex_transport(actor: Node3D) -> void:
+    if _transport_index.has(actor):
+        var key: Vector2i = _transport_index[actor]
+        _transport_index.erase(actor)
+        if _transport_cells.has(key):
+            _transport_cells[key].erase(actor)
+            if _transport_cells[key].is_empty():
+                _transport_cells.erase(key)
+
+
+func _index_transport(actor: Node3D) -> void:
+    var key := _transport_key(actor.global_position)
+    if _transport_index.has(actor) and _transport_index[actor] == key:
+        return
+    _unindex_transport(actor)
+    _transport_index[actor] = key
+    _transport_cells.get_or_add(key, {})[actor] = true
+
+
+func _track_transport(actor: Node3D, is_boat: bool) -> void:
+    if is_boat:
+        _boats[actor] = true
+    _index_transport(actor)
+    actor.tree_exiting.connect(func() -> void:
+        _unindex_transport(actor)
+        _boats.erase(actor), CONNECT_ONE_SHOT)
+
+
+func transport_displaced(actor: Node3D, _before: Vector3) -> void:
+    if actor.has_meta(PASSENGER):
+        return
+    _index_transport(actor)
+    if _boats.is_empty():
+        return
+    if _boats.has(actor):
+        if actor.has_meta(&"pending_boat_passenger") and not is_instance_valid(actor.boat_passenger):
+            var pending: Variant = actor.get_meta(&"pending_boat_passenger")
+            actor.remove_meta(&"pending_boat_passenger")
+            _restore_passenger(actor, pending)
+        _board_near(actor)
+        return
+    var key := _transport_key(actor.global_position)
+    for dx in range(-1, 2):
+        for dz in range(-1, 2):
+            for boat: Node3D in _transport_cells.get(key + Vector2i(dx, dz), {}):
+                if _boats.has(boat) and boat.try_board_passenger(actor):
+                    return
+
+
+func _board_near(boat: Node3D) -> void:
+    if is_instance_valid(boat.boat_passenger):
+        return
+    var key := _transport_key(boat.global_position)
+    for dx in range(-1, 2):
+        for dz in range(-1, 2):
+            for actor: Node3D in _transport_cells.get(key + Vector2i(dx, dz), {}):
+                if not _boats.has(actor) and boat.try_board_passenger(actor):
+                    return
+
+
+func push_boats(at: Vector3, direction: Vector3) -> void:
+    if _boats.is_empty():
+        return
+    var key := _transport_key(at)
+    for dx in range(-1, 2):
+        for dz in range(-1, 2):
+            for actor: Node3D in _transport_cells.get(key + Vector2i(dx, dz), {}).keys():
+                if not is_instance_valid(actor):
+                    continue
+                var offset: Vector3 = actor.global_position - at
+                var flat := Vector3(offset.x, 0, offset.z)
+                if absf(offset.y) >= .60 or flat.length_squared() >= 1.35 or direction.dot(flat) <= .05:
+                    continue
+                if _boats.has(actor):
+                    if not is_instance_valid(actor.rider):
+                        actor._velocity.x = direction.x * 1.9
+                        actor._velocity.z = direction.z * 1.9
+                        _board_near(actor)
+                    continue
+                if (actor.has_meta(PASSENGER) or actor.hp <= 0.0 or (animals.has(actor) and (actor.kind not in [0,1,2,3,5,6,7]
+                        or is_instance_valid(actor.rider)))) or not _boat_near(actor.global_position):
+                    continue
+                var previous: Vector3 = actor.global_position
+                actor.body.move(world, direction * .042)
+                actor.global_position = actor.body.pos
+                if actor.global_position != previous:
+                    transport_displaced(actor, previous)
+
+
+func _boat_near(at: Vector3) -> bool:
+    var key := _transport_key(at)
+    for dx in range(-1, 2):
+        for dz in range(-1, 2):
+            for actor: Node3D in _transport_cells.get(key + Vector2i(dx, dz), {}):
+                if _boats.has(actor) and actor.global_position.distance_squared_to(at) < 6.25:
+                    return true
+    return false
 
 func _active_chunk_added(key: Vector2i) -> void:
     var center := Vector2i(floori(player.position.x)>>4,floori(player.position.z)>>4)
@@ -128,7 +234,7 @@ func _refresh_population() -> void:
         var m = mobs[i]
         if not is_instance_valid(m):
             mobs.remove_at(i)
-        elif not _in_active_area(m.global_position) or m.global_position.distance_to(player.global_position) > 64.0:
+        elif not m.has_meta(PASSENGER) and (not _in_active_area(m.global_position) or m.global_position.distance_to(player.global_position) > 64.0):
             m.queue_free()
             mobs.remove_at(i)
         i -= 1
@@ -143,9 +249,17 @@ func _update_animals() -> void:
         var animal = animals[i]
         if not is_instance_valid(animal):
             animals.remove_at(i)
-        elif not _in_active_area(animal.global_position) or animal.global_position.distance_squared_to(player.global_position) > 68.0 * 68.0:
-            if animal.persistent or animal.kind == Animal.Kind.SNOW_GUARDIAN:
+        elif (not animal.has_meta(PASSENGER) and not is_instance_valid(animal.rider)
+                and (not _in_active_area(animal.global_position) or animal.global_position.distance_squared_to(player.global_position) > 68.0 * 68.0)):
+            if animal.persistent or animal.kind == Animal.Kind.SNOW_GUARDIAN or animal.kind == Animal.Kind.BOAT:
                 _stored_guardians.append(_guard_state(animal))
+            if animal.kind == Animal.Kind.BOAT and is_instance_valid(animal.boat_passenger):
+                var passenger: Node3D = animal.boat_passenger
+                var passenger_index := animals.find(passenger)
+                # Não altere o índice do laço reverso: o passageiro fica
+                # marcado para sair e será removido pela passagem normal.
+                if passenger_index >= 0 or mobs.has(passenger):
+                    passenger.queue_free()
             animal.queue_free()
             animals.remove_at(i)
     for i in range(_stored_guardians.size() - 1, -1, -1):
@@ -213,6 +327,11 @@ func spawn_animal(species: int, point: Vector3, data: Dictionary = {}):
     instance.global_position = point
     instance.setup(self, species, data)
     animals.append(instance)
+    if instance.has_signal("actor_displaced"):
+        _track_transport(instance, species == Animal.Kind.BOAT)
+        instance.actor_displaced.connect(transport_displaced)
+    if species == Animal.Kind.BOAT:
+        _restore_passenger(instance, data.get("passenger"))
     if species == Animal.Kind.SQUIRREL and not instance.homeless:
         var root: Vector3i = instance.oak
         dens[root] = instance
@@ -292,6 +411,14 @@ func _guard_state(animal: Node3D) -> Dictionary:
     if animal.kind == Animal.Kind.BOAT:
         state["boat_item"] = animal.boat_item
         state["heading"] = animal.rotation.y
+        if animal.has_meta(&"pending_boat_passenger"):
+            state["passenger"] = animal.get_meta(&"pending_boat_passenger")
+        var passenger: Node3D = animal.boat_passenger
+        if is_instance_valid(passenger) and passenger.hp > 0.0:
+            if animals.has(passenger):
+                state["passenger"] = _guard_state(passenger)
+            elif mobs.has(passenger):
+                state["passenger"] = {"hostile": true, "skeleton": passenger.skeleton, "hp": passenger.hp}
     if animal is Squirrel:
         state["homeless"] = animal.homeless
     if animal.saddle:
@@ -305,7 +432,8 @@ func _guard_state(animal: Node3D) -> Dictionary:
 func saved_guardians() -> Array:
     var saved: Array = _stored_guardians.duplicate()
     for animal in animals:
-        if is_instance_valid(animal) and (animal.persistent or animal.kind == Animal.Kind.SNOW_GUARDIAN) and animal.hp > 0.0:
+        if (is_instance_valid(animal) and not animal.is_queued_for_deletion() and not animal.has_meta(PASSENGER)
+                and (animal.persistent or animal.kind in [Animal.Kind.SNOW_GUARDIAN, Animal.Kind.BOAT]) and animal.hp > 0.0):
             saved.append(_guard_state(animal))
     return saved
 
@@ -313,6 +441,28 @@ func saved_guardians() -> Array:
 func restore_guardian(data: Dictionary) -> void:
     if data.has_all(["x", "y", "z", "hp"]):
         _stored_guardians.append(data)
+
+
+func _restore_passenger(boat: Node3D, raw: Variant) -> void:
+    if not raw is Dictionary:
+        return
+    var hp: Variant = raw.get("hp", 0)
+    if not (hp is int or hp is float) or not is_finite(float(hp)) or float(hp) <= 0.0:
+        return
+    var point := boat.global_position + Vector3.UP * .34
+    var actor: Node3D
+    var species: Variant = raw.get("kind", -1)
+    if raw.get("hostile") is bool and raw.hostile:
+        actor = _new_hostile(point, raw.get("skeleton") is bool and raw.skeleton)
+        actor.hp = minf(actor.hp, float(hp))
+    elif (species is int or species is float) and is_finite(float(species)) and int(species) in [0,1,2,3,5,6,7]:
+        actor = spawn_animal(int(species), point, raw)
+    if is_instance_valid(actor) and not boat.try_board_passenger(actor, false):
+        # Solo ainda carregando ou teto editado: não perca o passageiro.
+        boat.set_meta(&"pending_boat_passenger", raw.duplicate(true))
+        animals.erase(actor)
+        mobs.erase(actor)
+        actor.queue_free()
 
 
 func feed_for_breeding(animal: Node3D, food: int, now: float) -> bool:
@@ -424,15 +574,21 @@ func _place_hostile(cell: Vector3i, skeleton: bool) -> bool:
     for h in [cell,cell+Vector3i.UP]:
         if cell_blocked(h) or player.body.intersects_cell(h.x,h.y,h.z):
             return false
+    _new_hostile(Vector3(cell) + Vector3(.5, .01, .5), skeleton)
+    return true
+
+
+func _new_hostile(at: Vector3, skeleton: bool) -> Node3D:
     var m = Mob.new()
     m.skeleton = skeleton
     add_child(m)
-    m.global_position = Vector3(cell) + Vector3(.5,.01,.5)
+    m.global_position = at
     m.setup(self, world, player, _damage_for_difficulty())
     m.set_light(lerpf(0.4,1.0,daylight))
     m.died.connect(_on_mob_died)
     mobs.append(m)
-    return true
+    _track_transport(m, false)
+    return m
 
 
 # O dano é resolvido na ação. O traço visual só existe durante o voo.
