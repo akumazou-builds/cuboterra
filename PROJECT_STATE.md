@@ -2,6 +2,8 @@
 
 A exportação local usa Godot Standard 4.7.2. Em Linux headless, uma extração limpa em caminho com espaços exportou um EXE Windows x64 e a auditoria do pacote confirmou 330 entradas criativas e 226 receitas. Isso valida os dados exportados, não a execução do .bat ou do EXE no Windows. Não foi criada uma distribuição nova.
 
+Os sete chefes agora têm ovos no Criativo solo, IDs 422–428. Invocações de treino reutilizam os atores e avisos, não ferem o jogador e não ficam no save.
+
 ## Oficina industrial experimental
 
 A continuação da fase 7 adiciona 14 kits, com circuitos simples separados da alimentação. A oficina, a porta de quatro aderentes e a porta de guincho rodam em mundos solo. Veja [OFICINA_INDUSTRIAL.md](OFICINA_INDUSTRIAL.md).

@@ -67,6 +67,9 @@ var _leaving := true
 
 ## Chamar após posicionar e orientar o ator no ponto certificado.
 ## Origem no nível dos pés; gap_axis é horizontal, gap_half_angle em radianos.
+var creative_practice := false
+
+
 func configure(world: Node3D, duel_bounds: AABB, player: Node3D, visual: Node3D = null,
         arena: Dictionary = {}) -> void:
     set_active(false)
@@ -296,7 +299,8 @@ func _try_hit(id: int, inner: float) -> void:
     # Antes de chamar o escudo/dano nativo. Mesmo bloqueada, a mesma frente
     # não tenta de novo e não consome durabilidade em quadros seguintes.
     _connected = true
-    _target.take_damage(RING_DAMAGE, _ring_origin, RING_KNOCKBACK)
+    if not creative_practice:
+        _target.take_damage(RING_DAMAGE, _ring_origin, RING_KNOCKBACK)
     _same_run(id, &"ring")
 
 
@@ -319,7 +323,7 @@ func _fighting() -> bool:
 
 func _target_available() -> bool:
     if not is_instance_valid(_world) or not is_instance_valid(_target) or _target.is_queued_for_deletion() \
-            or _target.get("spectator") == true or _target.get("creative") == true \
+            or _target.get("spectator") == true or (not creative_practice and _target.get("creative") == true) \
             or not _target.global_position.is_finite() or not _bounds.has_point(_target.global_position):
         return false
     var stats: Variant = _target.get("stats")

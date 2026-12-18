@@ -1,5 +1,9 @@
 # Histórico do Cuboterra
 
+## Ovos dos sete chefes
+
+- Brocaço, Dona Brota, Vitral, Barão das Comportas, Ferrúm, Ardelume e Odran ganham ovos no Criativo solo, com ícones próprios. Os chefes de treino não dão selos nem alteram a campanha.
+
 ## Compilação local da fase 7
 
 - O `build_windows.bat` aceita caminho entre aspas copiado do Explorer, informa a etapa que falhou e grava `FINAL_GAME/compilacao.log`. Substitui o EXE anterior só após auditar os dados incorporados. O iniciador de PCK agora aponta para o compilador quando usado com um ZIP de fontes.

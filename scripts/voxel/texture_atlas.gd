@@ -35,6 +35,8 @@ const INDUSTRIAL_PLATE := 343
 const INDUSTRIAL_BUTTON := 344
 const INDUSTRIAL_CABLE := 345
 const INDUSTRIAL_HOIST := 346
+const BOSS_EGG_FIRST := 347
+const BossEggIcons = preload("res://scripts/voxel/boss_egg_icons.gd")
 const ATLAS_SIZE := TILE_SIZE * 16
 
 const AtlasData = preload("res://scripts/voxel/atlas_data.gd")
@@ -387,6 +389,7 @@ static func _expanded(base: Image) -> Image:
     _brewing_tiles(out)
     _enchant_books(out)
     _industrial_tiles(out)
+    BossEggIcons.paint(out, BOSS_EGG_FIRST)
     return out
 
 

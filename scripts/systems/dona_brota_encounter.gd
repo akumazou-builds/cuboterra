@@ -12,6 +12,7 @@ const RewardPedestal = preload("res://scripts/entities/boss_reward_pedestal.gd")
 var game: Node3D
 var world: Node3D
 var boss: Node3D
+var creative_practice := false
 var marker: Node3D
 var reward_pedestal: Node3D
 var _reward_site := {}
@@ -160,6 +161,7 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
 func _summon() -> void:
     _remove_marker()
     var actor := Boss.new()
+    actor.creative_practice = creative_practice
     boss = actor
     actor.position = Vector3(arena.boss) + Vector3(0.5, 0.0, 0.5)
     add_child(actor)
@@ -167,7 +169,8 @@ func _summon() -> void:
     actor.telegraph.connect(_show_warning.bind(actor))
     actor.telegraph_cleared.connect(_hide_warning.bind(actor))
     actor.eruption_at.connect(_show_eruption.bind(actor))
-    actor.defeated.connect(_on_victory.bind(actor, _region))
+    if not creative_practice:
+        actor.defeated.connect(_on_victory.bind(actor, _region))
     var label := Label3D.new()
     label.position.y = 2.2
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -179,7 +182,8 @@ func _summon() -> void:
     actor.damaged.connect(func(_damage: float) -> void:
         if boss == actor and not actor.is_queued_for_deletion():
             label.text = "Dona Brota  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else "Dona Brota derrotada")
-    game.mobs.encounter_actor = actor
+    if not creative_practice:
+        game.mobs.encounter_actor = actor
     _boss_awake = true
     _update_duel_activity(game.player.global_position)
     game.hud.add_message("Dona Brota despertou. Saia do círculo antes que as raízes brotem!")

@@ -176,6 +176,8 @@ static func _build_items() -> Dictionary:
     var animals: Array[String] = ["ovelha","vaca","boi","cavalo","guardião de neve","pônei","coelho","veado","abelha","Monstro do Lago Ness"]
     for i in range(animals.size()):
         d[Ids.EGG_FIRST + i] = _mat("Ovo de %s" % animals[i], 173 + i)
+    for index in Ids.BOSS_EGG_NAMES.size():
+        d[Ids.BOSS_EGG_FIRST + index] = _mat("Ovo de " + Ids.BOSS_EGG_NAMES[index], Atlas.BOSS_EGG_FIRST + index)
     return d
 
 

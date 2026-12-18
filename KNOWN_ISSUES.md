@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Ovos de chefes
+
+Apenas um chefe de treino por vez no Criativo solo. Invocar exige chão seco e três blocos livres na área 3×3. A onda de treino do Barão não cria água. As invocações não são salvas.
+
 ## Oficina industrial
 
 As máquinas industriais não simulam em LAN. O dispensador solta itens, não atira. Cabeças de pistão são visuais; só os blocos transportados têm colisão. Redes carregam máquinas por baterias, não diretamente pelo fio de sinal. Não regrave um mundo com oficina num executável anterior: versões sem a oficina não reconhecem os kits 408–421, e a primeira versão da oficina não guarda as voltas parciais da manivela. Revisões anteriores a esta rodada também não preservam pedidos pendentes do guincho. Use cópias para testar versões antigas.

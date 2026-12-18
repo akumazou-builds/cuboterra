@@ -2,6 +2,8 @@
 
 A fase 7 inicia em mundos solo com circuitos elétricos e a Pedra Filosofal. Consulte [FASE_7.md](FASE_7.md). A LAN/TLS da fase anterior continua disponível.
 
+No Criativo solo, abra a categoria **Criaturas** para encontrar os sete ovos de chefes. Use com clique direito num piso seco e livre (3×3 e três blocos de altura). Um ovo troca o chefe de treino anterior, sem conceder selo, loot ou vitória da campanha.
+
 A [oficina industrial experimental](OFICINA_INDUSTRIAL.md) traz máquinas, funis e duas portas nos mundos solo.
 
 ## Cuboterra 0.1.3.6 · multiplayer local experimental

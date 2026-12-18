@@ -1,5 +1,7 @@
 # Próximos passos
 
+Os ovos dos sete chefes já ficam no Criativo solo. Acompanhar em janela a leitura dos avisos no terreno construído.
+
 ## Expansão industrial · fase 7
 
 Oficina mecânica, controles de sinal e duas portas experimentais. O fluxo de estoque parcial e a passagem do guincho por fronteiras de chunk foram testados em Godot. A validação gráfica e a integração futura ao multiplayer permanecem separadas. Ver [OFICINA_INDUSTRIAL.md](OFICINA_INDUSTRIAL.md).

@@ -38,21 +38,21 @@ call :begin_stage
 "%GODOT%" --headless --path "%PROJECT%" --import > "%WORK%\etapa-1.log" 2>&1
 set "RESULT=%ERRORLEVEL%"
 call :finish_stage "%WORK%\etapa-1.log"
-if not "%RESULT%"=="0" goto failed
+if errorlevel 1 goto failed
 
 set "STAGE=2/4 Auditoria dos fontes"
 call :begin_stage
 "%GODOT%" --headless --path "%PROJECT%" --script res://tools/check_release.gd > "%WORK%\etapa-2.log" 2>&1
 set "RESULT=%ERRORLEVEL%"
 call :finish_stage "%WORK%\etapa-2.log"
-if not "%RESULT%"=="0" goto failed
+if errorlevel 1 goto failed
 
 set "STAGE=3/4 Exportacao Windows Desktop"
 call :begin_stage
 "%GODOT%" --headless --path "%PROJECT%" --export-release "Windows Desktop" "%TEMP_EXE%" > "%WORK%\etapa-3.log" 2>&1
 set "RESULT=%ERRORLEVEL%"
 call :finish_stage "%WORK%\etapa-3.log"
-if not "%RESULT%"=="0" goto export_failed
+if errorlevel 1 goto export_failed
 if not exist "%TEMP_EXE%" goto no_exe
 
 set "STAGE=4/4 Auditoria dos dados dentro do EXE"
@@ -64,7 +64,7 @@ if errorlevel 1 goto failed
 set "RESULT=%ERRORLEVEL%"
 popd
 call :finish_stage "%WORK%\etapa-4.log"
-if not "%RESULT%"=="0" goto failed
+if errorlevel 1 goto failed
 
 set "STAGE=Copiando a build final"
 move /Y "%TEMP_EXE%" "%OUT%\Cuboterra.exe" >> "%LOG%" 2>&1

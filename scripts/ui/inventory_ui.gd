@@ -838,7 +838,7 @@ static func catalog_of(id: int) -> int:
         if id in [Ids.STONE,Ids.PLANKS,Ids.POLISHED_STONE,Ids.BRICKS,Ids.GLASS,Ids.WOOD_BLOCK,Ids.SAND_BLOCK] or (id >= Ids.CEMENT and id <= Ids.BENCH) or id >= Ids.SLABS:
             return 1
         return 3
-    if (id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST+Ids.EGG_COUNT) or id in [Ids.ZOMBIE_EGG,Ids.SKELETON_EGG,Ids.SQUIRREL_EGG]:
+    if (id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST+Ids.EGG_COUNT) or Ids.boss_egg(id) or id in [Ids.ZOMBIE_EGG,Ids.SKELETON_EGG,Ids.SQUIRREL_EGG]:
         return 8
     if ItemDB.food_value(id) > 0:
         return 7

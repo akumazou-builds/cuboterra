@@ -275,14 +275,20 @@ func _on_player_cell(p: Vector3) -> void:
     if world.get_block(center.x, center.y, center.z) != Ids.AIR or world.get_block(center.x, center.y + 1, center.z) != Ids.AIR:
         return
     _boss_region = region
+    summon_at(point, region)
+
+
+func summon_at(point: Vector3, region: Vector2i, practice := false) -> void:
     var actor := Boss.new()
+    actor.creative_practice = practice
     boss = actor
     actor.position = point
     add_child(actor)
     var arena := AABB(point - Vector3(4.65, 0.0, 4.65), Vector3(9.3, 3.0, 9.3))
     var target_zone := AABB(point - Vector3(5.5, 0.25, 5.5), Vector3(11.0, 3.35, 11.0))
     actor.configure(world, arena, game.player, BossVisual.new(), target_zone)
-    actor.defeated.connect(_on_victory.bind(actor, region))
+    if not practice:
+        actor.defeated.connect(_on_victory.bind(actor, region))
     var label := Label3D.new()
     label.position.y = 2.1
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -294,7 +300,8 @@ func _on_player_cell(p: Vector3) -> void:
     actor.damaged.connect(func(_damage: float) -> void:
         if boss == actor and not actor.is_queued_for_deletion():
             label.text = "Brocaço  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else "Brocaço derrotado")
-    game.mobs.encounter_actor = actor
+    if not practice:
+        game.mobs.encounter_actor = actor
     game.hud.add_message("Brocaço acordou!")
 
 

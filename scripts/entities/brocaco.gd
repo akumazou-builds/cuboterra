@@ -50,6 +50,9 @@ var _charge_dir := Vector3.FORWARD
 ## Chamar após posicionar o nó na arena, com o centro dos pés sobre o piso.
 ## Os limites de movimentação do chefe podem ser mais estreitos que os do
 ## duelo, preservando o espaço da broca junto às paredes da sala.
+var creative_practice := false
+
+
 func configure(world: Node3D, arena_bounds: AABB, target: Node3D,
         model: Node3D = null, target_bounds: AABB = AABB()) -> void:
     _world = world
@@ -184,7 +187,7 @@ func _physics_process(delta: float) -> void:
 
 func _target_available() -> bool:
     return is_instance_valid(_target) and not _target.is_queued_for_deletion() \
-        and _target.get("spectator") != true and _target.get("creative") != true \
+        and _target.get("spectator") != true and (creative_practice or _target.get("creative") != true) \
         and _target_bounds.has_point(_target.global_position)
 
 
@@ -247,7 +250,8 @@ func _advance_charge(delta: float) -> void:
             and _clear_strike(target_pos):
         _enter(&"recover", RECOVER_TIME)
         _play_cue("brocaco_impact", -4.0, 0.57)
-        _target.take_damage(CHARGE_DAMAGE, before - _charge_dir * 0.1, CHARGE_KNOCKBACK)
+        if not creative_practice:
+            _target.take_damage(CHARGE_DAMAGE, before - _charge_dir * 0.1, CHARGE_KNOCKBACK)
     elif body.blocked_x or body.blocked_z or not next.is_equal_approx(before + motion):
         _enter(&"stunned", STUN_TIME)
     elif _phase_time == 0.0:

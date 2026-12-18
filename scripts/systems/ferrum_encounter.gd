@@ -15,6 +15,7 @@ var pedestal: Node3D
 var reward_pedestal: Node3D
 var _reward_site := {}
 var boss: Node3D
+var creative_practice := false
 var warning: Node3D
 var current_region := Vector2i.ZERO
 var arena := {}
@@ -168,6 +169,7 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
 func _summon() -> void:
     _remove_pedestal()
     var actor := Boss.new()
+    actor.creative_practice = creative_practice
     boss = actor
     actor.position = arena.boss
     add_child(actor)
@@ -181,14 +183,16 @@ func _summon() -> void:
     actor.telegraph.connect(_on_telegraph.bind(actor))
     actor.impact_at.connect(_on_impact.bind(actor))
     actor.cleared.connect(_clear_pattern.bind(actor))
-    actor.defeated.connect(_on_victory.bind(actor, current_region))
+    if not creative_practice:
+        actor.defeated.connect(_on_victory.bind(actor, current_region))
     var label := _label("Ferrúm  %d/%d" % [ceili(actor.hp), Boss.MAX_HP], 2.48, 38)
     actor.add_child(label)
     actor.damaged.connect(func(_amount: float) -> void:
         if boss == actor:
             label.text = ("Ferrúm  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
                 if actor.hp > 0.0 else "Ferrúm derrotado"))
-    game.mobs.encounter_actor = actor
+    if not creative_practice:
+        game.mobs.encounter_actor = actor
     _awake = false
     _update_duel(game.player.global_position)
     game.hud.add_message("Ferrúm despertou. Saia das placas numeradas e ataque depois do terceiro impacto!")

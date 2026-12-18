@@ -6,9 +6,15 @@
 - Execute `build_windows.bat` na raiz. A auditoria dos fontes precede a exportação e a auditoria do EXE temporário.
 - Se falhar, confira a etapa na janela e `FINAL_GAME/compilacao.log`. O EXE anterior só é substituído depois de passar as duas auditorias.
 
+## Ovos de chefes
+
+- [x] Auditar sete ícones, IDs 422–428 e 337 entradas no Criativo.
+- [x] Exercitar invocação por clique, fases e derrota sem alterar o progresso.
+- [ ] Conferir os ovos e avisos dos chefes em janela no Windows.
+
 ## Oficina industrial
 
-- [x] Conferir 330 slots criativos e 226 receitas da bancada.
+- [x] Conferir 337 slots criativos e 226 receitas da bancada.
 - [x] Conferir linha baú → funil → bancada → funil → baú, saída cheia e pulso atrasado.
 - [x] Testar porta 2×2 com quatro aderentes em mundo voxel, sinal e carga reais.
 - [x] Testar guincho 3×3, passagem com colisão do jogador, bloqueio seguro e save CBT1 reaberto.

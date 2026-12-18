@@ -251,6 +251,13 @@ const INDUSTRIAL_PLATE := 418
 const INDUSTRIAL_BUTTON := 419
 const INDUSTRIAL_CABLE := 420
 const INDUSTRIAL_HOIST := 421
+# Itens de inventário, nunca blocos do chunk.
+const BOSS_EGG_FIRST := 422
+const BOSS_EGG_NAMES := ["Brocaço", "Dona Brota", "Vitral", "Barão das Comportas", "Ferrúm", "Ardelume", "Odran"]
+
+
+static func boss_egg(id: int) -> bool:
+    return id >= BOSS_EGG_FIRST and id < BOSS_EGG_FIRST + BOSS_EGG_NAMES.size()
 const COLORS := ["vermelho", "amarelo", "azul", "branco", "preto", "laranja", "verde", "violeta", "rosa", "azul-claro"]
 const PAINTS := ["c7443f","eab731","3158b8","eeeae2","393746","df702a","44965a","8443b6","e783a5","63bddc"]
 const WOODS := ["pinheiro", "cerejeira", "bétula", "nogueira"]

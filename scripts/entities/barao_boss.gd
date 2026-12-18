@@ -66,6 +66,9 @@ var _retry := 0.0
 
 ## Chame após posicionar/orientar o ator em arena.boss. A arena informa
 ## os centros da primeira e da última célula de água, na altura da borda.
+var creative_practice := false
+
+
 func configure(world: Node3D, duel_bounds: AABB, target: Node3D, visual: Node3D = null,
         arena: Dictionary = {}) -> void:
     set_active(false)
@@ -230,7 +233,7 @@ func _fighting() -> bool:
 
 func _target_available() -> bool:
     if not is_instance_valid(_world) or not is_instance_valid(_target) or _target.is_queued_for_deletion() \
-            or _target.get("spectator") == true or _target.get("creative") == true \
+            or _target.get("spectator") == true or (not creative_practice and _target.get("creative") == true) \
             or not _bounds.has_point(_target.global_position):
         return false
     var stats: Variant = _target.get("stats")
@@ -326,7 +329,8 @@ func _try_hit(previous: float, distance: float) -> void:
     # Conta a tentativa antes do dano: escudo, invulnerabilidade ou
     # retorno síncrono de outro sinal nunca geram novo golpe nesta onda.
     _connected = true
-    _target.take_damage(WAVE_DAMAGE, global_position, WAVE_KNOCKBACK)
+    if not creative_practice:
+        _target.take_damage(WAVE_DAMAGE, global_position, WAVE_KNOCKBACK)
 
 
 func _lane_ends_wet(start: Vector3) -> bool:
@@ -338,7 +342,8 @@ func _water_cell(point: Vector3) -> Vector3i:
 
 
 func _wet(cell: Vector3i) -> bool:
-    return _world.get_block(cell.x, cell.y, cell.z) == Ids.WATER
+    # No treino mostramos a crista mesmo em piso seco, sem criar fontes.
+    return creative_practice or _world.get_block(cell.x, cell.y, cell.z) == Ids.WATER
 
 
 func _finish_wave() -> void:

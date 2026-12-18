@@ -383,7 +383,8 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
     if player.consume_jump_critical():
         damage *= 1.5
         message.emit("Golpe crítico! ×1,5")
-        get_parent().count_event("Golpes críticos")
+        if res.mob != mobs.practice_actor:
+            get_parent().count_event("Golpes críticos")
     if res.get("human",false):
         if res.mob.sleeping and target.get("id",-1) in [Ids.BED,Ids.BED_END,Ids.BED_END+1,Ids.BED_END+2,Ids.BED_END+3]:
             return false
@@ -393,7 +394,7 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
         res.mob.hurt(damage, player.global_position, true)
     else:
         res.mob.hurt(damage, player.global_position)
-    if not res.get("human",false) and res["mob"].hp <= 0.0:
+    if res.mob != mobs.practice_actor and not res.get("human",false) and res["mob"].hp <= 0.0:
         get_parent().count_event("Criaturas abatidas")
     _attack_ready_at[active_hand] = Time.get_ticks_msec() + roundi(hand_cooldown(item_id, active_hand) * 1000.0)
     if not creative:
@@ -502,7 +503,7 @@ func _shoot() -> void:
             hit.mob.hurt(5.0, player.position, true)
         else:
             hit.mob.hurt(5.0, player.position)
-        if not hit.get("human",false) and hit.mob.hp <= 0:
+        if hit.mob != mobs.practice_actor and not hit.get("human",false) and hit.mob.hp <= 0:
             get_parent().count_event("Criaturas abatidas")
     mobs.trace_shot(origin + Vector3.DOWN * .18, origin + aim * distance)
     player.swing_arm(player.SWING_BOW)
@@ -572,6 +573,10 @@ func _handle_use(delta: float) -> void:
     var pressed := _use_pending or Input.is_action_just_pressed("use")
     _use_pending = false
     var s = inventory.get_stack(active_slot())
+    if s != null and Ids.boss_egg(s.id):
+        if pressed:
+            _use_boss_egg(s.id)
+        return
     if brewing_enabled and s != null and s.id in POTION_ITEMS:
         if pressed:
             get_parent().drink_potion(active_slot())
@@ -721,6 +726,37 @@ func _use_wildlife(id: int) -> bool:
     if id == Ids.NUT:
         return world.is_simulation_active(cell.x,cell.z) and world.get_block(cell.x,cell.y,cell.z) == Ids.AIR and world.supports(Ids.FALLEN_NUT,cell) and world.set_block(cell.x,cell.y,cell.z,Ids.FALLEN_NUT)
     return mobs.spawn_hostile(cell,id == Ids.SKELETON_EGG)
+
+
+var _boss_practice: Node3D
+
+
+func stop_boss_practice() -> void:
+    if is_instance_valid(_boss_practice):
+        _boss_practice.clear()
+
+
+func _use_boss_egg(id: int) -> void:
+    var game := get_parent()
+    if not creative or Game.lan_active():
+        message.emit("Ovos de chefes funcionam apenas no Criativo solo.")
+        return
+    if target.is_empty():
+        message.emit("Mire em um piso livre para invocar o chefe.")
+        return
+    var cell: Vector3i = target.pos + target.normal
+    if Ids.is_grass_plant(target.id) or Ids.is_petal(target.id):
+        cell = target.pos
+        if target.id == Ids.LONG_GRASS_TOP:
+            cell += Vector3i.DOWN
+    if not is_instance_valid(_boss_practice):
+        _boss_practice = preload("res://scripts/systems/boss_practice.gd").new()
+        game.add_child(_boss_practice)
+        _boss_practice.setup(game)
+    if _boss_practice.spawn(id, cell):
+        player.swing_arm(1)
+    else:
+        message.emit("Escolha um piso seco e livre, com espaço de 3×3 e altura de 3 blocos.")
 
 
 func _use_vehicle_or_animal(stack) -> bool:

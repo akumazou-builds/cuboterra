@@ -107,7 +107,7 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,422)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,429)
     expected.erase(Ids.PROTECTION_RUNE)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
     check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
@@ -152,8 +152,14 @@ func _audit_palette(catalog: Array) -> void:
     check(slots.count(Ids.ARDELUME_SEAL) == 1 and catalog.count(Ids.ARDELUME_SEAL) == 1
         and Items.max_stack(Ids.ARDELUME_SEAL) == 1 and not Items.is_block(Ids.ARDELUME_SEAL),
         "Selo da Brasa precisa de exatamente um slot Criativo e não pode virar bloco")
-    check(catalog.size() == 330 and not Items.is_valid(422) and Items.is_valid(Ids.PROTECTION_RUNE)
-        and Ids.PROTECTION_RUNE not in catalog, "330 itens; runa só carrega saves antigos")
+    check(catalog.size() == 337 and not Items.is_valid(429) and Items.is_valid(Ids.PROTECTION_RUNE)
+        and Ids.PROTECTION_RUNE not in catalog, "337 itens; runa só carrega saves antigos")
+    for index in Ids.BOSS_EGG_NAMES.size():
+        var id := Ids.BOSS_EGG_FIRST + index
+        check(Ids.boss_egg(id) and Items.item_name(id) == "Ovo de " + Ids.BOSS_EGG_NAMES[index]
+            and slots.count(id) == 1 and catalog.count(id) == 1 and not Items.is_block(id)
+            and Items.icon_tile(id) == Atlas.BOSS_EGG_FIRST + index,
+            "Ovo de chefe ausente, duplicado ou sem ícone: %s" % Ids.BOSS_EGG_NAMES[index])
     check(Ids.INDUSTRIAL_PISTON == 408 and Ids.INDUSTRIAL_HOIST == 421
         and Items.max_stack(Ids.INDUSTRIAL_HOIST) == 4, "Kits industriais preservam os limites do catálogo")
     for i in _INDUSTRIAL_KINDS.size():

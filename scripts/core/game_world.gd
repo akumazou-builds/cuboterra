@@ -972,6 +972,8 @@ func set_command_mode(enable_creative: bool) -> void:
     stats.enabled = not creative
     player.creative = creative
     interaction.creative = creative
+    if not creative:
+        interaction.stop_boss_practice()
     mobs.request_population()
     if not creative:
         player.flying = false

@@ -485,6 +485,7 @@ func _ray_aabb(o: Vector3, d: Vector3, bmin: Vector3, bmax: Vector3) -> float:
 
 ## Mob mais próximo atingido pelo raio: {} ou {"mob": mob, "dist": float}.
 var encounter_actor: Node3D
+var practice_actor: Node3D
 
 
 func raycast_mob(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
@@ -512,11 +513,12 @@ func raycast_mob(origin: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
         if t >= 0.0 and t <= best_t:
             best_t = t
             best = {"mob": m, "dist": t}
-    if is_instance_valid(encounter_actor) and encounter_actor.hp > 0.0:
-        var t: float = encounter_actor.raycast_distance(origin, dn, best_t)
-        if t >= 0.0 and t < best_t:
-            best_t = t
-            best = {"mob": encounter_actor, "dist": t}
+    for boss_actor: Node3D in [encounter_actor, practice_actor]:
+        if is_instance_valid(boss_actor) and boss_actor.hp > 0.0:
+            var t: float = boss_actor.raycast_distance(origin, dn, best_t)
+            if t >= 0.0 and t < best_t:
+                best_t = t
+                best = {"mob": boss_actor, "dist": t}
     if village != null:
         # Consulta apenas os setores que o raio pode atravessar.
         var end := origin + dn*best_t

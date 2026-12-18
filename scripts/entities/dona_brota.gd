@@ -48,6 +48,9 @@ var _contacts: RefCounted
 
 
 ## Chamar após posicionar o ator sobre o chão da arena.
+var creative_practice := false
+
+
 func configure(world: Node3D, duel_bounds: AABB, player: Node3D, visual: Node3D = null) -> void:
     _world = world
     _duel_bounds = duel_bounds
@@ -158,7 +161,7 @@ func _physics_process(delta: float) -> void:
 
 func _target_available() -> bool:
     if not is_instance_valid(_target) or _target.is_queued_for_deletion() \
-            or _target.get("spectator") == true or _target.get("creative") == true \
+            or _target.get("spectator") == true or (not creative_practice and _target.get("creative") == true) \
             or not _duel_bounds.has_point(_target.global_position):
         return false
     var stats: Variant = _target.get("stats")
@@ -227,7 +230,8 @@ func _release() -> void:
         return
     # A fonte do golpe é a guardiã. O caminho nativo aplica armadura,
     # invulnerabilidade, escudo voltado para a fonte e recuo.
-    _target.take_damage(ERUPTION_DAMAGE, global_position, ERUPTION_KNOCKBACK)
+    if not creative_practice:
+        _target.take_damage(ERUPTION_DAMAGE, global_position, ERUPTION_KNOCKBACK)
 
 
 func _clear_line(origin: Vector3, destination: Vector3) -> bool:

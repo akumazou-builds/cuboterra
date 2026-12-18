@@ -57,6 +57,9 @@ var _pulse_visible := false
 
 ## Chamar após posicionar o ator em arena.boss. `strikes` contém três
 ## centros mundiais já alinhados ao piso, com raio e área certificados.
+var creative_practice := false
+
+
 func configure(world: Node3D, duel_bounds: AABB, player: Node3D, visual: Node3D = null,
         arena: Dictionary = {}) -> void:
     set_active(false)
@@ -258,7 +261,8 @@ func _pulse() -> void:
     if not _flat_dry_floor(Vector3(feet.x, at.y, feet.z)) \
             or not _clear_line(at + Vector3.UP * 0.46, feet + Vector3.UP * 0.46):
         return
-    _target.take_damage(PULSE_DAMAGE, global_position, PULSE_KNOCKBACK)
+    if not creative_practice:
+        _target.take_damage(PULSE_DAMAGE, global_position, PULSE_KNOCKBACK)
 
 
 func _valid_plate(at: Vector3) -> bool:
@@ -270,7 +274,7 @@ func _flat_dry_floor(point: Vector3) -> bool:
     var z := floori(point.z)
     var y := floori(point.y - FLOOR_TOLERANCE)
     var ground: int = _world.get_block(x, y, z)
-    if ground not in Anchor.NATURAL_FLOORS or ground in [Ids.SAND, Ids.GRAVEL]:
+    if (not creative_practice and ground not in Anchor.NATURAL_FLOORS) or ground in [Ids.SAND, Ids.GRAVEL]:
         return false
     var height: float = _world.collision_height(x, y, z, point.z, point.x, 0.0)
     return height > 0.0 and absf(float(y) + height - point.y) <= FLOOR_TOLERANCE \
@@ -289,7 +293,7 @@ func _fighting() -> bool:
 
 func _target_available() -> bool:
     if not is_instance_valid(_world) or not is_instance_valid(_target) or _target.is_queued_for_deletion() \
-            or _target.get("spectator") == true or _target.get("creative") == true \
+            or _target.get("spectator") == true or (not creative_practice and _target.get("creative") == true) \
             or not _bounds.has_point(_target.global_position):
         return false
     var stats: Variant = _target.get("stats")

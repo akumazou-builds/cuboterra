@@ -53,6 +53,9 @@ var _retry := 0.0
 
 ## Posicione sobre `arena.boss` antes de configurar. O comprimento é uma
 ## meia extensão nos quatro sentidos, não um raio circular.
+var creative_practice := false
+
+
 func configure(world: Node3D, duel_bounds: AABB, player: Node3D, visual: Node3D = null,
         half_length: float = CROSS_HALF_LENGTH) -> void:
     set_active(false)
@@ -188,7 +191,7 @@ func _fighting() -> bool:
 
 func _target_available() -> bool:
     if not is_instance_valid(_world) or not is_instance_valid(_target) or _target.is_queued_for_deletion() \
-            or _target.get("spectator") == true or _target.get("creative") == true \
+            or _target.get("spectator") == true or (not creative_practice and _target.get("creative") == true) \
             or not _bounds.has_point(_target.global_position):
         return false
     var stats: Variant = _target.get("stats")
@@ -230,7 +233,8 @@ func _refract() -> void:
     var floor_point := Vector3(feet.x, center.y, feet.z)
     if not _flat_dry_floor(floor_point) or not _clear_line(center + Vector3.UP * 0.64, feet + Vector3.UP * 0.64):
         return
-    _target.take_damage(REFRACTION_DAMAGE, center, REFRACTION_KNOCKBACK)
+    if not creative_practice:
+        _target.take_damage(REFRACTION_DAMAGE, center, REFRACTION_KNOCKBACK)
 
 
 func _flat_dry_floor(point: Vector3) -> bool:
@@ -238,7 +242,7 @@ func _flat_dry_floor(point: Vector3) -> bool:
     var z := floori(point.z)
     var y := floori(point.y - FLOOR_TOLERANCE)
     var surface: int = _world.get_block(x, y, z)
-    if surface not in Anchor.NATURAL_FLOORS or surface in [Ids.SAND, Ids.GRAVEL]:
+    if (not creative_practice and surface not in Anchor.NATURAL_FLOORS) or surface in [Ids.SAND, Ids.GRAVEL]:
         return false
     var height: float = _world.collision_height(x, y, z, point.z, point.x, 0.0)
     return height > 0.0 and absf(float(y) + height - point.y) <= FLOOR_TOLERANCE \
