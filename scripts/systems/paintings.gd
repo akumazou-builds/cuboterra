@@ -209,6 +209,20 @@ func _village_plan(region: Vector2i) -> Dictionary:
         if not index.has(chunk):
             index[chunk] = []
         index[chunk].append([key, face, size, preset])
+        # Um novo ponto de decoração, sem trocar a obra antiga ou sua
+        # chave de remoção em mundos que já têm quadros da primeira coleção.
+        if int(plot[3]) % 3 != 0:
+            continue
+        var small: String = {"Ferraria":"hammer_sparks","Padaria":"orchard_apiary",
+            "Taverna":"alchemist_desk","Carpintaria":"oak_squirrel"}.get(
+            role, ["oak_squirrel","firefly_walk","orchard_apiary"][int(plot[3]) % 7 % 3])
+        var width := 3 + int(plot[3]) % 2
+        var side_wall := a - side * width + face * 2 + Vector3i.UP
+        var side_key := Vector4i(side_wall.x, side_wall.y, side_wall.z, side.x + 2 * side.z)
+        var side_chunk := _chunk(side_wall)
+        if not index.has(side_chunk):
+            index[side_chunk] = []
+        index[side_chunk].append([side_key, side, Catalog.WORKS[small][1], small])
     return index
 
 
@@ -267,6 +281,7 @@ func _choose_art(actor, key: Vector4i, face: Vector3i) -> void:
         _picker.free()
         actor.message.emit("Não há espaço livre nessa face da parede.")
         return
+    options.get_popup().max_size = Vector2i(520, 400)
     options.select(0)
     var preview := TextureRect.new()
     preview.texture = ImageTexture.create_from_image(Catalog.image(ids[0]))

@@ -168,3 +168,13 @@ altura) para ocupar uma parede de 8 × 6 blocos, sem suavização.
 - Validação: `tools/check_painting_catalog.gd` e `tools/check_painting_scene.gd`
   usam Godot 4.8. O aspecto em uma janela Windows e a sincronização LAN não foram
   verificados; a seleção e a decoração nova são para solo.
+
+### Segunda coleção de quadros
+
+Mais 30 obras, reunidas em Biomas, Vida nas Vilas e Exploração; 52 no total.
+Os novos desenhos vão de 40×40 a 128×96 pixels e mantêm bordas nítidas.
+Alguns pequenos aparecem em um ponto novo das casas, sem trocar os antigos.
+Catálogo, chaves de save e opacidade dos quadros originais foram preservados.
+A textura é aberta só quando uma obra é usada ou visualizada no seletor.
+Os três atlas novos foram gerados para o Cuboterra e separados e ajustados
+ao formato final pelo gerador `tools/gen_painting_expansion.py`.

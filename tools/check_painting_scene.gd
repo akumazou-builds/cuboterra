@@ -78,36 +78,36 @@ func run() -> void:
         return
     var dlg: AcceptDialog = art._picker
     var options: OptionButton = dlg.find_children("*","OptionButton",true,false)[0]
-    check(options.item_count == 22, "parede 8×6 oferece todos os 22")
+    check(options.item_count == 52, "parede 8×6 oferece todos os 52")
     for i in options.item_count:
-        if options.get_item_text(i).begins_with("Brasão dos Mineiros"):
+        if options.get_item_text(i).begins_with("Trilha das Três Luzes"):
             options.select(i)
             break
     dlg.get_ok_button().pressed.emit()
     await process_frame
     check(not paused and art.frames.has(key), "botão Pendurar coloca o quadro e retoma a jogabilidade")
     if art.frames.has(key):
-        check(art.frames[key].preset == "miners_crest", "brasão aprovado selecionado")
+        check(art.frames[key].preset == "path_three_lanterns" and art.frames[key].image.get_size() == Vector2i(128,96), "nova arte de 128×96 selecionada")
         var p := wall + Vector3i(7,5,0)
         var far := {"pos":p,"normal":face,"id":Ids.PLANKS}
         scene.inventory.slots[scene.interaction.active_slot()] = Stack.new(Ids.SHIELD)
         check(art.use(scene.interaction,far,Ids.SHIELD) and not scene.inventory.get_stack(scene.interaction.active_slot()).art.is_empty(),
-            "dá para copiar o brasão pela célula mais distante")
+            "dá para copiar a arte pela célula mais distante")
         scene.world.set_block(p.x,p.y,p.z+1,Ids.STONE)
         check(not art.frames.has(key), "obstruir a última célula remove a peça inteira")
         scene.world.set_block(p.x,p.y,p.z+1,Ids.AIR)
-    art.hang(key,face,Catalog.image("miners_crest"),"miners_crest")
+    art.hang(key,face,Catalog.image("path_three_lanterns"),"path_three_lanterns")
     var saved := {}
     art.save_to(saved)
     art.remove_frame(key)
     art.restore(JSON.parse_string(JSON.stringify(saved)))
-    check(art.frames.has(key) and art.frames[key].preset == "miners_crest", "restaura o mural no formato de entidade do save")
+    check(art.frames.has(key) and art.frames[key].preset == "path_three_lanterns" and art.frames[key].image.get_size() == Vector2i(128,96), "restaura o mural no formato de entidade do save")
     if check(scene.save_game(), "grava chunks e entidades no mundo descartável"):
         scene._leave_to_menu()
         await scene_changed
         if check(game.start_world(id) and await ready_world(), "reabre o mesmo mundo desde o menu"):
             var restored = current_scene.interaction.paintings
-            check(restored.frames.has(key) and restored.frames[key].preset == "miners_crest",
+            check(restored.frames.has(key) and restored.frames[key].preset == "path_three_lanterns",
                 "confirma mural reaberto no mesmo mundo salvo")
     root.get_node("Sfx").stop_playback()
     print("PINTURAS_CENA %d/%d" % [checks-failures,checks])

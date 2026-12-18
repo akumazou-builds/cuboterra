@@ -61,16 +61,19 @@ func test() -> void:
     var digests := {}
     var sizes := {}
     var fits := true
+    var improved := 0
     for id: String in Catalog.WORKS:
         var row: Array = Catalog.WORKS[id]
         var img := Catalog.image(id)
         var s: Vector2i = row[1]
         var d := img.get_size()
         sizes[s] = true
-        fits = fits and d.x <= 32 and d.y <= 32 and d.x*s.y == d.y*s.x
+        fits = fits and d.x <= 128 and d.y <= 128 and d.x*s.y == d.y*s.x
+        if d.x > 32 or d.y > 32:
+            improved += 1
         digests[Marshalls.raw_to_base64(img.get_data())] = true
-    check(Catalog.WORKS.size() == 22 and digests.size() == 22 and fits and sizes.size() >= 10,
-        "22 desenhos distintos, pelo menos dez tamanhos e pixels proporcionais")
+    check(Catalog.WORKS.size() == 52 and digests.size() == 52 and improved == 30 and fits and sizes.size() >= 10,
+        "52 desenhos distintos, 30 em resolução maior")
     check(sizes.has(Vector2i(1,1)) and sizes.has(Vector2i(8,6)), "extremos 1×1 e 8 de largura × 6 de altura")
     check(Catalog.image("raw_deborite").get_size() == Vector2i(32,24) and Catalog.image("miners_crest").get_size() == Vector2i(32,24),
         "os dois aprovados têm exatamente 32×24 pixels")
@@ -161,7 +164,7 @@ func test() -> void:
     var picker: AcceptDialog = picker_art._picker
     if check(is_instance_valid(picker) and paused and not shell.enabled, "diálogo abre e pausa só durante a escolha"):
         var options: OptionButton = picker.find_children("*","OptionButton",true,false)[0]
-        check(options.item_count == 22, "diálogo apresenta todos os tamanhos que cabem")
+        check(options.item_count == 52, "diálogo apresenta todos os tamanhos que cabem")
         options.select(options.item_count - 1)
         picker.get_ok_button().pressed.emit()
         await process_frame

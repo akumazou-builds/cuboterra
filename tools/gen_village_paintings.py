@@ -195,7 +195,7 @@ for slug,name,encoded in APPROVED:
 assert len(results)==22 and len({p[0] for p in results})==22
 target = base/'scripts/systems/village_painting_catalog.gd'
 def literal(s): return '"'+s.replace('"','\\"')+'"'
-lines = ['extends RefCounted','## Original Cuboterra art. Rebuild with tools/gen_village_paintings.py.','', 'const WORKS := {']
+lines = ['extends RefCounted','## Original Cuboterra art. Rebuild with tools/gen_village_paintings.py.','', 'const ORIGINAL_WORKS := {']
 for slug,name,w,h,img in results:
     raw=img.tobytes()
     pixels=list(zip(raw[::3],raw[1::3],raw[2::3]))
@@ -203,7 +203,16 @@ for slug,name,w,h,img in results:
     packed=bytes(c for rgb in colors for c in rgb)+bytes(colors.index(p) for p in pixels)
     fields=[literal(name),f'Vector2i({w}, {h})',f'Vector2i({img.width}, {img.height})',str(len(colors)),literal(base64.b64encode(packed).decode())]
     lines.append(f'    "{slug}": [{", ".join(fields)}],')
-lines+=['}', '', '', 'static func image(id: String) -> Image:', '    if not WORKS.has(id):', '        return null', '    var entry: Array = WORKS[id]', '    var dims: Vector2i = entry[2]', '    var palette_bytes: int = entry[3] * 3', '    var packed := Marshalls.base64_to_raw(entry[4])', '    var rgb := PackedByteArray()', '    rgb.resize(dims.x * dims.y * 3)', '    for i in dims.x * dims.y:', '        var from: int = packed[palette_bytes + i] * 3', '        rgb[i*3] = packed[from]', '        rgb[i*3+1] = packed[from+1]', '        rgb[i*3+2] = packed[from+2]', '    return Image.create_from_data(dims.x, dims.y, false, Image.FORMAT_RGB8, rgb)', '']
+lines+=['}', '', 'static var WORKS: Dictionary = _all_works()', '', '',
+        'static func _all_works() -> Dictionary:',
+        '    var out := ORIGINAL_WORKS.duplicate()',
+        '    out.merge(preload("res://scripts/systems/painting_expansion/paintings_biomas.gd").WORKS)',
+        '    out.merge(preload("res://scripts/systems/painting_expansion/paintings_vila.gd").WORKS)',
+        '    out.merge(preload("res://scripts/systems/painting_expansion/paintings_aventura.gd").WORKS)',
+        '    return out', '', '', 'static func image(id: String) -> Image:', '    if not WORKS.has(id):', '        return null', '    var entry: Array = WORKS[id]', '    var dims: Vector2i = entry[2]', '    var palette_bytes: int = entry[3] * 3', '    var packed := Marshalls.base64_to_raw(entry[4])', '    if palette_bytes == 0:',
+        '        var raster := Image.new()',
+        '        return raster if raster.load_png_from_buffer(packed) == OK else null',
+        '    var rgb := PackedByteArray()', '    rgb.resize(dims.x * dims.y * 3)', '    for i in dims.x * dims.y:', '        var from: int = packed[palette_bytes + i] * 3', '        rgb[i*3] = packed[from]', '        rgb[i*3+1] = packed[from+1]', '        rgb[i*3+2] = packed[from+2]', '    return Image.create_from_data(dims.x, dims.y, false, Image.FORMAT_RGB8, rgb)', '']
 target.write_text('\n'.join(lines))
 if '--sheet' in __import__('sys').argv:
     from PIL import ImageFont
