@@ -1,0 +1,681 @@
+extends Node
+## Oficina: cadastros por chunk, sinais por evento e trabalho em timer único.
+signal menu_closed
+const Ids = preload("res://scripts/core/ids.gd")
+const Items = preload("res://scripts/systems/item_database.gd")
+const Stack = preload("res://scripts/player/item_stack.gd")
+const Stock = preload("res://scripts/systems/industrial_stock.gd")
+const Recipes = preload("res://scripts/systems/industrial_recipes.gd")
+const Wires = preload("res://scripts/systems/industrial_signal.gd")
+const Hoist = preload("res://scripts/systems/industrial_hoist.gd")
+const Piston = preload("res://scripts/systems/industrial_piston.gd")
+const Look = preload("res://scripts/systems/industrial_look.gd")
+const FACES := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
+const SOURCES := ["switch", "button", "plate", "inverter", "repeater", "cable"]
+const LIMIT := 64
+const STORAGE := [Ids.CHEST, Ids.BARREL, Ids.CRATE, Ids.CABINET, Ids.BOOKCASE]
+const NOWHERE := Vector3i(0, -1, 0)
+
+var _game: Node
+var _world: Node3D
+var _energy: Node
+var _rows: Dictionary = {}
+var _active: Dictionary = {}
+var _chunks: Dictionary = {}
+var _views: Dictionary = {}
+var _due: Dictionary = {}
+var _timer: Timer
+var _signal_queued := false
+var _motion_devices := 0
+var _active_hoists := 0
+var _plate := NOWHERE
+var _contact_cell := NOWHERE
+var _panel: AcceptDialog
+var _panel_body: VBoxContainer
+var _panel_cell := NOWHERE
+
+static func backing(kind: String) -> int:
+    return Ids.SLAB if kind in ["plate", "cable"] else Ids.ENERGY_MODULE
+
+static func label(kind: String) -> String:
+    for id in range(408, 422):
+        if Ids.industrial_kind(id) == kind:
+            return Items.item_name(id)
+    return "Oficina"
+
+static func kit_id(kind: String) -> int:
+    for id in range(408, 422):
+        if Ids.industrial_kind(id) == kind:
+            return id
+    return 0
+
+func setup(game: Node, world: Node3D, energy: Node, restored: Dictionary = {}) -> void:
+    _game = game
+    _world = world
+    _energy = energy
+    _timer = Timer.new()
+    _timer.one_shot = true
+    _timer.timeout.connect(_pump)
+    add_child(_timer)
+    _world.simulation_activated.connect(_activate_chunk)
+    _world.simulation_deactivated.connect(_deactivate_chunk)
+    _world.block_changed.connect(_block_changed)
+    _energy.industrial_supply_changed.connect(_power_changed)
+    var cells: Variant = restored.get("cells", [])
+    if restored.get("v", 0) == 1 and cells is Array:
+        for raw: Variant in cells.slice(0, LIMIT):
+            if raw is Array and raw.size() == 10:
+                var point := Vector3i(_integer(raw[0], -1048576, 1048576), _integer(raw[1], 0, 127),
+                    _integer(raw[2], -1048576, 1048576))
+                if point.y <= 0 or point.y >= 127 or absi(point.x) > 1048576 or absi(point.z) > 1048576:
+                    continue
+                var kind: String = raw[3] if raw[3] is String else ""
+                if kit_id(kind) == 0 or _rows.has(point):
+                    continue
+                _remember(point, kind, clampi(_integer(raw[4], 0, 3), 0, 3))
+                var row: Dictionary = _rows[point]
+                var recipes := Recipes.recipes(kind)
+                row.recipe = clampi(_integer(raw[5], 0, 32), 0, 2 if kind == "repeater" else maxi(0, recipes.size()-1))
+                row.input = Stock.sanitize(raw[6])
+                row.output = Stock.sanitize(raw[7])
+                row.extended = raw[8] == true and kind in ["piston", "sticky", "hoist"]
+                row.demand = row.extended
+                row.level = raw[9] == true and kind in ["switch","repeater","inverter"]
+                if kind == "repeater":
+                    row.last_input = row.level
+    for key: Vector2i in _chunks.keys():
+        if _world.is_simulation_active(key.x * 16, key.y * 16):
+            _activate_chunk(key)
+
+static func _integer(value: Variant, low: int, high: int) -> int:
+    if (value is int or value is float) and is_finite(value) and value >= low and value <= high and value == int(value):
+        return int(value)
+    return low-1
+
+static func _chunk(cell: Vector3i) -> Vector2i:
+    return Vector2i(cell.x >> 4, cell.z >> 4)
+
+func can_register(cell: Vector3i) -> bool:
+    return _rows.size() < LIMIT and not _rows.has(cell) and cell.y > 0 and cell.y < 127 \
+        and _world.is_simulation_active(cell.x, cell.z)
+
+func register(cell: Vector3i, kind: String, dir: int) -> bool:
+    if kit_id(kind) == 0 or not can_register(cell) or _block(cell) != backing(kind):
+        return false
+    _remember(cell, kind, clampi(dir, 0, 3))
+    _enable(cell)
+    return true
+
+func _remember(cell: Vector3i, kind: String, dir: int) -> void:
+    _rows[cell] = {"kind":kind, "dir":dir, "input":{}, "output":{}, "recipe":0, "extended":false,
+        "level":false, "demand":false, "controlled":false, "last_input":false, "pulse":false,
+        "signal_due":0, "signal_events":[], "release_due":0, "cooldown_until":0, "message":""}
+    var key := _chunk(cell)
+    if not _chunks.has(key):
+        _chunks[key] = {}
+    _chunks[key][cell] = true
+
+func get_row(cell: Vector3i) -> Dictionary:
+    return _rows.get(cell, {})
+
+func kit_at(cell: Vector3i) -> int:
+    return kit_id(String(get_row(cell).get("kind", "")))
+
+func save_state() -> Dictionary:
+    var cells: Array = []
+    var keys := _rows.keys()
+    keys.sort_custom(_before)
+    for cell: Vector3i in keys:
+        var row: Dictionary = _rows[cell]
+        cells.append([cell.x,cell.y,cell.z,row.kind,row.dir,row.recipe,row.input.duplicate(),row.output.duplicate(),
+            row.extended,row.level])
+    return {"v":1, "cells":cells}
+
+static func _before(a: Vector3i, b: Vector3i) -> bool:
+    return a.x < b.x if a.x != b.x else (a.y < b.y if a.y != b.y else a.z < b.z)
+
+func _block(cell: Vector3i) -> int:
+    return _world.get_block(cell.x, cell.y, cell.z)
+
+func _activate_chunk(key: Vector2i) -> void:
+    for cell: Vector3i in _chunks.get(key, {}).keys():
+        if _block(cell) == backing(_rows[cell].kind):
+            _enable(cell)
+        else:
+            _erase(cell, false)
+    _queue_signals()
+
+func _deactivate_chunk(key: Vector2i) -> void:
+    for cell: Vector3i in _chunks.get(key, {}):
+        _disable(cell)
+    # Vizinhos de borda já existentes precisam dormir com a outra ponta descarregada.
+    _queue_signals()
+
+func _enable(cell: Vector3i) -> void:
+    if _active.has(cell):
+        return
+    var row: Dictionary = _rows[cell]
+    _active[cell] = row
+    if row.kind in ["piston","sticky","hoist","plate"]:
+        _motion_devices += 1
+    if row.kind == "hoist":
+        _active_hoists += 1
+    _show(cell)
+    _wake(cell)
+    _queue_signals()
+
+func _disable(cell: Vector3i) -> void:
+    var row := get_row(cell)
+    if not row.is_empty():
+        row.pulse = false
+        row.last_input = false
+        row.signal_due = 0
+        row.signal_events.clear()
+        row.release_due = 0
+        if row.kind != "switch":
+            row.level = false
+    if _active.erase(cell):
+        if row.get("kind","") in ["piston","sticky","hoist","plate"]:
+            _motion_devices -= 1
+        if row.get("kind","") == "hoist":
+            _active_hoists -= 1
+    _due.erase(cell)
+    if _views.has(cell):
+        _views[cell].queue_free()
+        _views.erase(cell)
+
+func _erase(cell: Vector3i, spill: bool) -> void:
+    var row := get_row(cell)
+    if row.is_empty():
+        return
+    if spill:
+        for buffer: Dictionary in [row.input, row.output]:
+            for id: int in buffer:
+                _game.drops.spawn(Vector3(cell)+Vector3.ONE*.5, id, int(buffer[id]))
+    _disable(cell)
+    var key := _chunk(cell)
+    _chunks[key].erase(cell)
+    if _chunks[key].is_empty():
+        _chunks.erase(key)
+    _rows.erase(cell)
+    _queue_signals()
+
+func _block_changed(cell: Vector3i, _old: int, next: int) -> void:
+    if _rows.has(cell) and next != backing(_rows[cell].kind):
+        _erase(cell,true)
+    wake_near(cell)
+    _wake_above_passage(cell)
+    for face: Vector3i in FACES:
+        _wake(cell + face*2) # aderente alcança o segundo bloco
+
+func _show(cell: Vector3i) -> void:
+    if not _active.has(cell):
+        return
+    var row: Dictionary = _active[cell]
+    var view: MeshInstance3D = _views.get(cell)
+    if view == null:
+        view = MeshInstance3D.new()
+        view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        view.material_override = _world.mat_opaque
+        add_child(view)
+        view.position = Vector3(cell)+Vector3(.5,0,.5)
+        _views[cell] = view
+    view.rotation.y = float(row.dir)*PI*.5
+    view.mesh = Look.world_mesh(row.kind, row.extended or row.level, _world.sky_exposed(cell.x, cell.y+1, cell.z))
+
+func _queue_signals() -> void:
+    if not _signal_queued:
+        _signal_queued = true
+        _settle_signals.call_deferred()
+
+func _settle_signals() -> void:
+    _signal_queued = false
+    for cell: Vector3i in Wires.recompute_cables(_active):
+        _show(cell)
+    for cell: Vector3i in _active:
+        var row: Dictionary = _active[cell]
+        if row.kind == "repeater":
+            var incoming := Wires.input_on(_active,cell)
+            if incoming != row.last_input:
+                row.last_input = incoming
+                var edges: Array = row.signal_events
+                var deadline := Time.get_ticks_msec() + roundi(Wires.delay_seconds(row.recipe)*1000)
+                if edges.size() < 32:
+                    edges.append([deadline,incoming])
+                else:
+                    edges[-1][1] = incoming
+                _schedule(cell,int(edges[0][0]))
+        elif row.kind == "inverter":
+            if Wires.needs_change(_active, cell):
+                if row.signal_due == 0:
+                    row.signal_due = Time.get_ticks_msec()+150
+                _schedule(cell, row.signal_due)
+            else:
+                row.signal_due = 0
+        elif row.kind in ["piston","sticky","dispenser","hoist"]:
+            var back: Vector3i = cell - Wires.direction(row.dir)
+            var other: Dictionary = get_row(back)
+            var connected: bool = other.get("kind", "") == "cable" or (other.get("kind","") in SOURCES \
+                and back + Wires.direction(int(other.dir)) == cell)
+            var high: bool = connected and _active.has(back) and other.get("level",false)
+            if row.kind == "dispenser":
+                if high and not row.last_input:
+                    row.pulse = true
+                    _wake(cell)
+            elif connected or row.controlled:
+                row.controlled = connected
+                row.demand = high
+                if row.demand != row.extended:
+                    _wake(cell)
+            row.last_input = high
+
+func actor_moved(at: Vector3, grounded: bool) -> void:
+    if _motion_devices == 0:
+        return
+    var near := Vector3i(at.floor())
+    if near != _contact_cell:
+        var previous := _contact_cell
+        _contact_cell = near
+        if previous != NOWHERE:
+            _wake_above_passage(previous)
+            _wake_above_passage(previous+Vector3i.UP)
+            # Só os pistões que poderiam ter sido bloqueados por quem saiu de uma célula.
+            for y: int in [-1,0,1]:
+                for slot: Vector3i in FACES:
+                    if slot.y == 0:
+                        var width := Vector3i(-slot.z,0,slot.x)
+                        for step in range(1,6):
+                            for margin in range(-1,2):
+                                var machine := previous+Vector3i.UP*y+slot*step+width*margin
+                                if get_row(machine).get("kind","") in ["piston","sticky"]:
+                                    _wake(machine)
+    var cell := Vector3i(floori(at.x), floori(at.y-.06), floori(at.z))
+    if not grounded or get_row(cell).get("kind","") != "plate" or absf(at.y-(cell.y+.5)) > .12:
+        cell = NOWHERE
+    if cell == _plate:
+        return
+    if _active.has(_plate):
+        _level(_plate,false)
+    _plate = cell
+    if _active.has(cell):
+        _level(cell,true)
+
+func _wake_above_passage(cell: Vector3i) -> void:
+    if _active_hoists == 0:
+        return
+    # Altura fixa da guia; pesquisa só vizinhos que podem comandar esta célula.
+    for rise in range(1,7):
+        for dx in range(-1,2):
+            for dz in range(-1,2):
+                var point := cell+Vector3i(dx,rise,dz)
+                if get_row(point).get("kind","") == "hoist":
+                    _wake(point)
+
+
+func _level(cell: Vector3i, active: bool) -> void:
+    var row: Dictionary = _active[cell]
+    if row.level != active:
+        row.level = active
+        _show(cell)
+        _queue_signals()
+
+func wake_near(cell: Vector3i) -> void:
+    _wake(cell)
+    for face: Vector3i in FACES:
+        _wake(cell+face)
+
+func _power_changed() -> void:
+    for cell: Vector3i in _active:
+        _wake(cell)
+
+func _wake(cell: Vector3i) -> void:
+    if not _active.has(cell):
+        return
+    var row: Dictionary = _active[cell]
+    var kind: String = row.kind
+    if kind in ["bench","press","crusher","hopper"] or (kind in ["sticky","piston","hoist"] and row.extended != row.demand) \
+        or (kind == "dispenser" and row.pulse):
+        _schedule(cell, maxi(Time.get_ticks_msec()+160,int(row.cooldown_until)))
+
+func _schedule(cell: Vector3i, at: int) -> void:
+    if not _due.has(cell) or at < int(_due[cell]):
+        _due[cell] = at
+    var left := maxf(.015, (int(_due[cell])-Time.get_ticks_msec())*.001)
+    if _timer.is_stopped() or _timer.time_left > left:
+        _timer.start(left)
+
+func _pump() -> void:
+    var now := Time.get_ticks_msec()
+    var keys := _due.keys()
+    keys.sort_custom(_before)
+    for cell: Vector3i in keys:
+        if int(_due.get(cell, now+1)) > now or not _active.has(cell):
+            continue
+        _due.erase(cell)
+        var row: Dictionary = _active[cell]
+        var kind: String = row.kind
+        if kind == "repeater" and not row.signal_events.is_empty():
+            while not row.signal_events.is_empty() and int(row.signal_events[0][0]) <= now:
+                var edge: Array = row.signal_events.pop_front()
+                _level(cell,bool(edge[1]))
+            if not row.signal_events.is_empty():
+                _schedule(cell,int(row.signal_events[0][0]))
+        if row.signal_due > 0:
+            if row.signal_due <= now:
+                row.signal_due = 0
+                if Wires.step(_active, cell):
+                    _show(cell)
+                    _queue_signals()
+            else:
+                _schedule(cell,row.signal_due)
+        if row.release_due > 0:
+            if row.release_due <= now:
+                row.release_due = 0
+                _level(cell, false)
+            else:
+                _schedule(cell,row.release_due)
+        if kind in ["bench","press","crusher","hopper"] and now < int(row.cooldown_until):
+            _schedule(cell, int(row.cooldown_until))
+        elif (kind in ["bench","press","crusher"] and _produce(cell,row)) or (kind == "hopper" and _funnel(cell,row)):
+            row.cooldown_until = now+1000
+            _due.erase(cell)
+            _schedule(cell, row.cooldown_until)
+        elif kind == "dispenser" and row.pulse:
+            _dispense(cell,row)
+        elif kind in ["piston", "sticky"] and row.extended != row.demand:
+            _move_piston(cell,row)
+        elif kind == "hoist" and row.extended != row.demand:
+            _move_hoist(cell,row)
+    for at: int in _due.values():
+        var left := maxf(.015,(at-Time.get_ticks_msec())*.001)
+        if _timer.is_stopped() or left < _timer.time_left:
+            _timer.start(left)
+    _refresh_panel()
+
+func _produce(cell: Vector3i, row: Dictionary) -> bool:
+    var all := Recipes.recipes(row.kind)
+    var recipe: Dictionary = all[row.recipe]
+    if not Stock.can_make(row.input,row.output,recipe):
+        row.message = "Esperando insumos ou espaço na saída."
+        return false
+    if not _energy.spend_at(cell,int(recipe.cost)):
+        row.message = "Sem carga na bateria da rede."
+        return false
+    Stock.make(row.input,row.output,recipe)
+    row.message = "Produziu "+String(recipe.name)+"."
+    for face: Vector3i in FACES:
+        _wake(cell+face)
+    return true
+
+func _solid_actor(cell: Vector3i) -> bool:
+    return _game.industrial_actor_blocked(cell)
+
+func _move_piston(cell: Vector3i,row:Dictionary) -> void:
+    var direction := Wires.direction(row.dir)
+    var extending: bool = row.demand
+    if not Piston.apply(_world, cell, direction, extending, row.kind == "sticky", _solid_actor, true):
+        row.message = "Curso obstruído."
+        return
+    if not _energy.spend_at(cell,2):
+        row.message = "Sem duas unidades de carga."
+        return
+    if Piston.apply(_world,cell,direction,extending,row.kind=="sticky",_solid_actor):
+        row.extended = extending
+        row.message = "Estendido." if extending else "Recolhido."
+        _show(cell)
+        var sfx := get_node_or_null("/root/Sfx")
+        if sfx != null:
+            sfx.play_effect_at("panel_open",Vector3(cell)+Vector3.ONE*.5,0,-8.0,.72,16.0)
+
+func _move_hoist(cell: Vector3i, row: Dictionary) -> void:
+    var direction: Vector3i = Wires.direction(row.dir)
+    var opening: bool = row.demand
+    if not Hoist.apply(_world,cell,direction,opening,_solid_actor,true):
+        row.message = "Painel incompleto ou passagem obstruída."
+        return
+    if not _energy.spend_at(cell,6):
+        row.message = "O guincho precisa de seis unidades de carga."
+        return
+    if Hoist.apply(_world,cell,direction,opening,_solid_actor):
+        row.extended = opening
+        row.message = "Painel recolhido." if opening else "Painel baixado."
+        _show(cell)
+
+
+func _dispense(cell: Vector3i,row:Dictionary) -> void:
+    var id := Stock.first(row.input)
+    if id == 0:
+        row.pulse = false
+        row.message = "Sem itens para soltar."
+        return
+    var facing := Wires.direction(row.dir)
+    var front := cell + facing
+    if _block(front) != Ids.AIR or not _world.is_simulation_active(front.x,front.z):
+        row.pulse = false
+        row.message = "Saída obstruída."
+        return
+    if not _energy.spend_at(cell,1):
+        row.message = "Sem carga na bateria da rede."
+        return
+    row.pulse = false
+    Stock.take(row.input,id,1)
+    _game.drops.spawn(Vector3(front)+Vector3(.5,.38,.5),id,1,-1,Vector3(facing)*2.0)
+    row.message = "Soltou um item."
+
+func _slots(cell:Vector3i)->Array:
+    if _world.is_simulation_active(cell.x,cell.z) and _block(cell) in STORAGE:
+        return _game.get_chest_slots(cell)
+    return []
+
+func _funnel(cell: Vector3i,row:Dictionary)->bool:
+    var below := cell + Wires.direction(row.dir)
+    var destination: Dictionary = _active.get(below,{})
+    var sent := false
+    if not destination.is_empty() and (destination.kind == "dispenser" or not Recipes.recipes(destination.kind).is_empty()):
+        sent = Stock.move_one(row.input,destination.input)
+        if sent:
+            _wake(below)
+    else:
+        var slots := _slots(below)
+        var id := Stock.first(row.input)
+        if id > 0:
+            for i in slots.size():
+                var stack: Variant = slots[i]
+                if stack == null:
+                    slots[i] = Stack.new(id,1)
+                elif stack.id == id and Stock.accepts_stack(stack) and stack.count < Items.max_stack(id):
+                    stack.count += 1
+                else:
+                    continue
+                Stock.take(row.input,id,1)
+                sent = true
+                break
+    if sent:
+        row.message = "Moveu um item."
+        wake_near(below)
+        return true
+    var above := cell + Vector3i.UP
+    var source: Dictionary = _active.get(above,{})
+    if not source.is_empty() and Stock.move_one(source.output,row.input):
+        _wake(above)
+        return true
+    var slots := _slots(above)
+    for i in slots.size():
+        var stack: Variant = slots[i]
+        if Stock.accepts_stack(stack) and Stock.put(row.input,stack.id,1):
+            stack.count -= 1
+            if stack.count == 0:
+                slots[i] = null
+            return true
+    row.message = "Esperando um item acima ou uma saída livre."
+    return false
+
+func manual(cell: Vector3i) -> bool:
+    if not _active.has(cell):
+        return false
+    var row: Dictionary = _active[cell]
+    match row.kind:
+        "switch":
+            _level(cell,not row.level)
+        "button":
+            _level(cell,true)
+            row.release_due = Time.get_ticks_msec()+750
+            _schedule(cell,row.release_due)
+        "sticky","piston","hoist":
+            row.demand = not row.demand
+            _wake(cell)
+        "dispenser":
+            row.pulse = true
+            _wake(cell)
+        _:
+            return false
+    return true
+
+func open_menu(cell: Vector3i) -> bool:
+    if _panel != null or not _active.has(cell):
+        return false
+    _panel = AcceptDialog.new()
+    _panel.process_mode = Node.PROCESS_MODE_ALWAYS
+    _panel.confirmed.connect(_close)
+    _panel.canceled.connect(_close)
+    _panel.close_requested.connect(_close)
+    _panel_body = VBoxContainer.new()
+    _panel.add_child(_panel_body)
+    _panel_cell = cell
+    add_child(_panel)
+    _refresh_panel()
+    _panel.popup_centered(Vector2i(483,330))
+    return true
+
+func _close() -> void:
+    if _panel == null:
+        return
+    _panel.queue_free()
+    _panel = null
+    _panel_cell = NOWHERE
+    menu_closed.emit()
+
+func _button(line: Control, title: String, execute: Callable) -> Button:
+    var button := Button.new()
+    button.text = title
+    button.pressed.connect(execute)
+    line.add_child(button)
+    return button
+
+func _refresh_panel() -> void:
+    if _panel == null:
+        return
+    var row: Dictionary = _active.get(_panel_cell,{})
+    if row.is_empty():
+        _close()
+        return
+    for child: Node in _panel_body.get_children():
+        _panel_body.remove_child(child)
+        child.queue_free()
+    _panel.title = label(row.kind)
+    var facing := ["+Z","+X","−Z","−X"][row.dir] as String
+    var text := Label.new()
+    text.text = "Frente: %s   %s" % [facing,row.message]
+    _panel_body.add_child(text)
+    var settings := HBoxContainer.new()
+    _panel_body.add_child(settings)
+    _button(settings, "Girar", _rotate).disabled = row.extended
+    if row.kind in ["switch","button","piston","sticky","dispenser","hoist"]:
+        _button(settings,"Acionar",_use_panel_manual)
+    elif row.kind == "repeater":
+        _button(settings,"Atraso: %ds" % int(Wires.delay_seconds(row.recipe)),_delay)
+    if row.kind in SOURCES:
+        var status := Label.new()
+        status.text = "Sinal ligado" if row.level else "Sinal desligado"
+        _panel_body.add_child(status)
+        return
+    if row.kind in ["piston","sticky","hoist"]:
+        if row.kind == "hoist":
+            var guide := Label.new()
+            guide.text = "Monte o painel 3×3 de 4 a 6 blocos abaixo da viga.\nDeixe os 3 níveis imediatamente abaixo da viga livres."
+            _panel_body.add_child(guide)
+        return
+    var recipes := Recipes.recipes(row.kind)
+    if not recipes.is_empty():
+        var selector := OptionButton.new()
+        for recipe: Dictionary in recipes:
+            selector.add_item("%s · %d de carga" %[recipe.name,recipe.cost])
+        selector.select(row.recipe)
+        selector.item_selected.connect(_pick_recipe)
+        _panel_body.add_child(selector)
+    var stock := Label.new()
+    stock.text = "Entrada: "+_buffer_label(row.input)+"\nSaída: "+_buffer_label(row.output)
+    _panel_body.add_child(stock)
+    var moves := HBoxContainer.new()
+    _panel_body.add_child(moves)
+    var selected: int = _game.interaction.active_slot()
+    var held: Variant = _game.inventory.get_stack(selected)
+    if Stock.accepts_stack(held):
+        _button(moves, "Depositar 1", _deposit.bind(1))
+        _button(moves, "Depositar até 16", _deposit.bind(16))
+    if not row.output.is_empty():
+        _button(moves,"Pegar saída",_take.bind(false))
+    if not row.input.is_empty():
+        _button(moves,"Devolver entrada",_take.bind(true))
+    if row.kind == "hopper":
+        var tip := Label.new()
+        tip.text = "Puxa de cima e envia pra frente, sem gastar carga."
+        _panel_body.add_child(tip)
+
+func _use_panel_manual() -> void:
+    manual(_panel_cell)
+    _refresh_panel()
+
+func _delay() -> void:
+    var row: Dictionary = _active[_panel_cell]
+    row.recipe = (int(row.recipe)+1)%3
+    row.signal_events.clear()
+    row.last_input = row.level
+    _queue_signals()
+    _refresh_panel()
+
+func _rotate() -> void:
+    var row: Dictionary = _active[_panel_cell]
+    if row.extended:
+        return
+    row.dir = (int(row.dir)+1)%4
+    _show(_panel_cell)
+    _queue_signals()
+    wake_near(_panel_cell)
+    _refresh_panel()
+
+func _pick_recipe(index: int) -> void:
+    _active[_panel_cell].recipe = index
+    _wake(_panel_cell)
+
+func _deposit(limit: int) -> void:
+    var selected: int = _game.interaction.active_slot()
+    var held: Variant = _game.inventory.get_stack(selected)
+    var row: Dictionary = _active[_panel_cell]
+    if Stock.accepts_stack(held):
+        var count := mini(int(held.count),limit)
+        while count > 0 and not Stock.can_put(row.input,held.id,count):
+            count -= 1
+        if count > 0:
+            Stock.put(row.input,held.id,count)
+            _game.inventory.consume_from_slot(selected,count)
+            wake_near(_panel_cell)
+    _refresh_panel()
+
+func _take(from_input: bool) -> void:
+    var row: Dictionary = _active[_panel_cell]
+    var buffer: Dictionary = row.input if from_input else row.output
+    var id := Stock.first(buffer)
+    if id > 0:
+        var count: int = buffer[id]
+        if _game.inventory.can_add(id,count):
+            Stock.take(buffer,id,count)
+            _game.inventory.add_item(id,count)
+            wake_near(_panel_cell)
+    _refresh_panel()
+
+func _buffer_label(buffer: Dictionary) -> String:
+    var values := PackedStringArray()
+    for id: int in buffer:
+        values.append("%d× %s"%[buffer[id],Items.item_name(id)])
+    return ", ".join(values) if not values.is_empty() else "vazia"

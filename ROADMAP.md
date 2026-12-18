@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Expansão industrial · fase 7
+
+Oficina mecânica, controles de sinal e duas portas experimentais. A validação gráfica e a integração futura ao multiplayer permanecem separadas. Ver [OFICINA_INDUSTRIAL.md](OFICINA_INDUSTRIAL.md).
+
 ## 0.1.3.7 · energia, alquimia e polimento nos fontes
 
 Circuitos solo com eólico, hidrelétrico, fiação, bateria e luminária. Geração responde ao vento regional e à água adjacente sem varreduras globais. Alquimia inclui recarga de bateria, troca equivalente de armaduras e poções na bancada. A Pedra Filosofal é uma recompensa de fim de jogo, antes do confronto com Odran. A revisão dos modelos de mão, dos especialistas e dos sete chefes foi integrada; a validação em Windows ainda fica separada. Ver [FASE_7.md](FASE_7.md).

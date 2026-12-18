@@ -77,8 +77,10 @@ func _check_constants() -> void:
     }
     if _item_cap() >= 404:
         groups[400] = "BREWING_STAND POTION_HEAL POTION_BREATH POTION_WARD"
-    if _item_cap() == 408:
+    if _item_cap() >= 408:
         groups[404] = "ENCHANT_PROTECTION_BOOK ENCHANT_RENEWAL_BOOK ENCHANT_MINOR_PROTECTION_BOOK ENCHANT_MINOR_RENEWAL_BOOK"
+    if _item_cap() == 422:
+        groups[408] = "INDUSTRIAL_PISTON INDUSTRIAL_STICKY INDUSTRIAL_BENCH INDUSTRIAL_PRESS INDUSTRIAL_CRUSHER INDUSTRIAL_HOPPER INDUSTRIAL_DISPENSER INDUSTRIAL_SWITCH INDUSTRIAL_REPEATER INDUSTRIAL_INVERTER INDUSTRIAL_PLATE INDUSTRIAL_BUTTON INDUSTRIAL_CABLE INDUSTRIAL_HOIST"
     var constants: Dictionary = (Ids as Script).get_script_constant_map()
     for start: int in groups:
         var expected := start
@@ -93,6 +95,8 @@ func _check_constants() -> void:
 
 ## As poções estendem o catálogo, mas os quatro IDs de armadura não mudam.
 func _item_cap() -> int:
+    if Items.is_valid(421):
+        return 422
     for candidate in range(404, 408):
         if Items.is_valid(candidate):
             return 408
@@ -165,7 +169,7 @@ func _check_inventory() -> void:
             if id > 400:
                 _check(Items.max_stack(id) == 16, "Poções empilham até 16 %d" % id)
         _check(brewing_icons.size() == 4, "Bancada e poções não compartilham ícones")
-    if cap == 408:
+    if cap >= 408:
         for book in range(404, 408):
             _check(palette.count(book) == 1 and not Items.is_block(book)
                 and Items.max_stack(book) == 1 and Items.icon_tile(book) == 329 + book - 404,

@@ -21,6 +21,20 @@ const ENCHANT_PROTECTION_BOOK := 329
 const ENCHANT_RENEWAL_BOOK := 330
 const ENCHANT_MINOR_PROTECTION_BOOK := 331
 const ENCHANT_MINOR_RENEWAL_BOOK := 332
+const INDUSTRIAL_PISTON := 333
+const INDUSTRIAL_STICKY := 334
+const INDUSTRIAL_BENCH := 335
+const INDUSTRIAL_PRESS := 336
+const INDUSTRIAL_CRUSHER := 337
+const INDUSTRIAL_HOPPER := 338
+const INDUSTRIAL_DISPENSER := 339
+const INDUSTRIAL_SWITCH := 340
+const INDUSTRIAL_REPEATER := 341
+const INDUSTRIAL_INVERTER := 342
+const INDUSTRIAL_PLATE := 343
+const INDUSTRIAL_BUTTON := 344
+const INDUSTRIAL_CABLE := 345
+const INDUSTRIAL_HOIST := 346
 const ATLAS_SIZE := TILE_SIZE * 16
 
 const AtlasData = preload("res://scripts/voxel/atlas_data.gd")
@@ -372,6 +386,7 @@ static func _expanded(base: Image) -> Image:
     _transmuted_armor(out)
     _brewing_tiles(out)
     _enchant_books(out)
+    _industrial_tiles(out)
     return out
 
 
@@ -503,6 +518,65 @@ static func _enchant_books(image: Image) -> void:
                 var pixel: String = stamp[y][x]
                 if pixel != ".":
                     image.fill_rect(Rect2i(p + Vector2i(12 + margin + x * 2, 8 + margin + y * 2), Vector2i(2, 2)), shades[pixel])
+
+
+static func _industrial_tiles(image: Image) -> void:
+    # Kits com perfis próprios: cabeça móvel, travessa, fuso, rolos, tremonha e boca.
+    var piston := ["....oooooooo....", "...ohhhhhhhho...", "...oiiiiiiiio...", "....oooiiooo....",
+        "......ohio......", "......oioo......", "...oooiiiooo....", "..ohbbbbbbhho...",
+        "..oicccccciio...", "..oicceeeciio...", "..ommmmmmmmmo...", "...ooooooooo...."]
+    var sticky := ["....oooooooo....", "...oGGgGGgGgo...", "...oggggggggo...", "....oooiiooo....",
+        "......ohio......", "......oioo......", "...oooiiiooo....", "..ohbbbbbbhho...",
+        "..oicccccciio...", "..oicceeeciio...", "..ommmmmmmmmo...", "...ooooooooo...."]
+    var bench := [".......oo.......", "......ohio......", ".....oehio......", ".....oeeio......",
+        "..oooiiiioooo...", ".ohhhhhhhhhhho..", ".obccccccccbbo..", ".ommmmmmmmmmmo..",
+        "..oio...omio....", "..oio...omio....", "..oiooooomio....", "..oooooooooo...."]
+    var press := ["...oooooooooo...", "..ohhhhhhhhhho..", "..oibbbbbbciio..", "..oioohiooomio..",
+        "..oio.oio..mio..", "..oio.oho..mio..", "..oioohho..mio..", "..oioiiio..mio..",
+        "..oioooo...mio..", "..obiibbbiiiio..", "..oimmmmmmmioo..", "...oooooooooo..."]
+    var crusher := ["..oooooooooooo..", ".oiihhhhhhhhiio.", ".oicohiooihocio.", ".oioohhbbhhooio.",
+        ".oihbbhbbhbbhio.", ".oihbbhbbhbbhio.", ".oiooiiooiiooio.", ".oicoooooooooio.",
+        "..oibbccccccico.", "...oohhhhhhooo..", "....ommmmmo.....", ".....ooooo......"]
+    var hopper := ["...oooooooooo...", "..ohhhhhhhhhho..", "..oimmmmmmmhio..", "..ohmmmmmmihio..",
+        "...oimmmmihoo...", "....oiimihoo....", ".....oihhoo.....", "......ohio......",
+        "......oiio......", "......oeeo......", "......oooo......"]
+    var dispenser := ["...ooooooooo....", "..obhhhhhhibo...", ".ohbbbbbbbiioo..", ".oicmmmmmciiio..",
+        ".oicommmociiio..", ".oicommmociiio..", ".oicmmmmmciiio..", ".oicccceeciiio..",
+        ".ohbcccccehhio..", "..oimmmmmmmioo..", "...ooooooooo...."]
+    var lever := ["..........ooo...", ".........occo...", "........ocbo....", ".......ocbo.....",
+        "......ocbo......", ".....ohho.......", "....ohiooo......", "...obbbboooo....",
+        "..ohhhhhhhhho...", "..oieeeiiiioo...", "...ooooooooo...."]
+    var repeater := ["....oo....oo....", "...oeeo..oeeo...", "...oeeo..oeeo...", "...oiio..oiio...",
+        "..obbbboobbbbo..", ".ohhhhhhhhhhho..", ".oicccccccciio..", ".oiccbbeecciio..",
+        ".oimmmmmmmmiio..", "..ooooooooooo..."]
+    var inverter := ["......oooo......", ".....obbbbo.....", ".....obccbo.....", ".....occcco.....",
+        "......oiio......", "......oiio......", ".....ohihho.....", "...oobbiboooo...",
+        "..ohhhhhhhhho...", "..oiciemcccio...", "...ooooooooo...."]
+    var plate := ["................", "................", "...oooooooooo...", "..ohhhhhhhhhho..",
+        ".ohiiiiiiiiiho..", ".ohhhhhhhhhhho..", ".omoboiobomomo..", ".omoboiobomomo..",
+        ".oimmmmmmmmmio..", "..ooooooooooo..."]
+    var button := ["................", "................", "....ooooooo.....", "...ooiiiiioo....",
+        "..oiobbbbboio...", "..oiohbbbcoio...", "..oiohbbccoio...", "..oioooooooio...",
+        "..ommmmmmmmmo...", "...ooooooooo...."]
+    var cable := ["...oooooooooo...", "..obbbbbbbbbbo..", ".obbooooooobbo..", ".obo......obbo..",
+        ".obo.oooo.obbo..", ".obo.obbo.obbo..", ".obooobbo.obbo..", "..obbbboo.obbo..",
+        "...oooo...oboo..", "..........ohio..", "..........oooo.."]
+    var hoist := ["...oooooooooo...", "..ohhhhhhhhho...", "..oiimmoooiio...", "..oio..obo.iio..",
+        "..oio..obo..io..", "..oio..oho..io..", "..oio.oiho..io..", "..oio.ohoo..io..",
+        "..oio..oo...io..", "..ohhhhhhhhhho..", "..obcbcbcbcbbo..", "...oooooooooo..."]
+    var shapes := [piston, sticky, bench, press, crusher, hopper, dispenser, lever, repeater, inverter, plate, button, cable, hoist]
+    var inks := {"o": Color("292632"), "i": Color("606977"), "h": Color("a9aeb6"),
+        "m": Color("343844"), "c": Color("875c45"), "b": Color("c68d62"),
+        "g": Color("6a984a"), "G": Color("b1c970"), "e": Color("83d2c0")}
+    for i in range(shapes.size()):
+        var tile := INDUSTRIAL_PISTON + i
+        var start := Vector2i((tile & 15) * TILE_SIZE, (tile >> 4) * TILE_SIZE)
+        var shape: Array = shapes[i]
+        for y in range(shape.size()):
+            var row: String = shape[y]
+            for x in range(row.length()):
+                if row[x] != ".":
+                    image.fill_rect(Rect2i(start + Vector2i(x, y + 2) * 2, Vector2i(2, 2)), inks[row[x]])
 
 
 static func _brocaco_seal(image: Image) -> void:

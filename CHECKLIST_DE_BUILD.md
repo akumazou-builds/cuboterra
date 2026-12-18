@@ -1,5 +1,13 @@
 # Verificações da build
 
+## Oficina industrial
+
+- [x] Conferir 330 slots criativos e 226 receitas da bancada.
+- [x] Conferir linha baú → funil → bancada → funil → baú, saída cheia e pulso atrasado.
+- [x] Testar porta 2×2 com quatro aderentes em mundo voxel, sinal e carga reais.
+- [x] Testar guincho 3×3, passagem com colisão do jogador, bloqueio seguro e save CBT1 reaberto.
+- [ ] Validar controles, aparência e som da oficina em janela do Windows.
+
 ## 0.1.3.7 · energia e alquimia
 
 - [x] Verificar catálogo, receita e estados de luz do módulo.

@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Oficina industrial
+
+As máquinas industriais não simulam em LAN. O dispensador solta itens, não atira. Cabeças de pistão são visuais; só os blocos transportados têm colisão. Redes carregam máquinas por baterias, não diretamente pelo fio de sinal. Não regrave um mundo com oficina num executável anterior: ele não reconhece os kits 408–421.
+
 ## 0.1.3.7 · primeiro recorte elétrico
 
 A geração eólica usa o vento do clima regional e exige céu aberto; a hidrelétrica só reconhece água corrente em uma face. Não simula pressão ou física de fluidos além do fluxo existente. Redes simulam apenas os módulos ativos de mundos solo; o protótipo LAN da fase 6 não sincroniza energia ou alquimia. A validação visual em janela continua pendente. A Bancada de Poções acrescenta suporte e frascos à malha-base do vaso, sem animação própria. Não existe mesa de encantamento separada.

@@ -2,6 +2,10 @@ extends Node
 ## A rede usa apenas módulos conhecidos nos chunks simulados. Sem varrer terreno
 ## ou processar por quadro: os sinais remontam a topologia e um timer paga a energia.
 
+## Notifica depois de estabilizar a rede. O consumidor pode agendar seu trabalho
+## sem testar baterias continuamente; um débito nunca emite o sinal na mesma pilha.
+signal industrial_supply_changed
+
 const Ids = preload("res://scripts/core/ids.gd")
 const Grid = preload("res://scripts/systems/energy_grid.gd")
 const MAX_NODES := 128
@@ -18,6 +22,7 @@ var _nodes: Dictionary[Vector3i, Dictionary] = {}
 var _by_chunk: Dictionary[Vector2i, Dictionary] = {}
 var _active: Dictionary[Vector3i, Dictionary] = {}
 var _groups: Dictionary[Vector3i, Array] = {}
+var _group_for: Dictionary[Vector3i, Vector3i] = {}
 var _working: Dictionary[Vector3i, bool] = {}
 var _dirty_modes: Dictionary[Vector3i, bool] = {}
 var _dirty_charges: Dictionary[Vector3i, bool] = {}
@@ -30,6 +35,8 @@ var _darken: Dictionary[Vector3i, bool] = {}
 var _visual_write: Dictionary[Vector3i, bool] = {}
 var _topology_dirty := false
 var _settle_pending := false
+var _processing_supply := false
+var _supply_changed := false
 
 
 func setup(voxel_world: Node3D, restored: Dictionary, weather_system: Node = null) -> void:
@@ -63,9 +70,12 @@ func cycle(cell: Vector3i) -> String:
             return "Limite de %d módulos no mundo. Este condutor está inativo." % MAX_NODES
         _enable(cell)
     var row: Dictionary = _nodes[cell]
-    var next := (int(row.role) + 1) % _MODE_LABELS.size()
-    _unwatch_source(cell, int(row.role))
+    var previous := int(row.role)
+    var next := (previous + 1) % _MODE_LABELS.size()
+    _unwatch_source(cell, previous)
     row.role = next
+    if previous == Grid.WIRE or next == Grid.WIRE or previous == Grid.BATTERY or next == Grid.BATTERY:
+        _supply_changed = true
     row.charge = 0
     row.erase("output")
     _watch_source(cell, next)
@@ -100,8 +110,42 @@ func add_alchemical_charge(cell: Vector3i, amount: int) -> int:
     if accepted > 0:
         _nodes[cell].charge += accepted
         _dirty_charges[cell] = true
+        _supply_changed = true
         _queue_settle()
     return accepted
+
+
+## Paga apenas com energia já acumulada. Uma transição de chunks/remontagem
+## pendente adia a operação; o cliente escuta industrial_supply_changed.
+## A ordem é a do componente (x, y, z) e não há débito se faltar uma unidade.
+func spend_at(cell: Vector3i, amount: int) -> bool:
+    if amount < 1 or amount > MAX_NODES * Grid.BATTERY_CAPACITY:
+        return false
+    if not is_inside_tree() or _world == null or get_tree().paused or _processing_supply or _topology_dirty:
+        return false
+    if not _group_for.has(cell) or role_at(cell) != Grid.WIRE:
+        return false
+    if not _world.is_simulation_active(cell.x, cell.z) or _world.get_block(cell.x, cell.y, cell.z) != Ids.ENERGY_MODULE:
+        return false
+    var need := amount
+    var debits: Dictionary[Vector3i, int] = {}
+    for battery: Vector3i in _groups[_group_for[cell]]:
+        var row: Dictionary = _active[battery]
+        if row.role != Grid.BATTERY or row.charge <= 0:
+            continue
+        var take := mini(int(row.charge), need)
+        debits[battery] = take
+        need -= take
+        if need == 0:
+            break
+    if need != 0:
+        return false
+    for battery: Vector3i in debits:
+        _active[battery].charge -= debits[battery]
+        _dirty_charges[battery] = true
+    _supply_changed = true
+    _queue_settle()
+    return true
 
 
 func tracked_count() -> int:
@@ -270,8 +314,9 @@ func _queue_settle() -> void:
 
 
 func _settle() -> void:
-    if not _settle_pending or not is_inside_tree():
+    if not _settle_pending or not is_inside_tree() or _processing_supply:
         return
+    _processing_supply = true
     _settle_pending = false
     for cell: Vector3i in _dirty_sources:
         if not _active.has(cell):
@@ -289,9 +334,15 @@ func _settle() -> void:
     var previous := _groups
     if _topology_dirty:
         _topology_dirty = false
+        var previous_index := _group_for
+        _group_for = {}
         _groups = {}
         for group: Array in Grid.components(_active):
             _groups[group[0]] = group
+            for cell: Vector3i in group:
+                _group_for[cell] = group[0]
+        if previous_index != _group_for:
+            _supply_changed = true
     for anchor: Vector3i in _working.keys():
         if not _groups.has(anchor):
             _working.erase(anchor)
@@ -308,27 +359,45 @@ func _settle() -> void:
     _dirty_modes.clear()
     _dirty_charges.clear()
     _schedule_tick()
+    _finish_supply_batch()
 
 
 func _on_tick() -> void:
+    if not is_inside_tree() or _processing_supply:
+        return
+    if get_tree().paused:
+        _schedule_tick()
+        return
     if _settle_pending:
         # Um evento simultâneo não paga energia usando a topologia velha.
         _settle()
         return
+    _processing_supply = true
     for anchor: Vector3i in _working.keys():
         _apply(anchor, Grid.step_group(_groups[anchor], _active))
     _schedule_tick()
+    _finish_supply_batch()
 
 
 func _apply(anchor: Vector3i, snapshot: Dictionary) -> void:
     for cell: Vector3i in snapshot.charge:
-        _active[cell].charge = snapshot.charge[cell]
+        var charge: int = snapshot.charge[cell]
+        if _active[cell].charge != charge:
+            _active[cell].charge = charge
+            _supply_changed = true
     for cell: Vector3i in snapshot.lamps:
         _set_lamp(cell, snapshot.lamps[cell])
     if snapshot.needs_tick:
         _working[anchor] = true
     else:
         _working.erase(anchor)
+
+
+func _finish_supply_batch() -> void:
+    _processing_supply = false
+    if _supply_changed:
+        _supply_changed = false
+        industrial_supply_changed.emit()
 
 
 func _schedule_tick() -> void:

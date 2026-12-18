@@ -20,10 +20,13 @@ const WeatherScript = preload("res://scripts/systems/weather.gd")
 const FurnaceScript = preload("res://scripts/systems/furnace.gd")
 const EnergyWorldScript = preload("res://scripts/systems/energy_world.gd")
 const BrewingStationScript = preload("res://scripts/systems/brewing_station.gd")
+const IndustrialWorldScript = preload("res://scripts/systems/industrial_world.gd")
 const EnchantmentQuest = preload("res://scripts/systems/enchantment_quest.gd")
 const EnchantmentDialogue = preload("res://scripts/systems/enchantment_dialog.gd")
 const BREWING_ENTITY_KEY := "brewing_stands"
 const ENERGY_ENTITY_KEY := "energy_grid"
+const INDUSTRIAL_ENTITY_KEY := "industrial_workshop"
+const NO_INDUSTRIAL_STORAGE := Vector3i(0, -1, 0)
 const ALCHEMICAL_CHARGE := 6
 const InventoryScript = preload("res://scripts/player/inventory.gd")
 const StatsScript = preload("res://scripts/player/player_stats.gd")
@@ -67,6 +70,8 @@ var weather: Node3D = null
 var stats = null
 var energy: Node
 var brewing: Node
+var industry: Node
+var _industrial_storage := NO_INDUSTRIAL_STORAGE
 var _enchantment_quest: Dictionary = {}
 var _enchantment_popup: AcceptDialog
 var _enchantment_provider := ""
@@ -927,6 +932,7 @@ func _on_open_ui(kind: int, pos: Vector3i) -> void:
     if _lan_mode or inv_ui.visible or pause_menu.visible or _death.visible:
         return
     set_gameplay(false)
+    _industrial_storage = pos if kind == BlockDB.ACT_CHEST else NO_INDUSTRIAL_STORAGE
     inv_ui.open(kind, pos)
     if kind == 2:
         count_event("Fornalhas abertas")
@@ -936,6 +942,10 @@ func _on_open_ui(kind: int, pos: Vector3i) -> void:
 
 
 func _on_inventory_closed() -> void:
+    var storage := _industrial_storage
+    _industrial_storage = NO_INDUSTRIAL_STORAGE
+    if storage != NO_INDUSTRIAL_STORAGE and is_instance_valid(industry) and not _leaving:
+        industry.wake_near(storage)
     if started and not _death.visible:
         set_gameplay(true)
 
@@ -1365,6 +1375,10 @@ func _world_entities_to_dict(restore := {}) -> Dictionary:
         var stations: Dictionary = brewing.save_state()
         if not stations.get("cells", []).is_empty():
             out[BREWING_ENTITY_KEY] = stations
+    if is_instance_valid(industry):
+        var workshop: Dictionary = industry.save_state()
+        if not workshop.get("cells", []).is_empty():
+            out[INDUSTRIAL_ENTITY_KEY] = workshop
     for key in chests:
         var arr: Array = chests[key]
         var packed: Array = []
@@ -1401,9 +1415,21 @@ func _restore_world_entities() -> void:
         brewing.setup(world, saved_brewing if saved_brewing is Dictionary else {})
         brewing.menu_closed.connect(_on_brewing_menu_closed)
         interaction.brewing_enabled = true
+        var saved_workshop: Variant = ents.get(INDUSTRIAL_ENTITY_KEY)
+        industry = IndustrialWorldScript.new()
+        industry.name = "IndustrialWorkshop"
+        add_child(industry)
+        industry.setup(self, world, energy, saved_workshop if saved_workshop is Dictionary else {})
+        industry.menu_closed.connect(_on_brewing_menu_closed)
+        interaction.industrial_enabled = true
+        player.report_moved_cell = true
+        player.moved_cell.connect(_on_industrial_moved)
+        player.jumped.connect(func(): industry.actor_moved(player.global_position, false))
+        player.landed.connect(func(_distance: float): _on_industrial_moved(player.global_position))
+        player.teleported.connect(func(at: Vector3): industry.actor_moved(at, false))
     interaction.paintings.restore(ents)
     for key in ents:
-        if key in [ENERGY_ENTITY_KEY, BREWING_ENTITY_KEY]:
+        if key in [ENERGY_ENTITY_KEY, BREWING_ENTITY_KEY, INDUSTRIAL_ENTITY_KEY]:
             continue
         var e = ents[key]
         if e is Dictionary and e.get("type",3)==6:
@@ -1485,6 +1511,50 @@ func _on_brewing_menu_closed() -> void:
     get_tree().paused = false
     if started and not _leaving and not stats.dead:
         set_gameplay(true)
+
+
+func _on_industrial_moved(at: Vector3) -> void:
+    if is_instance_valid(industry):
+        var standing: bool = player.body.on_floor and not player.flying and not player.spectator and not is_instance_valid(player.mount)
+        industry.actor_moved(at, standing)
+
+
+## Consulta pontual de ocupação para colocação e curso dos pistões.
+func industrial_actor_blocked(cell: Vector3i) -> bool:
+    if is_instance_valid(player) and not player.spectator and player.body.intersects_cell(cell.x, cell.y, cell.z):
+        return true
+    if is_instance_valid(mobs) and mobs.cell_blocked(cell):
+        return true
+    if is_instance_valid(interaction) and is_instance_valid(interaction.paintings):
+        var frames: Dictionary = interaction.paintings.frames
+        for face: Vector3i in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
+            var code := face.x + 2 * face.z
+            var wall := cell - face
+            if frames.has(Vector4i(cell.x, cell.y, cell.z, code)) or frames.has(Vector4i(wall.x, wall.y, wall.z, code)):
+                return true
+    return false
+
+
+func can_place_industrial(cell: Vector3i) -> bool:
+    if not started or _leaving or not is_instance_valid(industry):
+        return false
+    if industrial_actor_blocked(cell) or not industry.can_register(cell):
+        hud.add_message("Este kit não pode ser instalado aqui ou o limite da oficina foi atingido.")
+        return false
+    return true
+
+
+func open_industrial(cell: Vector3i, configure := false) -> bool:
+    if not started or _leaving or not player.input_enabled or not is_instance_valid(industry):
+        return false
+    var kind := Ids.industrial_kind(industry.kit_at(cell))
+    if not configure and kind in ["switch", "button"]:
+        return industry.manual(cell)
+    if not industry.open_menu(cell):
+        return false
+    set_gameplay(false)
+    get_tree().paused = true
+    return true
 
 
 func drink_potion(slot: int) -> bool:

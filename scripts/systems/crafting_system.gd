@@ -21,6 +21,9 @@ static func _build_recipes() -> Array:
     var plank: int = Ids.PLANKS
     var stone: int = Ids.STONE
     var stick: int = Ids.STICK
+    var iron := Ids.IRON_INGOT
+    var polished := Ids.POLISHED_STONE
+    var module := Ids.ENERGY_MODULE
     var r: Array = [
         _r(Ids.THREAD, 4, [[Ids.WOOL]]),
         _r(Ids.PAINTING, 1, [[stick, stick, stick], [stick, Ids.WOOL, stick], [stick, stick, stick]], true),
@@ -38,6 +41,21 @@ static func _build_recipes() -> Array:
         _r(Ids.HIVE,1,[[plank,plank,plank],[Ids.HONEYCOMB,Ids.HONEYCOMB,Ids.HONEYCOMB],[plank,plank,plank]],true),
         _r(Ids.TORCH, 4, [[Ids.COAL], [stick]]),
         _r(Ids.ENERGY_MODULE, 2, [[Ids.COPPER_INGOT], [Ids.GLASS], [Ids.IRON_INGOT]], true),
+        _r(Ids.INDUSTRIAL_PISTON, 1, [[0, iron, 0], [polished, module, polished], [0, plank, 0]], true),
+        _r(Ids.INDUSTRIAL_STICKY, 1, [[Ids.HONEYCOMB], [Ids.INDUSTRIAL_PISTON]], true),
+        _r(Ids.INDUSTRIAL_BENCH, 1, [[iron, Ids.WORKBENCH, iron], [polished, module, polished]], true),
+        _r(Ids.INDUSTRIAL_PRESS, 1, [[iron, Ids.INDUSTRIAL_PISTON, iron], [polished, module, polished]], true),
+        _r(Ids.INDUSTRIAL_CRUSHER, 1, [[Ids.COBBLE, Ids.COBBLE, Ids.COBBLE], [iron, module, iron], [0, polished, 0]], true),
+        _r(Ids.INDUSTRIAL_HOPPER, 1, [[iron, Ids.CRATE, iron], [0, iron, 0]], true),
+        _r(Ids.INDUSTRIAL_DISPENSER, 1, [[polished, Ids.COPPER_INGOT, polished], [iron, module, iron], [0, Ids.CHEST, 0]], true),
+        _r(Ids.INDUSTRIAL_SWITCH, 1, [[0, stick], [polished, Ids.COPPER_INGOT]], true),
+        _r(Ids.INDUSTRIAL_REPEATER, 1, [[Ids.COPPER_INGOT, module, Ids.COPPER_INGOT], [0, polished, 0]], true),
+        _r(Ids.INDUSTRIAL_INVERTER, 1, [[0, Ids.TORCH, 0], [iron, module, iron], [0, Ids.COPPER_INGOT, 0]], true),
+        _r(Ids.INDUSTRIAL_PLATE, 1, [[Ids.SLAB, Ids.SLAB, Ids.SLAB], [0, Ids.COPPER_INGOT, 0]], true),
+        _r(Ids.INDUSTRIAL_BUTTON, 1, [[Ids.STONE], [Ids.COPPER_INGOT]], true),
+        _r(Ids.INDUSTRIAL_CABLE, 2, [[Ids.COPPER_INGOT, Ids.THREAD]], true),
+        _r(Ids.INDUSTRIAL_HOIST, 1, [[iron, Ids.THREAD, iron],
+            [plank, Ids.INDUSTRIAL_STICKY, plank], [0, Ids.THREAD, 0]], true),
         _r(Ids.PHILOSOPHER_STONE, 1, [[0, Ids.GOLD_INGOT, 0], [Ids.GLASS, Ids.DEBORITE_INGOT, Ids.GLASS], [0, Ids.GOLD_INGOT, 0]], true),
         {"id": Ids.CEMENT, "n": 2, "unordered": [Ids.SAND, Ids.GRAVEL]},
         _r(Ids.POLISHED_STONE, 4, [[stone, stone], [stone, stone]]),

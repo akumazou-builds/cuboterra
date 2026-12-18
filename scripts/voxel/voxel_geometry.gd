@@ -8,6 +8,7 @@ const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
 const Bow = preload("res://scripts/voxel/bow_mesh.gd")
 const BrewingLook = preload("res://scripts/systems/brewing_look.gd")
+const IndustrialLook = preload("res://scripts/systems/industrial_look.gd")
 const HandToolDetail = preload("res://scripts/voxel/hand_tool_detail.gd")
 const HeldIcons = preload("res://scripts/voxel/held_icon_mesh.gd")
 const HeldBlocks = preload("res://scripts/voxel/held_block_parts.gd")
@@ -128,6 +129,8 @@ static func item_mesh(id: int) -> ArrayMesh:
         m = Bow.mesh()
     elif id == Ids.BREWING_STAND:
         m = BrewingLook.item_mesh()
+    elif not Ids.industrial_kind(id).is_empty():
+        m = IndustrialLook.item_mesh(Ids.industrial_kind(id))
     elif id == Ids.SHIELD:
         m = ShieldMesh.mesh(tile_rect, FACE_VERTS, FACE_UVS, FACE_SHADE)
     elif Ids.boat_item(id):
@@ -157,7 +160,8 @@ static func hand_mesh(id: int) -> ArrayMesh:
                 BlockDB.tile_for_face(id,0), .28, .35, BlockDB.icon_tile(id))
             _hand_blocks[id] = cube
             return cube
-    if Ids.boat_item(id) or ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH,Ids.BREWING_STAND,Ids.SHIELD,Ids.BOW]:
+    if (Ids.boat_item(id) or ItemDB.is_tool_item(id) or not Ids.industrial_kind(id).is_empty()
+            or id in [Ids.STICK,Ids.TORCH,Ids.BREWING_STAND,Ids.SHIELD,Ids.BOW]):
         return item_mesh(id)
     var tile := ItemDB.icon_tile(id)
     return HeldIcons.mesh(tile,tile_rect(tile))

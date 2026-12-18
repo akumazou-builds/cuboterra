@@ -5,6 +5,8 @@ const Items = preload("res://scripts/systems/item_database.gd")
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const Craft = preload("res://scripts/systems/crafting_system.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
+const _INDUSTRIAL_KINDS := ["piston", "sticky", "bench", "press", "crusher", "hopper", "dispenser",
+    "switch", "repeater", "inverter", "plate", "button", "cable", "hoist"]
 
 var failures := 0
 
@@ -105,7 +107,7 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,408)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,422)
     expected.erase(Ids.PROTECTION_RUNE)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
     check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
@@ -150,8 +152,17 @@ func _audit_palette(catalog: Array) -> void:
     check(slots.count(Ids.ARDELUME_SEAL) == 1 and catalog.count(Ids.ARDELUME_SEAL) == 1
         and Items.max_stack(Ids.ARDELUME_SEAL) == 1 and not Items.is_block(Ids.ARDELUME_SEAL),
         "Selo da Brasa precisa de exatamente um slot Criativo e não pode virar bloco")
-    check(catalog.size() == 316 and not Items.is_valid(408) and Items.is_valid(Ids.PROTECTION_RUNE)
-        and Ids.PROTECTION_RUNE not in catalog, "316 itens; runa só carrega saves antigos")
+    check(catalog.size() == 330 and not Items.is_valid(422) and Items.is_valid(Ids.PROTECTION_RUNE)
+        and Ids.PROTECTION_RUNE not in catalog, "330 itens; runa só carrega saves antigos")
+    check(Ids.INDUSTRIAL_PISTON == 408 and Ids.INDUSTRIAL_HOIST == 421
+        and Items.max_stack(Ids.INDUSTRIAL_HOIST) == 4, "Kits industriais preservam os limites do catálogo")
+    for i in _INDUSTRIAL_KINDS.size():
+        var id := 408 + i
+        check(Ids.industrial_kind(id) == _INDUSTRIAL_KINDS[i] and slots.count(id) == 1
+            and catalog.count(id) == 1 and not Items.is_block(id),
+            "Kit industrial ausente, duplicado ou com kind inválido: %d" % id)
+    check(Ids.industrial_kind(407).is_empty() and Ids.industrial_kind(422).is_empty(),
+        "IDs fora dos kits não podem ser instalados como máquinas")
     check(Ids.ENERGY_MODULE == 254 and Ids.ENERGY_LIT == 255 and catalog.count(Ids.ENERGY_MODULE) == 1
         and slots.count(Ids.ENERGY_MODULE) == 1 and not Items.is_valid(Ids.ENERGY_LIT),
         "Módulo de energia precisa de um único item e estado aceso só no terreno")
@@ -165,6 +176,23 @@ func _audit_palette(catalog: Array) -> void:
     print("Auditoria do Criativo · ",expected.size()," IDs previstos · ",slots.size()," slots")
     ui._preview.free()
     ui.free()
+
+
+func _audit_industrial_icons(image: Image) -> void:
+    var unique_icons: Array[PackedByteArray] = []
+    for i in _INDUSTRIAL_KINDS.size():
+        var id := 408 + i
+        var tile := Items.icon_tile(id)
+        var rect := Rect2i((tile & 15) * 32, (tile >> 4) * 32, 32, 32)
+        var fits := Rect2i(Vector2i.ZERO, image.get_size()).encloses(rect)
+        check(tile == 333 + i and fits, "Tile de kit industrial não registrado: %d" % id)
+        if not fits:
+            continue
+        var icon := image.get_region(rect)
+        var pixels := icon.get_data()
+        check(icon.get_used_rect().has_area() and not unique_icons.has(pixels),
+            "Ícone 32px de kit industrial vazio ou repetido: %d" % id)
+        unique_icons.append(pixels)
 
 
 func _check_release() -> void:
@@ -185,6 +213,7 @@ func _check_release() -> void:
     var catalog: Array = Items.creative_list()
     _audit_palette(catalog)
     var image: Image = Atlas.get_image()
+    _audit_industrial_icons(image)
     for block: int in preload("res://scripts/voxel/block_database.gd").DEFS:
         if block == Ids.ENERGY_MODULE:
             check(block in catalog and Items.is_block(block), "Módulo de energia deve ser colocável")
@@ -208,7 +237,17 @@ func _check_release() -> void:
     var energy_recipes := 0
     var alchemy_recipes := 0
     var brewing_recipes := 0
+    var industrial_counts := {}
     for recipe: Dictionary in Craft.RECIPES:
+        if recipe.id >= 408 and recipe.id <= 421:
+            industrial_counts[recipe.id] = int(industrial_counts.get(recipe.id, 0)) + 1
+            check(recipe.get("bench", false) and recipe.n == (2 if recipe.id == Ids.INDUSTRIAL_CABLE else 1),
+                "Kit industrial deve sair na quantidade prevista pela bancada: %d" % recipe.id)
+        if recipe.id == Ids.INDUSTRIAL_HOIST:
+            check(recipe.get("pattern") == [
+                [Ids.IRON_INGOT, Ids.THREAD, Ids.IRON_INGOT],
+                [Ids.PLANKS, Ids.INDUSTRIAL_STICKY, Ids.PLANKS], [0, Ids.THREAD, 0]],
+                "Guincho exige ferro, linha, madeira e pistão aderente")
         seal_recipes += int(recipe.id == Ids.BROTA_SEAL)
         prism_recipes += int(recipe.id == Ids.VITRAL_SEAL)
         tide_recipes += int(recipe.id == Ids.BARAO_SEAL)
@@ -246,6 +285,8 @@ func _check_release() -> void:
         var output=Craft.take_grid(grid,width,null)
         check(output!=null and output.id==recipe.id and output.count==recipe.n and grid.count(null)==grid.size(),"Receita inválida %d"%recipe.id)
     check(required.is_empty(), "Receitas da fase 3 ausentes")
+    for id in range(408, 422):
+        check(industrial_counts.get(id, 0) == 1, "Kit industrial sem exatamente uma receita: %d" % id)
     for input_id: int in catalog:
         seal_recipes += int(Craft.smelt_result(input_id) == Ids.BROTA_SEAL)
         prism_recipes += int(Craft.smelt_result(input_id) == Ids.VITRAL_SEAL)
@@ -258,8 +299,8 @@ func _check_release() -> void:
     check(ferrum_recipes == 0, "Selo da Magnetita não pode ter receita ou fundição")
     check(brasa_recipes == 0 and brasa_ingredients == 0 and Craft.smelt_result(Ids.ARDELUME_SEAL) == 0
         and Items.fuel_value(Ids.ARDELUME_SEAL) == 0.0, "Selo da Brasa sem receita ou fundição")
-    check(energy_recipes == 1 and alchemy_recipes == 1 and brewing_recipes == 1 and Craft.RECIPES.size() == 212,
-        "212 receitas estáticas; grimórios não são fabricados")
+    check(energy_recipes == 1 and alchemy_recipes == 1 and brewing_recipes == 1 and Craft.RECIPES.size() == 226,
+        "226 receitas estáticas; grimórios não são fabricados")
     var brota_icon := Items.icon_tile(Ids.BROTA_SEAL)
     var brocaco_icon := Items.icon_tile(Ids.BROCACO_SEAL)
     var brota_rect := Rect2i((brota_icon & 15) * 32, (brota_icon >> 4) * 32, 32, 32)

@@ -81,6 +81,13 @@ static func _build_items() -> Dictionary:
     d[Ids.ENCHANT_MINOR_PROTECTION_BOOK].stack = 1
     d[Ids.ENCHANT_MINOR_RENEWAL_BOOK] = _mat("Livro de Renovação Menor", Atlas.ENCHANT_MINOR_RENEWAL_BOOK)
     d[Ids.ENCHANT_MINOR_RENEWAL_BOOK].stack = 1
+    var machine_names := ["Pistão", "Pistão aderente", "Bancada industrial", "Prensa", "Triturador",
+        "Funil", "Dispensador", "Alavanca", "Repetidor", "Inversor", "Placa de pressão", "Botão", "Fio elétrico", "Guincho mecânico"]
+    for i in range(machine_names.size()):
+        var id := Ids.INDUSTRIAL_PISTON + i
+        d[id] = _mat(machine_names[i], Atlas.INDUSTRIAL_PISTON + i)
+        d[id].stack = 16
+    d[Ids.INDUSTRIAL_HOIST].stack = 4
     d[Ids.GLASS_BOTTLE] = _mat("Frasco de vidro",230)
     d[Ids.HONEY_BOTTLE] = _food("Frasco de mel",231,6.0)
     d[Ids.HONEY_BOTTLE]["stack"] = 16

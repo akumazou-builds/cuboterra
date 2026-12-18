@@ -28,6 +28,7 @@ var mobs: Node = null
 var creative: bool = false
 var energy_controls_enabled := false
 var brewing_enabled := false
+var industrial_enabled := false
 var selected: int = 0
 var active_hand: int = 0
 ## Resultado do raycast atual: {} ou {"pos","normal","id","dist"}.
@@ -318,6 +319,7 @@ func _break_block(pos: Vector3i) -> void:
         tier = ItemDB.tool_tier(s.id)
     var center := Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5)
     var is_brewing: bool = brewing_enabled and id == Ids.POT and get_parent().is_brewing_station(pos)
+    var industrial_kit: int = get_parent().industry.kit_at(pos) if industrial_enabled else 0
     var mate := _bed_mate(pos,id) if id == Ids.BED or (id >= Ids.BED_END and id <= Ids.LAST_STATE) else _door_mate(pos,id)
     if mate != pos:
         world.set_block(mate.x, mate.y, mate.z, Ids.AIR)
@@ -326,7 +328,8 @@ func _break_block(pos: Vector3i) -> void:
     get_parent().count_event("Blocos quebrados")
     Sfx.play_block("break", BlockDB.sound_of(id))
     if not creative:
-        var drop: Array = [Ids.BREWING_STAND, 1] if is_brewing else BlockDB.drop_for(id, tt, tier)
+        var drop: Array = [industrial_kit, 1] if industrial_kit > 0 else (
+            [Ids.BREWING_STAND, 1] if is_brewing else BlockDB.drop_for(id, tt, tier))
         if drop.size() == 2:
             drops.spawn(center, drop[0], drop[1])
         _use_tool_durability(1)
@@ -599,13 +602,22 @@ func _handle_use(delta: float) -> void:
         if odran != null and odran.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
             return
     var held: bool = Input.is_action_pressed("use")
+    var crouching: bool = player.sneaking or Input.is_action_pressed("crouch")
+    var holding_kit := industrial_enabled and s != null and not Ids.industrial_kind(s.id).is_empty()
+    if industrial_enabled and not target.is_empty() and not (holding_kit and crouching):
+        var cell: Vector3i = target["pos"]
+        if get_parent().industry.kit_at(cell) > 0:
+            if pressed:
+                get_parent().open_industrial(cell, crouching)
+            return
     if (brewing_enabled and not target.is_empty() and int(target["id"]) == Ids.POT
             and not player.sneaking and not Input.is_action_pressed("crouch")
             and get_parent().is_brewing_station(target["pos"])):
         if pressed:
             get_parent().open_brewing_station(target["pos"])
         return
-    if energy_controls_enabled and not target.is_empty() and Ids.is_energy_module(int(target["id"])):
+    if (energy_controls_enabled and not target.is_empty() and Ids.is_energy_module(int(target["id"]))
+            and not (holding_kit and crouching)):
         if s != null and s.id == Ids.PHILOSOPHER_STONE:
             if pressed:
                 alchemical_charge_requested.emit(target["pos"])
@@ -675,11 +687,11 @@ func _handle_use(delta: float) -> void:
         if pressed and not target.is_empty() and _try_place(s):
             player.swing_arm(1)
         return
-    if not held:
+    if not held and not (holding_kit and pressed):
         return
     if _place_cd > 0.0 or s == null or target.is_empty():
         return
-    if not ItemDB.is_block(s.id) and not (brewing_enabled and s.id == Ids.BREWING_STAND):
+    if not ItemDB.is_block(s.id) and not holding_kit and not (brewing_enabled and s.id == Ids.BREWING_STAND):
         return
     if _try_place(s):
         player.swing_arm(1)
@@ -820,6 +832,8 @@ func _try_place(s) -> bool:
     var tid: int = target["id"]
     var pos: Vector3i = tpos + normal
     var join_slab: bool = tid == s.id and Ids.is_slab(tid) and normal == Vector3i.UP
+    if join_slab and industrial_enabled and get_parent().industry.kit_at(tpos) > 0:
+        join_slab = false
     if join_slab or Ids.is_grass_plant(tid) or (s.id == Ids.PETAL and Ids.is_petal(tid)):
         pos = tpos
     var cur: int = world.get_block(pos.x, pos.y, pos.z)
@@ -828,11 +842,18 @@ func _try_place(s) -> bool:
     if pos.y < 1 or pos.y > 126:
         return false
     var is_brewing: bool = brewing_enabled and s.id == Ids.BREWING_STAND
+    var machine := Ids.industrial_kind(s.id) if industrial_enabled else ""
     if is_brewing and (not world.is_solid(pos.x, pos.y - 1, pos.z)
             or player.body.intersects_cell(pos.x, pos.y, pos.z)
             or not get_parent().can_place_brewing_station(pos)):
         return false
+    if not machine.is_empty() and not get_parent().can_place_industrial(pos):
+        return false
+    if machine == "plate" and not world.is_solid(pos.x, pos.y - 1, pos.z):
+        return false
     var id: int = Ids.POT if is_brewing else s.id
+    if not machine.is_empty():
+        id = get_parent().industry.backing(machine)
     if join_slab:
         id = Ids.STONE if tid == Ids.SLAB else Ids.BUILD_MATERIALS[tid - Ids.SLABS]
     if Ids.is_stair(id):
@@ -861,7 +882,7 @@ func _try_place(s) -> bool:
         id = Ids.add_petal(cur)
         if id == cur:
             return false
-    if id != Ids.BED and BlockDB.is_solid_block(id):
+    if machine.is_empty() and id != Ids.BED and BlockDB.is_solid_block(id):
         if player.body.intersects_cell(pos.x, pos.y, pos.z):
             return false
         if mobs != null and mobs.cell_blocked(pos):
@@ -882,6 +903,12 @@ func _try_place(s) -> bool:
     if is_brewing and not get_parent().register_brewing_station(pos):
         world.set_block(pos.x, pos.y, pos.z, cur)
         return false
+    if not machine.is_empty():
+        var aim := -player.global_basis.z
+        var facing := (1 if aim.x > 0.0 else 3) if absf(aim.x) > absf(aim.z) else (0 if aim.z > 0.0 else 2)
+        if not get_parent().industry.register(pos, machine, facing):
+            world.set_block(pos.x, pos.y, pos.z, cur)
+            return false
     if BlockDB.DOOR_UPPER.has(id):
         world.set_block(pos.x, pos.y+1, pos.z, BlockDB.DOOR_UPPER[id])
     get_parent().count_event("Blocos colocados")

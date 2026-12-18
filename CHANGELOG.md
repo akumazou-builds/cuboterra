@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## Oficina industrial · revisão da fase 7
+
+- Inclui pistões, bancada automática, prensa, triturador, funil, dispensador e guincho.
+- Separa alimentação de bateria dos sinais de alavanca, placa, botão, repetidor, inversor e fio de comando.
+- Acrescenta montagens verificáveis de porta 2×2 e 3×3.
+
 ## 0.1.3.7 · fase 7 nos fontes
 
 - Primeiro circuito elétrico experimental em mundos solo: módulo configurável como fio, gerador eólico, bateria, lâmpada ou gerador hidrelétrico.

@@ -237,6 +237,20 @@ const ENCHANT_PROTECTION_BOOK := 404
 const ENCHANT_RENEWAL_BOOK := 405
 const ENCHANT_MINOR_PROTECTION_BOOK := 406
 const ENCHANT_MINOR_RENEWAL_BOOK := 407
+const INDUSTRIAL_PISTON := 408
+const INDUSTRIAL_STICKY := 409
+const INDUSTRIAL_BENCH := 410
+const INDUSTRIAL_PRESS := 411
+const INDUSTRIAL_CRUSHER := 412
+const INDUSTRIAL_HOPPER := 413
+const INDUSTRIAL_DISPENSER := 414
+const INDUSTRIAL_SWITCH := 415
+const INDUSTRIAL_REPEATER := 416
+const INDUSTRIAL_INVERTER := 417
+const INDUSTRIAL_PLATE := 418
+const INDUSTRIAL_BUTTON := 419
+const INDUSTRIAL_CABLE := 420
+const INDUSTRIAL_HOIST := 421
 const COLORS := ["vermelho", "amarelo", "azul", "branco", "preto", "laranja", "verde", "violeta", "rosa", "azul-claro"]
 const PAINTS := ["c7443f","eab731","3158b8","eeeae2","393746","df702a","44965a","8443b6","e783a5","63bddc"]
 const WOODS := ["pinheiro", "cerejeira", "bétula", "nogueira"]
@@ -254,6 +268,26 @@ static func decor_item(id: int) -> bool:
 
 static func is_energy_module(id: int) -> bool:
     return id == ENERGY_MODULE or id == ENERGY_LIT
+
+
+## Kits de inventário; a oficina instala seu próprio suporte na grade CBT1.
+static func industrial_kind(item: int) -> String:
+    match item:
+        INDUSTRIAL_PISTON: return "piston"
+        INDUSTRIAL_STICKY: return "sticky"
+        INDUSTRIAL_BENCH: return "bench"
+        INDUSTRIAL_PRESS: return "press"
+        INDUSTRIAL_CRUSHER: return "crusher"
+        INDUSTRIAL_HOPPER: return "hopper"
+        INDUSTRIAL_DISPENSER: return "dispenser"
+        INDUSTRIAL_SWITCH: return "switch"
+        INDUSTRIAL_REPEATER: return "repeater"
+        INDUSTRIAL_INVERTER: return "inverter"
+        INDUSTRIAL_PLATE: return "plate"
+        INDUSTRIAL_BUTTON: return "button"
+        INDUSTRIAL_CABLE: return "cable"
+        INDUSTRIAL_HOIST: return "hoist"
+    return ""
 
 
 static func boat_item(id: int) -> bool:
