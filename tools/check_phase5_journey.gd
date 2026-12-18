@@ -12,6 +12,7 @@ const BROTA_SLOT := "-2,3"
 const JourneySave = preload("res://tools/phase5_journey_save.gd")
 const JourneyMetrics = preload("res://tools/phase5_journey_metrics.gd")
 const JourneyVisual = preload("res://tools/phase5_journey_visual.gd")
+const GuidedWalk = preload("res://tools/phase5_guided_walk_input.gd")
 const JourneyRoute = preload("res://tools/phase5_journey_route.gd")
 
 var journey_teleports := 0
@@ -72,46 +73,16 @@ func check_visual(want: Dictionary, label: String) -> bool:
     return check(problems.is_empty(), label)
 
 
-## Reavalia a direção, priorizando passos curtos em células reais. A física e
-## o salto automático continuam no PlayerController; não definimos posição.
+func guided_walk_result(ok: bool, label: String) -> bool:
+    return check(ok, label) if ok else broken(label)
+
+
 func move_cell(cell: Vector3i, limit := 215, tolerance := 0.25) -> bool:
-    var goal := feet(cell)
-    var player = game.player
-    Input.action_press("move_forward")
-    for i in limit:
-        var at: Vector3 = player.global_position
-        var aim := Vector2(goal.x - at.x, goal.z - at.z)
-        if aim.length() <= tolerance:
-            Input.action_release("move_forward")
-            if absf(at.y - goal.y) <= 0.75:
-                await ticks(2)
-                return not game.stats.dead and not game.player.flying
-            await physics_frame
-            continue
-        Input.action_press("move_forward")
-        player.rotation.y = atan2(-aim.x, -aim.y)
-        player.head.rotation.x = 0.0
-        if game.stats.dead or game.player.flying:
-            break
-        await physics_frame
-    Input.action_release("move_forward")
-    return false
+    return await GuidedWalk.move_cell(self, cell, limit, tolerance)
 
 
 func guided_leg(points: Array[Vector3i], name: String) -> bool:
-    var first: Vector3 = game.player.global_position
-    if first.distance_to(feet(points.front())) >= 0.75:
-        return broken(name + " começa fora do primeiro pé: " + str(points.front()))
-    for i in range(1, points.size()):
-        if not await move_cell(points[i]):
-            return broken("%s travou na célula %d/%d: %s" % [name, i, points.size() - 1, points[i]])
-        if i % 30 == 0:
-            print("JOURNEY caminho=", name, " passo=", i, "/", points.size() - 1)
-    await ticks(18)
-    var real: Vector3 = game.player.global_position
-    var target := feet(points.back())
-    return check(real.distance_to(target) < 0.47 and game.player.body.on_floor and not game.player.flying
-        and not game.stats.dead, "%s pelos controles e piso natural (%d passos)" % [name, points.size() - 1])
+    return await GuidedWalk.guided_leg(self, points, name, guided_walk_result)
 
 
 func defeat_mine(layout: Dictionary, plan: Dictionary) -> bool:

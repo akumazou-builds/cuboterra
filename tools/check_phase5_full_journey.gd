@@ -2,8 +2,8 @@ extends "res://tools/check_odran_scene.gd"
 ## Um save real de Sobrevivência. Normal por padrão; --pacifico verifica
 ## a progressão sem encontros aleatórios, na dificuldade escolhida ao criar. Os seis selos e o estado de vitória
 ## não são pré-semeados: cada desafio é escolhido, vencido e coletado com
-## Input; só a mochila inicial de QA é preparada. Cinco cortes declarados levam
-## entre temas; Ferruginosas → Fornalhas agora é travessia contínua por Input.
+## Input; só a mochila inicial de QA é preparada. Quatro cortes declarados levam
+## entre temas; Mina → Raízes e Ferruginosas → Fornalhas são travessias por Input.
 const Early = preload("res://tools/chain_early_bosses.gd")
 const Late = preload("res://tools/phase5_chain_fights_late.gd")
 const JourneySave = preload("res://tools/phase5_seven_journey_save.gd")
@@ -20,8 +20,8 @@ const EXPECTED_REGIONS: Array[Vector2i] = [
     Vector2i(-2,2), Vector2i(-2,3), Vector2i(-4,3), Vector2i(6,-1),
     Vector2i(-2,4), Vector2i(-1,4), Vector2i(0,1),
 ]
-# Etapa anterior ao corte, não o total de cortes já feito. A etapa 5 é a pé.
-const CUT_AFTER: Array[int] = [1, 2, 3, 4, 6]
+# Etapa anterior ao corte, não o total de cortes já feito. As etapas 1 e 5 são a pé.
+const CUT_AFTER: Array[int] = [2, 3, 4, 6]
 const BARAO_ALTAR_APPROACH: Array[Vector3i] = [Vector3i(826,8,-42)]
 const BARAO_RETURN: Array[Vector3i] = [
     Vector3i(827,8,-46), Vector3i(827,8,-45), Vector3i(827,8,-44),
@@ -349,11 +349,24 @@ func ferrum_leg() -> bool:
     return await collect_late(&"ferrum", Ids.FERRUM_SEAL, 5, "Ferrúm", FERRUM_RETURN)
 
 
+func record_mine_to_grotto() -> bool:
+    if not result(last_verified == 1 and hop_log.is_empty() and walked_between_regions == 0
+            and stray_teleports == 0 and game.world_id == world_id and game.difficulty == chain_difficulty
+            and not game.stats.dead and not game.player.flying
+            and chain_region(game.player.global_position) == EXPECTED_REGIONS[1]
+            and game.inventory.count_of(Ids.BROCACO_SEAL) == 1
+            and game.inventory.count_of(Ids.BROTA_SEAL) == 0,
+            "Mina→Raízes a pé no mesmo save, sem corte, Selo do Sino intacto"):
+        return false
+    walked_between_regions += 1
+    return true
+
+
 func ardelume_leg() -> bool:
     chain_stage_label = "caminhada Ferruginosas → Fornalhas"
     var hops_before := hop_log.size()
     var crossing := FerrumFurnacesInput.new()
-    if not result(last_verified == 5 and hops_before == 4 and stray_teleports == 0 \
+    if not result(last_verified == 5 and hops_before == 3 and walked_between_regions == 1 and stray_teleports == 0 \
             and game.inventory.count_of(Ids.FERRUM_SEAL) == 1 and game.inventory.count_of(Ids.ARDELUME_SEAL) == 0 \
             and FERRUM_RETURN.back() == FerrumFurnacesRoute.SEAL_APPROACH,
             "liga a caminhada ao retorno real do selo de Ferrúm no mesmo mundo"):
@@ -456,9 +469,9 @@ func full_chain() -> void:
         return
     if not await baron_leg() or not await ferrum_leg() or not await ardelume_leg() or not await odran_leg():
         return
-    completed_chain = result(hop_log.size() == CUT_AFTER.size() and walked_between_regions == 1 and stray_teleports == 0
+    completed_chain = result(hop_log.size() == CUT_AFTER.size() and walked_between_regions == 2 and stray_teleports == 0
         and deaths == 0 and last_verified == 7,
-        "sete chefes, seis selos, cinco cortes, uma ligação a pé sem teleporte interno/voo/morte")
+        "sete chefes, seis selos, quatro cortes, duas ligações a pé sem teleporte interno/voo/morte")
 
 
 func run() -> void:

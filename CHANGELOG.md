@@ -3,6 +3,7 @@
 ## 0.1.3.5 · em desenvolvimento
 
 - Corrige eventos remanescentes ao trocar de região no mesmo instante da derrota. O novo combate não perde seu ator selecionável e a vitória fica na região de origem.
+- Integra a saída da Mina pelo atalho e a galeria natural até as Grutas das Raízes à campanha testada, deixando quatro cortes técnicos.
 - Retira um corte do teste dos sete chefes: Ferruginosas → Fornalhas é percorrido a pé no mesmo save.
 - Revalida Odran no Normal em uma cópia do checkpoint legítimo, sem alterar IA, combate ou formato.
 - Adiciona verificações da ligação seca Ferruginosas → Fornalhas pelos controles, sem mudar a geração.

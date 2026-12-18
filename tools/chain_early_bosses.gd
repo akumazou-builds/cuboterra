@@ -6,6 +6,8 @@ const Mine = preload("res://scripts/voxel/mine_builder.gd")
 const Plan = preload("res://scripts/voxel/dungeon_plan.gd")
 const Brota = preload("res://scripts/core/dona_brota_progress.gd")
 const Vitral = preload("res://scripts/core/vitral_progress.gd")
+const JourneyRoute = preload("res://tools/phase5_journey_route.gd")
+const GuidedWalk = preload("res://tools/phase5_guided_walk_input.gd")
 
 const MINE_REGION := Vector2i(-2, 2)
 const MINE_KEY := "-2,2"
@@ -146,12 +148,72 @@ static func _fight_mine(d, arena_center: Vector3) -> bool:
         and seen.has(&"windup") and seen.has(&"charge") and seen.has(&"stunned") and damage_open
 
 
-static func _brota(d) -> bool:
-    if not await d.region_hop("corredor das Grutas das Raízes", d.APPROACH.front()):
+static func _mine_to_grotto(d) -> bool:
+    d.chain_stage_label = "caminhada Mina → Grutas das Raízes"
+    var world := d.game as Node3D
+    var points := JourneyRoute.mine_to_grotto()
+    var layout := Mine.encounter_layout(d.game.world.seed_value, MINE_REGION)
+    var shortcut: Vector3i = layout.shortcut[3]
+    var brocaco: Node3D = d.game.mine_encounter.boss
+    var active_body: bool = is_instance_valid(brocaco) and (brocaco.hp > 0.0 or brocaco.phase != &"dead")
+    # A animação de derrota pode permanecer na sala até sair do seu raio;
+    # o slot interativo já foi liberado pela vitória. Não esconda corpo vivo.
+    print("CHAIN MINA SAÍDA corpo=", brocaco.phase if is_instance_valid(brocaco) else &"ausente",
+        " ator_ativo=", is_instance_valid(d.game.mobs.encounter_actor),
+        " atalho_ativo=", d.game.world.is_simulation_active(shortcut.x, shortcut.z),
+        " barreira=", d.game.world.mine_barriers.has(shortcut))
+    if not d.result(d.last_verified == 1 and d.hop_log.is_empty() and d.stray_teleports == 0
+            and _mine_status(d) == "claimed" and d.game.inventory.count_of(Ids.BROCACO_SEAL) == 1
+            and not active_body and not is_instance_valid(d.game.mobs.encounter_actor)
+            and points.front() == Vector3i(-191, 18, 340) and points.back() == d.APPROACH.back()
+            and d.game.world.is_simulation_active(shortcut.x, shortcut.z)
+            and not d.game.world.mine_barriers.has(shortcut),
+            "sai com o Selo do Sino Partido real pelo atalho aberto, sem corte nem outro chefe"):
         return false
-    if not d.result(await d.visit(d.feet(d.APPROACH[1]), 0.28) and await d.walk_grotto()
-            and await d.ready_arena() and d.game.root_grotto.region == BROTA_REGION,
-            "Dona Brota: entrada da Gruta original pela galeria seca a pé"):
+    d.stop_motion()
+    for action: String in ["attack", "use", "sprint", "jump", "crouch"]:
+        Input.action_release(action)
+    # 12 metas cardinais desde os pés de coleta, inclusive o atalho no z=335.
+    for z in range(330, 341):
+        if not await GuidedWalk.move_cell(d, Vector3i(-192, 18, z)):
+            return d.result(false, "retorno do tesouro travou no atalho em z=%d" % z)
+    if not d.result(await GuidedWalk.move_cell(d, points.front()) and d.stray_teleports == 0
+            and not is_instance_valid(d.game.mine_encounter.boss) and not is_instance_valid(d.game.mobs.encounter_actor),
+            "volta a pé do tesouro à entrada original pelo atalho (12 metas), sem corpo após sair da arena"):
+        return false
+    var roots = d.game.root_grotto
+    var entered: Array[Vector2i] = []
+    var regions: Array[Vector2i] = [d.chain_region(d.game.player.global_position)]
+    var note_entry := func(region: Vector2i, _plan: Dictionary) -> void:
+        entered.append(region)
+        print("CHAIN RAÍZES ambiente entrou ", region, " pé=", d.game.player.global_position)
+    var note_region := func(at: Vector3) -> void:
+        var region: Vector2i = d.chain_region(at)
+        if region != regions.back():
+            regions.append(region)
+    roots.interior_entered.connect(note_entry)
+    d.game.player.moved_cell.connect(note_region)
+    var walked := await GuidedWalk.guided_leg(d, points, "Mina→Raízes", Callable(d, "result"))
+    roots.interior_entered.disconnect(note_entry)
+    d.game.player.moved_cell.disconnect(note_region)
+    if not walked:
+        return false
+    if not d.result(d.game == world and regions == [MINE_REGION, BROTA_REGION] and entered == [BROTA_REGION]
+            and d.stray_teleports == 0 and d.hop_log.is_empty() and not d.game.player.in_water
+            and d.game.inventory.count_of(Ids.BROCACO_SEAL) == 1 and d.game.inventory.count_of(Ids.BROTA_SEAL) == 0
+            and _mine_status(d) == "claimed",
+            "Mina→Raízes atravessa a divisa uma vez, no mesmo save, com o selo original intacto"):
+        return false
+    return d.record_mine_to_grotto()
+
+
+static func _brota(d) -> bool:
+    if not await _mine_to_grotto(d):
+        return false
+    if not d.result(await d.ready_arena() and d.game.root_grotto.region == BROTA_REGION
+            and d.game.root_grotto.theme == &"roots" and d.game.root_grotto.local_name() == "Grutas das Raízes"
+            and not is_instance_valid(d.game.mobs.encounter_actor) and await d.medium_safe_recovery(),
+            "Dona Brota: corredor seco termina na gruta original, ainda sem invocação"):
         return false
     var enc: Node = d.game.dona_brota_encounter
     var arena: Dictionary = enc.arena

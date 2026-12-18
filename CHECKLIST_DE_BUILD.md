@@ -36,7 +36,7 @@
 - [ ] Conferir o contraste do leque e da crista de Ardelume em janela.
 - [x] Testar o ritual do Jardim com 0, 5 e 6 registros, mundos pré-Lagos, item físico sem registro, clique reentrante e reabertura sem consumo.
 - [x] Desafiar Odran no altar separado, testar coroa e troca de abertura, escudo, vitória única e pórtico após reabrir.
-- [x] Executar sete duelos e seis coletas legítimas no mesmo save novo em Sobrevivência/Pacífico, incluindo persistência e pórtico. Nenhum registro pré-carregado; cinco deslocamentos técnicos, com Ferruginosas → Fornalhas a pé após coletar o selo de Ferrúm.
+- [x] Executar sete duelos e seis coletas legítimas no mesmo save novo em Sobrevivência/Pacífico, incluindo persistência e pórtico. Nenhum registro pré-carregado; quatro deslocamentos técnicos, com Mina → Grutas das Raízes e Ferruginosas → Fornalhas a pé após os respectivos selos.
 - [x] Terminar Odran no Normal em uma cópia do checkpoint real de seis selos e rito, com hostis ativos, e reabrir o pórtico.
 - [ ] Completar uma única campanha Normal contínua desde a superfície, as ligações restantes a pé e outra semente.
 - [ ] Conferir o combate em janela.

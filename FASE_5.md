@@ -804,7 +804,7 @@ integrado sem registros pré-semeados, veja a seção seguinte.
 
 ### Jornada no mesmo save
 
-`tools/check_phase5_full_journey.gd` passou 135 verificações no Godot
+`tools/check_phase5_full_journey.gd` passou 140 verificações no Godot
 4.7.2 headless. Começou em um mundo descartável Sobrevivência/Pacífico,
 semente 1557406479, layout 2, manifesto v3/CBT1 e Lagos habilitados ao
 criar o mundo. O kit inicial fabricável de QA inclui três espadas de
@@ -813,12 +813,16 @@ ou qualquer registro de vitória.
 
 A sequência começou no patamar de superfície da Mina. Passou por Brocaço,
 Dona Brota, Vitral, Barão das Comportas, Ferrúm, Ardelume e Odran, sem
-trocar de mundo ou repor equipamento por código. Após coletar a
-Magnetita de Ferrúm, a campanha faz os 143 passos e 32 saltos da ligação
-natural Ferruginosas → Fornalhas pelos controles do jogo. O streaming
-segue ativo. O altar de Ardelume só é acionado ao chegar e clicar.
-As cinco transferências técnicas restantes cortam outras ligações
-entre regiões, nunca duelos ou coletas. Chave, portão, caminhos locais,
+trocar de mundo ou repor equipamento por código. Depois de coletar o
+Selo do Sino, usa o atalho aberto da Mina e segue pela galeria natural
+até as Grutas das Raízes, sem voltar ao menu ou reposicionar o jogador.
+Foram 12 metas a pé do tesouro à entrada pelo atalho e 135 passos
+na galeria até o salão das Raízes, cruzando a divisa uma única vez.
+Depois da Magnetita de Ferrúm, percorre também os 143 passos e
+32 saltos da ligação Ferruginosas → Fornalhas. O streaming segue
+ativo. Dona Brota e Ardelume só são invocados nos altares por clique.
+Os quatro cortes técnicos restantes encurtam outras ligações entre
+regiões, nunca duelos ou coletas. Chave, portão, caminhos locais,
 duelos, coleta e rito usam os controles.
 Os registros e a mochila são verificados no disco antes dos checkpoints
 manuais. Ao fechar e reabrir o mesmo mundo, os sete resultados, os seis
@@ -939,8 +943,8 @@ Este trecho reaproveita a geração existente e não cria corredor,
 marcadores, auto-salto, gravação automática ou migração. A prova
 é usada como regressão independente. A campanha de sete chefes
 também percorre o trecho pelos controles, saindo do ponto real de
-retorno após a coleta da Magnetita. As cinco outras transferências
-da campanha e a passada em janela seguem separadas.
+retorno após a coleta da Magnetita. Os quatro cortes atuais da
+campanha e a passada em janela seguem separados.
 
 `tools/check_ferrum_furnaces_route.gd` verifica geometria offline.
 `tools/check_phase5_ferrum_furnaces.gd` usa a cena e os controles.

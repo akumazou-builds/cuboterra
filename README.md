@@ -329,9 +329,10 @@ pórtico visual do salão e permanece após reabrir o mundo.
 
 Um playtest automatizado validou as sete vitórias e seis coletas no
 mesmo save novo em Sobrevivência/Pacífico. Usou a semente 1557406479,
-equipamento inicial de teste e cinco deslocamentos técnicos entre regiões.
-Ferruginosas → Fornalhas foi percorrido a pé após a coleta da Magnetita;
-os acessos locais, duelos, coletas e ritual usaram os controles do jogo.
+equipamento inicial de teste e quatro deslocamentos técnicos entre regiões.
+Mina → Grutas das Raízes e Ferruginosas → Fornalhas foram percorridos a pé
+após os respectivos selos; os acessos locais, duelos, coletas e ritual
+usaram os controles do jogo.
 
 Os mundos existentes conservam seu layout e suas passagens; as novas
 rampas não são inseridas neles. Não há migração de arquivos de terreno. Os selos são troféus e registram o acesso ao ritual de Odran.
