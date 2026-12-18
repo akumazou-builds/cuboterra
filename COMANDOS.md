@@ -23,7 +23,10 @@ game language. Command keywords stay the same across languages.
 | `/kill [@s]` | Ends the local player's life through the normal death flow, including in Creative. Does not target other players or mobs. |
 | `/tp [@s] <x> <y> <z>`, `/teleport` | Absolute or relative `~` coordinates, loaded and unobstructed destinations only. Example: `/tp @s ~ ~8 ~`. |
 | `/setblock <x> <y> <z> <block> [keep]` | Places one simple block in loaded outdoor air, in solo Creative. |
-| `/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [keep]` | Same rules as `/setblock`; validates the entire box before placing up to 128 cells. |
+| `/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [keep\|outline]` | Same rules as `/setblock`; checks a region of at most 128 cells. `outline` places only the shell. |
+| `/clone <start xyz> <end xyz> <destination xyz> [masked\|filtered <block>] [normal]` | Copies simple blocks without changing the source. Default/explicit `masked` ignores air; `filtered` copies only the chosen block, preserving offsets. |
+| `/rotate <@s\|@p\|@a> <yaw pitch\|facing x y z>` | Rotates the local player's view using Java angles or a target coordinate. Supports relative `~` values; does not move the player or rotate a vehicle. |
+| `/particle <marker\|heart\|snowflake> [x y z [dx dy dz speed count [normal]]]` | Spawns a short-lived real visual effect nearby (at most 24 particles, four bursts). `marker` is Cuboterra's own construction marker. |
 | `/locate structure village`, `/village` | Reports the starting village if the world has one. |
 | `/pos`, `/seed`, `/list` | Reports your position, world seed, or the local player count. |
 | `/lightning [x z]` | Strikes a loaded column. |
@@ -85,7 +88,19 @@ Building commands accept dirt, stone, cobblestone, oak logs, oak planks,
 polished stone, bricks, glass, and concrete (or their numeric IDs).
 They never replace an existing block or edit underground. They reject a
 box reaching an unloaded column, encounter barrier, occupied space, painting,
-rail, or machine. They do not implement Minecraft's replacement modes.
+rail, or machine. They do not implement Minecraft's destructive replacement modes.
+
+The clone source and destination must not overlap. Both regions must be
+loaded, above natural terrain and at most 128 cells; the destination must be
+empty and open to the sky. There is no `move`, `force`, cross-dimension cloning
+or block-entity data copying. Filtered copies may skip unsupported source
+blocks, but cannot duplicate their data. A protected or occupied destination,
+including the air in front of multi-block paintings, is rejected. For example:
+
+```text
+/clone ~2 ~ ~2 ~4 ~2 ~4 ~8 ~ ~2 masked
+/fill ~2 ~4 ~2 ~4 ~6 ~4 bricks outline
+```
 
 Available effect IDs: `speed`, `slowness`, `jump_boost`, `water_breathing`,
 `resistance`, `regeneration`, `poison`, `slow_falling`, `instant_health`,

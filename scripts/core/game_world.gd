@@ -1655,14 +1655,8 @@ func industrial_actor_blocked(cell: Vector3i) -> bool:
         return true
     if is_instance_valid(mobs) and mobs.cell_blocked(cell):
         return true
-    if is_instance_valid(interaction) and is_instance_valid(interaction.paintings):
-        var frames: Dictionary = interaction.paintings.frames
-        for face: Vector3i in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
-            var code := face.x + 2 * face.z
-            var wall := cell - face
-            if frames.has(Vector4i(cell.x, cell.y, cell.z, code)) or frames.has(Vector4i(wall.x, wall.y, wall.z, code)):
-                return true
-    return false
+    return (is_instance_valid(interaction) and is_instance_valid(interaction.paintings)
+        and interaction.paintings.occupies_edit_cell(cell))
 
 
 func can_place_industrial(cell: Vector3i) -> bool:

@@ -3,6 +3,9 @@ extends PanelContainer
 
 signal closed
 
+const CommandParticle = preload("res://scripts/systems/command_particle.gd")
+const CommandClone = preload("res://scripts/systems/command_clone.gd")
+const CommandRotate = preload("res://scripts/systems/command_rotate.gd")
 const CommandBossbar = preload("res://scripts/systems/command_bossbar.gd")
 const CommandSound = preload("res://scripts/systems/command_sound.gd")
 const CommandSpawn = preload("res://scripts/systems/command_spawn.gd")
@@ -33,6 +36,9 @@ const COMMANDS := {
     "stopsound": "/stopsound @s [source|* [sound]]",
     "bossbar": "/bossbar <add|remove|list|get|set> …",
     "experience": "/experience <add|set> <@s|@p|@a> <amount> [points|levels] · /experience query <target> <points|levels>",
+    "particle": CommandParticle.USAGE,
+    "clone": "/clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>] [normal]",
+    "rotate": CommandRotate.USAGE,
     "help": "/help [command]",
     "pos": "/pos",
     "village": "/village",
@@ -49,7 +55,7 @@ const COMMANDS := {
     "damage": "/damage @s <amount> [generic]",
     "kill": "/kill [@s]",
     "setblock": "/setblock <x> <y> <z> <block> [keep]",
-    "fill": "/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [keep]",
+    "fill": "/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [keep|outline]",
     "teleport": "/tp [@s] <x> <y> <z>",
     "lightning": "/lightning [x z]",
     "save": "/save",
@@ -65,7 +71,7 @@ const ALIASES := {
     "dificuldade": "difficulty", "dar": "give", "tp": "teleport",
     "raio": "lightning", "salvar": "save", "save-all": "save",
 }
-const SPECTATOR_COMMANDS := ["help", "pos", "village", "locate", "teleport", "save", "seed", "list", "random"]
+const SPECTATOR_COMMANDS := ["help", "pos", "village", "locate", "teleport", "save", "seed", "list", "random", "rotate"]
 const RANDOM_BOUND := 1000000
 const MAX_COMMAND_DAMAGE := 1000.0
 const MAX_FILL_CELLS := 128
@@ -276,6 +282,12 @@ func _command(text: String, depth: int = 0) -> String:
     if key in ["scoreboard", "trigger", "execute", "tag"] and game.hunger_games:
         return tr("Placar e execução condicional só funcionam nos mundos solo comuns.")
     match key:
+        "particle":
+            return CommandParticle.apply(game, args)
+        "clone":
+            return CommandClone.apply(game, args, _point, _item_id)
+        "rotate":
+            return CommandRotate.apply(game, args)
         "experience":
             if game.experience == null or game.hunger_games or game.player.spectator:
                 return tr("Comando indisponível. Use /help.")
@@ -600,7 +612,8 @@ func _build(args: PackedStringArray, key: String) -> String:
     var item_at := 4 if key == "setblock" else 7
     if args.size() < item_at + 1 or args.size() > item_at + 2:
         return _usage(key)
-    if args.size() == item_at + 2 and args[item_at + 1].to_lower() != "keep":
+    var mode := args[item_at + 1].to_lower() if args.size() == item_at + 2 else "keep"
+    if mode != "keep" and (key != "fill" or mode != "outline"):
         return _usage(key)
     var id := _item_id(args[item_at])
     if id not in BUILD_BLOCKS:
@@ -615,24 +628,43 @@ func _build(args: PackedStringArray, key: String) -> String:
     var span := upper - lower + Vector3i.ONE
     if span.x * span.y * span.z > MAX_FILL_CELLS:
         return tr("O limite por comando é %d blocos.") % MAX_FILL_CELLS
-    # A caixa toda passa pela pré-validação antes da primeira escrita.
+    # Pré-valida todas as células que serão realmente escritas.
+    var cells: Array[Vector3i] = []
     for x in range(lower.x, upper.x + 1):
         for z in range(lower.z, upper.z + 1):
             if not game.world.is_simulation_active(x, z) or lower.y <= game.world.column_top(x, z):
                 return tr("Área não carregada, ocupada ou sem acesso ao céu.")
             for y in range(lower.y, upper.y + 1):
+                if mode == "outline" and x > lower.x and x < upper.x and y > lower.y and y < upper.y and z > lower.z and z < upper.z:
+                    continue
                 var cell := Vector3i(x, y, z)
-                if (game.world.get_block(x, y, z) != Ids.AIR or game.world.mine_barriers.has(cell)
-                        or game.industrial_actor_blocked(cell)
-                        or (is_instance_valid(game.railway) and game.railway._tracks.has(cell))
-                        or (is_instance_valid(game.industry) and game.industry.kit_at(cell) != 0)):
+                if not _can_edit_air(cell):
                     return tr("Área não carregada, ocupada ou sem acesso ao céu.")
-    var placed := 0
-    for x in range(lower.x, upper.x + 1):
-        for z in range(lower.z, upper.z + 1):
-            for y in range(lower.y, upper.y + 1):
-                placed += int(game.world.set_block(x, y, z, id))
-    return tr("Blocos colocados: %d.") % placed
+                cells.append(cell)
+    var written: Array[Vector3i] = []
+    for cell: Vector3i in cells:
+        if not _can_edit_air(cell) or not game.world.set_block(cell.x, cell.y, cell.z, id):
+            # A signal may modify the terrain between two writes. Do not
+            # overwrite that new block or leave a partially filled region.
+            for j in range(written.size() - 1, -1, -1):
+                var undo := written[j]
+                if game.world.get_block(undo.x, undo.y, undo.z) == id and not _edit_blocked(undo):
+                    game.world.set_block(undo.x, undo.y, undo.z, Ids.AIR)
+            return tr("A construção foi interrompida por uma alteração no terreno.")
+        written.append(cell)
+    return tr("Blocos colocados: %d.") % written.size()
+
+
+func _can_edit_air(cell: Vector3i) -> bool:
+    return not _edit_blocked(cell) and game.world.get_block(cell.x, cell.y, cell.z) == Ids.AIR
+
+
+func _edit_blocked(cell: Vector3i) -> bool:
+    return (not game.world.is_simulation_active(cell.x, cell.z)
+        or game.world.mine_barriers.has(cell)
+        or game.industrial_actor_blocked(cell)
+        or (is_instance_valid(game.railway) and game.railway._tracks.has(cell))
+        or (is_instance_valid(game.industry) and game.industry.kit_at(cell) != 0))
 
 
 func _point(args: PackedStringArray, start: int, origin: Vector3) -> Vector3:

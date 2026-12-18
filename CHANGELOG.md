@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona `/clone` com cópia seletiva, `/fill outline` e `/rotate`. Protege a área completa de murais contra construções por comando ou pela oficina. Adiciona três efeitos visuais locais com `/particle`.
+
 - Adiciona experiência persistente com nível e barra, mineração e combate em Sobrevivência e os comandos `/experience` e `/xp` no solo.
 
 - Implementa 16 nomes adicionais de comando Java em mundos solo: invocação, inventário, respawn, regras, placar/gatilhos/tags, execução condicional, títulos, barras, sons, sorteio, dano e morte. Adiciona Afiação I–V, Queda Lenta e Saturação; veja COMANDOS.md para os limites.

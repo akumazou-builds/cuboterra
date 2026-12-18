@@ -80,7 +80,7 @@ func run() -> void:
     var options: OptionButton = dlg.find_children("*","OptionButton",true,false)[0]
     check(options.item_count == 52, "parede 8×6 oferece todos os 52")
     for i in options.item_count:
-        if options.get_item_text(i).begins_with("Trilha das Três Luzes"):
+        if options.get_item_text(i).begins_with(str(TranslationServer.translate("Trilha das Três Luzes"))):
             options.select(i)
             break
     dlg.get_ok_button().pressed.emit()
@@ -93,6 +93,15 @@ func run() -> void:
         scene.inventory.slots[scene.interaction.active_slot()] = Stack.new(Ids.SHIELD)
         check(art.use(scene.interaction,far,Ids.SHIELD) and not scene.inventory.get_stack(scene.interaction.active_slot()).art.is_empty(),
             "dá para copiar a arte pela célula mais distante")
+        scene.chat._command("setblock %d %d %d stone" % [p.x, p.y, p.z + 1])
+        check(art.frames.has(key) and scene.world.get_block(p.x, p.y, p.z + 1) == Ids.AIR,
+            "comando preserva mesmo a borda do mural, longe da âncora")
+        var source := wall + Vector3i.UP * 7
+        scene.world.set_block(source.x, source.y, source.z, Ids.BRICKS)
+        scene.chat._command("clone %d %d %d %d %d %d %d %d %d" % [
+            source.x, source.y, source.z, source.x, source.y, source.z, p.x, p.y, p.z + 1])
+        check(art.frames.has(key) and scene.world.get_block(p.x, p.y, p.z + 1) == Ids.AIR,
+            "clone rejeita uma cópia na frente da última célula do mural")
         scene.world.set_block(p.x,p.y,p.z+1,Ids.STONE)
         check(not art.frames.has(key), "obstruir a última célula remove a peça inteira")
         scene.world.set_block(p.x,p.y,p.z+1,Ids.AIR)

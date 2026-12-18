@@ -164,6 +164,19 @@ static func _is_wall(id: int) -> bool:
     return Blocks.is_solid_block(id) and Blocks.shape_of(id) == Blocks.SHAPE_CUBE and Blocks.selection_box(id).size == Vector3.ONE
 
 
+## An edit at the wall or immediately in front of any occupied face can
+## remove a mural. Use the full coverage index, not just frame anchors.
+func occupies_edit_cell(pos: Vector3i) -> bool:
+    if _cell_owner.is_empty():
+        return false
+    for face: Vector3i in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
+        var code := face.x + 2 * face.z
+        var wall := pos - face
+        if _cell_owner.has(Vector4i(pos.x, pos.y, pos.z, code)) or _cell_owner.has(Vector4i(wall.x, wall.y, wall.z, code)):
+            return true
+    return false
+
+
 func support_changed(pos: Vector3i, _old: int, id: int) -> void:
     if frames.is_empty():
         return

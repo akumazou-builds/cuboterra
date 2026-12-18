@@ -2,6 +2,8 @@
 
 ## Comandos solo
 
+- [x] Verificar cópia seletiva, contornos, interrupções, proteção de murais e reabertura dos blocos clonados.
+
 - [x] Conferir XP no chat, extração válida, combate, HUD e reabertura depois da morte.
 
 - [x] Rodar testes de chat, efeitos, encantamentos, invocação, placar, regras, inventário e renascimento em perfis descartáveis.

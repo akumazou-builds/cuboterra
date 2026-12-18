@@ -1365,3 +1365,26 @@ O nível máximo de experiência é %d.	The maximum experience level is %d.	El n
 Este nível aceita de 0 a %d pontos.	This level accepts 0 to %d points.	Este nivel acepta de 0 a %d puntos.	本级可设置 0 至 %d 点经验。
 Experiência: nível %d · %d/%d pontos.	Experience: level %d · %d/%d points.	Experiencia: nivel %d · %d/%d puntos.	经验：%d 级 · %d/%d 点。
 Nível %d · experiência %d/%d	Level %d · experience %d/%d	Nivel %d · experiencia %d/%d	等级 %d · 经验 %d/%d
+Levante ou desmonte para girar a câmera por comando.	Stand up or dismount before rotating the camera by command.	Levántate o desmonta antes de girar la cámara con un comando.	请先起身或下坐骑，再用命令转动视角。
+Direção inválida.	Invalid direction.	Dirección no válida.	方向无效。
+Câmera girada: ângulo %.1f, inclinação %.1f.	Camera rotated: yaw %.1f, pitch %.1f.	Cámara girada: rumbo %.1f, inclinación %.1f.	视角已转动：偏航 %.1f，俯仰 %.1f。
+A construção foi interrompida por uma alteração no terreno.	Building stopped because the terrain changed.	La construcción se interrumpió porque cambió el terreno.	地形发生变化，建造已中止。
+Uso: /clone <início xyz> <fim xyz> <destino xyz> [masked|filtered <bloco>] [normal]	Usage: /clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>] [normal]	Uso: /clone <inicio xyz> <fin xyz> <destino xyz> [masked|filtered <bloque>] [normal]	用法：/clone <起点 xyz> <终点 xyz> <目的地 xyz> [masked|filtered <方块>] [normal]
+A clonagem de blocos só funciona no Criativo solo.	Block cloning is only available in single-player Creative.	La clonación de bloques solo está disponible en Creativo individual.	只能在单人创造模式中复制方块。
+O filtro deve ser um bloco de construção simples.	The filter must be a simple building block.	El filtro debe ser un bloque de construcción simple.	筛选条件必须是普通建筑方块。
+Coordenadas da clonagem fora dos limites.	Clone coordinates are outside the limits.	Las coordenadas de clonación están fuera de los límites.	复制坐标超出范围。
+A região de origem pode ter no máximo %d blocos.	The source region can contain at most %d blocks.	La zona de origen puede contener hasta %d bloques.	来源区域最多可包含 %d 个方块。
+Origem e destino não podem se sobrepor.	Source and destination must not overlap.	El origen y el destino no pueden superponerse.	来源区域和目的地区域不能重叠。
+A origem deve estar carregada e acima do terreno natural.	The source must be loaded and above the natural terrain.	El origen debe estar cargado y por encima del terreno natural.	来源区域必须已加载，且位于自然地形上方。
+O destino deve estar vazio, carregado e a céu aberto.	The destination must be empty, loaded, and open to the sky.	El destino debe estar vacío, cargado y a cielo abierto.	目的地区域必须为空、已加载且露天。
+Uma célula da seleção está ocupada ou protegida.	A cell in the selection is occupied or protected.	Una celda de la selección está ocupada o protegida.	选区中有一格已被占用或受到保护。
+A origem contém um bloco especial. Use um filtro de bloco simples.	The source contains a special block. Use a simple building block as the filter.	El origen contiene un bloque especial. Usa un bloque de construcción simple como filtro.	来源区域含特殊方块。请使用普通建筑方块作为筛选条件。
+Nenhum bloco correspondente foi encontrado na origem.	No matching blocks were found in the source.	No se encontraron bloques coincidentes en el origen.	来源区域中没有匹配的方块。
+A clonagem foi interrompida por uma alteração no terreno.	Cloning was interrupted by a terrain change.	La clonación se interrumpió por un cambio en el terreno.	地形变更导致复制中断。
+Blocos clonados: %d.	Blocks cloned: %d.	Bloques clonados: %d.	已复制 %d 个方块。
+A clonagem foi interrompida; blocos que se tornaram protegidos não foram desfeitos.	Cloning was interrupted. Blocks that became protected were not reverted.	La clonación se interrumpió. Los bloques que quedaron protegidos no se revirtieron.	复制中断。后来受到保护的方块未被撤销。
+Partícula indisponível. Use: %s.	Particle unavailable. Use: %s.	Partícula no disponible. Usa: %s.	此粒子不可用。请使用：%s。
+Use dispersão de 0 a 2, velocidade de 0 a 1 e quantidade de 1 a 24.	Use spread 0–2, speed 0–1, and count 1–24.	Usa dispersión de 0 a 2, velocidad de 0 a 1 y cantidad de 1 a 24.	扩散范围须为 0–2，速度为 0–1，数量为 1–24。
+Escolha um ponto livre e carregado, a até 32 blocos de você.	Choose a clear, loaded point within 32 blocks.	Elige un punto libre y cargado a no más de 32 bloques.	请选择 32 格以内已加载且无遮挡的位置。
+Já há %d efeitos de partículas ativos. Aguarde alguns instantes.	There are already %d active particle effects. Wait a moment.	Ya hay %d efectos de partículas activos. Espera un momento.	已有 %d 个粒子效果。请稍等。
+Partículas emitidas: %d (%s).	Particles emitted: %d (%s).	Partículas emitidas: %d (%s).	已发射粒子：%d（%s）。
