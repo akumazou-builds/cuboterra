@@ -232,6 +232,7 @@ func _ready() -> void:
         residents.setup(self)
         add_child(petals)
         petals.setup(self)
+        interaction.paintings.setup_village(world)
         world.block_changed.connect(interaction.paintings.support_changed)
         world.block_changed.connect(_on_furnace_block_changed)
         world.block_changed.connect(_storage_changed)

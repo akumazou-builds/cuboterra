@@ -148,3 +148,23 @@ do Minecraft. Use uma cópia do save para abrir em versões anteriores.
 
 Godot 4.8: lógica de sinal 72/72, circuito no piso 16/16, visual 20/20,
 dispenser 19/19, portas 2×2 34/34 e 3×3 38/38. Sem teste gráfico Windows.
+
+## Quadros de parede · Coleção Cuboterra
+
+A coleção tem 22 artes originais, com motivos de biomas, animais, vilas e
+minerais. Os dois murais de deborita usam textura de 32 × 24 pixels (largura ×
+altura) para ocupar uma parede de 8 × 6 blocos, sem suavização.
+
+- No solo, agache e clique com o botão direito segurando um quadro para escolher
+  uma arte que caiba. Mire no canto inferior esquerdo da área, sem vidro,
+  saliências ou outros quadros. O clique normal ainda pendura a tela em branco
+  para usar com o pincel. Não há itens ou receitas duplicados.
+- Casas com uma face interna livre recebem quadros pequenos pela seed, sem alterar
+  os blocos da construção. Os maiores podem ser instalados pelo jogador, inclusive
+  na divisa entre chunks. A saída da área solta os nós decorativos; a remoção
+  pelo jogador permanece salva.
+- As telas pintadas antigas conservam o conteúdo. A coleção usa chaves estáveis
+  para gravar os desenhos; não muda o formato do mundo ou os IDs dos itens.
+- Validação: `tools/check_painting_catalog.gd` e `tools/check_painting_scene.gd`
+  usam Godot 4.8. O aspecto em uma janela Windows e a sincronização LAN não foram
+  verificados; a seleção e a decoração nova são para solo.

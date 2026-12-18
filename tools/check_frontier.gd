@@ -421,9 +421,10 @@ func run() -> void:
     var wall := Vector3i(g.player.global_position.floor()) + Vector3i(3,2,0)
     g.world.set_block(wall.x,wall.y,wall.z,Ids.STONE)
     var target := {"pos":wall,"normal":Vector3i.RIGHT,"id":Ids.STONE}
+    var frame_key := Vector4i(wall.x, wall.y, wall.z, 1)
     g.set_command_mode(true)
     check(art.use(g.interaction,target,Ids.PAINTING), "pendura quadro")
-    check(frame_materials(art.frames.values()[0]), "tela e moldura independem da luz da cena")
+    check(frame_materials(art.frames[frame_key]), "tela e moldura independem da luz da cena")
     check(art.use(g.interaction,target,Ids.BRUSH) and paused, "abre ateliê")
     var popup = art.get_child(-1)
     var canvas = popup.find_children("*","TextureRect",true,false)[0]
@@ -437,8 +438,8 @@ func run() -> void:
     art.save_to(saved_art)
     check(art.take(g.interaction,target), "retira quadro")
     art.restore(JSON.parse_string(JSON.stringify(saved_art)))
-    check(frame_materials(art.frames.values()[0]), "quadro restaurado mantém textura e materiais")
-    check(art.frames.values()[0].image.get_pixel(64,64).to_html(false) == "342622", "pigmento salvo")
+    check(frame_materials(art.frames[frame_key]), "quadro restaurado mantém textura e materiais")
+    check(art.frames[frame_key].image.get_pixel(64,64).to_html(false) == "342622", "pigmento salvo")
     art.take(g.interaction,target)
     check(g.world.tracked_bytes() > 0 and g.distant_surface.memory_label(0).contains("parcial"), "memória parcial sem contador do motor")
     check(g.debug_text().contains("meta 4096 MiB"), "F3 mantém a meta de memória")
