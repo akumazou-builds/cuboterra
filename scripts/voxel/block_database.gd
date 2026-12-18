@@ -266,6 +266,10 @@ static func is_valid(id: int) -> bool:
 
 
 static func block_name(id: int) -> String:
+    return String(TranslationServer.translate(raw_block_name(id)))
+
+
+static func raw_block_name(id: int) -> String:
     if not DEFS.has(id):
         return "?"
     return DEFS[id]["n"]

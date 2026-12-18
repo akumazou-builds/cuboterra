@@ -366,23 +366,23 @@ func use(player: Node3D, id: int, target: Dictionary, crouched: bool) -> Diction
             return {"handled": true}
         if not crouched:
             var boarded: bool = front.start_ride(player)
-            return {"handled": true, "message": "W avança · S volta · Agachar desce." if boarded else "Sem espaço ou assento ocupado."}
+            return {"handled": true, "message": tr("W avança · S volta · Agachar desce.") if boarded else tr("Sem espaço ou assento ocupado.")}
     if id in [Ids.MINE_TRACK, Ids.POWERED_TRACK]:
         if target.is_empty() or target.normal == Vector3i.DOWN:
-            return {"handled": true, "consume": false, "message": "Mire no topo de um bloco firme."}
+            return {"handled": true, "consume": false, "message": tr("Mire no topo de um bloco firme.")}
         # A face do degrau permite pôr a peça no piso do lado baixo.
         # Sem piso comprovado só a face de cima é candidata.
         var at: Vector3i = target.pos + target.normal
         if target.normal != Vector3i.UP and not _supported(at):
             at = target.pos + Vector3i.UP
         if not _supported(at):
-            return {"handled": true, "consume": false, "message": "Mire no topo de um bloco firme, com espaço livre."}
+            return {"handled": true, "consume": false, "message": tr("Mire no topo de um bloco firme, com espaço livre.")}
         var ok := place_rail(at, dir, id == Ids.POWERED_TRACK)
-        return {"handled": true, "consume": ok, "message": "" if ok else "Trilho ocupado ou ligação inválida. Rampas precisam ser retas."}
+        return {"handled": true, "consume": ok, "message": "" if ok else tr("Trilho ocupado ou ligação inválida. Rampas precisam ser retas.")}
     if id == Ids.MINECART:
         var rail := _find_track(origin, dir, reach)
         var ok := rail.y >= 1 and place_cart(rail, dir)
-        return {"handled": true, "consume": ok, "message": "" if ok else "Mire num trilho livre."}
+        return {"handled": true, "consume": ok, "message": "" if ok else tr("Mire num trilho livre.")}
     if id == Ids.AIR and crouched:
         var at := _find_track(origin, dir, reach)
         if at.y >= 1:

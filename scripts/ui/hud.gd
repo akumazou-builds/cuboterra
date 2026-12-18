@@ -174,7 +174,7 @@ func _build() -> void:
     if game.solo_spectator:
         _mode_label.text = "Espectador"
     else:
-        _mode_label.text = "Criativo" if game.creative else "Sobrevivência · %s" % Ids.DIFFICULTY_NAMES[game.difficulty]
+        _mode_label.text = "Criativo" if game.creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -289,15 +289,23 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-    if what == NOTIFICATION_PAUSED:
+    if what == NOTIFICATION_PAUSED or what == NOTIFICATION_TRANSLATION_CHANGED:
         _reset_timing()
+    if what == NOTIFICATION_TRANSLATION_CHANGED and is_instance_valid(_mode_label):
+        if game._lan_mode:
+            _mode_label.text = tr("Construção LAN · Tábuas: %d") % game._lan_planks if game._lan_build_enabled else "Exploração LAN"
+        elif game.solo_spectator or game.spectator:
+            _mode_label.text = "Espectador"
+        else:
+            _mode_label.text = "Criativo" if game.creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty])
+        refresh_hotbar()
 
 
 func _reset_timing() -> void:
     _frame_times.clear()
     _last_frame_us = 0
     _window_us = 0
-    _frame_summary = "Medindo intervalos entre quadros…"
+    _frame_summary = tr("Medindo intervalos entre quadros…")
 
 
 # Apenas com F3 aberto. Tempo real inclui espera por apresentação e sincronização.
@@ -310,7 +318,7 @@ func _measure_frame(now: int) -> void:
             _frame_times.sort()
             var count := _frame_times.size()
             var p95: int = _frame_times[ceili(count*.95)-1]
-            _frame_summary = "Últimos %.1f s · %.0f FPS · p95 %.2f ms · pico %.2f ms" % [
+            _frame_summary = tr("Últimos %.1f s · %.0f FPS · p95 %.2f ms · pico %.2f ms") % [
                 _window_us*.000001, count*1000000.0/_window_us, p95*.001, _frame_times[-1]*.001]
             _window_us = 0
             _frame_times.clear()

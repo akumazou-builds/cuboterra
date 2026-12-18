@@ -29,6 +29,8 @@ var profile_list := ItemList.new()
 var profile_name := LineEdit.new()
 var deletion := ConfirmationDialog.new()
 var deletion_target := ""
+const PAINT_TOOLS := ["Lápis", "Borracha", "Conta-gotas", "Balde"]
+const TAB_KEYS := ["Aparência", "Vestuário", "Pintura", "Perfis"]
 
 func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
@@ -94,6 +96,8 @@ func _ready() -> void:
     wardrobe.add_child(UI.label("As cores fixadas e a pintura são mantidas.",14,UI.TEXT_DIM))
     _paint_tab(tabs)
     _profiles_tab(tabs)
+    _refresh_locale(tabs)
+    Settings.language_changed.connect(_refresh_locale.bind(tabs))
     body.add_child(status)
     var actions := HBoxContainer.new()
     body.add_child(actions)
@@ -112,6 +116,20 @@ func _ready() -> void:
 func _exit_tree() -> void:
     if is_instance_valid(actor):
         actor.free()
+
+
+func _refresh_locale(tabs: TabContainer) -> void:
+    for i in TAB_KEYS.size():
+        tabs.set_tab_title(i, tr(TAB_KEYS[i]))
+    for entry in [[cut, Appearance.CUTS], [beard, Appearance.BEARDS], [outfit, Appearance.OUTFITS], [part, Appearance.PARTS], [tool, PAINT_TOOLS]]:
+        var option: OptionButton = entry[0]
+        var keys: Array = entry[1]
+        for i in keys.size():
+            option.set_item_text(i, tr(keys[i]))
+    profile_name.placeholder_text = tr("Nome do perfil")
+    deletion.title = tr("Excluir perfil")
+    deletion.get_ok_button().text = tr("Excluir")
+    deletion.get_cancel_button().text = tr("Cancelar")
 
 
 func _button(parent: Control, title: String, action: Callable) -> void:
@@ -219,7 +237,7 @@ func _paint_tab(tabs: TabContainer) -> void:
         part.add_item(label)
     part.item_selected.connect(func(_i): _request())
     bar.add_child(part)
-    for label in ["Lápis","Borracha","Conta-gotas","Balde"]:
+    for label in PAINT_TOOLS:
         tool.add_item(label)
     bar.add_child(tool)
     brush.edit_alpha = false
@@ -383,6 +401,7 @@ func _profiles_refresh(selected: String = "") -> void:
     profile_name.text = selected
     for title: String in library.entries:
         var index := profile_list.add_item(title)
+        profile_list.set_item_auto_translate_mode(index, Node.AUTO_TRANSLATE_MODE_DISABLED)
         if title == selected:
             profile_list.select(index)
             profile_list.ensure_current_is_visible()
@@ -399,7 +418,7 @@ func _store_profile(rename: bool) -> void:
         status.text = "Selecione o perfil a renomear."
         return
     var title := profile_name.text.strip_edges()
-    status.text = library.store(title,library.copy_of(previous) if rename else draft,previous)
+    status.text = tr(library.store(title,library.copy_of(previous) if rename else draft,previous))
     if status.text.is_empty():
         _profiles_refresh(title)
         status.text = "Perfil renomeado." if rename else "Cópia salva."
@@ -422,12 +441,12 @@ func _confirm_delete() -> void:
     if deletion_target.is_empty():
         status.text = "Selecione o perfil a excluir."
         return
-    deletion.dialog_text = "Excluir “%s” permanentemente?" % deletion_target
+    deletion.dialog_text = tr("Excluir “%s” permanentemente?") % deletion_target
     deletion.popup_centered()
 
 
 func _delete_profile() -> void:
-    status.text = library.remove(deletion_target)
+    status.text = tr(library.remove(deletion_target))
     deletion_target = ""
     if status.text.is_empty():
         _profiles_refresh()

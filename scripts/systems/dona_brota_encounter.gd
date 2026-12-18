@@ -127,7 +127,8 @@ func _prepare() -> void:
     leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     marker.add_child(leaf)
     var label := Label3D.new()
-    label.text = "Dona Brota\nBotão direito para desafiar"
+    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
+    label.text = tr("Dona Brota\nBotão direito para desafiar")
     label.position.y = 0.72
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.font_size = 36
@@ -172,6 +173,7 @@ func _summon() -> void:
     if not creative_practice:
         actor.defeated.connect(_on_victory.bind(actor, _region))
     var label := Label3D.new()
+    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
     label.position.y = 2.2
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.font_size = 40
@@ -181,7 +183,7 @@ func _summon() -> void:
     actor.add_child(label)
     actor.damaged.connect(func(_damage: float) -> void:
         if boss == actor and not actor.is_queued_for_deletion():
-            label.text = "Dona Brota  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else "Dona Brota derrotada")
+            label.text = "Dona Brota  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else tr("Dona Brota derrotada"))
     if not creative_practice:
         game.mobs.encounter_actor = actor
     _boss_awake = true

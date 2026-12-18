@@ -2,7 +2,7 @@
 
 ## 0.1.3.9 · idiomas
 
-Primeiro recorte em [FASE_9.md](FASE_9.md). Próximos: itens, receitas, HUD e diálogos. Conferir layout e fontes em janela no Windows.
+Veja [FASE_9.md](FASE_9.md) e [COMANDOS.md](COMANDOS.md). Próximos: completar textos pontuais e conferir layout e fontes em janela no Windows; ampliar comandos por mecânica suportada.
 
 ## 0.1.3.8 · configurações e validação
 

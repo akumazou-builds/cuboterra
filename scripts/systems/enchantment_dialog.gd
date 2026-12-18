@@ -20,7 +20,7 @@ func _ready() -> void:
     name = "EnchantmentDialogue"
     theme = UI.get_theme()
     process_mode = Node.PROCESS_MODE_ALWAYS
-    ok_button_text = "Fechar"
+    ok_button_text = tr("Fechar")
     var body := VBoxContainer.new()
     body.add_theme_constant_override("separation", 10)
     add_child(body)
@@ -28,7 +28,7 @@ func _ready() -> void:
     _guide.custom_minimum_size.x = 390.0
     _guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(_guide)
-    _start = UI.button("Aceitar a missão", 0.0, 38.0)
+    _start = UI.button(tr("Aceitar a missão"), 0.0, 38.0)
     _start.name = "AcceptQuest"
     _start.pressed.connect(func(): quest_accepted.emit())
     body.add_child(_start)
@@ -59,16 +59,16 @@ func show_state(active: bool, ready: bool, progress: int, total: int, descriptio
     _protection.disabled = not first_available
     _renewal.disabled = not second_available
     if delivered:
-        _guide.text = "Seu livro está na mochila."
+        _guide.text = tr("Seu livro está na mochila.")
     elif not wrong_teacher.is_empty():
-        _guide.text = "Volte a quem ensina essa missão: %s." % wrong_teacher
+        _guide.text = tr("Volte a quem ensina essa missão: %s.") % wrong_teacher
     elif ready:
-        _guide.text = "Você concluiu a missão. Escolha um livro como recompensa."
+        _guide.text = tr("Você concluiu a missão. Escolha um livro como recompensa.")
     elif active:
-        _guide.text = "%s\nProgresso: %d/%d. Depois, volte a um especialista do mesmo tipo." % [description, progress, total]
+        _guide.text = tr("%s\nProgresso: %d/%d. Depois, volte a um especialista do mesmo tipo.") % [description, progress, total]
     else:
-        _guide.text = description + "\nDepois, volte a um especialista do mesmo tipo para escolher seu livro."
+        _guide.text = description + "\n" + tr("Depois, volte a um especialista do mesmo tipo para escolher seu livro.")
     _notice.text = notice
     if _notice.text.is_empty() and may_claim and not first_available and not second_available:
-        _notice.text = "Libere espaço na mochila para receber o livro. A recompensa fica guardada."
+        _notice.text = tr("Libere espaço na mochila para receber o livro. A recompensa fica guardada.")
     _notice.visible = not _notice.text.is_empty()

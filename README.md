@@ -233,6 +233,15 @@ Com o inventário aberto, passe o mouse sobre um slot e pressione 1–9 para tro
 
 Shift + clique esquerdo move pilhas entre a barra rápida (1 a 9) e a mochila. Primeiro completa pilhas compatíveis. O que não couber fica na origem.
 
+## Idiomas e comandos
+
+Inglês é o idioma padrão em um perfil novo. Português brasileiro, espanhol
+e chinês simplificado continuam disponíveis nas configurações. A escolha
+de idioma não traduz nomes de mundos, skins ou texto digitado pelo jogador.
+
+Veja [COMANDOS.md](COMANDOS.md) para comandos solo, exemplos e limites de
+compatibilidade. Dentro do jogo, `/help` mostra os comandos disponíveis.
+
 ## O que explorar
 
 - Sobrevivência tem fome, vida, afogamento, queda, combate e reaparecimento. No Criativo há voo, quebra de rocha matriz e catálogo automático. Esc pausa o mundo também no Criativo. Hostis ignoram o jogador nesse modo. Hunger Games começa com estrutura, baú e livro. A morte transforma o jogador em espectador e libera comandos antes bloqueados.

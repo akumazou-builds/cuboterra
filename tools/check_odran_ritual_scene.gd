@@ -347,6 +347,8 @@ func ritual_main() -> void:
 
 
 func run() -> void:
+    # Este ensaio de mecânica compara trechos históricos de texto em português.
+    TranslationServer.set_locale("pt_BR")
     var data := OS.get_environment("XDG_DATA_HOME").simplify_path()
     var user := ProjectSettings.globalize_path("user://").simplify_path()
     if not data.begins_with("/tmp/") or not user.begins_with(data.trim_suffix("/") + "/"):

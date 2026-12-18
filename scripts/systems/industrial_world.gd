@@ -1,6 +1,7 @@
 extends Node
 ## Oficina: cadastros por chunk, sinais por evento e trabalho em timer único.
 signal menu_closed
+const UI = preload("res://scripts/ui/ui_theme.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const Items = preload("res://scripts/systems/item_database.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
@@ -46,7 +47,7 @@ static func label(kind: String) -> String:
     for id in range(408, 422):
         if Ids.industrial_kind(id) == kind:
             return Items.item_name(id)
-    return "Oficina"
+    return TranslationServer.translate("Oficina")
 
 static func kit_id(kind: String) -> int:
     for id in range(408, 422):
@@ -529,7 +530,7 @@ func _produce(cell: Vector3i, row: Dictionary) -> bool:
         row.message = "Sem carga na bateria da rede."
         return false
     Stock.make(row.input,row.output,recipe)
-    row.message = "Produziu "+String(recipe.name)+"."
+    row.message = tr("Produziu %s.") % tr(String(recipe.name))
     _sound(cell,"machine_work",-18.0,1.0,12.0)
     for face: Vector3i in FACES:
         _wake(cell+face)
@@ -578,7 +579,7 @@ func crank(cell: Vector3i) -> bool:
     row.demand = row.extended
     if row.crank_turns < CRANK_TURNS-1:
         row.crank_turns += 1
-        row.message = "Manivela armada: %d/%d." % [row.crank_turns,CRANK_TURNS]
+        row.message = tr("Manivela armada: %d/%d.") % [row.crank_turns,CRANK_TURNS]
         _show(cell)
         _sound(cell,"crank_click",-12.0,.84+float(row.crank_turns)*.08,13.0)
         return true
@@ -843,6 +844,7 @@ func open_menu(cell: Vector3i) -> bool:
     if _panel != null or not _active.has(cell):
         return false
     _panel = AcceptDialog.new()
+    _panel.theme = UI.get_theme()
     _panel.process_mode = Node.PROCESS_MODE_ALWAYS
     _panel.confirmed.connect(_close)
     _panel.canceled.connect(_close)
@@ -865,7 +867,7 @@ func _close() -> void:
 
 func _button(line: Control, title: String, execute: Callable) -> Button:
     var button := Button.new()
-    button.text = title
+    button.text = tr(title)
     button.pressed.connect(execute)
     line.add_child(button)
     return button
@@ -889,52 +891,52 @@ func _refresh_panel() -> void:
     var behind := _axis_label((int(row.dir) + 2) % 4)
     match row.kind:
         "cable":
-            _panel_text(ui.facing, "Fio de comando · Recebe e transmite pelas seis faces.")
+            _panel_text(ui.facing, tr("Fio de comando · Recebe e transmite pelas seis faces."))
         "repeater", "inverter", "piston", "sticky", "dispenser", "hoist":
-            _panel_text(ui.facing, "Frente: %s · Entrada de sinal: %s (atrás)" % [heading, behind])
+            _panel_text(ui.facing, tr("Frente: %s · Entrada de sinal: %s (atrás)") % [heading, behind])
         "switch", "button", "plate":
-            _panel_text(ui.facing, "Frente: %s · Saída de sinal pela frente" % heading)
+            _panel_text(ui.facing, tr("Frente: %s · Saída de sinal pela frente") % heading)
         "hopper":
-            _panel_text(ui.facing, "Entrada acima · Saída de itens: %s (frente)" % heading)
+            _panel_text(ui.facing, tr("Entrada acima · Saída de itens: %s (frente)") % heading)
         _:
-            _panel_text(ui.facing, "Frente: %s · Entrada e saída no estoque interno" % heading)
-    _panel_text(ui.message, String(row.message))
+            _panel_text(ui.facing, tr("Frente: %s · Entrada e saída no estoque interno") % heading)
+    _panel_text(ui.message, tr(String(row.message)))
     if ui.has("rotate"):
         ui.rotate.disabled = row.extended
-        ui.rotate.tooltip_text = "Recolha o mecanismo antes de mudar a frente." if row.extended else "Muda a frente do dispositivo em 90°."
+        ui.rotate.tooltip_text = tr("Recolha o mecanismo antes de mudar a frente.") if row.extended else tr("Muda a frente do dispositivo em 90°.")
 
     if row.kind in SOURCES:
-        var status := "%s: %s." % ["Sinal na rede" if row.kind == "cable" else "Saída de sinal", _signal_label(row.level)]
+        var status := "%s: %s." % [tr("Sinal na rede") if row.kind == "cable" else tr("Saída de sinal"), _signal_label(row.level)]
         if row.kind in ["repeater", "inverter"]:
-            status = "Entrada: %s · Saída: %s." % [_signal_label(Wires.input_on(_active, _panel_cell)), _signal_label(row.level)]
+            status = tr("Entrada: %s · Saída: %s.") % [_signal_label(Wires.input_on(_active, _panel_cell)), _signal_label(row.level)]
             if row.kind == "repeater":
-                ui.delay.text = "Atraso do sinal: %d s" % int(Wires.delay_seconds(row.recipe))
+                ui.delay.text = tr("Atraso do sinal: %d s") % int(Wires.delay_seconds(row.recipe))
                 if not row.signal_events.is_empty():
-                    status += " Mudança em espera."
+                    status += (" " + tr("Mudança em espera."))
         _panel_text(ui.state, status)
     elif row.kind == "hoist":
-        var state := "Porta aberta (painel suspenso)." if row.extended else "Porta fechada (painel baixado)."
+        var state := tr("Porta aberta (painel suspenso).") if row.extended else tr("Porta fechada (painel baixado).")
         if row.demand != row.extended:
-            state += " Comando pendente: %s." % ("abrir" if row.demand else "fechar")
+            state += (" " + tr("Comando pendente: %s.")) % (tr("abrir") if row.demand else tr("fechar"))
         _panel_text(ui.state, state)
         ui.crank.disabled = row.last_input
         ui.manual.disabled = row.last_input
-        ui.crank.tooltip_text = "O sinal alto tem prioridade." if row.last_input else "Três voltas para mover a porta sem bateria."
-        ui.manual.tooltip_text = "O sinal alto tem prioridade." if row.last_input else "Usa seis unidades de carga para mover a porta. Feche o painel para retomar a simulação."
-        var signal_note := "Entrada de sinal: %s. Manivela: %d/%d voltas, sem bateria." % [_signal_label(row.last_input), row.crank_turns, CRANK_TURNS]
+        ui.crank.tooltip_text = tr("O sinal alto tem prioridade.") if row.last_input else tr("Três voltas para mover a porta sem bateria.")
+        ui.manual.tooltip_text = tr("O sinal alto tem prioridade.") if row.last_input else tr("Usa seis unidades de carga para mover a porta. Feche o painel para retomar a simulação.")
+        var signal_note := tr("Entrada de sinal: %s. Manivela: %d/%d voltas, sem bateria.") % [_signal_label(row.last_input), row.crank_turns, CRANK_TURNS]
         if row.last_input:
-            signal_note += " Desligue o sinal para liberar a manivela e o acionamento manual do motor."
+            signal_note += (" " + tr("Desligue o sinal para liberar a manivela e o acionamento manual do motor."))
         _panel_text(ui.detail, signal_note)
         _panel_text(ui.charge, _panel_charge_text(6, "por movimento do motor"))
     elif row.kind in ["piston", "sticky"]:
-        var stroke := "Pistão estendido." if row.extended else "Pistão recolhido."
+        var stroke := tr("Pistão estendido.") if row.extended else tr("Pistão recolhido.")
         if row.demand != row.extended:
-            stroke += " Comando pendente: %s." % ("estender" if row.demand else "recolher")
-        _panel_text(ui.state, "%s Entrada de sinal: %s." % [stroke, _signal_label(row.last_input)])
+            stroke += (" " + tr("Comando pendente: %s.")) % (tr("estender") if row.demand else tr("recolher"))
+        _panel_text(ui.state, tr("%s Entrada de sinal: %s.") % [stroke, _signal_label(row.last_input)])
         _panel_text(ui.charge, _panel_charge_text(2))
     else:
         if row.kind == "dispenser":
-            _panel_text(ui.state, "Entrada de sinal: %s.%s" % [_signal_label(row.last_input), " Acionamento pendente." if row.pulse else ""])
+            _panel_text(ui.state, tr("Entrada de sinal: %s.%s") % [_signal_label(row.last_input), (" " + tr("Acionamento pendente.")) if row.pulse else ""])
             _panel_text(ui.charge, _panel_charge_text(1))
             return
         if ui.has("recipe"):
@@ -943,10 +945,10 @@ func _refresh_panel() -> void:
             if ui.recipe.selected != selected_recipe:
                 ui.recipe.select(selected_recipe)
             var recipe: Dictionary = recipes[selected_recipe]
-            _panel_text(ui.detail, "Insumos por lote: %s\nResultado: %d × %s." % [
+            _panel_text(ui.detail, tr("Insumos por lote: %s\nResultado: %d × %s.") % [
                 _buffer_label(recipe.need), recipe.count, Items.item_name(recipe.out)])
             _panel_text(ui.charge, _panel_charge_text(int(recipe.cost), "por lote"))
-        _panel_text(ui.stock, "Estoque de entrada: %s\nEstoque de saída: %s" % [
+        _panel_text(ui.stock, tr("Estoque de entrada: %s\nEstoque de saída: %s") % [
             _buffer_label(row.input), _buffer_label(row.output)])
         var selected: int = _game.interaction.active_slot()
         var held: Variant = _game.inventory.get_stack(selected)
@@ -970,7 +972,7 @@ func _build_workshop_panel(row: Dictionary) -> Dictionary:
     _panel_body.reparent(scroll, false)
     _panel_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _panel_body.add_theme_constant_override("separation", 7)
-    _panel.get_ok_button().text = "Fechar"
+    _panel.get_ok_button().text = tr("Fechar")
     var ui := {
         "facing": _panel_label("Orientation", "", Color("#ebe7d9")),
         "state": _panel_label("DeviceState", "", Color("#c8e6db"), true),
@@ -1007,12 +1009,12 @@ func _build_workshop_panel(row: Dictionary) -> Dictionary:
         _panel_label("RecipeHeading", "Receita ativa", Color("#ebe7d9"))
         var selector := OptionButton.new()
         selector.name = "Recipe"
-        selector.accessibility_name = "Receita ativa"
+        selector.accessibility_name = tr("Receita ativa")
         selector.fit_to_longest_item = false
         selector.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         selector.custom_minimum_size.y = 35
         for recipe: Dictionary in recipes:
-            selector.add_item(String(recipe.name))
+            selector.add_item(tr(String(recipe.name)))
         selector.item_selected.connect(_pick_recipe)
         _panel_body.add_child(selector)
         ui.recipe = selector
@@ -1041,7 +1043,7 @@ func _panel_label(key: String, text: String = "", tint: Color = Color("#ebebe5")
     node.add_theme_color_override("font_color", tint)
     if live:
         node.accessibility_live = 1
-    _panel_text(node, text)
+    _panel_text(node, tr(text))
     _panel_body.add_child(node)
     return node
 
@@ -1065,14 +1067,14 @@ static func _axis_label(dir: int) -> String:
 
 
 static func _signal_label(on: bool) -> String:
-    return "alto" if on else "baixo"
+    return TranslationServer.translate("alto" if on else "baixo")
 
 
 func _panel_charge_text(cost: int, usage: String = "por acionamento") -> String:
-    var text := "Consumo: %d %s de carga %s." % [cost, "unidade" if cost == 1 else "unidades", usage]
+    var text := tr("Consumo: %d %s de carga %s.") % [cost, tr("unidade" if cost == 1 else "unidades"), tr(usage)]
     if has_method("available_charge"):
         var charge := int(call("available_charge", _panel_cell))
-        text += " Disponível na rede: %d." % charge
+        text += " " + tr("Disponível na rede: %d.") % charge
     return text
 
 
@@ -1150,11 +1152,11 @@ func _set_take_state(button: Button, buffer: Dictionary) -> void:
     var pick := _first_retrievable(buffer)
     button.disabled = pick.y == 0
     if buffer.is_empty():
-        button.tooltip_text = "Este estoque está vazio."
+        button.tooltip_text = tr("Este estoque está vazio.")
     elif button.disabled:
-        button.tooltip_text = "Sem espaço na mochila para estes itens."
+        button.tooltip_text = tr("Sem espaço na mochila para estes itens.")
     else:
-        button.tooltip_text = "Retirar %d× %s." % [pick.y, Items.item_name(pick.x)]
+        button.tooltip_text = tr("Retirar %d× %s.") % [pick.y, Items.item_name(pick.x)]
 
 func _take(from_input: bool) -> void:
     var row: Dictionary = _active[_panel_cell]
@@ -1162,7 +1164,7 @@ func _take(from_input: bool) -> void:
     var pick := _first_retrievable(buffer)
     if pick.y > 0 and Stock.take(buffer, pick.x, pick.y):
         _game.inventory.add_item(pick.x, pick.y)
-        row.message = "Retirou %d× %s." % [pick.y, Items.item_name(pick.x)]
+        row.message = tr("Retirou %d× %s.") % [pick.y, Items.item_name(pick.x)]
         wake_near(_panel_cell)
     _refresh_panel()
 
@@ -1172,4 +1174,4 @@ func _buffer_label(buffer: Dictionary) -> String:
     ids.sort()
     for id: int in ids:
         values.append("%d× %s" % [buffer[id], Items.item_name(id)])
-    return ", ".join(values) if not values.is_empty() else "vazia"
+    return ", ".join(values) if not values.is_empty() else tr("vazia")

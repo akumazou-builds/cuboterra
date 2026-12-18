@@ -118,9 +118,9 @@ func deposit(actor, item: int, bin_cell: Vector3i) -> void:
 
 func unavailable(actor) -> String:
     if not is_instance_valid(actor) or actor.is_queued_for_deletion() or actor.hp <= 0 or actor.sleeping or actor._flee > 0 or not actor.visible:
-        return "Vendedor indisponível."
+        return tr("Vendedor indisponível.")
     if actor.manager.wanted() or actor.manager.people.get(actor.who.index) != actor or actor.position.distance_squared_to(game.player.position)>36:
-        return "Negociação indisponível."
+        return tr("Negociação indisponível.")
     return ""
 
 
@@ -129,18 +129,18 @@ func buy(actor, item: int) -> String:
     if not error.is_empty():
         return error
     if not PRICE.has(item) or product(actor)!=item or amount(actor,item)<=0:
-        return "Produto esgotado."
+        return tr("Produto esgotado.")
     var inv = game.inventory
     if inv.count_of(Ids.COPPER_INGOT) < PRICE[item]:
-        return "Faltam lingotes de cobre."
+        return tr("Faltam lingotes de cobre.")
     if not inv.can_add(item,1):
-        return "Libere espaço na mochila."
+        return tr("Libere espaço na mochila.")
     var left := amount(actor,item)-1
     stock(actor)[str(item)] = left
     inv.remove_item(Ids.COPPER_INGOT,PRICE[item])
     inv.add_item(item,1)
     actor.say("Agradeço a compra! Volte depois do próximo turno.")
-    return "Compra concluída · " + Items.item_name(item)
+    return tr("Compra concluída · ") + Items.item_name(item)
 
 
 func at_forge(actor) -> bool:
@@ -157,29 +157,29 @@ func smith_service(actor, held, supply: bool) -> String:
         return error
     var inv = game.inventory
     if not at_forge(actor) or held == null or inv.get_stack(game.interaction.active_slot()) != held:
-        return "Volte à ferraria com o item na mão."
+        return tr("Volte à ferraria com o item na mão.")
     if supply:
         if held.id != Ids.IRON_INGOT or inv.count_of(Ids.IRON_INGOT)<2:
-            return "São necessários dois lingotes de ferro na mochila."
+            return tr("São necessários dois lingotes de ferro na mochila.")
         if amount(actor,Ids.IRON_INGOT)>CAPACITY-2 or not inv.can_add(Ids.COPPER_INGOT,1):
-            return "Não há espaço para a troca."
+            return tr("Não há espaço para a troca.")
         if not inv.remove_item(Ids.IRON_INGOT,2):
-            return "Faltou ferro."
+            return tr("Faltou ferro.")
         stock(actor)[str(Ids.IRON_INGOT)] = amount(actor,Ids.IRON_INGOT)+2
         inv.add_item(Ids.COPPER_INGOT,1)
         if not actor.busy and actor.work_queue.is_empty():
             start(actor)
             arrive(actor)
-        return "Ferro entregue. Você recebeu um lingote de cobre."
+        return tr("Ferro entregue. Você recebeu um lingote de cobre.")
     var limit := Items.max_durability(held.id)
     if limit <= 0 or held.durability >= limit:
-        return "Essa peça não precisa de conserto."
+        return tr("Essa peça não precisa de conserto.")
     if not inv.remove_item(Ids.COPPER_INGOT,REPAIR_PRICE):
-        return "Faltam lingotes de cobre."
+        return tr("Faltam lingotes de cobre.")
     held.durability = limit
     inv.changed.emit()
     actor.say("Pronto! Conservei os detalhes da sua peça.")
-    return "Conserto concluído · " + Items.item_name(held.id)
+    return tr("Conserto concluído · ") + Items.item_name(held.id)
 
 
 func offer(actor) -> void:
@@ -200,8 +200,8 @@ func offer(actor) -> void:
                 actor.say("Faço trocas e consertos junto à fornalha no expediente.")
                 return
             var give: bool = held.id == Ids.IRON_INGOT
-            var question := "Trocar dois lingotes de ferro por um de cobre?" if give else "Restaurar %s por %d lingotes de cobre?" % [Items.item_name(held.id),REPAIR_PRICE]
-            game.confirm_service(actor,question,"Trocar" if give else "Consertar",smith_service.bind(actor,held,give))
+            var question := tr("Trocar dois lingotes de ferro por um de cobre?") if give else tr("Restaurar %s por %d lingotes de cobre?") % [Items.item_name(held.id),REPAIR_PRICE]
+            game.confirm_service(actor,question,tr("Trocar") if give else tr("Consertar"),smith_service.bind(actor,held,give))
             return
         if amount(actor,item) == 0:
             actor.say("Sem tesouras. Traga dois ferros ou segure uma peça gasta para consertar.")

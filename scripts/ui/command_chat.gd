@@ -6,7 +6,64 @@ signal closed
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
+const CommandEnchant = preload("res://scripts/systems/command_enchant.gd")
+const PlayerStats = preload("res://scripts/player/player_stats.gd")
 const HISTORY_LIMIT := 32
+const COMMANDS := {
+    "help": "/help [command]",
+    "pos": "/pos",
+    "village": "/village",
+    "locate": "/locate structure village",
+    "time": "/time <set day|noon|night|midnight|ticks | add ticks | query daytime>",
+    "weather": "/weather <clear|rain|thunder|drizzle|snow>",
+    "gamemode": "/gamemode <survival|creative> [@s]",
+    "difficulty": "/difficulty [peaceful|easy|normal|hard|challenging]",
+    "give": "/give [@s] <id|item> [1–64]",
+    "clear": "/clear [@s] [item] [maxCount]",
+    "enchant": "/enchant [@s] <enchantment> [level]",
+    "effect": "/effect <give|clear> @s [effect] [seconds] [amplifier]",
+    "setblock": "/setblock <x> <y> <z> <block> [keep]",
+    "fill": "/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [keep]",
+    "teleport": "/tp [@s] <x> <y> <z>",
+    "lightning": "/lightning [x z]",
+    "save": "/save",
+    "seed": "/seed",
+    "list": "/list",
+    "me": "/me <message>",
+    "say": "/say <message>",
+}
+const ALIASES := {
+    "ajuda": "help", "?": "help", "posição": "pos", "vila": "village",
+    "hora": "time", "clima": "weather", "modo": "gamemode",
+    "dificuldade": "difficulty", "dar": "give", "tp": "teleport",
+    "raio": "lightning", "salvar": "save", "save-all": "save",
+}
+const SPECTATOR_COMMANDS := ["help", "pos", "village", "locate", "teleport", "save", "seed", "list"]
+const MAX_FILL_CELLS := 128
+const EFFECT_NAMES := {
+    "speed": "Velocidade", "slowness": "Lentidão", "jump_boost": "Salto ampliado",
+    "water_breathing": "Respiração aquática", "resistance": "Resistência",
+    "regeneration": "Regeneração", "poison": "Veneno",
+    "instant_health": "Cura instantânea", "instant_damage": "Dano instantâneo",
+}
+# Materiais comuns, sem estado especial, suporte próprio ou simulação.
+const BUILD_BLOCKS := [Ids.DIRT, Ids.STONE, Ids.COBBLE, Ids.LOG_OAK, Ids.PLANKS,
+    Ids.POLISHED_STONE, Ids.BRICKS, Ids.GLASS, Ids.CONCRETE]
+const ITEM_IDS := {
+    "cobblestone": Ids.COBBLE, "polished_stone": Ids.POLISHED_STONE,
+    "bricks": Ids.BRICKS, "concrete": Ids.CONCRETE,
+    "grass_block": Ids.GRASS, "dirt": Ids.DIRT, "stone": Ids.STONE,
+    "sand": Ids.SAND, "gravel": Ids.GRAVEL, "oak_log": Ids.LOG_OAK,
+    "oak_planks": Ids.PLANKS, "glass": Ids.GLASS, "torch": Ids.TORCH,
+    "crafting_table": Ids.WORKBENCH, "furnace": Ids.FURNACE, "chest": Ids.CHEST,
+    "stick": Ids.STICK, "coal": Ids.COAL, "iron_ingot": Ids.IRON_INGOT,
+    "gold_ingot": Ids.GOLD_INGOT, "copper_ingot": Ids.COPPER_INGOT,
+    "diamond": Ids.DIAMOND, "apple": Ids.APPLE, "iron_sword": Ids.SWORD_IRON,
+    "iron_pickaxe": Ids.PICK_IRON, "shield": Ids.SHIELD, "bow": Ids.BOW,
+    "arrow": Ids.ARROW, "bucket": Ids.BUCKET, "water_bucket": Ids.WATER_BUCKET,
+    "saddle": Ids.SADDLE, "minecart": Ids.MINECART, "rail": Ids.MINE_TRACK,
+    "powered_rail": Ids.POWERED_TRACK,
+}
 
 var game: Node
 var input: LineEdit
@@ -31,16 +88,17 @@ func setup(game_world: Node) -> void:
     _log.add_theme_font_size_override("normal_font_size", 15)
     content.add_child(_log)
     input = LineEdit.new()
-    input.placeholder_text = "Mensagem ou /ajuda"
+    input.placeholder_text = tr("Mensagem ou /help")
     input.max_length = 180
     input.text_submitted.connect(_submit)
     content.add_child(input)
     visible = false
-    _record("Use /ajuda para listar os comandos.")
+    _record(tr("Use /help para listar os comandos."))
 
 
 func open(initial: String = "") -> void:
     show()
+    input.placeholder_text = tr("Mensagem ou /help")
     input.text = initial
     _history_index = _history.size()
     input.grab_focus()
@@ -58,9 +116,14 @@ func handle_key(event: InputEvent) -> bool:
         close()
         return true
     var key := event as InputEventKey
-    if key == null or not key.pressed or key.echo or _history.is_empty():
+    if key == null or not key.pressed or key.echo:
         return false
     var physical: Key = key.physical_keycode if key.physical_keycode != 0 else key.keycode
+    if physical == KEY_TAB and input.text.begins_with("/") and not " " in input.text:
+        _complete_command()
+        return true
+    if _history.is_empty():
+        return false
     if physical == KEY_UP:
         _history_index = maxi(0, _history_index - 1)
     elif physical == KEY_DOWN:
@@ -75,8 +138,8 @@ func handle_key(event: InputEvent) -> bool:
 func _submit(raw: String) -> void:
     var text: String = raw.strip_edges()
     input.clear()
-    close()
     if text.is_empty():
+        close()
         return
     _append_bounded(_history, text)
     _history_index = _history.size()
@@ -84,9 +147,14 @@ func _submit(raw: String) -> void:
         _record(text)
         var result: String = _command(text.substr(1))
         _record(result)
+        # A lista completa precisa continuar acessível na janela rolável.
+        if "\n" in result:
+            return
+        close()
         game.hud.add_message(result)
     else:
-        _record("Você: " + text)
+        close()
+        _record(tr("Você: %s") % text)
 
 
 func _append_bounded(entries: Array[String], text: String) -> void:
@@ -100,105 +168,358 @@ func _record(text: String) -> void:
     _log.text = "\n".join(_entries)
 
 
+func _canonical(raw: String) -> String:
+    var key := raw.to_lower().trim_prefix("/").trim_prefix("minecraft:")
+    return ALIASES.get(key, key)
+
+
+func _complete_command() -> void:
+    if game._lan_mode or (game.hunger_games and not game.spectator):
+        return
+    var prefix := input.text.substr(1).to_lower()
+    var matches := PackedStringArray()
+    for candidate: String in COMMANDS:
+        if (not game.solo_spectator or candidate in SPECTATOR_COMMANDS) and candidate.begins_with(prefix):
+            matches.append("/" + candidate)
+    if (not game.solo_spectator or "teleport" in SPECTATOR_COMMANDS) and "tp".begins_with(prefix):
+        matches.append("/tp")
+    if matches.size() == 1:
+        input.text = matches[0] + " "
+        input.caret_column = input.text.length()
+    elif not matches.is_empty():
+        _record(tr("Comandos: %s") % " · ".join(matches))
+
+
+func _usage(key: String) -> String:
+    return tr("Uso: %s") % String(COMMANDS[key])
+
+
+func _help(args: PackedStringArray) -> String:
+    if args.size() > 2:
+        return _usage("help")
+    if args.size() == 2:
+        var key := _canonical(args[1])
+        if COMMANDS.has(key) and (not game.solo_spectator or key in SPECTATOR_COMMANDS):
+            if key in ["setblock", "fill"]:
+                return _usage(key) + "\n" + tr("Construção criativa: só ar livre na área carregada, sem substituição, até %d blocos.") % MAX_FILL_CELLS
+            if key == "effect":
+                return _usage(key) + "\n" + tr("Efeitos disponíveis: %s.") % ", ".join(PlayerStats.EFFECTS)
+            if key == "enchant":
+                return _usage(key) + "\n" + tr("Encantamento disponível: protection (1–4), em armaduras.")
+            return _usage(key)
+        return tr("Comando indisponível. Use /help.")
+    var lines := PackedStringArray()
+    for key: String in COMMANDS:
+        if not game.solo_spectator or key in SPECTATOR_COMMANDS:
+            lines.append(String(COMMANDS[key]))
+    return "\n".join(lines)
+
+
 func _command(text: String) -> String:
+    if game._lan_mode:
+        return tr("Comandos de mundo só funcionam no modo solo.")
     if game.hunger_games and not game.spectator:
-        return "Comandos liberados depois da morte no Hunger Games."
-    var args: PackedStringArray = text.strip_edges().split(" ", false)
+        return tr("Comandos liberados depois da morte no Hunger Games.")
+    var args: PackedStringArray = text.strip_edges().replace("\t", " ").split(" ", false)
     if args.is_empty():
-        return "Use /ajuda para listar os comandos."
-    if game.solo_spectator and args[0].to_lower() not in ["ajuda", "help", "pos", "vila", "tp", "salvar", "save"]:
-        return tr("Espectador") + ": /pos · /vila · /tp · /salvar"
-    match args[0].to_lower():
-        "ajuda", "help":
-            if game.solo_spectator:
-                return "/pos · /vila · /tp <x> <y> <z> · /salvar"
-            return "/pos   /vila   /hora <dia|noite|0–23>   /clima <limpo|leve|forte|tempestade|neve>\n/modo <criativo|sobrevivencia>   /dificuldade <nome>   /dar <id> [quantidade]   /tp <x> <y> <z>   /raio [x z]   /salvar"
-        "vila":
-            var village: Dictionary = preload("res://scripts/voxel/villages.gd").plan(game.world.generator, Vector2i.ZERO)
-            if village.is_empty():
-                return "Este mundo não tem vila inicial. Experimente um mundo novo."
-            var plaza: Vector3i = village.center
-            return "Praça da vila inicial · X %d, Y %d, Z %d · %d moradores" % [plaza.x, plaza.y, plaza.z, village.population]
+        return tr("Use /help para listar os comandos.")
+    var raw := args[0].to_lower().trim_prefix("minecraft:")
+    var key := _canonical(raw)
+    if game.solo_spectator and key not in SPECTATOR_COMMANDS:
+        return tr("Comando indisponível. Use /help.")
+    match key:
+        "help":
+            return _help(args)
+        "village":
+            return _village() if args.size() == 1 else _usage(key)
+        "locate":
+            if args.size() == 3 and args[1].to_lower() == "structure" and args[2].to_lower().trim_prefix("minecraft:") == "village":
+                return _village()
+            return _usage(key)
         "pos":
+            if args.size() != 1:
+                return _usage(key)
             var p: Vector3 = game.player.global_position
-            return "Posição %.1f, %.1f, %.1f · chunk %d, %d" % [p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4]
-        "hora", "time":
+            return tr("Posição %.1f, %.1f, %.1f · chunk %d, %d") % [p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4]
+        "time":
+            return _time(args, raw == "hora")
+        "weather":
             if args.size() == 2:
-                return _set_time(args[1].to_lower())
-            return "Uso: /hora <dia|noite|0–23>"
-        "clima", "weather":
-            if args.size() == 2 and game.weather.set_from_command(args[1].to_lower()):
-                return "Clima ajustado para " + args[1].to_lower() + "."
-            return "Uso: /clima <limpo|leve|forte|tempestade|neve>"
-        "raio", "lightning":
-            var p: Vector3 = game.player.global_position
-            var x: int = floori(p.x)
-            var z: int = floori(p.z)
-            if args.size() == 3 and args[1].is_valid_int() and args[2].is_valid_int():
-                x = int(args[1])
-                z = int(args[2])
-            elif args.size() != 1:
-                return "Uso: /raio [x z]"
-            if game.world.column_top(x,z) < 1:
-                return "Coluna fora da área carregada."
-            var guardian: bool = game.weather.strike_column(x,z)
-            return "O raio despertou um guardião de neve." if guardian else "Raio lançado."
-        "dificuldade":
-            if args.size()==2:
-                var name_key: String = args[1].to_lower().replace("í","i").replace("á","a")
-                var level := ["pacifico","facil","normal","complicado","dificil"].find(name_key)
-                if level>=0:
-                    game.set_difficulty(level)
-                    return "Dificuldade agora em " + Ids.DIFFICULTY_NAMES[level]
-            return "Use /dificuldade pacifico, facil, normal, complicado ou dificil."
-        "modo", "gamemode":
-            if game.hunger_games:
-                return "O modo Hunger Games mantém a condição de espectador."
-            if args.size() == 2 and args[1].to_lower() in ["criativo", "sobrevivencia", "sobrevivência"]:
-                game.set_command_mode(args[1].to_lower() == "criativo")
-                return "Modo " + args[1].to_lower() + " ativado."
-            return "Uso: /modo <criativo|sobrevivencia>"
-        "dar", "give":
+                var weather := args[1].to_lower()
+                var modes := {"clear": "limpo", "drizzle": "leve", "rain": "forte", "thunder": "tempestade", "snow": "neve"}
+                var mode: String = modes.get(weather, weather)
+                if game.weather.set_from_command(mode):
+                    var descriptions := {"limpo": "Limpo", "leve": "Garoa", "forte": "Chuva", "tempestade": "Tempestade", "neve": "Neve"}
+                    return tr("Clima: %s.") % tr(descriptions[mode])
+            return _usage(key)
+        "lightning":
+            return _lightning(args)
+        "difficulty":
+            return _difficulty(args)
+        "gamemode":
+            return _gamemode(args)
+        "give":
             return _give(args)
-        "tp":
+        "clear":
+            return _clear(args)
+        "effect":
+            return _effect(args)
+        "enchant":
+            return CommandEnchant.apply(game, args)
+        "setblock", "fill":
+            return _build(args, key)
+        "teleport":
             return _teleport(args)
-        "salvar", "save":
-            game.save_game()
-            return "Salvamento solicitado."
-    return "Comando desconhecido. Use /ajuda."
+        "save":
+            if args.size() != 1:
+                return _usage(key)
+            return tr("Salvamento solicitado.") if game.save_game() else tr("Não foi possível salvar o mundo.")
+        "seed":
+            return tr("Semente: %d") % game.world.seed_value if args.size() == 1 else _usage(key)
+        "list":
+            return tr("1 jogador neste mundo: você.") if args.size() == 1 else _usage(key)
+        "me", "say":
+            if args.size() < 2:
+                return _usage(key)
+            var message := " ".join(args.slice(1))
+            return tr("* Você %s") % message if key == "me" else tr("[Você] %s") % message
+    return tr("Comando desconhecido. Use /help.")
 
 
-func _set_time(value: String) -> String:
-    if value == "dia":
-        value = "12"
-    elif value == "noite":
-        value = "0"
-    if not value.is_valid_int() or int(value) < 0 or int(value) > 23:
-        return "Uso: /hora <dia|noite|0–23>"
-    game.sky.time_of_day = float(int(value)) / 24.0
-    return "Hora ajustada para %02d:00." % int(value)
+func _village() -> String:
+    var village: Dictionary = preload("res://scripts/voxel/villages.gd").plan(game.world.generator, Vector2i.ZERO)
+    if village.is_empty():
+        return tr("Este mundo não tem vila inicial. Experimente um mundo novo.")
+    var plaza: Vector3i = village.center
+    return tr("Praça da vila inicial · X %d, Y %d, Z %d · %d moradores") % [plaza.x, plaza.y, plaza.z, village.population]
+
+
+func _lightning(args: PackedStringArray) -> String:
+    var p: Vector3 = game.player.global_position
+    var x: int = floori(p.x)
+    var z: int = floori(p.z)
+    if args.size() == 3 and args[1].is_valid_int() and args[2].is_valid_int():
+        x = int(args[1])
+        z = int(args[2])
+    elif args.size() != 1:
+        return _usage("lightning")
+    if absi(x) > 1000000 or absi(z) > 1000000 or game.world.column_top(x, z) < 1:
+        return tr("Coluna fora da área carregada.")
+    var guardian: bool = game.weather.strike_column(x, z)
+    return tr("O raio despertou um guardião de neve.") if guardian else tr("Raio lançado.")
+
+
+func _difficulty(args: PackedStringArray) -> String:
+    if args.size() == 1:
+        return tr("Dificuldade: %s.") % tr(Ids.DIFFICULTY_NAMES[game.difficulty])
+    if args.size() == 2:
+        var name_key: String = args[1].to_lower().replace("í", "i").replace("á", "a")
+        var levels := {"peaceful": 0, "easy": 1, "normal": 2, "challenging": 3, "hard": 4,
+            "pacifico": 0, "facil": 1, "complicado": 3, "dificil": 4}
+        if levels.has(name_key):
+            var level: int = levels[name_key]
+            game.set_difficulty(level)
+            return tr("Dificuldade: %s.") % tr(Ids.DIFFICULTY_NAMES[level])
+    return _usage("difficulty")
+
+
+func _gamemode(args: PackedStringArray) -> String:
+    if game.hunger_games:
+        return tr("O modo Hunger Games mantém a condição de espectador.")
+    if args.size() < 2 or args.size() > 3 or (args.size() == 3 and args[2] != "@s"):
+        return _usage("gamemode")
+    var mode := args[1].to_lower()
+    if mode not in ["criativo", "sobrevivencia", "sobrevivência", "creative", "survival"]:
+        return _usage("gamemode")
+    var creative_mode := mode in ["criativo", "creative"]
+    game.set_command_mode(creative_mode)
+    return tr("Modo: %s.") % tr("Criativo" if creative_mode else "Sobrevivência")
+
+
+func _time(args: PackedStringArray, legacy: bool) -> String:
+    if args.size() == 2:
+        # /hora e /time no formato anterior aceitam horas, não ticks.
+        var value := args[1].to_lower()
+        if value == "dia":
+            value = "12"
+        elif value == "noite":
+            value = "0"
+        if value.is_valid_int() and int(value) >= 0 and int(value) < 24:
+            game.sky.time_of_day = float(int(value)) / 24.0
+            return tr("Hora ajustada para %s.") % game.sky.clock_text()
+    if args.size() == 3 and not legacy:
+        var action := args[1].to_lower()
+        var value := args[2].to_lower()
+        if action == "query" and value == "daytime":
+            var daytime := posmod(roundi((game.sky.time_of_day - 0.25) * 24000.0), 24000)
+            return tr("Hora do mundo: %d ticks (%s).") % [daytime, game.sky.clock_text()]
+        var presets := {"day": 1000, "noon": 6000, "night": 13000, "midnight": 18000}
+        var ticks := int(presets[value]) if action == "set" and presets.has(value) else (int(value) if value.is_valid_int() else -1)
+        if ticks >= 0 and ticks <= 2147483647:
+            if action == "set":
+                game.sky.time_of_day = fposmod(0.25 + float(ticks % 24000) / 24000.0, 1.0)
+                return tr("Hora ajustada para %s.") % game.sky.clock_text()
+            if action == "add":
+                game.sky.time_of_day = fposmod(game.sky.time_of_day + float(ticks % 24000) / 24000.0, 1.0)
+                return tr("Hora ajustada para %s.") % game.sky.clock_text()
+    return _usage("time")
 
 
 func _give(args: PackedStringArray) -> String:
-    if args.size() < 2 or args.size() > 3 or not args[1].is_valid_int():
-        return "Uso: /dar <id numérico> [quantidade de 1 a 64]"
-    if args.size() == 3 and not args[2].is_valid_int():
-        return "A quantidade deve ser um número inteiro."
-    var id: int = int(args[1])
-    var count: int = int(args[2]) if args.size() == 3 else 1
+    var start := 2 if args.size() > 1 and args[1] == "@s" else 1
+    if args.size() < start + 1 or args.size() > start + 2:
+        return _usage("give")
+    var id := _item_id(args[start])
+    if args.size() == start + 2 and not args[start + 1].is_valid_int():
+        return tr("A quantidade deve ser um número inteiro.")
+    var count := int(args[start + 1]) if args.size() == start + 2 else 1
     if not ItemDB.is_valid(id) or count < 1 or count > 64:
-        return "ID inválido ou quantidade fora de 1 a 64."
+        return tr("Item inválido ou quantidade fora de 1 a 64.")
     var remaining: int = game.inventory.add_item(id, count)
-    return "%d de %d adicionado(s): %s." % [count - remaining, count, ItemDB.item_name(id)]
+    return tr("%d de %d adicionado(s): %s.") % [count - remaining, count, tr(ItemDB.item_name(id))]
+
+
+func _item_id(raw: String) -> int:
+    var token := raw.to_lower().trim_prefix("minecraft:").trim_prefix("cuboterra:")
+    return int(token) if token.is_valid_int() else int(ITEM_IDS.get(token, 0))
+
+
+func _registry_id(token: String) -> String:
+    return token.to_lower().trim_prefix("minecraft:").trim_prefix("cuboterra:")
+
+
+func _effect(args: PackedStringArray) -> String:
+    if args.size() < 3 or args[2] != "@s":
+        return _usage("effect")
+    if args[1] == "clear":
+        if args.size() > 4:
+            return _usage("effect")
+        var id := _registry_id(args[3]) if args.size() == 4 else ""
+        if args.size() == 4 and id not in PlayerStats.EFFECTS:
+            return tr("Efeito desconhecido. Use /help effect.")
+        return tr("Efeitos removidos.") if game.stats.clear_effect(id) else tr("Nenhum efeito correspondente estava ativo.")
+    if args[1] != "give" or args.size() < 4 or args.size() > 6:
+        return _usage("effect")
+    var id := _registry_id(args[3])
+    if id not in PlayerStats.EFFECTS:
+        return tr("Efeito desconhecido. Use /help effect.")
+    if (args.size() >= 5 and not args[4].is_valid_int()) or (args.size() >= 6 and not args[5].is_valid_int()):
+        return tr("Use 1 a 3600 segundos e amplificador de 0 a 4.")
+    var seconds := int(args[4]) if args.size() >= 5 else 30
+    var amplifier := int(args[5]) if args.size() >= 6 else 0
+    if (seconds < PlayerStats.EFFECT_MIN_SECONDS or seconds > PlayerStats.EFFECT_MAX_SECONDS
+            or amplifier < 0 or amplifier > PlayerStats.EFFECT_MAX_AMPLIFIER):
+        return tr("Use 1 a 3600 segundos e amplificador de 0 a 4.")
+    if not game.stats.give_effect(id, float(seconds), amplifier):
+        return tr("Não foi possível aplicar o efeito.")
+    var name_text := tr(EFFECT_NAMES.get(id, id))
+    if id in ["instant_health", "instant_damage"]:
+        return tr("Efeito aplicado: %s %d.") % [name_text, amplifier + 1]
+    return tr("Efeito aplicado: %s %d por %d s.") % [name_text, amplifier + 1, seconds]
+
+
+func _clear(args: PackedStringArray) -> String:
+    var first := 2 if args.size() > 1 and args[1] == "@s" else 1
+    if args.size() > first + 2:
+        return _usage("clear")
+    var item_id := -1 if args.size() == first else _item_id(args[first])
+    if args.size() > first and not ItemDB.is_valid(item_id):
+        return tr("Item inválido.")
+    var limit := 2147483647
+    if args.size() == first + 2:
+        if not args[first + 1].is_valid_int() or int(args[first + 1]) < 0 or int(args[first + 1]) > limit:
+            return _usage("clear")
+        limit = int(args[first + 1])
+    var slots: Array = game.inventory.slots
+    var total := 0
+    for i in range(slots.size()):
+        var stack = slots[i]
+        if stack == null or (item_id != -1 and stack.id != item_id):
+            continue
+        if limit == 0:
+            total += stack.count
+        else:
+            var n: int = mini(stack.count, limit - total)
+            total += n
+            stack.count -= n
+            if stack.count == 0:
+                slots[i] = null
+            if total == limit:
+                break
+    if limit == 0:
+        return tr("Itens correspondentes: %d.") % total
+    if total > 0:
+        game.inventory.changed.emit()
+    return tr("Itens removidos: %d.") % total
+
+
+func _build(args: PackedStringArray, key: String) -> String:
+    if not game.creative or game.hunger_games:
+        return tr("Construção por comando só funciona no Criativo solo.")
+    var item_at := 4 if key == "setblock" else 7
+    if args.size() < item_at + 1 or args.size() > item_at + 2:
+        return _usage(key)
+    if args.size() == item_at + 2 and args[item_at + 1].to_lower() != "keep":
+        return _usage(key)
+    var id := _item_id(args[item_at])
+    if id not in BUILD_BLOCKS:
+        return tr("Use um bloco de construção simples: %s.") % "dirt, stone, cobblestone, oak_log, oak_planks, polished_stone, bricks, glass, concrete"
+    var origin: Vector3 = game.player.global_position.floor()
+    var a := _point(args, 1, origin)
+    var b := _point(args, 4, origin) if key == "fill" else a
+    if not _build_coordinate_valid(a) or not _build_coordinate_valid(b):
+        return tr("Coordenadas fora do limite de construção.")
+    var lower := Vector3i(a.min(b).floor())
+    var upper := Vector3i(a.max(b).floor())
+    var span := upper - lower + Vector3i.ONE
+    if span.x * span.y * span.z > MAX_FILL_CELLS:
+        return tr("O limite por comando é %d blocos.") % MAX_FILL_CELLS
+    # A caixa toda passa pela pré-validação antes da primeira escrita.
+    for x in range(lower.x, upper.x + 1):
+        for z in range(lower.z, upper.z + 1):
+            if not game.world.is_simulation_active(x, z) or lower.y <= game.world.column_top(x, z):
+                return tr("Área não carregada, ocupada ou sem acesso ao céu.")
+            for y in range(lower.y, upper.y + 1):
+                var cell := Vector3i(x, y, z)
+                if (game.world.get_block(x, y, z) != Ids.AIR or game.world.mine_barriers.has(cell)
+                        or game.industrial_actor_blocked(cell)
+                        or (is_instance_valid(game.railway) and game.railway._tracks.has(cell))
+                        or (is_instance_valid(game.industry) and game.industry.kit_at(cell) != 0)):
+                    return tr("Área não carregada, ocupada ou sem acesso ao céu.")
+    var placed := 0
+    for x in range(lower.x, upper.x + 1):
+        for z in range(lower.z, upper.z + 1):
+            for y in range(lower.y, upper.y + 1):
+                placed += int(game.world.set_block(x, y, z, id))
+    return tr("Blocos colocados: %d.") % placed
+
+
+func _point(args: PackedStringArray, start: int, origin: Vector3) -> Vector3:
+    return Vector3(_coordinate(args[start], origin.x), _coordinate(args[start + 1], origin.y), _coordinate(args[start + 2], origin.z))
+
+
+func _build_coordinate_valid(point: Vector3) -> bool:
+    return point.is_finite() and absf(point.x) <= 1000000.0 and absf(point.z) <= 1000000.0 and point.y >= 1.0 and point.y < 127.0
+
+
+func _coordinate(token: String, origin: float) -> float:
+    if token == "~":
+        return origin
+    if token.begins_with("~"):
+        var offset := token.substr(1)
+        return origin + float(offset) if offset.is_valid_float() else NAN
+    return float(token) if token.is_valid_float() else NAN
 
 
 func _teleport(args: PackedStringArray) -> String:
-    if args.size() != 4 or not args[1].is_valid_float() or not args[2].is_valid_float() or not args[3].is_valid_float():
-        return "Uso: /tp <x> <y> <z>"
-    var p := Vector3(float(args[1]), float(args[2]), float(args[3]))
+    var start := 2 if args.size() > 1 and args[1] == "@s" else 1
+    if args.size() != start + 3:
+        return _usage("teleport")
+    var origin: Vector3 = game.player.global_position
+    var p := _point(args, start, origin)
     if not p.is_finite() or absf(p.x) > 1000000.0 or absf(p.z) > 1000000.0 or p.y < 1.0 or p.y > 255.0:
-        return "Coordenadas fora do limite de teleporte."
+        return tr("Coordenadas fora do limite de teleporte.")
     if game.world.get_block(floori(p.x), 1, floori(p.z)) < 0 or game.player.body.overlaps(game.world, p):
-        return "Destino bloqueado ou fora da área carregada."
+        return tr("Destino bloqueado ou fora da área carregada.")
     game.player.teleport(p)
-    return "Teleportado para %.1f, %.1f, %.1f." % [p.x, p.y, p.z]
+    return tr("Teleportado para %.1f, %.1f, %.1f.") % [p.x, p.y, p.z]

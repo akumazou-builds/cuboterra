@@ -45,10 +45,10 @@ func run() -> void:
     ui._category.select(13)
     ui._query.text = "la azul"
     ui._filter_catalog()
-    check(ui._catalog_count.text=="2 itens","busca sem acentos nas lãs")
+    check(ui._catalog_count.text == TranslationServer.translate("%d itens") % 2,"busca sem acentos nas lãs")
     ui._category.select(12)
     ui._filter_catalog()
-    check(ui._catalog_count.text=="Nenhum resultado","catálogo separa lã de vidro")
+    check(ui._catalog_count.text == TranslationServer.translate("Nenhum resultado"),"catálogo separa lã de vidro")
     ui.close()
     var craft = load("res://scripts/systems/crafting_system.gd")
     var wool: Dictionary = craft.match_grid([Stack.new(Ids.DYE+2),null,null,Stack.new(Ids.COLOR_WOOL)],2)

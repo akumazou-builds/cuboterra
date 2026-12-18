@@ -34,7 +34,8 @@ static func build(cell: Vector3i, item_id: int, node_name: String, stone_color: 
     seal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     pedestal.add_child(seal)
     var label := Label3D.new()
-    label.text = "%s\nBotão direito para coletar" % Items.item_name(item_id)
+    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
+    label.text = String(TranslationServer.translate("%s\nBotão direito para coletar")) % Items.item_name(item_id)
     label.position.y = 0.91
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.pixel_size = 0.008

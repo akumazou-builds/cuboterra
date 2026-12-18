@@ -3,6 +3,7 @@ extends Node3D
 const Ids = preload("res://scripts/core/ids.gd")
 const Blocks = preload("res://scripts/voxel/block_database.gd")
 const PALETTE := ["ead8ad","342622","805233","af392c","ce743e","dbaa46","536033","315449","355677","603d60","908577","fff4cd"]
+const UI = preload("res://scripts/ui/ui_theme.gd")
 const Catalog = preload("res://scripts/systems/village_painting_catalog.gd")
 const Villages = preload("res://scripts/voxel/villages.gd")
 const HOME_ART := ["bee_seal", "snow_marker", "village_bread", "forge", "quiet_lake", "ness_trace", "squirrel", "swamp", "mage", "wheat"]
@@ -37,13 +38,13 @@ func use(actor, target: Dictionary, item: int) -> bool:
             frame.rgb = Marshalls.raw_to_base64(shield_image.get_data().compress(FileAccess.COMPRESSION_DEFLATE))
         stack.art = frame.rgb
         actor.inventory.changed.emit()
-        actor.message.emit("Pintura copiada para o escudo.")
+        actor.message.emit(tr("Pintura copiada para o escudo."))
         return true
     if item == Ids.BRUSH and frames.has(key):
         if frames[key].preset.is_empty():
             edit(frames[key])
         else:
-            actor.message.emit("Use uma tela em branco para pintar com o pincel.")
+            actor.message.emit(tr("Use uma tela em branco para pintar com o pincel."))
         return true
     if item != Ids.PAINTING or frames.has(key) or not Blocks.is_solid_block(target.id):
         return false
@@ -260,13 +261,14 @@ func _choose_art(actor, key: Vector4i, face: Vector3i) -> void:
     var game := get_parent().get_parent()
     var slot: int = actor.active_slot()
     _picker = AcceptDialog.new()
-    _picker.title = "Escolher quadro"
-    _picker.ok_button_text = "Pendurar"
+    _picker.theme = UI.get_theme()
+    _picker.title = tr("Escolher quadro")
+    _picker.ok_button_text = tr("Pendurar")
     _picker.process_mode = Node.PROCESS_MODE_ALWAYS
     var column := VBoxContainer.new()
     _picker.add_child(column)
     var hint := Label.new()
-    hint.text = "Use o canto inferior esquerdo de uma parede livre."
+    hint.text = tr("Use o canto inferior esquerdo de uma parede livre.")
     column.add_child(hint)
     var options := OptionButton.new()
     column.add_child(options)
@@ -276,10 +278,10 @@ func _choose_art(actor, key: Vector4i, face: Vector3i) -> void:
         var size: Vector2i = entry[1]
         if _fit(key, face, size):
             ids.append(id)
-            options.add_item("%s · %d × %d" % [entry[0], size.x, size.y])
+            options.add_item("%s · %d × %d" % [tr(entry[0]), size.x, size.y])
     if ids.is_empty():
         _picker.free()
-        actor.message.emit("Não há espaço livre nessa face da parede.")
+        actor.message.emit(tr("Não há espaço livre nessa face da parede."))
         return
     options.get_popup().max_size = Vector2i(520, 400)
     options.select(0)
@@ -317,8 +319,9 @@ func edit(frame: Dictionary) -> void:
     get_tree().paused = true
     previous = Vector2i(-1, -1)
     var dialog := AcceptDialog.new()
-    dialog.title = "Ateliê • 128 × 128"
-    dialog.ok_button_text = "Concluir"
+    dialog.theme = UI.get_theme()
+    dialog.title = tr("Ateliê • 128 × 128")
+    dialog.ok_button_text = tr("Concluir")
     dialog.process_mode = Node.PROCESS_MODE_ALWAYS
     var layout := VBoxContainer.new()
     dialog.add_child(layout)

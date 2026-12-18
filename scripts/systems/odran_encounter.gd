@@ -153,7 +153,7 @@ func _make_pedestal() -> void:
     knob.position.y = 0.22
     knob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     pedestal.add_child(knob)
-    pedestal.add_child(_label("Odran\nBotão direito para desafiar", 0.84, 36))
+    pedestal.add_child(_label(tr("Odran\nBotão direito para desafiar"), 0.84, 36))
     add_child(pedestal)
 
 
@@ -203,7 +203,7 @@ func _summon() -> void:
     actor.damaged.connect(func(_amount: float) -> void:
         if boss == actor:
             label.text = ("Odran  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
-                if actor.hp > 0.0 else "Odran derrotado"))
+                if actor.hp > 0.0 else tr("Odran derrotado")))
     if not creative_practice:
         game.mobs.encounter_actor = actor
     _awake = false
@@ -213,6 +213,7 @@ func _summon() -> void:
 
 func _label(text: String, height: float, size: int) -> Label3D:
     var label := Label3D.new()
+    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
     label.position.y = height
     label.text = text
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -317,7 +318,7 @@ func _show_palace() -> void:
     restoration.position = site.position
     add_child(restoration)
     restoration.look_at(restoration.global_position + Vector3.LEFT)
-    restoration.add_child(_label("Palácio restaurado", 2.55, 40))
+    restoration.add_child(_label(tr("Palácio restaurado"), 2.55, 40))
 
 
 func _remove_palace() -> void:

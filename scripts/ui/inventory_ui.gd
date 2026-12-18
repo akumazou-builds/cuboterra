@@ -57,6 +57,7 @@ var _drag_from: Control
 var _drag_start := Vector2.ZERO
 var _chest_slots: Array = []
 var _storage_origin := -1
+var _heading_item_id := 0
 
 
 func setup(g: Node) -> void:
@@ -87,7 +88,7 @@ func setup(g: Node) -> void:
     _shelf_button.icon=preload("res://scripts/voxel/texture_atlas.gd").icon(226)
     _shelf_button.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
     _shelf_button.toggle_mode=true
-    _shelf_button.tooltip_text="Ver receitas possíveis com os itens da mochila"
+    _shelf_button.tooltip_text = tr("Ver receitas possíveis com os itens da mochila")
     header.add_child(_shelf_button)
     _shelf_button.toggled.connect(_show_book)
     game.inventory.changed.connect(_inventory_changed)
@@ -123,6 +124,27 @@ func setup(g: Node) -> void:
     add_child(_cursor_view)
 
 
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_TRANSLATION_CHANGED and is_instance_valid(_active_label):
+        _refresh_language.call_deferred()
+
+
+func _refresh_language() -> void:
+    _shelf_button.tooltip_text = tr("Ver receitas possíveis com os itens da mochila")
+    _active_label.text = "Mão ativa · esquerda" if game.interaction.active_hand == 1 else "Mão ativa · direita"
+    _active_label.tooltip_text = tr("Shift + %s para alternar sem mover itens em jogo") % Settings.key_label("switch_hand")
+    if _heading_item_id != 0:
+        _title.text = ItemDB.item_name(_heading_item_id)
+    if is_instance_valid(_fuel_progress):
+        _fuel_progress.tooltip_text = tr("Combustível restante")
+    if is_instance_valid(_cook_progress):
+        _cook_progress.tooltip_text = tr("Progresso da fundição")
+    if is_instance_valid(_query):
+        _refresh_catalog_language()
+    if is_instance_valid(_book) and _book.visible:
+        _refresh_book()
+
+
 func _show_book(on: bool) -> void:
     if _at_bookcase:
         _shelf_button.text = "Conteúdo" if on else "Receitas"
@@ -145,7 +167,7 @@ func _refresh_book() -> void:
             recipes.append(recipe)
         else:
             locked_stone = true
-    var signature := [recipes, locked_stone]
+    var signature := [recipes, locked_stone, TranslationServer.get_locale()]
     if _book_signature == signature and _book_list.get_child_count() > 0:
         return
     _book_signature = signature
@@ -186,7 +208,7 @@ func _refresh_book() -> void:
                     icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
                     cell.tooltip_text=ItemDB.item_name(id)
                     if id == int(r.get("catalyst", -1)):
-                        cell.tooltip_text += "\nCatalisador: não é consumido nesta receita."
+                        cell.tooltip_text += "\n" + tr("Catalisador: não é consumido nesta receita.")
         var info:=VBoxContainer.new()
         info.size_flags_vertical=Control.SIZE_SHRINK_CENTER
         line.add_child(info)
@@ -243,7 +265,7 @@ func _build_player_grid() -> void:
         grid.add_child(sv)
         _views.append(sv)
     _left.add_child(UI.spacer(6.0))
-    _left.add_child(UI.label(self.tr("Barra rápida"), 16, UI.TEXT_DIM))
+    _left.add_child(UI.label("Barra rápida", 16, UI.TEXT_DIM))
     var hot := GridContainer.new()
     hot.columns = 9
     hot.add_theme_constant_override("h_separation", 3)
@@ -284,6 +306,7 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
     _shelf_button.set_pressed_no_signal(false)
     _show_book(false)
     mode = kind
+    _heading_item_id = 0
     _storage_origin = -1
     cursor = null
     _clear_right()
@@ -303,6 +326,7 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
         _build_furnace(pos)
     elif kind == MODE_CHEST:
         var block: int = game.world.get_block(pos.x,pos.y,pos.z)
+        _heading_item_id = block
         _title.text = ItemDB.item_name(block)
         _build_storage(game.get_chest_slots(pos), "Conteúdo")
         if block == Ids.BOOKCASE:
@@ -314,7 +338,7 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
         _title.text = "Inventário e montaria"
         _build_storage(mount.cargo, "Alforjes do pônei" if mount.dwarf else "Alforjes do cavalo")
         _right.add_child(UI.label("Sela equipada", 16, UI.AMBER))
-        _right.add_child(UI.label("Vida %.0f   •   Velocidade %.1f   •   Salto %.1f" % [
+        _right.add_child(UI.label(tr("Vida %.0f   •   Velocidade %.1f   •   Salto %.1f") % [
             mount.hp, 16.5 if mount.dwarf else mount.run_speed, 2.2 if mount.dwarf else mount.jump_height], 15, UI.TEXT_DIM))
         mount.died.connect(_mount_lost, CONNECT_ONE_SHOT)
     else:
@@ -324,8 +348,7 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
         else:
             _build_craft_grid(2, _right)
     visible = true
-    _active_label.text = self.tr("Mão ativa · esquerda") if game.interaction.active_hand == 1 else self.tr("Mão ativa · direita")
-    _active_label.tooltip_text = self.tr("Shift + %s para alternar sem mover itens em jogo") % Settings.key_label("switch_hand")
+    _refresh_language()
     _gear_signature.clear()
     refresh()
 
@@ -750,7 +773,7 @@ func _take_craft_result(existing):
 func _build_craft_grid(width: int, parent: VBoxContainer) -> void:
     _craft_width = width
     _craft_slots.resize(width * width)
-    parent.add_child(UI.label("Fabricação %d × %d" % [width, width], 18, UI.AMBER))
+    parent.add_child(UI.label("Fabricação 3 × 3" if width == 3 else "Fabricação 2 × 2", 18, UI.AMBER))
     var row := HBoxContainer.new()
     row.add_theme_constant_override("separation", 18)
     parent.add_child(row)
@@ -846,7 +869,7 @@ func _furnace_bar(parent: Control, width: float, hint: String) -> ProgressBar:
     bar.max_value = 1.0
     bar.custom_minimum_size = Vector2(width, 9)
     bar.show_percentage = false
-    bar.tooltip_text = hint
+    bar.tooltip_text = tr(hint)
     parent.add_child(bar)
     return bar
 
@@ -895,6 +918,7 @@ var _query: LineEdit
 var _catalog_count: Label
 var _catalog_scroll: ScrollContainer
 var _catalog_grid: GridContainer
+var _catalog_locale := ""
 
 
 static func catalog_of(id: int) -> int:
@@ -946,6 +970,24 @@ func searching() -> bool:
     return is_instance_valid(_query) and _query.has_focus()
 
 
+func _catalog_search_text(id: int) -> String:
+    return _normalize(ItemDB.item_name(id) + " " + ItemDB.raw_item_name(id) + " " + str(id))
+
+
+func _refresh_catalog_language() -> void:
+    var locale := TranslationServer.get_locale()
+    if _catalog_locale == locale:
+        return
+    _catalog_locale = locale
+    _query.placeholder_text = tr("Buscar por nome ou ID")
+    for i in CATALOGS.size():
+        _category.set_item_text(i, tr(CATALOGS[i]))
+    for slot in _catalog_grid.get_children():
+        var id: int = slot.get_meta("palette_id")
+        slot.set_meta("search", _catalog_search_text(id))
+    _filter_catalog()
+
+
 func _filter_catalog() -> void:
     var term := _normalize(_query.text)
     var count := 0
@@ -954,7 +996,7 @@ func _filter_catalog() -> void:
         var matches: bool = _category.selected == 0 or group == _category.selected or (_category.selected == 1 and group in [11,12,13,14,15])
         slot.visible = matches and (term.is_empty() or term in slot.get_meta("search"))
         count += int(slot.visible)
-    _catalog_count.text = "Nenhum resultado" if count == 0 else ("%d item" if count == 1 else "%d itens") % count
+    _catalog_count.text = tr("Nenhum resultado") if count == 0 else tr("%d item" if count == 1 else "%d itens") % count
     _catalog_scroll.scroll_vertical = 0
 
 
@@ -963,11 +1005,11 @@ func _build_palette(parent: VBoxContainer) -> void:
     parent.add_child(bar)
     _category = OptionButton.new()
     for title in CATALOGS:
-        _category.add_item(title)
+        _category.add_item(tr(title))
     _category.custom_minimum_size.x = 165
     bar.add_child(_category)
     _query = LineEdit.new()
-    _query.placeholder_text = "Buscar por nome ou ID"
+    _query.placeholder_text = tr("Buscar por nome ou ID")
     _query.clear_button_enabled = true
     _query.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     bar.add_child(_query)
@@ -996,11 +1038,12 @@ func _build_palette(parent: VBoxContainer) -> void:
         var sv = SlotView.new(46.0)
         sv.set_meta("palette_id", item_id)
         sv.set_meta("category", catalog_of(item_id))
-        sv.set_meta("search", _normalize(ItemDB.item_name(item_id)) + " " + str(item_id))
+        sv.set_meta("search", _catalog_search_text(item_id))
         sv.output_only = true
         sv.set_stack(Stack.new(item_id, ItemDB.max_stack(item_id)))
         sv.slot_pressed.connect(_on_palette_pressed.bind(item_id))
         grid.add_child(sv)
+    _catalog_locale = TranslationServer.get_locale()
     _filter_catalog()
 
 
@@ -1010,5 +1053,5 @@ func _on_palette_pressed(_view, button: int, item_id: int) -> void:
     var n: int = ItemDB.max_stack(item_id) if button == MOUSE_BUTTON_LEFT else 1
     var remaining: int = game.inventory.add_item(item_id, n)
     if remaining > 0:
-        game.hud.add_message("Inventário cheio")
+        game.hud.add_message(tr("Inventário cheio"))
     refresh()

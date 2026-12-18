@@ -42,7 +42,7 @@ func _ready() -> void:
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     box.add_child(title)
     if lan_explore:
-        var session_note: Label = UI.label(lan_session_hint, 16, UI.TEXT_DIM)
+        var session_note: Label = UI.label(tr(lan_session_hint), 16, UI.TEXT_DIM)
         session_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         session_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         session_note.custom_minimum_size.x = 310
@@ -52,10 +52,10 @@ func _ready() -> void:
             invite_button.pressed.connect(func() -> void:
                 var code: String = Game.create_lan_invite()
                 if code.is_empty():
-                    session_note.text = lan_session_hint + "\nNão foi possível gerar outro convite."
+                    session_note.text = tr(lan_session_hint) + "\n" + tr("Não foi possível gerar outro convite.")
                 else:
                     DisplayServer.clipboard_set(code)
-                    session_note.text = lan_session_hint + "\nConvite copiado. Envie só à pessoa convidada."
+                    session_note.text = tr(lan_session_hint) + "\n" + tr("Convite copiado. Envie só à pessoa convidada.")
             )
             box.add_child(invite_button)
     box.add_child(UI.spacer(6.0))

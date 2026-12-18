@@ -132,3 +132,1107 @@ Duração do dia completo (minutos)	Full day length (minutes)	Duración del día
 A mudança vale imediatamente no mundo aberto e é guardada para os próximos.	Applies immediately to the open world and is saved for future worlds.	Se aplica de inmediato al mundo abierto y se guarda para los siguientes.	立即应用到当前世界，并保存供之后使用。
 Espectador	Spectator	Espectador	旁观者
 No mundo, aperte a roda do mouse para pegar o bloco da mira.	In the world, press the mouse wheel to pick the targeted block.	En el mundo, pulsa la rueda del ratón para seleccionar el bloque al que apuntas.	在世界中按鼠标中键选取瞄准的方块。
+Mensagem ou /help	Message or /help	Mensaje o /help	消息或 /help
+Use /help para listar os comandos.	Use /help to list commands.	Usa /help para ver los comandos.	使用 /help 查看命令。
+Você: %s	You: %s	Tú: %s	你：%s
+Uso: %s	Usage: %s	Uso: %s	用法：%s
+Comando indisponível. Use /help.	Command unavailable. Use /help.	Comando no disponible. Usa /help.	此命令不可用。请使用 /help。
+Comandos de mundo só funcionam no modo solo.	World commands are only available in single-player.	Los comandos del mundo solo están disponibles en modo individual.	世界命令仅可在单人模式中使用。
+Comandos liberados depois da morte no Hunger Games.	Commands become available after death in Hunger Games.	Los comandos se habilitan tras morir en Hunger Games.	在饥饿游戏中死亡后才能使用命令。
+Posição %.1f, %.1f, %.1f · chunk %d, %d	Position %.1f, %.1f, %.1f · chunk %d, %d	Posición %.1f, %.1f, %.1f · sección %d, %d	位置 %.1f, %.1f, %.1f · 区块 %d, %d
+Limpo	Clear	Despejado	晴朗
+Garoa	Drizzle	Llovizna	毛毛雨
+Chuva	Rain	Lluvia	下雨
+Tempestade	Thunderstorm	Tormenta	雷暴
+Neve	Snow	Nieve	下雪
+Clima: %s.	Weather: %s.	Clima: %s.	天气：%s。
+Salvamento solicitado.	Save requested.	Guardado solicitado.	已请求保存。
+Não foi possível salvar o mundo.	The world could not be saved.	No se pudo guardar el mundo.	无法保存世界。
+Semente: %d	Seed: %d	Semilla: %d	种子：%d
+1 jogador neste mundo: você.	1 player in this world: you.	1 jugador en este mundo: tú.	此世界中有 1 名玩家：你。
+* Você %s	* You %s	* Tú %s	* 你 %s
+[Você] %s	[You] %s	[Tú] %s	[你] %s
+Comando desconhecido. Use /help.	Unknown command. Use /help.	Comando desconocido. Usa /help.	未知命令。请使用 /help。
+Este mundo não tem vila inicial. Experimente um mundo novo.	This world has no starting village. Try a new world.	Este mundo no tiene aldea inicial. Prueba en un mundo nuevo.	此世界没有初始村庄。请试试新世界。
+Praça da vila inicial · X %d, Y %d, Z %d · %d moradores	Starting village square · X %d, Y %d, Z %d · %d residents	Plaza de la aldea inicial · X %d, Y %d, Z %d · %d habitantes	初始村庄广场 · X %d，Y %d，Z %d · %d 名居民
+Coluna fora da área carregada.	Column outside the loaded area.	Columna fuera de la zona cargada.	方块列不在已加载的区域内。
+O raio despertou um guardião de neve.	Lightning woke a snow guardian.	El rayo despertó a un guardián de nieve.	闪电唤醒了雪之守卫。
+Raio lançado.	Lightning struck.	Cayó un rayo.	闪电已落下。
+Dificuldade: %s.	Difficulty: %s.	Dificultad: %s.	难度：%s。
+O modo Hunger Games mantém a condição de espectador.	Hunger Games keeps you in spectator mode.	Hunger Games te mantiene en modo espectador.	饥饿游戏会让你保持旁观者模式。
+Modo: %s.	Game mode: %s.	Modo de juego: %s.	游戏模式：%s。
+Hora ajustada para %s.	Time set to %s.	Hora ajustada a las %s.	时间已设为 %s。
+Hora do mundo: %d ticks (%s).	World time: %d ticks (%s).	Hora del mundo: %d ticks (%s).	世界时间：%d 刻（%s）。
+A quantidade deve ser um número inteiro.	The amount must be a whole number.	La cantidad debe ser un número entero.	数量必须为整数。
+Item inválido ou quantidade fora de 1 a 64.	Invalid item or amount outside 1–64.	Objeto no válido o cantidad fuera de 1–64.	物品无效，或数量不在 1 至 64 之间。
+%d de %d adicionado(s): %s.	Added %d of %d: %s.	Se añadieron %d de %d: %s.	已添加 %d / %d：%s。
+Coordenadas fora do limite de teleporte.	Coordinates outside teleport limits.	Coordenadas fuera de los límites de teletransporte.	坐标超出传送范围。
+Destino bloqueado ou fora da área carregada.	Destination blocked or outside the loaded area.	Destino bloqueado o fuera de la zona cargada.	目的地被阻挡或不在已加载的区域内。
+Teleportado para %.1f, %.1f, %.1f.	Teleported to %.1f, %.1f, %.1f.	Te teletransportaste a %.1f, %.1f, %.1f.	已传送到 %.1f，%.1f，%.1f。
+Comandos: %s	Commands: %s	Comandos: %s	命令：%s
+Construção criativa: só ar livre na área carregada, sem substituição, até %d blocos.	Creative building: loaded outdoor air only, no replacement, up to %d blocks.	Construcción creativa: solo aire al exterior en zona cargada, sin reemplazo, hasta %d bloques.	创造建造：仅限已加载区域的露天空气格，不能替换，最多 %d 个方块。
+Item inválido.	Invalid item.	Objeto no válido.	物品无效。
+Itens correspondentes: %d.	Matching items: %d.	Objetos coincidentes: %d.	匹配的物品：%d。
+Itens removidos: %d.	Items removed: %d.	Objetos retirados: %d.	已移除的物品：%d。
+Construção por comando só funciona no Criativo solo.	Building commands are only available in single-player Creative.	Los comandos de construcción solo están disponibles en Creativo individual.	建造命令仅可在单人创造模式中使用。
+Use um bloco de construção simples: %s.	Use a simple building block: %s.	Usa un bloque de construcción simple: %s.	请使用简单的建筑方块：%s。
+Coordenadas fora do limite de construção.	Coordinates outside building limits.	Coordenadas fuera de los límites de construcción.	坐标超出建造范围。
+O limite por comando é %d blocos.	The limit per command is %d blocks.	El límite por comando es de %d bloques.	每条命令最多可放置 %d 个方块。
+Área não carregada, ocupada ou sem acesso ao céu.	Area not loaded, occupied, or not open to the sky.	Zona no cargada, ocupada o sin acceso al cielo.	区域未加载、已被占用或未露天。
+Blocos colocados: %d.	Blocks placed: %d.	Bloques colocados: %d.	已放置的方块：%d。
+Efeitos disponíveis: %s.	Available effects: %s.	Efectos disponibles: %s.	可用效果：%s。
+Encantamento disponível: protection (1–4), em armaduras.	Available enchantment: protection (1–4), on armor.	Encantamiento disponible: protection (1–4), en armaduras.	可用附魔：盔甲的保护（1 至 4 级）。
+Efeito desconhecido. Use /help effect.	Unknown effect. Use /help effect.	Efecto desconocido. Usa /help effect.	未知效果。请使用 /help effect。
+Efeitos removidos.	Effects removed.	Efectos eliminados.	效果已移除。
+Nenhum efeito correspondente estava ativo.	No matching effect was active.	No había ningún efecto coincidente activo.	没有正在生效的匹配效果。
+Use 1 a 3600 segundos e amplificador de 0 a 4.	Use 1–3600 seconds and an amplifier from 0–4.	Usa de 1 a 3600 segundos y un amplificador de 0 a 4.	持续时间须为 1 至 3600 秒，等级增量须为 0 至 4。
+Não foi possível aplicar o efeito.	The effect could not be applied.	No se pudo aplicar el efecto.	无法施加效果。
+Velocidade	Speed	Velocidad	速度
+Lentidão	Slowness	Lentitud	缓慢
+Salto ampliado	Jump Boost	Supersalto	跳跃提升
+Respiração aquática	Water Breathing	Respiración acuática	水下呼吸
+Resistência	Resistance	Resistencia	抗性提升
+Regeneração	Regeneration	Regeneración	生命恢复
+Veneno	Poison	Veneno	中毒
+Cura instantânea	Instant Health	Curación instantánea	瞬间治疗
+Dano instantâneo	Instant Damage	Daño instantáneo	瞬间伤害
+Efeito aplicado: %s %d.	Applied effect: %s %d.	Efecto aplicado: %s %d.	已施加效果：%s %d 级。
+Efeito aplicado: %s %d por %d s.	Applied effect: %s %d for %d s.	Efecto aplicado: %s %d por %d s.	已施加效果：%s %d 级，持续 %d 秒。
+Aceitar a missão	Accept quest	Aceptar misión	接受任务
+Seu livro está na mochila.	Your book is in your inventory.	Tu libro está en el inventario.	你的书已放入物品栏。
+Volte a quem ensina essa missão: %s.	Return to the teacher for this quest: %s.	Vuelve con quien enseña esta misión: %s.	回去找这项任务的导师：%s。
+Você concluiu a missão. Escolha um livro como recompensa.	Quest complete. Choose a book as your reward.	Misión completada. Elige un libro como recompensa.	任务完成。请选择一本书作为奖励。
+%s\nProgresso: %d/%d. Depois, volte a um especialista do mesmo tipo.	%s\nProgress: %d/%d. Then return to a specialist of the same type.	%s\nProgreso: %d/%d. Luego vuelve con un especialista del mismo tipo.	%s\n进度：%d/%d。然后回去找同类专家。
+Depois, volte a um especialista do mesmo tipo para escolher seu livro.	Then return to a specialist of the same type to choose your book.	Luego vuelve con un especialista del mismo tipo para elegir tu libro.	然后回去找同类专家挑选你的书。
+Libere espaço na mochila para receber o livro. A recompensa fica guardada.	Make room in your inventory to receive the book. Your reward will be kept for you.	Haz espacio en el inventario para recibir el libro. Tu recompensa quedará guardada.	请清出物品栏空间以领取书籍。奖励会为你保留。
+Visite 3 biomas diferentes depois de aceitar. O bioma de origem não conta.	Visit 3 different biomes after accepting. Your starting biome does not count.	Visita 3 biomas distintos tras aceptar. El bioma de origen no cuenta.	接受后到访3个不同的生物群系。起始群系不计入。
+Alcance uma altitude de 90 ou mais e desça a uma profundidade de 32 ou menos (coordenada Y).	Reach Y=90 or higher and descend to Y=32 or lower.	Alcanza Y=90 o más y desciende hasta Y=32 o menos.	到达Y坐标90或更高处，并下降到Y坐标32或更低处。
+Entre na água em 2 áreas distintas de 16×16 blocos do Pântano.	Enter the water in 2 separate 16×16 Swamp chunks.	Entra en el agua en 2 secciones distintas de 16×16 del Pantano.	进入沼泽中两个不同的16×16区块的水域。
+Bancada de poções	Brewing Stand	Soporte para pociones	酿造台
+Escolha uma poção.	Choose a potion.	Elige una poción.	选择一种药水。
+Requer: 	Requires: 	Requiere: 	需要：
+Faltam ingredientes ou espaço na mochila.	Not enough ingredients or inventory space.	Faltan ingredientes o espacio en el inventario.	材料或物品栏空间不足。
+%s preparada.	Brewed %s.	Se preparó %s.	已酿造%s。
+Não foi possível preparar a poção.	Could not brew the potion.	No se pudo preparar la poción.	无法酿造药水。
+Recupera até 6 pontos de vida.	Restores up to 6 health points.	Recupera hasta 6 puntos de salud.	恢复最多6点生命值。
+Impede a perda de ar debaixo d'água por 30 s.	Prevents air loss underwater for 30 s.	Evita perder aire bajo el agua durante 30 s.	在水下30秒内不会消耗氧气。
+Reduz o dano recebido em 20% por 20 s.	Reduces incoming damage by 20% for 20 s.	Reduce el daño recibido un 20 % durante 20 s.	20秒内受到的伤害减少20%。
+Vendedor indisponível.	Merchant unavailable.	Vendedor no disponible.	商人暂不可用。
+Negociação indisponível.	Trade unavailable.	Intercambio no disponible.	暂时无法交易。
+Produto esgotado.	Sold out.	Producto agotado.	商品已售罄。
+Faltam lingotes de cobre.	Not enough copper ingots.	Faltan lingotes de cobre.	铜锭不足。
+Libere espaço na mochila.	Make room in your inventory.	Haz espacio en el inventario.	请清出物品栏空间。
+Compra concluída · 	Purchased · 	Compra realizada · 	已购买 · 
+Volte à ferraria com o item na mão.	Return to the forge with the item in hand.	Vuelve a la herrería con el objeto en la mano.	手持这件物品返回铁匠铺。
+São necessários dois lingotes de ferro na mochila.	You need two iron ingots in your inventory.	Necesitas dos lingotes de hierro en el inventario.	物品栏中需要两块铁锭。
+Não há espaço para a troca.	Not enough room for the trade.	No hay espacio para el intercambio.	没有足够空间完成交易。
+Faltou ferro.	Not enough iron.	Falta hierro.	铁不足。
+Ferro entregue. Você recebeu um lingote de cobre.	Iron delivered. You received one copper ingot.	Hierro entregado. Recibiste un lingote de cobre.	已交付铁锭。你获得了一块铜锭。
+Essa peça não precisa de conserto.	This item does not need repairs.	Esta pieza no necesita reparación.	这件物品无需修理。
+Conserto concluído · 	Repaired · 	Reparado · 	已修理 · 
+Trocar dois lingotes de ferro por um de cobre?	Trade two iron ingots for one copper ingot?	¿Cambiar dos lingotes de hierro por uno de cobre?	用两块铁锭交换一块铜锭吗？
+Restaurar %s por %d lingotes de cobre?	Repair %s for %d copper ingots?	¿Reparar %s por %d lingotes de cobre?	修复%s需要%d块铜锭，要继续吗？
+Trocar	Trade	Intercambiar	交换
+Consertar	Repair	Reparar	修理
+Ah… olá!	Oh… hello!	Ah… ¡hola!	啊……你好！
+Que alegria te ver!	Lovely to see you!	¡Qué alegría verte!	真高兴见到你！
+Boa viagem.	Safe travels.	Buen viaje.	一路平安。
+De onde você vem?	Where are you from?	¿De dónde vienes?	你从哪里来？
+O pão sai cedo da padaria.	Bread comes out of the bakery early.	El pan sale temprano de la panadería.	面包房一早就有新鲜面包。
+A praça fica bonita ao entardecer.	The square is lovely at dusk.	La plaza se ve hermosa al atardecer.	黄昏时的广场真美。
+Tenho uma missão para quem quer aprender encantamentos. Fale comigo.	I have a quest for anyone who wants to learn enchanting. Talk to me.	Tengo una misión para quien quiera aprender encantamientos. Habla conmigo.	想学附魔的人可以来找我，我有个任务。
+Você viu o esquilo esconder a noz?	Did you see the squirrel hide that nut?	¿Viste a la ardilla esconder la nuez?	你看见松鼠藏坚果了吗？
+Aposto que chego primeiro ao poço!	Bet I can beat you to the well!	¡Apuesto a que llego antes al pozo!	我打赌我会先到井边！
+Fique perto da vila à noite.	Stay near the village at night.	Quédate cerca de la aldea por la noche.	夜里别离村子太远。
+Vou vigiar a estrada.	I'll keep watch on the road.	Vigilaré el camino.	我会守着这条路。
+Traga dois lingotes de ferro e pago um de cobre.	Bring me two iron ingots and I'll pay one copper ingot.	Trae dos lingotes de hierro y te pagaré uno de cobre.	带两块铁锭来，我给你一块铜锭。
+Seguro o cabo, aqueço o metal e acerto o fio.	I grip the handle, heat the metal, and hone the edge.	Sujeto el mango, caliento el metal y afilo el filo.	握稳手柄，加热金属，再磨利刀刃。
+Com a peça gasta na mão, fale comigo na fornalha.	Bring your worn gear and see me by the furnace.	Trae el equipo desgastado y habla conmigo junto al horno.	拿着磨损的装备到熔炉边来找我。
+Só ordenho vacas adultas.	I only milk adult cows.	Solo ordeño vacas adultas.	我只给成年奶牛挤奶。
+As vacas precisam descansar entre as ordenhas.	Cows need a rest between milkings.	Las vacas necesitan descansar entre ordeños.	两次挤奶之间要让奶牛休息。
+Traga cobre se quiser um frasco de leite.	Bring copper if you'd like a bottle of milk.	Trae cobre si quieres un frasco de leche.	想要一瓶牛奶的话，记得带铜来。
+Guardei trigo para a próxima fornada.	I saved wheat for the next batch of bread.	Guardé trigo para la próxima hornada.	我给下一炉面包留了些小麦。
+A chuva faz bem à lavoura.	Rain is good for the crops.	La lluvia les hace bien a los cultivos.	下雨对庄稼有好处。
+Troco uma espiga por um lingote de cobre.	I'll trade one wheat for one copper ingot.	Cambio una espiga por un lingote de cobre.	一块铜锭换一穗小麦。
+Depois da colheita, é hora de semear.	When the harvest is done, it's time to sow.	Después de cosechar, toca sembrar.	收割后就该播种了。
+Sem flores não há mel.	No flowers, no honey.	Sin flores no hay miel.	没有花就没有蜂蜜。
+Só recolho o mel quando a colmeia enche.	I only gather honey once the hive is full.	Solo recojo la miel cuando se llena la colmena.	蜂巢满了我才采蜜。
+O mel custa três lingotes de cobre.	Honey costs three copper ingots.	La miel cuesta tres lingotes de cobre.	蜂蜜要三块铜锭。
+Melhor procurar abrigo.	Better find shelter.	Será mejor buscar refugio.	最好找个地方避一避。
+Já é tarde. Hora de voltar.	It's late. Time to head back.	Se hizo tarde. Es hora de volver.	天晚了，该回去了。
+Vai à praça depois do almoço?	Going to the square after lunch?	¿Vas a la plaza después de comer?	午饭后去广场吗？
+Já acenderam as lanternas?	Have they lit the lanterns yet?	¿Ya encendieron los faroles?	灯笼点亮了吗？
+Se a chuva der trégua!	If the rain lets up!	¡Si la lluvia da tregua!	等雨停了再说！
+Já vou com você.	I'll come with you in a moment.	Ya voy contigo.	我这就跟你去。
+Socorro! Chamem a guarda!	Help! Call the guards!	¡Auxilio! ¡Llamen a la guardia!	救命！快叫卫兵！
+Pare! A vila está sob nossa proteção.	Stop! This village is under our protection.	¡Alto! Esta aldea está bajo nuestra protección.	站住！有我们守护这个村子。
+A guarda da vila foi alertada.	The village guard has been alerted.	Se ha alertado a la guardia de la aldea.	村庄卫兵已收到警报。
+Agradeço a compra! Volte depois do próximo turno.	Thanks for buying! Come back after my next shift.	¡Gracias por comprar! Vuelve después de mi próximo turno.	谢谢惠顾！我下次收工后再来吧。
+Pronto! Conservei os detalhes da sua peça.	There! I kept the details on your gear intact.	¡Listo! Conservé los detalles de tu equipo.	修好了！装备原有的细节也保留了。
+Faço trocas e consertos junto à fornalha no expediente.	I trade and make repairs by the furnace during work hours.	Comercio y hago reparaciones junto al horno en horario de trabajo.	工作时间我会在熔炉旁交易和修理。
+Sem tesouras. Traga dois ferros ou segure uma peça gasta para consertar.	I'm out of shears. Bring two iron ingots or hold a worn item for repair.	No me quedan tijeras. Trae dos lingotes de hierro o sostén una pieza gastada para repararla.	剪刀卖完了。带两块铁锭来，或手持磨损的装备来修理。
+Ainda não tenho mercadoria. Volte depois do trabalho.	I haven't got any stock yet. Come back after work.	Aún no tengo mercancía. Vuelve después del trabajo.	我还没有货。等收工后再来吧。
+Tesoura pronta! Também conserto peças gastas.	Shears ready! I also repair worn gear.	¡Tijeras listas! También reparo equipo desgastado.	剪刀做好了！我也修理磨损的装备。
+Leite fresco! Acabei de tirar.	Fresh milk! Just collected.	¡Leche fresca! La acabo de ordeñar.	新鲜牛奶！刚挤出来的。
+Mel fresco à venda! As abelhas já voltaram às flores.	Fresh honey for sale! The bees are already back at the flowers.	¡Miel fresca en venta! Las abejas ya volvieron a las flores.	新鲜蜂蜜开卖了！蜜蜂已经飞回花丛了。
+Já semeei a próxima safra.	I've already sown the next crop.	Ya sembré la próxima cosecha.	下一茬已经播种了。
+Aprendiz	Apprentice	Aprendiz	学徒
+Lavrador	Farmer	Agricultor	农夫
+Tratador	Stablehand	Cuidador de establo	马夫
+Carpinteiro	Carpenter	Carpintero	木匠
+Escrivã	Clerk	Escribana	文书
+Vigia	Watchkeeper	Vigía	守望者
+Apicultor	Beekeeper	Apicultor	养蜂人
+Pescador	Fisher	Pescador	渔夫
+Ordenhador	Dairy Farmer	Ordeñador	奶农
+Ferreiro	Blacksmith	Herrero	铁匠
+Clérigo	Cleric	Clérigo	牧师
+Bruxa	Witch	Bruja	女巫
+Mago	Mage	Mago	法师
+Ajudante	Helper	Ayudante	帮工
+Cavaleiro	Knight	Caballero	骑士
+Arqueiro	Archer	Arquero	弓箭手
+Mochila cheia. O selo continua no pedestal.	Inventory full. The seal remains on the pedestal.	Inventario lleno. El sello sigue en el pedestal.	物品栏已满。印记仍留在基座上。
+O piso do desafio mudou.	The challenge floor has changed.	El suelo del desafío ha cambiado.	挑战场地的地面已改变。
+O espaço do desafio mudou.	The challenge area has changed.	La zona del desafío ha cambiado.	挑战区域已改变。
+O espaço do desafio mudou. Procure o novo pedestal.	The challenge area has changed. Look for the new pedestal.	La zona del desafío ha cambiado. Busca el nuevo pedestal.	挑战区域已改变。寻找新的基座。
+O apoio da guardiã mudou. O desafio foi interrompido.	The guardian's footing changed. The challenge was stopped.	El terreno de la guardiana cambió. Se interrumpió el desafío.	守护者的立足点已改变。挑战已中断。
+Dona Brota despertou. Saia do círculo antes que as raízes brotem!	Dona Brota has awakened. Leave the circle before the roots erupt!	Dona Brota despertó. ¡Sal del círculo antes de que broten las raíces!	Dona Brota苏醒了。趁树根钻出前离开圆圈！
+Dona Brota derrotada. A Gruta voltou ao silêncio.	Dona Brota defeated. Silence returns to the grotto.	Dona Brota derrotada. La gruta vuelve a quedar en silencio.	已击败Dona Brota。洞穴恢复了寂静。
+O apoio do selo mudou. Procure o pedestal na Gruta.	The seal's footing changed. Look for the pedestal in the grotto.	La base del sello cambió. Busca el pedestal en la gruta.	印记的支撑点已改变。去洞穴里找基座。
+Selo da Raiz Desperta recebido.	Seal of the Awakened Root received.	Sello de la Raíz Despierta recibido.	获得苏醒之根印记。
+O piso da Catedral mudou. O duelo foi interrompido.	The cathedral floor changed. The duel was stopped.	El suelo de la catedral cambió. Se interrumpió el duelo.	大教堂的地面已改变。决斗已中断。
+Entre no salão para desafiar o Vitral.	Enter the chamber to challenge Vitral.	Entra en la sala para desafiar a Vitral.	进入大厅挑战Vitral。
+Vitral despertou. Saia das faixas e ataque quando o brilho baixar!	Vitral has awakened. Step out of the lanes and strike when the glow fades!	Vitral despertó. ¡Sal de las franjas y ataca cuando disminuya el brillo!	Vitral苏醒了。离开条带，等光芒消退再攻击！
+Vitral derrotado. A Catedral voltou ao silêncio.	Vitral defeated. Silence returns to the cathedral.	Vitral derrotado. La catedral vuelve a quedar en silencio.	已击败Vitral。大教堂恢复了寂静。
+O apoio do selo mudou. Procure o pedestal na Catedral.	The seal's footing changed. Look for the pedestal in the cathedral.	La base del sello cambió. Busca el pedestal en la catedral.	印记的支撑点已改变。去大教堂里找基座。
+Selo do Prisma recebido.	Prism Seal received.	Sello del Prisma recibido.	获得棱镜印记。
+A margem mudou. O desafio do Barão foi interrompido.	The shoreline changed. Barão's challenge was stopped.	La orilla cambió. Se interrumpió el desafío de Barão.	湖岸已改变。Barão的挑战已中断。
+Aproxime-se da margem para desafiar o Barão.	Approach the shoreline to challenge Barão.	Acércate a la orilla para desafiar a Barão.	靠近湖岸挑战Barão。
+A margem do desafio mudou.	The shoreline for the challenge has changed.	La orilla del desafío ha cambiado.	挑战区域的湖岸已改变。
+O Barão despertou. Saia da faixa e ataque quando a comporta abrir!	Barão has awakened. Leave the lane and strike when the floodgate opens!	Barão despertó. ¡Sal de la franja y ataca cuando se abra la compuerta!	Barão苏醒了。离开条带，等闸门打开再攻击！
+Barão derrotado. A água voltou a ficar calma.	Barão defeated. The water is calm again.	Barão derrotado. Las aguas vuelven a estar tranquilas.	已击败Barão。水面恢复了平静。
+O apoio do selo mudou. Procure o pedestal na margem.	The seal's footing changed. Look for the pedestal on the shore.	La base del sello cambió. Busca el pedestal en la orilla.	印记的支撑点已改变。去湖岸找基座。
+Selo da Maré recebido.	Tide Seal received.	Sello de la Marea recibido.	获得潮汐印记。
+O piso mudou. O desafio de Ferrúm foi interrompido.	The floor changed. Ferrúm's challenge was stopped.	El suelo cambió. Se interrumpió el desafío de Ferrúm.	地面已改变。Ferrúm的挑战已中断。
+Entre no salão para desafiar Ferrúm.	Enter the chamber to challenge Ferrúm.	Entra en la sala para desafiar a Ferrúm.	进入大厅挑战Ferrúm。
+Ferrúm despertou. Saia das placas numeradas e ataque depois do terceiro impacto!	Ferrúm has awakened. Step off the numbered plates and strike after the third impact!	Ferrúm despertó. ¡Sal de las placas numeradas y ataca tras el tercer impacto!	Ferrúm苏醒了。离开编号踏板，等第三次冲击过后再攻击！
+Ferrúm derrotado. A galeria voltou ao silêncio.	Ferrúm defeated. Silence returns to the gallery.	Ferrúm derrotado. La galería vuelve a quedar en silencio.	已击败Ferrúm。洞廊恢复了寂静。
+O apoio do selo mudou. Procure o pedestal na galeria.	The seal's footing changed. Look for the pedestal in the gallery.	La base del sello cambió. Busca el pedestal en la galería.	印记的支撑点已改变。去洞廊里找基座。
+Selo da Magnetita recebido.	Magnetite Seal received.	Sello de la Magnetita recibido.	获得磁铁矿印记。
+O piso mudou. O desafio de Ardelume foi interrompido.	The floor changed. Ardelume's challenge was stopped.	El suelo cambió. Se interrumpió el desafío de Ardelume.	地面已改变。Ardelume的挑战已中断。
+Entre no salão para desafiar Ardelume.	Enter the chamber to challenge Ardelume.	Entra en la sala para desafiar a Ardelume.	进入大厅挑战Ardelume。
+Ardelume despertou. Saia do leque marcado e ataque quando a guarda abrir!	Ardelume has awakened. Leave the marked fan and strike when the guard opens!	Ardelume despertó. ¡Sal del abanico marcado y ataca cuando baje la guardia!	Ardelume苏醒了。离开标记的扇形区域，等防御出现空隙再攻击！
+Ardelume derrotado. O salão voltou ao silêncio.	Ardelume defeated. Silence returns to the chamber.	Ardelume derrotado. La sala vuelve a quedar en silencio.	已击败Ardelume。大厅恢复了寂静。
+O apoio do selo mudou. Procure o pedestal no salão.	The seal's footing changed. Look for the pedestal in the chamber.	La base del sello cambió. Busca el pedestal en la sala.	印记的支撑点已改变。去大厅里找基座。
+Selo da Brasa recebido.	Ember Seal received.	Sello de la Brasa recibido.	获得余烬印记。
+O piso mudou. O desafio de Odran foi interrompido.	The floor changed. Odran's challenge was stopped.	El suelo cambió. Se interrumpió el desafío de Odran.	地面已改变。Odran的挑战已中断。
+Entre no salão para desafiar Odran.	Enter the chamber to challenge Odran.	Entra en la sala para desafiar a Odran.	进入大厅挑战Odran。
+Odran despertou. Entre na abertura da coroa e ataque quando a guarda abrir!	Odran has awakened. Move into the gap in the crown and strike when the guard opens!	Odran despertó. ¡Entra en el hueco de la corona y ataca cuando baje la guardia!	Odran苏醒了。进入王冠的缺口，等防御出现空隙再攻击！
+Odran derrotado. O Palácio foi restaurado.	Odran defeated. The palace has been restored.	Odran derrotado. Se ha restaurado el palacio.	已击败Odran。宫殿已修复。
+Palácio restaurado	Palace restored	Palacio restaurado	宫殿已修复
+Ritual de Odran aberto	Odran's ritual unlocked	Ritual de Odran abierto	Odran的仪式已开启
+Odran derrotado\nPalácio restaurado	Odran defeated\nPalace restored	Odran derrotado\nPalacio restaurado	已击败Odran\n宫殿已修复
+Ritual de Odran\n%d/6 selos registrados · botão direito	Odran's ritual\n%d/6 seals registered · right-click	Ritual de Odran\n%d/6 sellos registrados · clic derecho	Odran的仪式\n已登记%d/6个印记 · 右键点击
+O apoio do ritual mudou. Procure o altar no Jardim.	The ritual's footing changed. Look for the altar in the garden.	La base del ritual cambió. Busca el altar en el jardín.	仪式的支撑点已改变。去花园里找祭坛。
+Odran já foi derrotado. O Palácio continua restaurado.	Odran has already been defeated. The palace remains restored.	Odran ya fue derrotado. El palacio sigue restaurado.	Odran已被击败。宫殿仍处于修复状态。
+O ritual já foi aberto neste Jardim. Procure o altar na ala leste.	The ritual is already unlocked in this garden. Look for the altar in the east wing.	El ritual ya está abierto en este jardín. Busca el altar en el ala este.	这座花园的仪式已经开启。去东翼找祭坛。
+O ritual já foi aberto na região %s.	The ritual has already been unlocked in region %s.	El ritual ya se abrió en la región %s.	仪式已在区域%s开启。
+Falta o Selo da Maré. Este mundo foi criado sem os Lagos; a jornada completa requer um mundo novo.	The Tide Seal is missing. This world was created without the Lakes; the full journey requires a new world.	Falta el Sello de la Marea. Este mundo se creó sin los Lagos; el viaje completo requiere un mundo nuevo.	缺少潮汐印记。这个世界创建时没有湖泊；完整旅程需要新世界。
+Selos ainda não registrados: %s.	Seals not yet registered: %s.	Sellos aún sin registrar: %s.	尚未登记的印记：%s。
+Os seis selos abriram o ritual, sem consumir troféus. O altar de Odran fica na ala leste.	The six seals unlocked the ritual without consuming the trophies. Odran's altar is in the east wing.	Los seis sellos abrieron el ritual sin consumir los trofeos. El altar de Odran está en el ala este.	六个印记开启了仪式，没有消耗战利品。Odran的祭坛位于东翼。
+Não foi possível gravar o ritual. Tente salvar novamente.	Could not save the ritual. Try saving again.	No se pudo guardar el ritual. Intenta guardar de nuevo.	无法保存仪式。请再次尝试保存。
+Não foi possível gravar a vitória. Tente salvar novamente.	Could not save the victory. Try saving again.	No se pudo guardar la victoria. Intenta guardar de nuevo.	无法保存胜利。请再次尝试保存。
+Chave da mina\nBotão direito	Mine key\nRight-click	Llave de la mina\nClic derecho	矿井钥匙\n右键点击
+Selo do Sino Partido\nBotão direito	Seal of the Broken Bell\nRight-click	Sello de la Campana Rota\nClic derecho	断钟印记\n右键点击
+Chave encontrada. O portão da arena abriu.	Key found. The arena gate opened.	Llave encontrada. Se abrió la puerta de la arena.	找到钥匙。竞技场的大门已打开。
+Selo do Sino Partido recebido.	Seal of the Broken Bell received.	Sello de la Campana Rota recibido.	获得断钟印记。
+Brocaço acordou!	Brocaço has awakened!	¡Brocaço despertó!	Brocaço苏醒了！
+Brocaço derrotado! Selo na sala do tesouro. O atalho está aberto.	Brocaço defeated! The seal is in the treasure room. The shortcut is open.	¡Brocaço derrotado! El sello está en la sala del tesoro. El atajo está abierto.	已击败Brocaço！印记就在宝库里。捷径已打开。
+Barão de treino: a onda não altera o terreno.	Practice Barão: the wave does not change the terrain.	Barão de práctica: la ola no altera el terreno.	Barão练习战：波浪不会改变地形。
+Sino Partido	Broken Bell	Campana Rota	断钟
+Raiz Desperta	Awakened Root	Raíz Despierta	苏醒之根
+Prisma	Prism	Prisma	棱镜
+Maré	Tide	Marea	潮汐
+Magnetita	Magnetite	Magnetita	磁铁矿
+Brasa	Ember	Brasa	余烬
+Odran\nBotão direito para desafiar	Odran\nRight-click to challenge	Odran\nClic derecho para desafiar	Odran\n右键点击发起挑战
+Ferrúm\nBotão direito para desafiar	Ferrúm\nRight-click to challenge	Ferrúm\nClic derecho para desafiar	Ferrúm\n右键点击发起挑战
+Ardelume\nBotão direito para desafiar	Ardelume\nRight-click to challenge	Ardelume\nClic derecho para desafiar	Ardelume\n右键点击发起挑战
+Barão das Comportas\nBotão direito para desafiar	Barão das Comportas\nRight-click to challenge	Barão das Comportas\nClic derecho para desafiar	Barão das Comportas\n右键点击发起挑战
+Vitral\nBotão direito para desafiar	Vitral\nRight-click to challenge	Vitral\nClic derecho para desafiar	Vitral\n右键点击发起挑战
+Dona Brota\nBotão direito para desafiar	Dona Brota\nRight-click to challenge	Dona Brota\nClic derecho para desafiar	Dona Brota\n右键点击发起挑战
+Odran derrotado	Odran defeated	Derrotado: Odran	已击败Odran
+Ferrúm derrotado	Ferrúm defeated	Derrotado: Ferrúm	已击败Ferrúm
+Ardelume derrotado	Ardelume defeated	Derrotado: Ardelume	已击败Ardelume
+Barão derrotado	Barão defeated	Derrotado: Barão	已击败Barão
+Vitral derrotado	Vitral defeated	Derrotado: Vitral	已击败Vitral
+Dona Brota derrotada	Dona Brota defeated	Derrotada: Dona Brota	已击败Dona Brota
+Brocaço derrotado	Brocaço defeated	Derrotado: Brocaço	已击败Brocaço
+Não foi possível gravar o progresso da Fornalha. Tente salvar novamente.	Could not save progress in the Furnace. Try saving again.	No se pudo guardar el progreso del Horno. Intenta guardar de nuevo.	无法保存熔炉的进度。请再次尝试保存。
+Não foi possível gravar o progresso da Catedral. Tente salvar novamente.	Could not save progress in the Cathedral. Try saving again.	No se pudo guardar el progreso de la Catedral. Intenta guardar de nuevo.	无法保存大教堂的进度。请再次尝试保存。
+Não foi possível gravar o progresso da Galeria. Tente salvar novamente.	Could not save progress in the Gallery. Try saving again.	No se pudo guardar el progreso de la Galería. Intenta guardar de nuevo.	无法保存洞廊的进度。请再次尝试保存。
+Não foi possível gravar o progresso do Lago. Tente salvar novamente.	Could not save progress in the Lake. Try saving again.	No se pudo guardar el progreso del Lago. Intenta guardar de nuevo.	无法保存湖泊的进度。请再次尝试保存。
+Não foi possível gravar o progresso da Gruta. Tente salvar novamente.	Could not save progress in the Grotto. Try saving again.	No se pudo guardar el progreso de la Gruta. Intenta guardar de nuevo.	无法保存洞穴的进度。请再次尝试保存。
+Não foi possível gravar o progresso da mina. Tente salvar novamente.	Could not save progress in the mine. Try saving again.	No se pudo guardar el progreso de la mina. Intenta guardar de nuevo.	无法保存矿井的进度。请再次尝试保存。
+%s\nBotão direito para coletar	%s\nRight-click to collect	%s\nClic derecho para recoger	%s\n右键点击领取
+Apiário	Apiary	Apiario	蜂场
+Estábulo	Stable	Establo	马厩
+Celeiro	Barn	Granero	谷仓
+Carpintaria	Carpentry Workshop	Carpintería	木工坊
+Prefeitura	Town Hall	Ayuntamiento	市政厅
+Torre	Tower	Torre	塔楼
+Cais	Dock	Muelle	码头
+Fazenda	Farm	Granja	农场
+Uso: /enchant [@s] protection [1–4]	Usage: /enchant [@s] protection [1–4]	Uso: /enchant [@s] protection [1–4]	用法：/enchant [@s] protection [1–4]
+Somente @s (você) é aceito neste mundo pelo comando /enchant.	Only @s (yourself) is supported by /enchant in this world.	Solo se admite @s (tú) para /enchant en este mundo.	此世界的 /enchant 命令只支持 @s（你自己）。
+Encantamento indisponível. Tente protection.	Enchantment unavailable. Try protection.	Encantamiento no disponible. Prueba protection.	此附魔不可用。请试试 protection。
+O nível de Proteção deve estar entre 1 e 4.	Protection level must be between 1 and 4.	El nivel de Protección debe estar entre 1 y 4.	保护等级必须在 1 到 4 之间。
+Segure uma peça de armadura utilizável na mão ativa.	Hold a usable piece of armor in your active hand.	Sostén una pieza de armadura utilizable en tu mano activa.	请用当前手持一件可用的护甲。
+Esta armadura já tem Proteção de nível igual ou superior.	This armor already has the same or a higher Protection level.	Esta armadura ya tiene un nivel de Protección igual o superior.	此护甲的保护等级已达到或超过所选等级。
+Proteção %s aplicada: %s.	Applied Protection %s to %s.	Se aplicó Protección %s a %s.	已施加保护 %s：%s。
+FPS: %d · VSync %s%s	FPS: %d · VSync %s%s	FPS: %d · VSync %s%s	帧率：%d · 垂直同步%s%s
+desligado	off	desactivada	关闭
+ligado	on	activada	开启
+Renderização: %d chamadas · %d primitivas	Rendering: %d draw calls · %d primitives	Renderizado: %d llamadas · %d primitivas	渲染：%d 次绘制 · %d 个图元
+Trajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f	Movement (60 s): X %+.0f · Y %+.0f · Z %+.0f	Desplazamiento (60 s): X %+.0f · Y %+.0f · Z %+.0f	移动（60 秒）：X %+.0f · Y %+.0f · Z %+.0f
+Bioma: %s	Biome: %s	Bioma: %s	生物群系：%s
+Clima: %s	Weather: %s	Clima: %s	天气：%s
+Hora: %s · Luz local %d/9	Time: %s · Local light %d/9	Hora: %s · Luz local %d/9	时间：%s · 局部亮度 %d/9
+Inimigos: %d · Fauna: %d	Hostiles: %d · Wildlife: %d	Hostiles: %d · Fauna: %d	敌对生物：%d · 野生动物：%d
+Horizonte: %.1f MiB em RAM · %d regiões na GPU	Horizon: %.1f MiB in RAM · %d regions on GPU	Horizonte: %.1f MiB en RAM · %d regiones en GPU	远景：内存 %.1f MiB · 显存区域 %d 个
+%s / meta 4096 MiB	%s / target 4096 MiB	%s / objetivo 4096 MiB	%s / 目标 4096 MiB
+RAM indisponível	RAM data unavailable	Datos de RAM no disponibles	内存数据不可用
+Memória Godot: %.1f MiB	Godot memory: %.1f MiB	Memoria de Godot: %.1f MiB	Godot 内存：%.1f MiB
+RAM contabilizada (parcial): %.1f MiB	Tracked RAM (partial): %.1f MiB	RAM registrada (parcial): %.1f MiB	已统计内存（部分）：%.1f MiB
+chunks %d (dados %d, malha %d) · aguardando GPU %d	Chunks %d (data %d, meshes %d) · GPU queue %d	Chunks %d (datos %d, mallas %d) · cola de GPU %d	区块 %d（数据 %d，网格 %d）· GPU 队列 %d
+Últimos %.1f s · %.0f FPS · p95 %.2f ms · pico %.2f ms	Last %.1f s · %.0f FPS · p95 %.2f ms · peak %.2f ms	Últimos %.1f s · %.0f FPS · p95 %.2f ms · pico %.2f ms	最近 %.1f 秒 · %.0f FPS · p95 %.2f 毫秒 · 峰值 %.2f 毫秒
+Medindo intervalos entre quadros…	Measuring frame times…	Midiendo los tiempos de fotograma…	正在测量帧时间…
+Planície	Plains	Llanura	平原
+Floresta	Forest	Bosque	森林
+Floresta densa	Dense forest	Bosque denso	密林
+Deserto	Desert	Desierto	沙漠
+Montanhas	Mountains	Montañas	山脉
+Região nevada	Snowy region	Región nevada	雪地
+Savana	Savannah	Sabana	热带草原
+Bosque de fungos	Fungal grove	Bosque de hongos	菌菇林
+Bosque de cerejeiras	Cherry grove	Bosque de cerezos	樱花林
+Pradaria florida	Flower meadow	Pradera florida	繁花草甸
+Pântano	Swamp	Pantano	沼泽
+Floresta de outono	Autumn forest	Bosque otoñal	秋日森林
+Campos de lavanda	Lavender fields	Campos de lavanda	薰衣草田
+Sobrevivência · %s	Survival · %s	Supervivencia · %s	生存 · %s
+Construção LAN · Tábuas: %d	LAN building · Planks: %d	Construcción LAN · Tablones: %d	局域网建造 · 木板：%d
+Exploração LAN	LAN exploration	Exploración LAN	局域网探索
+Sem tábuas para colocar.	No planks left to place.	No quedan tablones para colocar.	没有可放置的木板。
+Seu estoque de tábuas está cheio.	Your plank stack is full.	Tus tablones están al máximo.	木板库存已满。
+Não foi possível gravar a edição LAN; o bloco não mudou.	Could not save the LAN edit; the block was not changed.	No se pudo guardar la edición LAN; el bloque no cambió.	无法保存局域网编辑，方块未更改。
+Não foi possível gravar a última posição de um visitante LAN.	Could not save a LAN guest's last position.	No se pudo guardar la última posición de un invitado LAN.	无法保存局域网访客的最后位置。
+Construção LAN: direito coloca tábua; esquerdo remove tábuas da sessão.	LAN building: right-click to place planks; left-click to remove session planks.	Construcción LAN: clic derecho para colocar tablones; clic izquierdo para retirar los de la sesión.	局域网建造：右键放置木板，左键移除本次会话中的木板。
+Exploração LAN: edição, combates, inventário e comandos desativados.	LAN exploration: editing, combat, inventory and commands are disabled.	Exploración LAN: edición, combate, inventario y comandos desactivados.	局域网探索：编辑、战斗、物品栏和命令已禁用。
+Gerando o mundo...	Generating world…	Generando el mundo…	正在生成世界…
+%s · semente %d	%s · seed %d	%s · semilla %d	%s · 种子 %d
+Preparando chunks...	Preparing chunks…	Preparando chunks…	正在准备区块…
+Demorando mais que o esperado. Consulte a aba Saída.	Taking longer than expected. Check the output log.	Esto tarda más de lo esperado. Revisa el registro de salida.	用时超出预期，请检查输出日志。
+Você morreu!	You died!	¡Has muerto!	你死了！
+Reaparecer	Respawn	Reaparecer	重生
+Jogo salvo.	Game saved.	Partida guardada.	游戏已保存。
+Não foi possível salvar tudo. O jogo vai tentar novamente.	Could not save everything. The game will try again.	No se pudo guardar todo. El juego lo intentará de nuevo.	未能保存全部内容，游戏将重试。
+Você agora é espectador.	You are now a spectator.	Ahora eres espectador.	你现在是旁观者。
+Tempo de jogo: 	Play time: 	Tiempo de juego: 	游戏时长：
+Detalhes	Details	Detalles	详情
+Blocos quebrados	Blocks broken	Bloques rotos	已破坏方块
+Blocos colocados	Blocks placed	Bloques colocados	已放置方块
+Itens recolhidos	Items collected	Objetos recogidos	已拾取物品
+Itens fabricados	Items crafted	Objetos fabricados	已合成物品
+Criaturas abatidas	Creatures defeated	Criaturas derrotadas	已击败生物
+Saltos	Jumps	Saltos	跳跃次数
+Mortes	Deaths	Muertes	死亡次数
+Fornalhas abertas	Furnaces opened	Hornos abiertos	已打开熔炉
+Itens fundidos	Items smelted	Objetos fundidos	已熔炼物品
+Baús abertos	Chests opened	Cofres abiertos	已打开箱子
+Filhotes nascidos	Young animals born	Crías nacidas	出生幼崽
+Missão aceita. O bioma atual não conta.	Quest accepted. Your current biome does not count.	Misión aceptada. El bioma actual no cuenta.	已接受任务。当前生物群系不计入进度。
+Missão aceita.	Quest accepted.	Misión aceptada.	已接受任务。
+A missão não pôde começar aqui. Tente quando o terreno estiver carregado.	The quest could not start here. Try again once the terrain has loaded.	La misión no pudo comenzar aquí. Inténtalo cuando se cargue el terreno.	无法在此开始任务，请等地形加载后再试。
+Não foi possível entregar o livro. A recompensa continua disponível.	The book could not be delivered. You can still claim the reward.	No se pudo entregar el libro. La recompensa sigue disponible.	未能交付书本，仍可领取奖励。
+Missão concluída. Volte ao mesmo tipo de especialista: %s.	Quest complete. Return to a specialist of this type: %s.	Misión completa. Vuelve con un especialista de este tipo: %s.	任务完成。请回到同类专家处：%s。
+Missão · %s: %d/%d.	Quest · %s: %d/%d.	Misión · %s: %d/%d.	任务 · %s：%d/%d。
+Comprar uma unidade de %s?\nPreço em lingotes de cobre: %d\nNa mochila: %d	Buy one %s?\nPrice in copper ingots: %d\nIn your inventory: %d	¿Comprar una unidad de %s?\nPrecio en lingotes de cobre: %d\nEn el inventario: %d	购买 1 个%s？\n价格（铜锭）：%d\n物品栏内：%d
+A Pedra Filosofal precisa de um carvão para carregar a bateria.	The Philosopher's Stone needs one coal to charge the battery.	La Piedra Filosofal necesita un carbón para cargar la batería.	贤者之石需要一块煤炭才能给电池充电。
+Aponte a Pedra Filosofal para uma bateria ativa com espaço para carga.	Aim the Philosopher's Stone at an active battery with room to charge.	Apunta la Piedra Filosofal a una batería activa que aún tenga capacidad.	将贤者之石对准仍有充电空间的运行中电池。
+Bateria carregada por alquimia: +%d.	Battery charged with alchemy: +%d.	Batería cargada con alquimia: +%d.	炼金充电：电池电量 +%d。
+Esta bancada não pode ser colocada aqui ou o limite de bancadas foi atingido.	This station cannot be placed here, or the station limit has been reached.	No se puede colocar esta estación aquí o se alcanzó el límite.	无法在此放置工作站，或已达到数量上限。
+Este kit não pode ser instalado aqui ou o limite da oficina foi atingido.	This kit cannot be installed here, or the workshop limit has been reached.	No se puede instalar este kit aquí o se alcanzó el límite del taller.	无法在此安装套件，或已达到工坊上限。
+Você já está com a vida cheia.	Your health is already full.	Ya tienes la salud al máximo.	你的生命值已满。
+Você ainda está sob o efeito da Poção de fôlego.	Your water breathing potion is still active.	La poción de respiración acuática sigue activa.	水下呼吸药水仍在生效。
+Você ainda está sob o efeito da Poção de resistência.	Your resistance potion is still active.	La poción de resistencia sigue activa.	抗性药水仍在生效。
+Abra espaço na mochila para o frasco vazio.	Make room for the empty bottle in your inventory.	Haz sitio en el inventario para el frasco vacío.	请在物品栏中为玻璃瓶腾出空间。
+Poção de cura: até 6 pontos de vida recuperados.	Healing potion: restored up to 6 health points.	Poción de curación: recuperaste hasta 6 puntos de salud.	治疗药水：最多恢复 6 点生命值。
+Poção de fôlego: respiração subaquática por 30 s.	Water breathing potion: breathe underwater for 30 s.	Poción de respiración acuática: respira bajo el agua durante 30 s.	水下呼吸药水：可在水下呼吸 30 秒。
+Poção de resistência: 20% menos dano por 20 s.	Resistance potion: take 20% less damage for 20 s.	Poción de resistencia: recibe un 20% menos de daño durante 20 s.	抗性药水：受到的伤害降低 20%，持续 20 秒。
+Falha ao salvar	Save failed	Error al guardar	保存失败
+O progresso não foi salvo por completo. Libere espaço ou verifique o armazenamento antes de tentar de novo.	Progress was not fully saved. Free up space or check your storage before trying again.	No se guardó todo el progreso. Libera espacio o revisa el almacenamiento antes de reintentar.	进度未完全保存。请释放空间或检查存储设备后重试。
+Tentar de novo	Try again	Reintentar	重试
+Sair mesmo assim	Exit anyway	Salir de todos modos	仍然退出
+O relevo distante não pôde ser preparado.	Could not prepare the distant terrain.	No se pudo preparar el terreno lejano.	无法准备远处地形。
+Bruxa do pântano	Swamp witch	Bruja del pantano	沼泽女巫
+Lagos do Silêncio	Lakes of Silence	Lagos del Silencio	寂静之湖
+Jardins de Lumélia	Gardens of Lumélia	Jardines de Lumélia	卢梅利亚花园
+Grutas das Raízes	Root Grottoes	Grutas de las Raíces	根须洞窟
+Hunger Games · Guia do sobrevivente	Hunger Games · Survivor's guide	Hunger Games · Guía de supervivencia	饥饿游戏 · 生存指南
+Você começa com suprimentos perto do baú central. Explore, fabrique e sobreviva. A primeira morte encerra a participação e transforma você em espectador. Durante a partida, os comandos ficam fechados.	You start with supplies near the central chest. Explore, craft and survive. Your first death ends your run and makes you a spectator. Commands are disabled while you are still playing.	Empiezas con suministros cerca del cofre central. Explora, fabrica y sobrevive. Tu primera muerte termina la partida y te convierte en espectador. Los comandos están desactivados mientras sigas jugando.	你将从中央箱子附近开始并获得补给。探索、合成并活下去。首次死亡后，本轮结束，你将成为旁观者。仍在参赛时无法使用命令。
+Falha ao salvar o terreno %s. Alterações mantidas em memória.	Could not save terrain %s. Changes are kept in memory.	No se pudo guardar el terreno %s. Los cambios se mantienen en memoria.	无法保存地形 %s。更改仍保留在内存中。
+Trecho %s ilegível. Terreno provisório protegido contra edição.	Chunk %s could not be read. Temporary terrain is protected from edits.	No se pudo leer el chunk %s. El terreno provisional está protegido contra cambios.	无法读取区块 %s。临时地形不可编辑。
+Hospedando %s em %s:%d. Até %d visitantes.	Hosting %s at %s:%d. Up to %d guests.	Alojando %s en %s:%d. Hasta %d invitados.	正在 %s 主持会话，地址 %s:%d，最多 %d 位访客。
+Visitante saiu. %d/%d na sessão LAN.	A guest left. %d/%d in the LAN session.	Un invitado se fue. %d/%d en la sesión LAN.	一位访客离开了。局域网会话人数 %d/%d。
+Visitante conectado. %d/%d na sessão LAN.	A guest joined. %d/%d in the LAN session.	Un invitado se conectó. %d/%d en la sesión LAN.	一位访客已加入。局域网会话人数 %d/%d。
+Golpes críticos	Critical hits	Golpes críticos	暴击
+Alavanca	Lever	Palanca	拉杆
+Alçapão de bétula	Birch Trapdoor	Trampilla de abedul	白桦木活板门
+Alçapão de carvalho	Oak Trapdoor	Trampilla de roble	橡木活板门
+Alçapão de cerejeira	Cherry Trapdoor	Trampilla de cerezo	樱木活板门
+Alçapão de nogueira	Walnut Trapdoor	Trampilla de nogal	胡桃木活板门
+Alçapão de pinheiro	Pine Trapdoor	Trampilla de pino	松木活板门
+Ar	Air	Aire	空气
+Arbusto de frutas	Berry Bush	Arbusto de bayas	浆果丛
+Arbusto seco	Dry Bush	Arbusto seco	枯灌木
+Arco de freixo	Ash Bow	Arco de fresno	白蜡木弓
+Areia	Sand	Arena	沙子
+Areia compactada	Sandstone	Arenisca	砂岩
+Armário	Cabinet	Armario	柜子
+Balde de ferro	Iron Bucket	Cubo de hierro	铁桶
+Balde de água	Water Bucket	Cubo de agua	水桶
+Bancada de Poções	Brewing Stand	Soporte para pociones	酿造台
+Bancada de trabalho	Workbench	Mesa de trabajo	工作台
+Bancada industrial	Industrial Workbench	Mesa de trabajo industrial	工业工作台
+Banco	Bench	Banco	长凳
+Barco de bétula	Birch Boat	Barca de abedul	白桦木船
+Barco de carvalho	Oak Boat	Barca de roble	橡木船
+Barco de cerejeira	Cherry Boat	Barca de cerezo	樱木船
+Barco de nogueira	Walnut Boat	Barca de nogal	胡桃木船
+Barco de pinheiro	Pine Boat	Barca de pino	松木船
+Barril	Barrel	Barril	木桶
+Baú	Chest	Cofre	箱子
+Bloco de areia	Sand Block	Bloque de arena	沙块
+Bloco de madeira	Wood Block	Bloque de madera	木块
+Bloco de tijolos	Brick Block	Bloque de ladrillos	砖块
+Botas de carvão	Coal Boots	Botas de carbón	煤炭靴子
+Botas de deborita	Deborite Boots	Botas de deborita	德博石靴子
+Botas de diamante	Diamond Boots	Botas de diamante	钻石靴子
+Botas de ferro	Iron Boots	Botas de hierro	铁靴子
+Botas de ouro	Gold Boots	Botas de oro	金靴子
+Botas de tulameenita	Tulameenite Boots	Botas de tulameenita	图拉明矿靴子
+Botas de tulameenita transmutada	Transmuted Tulameenite Boots	Botas de tulameenita transmutada	转化图拉明矿靴子
+Botão	Button	Botón	按钮
+Cadeira	Chair	Silla	椅子
+Caixote	Crate	Caja de madera	木箱
+Calças de carvão	Coal Leggings	Grebas de carbón	煤炭护腿
+Calças de deborita	Deborite Leggings	Grebas de deborita	德博石护腿
+Calças de diamante	Diamond Leggings	Grebas de diamante	钻石护腿
+Calças de ferro	Iron Leggings	Grebas de hierro	铁护腿
+Calças de ouro	Gold Leggings	Grebas de oro	金护腿
+Calças de tulameenita	Tulameenite Leggings	Grebas de tulameenita	图拉明矿护腿
+Calças de tulameenita transmutada	Transmuted Tulameenite Leggings	Grebas de tulameenita transmutada	转化图拉明矿护腿
+Cama	Bed	Cama	床
+Camada de neve	Snow Layer	Capa de nieve	雪层
+Capacete de carvão	Coal Helmet	Casco de carbón	煤炭头盔
+Capacete de deborita	Deborite Helmet	Casco de deborita	德博石头盔
+Capacete de diamante	Diamond Helmet	Casco de diamante	钻石头盔
+Capacete de ferro	Iron Helmet	Casco de hierro	铁头盔
+Capacete de ouro	Gold Helmet	Casco de oro	金头盔
+Capacete de tulameenita	Tulameenite Helmet	Casco de tulameenita	图拉明矿头盔
+Capacete de tulameenita transmutada	Transmuted Tulameenite Helmet	Casco de tulameenita transmutada	转化图拉明矿头盔
+Carne assada	Cooked Meat	Carne asada	熟肉
+Carne assada de Ness	Cooked Ness Meat	Carne asada de Ness	熟尼斯肉
+Carne assada de abelha	Cooked Bee Meat	Carne asada de abeja	熟蜂肉
+Carne assada de boi	Cooked Ox Meat	Carne asada de buey	熟公牛肉
+Carne assada de cavalo	Cooked Horse Meat	Carne asada de caballo	熟马肉
+Carne assada de coelho	Cooked Rabbit	Carne asada de conejo	熟兔肉
+Carne assada de ovelha	Cooked Mutton	Carne asada de cordero	熟羊肉
+Carne assada de vaca	Cooked Beef	Carne asada de vaca	熟牛肉
+Carne assada de veado	Cooked Venison	Carne asada de ciervo	熟鹿肉
+Carne crua	Raw Meat	Carne cruda	生肉
+Carne crua de Ness	Raw Ness Meat	Carne cruda de Ness	生尼斯肉
+Carne crua de abelha	Raw Bee Meat	Carne cruda de abeja	生蜂肉
+Carne crua de boi	Raw Ox Meat	Carne cruda de buey	生公牛肉
+Carne crua de cavalo	Raw Horse Meat	Carne cruda de caballo	生马肉
+Carne crua de coelho	Raw Rabbit	Carne cruda de conejo	生兔肉
+Carne crua de ovelha	Raw Mutton	Carne cruda de cordero	生羊肉
+Carne crua de vaca	Raw Beef	Carne cruda de vaca	生牛肉
+Carne crua de veado	Raw Venison	Carne cruda de ciervo	生鹿肉
+Carrinho de mina	Minecart	Vagoneta	矿车
+Carvão	Coal	Carbón	煤炭
+Cascalho	Gravel	Grava	沙砾
+Centáurea azul	Blue Cornflower	Aciano azul	蓝色矢车菊
+Cerca	Fence	Valla	栅栏
+Cerca de concreto	Concrete Fence	Valla de hormigón	混凝土栅栏
+Cerca de madeira estrutural	Timber Fence	Valla de madera estructural	结构木栅栏
+Cerca de pedra lisa	Smooth Stone Fence	Valla de piedra lisa	平滑石栅栏
+Cerca de pedregulho	Cobblestone Fence	Valla de adoquín	圆石栅栏
+Cerca de reboco bege	Beige Plaster Fence	Valla de enlucido beige	米色灰泥栅栏
+Cerca de telhas	Roof Tile Fence	Valla de teja	陶瓦栅栏
+Cerca de tijolos	Brick Fence	Valla de ladrillo	砖栅栏
+Cerca de tábuas	Wooden Fence	Valla de tablas	木栅栏
+Chapéu de fungo gigante	Giant Mushroom Cap	Sombrero de hongo gigante	巨型蘑菇菌盖
+Cimento em pó	Cement Powder	Cemento en polvo	水泥粉
+Cobertura de palha	Thatch Roofing	Techumbre de paja	茅草屋顶
+Cogumelo castanho	Brown Mushroom	Hongo marrón	棕色蘑菇
+Cogumelo vermelho	Red Mushroom	Hongo rojo	红色蘑菇
+Colmeia	Beehive	Colmena	蜂箱
+Colmeia cheia	Full Beehive	Colmena llena	装满的蜂箱
+Concreto	Concrete	Hormigón	混凝土
+Concreto amarelo	Yellow Concrete	Hormigón amarillo	黄色混凝土
+Concreto azul	Blue Concrete	Hormigón azul	蓝色混凝土
+Concreto azul-claro	Light Blue Concrete	Hormigón azul claro	浅蓝色混凝土
+Concreto branco	White Concrete	Hormigón blanco	白色混凝土
+Concreto laranja	Orange Concrete	Hormigón naranja	橙色混凝土
+Concreto preto	Black Concrete	Hormigón negro	黑色混凝土
+Concreto rosa	Pink Concrete	Hormigón rosa	粉色混凝土
+Concreto verde	Green Concrete	Hormigón verde	绿色混凝土
+Concreto vermelho	Red Concrete	Hormigón rojo	红色混凝土
+Concreto violeta	Violet Concrete	Hormigón violeta	紫色混凝土
+Deborita	Deborite	Deborita	德博石
+Diamante	Diamond	Diamante	钻石
+Dispensador	Dispenser	Dispensador	发射器
+Ensopado de cogumelos	Mushroom Stew	Estofado de hongos	蘑菇煲
+Escada de concreto	Concrete Stairs	Escaleras de hormigón	混凝土楼梯
+Escada de madeira estrutural	Timber Stairs	Escaleras de madera estructural	结构木楼梯
+Escada de pedra	Stone Stairs	Escaleras de piedra	石楼梯
+Escada de pedra lisa	Smooth Stone Stairs	Escaleras de piedra lisa	平滑石楼梯
+Escada de pedregulho	Cobblestone Stairs	Escaleras de adoquín	圆石楼梯
+Escada de reboco bege	Beige Plaster Stairs	Escaleras de enlucido beige	米色灰泥楼梯
+Escada de telhas	Roof Tile Stairs	Escaleras de teja	陶瓦楼梯
+Escada de tijolos	Brick Stairs	Escaleras de ladrillo	砖楼梯
+Escada de tábuas	Wooden Stairs	Escaleras de tablas	木楼梯
+Escudo de carvalho	Oak Shield	Escudo de roble	橡木盾牌
+Espada de deborita	Deborite Sword	Espada de deborita	德博石剑
+Espada de diamante	Diamond Sword	Espada de diamante	钻石剑
+Espada de ferro	Iron Sword	Espada de hierro	铁剑
+Espada de madeira	Wooden Sword	Espada de madera	木剑
+Espada de ouro	Gold Sword	Espada de oro	金剑
+Espada de pedra	Stone Sword	Espada de piedra	石剑
+Espada de tulameenita	Tulameenite Sword	Espada de tulameenita	图拉明矿剑
+Estante	Bookcase	Estantería	书架
+Fardo de feno	Hay Bale	Fardo de heno	干草捆
+Favo de mel	Honeycomb	Panal	蜜脾
+Fio elétrico	Electrical Wire	Cable eléctrico	电线
+Flecha	Arrow	Flecha	箭
+Flor amarela	Yellow Flower	Flor amarilla	黄花
+Flor vermelha	Red Flower	Flor roja	红花
+Folhas	Leaves	Hojas	树叶
+Folhas de cerejeira	Cherry Leaves	Hojas de cerezo	樱花树叶
+Folhas de pinheiro	Pine Leaves	Hojas de pino	松树叶
+Fornalha	Furnace	Horno	熔炉
+Frasco de leite	Bottle of Milk	Frasco de leche	牛奶瓶
+Frasco de mel	Bottle of Honey	Frasco de miel	蜂蜜瓶
+Frasco de vidro	Glass Bottle	Frasco de vidrio	玻璃瓶
+Frutas silvestres	Wild Berries	Bayas silvestres	野生浆果
+Funil	Hopper	Tolva	漏斗
+Grama	Grass Block	Bloque de césped	草方块
+Grama alta	Tall Grass	Hierba alta	高草丛
+Graveto	Stick	Palo	木棍
+Guincho mecânico	Mechanical Winch	Cabrestante mecánico	机械绞盘
+Haste de fungo gigante	Giant Mushroom Stem	Tallo de hongo gigante	巨型蘑菇柄
+Inversor	Inverter	Inversor	反相器
+Laje de concreto	Concrete Slab	Losa de hormigón	混凝土台阶
+Laje de madeira estrutural	Timber Slab	Losa de madera estructural	结构木台阶
+Laje de pedra	Stone Slab	Losa de piedra	石台阶
+Laje de pedra lisa	Smooth Stone Slab	Losa de piedra lisa	平滑石台阶
+Laje de pedregulho	Cobblestone Slab	Losa de adoquín	圆石台阶
+Laje de reboco bege	Beige Plaster Slab	Losa de enlucido beige	米色灰泥台阶
+Laje de telhas	Roof Tile Slab	Losa de teja	陶瓦台阶
+Laje de tijolos	Brick Slab	Losa de ladrillo	砖台阶
+Laje de tábuas	Wooden Slab	Losa de tablas	木台阶
+Lanterna	Lantern	Farol	灯笼
+Lingote de cobre	Copper Ingot	Lingote de cobre	铜锭
+Lingote de deborita	Deborite Ingot	Lingote de deborita	德博石锭
+Lingote de ferro	Iron Ingot	Lingote de hierro	铁锭
+Lingote de ouro	Gold Ingot	Lingote de oro	金锭
+Lingote de platina	Platinum Ingot	Lingote de platino	铂锭
+Lingote fundido de tulameenita	Smelted Tulameenite Ingot	Lingote fundido de tulameenita	熔炼图拉明矿锭
+Linha	Thread	Hilo	线
+Livro de Proteção	Book of Protection	Libro de protección	保护之书
+Livro de Proteção Menor	Book of Lesser Protection	Libro de protección menor	次级保护之书
+Livro de Renovação	Book of Renewal	Libro de renovación	焕新之书
+Livro de Renovação Menor	Book of Lesser Renewal	Libro de renovación menor	次级焕新之书
+Livro de introdução	Introduction Book	Libro de introducción	入门手册
+Lã	Wool	Lana	羊毛
+Lã amarela	Yellow Wool	Lana amarilla	黄色羊毛
+Lã azul	Blue Wool	Lana azul	蓝色羊毛
+Lã azul-clara	Light Blue Wool	Lana azul claro	浅蓝色羊毛
+Lã branca	White Wool	Lana blanca	白色羊毛
+Lã laranja	Orange Wool	Lana naranja	橙色羊毛
+Lã preta	Black Wool	Lana negra	黑色羊毛
+Lã rosa	Pink Wool	Lana rosa	粉色羊毛
+Lã verde	Green Wool	Lana verde	绿色羊毛
+Lã vermelha	Red Wool	Lana roja	红色羊毛
+Lã violeta	Violet Wool	Lana violeta	紫色羊毛
+Machado de deborita	Deborite Axe	Hacha de deborita	德博石斧
+Machado de diamante	Diamond Axe	Hacha de diamante	钻石斧
+Machado de ferro	Iron Axe	Hacha de hierro	铁斧
+Machado de madeira	Wooden Axe	Hacha de madera	木斧
+Machado de ouro	Gold Axe	Hacha de oro	金斧
+Machado de pedra	Stone Axe	Hacha de piedra	石斧
+Machado de tulameenita	Tulameenite Axe	Hacha de tulameenita	图拉明矿斧
+Margarida branca	White Daisy	Margarita blanca	白色雏菊
+Mato alto	High Brush	Maleza alta	高灌丛
+Maçã	Apple	Manzana	苹果
+Mesa	Table	Mesa	桌子
+Micélio	Mycelium	Micelio	菌丝体
+Minério de carvão	Coal Ore	Mineral de carbón	煤炭矿石
+Minério de cobre	Copper Ore	Mineral de cobre	铜矿石
+Minério de deborita	Deborite Ore	Mineral de deborita	德博矿石
+Minério de diamante	Diamond Ore	Mineral de diamante	钻石矿石
+Minério de ferro	Iron Ore	Mineral de hierro	铁矿石
+Minério de ouro	Gold Ore	Mineral de oro	金矿石
+Minério de platina	Platinum Ore	Mineral de platino	铂矿石
+Módulo elétrico	Electrical Module	Módulo eléctrico	电力模块
+Ninho de abelhas	Bee Nest	Nido de abejas	蜂巢
+Noz	Walnut	Nuez	核桃
+Ovo de Ardelume	Ardelume Spawn Egg	Huevo de Ardelume	Ardelume刷怪蛋
+Ovo de Barão das Comportas	Barão das Comportas Spawn Egg	Huevo de Barão das Comportas	Barão das Comportas刷怪蛋
+Ovo de Brocaço	Brocaço Spawn Egg	Huevo de Brocaço	Brocaço刷怪蛋
+Ovo de Dona Brota	Dona Brota Spawn Egg	Huevo de Dona Brota	Dona Brota刷怪蛋
+Ovo de Ferrúm	Ferrúm Spawn Egg	Huevo de Ferrúm	Ferrúm刷怪蛋
+Ovo de Monstro do Lago Ness	Loch Ness Monster Spawn Egg	Huevo de monstruo del lago Ness	尼斯湖水怪刷怪蛋
+Ovo de Odran	Odran Spawn Egg	Huevo de Odran	Odran刷怪蛋
+Ovo de Vitral	Vitral Spawn Egg	Huevo de Vitral	Vitral刷怪蛋
+Ovo de abelha	Bee Spawn Egg	Huevo de abeja	蜜蜂刷怪蛋
+Ovo de boi	Ox Spawn Egg	Huevo de buey	公牛刷怪蛋
+Ovo de cavalo	Horse Spawn Egg	Huevo de caballo	马刷怪蛋
+Ovo de coelho	Rabbit Spawn Egg	Huevo de conejo	兔子刷怪蛋
+Ovo de esqueleto	Skeleton Spawn Egg	Huevo de esqueleto	骷髅刷怪蛋
+Ovo de esquilo	Squirrel Spawn Egg	Huevo de ardilla	松鼠刷怪蛋
+Ovo de guardião de neve	Snow Guardian Spawn Egg	Huevo de guardián de nieve	雪地守护者刷怪蛋
+Ovo de ovelha	Sheep Spawn Egg	Huevo de oveja	绵羊刷怪蛋
+Ovo de pônei	Pony Spawn Egg	Huevo de poni	小马刷怪蛋
+Ovo de vaca	Cow Spawn Egg	Huevo de vaca	奶牛刷怪蛋
+Ovo de veado	Deer Spawn Egg	Huevo de ciervo	鹿刷怪蛋
+Ovo de zumbi	Zombie Spawn Egg	Huevo de zombi	僵尸刷怪蛋
+Pedra	Stone	Piedra	石头
+Pedra Filosofal	Philosopher’s Stone	Piedra filosofal	贤者之石
+Pedra lisa	Smooth Stone	Piedra lisa	平滑石头
+Pedra rústica	Cobblestone	Adoquín	圆石
+Peitoral de carvão	Coal Chestplate	Peto de carbón	煤炭胸甲
+Peitoral de deborita	Deborite Chestplate	Peto de deborita	德博石胸甲
+Peitoral de diamante	Diamond Chestplate	Peto de diamante	钻石胸甲
+Peitoral de ferro	Iron Chestplate	Peto de hierro	铁胸甲
+Peitoral de ouro	Gold Chestplate	Peto de oro	金胸甲
+Peitoral de tulameenita	Tulameenite Chestplate	Peto de tulameenita	图拉明矿胸甲
+Peitoral de tulameenita transmutada	Transmuted Tulameenite Chestplate	Peto de tulameenita transmutada	转化图拉明矿胸甲
+Picareta de deborita	Deborite Pickaxe	Pico de deborita	德博石镐
+Picareta de diamante	Diamond Pickaxe	Pico de diamante	钻石镐
+Picareta de ferro	Iron Pickaxe	Pico de hierro	铁镐
+Picareta de madeira	Wooden Pickaxe	Pico de madera	木镐
+Picareta de ouro	Gold Pickaxe	Pico de oro	金镐
+Picareta de pedra	Stone Pickaxe	Pico de piedra	石镐
+Picareta de tulameenita	Tulameenite Pickaxe	Pico de tulameenita	图拉明矿镐
+Pigmento amarelo	Yellow Dye	Tinte amarillo	黄色染料
+Pigmento azul	Blue Dye	Tinte azul	蓝色染料
+Pigmento azul-claro	Light Blue Dye	Tinte azul claro	浅蓝色染料
+Pigmento branco	White Dye	Tinte blanco	白色染料
+Pigmento laranja	Orange Dye	Tinte naranja	橙色染料
+Pigmento preto	Black Dye	Tinte negro	黑色染料
+Pigmento rosa	Pink Dye	Tinte rosa	粉色染料
+Pigmento verde	Green Dye	Tinte verde	绿色染料
+Pigmento vermelho	Red Dye	Tinte rojo	红色染料
+Pigmento violeta	Violet Dye	Tinte violeta	紫色染料
+Pilar de concreto	Concrete Pillar	Pilar de hormigón	混凝土柱
+Pilar de madeira estrutural	Timber Pillar	Pilar de madera estructural	结构木柱
+Pilar de pedra lisa	Smooth Stone Pillar	Pilar de piedra lisa	平滑石柱
+Pilar de pedregulho	Cobblestone Pillar	Pilar de adoquín	圆石柱
+Pilar de reboco bege	Beige Plaster Pillar	Pilar de enlucido beige	米色灰泥柱
+Pilar de telhas	Roof Tile Pillar	Pilar de teja	陶瓦柱
+Pilar de tijolos	Brick Pillar	Pilar de ladrillo	砖柱
+Pilar de tábuas	Wooden Pillar	Pilar de tablas	木柱
+Pincel	Paintbrush	Pincel	画笔
+Piso de concreto	Concrete Floor	Suelo de hormigón	混凝土地板
+Piso de madeira estrutural	Timber Floor	Suelo de madera estructural	结构木地板
+Piso de pedra lisa	Smooth Stone Floor	Suelo de piedra lisa	平滑石地板
+Piso de pedregulho	Cobblestone Floor	Suelo de adoquín	圆石地板
+Piso de reboco bege	Beige Plaster Floor	Suelo de enlucido beige	米色灰泥地板
+Piso de telhas	Roof Tile Floor	Suelo de teja	陶瓦地板
+Piso de tijolos	Brick Floor	Suelo de ladrillo	砖地板
+Piso de tábuas	Wooden Floor	Suelo de tablas	木地板
+Pistão	Piston	Pistón	活塞
+Pistão aderente	Sticky Piston	Pistón pegajoso	黏性活塞
+Placa de madeira	Wooden Sign	Cartel de madera	木告示牌
+Placa de pressão	Pressure Plate	Placa de presión	压力板
+Porta de bétula	Birch Door	Puerta de abedul	白桦木门
+Porta de carvalho	Oak Door	Puerta de roble	橡木门
+Porta de cerejeira	Cherry Door	Puerta de cerezo	樱木门
+Porta de nogueira	Walnut Door	Puerta de nogal	胡桃木门
+Porta de pinheiro	Pine Door	Puerta de pino	松木门
+Portão	Gate	Portón	栅栏门
+Poção de Cura	Potion of Healing	Poción de curación	治疗药水
+Poção de Fôlego	Potion of Water Breathing	Poción de respiración acuática	水下呼吸药水
+Poção de Resistência	Potion of Resistance	Poción de resistencia	抗性药水
+Prensa	Press	Prensa	压机
+Pá de deborita	Deborite Shovel	Pala de deborita	德博石锹
+Pá de diamante	Diamond Shovel	Pala de diamante	钻石锹
+Pá de ferro	Iron Shovel	Pala de hierro	铁锹
+Pá de madeira	Wooden Shovel	Pala de madera	木锹
+Pá de ouro	Gold Shovel	Pala de oro	金锹
+Pá de pedra	Stone Shovel	Pala de piedra	石锹
+Pá de tulameenita	Tulameenite Shovel	Pala de tulameenita	图拉明矿锹
+Pão camponês	Country Bread	Pan campesino	乡村面包
+Pé de cama	Foot of Bed	Pie de cama	床尾
+Pétala de cerejeira	Cherry Petal	Pétalo de cerezo	樱花花瓣
+Quadro	Painting	Cuadro	画
+Reboco bege	Beige Plaster	Enlucido beige	米色灰泥
+Reboco branco	White Plaster	Enlucido blanco	白色灰泥
+Repetidor	Repeater	Repetidor	中继器
+Rocha-base	Bedrock	Roca madre	基岩
+Runa de Proteção (legado)	Protection Rune (Legacy)	Runa de protección (heredada)	保护符文（旧版）
+Sela	Saddle	Silla de montar	鞍
+Selo da Brasa	Ember Seal	Sello de la Brasa	余烬印记
+Selo da Magnetita	Magnetite Seal	Sello de la Magnetita	磁铁矿印记
+Selo da Maré	Tide Seal	Sello de la Marea	潮汐印记
+Selo da Raiz Desperta	Seal of the Awakened Root	Sello de la Raíz Despierta	苏醒之根印记
+Selo do Prisma	Prism Seal	Sello del Prisma	棱镜印记
+Selo do Sino Partido	Seal of the Broken Bell	Sello de la Campana Rota	断钟印记
+Telha de barro	Clay Roof Tile	Teja de barro	陶瓦
+Terra	Dirt	Tierra	泥土
+Tesoura	Shears	Tijeras	剪刀
+Tijolo	Brick	Ladrillo	砖
+Tocha	Torch	Antorcha	火把
+Torta de maçã	Apple Pie	Tarta de manzana	苹果派
+Tortinha silvestre	Wild Berry Tart	Tartaleta de frutos silvestres	野莓挞
+Trigo	Wheat	Trigo	小麦
+Trilho de mina	Mine Rail	Raíl de mina	矿用铁轨
+Trilho energizado	Powered Rail	Raíl propulsor	动力铁轨
+Triturador	Crusher	Trituradora	粉碎机
+Tronco de bétula	Birch Log	Tronco de abedul	白桦原木
+Tronco de carvalho	Oak Log	Tronco de roble	橡木原木
+Tronco de cerejeira	Cherry Log	Tronco de cerezo	樱木原木
+Tronco de nogueira	Walnut Log	Tronco de nogal	胡桃木原木
+Tronco de pinheiro	Pine Log	Tronco de pino	松木原木
+Tábuas	Planks	Tablas	木板
+Tábuas de bétula	Birch Planks	Tablas de abedul	白桦木板
+Tábuas de cerejeira	Cherry Planks	Tablas de cerezo	樱木板
+Tábuas de nogueira	Walnut Planks	Tablas de nogal	胡桃木板
+Tábuas de pinheiro	Pine Planks	Tablas de pino	松木板
+Vaso de barro	Clay Pot	Maceta de barro	陶盆
+Veneziana	Window Shutter	Contraventana	百叶窗板
+Vidro	Glass	Cristal	玻璃
+Vidro amarelo	Yellow Glass	Cristal amarillo	黄色玻璃
+Vidro azul	Blue Glass	Cristal azul	蓝色玻璃
+Vidro azul-claro	Light Blue Glass	Cristal azul claro	浅蓝色玻璃
+Vidro branco	White Glass	Cristal blanco	白色玻璃
+Vidro laranja	Orange Glass	Cristal naranja	橙色玻璃
+Vidro preto	Black Glass	Cristal negro	黑色玻璃
+Vidro rosa	Pink Glass	Cristal rosa	粉色玻璃
+Vidro verde	Green Glass	Cristal verde	绿色玻璃
+Vidro vermelho	Red Glass	Cristal rojo	红色玻璃
+Vidro violeta	Violet Glass	Cristal violeta	紫色玻璃
+Viga de madeira	Timber Beam	Viga de madera	木梁
+Água	Water	Agua	水
+Pedra Filosofal: colete os seis selos para fabricar.	Philosopher’s Stone: collect all six seals to craft it.	Piedra filosofal: reúne los seis sellos para fabricarla.	贤者之石：集齐六枚印记后才能制作。
+Inventário	Inventory	Inventario	物品栏
+Receitas	Recipes	Recetas	配方
+Ver receitas possíveis com os itens da mochila	View recipes you can craft with items in your backpack	Ver las recetas que puedes elaborar con los objetos de la mochila	查看可用背包物品制作的配方
+Receitas disponíveis	Available recipes	Recetas disponibles	可用配方
+Esquerdo para mover · Direito para dividir · 1 a 9 sobre o item para enviar à barra	Left-click to move · Right-click to split · Hover and press 1–9 to swap with the hotbar	Clic izquierdo para mover · Clic derecho para dividir · Coloca el cursor y pulsa 1–9 para intercambiar con la barra	左键移动 · 右键拆分 · 悬停后按 1–9 与快捷栏交换
+Conteúdo	Contents	Contenido	内容
+A mochila ainda não tem ingredientes para uma receita.	Your backpack doesn’t have the ingredients for a recipe yet.	Aún no tienes en la mochila los ingredientes para ninguna receta.	背包里的材料还不够制作任何配方。
+Catalisador: não é consumido nesta receita.	Catalyst: not consumed by this recipe.	Catalizador: no se consume en esta receta.	催化剂：此配方不会消耗它。
+Mochila 2 × 2	Backpack 2 × 2	Mochila 2 × 2	背包 2 × 2
+Bancada 3 × 3 · qualquer ordem	Workbench 3 × 3 · any order	Mesa de trabajo 3 × 3 · cualquier orden	工作台 3 × 3 · 顺序不限
+Bancada 3 × 3	Workbench 3 × 3	Mesa de trabajo 3 × 3	工作台 3 × 3
+Mochila · qualquer ordem	Backpack · any order	Mochila · cualquier orden	背包 · 顺序不限
+A Pedra Filosofal não é consumida.	The Philosopher’s Stone is not consumed.	La piedra filosofal no se consume.	不会消耗贤者之石。
+Mochila	Backpack	Mochila	背包
+Barra rápida	Hotbar	Barra rápida	快捷栏
+Mão esq.	Offhand	Mano secundaria	副手
+Cabeça	Head	Cabeza	头部
+Peitoral	Chest	Pecho	胸部
+Pernas	Legs	Piernas	腿部
+Botas	Boots	Botas	靴子
+Inventário e montaria	Inventory & mount	Inventario y montura	物品栏与坐骑
+Alforjes do pônei	Pony saddlebags	Alforjas del poni	小马鞍袋
+Alforjes do cavalo	Horse saddlebags	Alforjas del caballo	马匹鞍袋
+Sela equipada	Saddle equipped	Silla equipada	已装备马鞍
+Vida %.0f   •   Velocidade %.1f   •   Salto %.1f	Health %.0f   •   Speed %.1f   •   Jump %.1f	Salud %.0f   •   Velocidad %.1f   •   Salto %.1f	生命 %.0f   •   速度 %.1f   •   跳跃 %.1f
+Mão ativa · esquerda	Active hand · left	Mano activa · izquierda	当前手 · 左手
+Mão ativa · direita	Active hand · right	Mano activa · derecha	当前手 · 右手
+Shift + %s para alternar sem mover itens em jogo	Shift + %s to switch hands without moving items	Shift + %s para cambiar de mano sin mover objetos	按 Shift + %s 切换用手，不移动物品
+Agache e clique no bloco para configurar a direção.	Crouch and click the block to set its direction.	Agáchate y haz clic en el bloque para ajustar su dirección.	潜行时点击方块可设置朝向。
+Fabricação 2 × 2	Crafting 2 × 2	Fabricación 2 × 2	制作 2 × 2
+Fabricação 3 × 3	Crafting 3 × 3	Fabricación 3 × 3	制作 3 × 3
+Resultado	Result	Resultado	成品
+Arraste os ingredientes até a grade e retire o resultado. Use o botão direito para colocar uma unidade por vez.	Drag ingredients into the grid and take the result. Right-click to place one item at a time.	Arrastra los ingredientes a la cuadrícula y recoge el resultado. Haz clic derecho para colocar un objeto cada vez.	将材料拖入网格，再取出成品。右键每次放入一件物品。
+3 materiais em cima e 2 gravetos no centro formam uma picareta.	Three materials across the top and two sticks down the center make a pickaxe.	Tres materiales arriba y dos palos en la columna central forman un pico.	顶部一排放三份材料，中间一列放两根木棍，即可制作镐。
+1 tronco rende 4 tábuas. 2 tábuas em coluna rendem gravetos.	One log makes four planks. Stack two planks vertically to make sticks.	Un tronco da cuatro tablones. Dos tablones en vertical dan palos.	一根原木可制成四块木板。竖放两块木板即可制作木棍。
+Fundição	Smelting	Fundición	冶炼
+Entrada	Input	Entrada	输入
+Combustível restante	Fuel remaining	Combustible restante	剩余燃料
+Combustível	Fuel	Combustible	燃料
+Progresso da fundição	Smelting progress	Progreso de fundición	冶炼进度
+Saída	Output	Salida	输出
+A fornalha continua trabalhando com o painel fechado enquanto o chunk estiver carregado.	The furnace keeps running with this panel closed while the chunk is loaded.	El horno sigue funcionando con el panel cerrado mientras el chunk esté cargado.	只要区块保持加载，关闭面板后熔炉仍会继续运转。
+Fabricação	Crafting	Fabricación	制作
+Itens criativos	Creative items	Objetos del modo creativo	创造物品
+Todos	All	Todos	全部
+Construção	Building	Construcción	建筑
+Mobiliário	Furniture	Mobiliario	家具
+Natureza	Nature	Naturaleza	自然
+Recursos	Resources	Recursos	资源
+Ferramentas	Tools	Herramientas	工具
+Combate	Combat	Combate	战斗
+Alimentos	Food	Alimentos	食物
+Criaturas	Creatures	Criaturas	生物
+Utilidades	Utilities	Utilidades	实用品
+Cores e tintas	Colors & dyes	Colores y tintes	颜色与染料
+Madeiras	Wood	Madera	木材
+Vidros	Glass	Vidrio	玻璃
+Lãs	Wool	Lana	羊毛
+Escadas e lajes	Stairs & slabs	Escaleras y losas	楼梯与台阶
+Pisos e pilares	Floors & pillars	Suelos y pilares	地板与柱子
+Nenhum resultado	No results	Sin resultados	无结果
+%d item	%d item	%d objeto	%d 件物品
+%d itens	%d items	%d objetos	%d 件物品
+Buscar por nome ou ID	Search by name or ID	Buscar por nombre o ID	按名称或编号搜索
+Clique para adicionar uma pilha ao inventário. Clique direito para uma unidade. Use 1 a 9 para enviar à barra.	Click to add a stack. Right-click for one item. Press 1–9 to send it to the hotbar.	Haz clic para añadir una pila. Haz clic derecho para añadir una unidad. Pulsa 1–9 para enviarlo a la barra.	点击添加一组物品。右键添加一件。按 1–9 放到快捷栏。
+Inventário cheio	Inventory full	Inventario lleno	物品栏已满
+Proteção %s	Protection %s	Protección %s	保护 %s
+Encantabilidade: +%d%% de efeito de Proteção	Enchantability: +%d%% Protection effect	Encantabilidad: +%d%% al efecto de Protección	附魔能力：保护效果提高 %d%%
+Chuva leve	Light rain	Lluvia ligera	小雨
+Chuva forte	Heavy rain	Lluvia intensa	大雨
+%s quebrou!	%s broke!	¡Se rompió %s!	%s 已损坏！
+Golpe crítico! ×1,5	Critical hit! ×1.5	¡Golpe crítico! ×1,5	暴击！×1.5
+Sem flechas	No arrows	Sin flechas	没有箭矢
+Cama incompleta. Quebre e coloque de novo em um espaço de dois blocos.	Incomplete bed. Break it and place it again in a two-block space.	Cama incompleta. Rómpela y vuélvela a colocar en un espacio de dos bloques.	床不完整。请拆下后放在两个方块宽的空位上。
+Você só pode dormir à noite.	You can only sleep at night.	Solo puedes dormir de noche.	只能在夜间睡觉。
+Falta espaço sobre a cama.	There's not enough room above the bed.	No hay suficiente espacio encima de la cama.	床上方空间不足。
+Esta cama está ocupada.	This bed is occupied.	Esta cama está ocupada.	这张床已经有人使用。
+Dormindo…	Sleeping…	Durmiendo…	睡眠中……
+Sono interrompido.	Sleep interrupted.	Sueño interrumpido.	睡眠已中断。
+Bom dia!	Good morning!	¡Buenos días!	早上好！
+Transporte sobre trilhos disponível em mundos solo.	Rail transport is available in single-player worlds.	El transporte ferroviario está disponible en mundos de un jugador.	轨道运输可在单人世界中使用。
+Espaço ou Shift para levantar.	Press Space or Shift to stand up.	Pulsa Espacio o Mayús para levantarte.	按空格键或 Shift 键起身。
+Assento ocupado ou sem espaço.	The seat is occupied or there's not enough room.	El asiento está ocupado o no hay espacio suficiente.	座位已被占用或空间不足。
+Ovos de chefes funcionam apenas no Criativo solo.	Boss spawn eggs only work in single-player Creative.	Los huevos de jefe solo funcionan en Creativo de un jugador.	首领刷怪蛋只能在单人创造模式中使用。
+Mire em um piso livre para invocar o chefe.	Aim at clear ground to summon the boss.	Apunta a suelo despejado para invocar al jefe.	瞄准空地以召唤首领。
+Escolha um piso seco e livre, com espaço de 3×3 e altura de 3 blocos.	Choose a dry, clear 3×3 surface with three blocks of headroom.	Elige una superficie seca y despejada de 3×3 con tres bloques de altura libre.	请选择干燥空地，面积至少为 3×3，上方至少有三个方块的净空。
+Use no tronco de um carvalho com espaço livre a leste.	Use on an oak trunk with clear space to the east.	Úsalo en un tronco de roble con espacio libre al este.	请对东侧有空地的橡树树干使用。
+Escolha um piso livre para a noz.	Choose clear ground for the nut.	Elige suelo despejado para la nuez.	请选择一片空地来放置坚果。
+Escolha um chão natural livre, sem teto.	Choose clear natural ground with open sky above.	Elige terreno natural despejado y a cielo abierto.	请选择露天且无障碍的自然地面。
+Não há espaço livre para o passageiro desembarcar.	There's no room for the passenger to get out.	No hay espacio para que desembarque el pasajero.	没有空间让乘客下船。
+Falta espaço para montar.	There's not enough room to mount.	No hay espacio suficiente para montar.	没有足够的空间骑乘。
+Mire na água ao usar o ovo do Ness.	Aim at water when using the Ness spawn egg.	Apunta al agua al usar el huevo de Ness.	使用内斯刷怪蛋时请瞄准水面。
+O Ness precisa de espaço para nadar.	Ness needs room to swim.	Ness necesita espacio para nadar.	内斯需要足够的游泳空间。
+W avança · S volta · Agachar desce.	W moves forward · S reverses · Sneak to dismount.	W avanza · S retrocede · Agáchate para bajar.	W 前进 · S 后退 · 潜行键下车。
+Sem espaço ou assento ocupado.	Not enough room, or the seat is occupied.	No hay espacio o el asiento está ocupado.	空间不足或座位已被占用。
+Mire no topo de um bloco firme.	Aim at the top of a solid block.	Apunta a la parte superior de un bloque sólido.	请瞄准坚固方块的顶面。
+Mire no topo de um bloco firme, com espaço livre.	Aim at the top of a solid block with room above it.	Apunta a la parte superior de un bloque sólido con espacio libre encima.	请瞄准上方有空位的坚固方块顶面。
+Trilho ocupado ou ligação inválida. Rampas precisam ser retas.	The rail is occupied or the connection is invalid. Slopes must be straight.	El riel está ocupado o la conexión no es válida. Las rampas deben ser rectas.	铁轨已被占用或连接无效。斜坡轨道必须笔直。
+Mire num trilho livre.	Aim at an unoccupied rail.	Apunta a un riel libre.	请瞄准未被占用的铁轨。
+Pintura copiada para o escudo.	Artwork copied to the shield.	La pintura se copió al escudo.	图案已复制到盾牌上。
+Use uma tela em branco para pintar com o pincel.	Use a blank canvas to paint with the brush.	Usa un lienzo en blanco para pintar con el pincel.	请在空白画布上使用画笔。
+Escolher quadro	Choose a painting	Elegir un cuadro	选择画作
+Pendurar	Hang	Colgar	悬挂
+Use o canto inferior esquerdo de uma parede livre.	Use the lower-left corner of a clear wall.	Usa la esquina inferior izquierda de una pared despejada.	请使用空墙的左下角。
+Não há espaço livre nessa face da parede.	There's not enough space on this wall.	No hay suficiente espacio en esta pared.	这面墙没有足够的空间。
+Ateliê • 128 × 128	Studio • 128 × 128	Taller de pintura • 128 × 128	画室 • 128 × 128
+Concluir	Done	Listo	完成
+Condutor	Conductor	Conductor	导体
+Gerador eólico	Wind turbine	Generador eólico	风力发电机
+Bateria	Battery	Batería	电池
+Lâmpada	Lamp	Lámpara	灯
+Gerador hidrelétrico	Hydroelectric generator	Generador hidroeléctrico	水力发电机
+Módulo fora da área ativa.	Module outside the active area.	Módulo fuera de la zona activa.	模块不在活动区域内。
+Limite de %d módulos no mundo. Este condutor está inativo.	World limit: %d modules. This conductor is inactive.	Límite de %d módulos en el mundo. Este conductor está inactivo.	世界模块上限：%d。这个导体未激活。
+Módulo elétrico: %s · produção %d/s	Electrical module: %s · output %d/s	Módulo eléctrico: %s · producción %d/s	电气模块：%s · 输出 %d/秒
+Módulo elétrico: %s	Electrical module: %s	Módulo eléctrico: %s	电气模块：%s
+Oficina	Workshop	Taller	工坊
+Esperando insumos ou espaço na saída.	Waiting for materials or room in the output.	Esperando materiales o espacio en la salida.	正在等待原料或输出空间。
+Sem carga na bateria da rede.	The network battery is out of charge.	La batería de la red no tiene carga.	电网电池电量不足。
+Produziu %s.	Produced %s.	Se produjo %s.	已生产 %s。
+Curso obstruído.	Travel path blocked.	Recorrido obstruido.	移动路径受阻。
+Sem duas unidades de carga.	Two units of charge are required.	Se necesitan dos unidades de carga.	需要两单位电量。
+Estendido.	Extended.	Extendido.	已伸出。
+Recolhido.	Retracted.	Retraído.	已缩回。
+Painel incompleto ou passagem obstruída.	The panel is incomplete or the path is blocked.	El panel está incompleto o el paso está obstruido.	面板不完整或通道受阻。
+O guincho precisa de seis unidades de carga.	The hoist requires six units of charge.	El cabrestante necesita seis unidades de carga.	绞盘需要六单位电量。
+Desligue o sinal antes de girar a manivela.	Turn off the signal before turning the crank.	Apaga la señal antes de girar la manivela.	转动摇柄前请先关闭信号。
+Manivela armada: %d/%d.	Crank wound: %d/%d.	Manivela girada: %d/%d.	摇柄已转动：%d/%d。
+Passagem obstruída ou painel incompleto. As voltas foram mantidas.	Path blocked or panel incomplete. Crank turns were kept.	Paso obstruido o panel incompleto. Se conservaron las vueltas de la manivela.	通道受阻或面板不完整。已保留摇柄转动次数。
+Painel recolhido.	Panel raised.	Panel elevado.	面板已升起。
+Painel baixado.	Panel lowered.	Panel bajado.	面板已降下。
+Sem itens para dispensar.	No items to dispense.	No hay objetos para dispensar.	没有可发射的物品。
+Saída fora da área ativa.	Output outside the active area.	Salida fuera de la zona activa.	输出口不在活动区域内。
+O balde precisa de uma fonte de água ou de espaço livre.	The bucket needs a water source or an empty space.	El cubo necesita una fuente de agua o un espacio libre.	桶需要水源或空位。
+Não há espaço para devolver o balde.	There's no space to return the bucket.	No hay espacio para devolver el cubo.	没有空间放回桶。
+Saída obstruída.	Output blocked.	Salida obstruida.	输出口受阻。
+Recolheu a água.	Collected water.	Se recogió el agua.	已收集水。
+Colocou uma fonte de água.	Placed a water source.	Se colocó una fuente de agua.	已放置水源。
+Disparou uma flecha.	Fired an arrow.	Se disparó una flecha.	已射出箭矢。
+Soltou um item.	Ejected an item.	Se expulsó un objeto.	已弹出一个物品。
+Moveu um item.	Moved an item.	Se movió un objeto.	已移动一个物品。
+Esperando um item acima ou uma saída livre.	Waiting for an item above or a clear output.	Esperando un objeto arriba o una salida libre.	正在等待上方的物品或可用的输出口。
+Fio de comando · Recebe e transmite pelas seis faces.	Signal wire · Receives and transmits on all six faces.	Cable de señal · Recibe y transmite por las seis caras.	信号线 · 六个面均可接收和传输信号。
+Frente: %s · Entrada de sinal: %s (atrás)	Facing: %s · Signal input: %s (rear)	Frente: %s · Entrada de señal: %s (atrás)	朝向：%s · 信号输入：%s（后方）
+Frente: %s · Saída de sinal pela frente	Facing: %s · Signal output at the front	Frente: %s · Salida de señal por delante	朝向：%s · 从前方输出信号
+Entrada acima · Saída de itens: %s (frente)	Input above · Item output: %s (front)	Entrada arriba · Salida de objetos: %s (delante)	上方输入 · 物品输出：%s（前方）
+Frente: %s · Entrada e saída no estoque interno	Facing: %s · Input and output in internal storage	Frente: %s · Entrada y salida en el almacén interno	朝向：%s · 输入和输出均使用内部库存
+Recolha o mecanismo antes de mudar a frente.	Retract the mechanism before rotating it.	Retrae el mecanismo antes de girarlo.	请先缩回机构，再改变朝向。
+Muda a frente do dispositivo em 90°.	Rotates the device by 90°.	Gira el dispositivo 90°.	将装置旋转 90°。
+Sinal na rede	Network signal	Señal en la red	网络信号
+Saída de sinal	Signal output	Salida de señal	信号输出
+Entrada: %s · Saída: %s.	Input: %s · Output: %s.	Entrada: %s · Salida: %s.	输入：%s · 输出：%s。
+Atraso do sinal: %d s	Signal delay: %d s	Retardo de señal: %d s	信号延迟：%d 秒
+Mudança em espera.	Change pending.	Cambio pendiente.	有待处理的变化。
+Porta aberta (painel suspenso).	Door open (panel raised).	Puerta abierta (panel elevado).	门已打开（面板升起）。
+Porta fechada (painel baixado).	Door closed (panel lowered).	Puerta cerrada (panel bajado).	门已关闭（面板降下）。
+Comando pendente: %s.	Pending command: %s.	Orden pendiente: %s.	待执行指令：%s。
+abrir	open	abrir	打开
+fechar	close	cerrar	关闭
+estender	extend	extender	伸出
+recolher	retract	retraer	缩回
+O sinal alto tem prioridade.	A high signal takes priority.	La señal alta tiene prioridad.	高电平信号优先。
+Três voltas para mover a porta sem bateria.	Turn three times to move the door without a battery.	Gira tres veces para mover la puerta sin batería.	转动三圈，无需电池即可移动门。
+Usa seis unidades de carga para mover a porta. Feche o painel para retomar a simulação.	Uses six units of charge to move the door. Close the panel to resume simulation.	Usa seis unidades de carga para mover la puerta. Cierra el panel para reanudar la simulación.	移动门消耗六单位电量。关闭面板以继续模拟。
+Entrada de sinal: %s. Manivela: %d/%d voltas, sem bateria.	Signal input: %s. Crank: %d/%d turns, no battery needed.	Entrada de señal: %s. Manivela: %d/%d vueltas, sin batería.	信号输入：%s。摇柄：%d/%d 圈，无需电池。
+Desligue o sinal para liberar a manivela e o acionamento manual do motor.	Turn off the signal to enable the crank and manual motor controls.	Apaga la señal para habilitar la manivela y el control manual del motor.	关闭信号后可使用摇柄和手动电机控制。
+Pistão estendido.	Piston extended.	Pistón extendido.	活塞已伸出。
+Pistão recolhido.	Piston retracted.	Pistón retraído.	活塞已缩回。
+%s Entrada de sinal: %s.	%s Signal input: %s.	%s Entrada de señal: %s.	%s 信号输入：%s。
+Entrada de sinal: %s.%s	Signal input: %s.%s	Entrada de señal: %s.%s	信号输入：%s。%s
+Acionamento pendente.	Activation pending.	Activación pendiente.	待激活。
+Insumos por lote: %s\nResultado: %d × %s.	Materials per batch: %s\nOutput: %d × %s.	Materiales por lote: %s\nResultado: %d × %s.	每批原料：%s\n产出：%d × %s。
+Estoque de entrada: %s\nEstoque de saída: %s	Input storage: %s\nOutput storage: %s	Almacén de entrada: %s\nAlmacén de salida: %s	输入库存：%s\n输出库存：%s
+Girar frente (90°)	Rotate facing (90°)	Girar el frente (90°)	旋转朝向（90°）
+Girar manivela	Turn crank	Girar manivela	转动摇柄
+Acionar motor	Run motor	Accionar motor	启动电机
+Monte o painel 3×3 de 4 a 6 blocos abaixo da viga. Deixe livres os 3 níveis logo abaixo.	Build the 3×3 panel four to six blocks below the beam. Leave the three levels directly beneath it clear.	Construye el panel 3×3 de cuatro a seis bloques bajo la viga. Deja libres los tres niveles justo debajo.	在横梁下方四到六个方块处建造 3×3 面板，正下方三层需保持畅通。
+Alternar sinal	Toggle signal	Alternar señal	切换信号
+Enviar pulso	Send pulse	Enviar pulso	发送脉冲
+Mover pistão	Move piston	Mover pistón	移动活塞
+Acionar dispensador	Activate dispenser	Activar dispensador	激活发射器
+Flechas são disparadas; baldes usam a água da frente. Outros itens são ejetados.	Fires arrows and uses buckets on the water in front. Ejects other items.	Dispara flechas y usa los cubos con el agua de delante. Expulsa los demás objetos.	射出箭矢，并用桶处理前方的水。其他物品会被弹出。
+Atraso do sinal	Signal delay	Retardo de señal	信号延迟
+Receita ativa	Active recipe	Receta activa	当前配方
+Depositar 1	Deposit 1	Depositar 1	存入 1 个
+Depositar até 16	Deposit up to 16	Depositar hasta 16	最多存入 16 个
+Pegar saída	Take output	Recoger salida	取出产物
+Devolver entrada	Return input	Devolver entrada	取回原料
+Puxa itens de cima e envia pela frente. Não consome carga.	Pulls items from above and sends them out the front. Uses no charge.	Recoge objetos de arriba y los envía por delante. No consume carga.	从上方吸取物品并从前方送出。不消耗电量。
+alto	high	alta	高
+baixo	low	baja	低
+por acionamento	per activation	por activación	每次激活
+por movimento do motor	per motor movement	por movimiento del motor	每次电机动作
+por lote	per batch	por lote	每批
+Consumo: %d %s de carga %s.	Uses %d %s of charge %s.	Consumo: %d %s de carga %s.	消耗：%d %s电量（%s）。
+unidade	unit	unidad	单位
+unidades	units	unidades	单位
+Disponível na rede: %d.	Available on the network: %d.	Disponible en la red: %d.	电网可用量：%d。
+Este estoque está vazio.	This storage is empty.	Este almacén está vacío.	库存为空。
+Sem espaço na mochila para estes itens.	There's no room for these items in your inventory.	No hay espacio para estos objetos en tu inventario.	物品栏没有空间容纳这些物品。
+Retirar %d× %s.	Take %d× %s.	Retirar %d× %s.	取出 %d× %s。
+Retirou %d× %s.	Took %d× %s.	Se retiró %d× %s.	已取出 %d× %s。
+vazia	empty	vacío	空
+Tábuas comuns · carvalho	Common planks · oak	Tablas comunes · roble	普通木板 · 橡木
+Tábuas comuns · pinheiro	Common planks · pine	Tablas comunes · pino	普通木板 · 松木
+Tábuas comuns · cerejeira	Common planks · cherry	Tablas comunes · cerezo	普通木板 · 樱木
+Gravetos	Sticks	Palos	木棍
+Blocos de areia	Sand blocks	Bloques de arena	砂块
+Blocos de madeira	Wood blocks	Bloques de madera	木块
+Cascalho de pedregulho	Gravel from cobblestone	Grava a partir de roca	圆石制砂砾
+Areia de cascalho	Sand from gravel	Arena a partir de grava	砂砾制沙
+Névoa das Cerejeiras	Cherry Blossom Mist	Niebla de los cerezos	樱林薄雾
+Horizonte Comprido	The Long Horizon	El largo horizonte	漫长的地平线
+Lago Silencioso	The Silent Lake	El lago silencioso	静谧之湖
+Rastro de Ness	Tracks of Ness	El rastro de Ness	内斯的踪迹
+Selo das Abelhas	Seal of the Bees	Sello de las abejas	蜜蜂之印
+Sinal da Neve	A Sign of Snow	Señal de nieve	雪之征兆
+Pulso da Forja	Pulse of the Forge	Pulso de la forja	熔炉的脉动
+Vento de Cobre	Copper Wind	Viento de cobre	铜风
+Pão da Vila	Village Bread	Pan de la aldea	村庄面包
+Cidra de Outono	Autumn Cider	Sidra de otoño	秋日苹果酒
+Galhos do Cervo	The Deer's Branches	Las ramas del ciervo	鹿角如枝
+A Noz Guardada	The Hidden Nut	La nuez escondida	藏起的坚果
+Marca da Vigia	The Watcher's Mark	La marca del centinela	守望者印记
+Prisma de Vitral	Vitral's Prism	El prisma de Vitral	维特拉尔的棱镜
+Luz do Claustro	Cloister Light	Luz del claustro	回廊之光
+Sino do Zênite	Zenith Bell	La campana del cenit	天顶之钟
+Sal da Bruxa do Brejo	Salt of the Marsh Witch	La sal de la bruja del pantano	沼泽女巫之盐
+Troca Equivalente	Equivalent Exchange	Intercambio equivalente	等价交换
+Jardim de Odran	Odran's Garden	El jardín de Odran	奥德兰的花园
+Terra e Trigo	Earth and Wheat	Tierra y trigo	泥土与小麦
+Deborita Bruta	Raw Deborite	Deborita en bruto	原生德博矿
+Brasão dos Mineiros	The Miners' Crest	El escudo de los mineros	矿工徽记
+Vigia ao Entardecer	Watchtower at Dusk	Atalaya al atardecer	黄昏瞭望塔
+Casa do Clérigo	The Cleric's House	La casa del clérigo	牧师之家
+Observatório do Mago	The Mage's Observatory	El observatorio del mago	法师的观星台
+Faíscas da Ferraria	Sparks from the Smithy	Chispas de la herrería	铁匠铺的火花
+Colheita da Roda-d’Água	Waterwheel Harvest	Cosecha de la rueda hidráulica	水车丰收
+Salto do Esquilo	The Squirrel's Leap	El salto de la ardilla	松鼠一跃
+Cervo e Filhote	Deer and Fawn	Ciervo y cervatillo	鹿与幼鹿
+Cavalos do Prado	Horses of the Meadow	Caballos de la pradera	草甸上的骏马
+O Apiário em Flor	The Apiary in Bloom	El apiario en flor	花开蜂场
+Porto à Luz de Lamparina	Harbor by Lamplight	Puerto a la luz del candil	灯火港湾
+Riacho das Cerejeiras	Cherry Blossom Brook	Arroyo de los cerezos	樱林溪涧
+Ness ao Luar	Ness in Moonlight	Ness a la luz de la luna	月下内斯
+Moinho da Lavanda	Lavender Mill	Molino de lavanda	薰衣草磨坊
+Farol do Passo Nevado	Beacon of the Snowy Pass	Faro del paso nevado	雪岭灯塔
+Vaga-lumes do Brejo	Fireflies of the Marsh	Luciérnagas del pantano	沼泽萤火
+Vento nos Carvalhos	Wind in the Oaks	Viento entre los robles	橡林风声
+Gruta dos Cogumelos	Mushroom Grotto	Gruta de los hongos	蘑菇洞窟
+Manhã dos Pinheiros	Morning in the Pines	Mañana entre los pinos	松林晨曦
+Falésias da Maré	Tidal Cliffs	Acantilados de marea	潮汐崖壁
+Tormenta no Vale	Storm in the Valley	Tormenta en el valle	山谷风暴
+Galeria de Deborita	Deborite Gallery	Galería de deborita	德博矿长廊
+Portão Afundado	The Sunken Gate	El portón hundido	沉没之门
+Curva da Mina	Bend in the Mine	Curva de la mina	矿道转弯
+Bancada do Alquimista	The Alchemist's Bench	El banco del alquimista	炼金术士的工作台
+Nave dos Prismas	Nave of Prisms	Nave de los prismas	棱镜中殿
+O Sono de Brocaço	Brocaço's Slumber	El sueño de Brocaço	布罗卡索的沉眠
+Ponte das Raízes	Bridge of Roots	Puente de raíces	树根之桥
+Profundezas da Fornalha	Depths of the Furnace	Profundidades del horno	熔炉深处
+Jardim da Coroa Caída	Garden of the Fallen Crown	Jardín de la corona caída	落冠花园
+Trilha das Três Luzes	Trail of Three Lights	Sendero de las tres luces	三灯小径
+Jogar em LAN	Play on LAN	Jugar en LAN	局域网游戏
+Jogue em LAN ou numa rede privada Radmin VPN. Mundos LAN ficam separados dos mundos solo.	Play on a local network or a private Radmin VPN network. LAN worlds are separate from solo worlds.	Juega en una red local o en una red privada de Radmin VPN. Los mundos LAN son independientes de los individuales.	通过局域网或私有 Radmin VPN 网络游玩。局域网世界与单人世界分开保存。
+Criar	Create	Crear	创建
+Entrar	Join	Unirse	加入
+Mundo da sala LAN	LAN session world	Mundo de la sesión LAN	局域网会话世界
+Quem hospeda salva as construções, a posição e o estoque de tábuas de cada jogador. O convidado guarda só a chave local de identificação. Sem combate, fabricação ou outros itens.	The host saves each player's builds, position, and plank supply. Guests only store their local identity key. Combat, crafting, and other items are not available.	El anfitrión guarda las construcciones, la posición y las tablas de cada jugador. Los invitados solo guardan su clave local de identificación. No hay combate, fabricación ni otros objetos.	主机保存每位玩家的建筑、位置和木板库存。访客只保存本地身份密钥。此模式不支持战斗、合成或其他物品。
+Deixe em branco para sortear	Leave blank for a random seed	Déjalo en blanco para generar una semilla al azar	留空则使用随机种子
+Ex.: 192.168.1.24, 127.0.0.1 ou 26.x.x.x	E.g. 192.168.1.24, 127.0.0.1, or 26.x.x.x	Ej.: 192.168.1.24, 127.0.0.1 o 26.x.x.x	例如：192.168.1.24、127.0.0.1 或 26.x.x.x
+Vazio: LAN automática. Para Radmin VPN, use seu 26.x.x.x	Leave blank for automatic LAN. With Radmin VPN, enter your 26.x.x.x address	En blanco para LAN automática. Con Radmin VPN, usa tu dirección 26.x.x.x	留空则自动选择局域网。使用 Radmin VPN 时，输入你的 26.x.x.x 地址
+Cole o convite que o anfitrião enviou	Paste the invite sent by the host	Pega la invitación enviada por el anfitrión	粘贴主机发来的邀请
+Semente do mapa (opcional)	World seed (optional)	Semilla del mundo (opcional)	世界种子（可选）
+IPv4 da sua interface (opcional)	Your network adapter's IPv4 (optional)	IPv4 de tu adaptador de red (opcional)	你的网络适配器 IPv4 地址（可选）
+IPv4 de quem criou a sessão	Host's IPv4 address	Dirección IPv4 del anfitrión	主机的 IPv4 地址
+Porta TCP	TCP port	Puerto TCP	TCP 端口
+Convite seguro (obrigatório)	Secure invite (required)	Invitación segura (obligatoria)	安全邀请（必填）
+Total de jogadores, incluindo você (2 a 24)	Total players, including you (2–24)	Total de jugadores, incluido tú (2–24)	玩家总数，含你自己（2–24）
+Criar sala	Host session	Crear sesión	创建会话
+Reabrir sala	Reopen session	Reabrir sesión	重新开启会话
+Entrar na sala	Join session	Unirse a la sesión	加入会话
+Semente %d	Seed %d	Semilla %d	种子 %d
+Não foi possível carregar a lista de mundos LAN.	Could not load the LAN world list.	No se pudo cargar la lista de mundos LAN.	无法加载局域网世界列表。
+No menu de pausa, use Copiar convite individual. Envie um código diferente a cada convidado, junto com seu IPv4 e porta. Acima de 7 jogadores, a lotação é experimental.	In the pause menu, select Copy individual invite. Send a different code to each guest with your IPv4 address and port. Sessions with more than 7 players are experimental.	En el menú de pausa, elige Copiar invitación individual. Envía un código distinto a cada invitado junto con tu dirección IPv4 y tu puerto. Las sesiones de más de 7 jugadores son experimentales.	在暂停菜单中选择「复制个人邀请」。向每位访客发送不同的代码，并附上你的 IPv4 地址和端口。超过 7 人的会话目前处于实验阶段。
+Use o IPv4, a porta e seu convite individual enviado pelo anfitrião. No Radmin VPN, entrem primeiro na mesma rede privada.	Enter the host's IPv4 address, port, and your individual invite. On Radmin VPN, first join the same private network.	Usa la dirección IPv4 y el puerto del anfitrión, junto con tu invitación individual. Con Radmin VPN, conéctense primero a la misma red privada.	输入主机的 IPv4 地址、端口和你的个人邀请。使用 Radmin VPN 时，先加入同一个私有网络。
+Cancelar e voltar	Cancel and go back	Cancelar y volver	取消并返回
+Erro: %s	Error: %s	Error: %s	错误：%s
+A sessão LAN não está disponível nesta versão.	LAN sessions are unavailable in this version.	Las sesiones LAN no están disponibles en esta versión.	此版本不支持局域网会话。
+Informe uma porta de 1 a 65535.	Enter a port from 1 to 65535.	Introduce un puerto entre 1 y 65535.	请输入 1 到 65535 之间的端口。
+Informe o IPv4 da sua interface LAN ou do Radmin VPN (26.x.x.x), ou deixe em branco.	Enter the IPv4 address of your LAN or Radmin VPN adapter (26.x.x.x), or leave it blank.	Introduce la dirección IPv4 de tu adaptador LAN o Radmin VPN (26.x.x.x), o déjala en blanco.	输入局域网或 Radmin VPN 适配器的 IPv4 地址（26.x.x.x），也可留空。
+Informe um total de 2 a 24 jogadores, contando o anfitrião.	Enter a total of 2 to 24 players, including the host.	Introduce un total de 2 a 24 jugadores, incluido el anfitrión.	请输入 2 到 24 人的总人数，包括主机玩家。
+Informe uma semente inteira entre −2147483648 e 2147483647, ou deixe em branco.	Enter an integer seed between −2147483648 and 2147483647, or leave it blank.	Introduce una semilla entera entre −2147483648 y 2147483647, o déjala en blanco.	输入 −2147483648 到 2147483647 之间的整数种子，也可留空。
+Informe um IPv4 de LAN, 127.0.0.1 para o mesmo computador ou 26.x.x.x do Radmin VPN.	Enter a LAN IPv4 address, 127.0.0.1 for the same computer, or a Radmin VPN address (26.x.x.x).	Introduce una dirección IPv4 de LAN, 127.0.0.1 para el mismo equipo o una dirección de Radmin VPN (26.x.x.x).	输入局域网 IPv4 地址、同一台电脑的 127.0.0.1，或 Radmin VPN 地址（26.x.x.x）。
+Cole o convite seguro que o anfitrião enviou.	Paste the secure invite sent by the host.	Pega la invitación segura enviada por el anfitrión.	粘贴主机发送的安全邀请。
+Criando sala na porta %d…	Hosting a session on port %d…	Creando una sesión en el puerto %d…	正在端口 %d 创建会话…
+Reabrindo sala na porta %d…	Reopening the session on port %d…	Reabriendo la sesión en el puerto %d…	正在端口 %d 重新开启会话…
+Conectando a %s:%d…	Connecting to %s:%d…	Conectando a %s:%d…	正在连接 %s:%d…
+Convite inválido. Confira o código ou peça um novo ao anfitrião.	Invalid invite. Check the code or ask the host for a new one.	Invitación no válida. Revisa el código o pide otro al anfitrión.	邀请无效。请检查代码，或向主机索取新邀请。
+Não foi possível entrar na sala (%s).	Could not join the session (%s).	No se pudo unir a la sesión (%s).	无法加入会话（%s）。
+Não foi possível criar a sala (%s).	Could not host the session (%s).	No se pudo crear la sesión (%s).	无法创建会话（%s）。
+Não foi possível reabrir a sala (%s).	Could not reopen the session (%s).	No se pudo reabrir la sesión (%s).	无法重新开启会话（%s）。
+Não foi possível gerar outro convite.	Could not generate another invite.	No se pudo generar otra invitación.	无法生成新的邀请。
+Convite copiado. Envie só à pessoa convidada.	Invite copied. Share it only with the invited player.	Invitación copiada. Compártela solo con la persona invitada.	已复制邀请。请仅发送给受邀玩家。
+Aparência	Appearance	Aspecto	外观
+Vestuário	Clothing	Vestuario	服装
+Pintura	Painting	Pintura	绘制
+Perfis	Profiles	Perfiles	档案
+Pele	Skin	Piel	肤色
+Cabelo	Hair	Cabello	头发
+Olhos	Eyes	Ojos	眼睛
+Túnica	Tunic	Túnica	束腰外衣
+Calça	Trousers	Pantalones	长裤
+Bordado	Embroidery	Bordado	刺绣
+Raspado	Shaved	Rapado	剃光
+Curto	Short	Corto	短发
+Franja	Fringe	Flequillo	刘海
+Longo	Long	Largo	长发
+Coque	Bun	Moño	发髻
+Trança	Braid	Trenza	辫子
+Sem barba	Clean-shaven	Sin barba	无胡须
+Bigode	Moustache	Bigote	小胡子
+Barba curta	Short beard	Barba corta	短胡须
+Barba cheia	Full beard	Barba abundante	络腮胡
+Rosto	Face	Rostro	脸部
+Mangas	Sleeves	Mangas	衣袖
+Luvas	Gloves	Guantes	手套
+Gibão	Doublet	Jubón	紧身短上衣
+Avental	Apron	Delantal	围裙
+Colete	Vest	Chaleco	马甲
+Faixa	Sash	Fajín	腰带
+Casaco	Coat	Abrigo	外套
+Camponês	Peasant	Campesino	农民
+Lenhador	Woodcutter	Leñador	樵夫
+Caçador	Hunter	Cazador	猎人
+Mercador	Merchant	Mercader	商人
+Explorador	Explorer	Explorador	探险家
+Nobre	Noble	Noble	贵族
+Alquimista	Alchemist	Alquimista	炼金术士
+Viajante	Traveler	Viajero	旅行者
+Fixar	Lock	Bloquear	锁定
+Corte	Haircut	Peinado	发型
+Barba	Beard	Barba	胡须
+Luvas de couro	Leather gloves	Guantes de cuero	皮手套
+Sortear cores livres	Randomize unlocked colors	Aleatorizar colores desbloqueados	随机未锁定的颜色
+Peça principal	Main garment	Prenda principal	主服装
+Estilos prontos	Preset styles	Estilos predefinidos	预设风格
+As cores fixadas e a pintura são mantidas.	Locked colors and paint are kept.	Se conservan los colores bloqueados y la pintura.	保留锁定的颜色和绘制内容。
+Restaurar	Reset	Restablecer	重置
+Importar PNG	Import PNG	Importar PNG	导入 PNG
+Exportar PNG	Export PNG	Exportar PNG	导出 PNG
+Aplicar	Apply	Aplicar	应用
+Arraste para girar	Drag to rotate	Arrastra para girar	拖动旋转
+Lápis	Pencil	Lápiz	铅笔
+Borracha	Eraser	Goma	橡皮
+Conta-gotas	Eyedropper	Cuentagotas	吸管
+Balde	Fill bucket	Cubo de relleno	填色桶
+Espelhar	Mirror	Reflejar	镜像
+Desfazer	Undo	Deshacer	撤销
+Refazer	Redo	Rehacer	重做
+A borracha revela a cor original da peça.	The eraser reveals the part's original color.	La goma revela el color original de la pieza.	橡皮会显露部件的原始颜色。
+PNG exportado.	PNG exported.	PNG exportado.	已导出 PNG。
+Não foi possível escrever o PNG.	Could not write the PNG file.	No se pudo guardar el archivo PNG.	无法写入 PNG 文件。
+Escolha um PNG de 256 × 256 px com até 1 MB.	Choose a 256 × 256 px PNG up to 1 MB.	Elige un PNG de 256 × 256 px de hasta 1 MB.	请选择 256 × 256 像素且不超过 1 MB 的 PNG。
+Pintura importada. Use a borracha para revelar as cores de base.	Paint imported. Use the eraser to reveal the base colors.	Pintura importada. Usa la goma para revelar los colores base.	已导入绘画。使用橡皮可显露底色。
+Falha ao salvar. Verifique o espaço disponível.	Could not save. Check your available disk space.	No se pudo guardar. Comprueba el espacio disponible.	保存失败。请检查可用磁盘空间。
+Minhas skins	My skins	Mis aspectos	我的皮肤
+Nome do perfil	Profile name	Nombre del perfil	档案名称
+Salvar cópia	Save a copy	Guardar copia	保存副本
+Carregar no rascunho	Load into draft	Cargar en el borrador	载入草稿
+Carregar substitui o rascunho. Aplicar muda a skin ativa.	Loading replaces the draft. Apply changes the active skin.	Cargar sustituye el borrador. Aplicar cambia el aspecto activo.	载入会替换草稿。应用会更改当前皮肤。
+Cancelar mantém as mudanças feitas na lista.	Cancel keeps any changes made to the profile list.	Cancelar conserva los cambios en la lista de perfiles.	取消时会保留档案列表的更改。
+Excluir perfil	Delete profile	Eliminar perfil	删除档案
+Biblioteca inválida. O arquivo foi preservado.	Invalid library. The file was preserved.	Biblioteca no válida. Se conservó el archivo.	皮肤库无效。原文件已保留。
+Selecione o perfil a renomear.	Select the profile you want to rename.	Selecciona el perfil que quieres renombrar.	请选择要重命名的档案。
+Perfil renomeado.	Profile renamed.	Perfil renombrado.	档案已重命名。
+Cópia salva.	Copy saved.	Copia guardada.	副本已保存。
+Selecione um perfil.	Select a profile.	Selecciona un perfil.	请选择一个档案。
+Rascunho carregado. Clique em Aplicar para usar.	Draft loaded. Select Apply to use it.	Borrador cargado. Selecciona Aplicar para usarlo.	草稿已载入。选择「应用」即可使用。
+Selecione o perfil a excluir.	Select the profile you want to delete.	Selecciona el perfil que quieres eliminar.	请选择要删除的档案。
+Excluir “%s” permanentemente?	Permanently delete “%s”?	¿Eliminar «%s» de forma permanente?	永久删除「%s」吗？
+Perfil excluído.	Profile deleted.	Perfil eliminado.	档案已删除。
+Digite um nome de 1 a 32 caracteres.	Enter a name from 1 to 32 characters.	Introduce un nombre de entre 1 y 32 caracteres.	请输入 1 到 32 个字符的名称。
+Perfil inválido.	Invalid profile.	Perfil no válido.	档案无效。
+Limite de 48 perfis atingido.	The limit of 48 profiles has been reached.	Se ha alcanzado el límite de 48 perfiles.	已达到 48 个档案的上限。
+Já existe um perfil com esse nome.	A profile with that name already exists.	Ya existe un perfil con ese nombre.	已存在同名档案。
+Não foi possível gravar a biblioteca.	Could not save the skin library.	No se pudo guardar la biblioteca de aspectos.	无法保存皮肤库。
+Atlas PNG	PNG atlas	Atlas PNG	PNG 纹理图集
+Arquivo de mundo inválido ou de versão incompatível.	World file is invalid or from an incompatible version.	El archivo del mundo no es válido o pertenece a una versión incompatible.	世界文件无效或来自不兼容的版本。
+Sessão LAN segura	Secure LAN session	Sesión LAN segura	安全局域网会话
+Selecione um IP 26.x que esteja ativo neste computador.	Select an active 26.x IP address on this computer.	Selecciona una dirección IP 26.x activa en este equipo.	请选择此电脑上有效的 26.x IP 地址。
+Selecione um IP privado que esteja ativo neste computador.	Select an active private IP address on this computer.	Selecciona una dirección IP privada activa en este equipo.	请选择此电脑上有效的私有 IP 地址。
+Conecte o Radmin VPN antes de usar um endereço 26.x.	Connect to Radmin VPN before using a 26.x address.	Conecta Radmin VPN antes de usar una dirección 26.x.	使用 26.x 地址前，请先连接 Radmin VPN。
+Convite LAN inválido.	Invalid LAN invite.	Invitación LAN no válida.	局域网邀请无效。
+Não foi possível abrir a identidade local de visitante.	Could not load the local guest identity.	No se pudo abrir la identidad local del invitado.	无法加载本地访客身份。
+Use o convite do anfitrião para entrar pela rede.	Use the host's invite to join over the network.	Usa la invitación del anfitrión para unirte por la red.	请使用主机的邀请通过网络加入。
+Conectando ao anfitrião com o convite seguro…	Connecting to the host with the secure invite…	Conectando al anfitrión con la invitación segura…	正在使用安全邀请连接主机…
+Conectando ao teste local…	Connecting to the local test session…	Conectando a la sesión de prueba local…	正在连接本地测试会话…
+Não foi possível conectar ao anfitrião LAN.	Could not connect to the LAN host.	No se pudo conectar al anfitrión LAN.	无法连接到局域网主机。
+O anfitrião LAN desconectou.	The LAN host disconnected.	El anfitrión LAN se desconectó.	局域网主机已断开连接。
+A sessão LAN não respondeu a tempo.	The LAN session did not respond in time.	La sesión LAN no respondió a tiempo.	局域网会话响应超时。
+A oferta do anfitrião LAN é incompatível.	The LAN host's session offer is incompatible.	La oferta de sesión del anfitrión LAN no es compatible.	局域网主机发出的会话请求不兼容。
+Conectado à sessão LAN.	Connected to the LAN session.	Conectado a la sesión LAN.	已连接局域网会话。
+Perfil de visitante incompatível.	Incompatible guest profile.	Perfil de invitado incompatible.	访客档案不兼容。
+Alteração de terreno LAN incompatível.	Incompatible LAN terrain change.	Cambio de terreno LAN incompatible.	局域网地形更改不兼容。
+Não foi possível abrir o mundo isolado da sessão local.	Could not open the separate world for this LAN session.	No se pudo abrir el mundo separado de esta sesión LAN.	无法打开此局域网会话的独立世界。
+Não foi possível salvar a sessão. O mundo continua aberto.	Could not save the session. The world is still open.	No se pudo guardar la sesión. El mundo sigue abierto.	无法保存会话。世界仍然开启。

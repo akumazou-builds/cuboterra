@@ -275,7 +275,7 @@ func _unload_chunk(key: Vector2i) -> void:
         return
     if not _lan_overlay_enabled and ch.modified and world_dir != "" and ch.state == 1:
         if not Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks, _chunk_format):
-            storage_warning.emit("Falha ao salvar o terreno %s. Alterações mantidas em memória." % key)
+            storage_warning.emit(tr("Falha ao salvar o terreno %s. Alterações mantidas em memória.") % key)
             return
     if ch.root != null:
         ch.root.queue_free()
@@ -557,7 +557,7 @@ func _apply_gen(r: Dictionary) -> void:
     var data = r["chunk"]
     ch.storage_error = data.storage_error
     if ch.storage_error != OK:
-        storage_warning.emit("Trecho %s ilegível. Terreno provisório protegido contra edição." % key)
+        storage_warning.emit(tr("Trecho %s ilegível. Terreno provisório protegido contra edição.") % key)
     ch.blocks = data.blocks
     ch.top_hard = data.top_hard
     ch.top_soft = data.top_soft
@@ -1514,4 +1514,4 @@ func save_modified_chunks() -> int:
     return n
 
 func debug_counts() -> String:
-    return "chunks %d (dados %d, malha %d) · aguardando GPU %d" % [chunks.size(), _ready_count, _meshed_count, _mesh_uploads.size()]
+    return tr("chunks %d (dados %d, malha %d) · aguardando GPU %d") % [chunks.size(), _ready_count, _meshed_count, _mesh_uploads.size()]

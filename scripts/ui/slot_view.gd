@@ -116,7 +116,7 @@ func set_selected(v: bool) -> void:
 static func protection_label(level: int) -> String:
     if level <= 0 or level >= PROTECTION_LEVELS.size():
         return ""
-    return "Proteção %s" % PROTECTION_LEVELS[level]
+    return String(TranslationServer.translate("Proteção %s")) % PROTECTION_LEVELS[level]
 
 
 func set_stack(s) -> void:
@@ -140,13 +140,7 @@ func set_stack(s) -> void:
         if painted!=null:
             _icon.texture = painted
     _count.text = str(s.count) if s.count > 1 else ""
-    tooltip_text = ItemDB.item_name(s.id)
-    var protection := protection_label(s.protection)
-    if not protection.is_empty():
-        tooltip_text += "\n" + protection
-    var bonus := roundi((ItemDB.enchantability(s.id) - 1.0) * 100.0)
-    if bonus > 0:
-        tooltip_text += "\nEncantabilidade: +%d%% de efeito de Proteção" % bonus
+    _refresh_tooltip()
     var md: int = ItemDB.max_durability(s.id)
     if md > 0 and s.durability < md:
         var ratio: float = clampf(float(s.durability) / float(md), 0.0, 1.0)
@@ -157,6 +151,23 @@ func set_stack(s) -> void:
     else:
         _bar_bg.visible = false
         _bar_fill.visible = false
+
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_TRANSLATION_CHANGED:
+        _refresh_tooltip()
+
+
+func _refresh_tooltip() -> void:
+    if stack == null:
+        return
+    tooltip_text = ItemDB.item_name(stack.id)
+    var protection := protection_label(stack.protection)
+    if not protection.is_empty():
+        tooltip_text += "\n" + protection
+    var bonus := roundi((ItemDB.enchantability(stack.id) - 1.0) * 100.0)
+    if bonus > 0:
+        tooltip_text += "\n" + tr("Encantabilidade: +%d%% de efeito de Proteção") % bonus
 
 
 static func is_item_click(button: int) -> bool:

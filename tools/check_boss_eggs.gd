@@ -109,7 +109,7 @@ func _run() -> void:
     var health: float = scene.stats.health
     for index in SCRIPTS.size():
         var egg := Ids.BOSS_EGG_FIRST + index
-        var label := Items.item_name(egg)
+        var label := Items.raw_item_name(egg)
         _point_at_pad()
         await _wait(_is_aimed)
         _select_item(egg)

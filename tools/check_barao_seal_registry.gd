@@ -28,7 +28,7 @@ func _run() -> void:
     var tile := Items.icon_tile(id)
     check(id == 392 and Ids.VITRAL_SEAL == 391 and Ids.BROTA_SEAL == 390 and Ids.BROCACO_SEAL == 389 and Ids.MILK == 388, "selo 392 sem renumerar os quatro IDs vizinhos")
     check(Items.is_valid(id) and not Items.is_block(id) and not Blocks.is_valid(id), "material registrado, não pertence à grade de blocos")
-    check(Items.item_name(id) == "Selo da Maré" and Items.max_stack(id) == 1,
+    check(Items.raw_item_name(id) == "Selo da Maré" and Items.max_stack(id) == 1,
         "nome e pilha unitária corretos")
     check(Items.ITEMS[id].kind == Items.KIND_MATERIAL and not Items.is_tool_item(id)
         and Items.armor_piece(id) < 0 and Items.max_durability(id) == 0

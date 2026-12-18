@@ -65,12 +65,12 @@ func setup(voxel_world: Node3D, restored: Dictionary, weather_system: Node = nul
 
 func cycle(cell: Vector3i) -> String:
     if not _valid_cell(cell) or _world == null or not _world.is_simulation_active(cell.x, cell.z):
-        return "Módulo fora da área ativa."
+        return tr("Módulo fora da área ativa.")
     if not _is_module(_world.get_block(cell.x, cell.y, cell.z)):
         return ""
     if not _nodes.has(cell):
         if not _remember(cell):
-            return "Limite de %d módulos no mundo. Este condutor está inativo." % MAX_NODES
+            return tr("Limite de %d módulos no mundo. Este condutor está inativo.") % MAX_NODES
         _enable(cell)
     var row: Dictionary = _nodes[cell]
     var previous := int(row.role)
@@ -87,8 +87,8 @@ func cycle(cell: Vector3i) -> String:
         _darken[cell] = true
     _queue_settle()
     if next == Grid.GENERATOR or next == Grid.HYDRO:
-        return "Módulo elétrico: %s · produção %d/s" % [_MODE_LABELS[next], _read_output(cell, next)]
-    return "Módulo elétrico: %s" % _MODE_LABELS[next]
+        return tr("Módulo elétrico: %s · produção %d/s") % [tr(_MODE_LABELS[next]), _read_output(cell, next)]
+    return tr("Módulo elétrico: %s") % tr(_MODE_LABELS[next])
 
 
 func role_at(cell: Vector3i) -> int:

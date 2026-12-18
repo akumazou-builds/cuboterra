@@ -205,7 +205,8 @@ func _make_marker(cell: Vector3i, kind: String) -> Node3D:
     model.configure(&"key" if kind == "key" else &"seal", true)
     marker.add_child(model)
     var clue := Label3D.new()
-    clue.text = "Chave da mina\nBotão direito" if kind == "key" else "Selo do Sino Partido\nBotão direito"
+    clue.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
+    clue.text = tr("Chave da mina\nBotão direito") if kind == "key" else tr("Selo do Sino Partido\nBotão direito")
     clue.position.y = 0.95
     clue.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     clue.font_size = 36
@@ -290,6 +291,7 @@ func summon_at(point: Vector3, region: Vector2i, practice := false) -> void:
     if not practice:
         actor.defeated.connect(_on_victory.bind(actor, region))
     var label := Label3D.new()
+    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
     label.position.y = 2.1
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.font_size = 42
@@ -299,7 +301,7 @@ func summon_at(point: Vector3, region: Vector2i, practice := false) -> void:
     label.text = "Brocaço  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
     actor.damaged.connect(func(_damage: float) -> void:
         if boss == actor and not actor.is_queued_for_deletion():
-            label.text = "Brocaço  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else "Brocaço derrotado")
+            label.text = "Brocaço  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else tr("Brocaço derrotado"))
     if not practice:
         game.mobs.encounter_actor = actor
     game.hud.add_message("Brocaço acordou!")

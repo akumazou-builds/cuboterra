@@ -1068,6 +1068,8 @@ func _physics_process(delta: float) -> void:
         speed = SWIM_SPEED
     elif sprinting:
         speed = SPRINT_SPEED
+    if stats != null and not flying:
+        speed *= stats.movement_effect_factor()
     var steer_swim: bool = in_water and not flying and want_sprint and not want_sneak and dir_in.y < -0.01
     var wish: Vector3 = global_transform.basis * Vector3(dir_in.x, 0.0, dir_in.y)
     if steer_swim:
@@ -1188,11 +1190,12 @@ func consume_jump_critical() -> bool:
 func _launch_jump(momentum: Vector2) -> void:
     var impulse: Vector2 = momentum
     if sprinting:
-        impulse = (momentum * (SPRINT_JUMP_SPEED / SPRINT_SPEED)).limit_length(SPRINT_JUMP_SPEED)
+        var sprint_cap: float = SPRINT_JUMP_SPEED * (stats.movement_effect_factor() if stats != null else 1.0)
+        impulse = (momentum * (SPRINT_JUMP_SPEED / SPRINT_SPEED)).limit_length(sprint_cap)
     velocity.x = impulse.x
     velocity.z = impulse.y
     _launch_speed = impulse.length()
-    velocity.y = JUMP_V
+    velocity.y = JUMP_V + (stats.jump_effect_bonus() if stats != null else 0.0)
     _critical_jump = true
     jumped.emit()
     if stats != null:
@@ -1245,7 +1248,7 @@ func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
         stats.add_exhaustion(moved * 0.1)
     # afogamento
     if stats != null and stats.enabled:
-        if head_in_water and stats.breath_seconds > 0.0:
+        if head_in_water and stats.can_breathe_underwater():
             _drown_timer = 0.0
         elif head_in_water:
             stats.air = maxf(0.0, stats.air - delta)

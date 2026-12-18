@@ -178,3 +178,13 @@ Catálogo, chaves de save e opacidade dos quadros originais foram preservados.
 A textura é aberta só quando uma obra é usada ou visualizada no seletor.
 Os três atlas novos foram gerados para o Cuboterra e separados e ajustados
 ao formato final pelo gerador `tools/gen_painting_expansion.py`.
+
+
+## Segundo passe: idioma dentro do jogo e chat
+
+O catálogo passou a incluir F3, inventário, nomes de itens e blocos,
+equipamentos, ferraria, comércio, estações, diálogos, chefes, pinturas e
+retornos de ações do mundo. Inglês é o padrão para novos perfis; perfis
+existentes preservam a língua selecionada. A fonte CJK empacotada acompanha
+o catálogo. O chat inclui sintaxe Java em um subconjunto documentado,
+sem mudar privilégios da LAN. Veja [COMANDOS.md](COMANDOS.md).

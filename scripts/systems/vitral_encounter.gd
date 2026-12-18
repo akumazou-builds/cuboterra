@@ -144,7 +144,7 @@ func _prepare(candidate: Dictionary = {}, resolved: bool = false) -> void:
     gem.position.y = 0.29
     gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     pedestal.add_child(gem)
-    var label := _make_label("Vitral\nBotão direito para desafiar", 0.83, 36)
+    var label := _make_label(tr("Vitral\nBotão direito para desafiar"), 0.83, 36)
     pedestal.add_child(label)
     add_child(pedestal)
 
@@ -192,7 +192,7 @@ func _summon() -> void:
     actor.damaged.connect(func(_amount: float) -> void:
         if boss == actor:
             label.text = ("Vitral  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
-                if actor.hp > 0.0 else "Vitral derrotado"))
+                if actor.hp > 0.0 else tr("Vitral derrotado")))
     if not creative_practice:
         game.mobs.encounter_actor = actor
     _awake = false
@@ -202,6 +202,7 @@ func _summon() -> void:
 
 func _make_label(value: String, height: float, size: int) -> Label3D:
     var label := Label3D.new()
+    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
     label.position.y = height
     label.text = value
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

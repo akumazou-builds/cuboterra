@@ -236,7 +236,7 @@ func _build_visual(box: VBoxContainer) -> void:
     var dialog := FileDialog.new()
     dialog.access = FileDialog.ACCESS_FILESYSTEM
     dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-    dialog.add_filter("*.png","Atlas PNG")
+    dialog.add_filter("*.png",tr("Atlas PNG"))
     add_child(dialog)
     box.add_child(browse)
     box.add_child(restored)

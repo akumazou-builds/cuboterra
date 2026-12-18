@@ -89,6 +89,7 @@ func setup(town: Node3D, identity: Dictionary, door: Vector3i, job: Vector3i, pl
     add_child(_label)
     _label.position.y = who.height + .37
     _label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    _label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
     _label.font_size = 27
     _label.outline_size = 7
     _label.pixel_size = .005
@@ -356,7 +357,7 @@ func greet(point: Vector3) -> void:
 
 func say(line: String) -> void:
     _speaking = 2.5
-    _label.text = "%s · %s\n%s" % [who.full_name, who.job, line]
+    _label.text = "%s · %s\n%s" % [who.full_name, tr(who.job), tr(line)]
     _label.show()
 
 

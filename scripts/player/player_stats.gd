@@ -11,6 +11,16 @@ const BREATH_DURATION := 30.0
 const WARD_DURATION := 20.0
 const WARD_DAMAGE_FACTOR := 0.80
 
+# Command effects are separate from bottled alchemy and use canonical IDs.
+const EFFECT_MIN_SECONDS := 1.0
+const EFFECT_MAX_SECONDS := 3600.0
+const EFFECT_MAX_AMPLIFIER := 4
+const EFFECTS := [
+    "speed", "slowness", "jump_boost", "water_breathing", "resistance",
+    "regeneration", "poison", "instant_health", "instant_damage",
+]
+var _command_effects: Dictionary = {}
+
 var health: float = 20.0
 var hunger: float = 20.0
 var exhaustion: float = 0.0
@@ -38,6 +48,7 @@ func reset() -> void:
     dead = false
     breath_seconds = 0.0
     ward_seconds = 0.0
+    _command_effects.clear()
     changed.emit()
 
 
@@ -46,11 +57,19 @@ func damage(amount: float, ignore_invuln: bool = false) -> bool:
         return false
     if invuln > 0.0 and not ignore_invuln:
         return false
-    health = maxf(0.0, health - amount * (WARD_DAMAGE_FACTOR if ward_seconds > 0.0 else 1.0))
+    var factor: float = WARD_DAMAGE_FACTOR if ward_seconds > 0.0 else 1.0
+    var resistance := effect_level("resistance")
+    if resistance >= 0:
+        # A stronger command Resistance wins; it never compounds with native Ward.
+        factor = minf(factor, float(4 - resistance) * 0.2)
+        if factor <= 0.0:
+            return false
+    health = maxf(0.0, health - amount * factor)
     invuln = 0.5
     changed.emit()
     if health <= 0.0:
         dead = true
+        _command_effects.clear()
         died.emit()
     return true
 
@@ -70,6 +89,111 @@ func eat(points: float) -> void:
 func add_exhaustion(v: float) -> void:
     if enabled and not dead:
         exhaustion += v
+
+
+## Amplifiers are zero-based. Effects affect this player, never mounts or LAN peers.
+func give_effect(id: String, seconds: float, amplifier: int = 0) -> bool:
+    if (dead or not id in EFFECTS or not is_finite(seconds) or seconds < EFFECT_MIN_SECONDS
+            or seconds > EFFECT_MAX_SECONDS or amplifier < 0 or amplifier > EFFECT_MAX_AMPLIFIER):
+        return false
+    if id == "instant_health":
+        heal(float(4 << amplifier))
+        return true
+    if id == "instant_damage":
+        return damage(float(6 << amplifier), true)
+    _command_effects[id] = {"seconds": seconds, "amplifier": amplifier, "elapsed": 0.0}
+    if id == "water_breathing":
+        air = MAX_AIR
+    changed.emit()
+    return true
+
+
+func clear_effect(id: String = "") -> bool:
+    if id.is_empty():
+        if _command_effects.is_empty():
+            return false
+        _command_effects.clear()
+    elif not _command_effects.erase(id):
+        return false
+    changed.emit()
+    return true
+
+
+func effect_level(id: String) -> int:
+    if not _command_effects.has(id):
+        return -1
+    return int(_command_effects[id].amplifier)
+
+
+func movement_effect_factor() -> float:
+    if _command_effects.is_empty():
+        return 1.0
+    return (1.0 + 0.2 * (effect_level("speed") + 1)) * (1.0 - 0.15 * (effect_level("slowness") + 1))
+
+
+func jump_effect_bonus() -> float:
+    return 0.45 * (effect_level("jump_boost") + 1)
+
+
+func can_breathe_underwater() -> bool:
+    return breath_seconds > 0.0 or effect_level("water_breathing") >= 0
+
+
+func _tick_command_effects(delta: float) -> void:
+    var expired := false
+    for id: String in _command_effects.keys():
+        var effect: Dictionary = _command_effects[id]
+        var step := minf(delta, float(effect.seconds))
+        if enabled and (id == "regeneration" or id == "poison"):
+            # Convert game ticks (20 per second) into a bounded pulse count.
+            var period := _period_seconds(id, int(effect.amplifier))
+            effect.elapsed = float(effect.elapsed) + step
+            var pulses := floori(float(effect.elapsed) / period)
+            if pulses > 0:
+                effect.elapsed = float(effect.elapsed) - period * float(pulses)
+                if id == "regeneration" and health < MAX_HEALTH:
+                    heal(float(pulses))
+                elif id == "poison" and health > 1.0:
+                    # Poison cannot finish the player, even if a frame spans several pulses.
+                    damage(minf(health - 1.0, float(pulses)), true)
+        effect.seconds = float(effect.seconds) - step
+        if float(effect.seconds) <= 0.0:
+            _command_effects.erase(id)
+            expired = true
+    if expired:
+        changed.emit()
+
+
+static func _period_seconds(id: String, amplifier: int) -> float:
+    return float(maxi(1, (50 if id == "regeneration" else 25) >> amplifier)) / 20.0
+
+
+func save_command_effects() -> Dictionary:
+    return {} if dead else _command_effects.duplicate(true)
+
+
+func restore_command_effects(data: Variant) -> void:
+    _command_effects.clear()
+    if dead or not data is Dictionary:
+        return
+    for id: String in EFFECTS:
+        if id.begins_with("instant_"):
+            continue
+        var effect: Variant = data.get(id)
+        if not effect is Dictionary:
+            continue
+        var seconds := _read_duration(effect.get("seconds"), EFFECT_MAX_SECONDS)
+        var raw_amplifier: Variant = effect.get("amplifier")
+        if not raw_amplifier is int and not raw_amplifier is float:
+            continue
+        var level := float(raw_amplifier)
+        if seconds > 0.0 and is_finite(level) and level == floorf(level) and level >= 0.0 and level <= EFFECT_MAX_AMPLIFIER:
+            var amplifier := int(level)
+            _command_effects[id] = {
+                "seconds": seconds,
+                "amplifier": amplifier,
+                "elapsed": _read_duration(effect.get("elapsed"), _period_seconds(id, amplifier) - 0.000001),
+            }
 
 
 func save_brewing_effects() -> Dictionary:
@@ -99,9 +223,12 @@ func tick(delta: float, difficulty: int) -> void:
         breath_seconds = maxf(0.0, breath_seconds - delta)
     if ward_seconds > 0.0:
         ward_seconds = maxf(0.0, ward_seconds - delta)
+    if enabled:
+        invuln = maxf(0.0, invuln - delta)
+    if not _command_effects.is_empty():
+        _tick_command_effects(delta)
     if not enabled:
         return
-    invuln = maxf(0.0, invuln - delta)
     if difficulty == 0:
         hunger = MAX_HUNGER
         exhaustion = 0.0

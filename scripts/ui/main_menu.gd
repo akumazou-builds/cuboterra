@@ -191,11 +191,14 @@ func _refresh_locale() -> void:
     for index in BIOME_SIZES.size():
         _biomes.set_item_text(index, tr(BIOME_SIZES[index]))
     _rd_label.text = tr("%d chunks") % int(_rd_slider.value)
-    _dlg_delete.get_ok_button().text = "Excluir"
-    _dlg_delete.get_cancel_button().text = "Cancelar"
-    _dlg_rename.get_ok_button().text = "Renomear"
-    _dlg_rename.get_cancel_button().text = "Cancelar"
-    _dlg_info.get_ok_button().text = "Fechar"
+    _dlg_delete.title = tr("Excluir mundo")
+    _dlg_delete.get_ok_button().text = tr("Excluir")
+    _dlg_delete.get_cancel_button().text = tr("Cancelar")
+    _dlg_rename.title = tr("Renomear mundo")
+    _dlg_rename.get_ok_button().text = tr("Renomear")
+    _dlg_rename.get_cancel_button().text = tr("Cancelar")
+    _dlg_info.title = tr("Informações do mundo")
+    _dlg_info.get_ok_button().text = tr("Fechar")
     if _screens["worlds"].visible:
         _refresh_worlds()
 
@@ -208,7 +211,7 @@ func _show_screen(screen_name: String) -> void:
 
 
 func _toast_msg(text: String) -> void:
-    _toast.text = text
+    _toast.text = tr(text)
     _toast_t = 4.0
 
 
@@ -427,7 +430,7 @@ func _world_card(w: Dictionary) -> Control:
     h.add_child(grid)
     if w.has("error"):
         info.add_child(_world_name_label(str(w["name"]), 20, UI.DANGER))
-        var e: Label = UI.label(str(w["error"]), 14, UI.TEXT_DIM)
+        var e: Label = UI.label(tr(str(w["error"])), 14, UI.TEXT_DIM)
         e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         e.custom_minimum_size.x = 340.0
         info.add_child(e)

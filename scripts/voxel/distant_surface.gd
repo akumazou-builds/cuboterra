@@ -774,8 +774,8 @@ func tracked_bytes() -> int:
 func memory_label(engine_bytes: int) -> String:
     var tracked := tracked_bytes()
     if engine_bytes > 0 and engine_bytes >= tracked:
-        return "Memória Godot: %.1f MiB" % (float(engine_bytes) / 1048576.0)
-    return "RAM contabilizada (parcial): %.1f MiB" % (float(tracked) / 1048576.0)
+        return tr("Memória Godot: %.1f MiB") % (float(engine_bytes) / 1048576.0)
+    return tr("RAM contabilizada (parcial): %.1f MiB") % (float(tracked) / 1048576.0)
 
 
 func _trim_cache() -> void:

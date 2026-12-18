@@ -149,7 +149,7 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
     _public_certificate = invitation.get("public_pem", "")
     _setup(next, Role.HOST)
     var room := "Radmin" if use_radmin else "LAN"
-    session_status.emit("Hospedando %s em %s:%d. Até %d visitantes." % [room, address, port, player_limit - 1])
+    session_status.emit(tr("Hospedando %s em %s:%d. Até %d visitantes.") % [room, address, port, player_limit - 1])
     return OK
 
 
@@ -453,7 +453,7 @@ func _on_peer_disconnected(id: int) -> void:
         _rpc_member_left.rpc_id(destination, id, epoch)
     remote_left.emit(id)
     if _role == Role.HOST:
-        session_status.emit("Visitante saiu. %d/%d na sessão LAN." % [_members.size() + 1, _player_limit])
+        session_status.emit(tr("Visitante saiu. %d/%d na sessão LAN.") % [_members.size() + 1, _player_limit])
 
 
 func _drop_member(id: int) -> void:
@@ -549,7 +549,7 @@ func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
     if _build_enabled and _player_profiles.has(profile_key):
         player_wire = _encode_profile(_player_profiles[profile_key])
     _rpc_offer.rpc_id(id, PROTOCOL, _seed, roster, _build_enabled, terrain_snapshot(), player_wire)
-    session_status.emit("Visitante conectado. %d/%d na sessão LAN." % [_members.size() + 1, _player_limit])
+    session_status.emit(tr("Visitante conectado. %d/%d na sessão LAN.") % [_members.size() + 1, _player_limit])
 
 
 func _reject_guest(id: int, message: String) -> void:

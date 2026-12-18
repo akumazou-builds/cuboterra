@@ -464,7 +464,7 @@ func _use_tool_durability(amount: int) -> void:
         var broken: String = ItemDB.item_name(s.id)
         inventory.slots[active_slot()] = null
         Sfx.play("hurt", -8.0, 1.7)
-        message.emit("%s quebrou!" % broken)
+        message.emit(tr("%s quebrou!") % broken)
     inventory.changed.emit()
 
 
@@ -482,7 +482,7 @@ func _try_attack_mob(origin: Vector3, dir: Vector3) -> bool:
     var damage := hand_damage(item_id, active_hand)
     if player.consume_jump_critical():
         damage *= 1.5
-        message.emit("Golpe crítico! ×1,5")
+        message.emit(tr("Golpe crítico! ×1,5"))
         if res.mob != mobs.practice_actor:
             get_parent().count_event("Golpes críticos")
     if res.get("human",false):
@@ -587,7 +587,7 @@ func _shoot() -> void:
     if now < _attack_ready_at[active_hand]:
         return
     if not creative and not inventory.remove_item(Ids.ARROW, 1):
-        message.emit("Sem flechas")
+        message.emit(tr("Sem flechas"))
         return
     var origin: Vector3 = player.eye_position()
     var aim: Vector3 = -player.head.global_basis.z
@@ -621,20 +621,20 @@ var _rest_health := 0.0
 func _rest(cell: Vector3i, id: int) -> void:
     var mate := _bed_mate(cell,id)
     if cell == mate:
-        message.emit("Cama incompleta. Quebre e coloque de novo em um espaço de dois blocos.")
+        message.emit(tr("Cama incompleta. Quebre e coloque de novo em um espaço de dois blocos."))
         return
     var head := cell if id == Ids.BED else mate
     var foot := mate if id == Ids.BED else cell
     var game := get_parent()
     if game.sky.time_of_day >= .25 and game.sky.time_of_day < .75:
-        message.emit("Você só pode dormir à noite.")
+        message.emit(tr("Você só pode dormir à noite."))
         return
     if world.is_solid(head.x,head.y+1,head.z) or world.is_solid(foot.x,foot.y+1,foot.z):
-        message.emit("Falta espaço sobre a cama.")
+        message.emit(tr("Falta espaço sobre a cama."))
         return
     for actor in game.residents.people.values():
         if actor.sleeping and actor.room.head == head:
-            message.emit("Esta cama está ocupada.")
+            message.emit(tr("Esta cama está ocupada."))
             return
     resting_head = head
     _rest_health = stats.health
@@ -682,7 +682,7 @@ func _rest(cell: Vector3i, id: int) -> void:
         camera_offset = camera_offset.normalized() * maxf(.28, float(roof.dist) - .16)
     player.camera.global_position = center + camera_offset
     player.camera.look_at(center, -dir)
-    message.emit("Dormindo…")
+    message.emit(tr("Dormindo…"))
     await get_tree().create_timer(1.6,false).timeout
     for part: Node3D in rest_parts:
         part.transform = rest_parts[part]
@@ -699,11 +699,11 @@ func _rest(cell: Vector3i, id: int) -> void:
     player.input_enabled = not stats.dead
     resting_head = Vector3i(0,-1,0)
     if stats.dead or stats.health < _rest_health or world.get_block(head.x,head.y,head.z) != Ids.BED or _bed_mate(head,Ids.BED) != foot:
-        message.emit("Sono interrompido.")
+        message.emit(tr("Sono interrompido."))
         return
     game.sky.time_of_day = 7.0/24.0
     game.sky.update_sky(0.0)
-    message.emit("Bom dia!")
+    message.emit(tr("Bom dia!"))
 
 
 func _handle_use(delta: float) -> void:
@@ -714,7 +714,7 @@ func _handle_use(delta: float) -> void:
     var railway: Node3D = get_parent().get("railway")
     if transport_id in [Ids.MINE_TRACK, Ids.POWERED_TRACK, Ids.MINECART] and not is_instance_valid(railway):
         if pressed:
-            message.emit("Transporte sobre trilhos disponível em mundos solo.")
+            message.emit(tr("Transporte sobre trilhos disponível em mundos solo."))
         return
     if pressed and is_instance_valid(railway) and not is_instance_valid(player.mount):
         var rail: Dictionary = railway.use(player, transport_id, target, player.sneaking or Input.is_action_pressed("crouch"))
@@ -791,9 +791,9 @@ func _handle_use(delta: float) -> void:
     if not target.is_empty() and not player.sneaking and target.id in [Ids.CHAIR,Ids.BENCH]:
         if pressed:
             if not mobs.cell_blocked(target.pos) and player.sit(target.pos):
-                message.emit("Espaço ou Shift para levantar.")
+                message.emit(tr("Espaço ou Shift para levantar."))
             else:
-                message.emit("Assento ocupado ou sem espaço.")
+                message.emit(tr("Assento ocupado ou sem espaço."))
         return
     if not target.is_empty() and not player.sneaking and (target.id == Ids.BED or (target.id >= Ids.BED_END and target.id <= Ids.LAST_STATE)):
         if pressed:
@@ -892,10 +892,10 @@ func stop_boss_practice() -> void:
 func _use_boss_egg(id: int) -> void:
     var game := get_parent()
     if not creative or Game.lan_active():
-        message.emit("Ovos de chefes funcionam apenas no Criativo solo.")
+        message.emit(tr("Ovos de chefes funcionam apenas no Criativo solo."))
         return
     if target.is_empty():
-        message.emit("Mire em um piso livre para invocar o chefe.")
+        message.emit(tr("Mire em um piso livre para invocar o chefe."))
         return
     var cell: Vector3i = target.pos + target.normal
     if Ids.is_grass_plant(target.id) or Ids.is_petal(target.id):
@@ -909,7 +909,7 @@ func _use_boss_egg(id: int) -> void:
     if _boss_practice.spawn(id, cell):
         player.swing_arm(1)
     else:
-        message.emit("Escolha um piso seco e livre, com espaço de 3×3 e altura de 3 blocos.")
+        message.emit(tr("Escolha um piso seco e livre, com espaço de 3×3 e altura de 3 blocos."))
 
 
 func _use_vehicle_or_animal(stack) -> bool:
@@ -921,11 +921,11 @@ func _use_vehicle_or_animal(stack) -> bool:
                 inventory.consume_from_slot(active_slot(),1)
             player.swing_arm(1)
         elif id == Ids.SQUIRREL_EGG:
-            message.emit("Use no tronco de um carvalho com espaço livre a leste.")
+            message.emit(tr("Use no tronco de um carvalho com espaço livre a leste."))
         elif id == Ids.NUT:
-            message.emit("Escolha um piso livre para a noz.")
+            message.emit(tr("Escolha um piso livre para a noz."))
         else:
-            message.emit("Escolha um chão natural livre, sem teto.")
+            message.emit(tr("Escolha um chão natural livre, sem teto."))
         return true
     if id == Ids.HG_BOOK:
         game.read_intro()
@@ -941,7 +941,7 @@ func _use_vehicle_or_animal(stack) -> bool:
         var animal = hit.mob
         if animal.kind == animal.Kind.BOAT and player.sneaking and id == Ids.AIR and is_instance_valid(animal.boat_passenger):
             if not animal.release_boat_passenger():
-                message.emit("Não há espaço livre para o passageiro desembarcar.")
+                message.emit(tr("Não há espaço livre para o passageiro desembarcar."))
             return true
         if id == Ids.SADDLE and not animal.saddle and ((animal.kind == 3 and not animal.juvenile) or (animal.kind == 5 and animal.dwarf)):
             animal.equip_saddle()
@@ -954,7 +954,7 @@ func _use_vehicle_or_animal(stack) -> bool:
             return true
         if animal.can_ride() and not is_instance_valid(animal.rider):
             if not animal.start_ride(player):
-                message.emit("Falta espaço para montar.")
+                message.emit(tr("Falta espaço para montar."))
             return true
     var egg: bool = id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST + Ids.EGG_COUNT
     if not egg and not Ids.boat_item(id):
@@ -977,7 +977,7 @@ func _use_vehicle_or_animal(stack) -> bool:
                 break
         if not found:
             if kind == 9:
-                message.emit("Mire na água ao usar o ovo do Ness.")
+                message.emit(tr("Mire na água ao usar o ovo do Ness."))
             return true
     else:
         if target.is_empty():
@@ -994,7 +994,7 @@ func _use_vehicle_or_animal(stack) -> bool:
         data["heading"] = player.rotation.y
     var animal = mobs.spawn_animal(kind,point,data)
     if animal == null:
-        message.emit("O Ness precisa de espaço para nadar.")
+        message.emit(tr("O Ness precisa de espaço para nadar."))
         return true
     animal.call_nearby()
     if not creative:

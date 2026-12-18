@@ -156,7 +156,7 @@ func _audit_palette(catalog: Array) -> void:
         and Ids.PROTECTION_RUNE not in catalog, "340 itens; runa só carrega saves antigos")
     for index in Ids.BOSS_EGG_NAMES.size():
         var id := Ids.BOSS_EGG_FIRST + index
-        check(Ids.boss_egg(id) and Items.item_name(id) == "Ovo de " + Ids.BOSS_EGG_NAMES[index]
+        check(Ids.boss_egg(id) and Items.raw_item_name(id) == "Ovo de " + Ids.BOSS_EGG_NAMES[index]
             and slots.count(id) == 1 and catalog.count(id) == 1 and not Items.is_block(id)
             and Items.icon_tile(id) == Atlas.BOSS_EGG_FIRST + index,
             "Ovo de chefe ausente, duplicado ou sem ícone: %s" % Ids.BOSS_EGG_NAMES[index])

@@ -95,6 +95,7 @@ func _refresh() -> void:
     _inscription = Label3D.new()
     _inscription.position.y = 2.24
     _inscription.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    _inscription.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
     _inscription.font_size = 36
     _inscription.pixel_size = 0.008
     _inscription.modulate = Color("#efe4c6")
@@ -113,11 +114,11 @@ func _refresh_state() -> void:
         if (current_mask & (1 << i)) != 0:
             count += 1
     if Victory.is_defeated(game.meta, current_region):
-        _inscription.text = "Odran derrotado\nPalácio restaurado"
+        _inscription.text = tr("Odran derrotado\nPalácio restaurado")
     elif armed:
-        _inscription.text = "Ritual de Odran aberto"
+        _inscription.text = tr("Ritual de Odran aberto")
     else:
-        _inscription.text = "Ritual de Odran\n%d/6 selos registrados · botão direito" % count
+        _inscription.text = tr("Ritual de Odran\n%d/6 selos registrados · botão direito") % count
 
 
 func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
@@ -144,17 +145,17 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
         return true
     var opened := Progress.armed_region(game.meta)
     if not opened.is_empty():
-        game.hud.add_message("O ritual já foi aberto na região %s." % opened)
+        game.hud.add_message(tr("O ritual já foi aberto na região %s.") % opened)
         return true
     if not Progress.is_ready(game.meta):
         var missing: PackedStringArray = []
         for i in SEAL_NAMES.size():
             if (current_mask & (1 << i)) == 0:
-                missing.append(SEAL_NAMES[i])
+                missing.append(tr(SEAL_NAMES[i]))
         if (current_mask & TIDE_BIT) == 0 and world.generator.silent_lakes_layout != 1:
             game.hud.add_message("Falta o Selo da Maré. Este mundo foi criado sem os Lagos; a jornada completa requer um mundo novo.")
         else:
-            game.hud.add_message("Selos ainda não registrados: %s." % ", ".join(missing))
+            game.hud.add_message(tr("Selos ainda não registrados: %s.") % ", ".join(missing))
         return true
     if Progress.arm(game.meta, current_region):
         var opened_here := current_region

@@ -116,11 +116,11 @@ static func target_count(state: Dictionary) -> int:
 static func description(provider: String = CLERIC) -> String:
     match provider:
         CLERIC:
-            return "Visite 3 biomas diferentes depois de aceitar. O bioma de origem não conta."
+            return String(TranslationServer.translate("Visite 3 biomas diferentes depois de aceitar. O bioma de origem não conta."))
         MAGE:
-            return "Alcance uma altitude de 90 ou mais e desça a uma profundidade de 32 ou menos (coordenada Y)."
+            return String(TranslationServer.translate("Alcance uma altitude de 90 ou mais e desça a uma profundidade de 32 ou menos (coordenada Y)."))
         WITCH:
-            return "Entre na água em 2 áreas distintas de 16×16 blocos do Pântano."
+            return String(TranslationServer.translate("Entre na água em 2 áreas distintas de 16×16 blocos do Pântano."))
     return ""
 
 

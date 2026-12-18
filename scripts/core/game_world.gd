@@ -466,7 +466,7 @@ func _lan_profile(key: String) -> Dictionary:
 func _on_lan_player_updated(profile: Dictionary) -> void:
     _lan_planks = clampi(int(profile.get("planks", LAN_START_PLANKS)), 0, LAN_MAX_PLANKS)
     if is_instance_valid(hud):
-        hud._mode_label.text = "Construção LAN · Tábuas: %d" % _lan_planks
+        hud._mode_label.text = tr("Construção LAN · Tábuas: %d") % _lan_planks
 
 
 static func _lan_valid_pose(feet: Vector3, yaw: float) -> bool:
@@ -600,6 +600,8 @@ func _build_player() -> void:
             stats.air = clampf(float(pdata.get("air", 10.0)), 0.0, 10.0)
             if not _lan_mode and not hunger_games:
                 stats.restore_brewing_effects(pdata.get("brewing_effects"))
+                if not solo_spectator:
+                    stats.restore_command_effects(pdata.get("command_effects"))
             player.flying = spectator or (bool(pdata.get("flying", false)) and creative)
     player.teleport(_start_pos)
     player.frozen = true
@@ -672,7 +674,7 @@ func _build_ui() -> void:
     _ui_root.add_child(hud)
     hud.setup(self)
     if _lan_mode:
-        hud._mode_label.text = "Construção LAN · Tábuas: %d" % _lan_planks if _lan_build_enabled else "Exploração LAN"
+        hud._mode_label.text = tr("Construção LAN · Tábuas: %d") % _lan_planks if _lan_build_enabled else "Exploração LAN"
     world.storage_warning.connect(hud.add_message)
     inv_ui = InvUIScript.new()
     _ui_root.add_child(inv_ui)
@@ -725,7 +727,7 @@ func _build_loading() -> void:
     _loading_bar.show_percentage = true
     _loading_bar.custom_minimum_size = Vector2(480.0, 20.0)
     box.add_child(_loading_bar)
-    var sub: Label = UI.label("%s · semente %d" % [str(meta.get("name", "")), int(meta.get("seed", 0))], 15, UI.TEXT_DIM)
+    var sub: Label = UI.label(tr("%s · semente %d") % [str(meta.get("name", "")), int(meta.get("seed", 0))], 15, UI.TEXT_DIM)
     sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     box.add_child(sub)
     _loading_status = UI.label("Preparando chunks...", 14, UI.TEXT_DIM)
@@ -851,7 +853,7 @@ func _check_ready() -> void:
         _loading_log = 0.0
         print("[Cuboterra] Carregamento %.0fs: %s" % [_loading_elapsed, _loading_status.text])
     if _loading_elapsed >= 60.0 and prog < 1.0:
-        _loading_status.text += "\nDemorando mais que o esperado. Consulte a aba Saída."
+        _loading_status.text += "\n" + tr("Demorando mais que o esperado. Consulte a aba Saída.")
     _loading_bar.value = prog * 100.0
     if prog < 1.0:
         return
@@ -1022,7 +1024,7 @@ func set_difficulty(level: int) -> void:
     difficulty = level
     mobs.set_level(level)
     if not creative:
-        hud._mode_label.text = "Sobrevivência · " + Ids.DIFFICULTY_NAMES[level]
+        hud._mode_label.text = tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[level])
 
 
 func set_command_mode(enable_creative: bool) -> void:
@@ -1039,7 +1041,7 @@ func set_command_mode(enable_creative: bool) -> void:
     if not creative:
         player.flying = false
     hud.refresh_stats()
-    hud._mode_label.text = "Criativo" if creative else "Sobrevivência · %s" % Ids.DIFFICULTY_NAMES[difficulty]
+    hud._mode_label.text = "Criativo" if creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[difficulty])
 
 
 func _on_settings_changed() -> void:
@@ -1109,19 +1111,20 @@ func count_event(key: String, by: int = 1) -> void:
 
 func _open_statistics() -> void:
     var popup := AcceptDialog.new()
-    popup.title = "Estatísticas"
+    popup.theme = UI.get_theme()
+    popup.title = tr("Estatísticas")
     var rows := VBoxContainer.new()
     popup.add_child(rows)
-    rows.add_child(UI.label("Tempo de jogo: " + UI.format_duration(int(play_time)), 18, UI.TEXT))
+    rows.add_child(UI.label(tr("Tempo de jogo: ") + UI.format_duration(int(play_time)), 18, UI.TEXT))
     for name in ["Blocos quebrados","Blocos colocados","Itens recolhidos","Itens fabricados","Criaturas abatidas","Saltos","Mortes"]:
-        rows.add_child(UI.label("%s  %d" % [name,int(action_stats.get(name,0))],16,UI.TEXT))
+        rows.add_child(UI.label("%s  %d" % [tr(name),int(action_stats.get(name,0))],16,UI.TEXT))
     var extras: Button = UI.button("Detalhes",160,34)
     rows.add_child(extras)
     var extra_rows := VBoxContainer.new()
     rows.add_child(extra_rows)
     extra_rows.hide()
     for name in ["Fornalhas abertas","Itens fundidos","Baús abertos","Filhotes nascidos"]:
-        extra_rows.add_child(UI.label("%s  %d" % [name,int(action_stats.get(name,0))],15,UI.TEXT_DIM))
+        extra_rows.add_child(UI.label("%s  %d" % [tr(name),int(action_stats.get(name,0))],15,UI.TEXT_DIM))
     extras.pressed.connect(func(): extra_rows.visible = not extra_rows.visible)
     _open_popup(popup)
 
@@ -1261,25 +1264,26 @@ func _on_enchantment_moved(at: Vector3) -> void:
         return
     var teacher := _enchantment_provider_name(provider)
     if EnchantmentQuest.is_ready(_enchantment_quest):
-        hud.add_message("Missão concluída. Volte ao mesmo tipo de especialista: %s." % teacher)
+        hud.add_message(tr("Missão concluída. Volte ao mesmo tipo de especialista: %s.") % tr(teacher))
         _sync_enchantment_movement()
     else:
-        hud.add_message("Missão · %s: %d/%d." % [
-            teacher, EnchantmentQuest.progress(_enchantment_quest), EnchantmentQuest.target_count(_enchantment_quest)
+        hud.add_message(tr("Missão · %s: %d/%d.") % [
+            tr(teacher), EnchantmentQuest.progress(_enchantment_quest), EnchantmentQuest.target_count(_enchantment_quest)
         ])
 
 
 func open_trade(actor, item: int, title: String, price: int) -> void:
-    var question := "Comprar uma unidade de %s?\nPreço em lingotes de cobre: %d\nNa mochila: %d" % [title,price,inventory.count_of(Ids.COPPER_INGOT)]
+    var question := tr("Comprar uma unidade de %s?\nPreço em lingotes de cobre: %d\nNa mochila: %d") % [title,price,inventory.count_of(Ids.COPPER_INGOT)]
     confirm_service(actor,question,"Comprar",residents.production.buy.bind(actor,item))
 
 
 func confirm_service(actor, question: String, action: String, transaction: Callable) -> void:
     var dialog := ConfirmationDialog.new()
-    dialog.title = actor.who.full_name + " · " + actor.who.job
+    dialog.theme = UI.get_theme()
+    dialog.title = actor.who.full_name + " · " + tr(actor.who.job)
     dialog.dialog_text = question
     dialog.ok_button_text = action
-    dialog.cancel_button_text = "Voltar"
+    dialog.cancel_button_text = tr("Voltar")
     dialog.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(dialog)
     set_gameplay(false)
@@ -1301,8 +1305,9 @@ func confirm_service(actor, question: String, action: String, transaction: Calla
 func read_intro() -> void:
     set_gameplay(false)
     var popup := AcceptDialog.new()
-    popup.title = "Hunger Games · Guia do sobrevivente"
-    popup.dialog_text = "Você começa com suprimentos perto do baú central. Explore, fabrique e sobreviva. A primeira morte encerra a participação e transforma você em espectador. Durante a partida, os comandos ficam fechados."
+    popup.theme = UI.get_theme()
+    popup.title = tr("Hunger Games · Guia do sobrevivente")
+    popup.dialog_text = tr("Você começa com suprimentos perto do baú central. Explore, fabrique e sobreviva. A primeira morte encerra a participação e transforma você em espectador. Durante a partida, os comandos ficam fechados.")
     popup.confirmed.connect(func(): set_gameplay(true))
     popup.canceled.connect(func(): set_gameplay(true))
     _open_popup(popup)
@@ -1556,7 +1561,7 @@ func charge_energy_alchemically(cell: Vector3i) -> bool:
     if not creative:
         inventory.remove_item(Ids.COAL, 1)
     player.swing_arm(1)
-    hud.add_message("Bateria carregada por alquimia: +%d." % accepted)
+    hud.add_message(tr("Bateria carregada por alquimia: +%d.") % accepted)
     return true
 
 
@@ -1711,6 +1716,7 @@ func save_game() -> bool:
             "selected": interaction.selected, "active_hand": interaction.active_hand, "dead": stats.dead,
             "craft_recovery": inv_ui.recovery_stacks(restore.is_empty()),
             "brewing_effects": stats.save_brewing_effects(),
+            "command_effects": stats.save_command_effects() if not hunger_games and not solo_spectator else {},
         }
     if _enchantment_enabled() and (meta.has(EnchantmentQuest.SAVE_KEY) or EnchantmentQuest.is_active(_enchantment_quest)):
         # O estado e o inventário são publicados juntos no manifesto do mundo.
@@ -1755,12 +1761,13 @@ func _try_save_exit(quitting: bool) -> void:
     set_gameplay(false)
     var dialog := ConfirmationDialog.new()
     _save_failure = dialog
+    dialog.theme = UI.get_theme()
     dialog.process_mode = Node.PROCESS_MODE_ALWAYS
-    dialog.title = "Falha ao salvar"
-    dialog.dialog_text = "O progresso não foi salvo por completo. Libere espaço ou verifique o armazenamento antes de tentar de novo."
-    dialog.ok_button_text = "Tentar de novo"
-    dialog.cancel_button_text = "Voltar"
-    dialog.add_button("Sair mesmo assim", false, "discard")
+    dialog.title = tr("Falha ao salvar")
+    dialog.dialog_text = tr("O progresso não foi salvo por completo. Libere espaço ou verifique o armazenamento antes de tentar de novo.")
+    dialog.ok_button_text = tr("Tentar de novo")
+    dialog.cancel_button_text = tr("Voltar")
+    dialog.add_button(tr("Sair mesmo assim"), false, "discard")
     var close := func() -> void:
         _save_failure = null
         dialog.queue_free()
@@ -1794,11 +1801,11 @@ func _notification(what: int) -> void:
 func debug_text() -> String:
     var p: Vector3 = player.global_position
     var cached: float = distant_surface.cache_mb() if distant_surface != null else 0.0
-    var memory: String = distant_surface.memory_label(OS.get_static_memory_usage()) if distant_surface != null else "RAM indisponível"
+    var memory: String = distant_surface.memory_label(OS.get_static_memory_usage()) if distant_surface != null else tr("RAM indisponível")
     var drawn: int = distant_surface.draw_count() if distant_surface != null else 0
     var bi: int = clampi(world.get_biome(floori(p.x), floori(p.z)), 0, Ids.BIOME_NAMES.size() - 1)
     var trend: Vector3 = world.chunk_priority.displacement
-    var sync := "desligado" if DisplayServer.window_get_vsync_mode()==DisplayServer.VSYNC_DISABLED else "ligado"
+    var sync := tr("desligado") if DisplayServer.window_get_vsync_mode()==DisplayServer.VSYNC_DISABLED else tr("ligado")
     var hz := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
     var rate := " · %.0f Hz" % hz if hz>0 else ""
     var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -1806,8 +1813,17 @@ func debug_text() -> String:
     var biome_name: String = Ids.BIOME_NAMES[bi]
     if root_grotto != null and not root_grotto.local_name().is_empty():
         biome_name = root_grotto.local_name()
-    return "FPS: %d · VSync %s%s\nRenderização: %d chamadas · %d primitivas\nXYZ: %.1f / %.1f / %.1f\nChunk: %d, %d\nTrajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f\nBioma: %s\nClima: %s\nHora: %s · Luz local %d/9\n%s\nInimigos: %d · Fauna: %d\nHorizonte: %.1f MiB em RAM · %d regiões na GPU\n%s / meta 4096 MiB" % [
-        Engine.get_frames_per_second(), sync, rate, calls, primitives, p.x, p.y, p.z, floori(p.x) >> 4, floori(p.z) >> 4, trend.x, trend.y, trend.z,
-        biome_name, weather.description(), sky.clock_text(), world.local_light(Vector3i(p.floor())), world.debug_counts(), mobs.mobs.size() if mobs != null else 0, mobs.animals.size() if mobs != null else 0, cached, drawn,
-        memory,
-    ]
+    return "\n".join([
+        tr("FPS: %d · VSync %s%s") % [Engine.get_frames_per_second(), sync, rate],
+        tr("Renderização: %d chamadas · %d primitivas") % [calls, primitives],
+        "XYZ: %.1f / %.1f / %.1f" % [p.x, p.y, p.z],
+        "Chunk: %d, %d" % [floori(p.x) >> 4, floori(p.z) >> 4],
+        tr("Trajeto (60 s): X %+.0f · Y %+.0f · Z %+.0f") % [trend.x, trend.y, trend.z],
+        tr("Bioma: %s") % tr(biome_name),
+        tr("Clima: %s") % tr(weather.description()),
+        tr("Hora: %s · Luz local %d/9") % [sky.clock_text(), world.local_light(Vector3i(p.floor()))],
+        world.debug_counts(),
+        tr("Inimigos: %d · Fauna: %d") % [mobs.mobs.size() if mobs != null else 0, mobs.animals.size() if mobs != null else 0],
+        tr("Horizonte: %.1f MiB em RAM · %d regiões na GPU") % [cached, drawn],
+        tr("%s / meta 4096 MiB") % memory,
+    ])

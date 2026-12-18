@@ -240,8 +240,12 @@ static func is_valid(id: int) -> bool:
 
 
 static func item_name(id: int) -> String:
+    return String(TranslationServer.translate(raw_item_name(id)))
+
+
+static func raw_item_name(id: int) -> String:
     if id < 256:
-        return BlockDB.block_name(id)
+        return BlockDB.raw_block_name(id)
     if ITEMS.has(id):
         return ITEMS[id]["n"]
     return "?"

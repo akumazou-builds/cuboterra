@@ -119,8 +119,7 @@ func _build() -> void:
     _world_picker.item_selected.connect(_on_world_selected)
     _world_row = _field_row(body, "Mundo da sala LAN", _world_picker)
     _world_row.add_child(_wrapped_label(
-        "Quem hospeda salva as construções, a posição e o estoque de tábuas de cada jogador. "
-        + "O convidado guarda só a chave local de identificação. Sem combate, fabricação ou outros itens.",
+        "Quem hospeda salva as construções, a posição e o estoque de tábuas de cada jogador. O convidado guarda só a chave local de identificação. Sem combate, fabricação ou outros itens.",
         15, UI.TEXT_DIM
     ))
 
@@ -178,7 +177,7 @@ func _button(text: String, callback: Callable) -> Button:
 
 func _field(placeholder: String, max_length: int) -> LineEdit:
     var field := LineEdit.new()
-    field.placeholder_text = placeholder
+    field.placeholder_text = tr(placeholder)
     field.max_length = max_length
     field.custom_minimum_size.y = 42.0
     field.text_submitted.connect(func(_text: String) -> void: _on_submit())
@@ -189,14 +188,14 @@ func _field_row(body: VBoxContainer, title: String, field: Control) -> VBoxConta
     var row := VBoxContainer.new()
     row.add_theme_constant_override("separation", 4)
     row.add_child(_wrapped_label(title, 16, UI.TEXT))
-    field.accessibility_name = title
+    field.accessibility_name = tr(title)
     row.add_child(field)
     body.add_child(row)
     return row
 
 
 func _load_lan_worlds() -> void:
-    _world_picker.add_item("Novo mundo")
+    _world_picker.add_item(tr("Novo mundo"))
     _world_picker.set_item_metadata(0, "")
     _world_picker.select(0)
     var saves := get_node_or_null("/root/SaveManager")
@@ -220,7 +219,7 @@ func _load_lan_worlds() -> void:
         var played := int(entry.get("last_played", 0))
         # Os nomes automáticos de salas novas podem ser iguais. Identifique
         # pelo mapa e pela data; um número distingue entradas coincidentes.
-        var label := "Semente %d" % seed
+        var label := tr("Semente %d") % seed
         if played > 0:
             label += " · %s" % UI.format_date(played)
         var count := int(used_labels.get(label, 0)) + 1
@@ -254,11 +253,9 @@ func _show_mode_hint() -> void:
         if not _world_list_available:
             _show_status("Não foi possível carregar a lista de mundos LAN.", true)
             return
-        _show_status("No menu de pausa, use Copiar convite individual. Envie um código diferente a cada convidado, "
-            + "junto com seu IPv4 e porta. Acima de 7 jogadores, a lotação é experimental.")
+        _show_status("No menu de pausa, use Copiar convite individual. Envie um código diferente a cada convidado, junto com seu IPv4 e porta. Acima de 7 jogadores, a lotação é experimental.")
     else:
-        _show_status("Use o IPv4, a porta e seu convite individual enviado pelo anfitrião. "
-            + "No Radmin VPN, entrem primeiro na mesma rede privada.")
+        _show_status("Use o IPv4, a porta e seu convite individual enviado pelo anfitrião. No Radmin VPN, entrem primeiro na mesma rede privada.")
 
 
 func _set_mode(creating: bool) -> void:
@@ -311,7 +308,7 @@ func _refresh_tab_order() -> void:
 
 
 func _show_status(message: String, failed: bool = false) -> void:
-    _status.text = ("Erro: " if failed else "") + message
+    _status.text = tr("Erro: %s") % tr(message) if failed else tr(message)
     _status.add_theme_color_override("font_color", Color(1.0, 0.67, 0.63) if failed else UI.TEXT)
 
 
@@ -395,11 +392,11 @@ func _on_submit() -> void:
     _set_busy(true)
     var status: int
     if _creating:
-        var verb := "Criando" if world_id.is_empty() else "Reabrindo"
-        _show_status("%s sala na porta %d…" % [verb, port])
+        var message := "Criando sala na porta %d…" if world_id.is_empty() else "Reabrindo sala na porta %d…"
+        _show_status(tr(message) % port)
         status = _game.call("host_lan_persistent", seed, port, bind_address, player_limit, world_id)
     else:
-        _show_status("Conectando a %s:%d…" % [address, port])
+        _show_status(tr("Conectando a %s:%d…") % [address, port])
         status = _game.call("join_lan", address, port, _invite.text.strip_edges())
     if status != OK and not _failed:
         _set_busy(false)
@@ -413,10 +410,10 @@ func _on_submit() -> void:
                 or _attempt_status.begins_with("Conecte o Radmin VPN")):
             _show_status(_attempt_status, true)
         else:
-            var action := "entrar na"
+            var message := "Não foi possível entrar na sala (%s)."
             if _creating:
-                action = "criar a" if world_id.is_empty() else "reabrir a"
-            _show_status("Não foi possível %s sala (%s)." % [action, error_string(status)], true)
+                message = "Não foi possível criar a sala (%s)." if world_id.is_empty() else "Não foi possível reabrir a sala (%s)."
+            _show_status(tr(message) % error_string(status), true)
         _submit.grab_focus()
 
 

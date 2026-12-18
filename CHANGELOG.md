@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Amplia inglês, português brasileiro, espanhol e chinês simplificado para F3, HUD, inventário, nomes de itens e blocos, diálogos, pintura e outras interfaces de mundo.
+- Amplia o chat solo com sintaxe inspirada no Minecraft Java e ajuda/contexto localizados; preserva aliases em português e as restrições de LAN.
 - Ao atravessar chunks, o terreno pula a consulta aos vizinhos para malhas limpas que permanecem no mesmo nível de detalhe.
 - As teclas 1–9 do inventário passam a trocar pilhas mesmo com um slot vazio, sem equipar itens incompatíveis nem inserir na saída da fornalha.
 - F, quando livre, troca as pilhas das mãos sem mudar a mão ativa. K preserva a mecânica original. Ctrl+Q reconhece o modificador do próprio evento.

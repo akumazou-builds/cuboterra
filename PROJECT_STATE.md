@@ -1,6 +1,6 @@
 # Cuboterra 0.1.3.9 · fase 9 aberta nos fontes
 
-Veja [FASE_9.md](FASE_9.md). O primeiro recorte traduz os menus centrais sem alterar mundo, IDs ou controles.
+Veja [FASE_9.md](FASE_9.md). Inglês é a língua padrão; o catálogo cobre menus e interfaces de jogo nos quatro idiomas disponíveis, sem alterar o formato dos mundos ou IDs. [COMANDOS.md](COMANDOS.md) descreve o subconjunto solo inspirado no Minecraft Java.
 
 ## Cuboterra 0.1.3.8 · fase 8
 

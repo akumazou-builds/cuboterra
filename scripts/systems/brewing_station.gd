@@ -213,8 +213,8 @@ func open_menu(cell: Vector3i, inventory, creative: bool = false) -> bool:
     _creative = creative
     _popup = AcceptDialog.new()
     _popup.name = "BrewingMenu"
-    _popup.title = "Bancada de poções"
-    _popup.ok_button_text = "Fechar"
+    _popup.title = tr("Bancada de poções")
+    _popup.ok_button_text = tr("Fechar")
     _popup.theme = UI.get_theme()
     _popup.process_mode = Node.PROCESS_MODE_ALWAYS
     _popup.confirmed.connect(_close_menu)
@@ -229,15 +229,15 @@ func open_menu(cell: Vector3i, inventory, creative: bool = false) -> bool:
         var potion_id: int = row["result"]
         var details := VBoxContainer.new()
         body.add_child(details)
-        var make: Button = UI.button(String(row["name"]), 0.0, 36.0)
+        var make: Button = UI.button(Items.item_name(potion_id), 0.0, 36.0)
         make.name = "Brew_%d" % potion_id
         make.pressed.connect(_brew_pressed.bind(potion_id))
         details.add_child(make)
         _buttons[potion_id] = make
-        var note := UI.label("%s\n%s" % [String(row["description"]), _ingredients_text(row["ingredients"])], 15, UI.TEXT_DIM)
+        var note := UI.label("%s\n%s" % [tr(String(row["description"])), _ingredients_text(row["ingredients"])], 15, UI.TEXT_DIM)
         note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         details.add_child(note)
-    _notice = UI.label("Escolha uma poção.", 15, UI.TEXT)
+    _notice = UI.label(tr("Escolha uma poção."), 15, UI.TEXT)
     _notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(_notice)
     _refresh_buttons()
@@ -249,21 +249,21 @@ static func _ingredients_text(ingredients: Dictionary) -> String:
     var labels := PackedStringArray()
     for id: int in ingredients:
         labels.append("%d × %s" % [ingredients[id], Items.item_name(id)])
-    return "Requer: " + ", ".join(labels)
+    return String(TranslationServer.translate("Requer: ")) + ", ".join(labels)
 
 
 func _refresh_buttons() -> void:
     var present := has_station(_opened)
     for id: int in _buttons:
         _buttons[id].disabled = not present or not Formulas.can_brew(_inventory, id, _creative)
-        _buttons[id].tooltip_text = "Faltam ingredientes ou espaço na mochila." if _buttons[id].disabled else ""
+        _buttons[id].tooltip_text = tr("Faltam ingredientes ou espaço na mochila.") if _buttons[id].disabled else ""
 
 
 func _brew_pressed(potion_id: int) -> void:
     if brew_at(_opened, _inventory, potion_id, _creative):
-        _notice.text = "%s preparada." % Items.item_name(potion_id)
+        _notice.text = tr("%s preparada.") % Items.item_name(potion_id)
     else:
-        _notice.text = "Não foi possível preparar a poção."
+        _notice.text = tr("Não foi possível preparar a poção.")
     _refresh_buttons()
 
 

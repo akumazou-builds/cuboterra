@@ -2,7 +2,7 @@
 
 ## Idiomas
 
-O catálogo da fase 9 cobre os menus centrais. Outros textos, inclusive itens e receitas, continuam no idioma original. O subconjunto chinês cobre o catálogo, não todos os nomes livres. A largura das telas e a leitura dos glifos ainda precisam de verificação gráfica no Windows.
+O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, incluindo itens, inventário e F3. A fonte chinesa cobre o catálogo, não todos os possíveis nomes livres. A largura das telas e a leitura dos glifos ainda precisam de verificação gráfica no Windows. Módulos que não têm equivalente no Cuboterra não aceitam comandos Minecraft; veja COMANDOS.md.
 
 ## Transporte solo
 
