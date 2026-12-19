@@ -8,8 +8,8 @@ available in a normal solo session. The verified server SHA-1 was
 `64bb6d763bed0a9f1d632ec347938594144943ed`. No Mojang code, game assets or
 binaries are included in Cuboterra.
 
-**72 of 90 names have a Cuboterra implementation.** Supported means
-an actual, tested solo or LAN-host subset, not identical syntax or semantics. See
+**76 of 90 names have a Cuboterra implementation.** Supported means
+an actual, tested solo or LAN subset, not identical syntax or semantics. See
 [the current signatures](COMANDOS.md). Cuboterra-only `/pos`, `/village`,
 `/lightning` and `/save` do not count toward the Java list. Aliases do
 not add capabilities. Unsupported commands are not exposed in `/help`.
@@ -20,7 +20,11 @@ not add capabilities. Unsupported commands are not exposed in `/help`.
 
 ### LAN host only
 
-`/ban`, `/banlist`, `/kick`, `/pardon`, and `/stop` are local to the host. Ban management is only available in persistent invitation-based worlds. The existing `/list` also reports ephemeral guest IDs in the LAN host chat.
+`/ban`, `/banlist`, `/kick`, `/pardon`, `/setidletimeout` and `/stop` are local to the host. Ban management is only available in persistent invitation-based worlds. The existing `/list` also reports ephemeral guest IDs in the LAN host chat.
+
+### LAN private messages
+
+`/msg`, `/tell` and `/w` work for the host and compatible TLS guests. These are three names for the same feature, not three separate mechanics.
 
 ## Still missing
 
@@ -28,8 +32,8 @@ not add capabilities. Unsupported commands are not exposed in `/help`.
 | --- | --- |
 | Entities and gameplay | `/defaultgamemode` |
 | Script and metadata | `/return` |
-| Presentation and communication | `/msg`, `/teammsg`, `/tell`, `/tm`, `/w` |
-| Server and diagnostics | `/ban-ip`, `/deop`, `/fetchprofile`, `/jfr`, `/op`, `/pardon-ip`, `/publish`, `/reload`, `/setidletimeout`, `/transfer`, `/whitelist` |
+| Presentation and communication | `/teammsg`, `/tm` |
+| Server and diagnostics | `/ban-ip`, `/deop`, `/fetchprofile`, `/jfr`, `/op`, `/pardon-ip`, `/publish`, `/reload`, `/transfer`, `/whitelist` |
 
 ## Order for further compatibility
 

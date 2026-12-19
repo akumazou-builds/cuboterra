@@ -44,12 +44,27 @@ game language. Command keywords stay the same across languages.
 
 ### LAN host controls
 
-Only the local LAN host can open this command box with **T** or **/**. It
-offers `/help`, `/list` (temporary guest IDs only), and `/kick <guest-id>`.
-Kicking disconnects the selected guest, after preserving the last known
-position when applicable; a failed save keeps the guest connected. It does
-not revoke invitations or ban reconnecting. No IP addresses, invite strings
-or stable profile identifiers are returned. Use `/stop` to checkpoint once and close the entire room; a failed checkpoint leaves the session open. An invitation-based persistent world also supports `/ban <guest-id>`, `/banlist` and `/pardon <ban-id>`. A ban is a durable per-world record for the authenticated profile, not an IP or a data deletion. The host sees only an opaque receipt; a failed write leaves the visitor connected. Ordinary world commands and guest chat are not enabled by this change.
+The local LAN command box opens with **T** or **/**. The host can use
+`/list` (temporary connection IDs only) and `/kick <guest-id>`. Kicking
+disconnects the selected guest after saving the last known position when
+applicable. `/stop` checkpoints once and closes the entire room; a failed
+checkpoint leaves the room open. An invitation-based persistent world also
+supports `/ban <guest-id>`, `/banlist` and `/pardon <ban-id>`, using opaque
+receipts for authenticated profiles. No IPs or stable profile keys are shown.
+
+`/setidletimeout <0–120>` is host-only and applies only to this session.
+Zero disables it (the default). Meaningful accepted movement, horizontal
+turning and confirmed construction reset the timer; heartbeat packets and chat
+do not. Guests stay connected if the automatic checkpoint fails; retries for
+that guest wait for movement, construction or a timeout reconfiguration.
+
+Compatible TLS hosts and guests can use `/msg <host|guest-id> <message>`
+(`/tell` and `/w` are aliases). Only the target sees the literal message in
+the game. TLS protects transit to and from the host, but the host relays
+plaintext and can read it; this is not encrypted end-to-end between guests.
+Older compatible peers can still join; they cannot send or receive these
+messages. Guest chat grants no access to host moderation or other world
+commands.
 
 ### Experience
 
@@ -125,6 +140,9 @@ No animated resize, damage, visual wall or warning settings are supported.
 | `/scoreboard players <set\|add\|remove\|get\|reset\|list\|operation\|enable> …` | Real signed 32-bit scores for the local player and named counters. Arithmetic and swap supported. At most 32 objectives and 64 holders each. |
 | `/trigger <objective> [add\|set <value>]` | A trigger objective must be enabled using `/scoreboard players enable @s <objective>` for each invocation. |
 | `/execute <if\|unless> score <holder> <objective> matches <range> [run <command>]` | Check a score or compare two score holders with `=`, `<`, `<=`, `>`, `>=`. Also supports `if/unless entity @s[tag=<name>]`. Runs a supported command only when its condition passes; nesting limited to four. No selector or position execution contexts. |
+| `/execute <if\|unless> <loaded\|block\|biome> <x y z> [id] [run <command>]` | Tests the active simulation area or the actual loaded block or biome. An unloaded block or biome is an error, even with `unless`; the check never generates chunks. No tag or block-state predicates. |
+| `/execute <if\|unless> stopwatch <id> <seconds-range> [run <command>]` | Compares the saved stopwatch's active play seconds to an inclusive exact, open-ended, or closed decimal range. |
+| `/execute <if\|unless> function <id> [run <command>]` | Runs a curated routine once. Only a successful, nonzero result matches `if`; a valid zero, no return, or explicit failed return passes `unless`. Malformed continuations and disabled packs never invoke the routine. |
 | `/execute store <result\|success> score <holder> <objective> run <query>` | Stores a typed value in the real scoreboard. Supports `scoreboard players get`, `time query <daytime\|day\|gametime>` and `experience query ...` (or `xp`). Also accepts a bundled `function <id>` after checking the destination. `surface_delta` returns a typed value: a valid zero is success and failure stores zero; routines without a typed return leave the score unchanged. Unsupported arbitrary query actions never run. |
 | `/title <@s\|@p\|@a> <title\|subtitle\|actionbar> <text>` | Shows text in the real HUD. Also supports `times <fadeIn> <stay> <fadeOut>`, `clear` and `reset`. Plain text and literal JSON/SNBT text, not rich components. |
 | `/bossbar <add\|remove\|list\|get\|set> …` | Persistent custom HUD bars: name, max, value, visibility, color, style and solo viewer. Add a viewer with `/bossbar set <id> players @s`. |

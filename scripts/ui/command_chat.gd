@@ -37,19 +37,21 @@ const CommandScoreboard = preload("res://scripts/systems/command_scoreboard.gd")
 const CommandSummon = preload("res://scripts/systems/command_summon.gd")
 const CommandTitle = preload("res://scripts/systems/command_title.gd")
 const CommandTellraw = preload("res://scripts/systems/command_tellraw.gd")
+const BlockDB = preload("res://scripts/voxel/block_database.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const CommandEnchant = preload("res://scripts/systems/command_enchant.gd")
 const PlayerStats = preload("res://scripts/player/player_stats.gd")
 const HISTORY_LIMIT := 32
-const LAN_ADMIN_USAGE := "/help · /list · /kick <guest-id> · /stop"
+const LanMessages = preload("res://scripts/network/lan_message_codec.gd")
+const LAN_ADMIN_USAGE := "/help · /list · /kick <guest-id> · /stop · /setidletimeout <minutes>"
 const LAN_BAN_USAGE := "/ban <guest-id> · /banlist · /pardon <ban-id>"
 const COMMANDS := {
     "tag": "/tag <@s|@p|@a> <add|remove> <tag> · /tag <target> list",
     "scoreboard": "/scoreboard <objectives|players> …",
     "trigger": "/trigger <objective> [add|set <value>]",
-    "execute": "/execute <if|unless> <score|entity> … [run <command>] · /execute store <result|success> score <holder> <objective> run <query>",
+    "execute": "/execute <if|unless> <score|entity|loaded|block|biome|function|stopwatch> … [run <command>] · /execute store <result|success> score <holder> <objective> run <query>",
     "summon": "/summon <entity> [x y z]",
     "title": CommandTitle.USAGE,
     "tellraw": CommandTellraw.USAGE,
@@ -199,7 +201,7 @@ func setup(game_world: Node) -> void:
 
 func open(initial: String = "") -> void:
     show()
-    input.placeholder_text = tr("Administração LAN: /help") if game._lan_mode else tr("Mensagem ou /help")
+    input.placeholder_text = tr("Chat LAN: /help") if game._lan_mode else tr("Mensagem ou /help")
     input.text = initial
     _history_index = _history.size()
     input.grab_focus()
@@ -242,8 +244,8 @@ func _submit(raw: String) -> void:
     if text.is_empty():
         close()
         return
-    if game._lan_mode and (not game.lan_admin_allowed() or not text.begins_with("/")):
-        _record(tr("Administração LAN: use /help."))
+    if game._lan_mode and (not game.lan_chat_allowed() or not text.begins_with("/")):
+        _record(tr("Chat LAN: use /help."))
         close()
         return
     _append_bounded(_history, text)
@@ -347,7 +349,7 @@ func _help(args: PackedStringArray) -> String:
             if key == "scoreboard":
                 return _usage(key) + "\n/scoreboard objectives add <id> <dummy|trigger> [name]\n/scoreboard objectives setdisplay sidebar [id]\n/scoreboard players set <holder> <id> <score>\n/scoreboard players enable @s <id>"
             if key == "execute":
-                return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait\n/execute store result score @s clock run time query daytime\n/execute store success score @s found run scoreboard players get @s points\n/execute store result score @s depth run function cuboterra:surface_delta"
+                return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait\n/execute store result score @s clock run time query daytime\n/execute store success score @s found run scoreboard players get @s points\n/execute store result score @s depth run function cuboterra:surface_delta\n/execute if biome ~ ~ ~ cuboterra:cherry_grove run say Cherry grove\n/execute if function cuboterra:surface_delta run say Off the natural surface"
             if key == "effect":
                 return _usage(key) + "\n" + tr("Efeitos disponíveis: %s.") % ", ".join(PlayerStats.EFFECTS)
             if key == "test":
@@ -378,6 +380,70 @@ func _help(args: PackedStringArray) -> String:
     return "\n".join(lines)
 
 
+func record_lan_notice(text: String) -> void:
+    _record(text)
+    game.hud.add_message(text, true)
+
+
+func _lan_chat(text: String) -> String:
+    if not game.lan_chat_allowed():
+        return tr("Comandos de mundo só funcionam no modo solo.")
+    var can_message: bool = Lan.local_messages_allowed()
+    var is_host: bool = game.lan_admin_allowed()
+    # Parse the command and target, but do not interpret/normalize the body.
+    var words := text.strip_edges().replace("\t", " ").split(" ", false, 2)
+    var cmd := words[0].to_lower() if not words.is_empty() else ""
+    if can_message and cmd in ["msg", "tell", "w"]:
+        return _lan_message(text)
+    if can_message and (cmd == "help" and words.size() in [1, 2]):
+        if words.size() == 2 and words[1] in ["msg", "tell", "w"]:
+            return LanMessages.USAGE + "\n" + tr("Apenas o destinatário vê a mensagem no jogo. O anfitrião a retransmite e pode lê-la.")
+        if words.size() == 1:
+            return (_lan_admin(text) if is_host else "/help · /list") + " · " + LanMessages.USAGE
+    if is_host:
+        return _lan_admin(text)
+    if can_message and cmd == "list" and words.size() == 1:
+        var ids: PackedInt32Array = Lan.message_peer_ids()
+        ids.sort()
+        var labels := PackedStringArray()
+        for id in ids:
+            labels.append("host" if id == Lan.HOST_ID else str(id))
+        return tr("Participantes LAN (IDs desta conexão): %s.") % ", ".join(labels)
+    return "/help · /list · " + LanMessages.USAGE
+
+
+func _lan_message(text: String) -> String:
+    var separator := 0
+    while separator < text.length() and text[separator] not in [" ", "\t"]:
+        separator += 1
+    while separator < text.length() and text[separator] in [" ", "\t"]:
+        separator += 1
+    var target_start := separator
+    while separator < text.length() and text[separator] not in [" ", "\t"]:
+        separator += 1
+    var target := text.substr(target_start, separator - target_start)
+    if target.is_empty() or target.length() > 10 or separator >= text.length() - 1:
+        return LanMessages.USAGE
+    var to_id := Lan.HOST_ID
+    if target != "host":
+        for letter in target:
+            if not letter in "0123456789":
+                return LanMessages.USAGE
+        to_id = int(target)
+        if to_id <= Lan.HOST_ID or to_id > LanMessages.MAX_PEER:
+            return LanMessages.USAGE
+    var message := text.substr(separator + 1).lstrip(" ")
+    match Lan.send_private_message(to_id, message):
+        OK:
+            return tr("Mensagem privada encaminhada para envio.")
+        ERR_INVALID_PARAMETER:
+            return tr("Use texto sem controles, até 140 caracteres e 384 bytes.")
+        ERR_BUSY:
+            return tr("Aguarde um momento antes de enviar outra mensagem privada.")
+        _:
+            return tr("Destinatário indisponível para mensagens privadas. Confira /list.")
+
+
 func _lan_admin(text: String) -> String:
     if not game.lan_admin_allowed():
         return tr("Comando indisponível. Use /help.")
@@ -387,8 +453,20 @@ func _lan_admin(text: String) -> String:
     var cmd := args[0].to_lower()
     var moderation: bool = game.lan_moderation_allowed()
     var usage := LAN_ADMIN_USAGE + (" · " + LAN_BAN_USAGE if moderation else "")
-    if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list", "stop", "ban", "banlist", "pardon"])):
+    if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list", "stop", "ban", "banlist", "pardon", "setidletimeout"])):
         return usage
+    if cmd == "setidletimeout":
+        if args.size() != 2 or args[1].is_empty() or args[1].length() > 3:
+            return tr("Use /setidletimeout <0–120>; 0 desativa o limite.")
+        for letter in args[1]:
+            if not letter in "0123456789":
+                return tr("Use /setidletimeout <0–120>; 0 desativa o limite.")
+        var minutes := int(args[1])
+        if not game.set_lan_idle_timeout(minutes):
+            return tr("Use /setidletimeout <0–120>; 0 desativa o limite.")
+        if minutes == 0:
+            return tr("Limite de inatividade desativado nesta sessão LAN.")
+        return tr("Limite de inatividade: %d min por visitante nesta sessão LAN.") % minutes
     if cmd == "stop" and args.size() == 1:
         return game.stop_lan_session()
     if cmd in ["ban", "banlist", "pardon"] and not moderation:
@@ -448,7 +526,7 @@ func _command(text: String, depth: int = 0) -> String:
         _literal_reply = false
         _reply_style = {}
     if game._lan_mode:
-        return _lan_admin(text) if depth == 0 and game.lan_admin_allowed() else tr("Comandos de mundo só funcionam no modo solo.")
+        return _lan_chat(text) if depth == 0 and game.lan_chat_allowed() else tr("Comandos de mundo só funcionam no modo solo.")
     if game.hunger_games and not game.spectator:
         return tr("Comandos liberados depois da morte no Hunger Games.")
     var args: PackedStringArray = text.strip_edges().replace("\t", " ").split(" ", false)
@@ -558,11 +636,18 @@ func _command(text: String, depth: int = 0) -> String:
                 return tr("Comandos encadeados demais.")
             if args.size() > 1 and args[1] == "store":
                 return _execute_store(args)
-            var predicate: Array = _tags.predicate(args) if args.size() >= 3 and args[2] == "entity" else _scoreboard.predicate(args)
+            var predicate: Array
+            if args.size() >= 3 and args[2] in ["loaded", "block", "biome", "function", "stopwatch"]:
+                var condition := _native_execute_condition(args, depth)
+                if condition.has("error"):
+                    return condition.error
+                predicate = condition.tokens
+            else:
+                predicate = _tags.predicate(args) if args.size() >= 3 and args[2] == "entity" else _scoreboard.predicate(args)
             if predicate.is_empty():
                 return _usage(key)
             var end: int = predicate[1]
-            if args.size() != end and (args.size() < end + 2 or args[end] != "run"):
+            if not _valid_execute_tail(args, end):
                 return _usage(key)
             if not predicate[0]:
                 return tr("Condição não satisfeita.")
@@ -750,6 +835,76 @@ func _gamemode(args: PackedStringArray) -> String:
 
 func _available(command: String) -> bool:
     return not game.solo_spectator or command in SPECTATOR_COMMANDS or (command in ["gamemode", "spectate"] and game.command_spectator)
+
+func _valid_execute_tail(args: PackedStringArray, end: int) -> bool:
+    return args.size() == end or (args.size() >= end + 2 and args[end] == "run")
+
+
+func _native_execute_condition(args: PackedStringArray, depth: int) -> Dictionary:
+    var kind := args[2]
+    var ending: int = {"function": 4, "stopwatch": 5, "loaded": 6, "block": 7, "biome": 7}[kind]
+    # Check the continuation before invoking a function that might have a side effect.
+    if args[1] not in ["if", "unless"] or not _valid_execute_tail(args, ending):
+        return {"error": _usage("execute")}
+    var matched := false
+    if kind == "function":
+        if not CommandFunction.can_run(game):
+            return {"error": tr("Comando indisponível. Use /help.")}
+        if not CommandDataPack.routines_enabled(game.meta):
+            return {"error": tr(CommandDataPack.DISABLED)}
+        if not CommandFunction.has_function(args[3]):
+            return {"error": tr("Função desconhecida. Veja /help function.")}
+        var run_command := func(step: String) -> String: return _command(step, depth + 1)
+        var outcome := CommandFunction.run_outcome(game, args[3], run_command)
+        matched = outcome.has_return and outcome.success and outcome.value != 0
+    elif kind == "stopwatch":
+        var elapsed: Variant = CommandStopwatch.elapsed_seconds(game, args[3])
+        if elapsed == null:
+            return {"error": tr("Cronômetro %s não existe.") % args[3]}
+        var bounds := _time_condition_range(args[4])
+        if bounds.is_empty():
+            return {"error": _usage("execute")}
+        matched = float(elapsed) >= bounds[0] and float(elapsed) <= bounds[1]
+    else:
+        var at := _point(args, 3, game.player.global_position)
+        if not at.is_finite() or absf(at.x) > 1000000.0 or absf(at.z) > 1000000.0 or at.y < 0.0 or at.y >= 128.0:
+            return {"error": tr("Coordenadas inválidas para a condição.")}
+        var cell := Vector3i(at.floor())
+        var loaded: bool = game.world.is_simulation_active(cell.x, cell.z)
+        if kind == "loaded":
+            matched = loaded
+        elif not loaded:
+            return {"error": tr("A condição exige uma coluna carregada na área de simulação.")}
+        elif kind == "block":
+            var block := _item_id(args[6])
+            if not BlockDB.is_valid(block) or (block == Ids.AIR and _registry_id(args[6]) not in ["air", "0"]):
+                return {"error": _usage("execute")}
+            matched = game.world.get_block(cell.x, cell.y, cell.z) == block
+        else:
+            var biome := CommandLocateBiome.resolve(args[6].to_lower())
+            if biome < 0:
+                return {"error": tr("Bioma desconhecido. Veja /help locate.")}
+            matched = game.world.get_biome(cell.x, cell.z) == biome
+    return {"tokens": [matched if args[1] == "if" else not matched, ending]}
+
+
+func _time_condition_range(raw: String) -> PackedFloat64Array:
+    if raw.length() > 48:
+        return []
+    var parts := raw.split("..", true)
+    if parts.size() not in [1, 2] or raw == "..":
+        return []
+    for word: String in parts:
+        if word.is_empty() and parts.size() == 2:
+            continue
+        if not word.is_valid_float() or not is_finite(float(word)) or absf(float(word)) > CommandStopwatch.MAX_VALUE:
+            return []
+    if parts.size() == 1:
+        return PackedFloat64Array([float(parts[0]), float(parts[0])])
+    var lo := -INF if parts[0].is_empty() else float(parts[0])
+    var hi := INF if parts[1].is_empty() else float(parts[1])
+    return PackedFloat64Array([lo, hi]) if lo <= hi else PackedFloat64Array()
+
 
 func _daytime_ticks() -> int:
     return game.sky.daytime_ticks()

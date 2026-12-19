@@ -9,11 +9,14 @@ signal remote_left(peer_id: int)
 signal terrain_requested(peer_id: int, cell: Vector3i, id: int)
 signal terrain_edited(cell: Vector3i, id: int)
 signal lan_player_updated(profile: Dictionary)
+signal private_message_received(from_id: int, text: String)
+signal private_message_refused
 signal lan_player_departing(peer_id: int, key: String, position: Vector3, yaw: float)
 
 enum Role { IDLE, HOST, GUEST }
 
 const Ids = preload("res://scripts/core/ids.gd")
+const Messages = preload("res://scripts/network/lan_message_codec.gd")
 const LanTLS = preload("res://scripts/network/lan_tls.gd")
 const PROTOCOL := 3
 const HOST_ID := 1
@@ -72,6 +75,10 @@ const Moderation = preload("res://scripts/network/lan_moderation_records.gd")
 var _moderation: Dictionary = Moderation.empty()
 var _departing: Dictionary[int, bool] = {}
 var _resetting := false
+const IdlePolicy = preload("res://scripts/network/lan_idle_policy.gd")
+var _idle_policy: IdlePolicy
+var _last_message_us: Dictionary[int, int] = {}
+var _last_delivery_us: Dictionary[int, int] = {}
 
 
 func _ready() -> void:
@@ -83,6 +90,8 @@ func _ready() -> void:
     multiplayer.connected_to_server.connect(_on_connected_to_server)
     multiplayer.connection_failed.connect(_on_connection_failed)
     multiplayer.server_disconnected.connect(_on_server_disconnected)
+    if multiplayer is SceneMultiplayer:
+        (multiplayer as SceneMultiplayer).peer_packet.connect(_on_message_packet)
 
 
 func _new_timer() -> Timer:
@@ -211,7 +220,7 @@ func join(address: String, port: int, invite: String = "") -> Error:
 
 static func _new_websocket() -> WebSocketMultiplayerPeer:
     var socket := WebSocketMultiplayerPeer.new()
-    socket.supported_protocols = PackedStringArray(["cuboterra-lan-v3"])
+    socket.supported_protocols = PackedStringArray([Messages.SUBPROTOCOL, "cuboterra-lan-v3"])
     return socket
 
 
@@ -296,10 +305,149 @@ func active_peer_ids() -> PackedInt32Array:
     return ids
 
 
+func _message_connection(id: int) -> bool:
+    if not _build_enabled or _resetting or not (_peer is WebSocketMultiplayerPeer) \
+            or not (multiplayer is SceneMultiplayer) or multiplayer.multiplayer_peer != _peer:
+        return false
+    if not multiplayer.get_peers().has(id):
+        return false
+    var socket := (_peer as WebSocketMultiplayerPeer).get_peer(id)
+    return socket != null and socket.get_ready_state() == WebSocketPeer.STATE_OPEN \
+        and socket.get_selected_protocol() == Messages.SUBPROTOCOL
+
+
+func local_messages_allowed() -> bool:
+    if multiplayer.get_remote_sender_id() != 0:
+        return false
+    return (_role == Role.HOST and _build_enabled and _peer is WebSocketMultiplayerPeer and local_admin_allowed()) \
+        or (_role == Role.GUEST and _accepted and _message_connection(HOST_ID))
+
+
+func message_peer_ids() -> PackedInt32Array:
+    var ids := PackedInt32Array()
+    if not local_messages_allowed():
+        return ids
+    if _role == Role.GUEST:
+        ids.append(HOST_ID)
+    for id: int in _members:
+        if id > HOST_ID and not _departing.has(id):
+            ids.append(id)
+    return ids
+
+
+func _message_epoch(id: int) -> int:
+    if id == HOST_ID:
+        return HOST_ID
+    return int(_members.get(id, 0)) if not _departing.has(id) else 0
+
+
+func _allow_message_rate(timestamps: Dictionary[int, int], id: int, interval: int) -> bool:
+    var now := Time.get_ticks_usec()
+    if now - int(timestamps.get(id, -interval)) < interval:
+        return false
+    timestamps[id] = now
+    return true
+
+
+func _message_packet_to(id: int, data: PackedByteArray) -> Error:
+    if id <= 0 or not _message_connection(id):
+        return ERR_DOES_NOT_EXIST
+    return (multiplayer as SceneMultiplayer).send_bytes(data, id, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+
+
+func send_private_message(to_id: int, message: String) -> Error:
+    if not local_messages_allowed():
+        return ERR_UNAUTHORIZED
+    if not Messages.valid_text(message):
+        return ERR_INVALID_PARAMETER
+    var local := multiplayer.get_unique_id()
+    var epoch := _message_epoch(to_id)
+    if to_id <= 0 or to_id > Messages.MAX_PEER or to_id == local or epoch == 0:
+        return ERR_DOES_NOT_EXIST
+    if not _allow_message_rate(_last_message_us, local, Messages.MESSAGE_INTERVAL_US):
+        return ERR_BUSY
+    if _role == Role.HOST:
+        return _route_message(HOST_ID, to_id, epoch, message)
+    return _message_packet_to(HOST_ID, Messages.envelope(Messages.REQUEST, to_id, epoch, message))
+
+
+func _route_message(from_id: int, to_id: int, epoch: int, text: String) -> Error:
+    var source_epoch := _message_epoch(from_id)
+    if source_epoch == 0 or to_id == from_id or epoch == 0 or _message_epoch(to_id) != epoch:
+        return ERR_DOES_NOT_EXIST
+    if to_id != HOST_ID and not _message_connection(to_id):
+        return ERR_DOES_NOT_EXIST
+    if not _allow_message_rate(_last_delivery_us, to_id, Messages.DELIVERY_INTERVAL_US):
+        return ERR_BUSY
+    if to_id == HOST_ID:
+        private_message_received.emit(from_id, text)
+        return OK
+    return _message_packet_to(to_id, Messages.envelope(Messages.DELIVERY, from_id, source_epoch, text))
+
+
+func _on_message_packet(peer_id: int, data: PackedByteArray) -> void:
+    if not Messages.has_header(data) or not _message_connection(peer_id):
+        return
+    var kind := data[4]
+    if _role == Role.HOST:
+        if kind != Messages.REQUEST or peer_id <= HOST_ID or _message_epoch(peer_id) == 0 \
+                or not _allow_message_rate(_last_message_us, peer_id, Messages.MESSAGE_INTERVAL_US):
+            return
+        var text := Messages.message_text(data)
+        if text.is_empty():
+            return
+        var destination := data.decode_u32(5)
+        var epoch := data.decode_u32(9)
+        if destination > Messages.MAX_PEER or epoch > Messages.MAX_PEER or _route_message(peer_id, destination, epoch, text) != OK:
+            _message_packet_to(peer_id, Messages.envelope(Messages.REFUSED, 0, 0, ""))
+    elif _role == Role.GUEST and _accepted and peer_id == HOST_ID:
+        if kind == Messages.REFUSED and data.size() == Messages.HEADER \
+                and data.decode_u32(5) == 0 and data.decode_u32(9) == 0:
+            private_message_refused.emit()
+        elif kind == Messages.DELIVERY:
+            var source := data.decode_u32(5)
+            var epoch := data.decode_u32(9)
+            if source <= 0 or source > Messages.MAX_PEER or source == multiplayer.get_unique_id() \
+                    or epoch <= 0 or _message_epoch(source) != epoch:
+                return
+            var text := Messages.message_text(data)
+            if not text.is_empty():
+                private_message_received.emit(source, text)
+
+
 ## Host UI only. No RPC or client-side delegation.
 func local_admin_allowed() -> bool:
     return _role == Role.HOST and not _resetting and _peer != null and multiplayer is SceneMultiplayer \
         and multiplayer.multiplayer_peer == _peer and multiplayer.is_server() and multiplayer.get_remote_sender_id() == 0
+
+
+func set_idle_timeout(minutes: int, persist_departure: Callable, feedback: Callable) -> bool:
+    if not local_admin_allowed() or minutes < 0 or minutes > IdlePolicy.MINUTES_MAX or not persist_departure.is_valid():
+        return false
+    if minutes == 0:
+        _clear_idle_policy()
+        return true
+    if _idle_policy == null:
+        _idle_policy = IdlePolicy.new()
+        _idle_policy.name = "GuestIdlePolicy"
+        add_child(_idle_policy)
+    _idle_policy.configure(minutes, kick_guest.bind(persist_departure), feedback)
+    for id: int in active_peer_ids():
+        _idle_policy.admit(id, peer_position(id), peer_yaw(id))
+    return true
+
+
+func _clear_idle_policy() -> void:
+    if _idle_policy != null:
+        _idle_policy.stop()
+        _idle_policy.queue_free()
+        _idle_policy = null
+
+
+## Called by host gameplay only after a terrain edit is committed and saved.
+func note_guest_gameplay(peer_id: int) -> void:
+    if _idle_policy != null and _role == Role.HOST and _members.has(peer_id) and not _departing.has(peer_id):
+        _idle_policy.confirmed_gameplay(peer_id)
 
 
 func kick_guest(peer_id: int, persist_departure: Callable) -> Error:
@@ -441,6 +589,7 @@ func _reset() -> void:
     if _resetting:
         return
     _resetting = true
+    _clear_idle_policy()
     var ids := _members.keys()
     var peer := _peer
     if _role == Role.HOST and _build_enabled:
@@ -464,6 +613,8 @@ func _reset() -> void:
     _peer_positions.clear()
     _peer_yaws.clear()
     _last_terrain_request_us.clear()
+    _last_message_us.clear()
+    _last_delivery_us.clear()
     _build_enabled = false
     _terrain_edits.clear()
     _guest_identity = ""
@@ -541,6 +692,8 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 func _drop_member(id: int) -> void:
+    if _idle_policy != null:
+        _idle_policy.remove(id)
     var key: String = _profile_keys.get(id, "")
     if not key.is_empty():
         _profile_members.erase(key)
@@ -552,6 +705,8 @@ func _drop_member(id: int) -> void:
     _peer_positions.erase(id)
     _peer_yaws.erase(id)
     _last_terrain_request_us.erase(id)
+    _last_message_us.erase(id)
+    _last_delivery_us.erase(id)
 
 
 func _on_connected_to_server() -> void:
@@ -626,6 +781,8 @@ func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
         roster.append(_members[other])
         _rpc_member_joined.rpc_id(other, id, epoch)
     _members[id] = epoch
+    if _idle_policy != null:
+        _idle_policy.admit(id, Vector3.INF, NAN)
     if not profile_key.is_empty():
         _profile_keys[id] = profile_key
         _profile_members[profile_key] = id
@@ -936,6 +1093,8 @@ func _rpc_guest_pose(sequence: int, position: Vector3, yaw: float) -> void:
     # ENet entrega a identidade do remetente; o visitante não fornece ID.
     if _role != Role.HOST or epoch == 0 or not _accept_pose(id, sequence, position, yaw):
         return
+    if _idle_policy != null:
+        _idle_policy.accepted_pose(id, position, yaw)
     _relay_pose(id, epoch, sequence, position, yaw)
     remote_pose.emit(id, position, yaw)
 

@@ -1611,3 +1611,21 @@ Estas botas já têm Peso Pena de nível igual ou superior.	These boots already 
 Peso Pena %s aplicado: %s.	Applied Feather Falling %s to %s.	Se aplicó Caída de pluma %s a %s.	已施加摔落缓冲 %s：%s。
 Peso Pena %s	Feather Falling %s	Caída de pluma %s	摔落缓冲 %s
 Encantamentos: protection (1–4) em armaduras, sharpness (1–5) em espadas e feather_falling (1–4) em botas.	Enchantments: armor protection (1–4), sword sharpness (1–5), and boots feather_falling (1–4).	Encantamientos: protection (1–4) en armaduras, sharpness (1–5) en espadas y feather_falling (1–4) en botas.	附魔：护甲 protection（1–4）、剑 sharpness（1–5）、靴子 feather_falling（1–4）。
+Coordenadas inválidas para a condição.	Invalid coordinates for the condition.	Coordenadas no válidas para la condición.	条件的坐标无效。
+A condição exige uma coluna carregada na área de simulação.	The condition requires a loaded column within the simulation area.	La condición requiere una columna cargada dentro del área de simulación.	此条件要求模拟区域内已加载的列。
+Chat LAN: /help	LAN chat: /help	Chat LAN: /help	局域网聊天：/help
+Chat LAN: use /help.	LAN chat: use /help.	Chat LAN: usa /help.	局域网聊天：请使用 /help。
+Anfitrião	Host	Anfitrión	主机
+Privado de %s: %s	Private from %s: %s	Privado de %s: %s	来自 %s 的私信：%s
+Apenas o destinatário vê a mensagem no jogo. O anfitrião a retransmite e pode lê-la.	Only the recipient sees the message in-game. The host relays it and can read it.	Solo el destinatario ve el mensaje en el juego. El anfitrión lo retransmite y puede leerlo.	只有收件人能在游戏里看到消息。主机会转发消息，并且能够读取它。
+Participantes LAN (IDs desta conexão): %s.	LAN participants (connection IDs): %s.	Participantes de LAN (ID de conexión): %s.	局域网参与者（连接 ID）：%s。
+Mensagem privada não encaminhada. Confira /list ou tente novamente.	Private message not forwarded. Check /list or try again.	No se ha reenviado el mensaje privado. Consulta /list o inténtalo de nuevo.	私信未转发。请查看 /list 或重试。
+Mensagem privada encaminhada para envio.	Private message queued for sending.	Mensaje privado en cola para enviarse.	私信已排队发送。
+Use texto sem controles, até 140 caracteres e 384 bytes.	Use text without control characters, up to 140 characters and 384 bytes.	Usa texto sin caracteres de control, hasta 140 caracteres y 384 bytes.	请使用不含控制符的文本，最多 140 个字符和 384 字节。
+Aguarde um momento antes de enviar outra mensagem privada.	Wait a moment before sending another private message.	Espera un momento antes de enviar otro mensaje privado.	请稍等片刻再发送另一条私信。
+Destinatário indisponível para mensagens privadas. Confira /list.	The recipient is unavailable for private messages. Check /list.	El destinatario no puede recibir mensajes privados. Consulta /list.	收件人无法接收私信。请查看 /list。
+Use /setidletimeout <0–120>; 0 desativa o limite.	Use /setidletimeout <0–120>; 0 disables the limit.	Usa /setidletimeout <0–120>; 0 desactiva el límite.	使用 /setidletimeout <0–120>；0 表示关闭限制。
+Limite de inatividade desativado nesta sessão LAN.	Idle timeout disabled for this LAN session.	Límite de inactividad desactivado para esta sesión LAN.	本次局域网会话的闲置超时已关闭。
+Limite de inatividade: %d min por visitante nesta sessão LAN.	Idle timeout: %d min per guest for this LAN session.	Límite de inactividad: %d min por visitante en esta sesión LAN.	本次局域网会话每位访客的闲置超时：%d 分钟。
+Visitante %d desconectado por inatividade.	Guest %d disconnected for inactivity.	Visitante %d desconectado por inactividad.	访客 %d 因闲置已断开连接。
+Não foi possível salvar o visitante %d; ele ficou conectado. O prazo só volta com atividade ou nova configuração.	Could not save guest %d, so they remain connected. The timeout resumes after activity or a new setting.	No se pudo guardar al visitante %d, que sigue conectado. El plazo se reactiva con actividad o una nueva configuración.	无法保存访客 %d 的进度，访客仍保持连接。活动或重新设置后才会恢复计时。

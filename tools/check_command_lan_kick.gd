@@ -141,10 +141,11 @@ func _guest() -> bool:
     _press("command_chat")
     var guest_reply: String = game.chat._command("list")
     var direct: Error = game.kick_lan_guest(1)
-    if not _check(not game.chat.visible and not game.lan_admin_allowed() and direct == ERR_UNAUTHORIZED
-        and guest_reply == TranslationServer.translate("Comandos de mundo só funcionam no modo solo.")
-        and game.chat._command("kick 1") == guest_reply, "guest has no admin chat, list or kick entry point"):
+    if not _check(game.chat.visible and not game.lan_admin_allowed() and direct == ERR_UNAUTHORIZED
+        and "host" in guest_reply and "/kick" not in game.chat._command("kick 1"),
+        "guest has message-only chat and no kick entry point"):
         return false
+    game.chat.close()
     var actor: Node3D = game.player
     actor.rotation.y = 0.7
     if not _mark("guest_ready") or not await _wait(_menu) or not await _wait(func(): return _has("kicked")):

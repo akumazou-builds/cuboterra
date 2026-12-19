@@ -285,6 +285,10 @@ func _exit_tree() -> void:
             _lan_pose_timer.stop()
         var transport := get_node_or_null("/root/Lan")
         if is_instance_valid(transport):
+            if transport.private_message_received.is_connected(_on_lan_private_message):
+                transport.private_message_received.disconnect(_on_lan_private_message)
+            if transport.private_message_refused.is_connected(_on_lan_private_refusal):
+                transport.private_message_refused.disconnect(_on_lan_private_refusal)
             if transport.remote_pose.is_connected(_on_lan_remote_pose):
                 transport.remote_pose.disconnect(_on_lan_remote_pose)
             if transport.remote_left.is_connected(_on_lan_remote_left):
@@ -310,6 +314,8 @@ func _bind_lan_world() -> void:
     _lan_avatars = Node3D.new()
     _lan_avatars.name = "LanAvatars"
     add_child(_lan_avatars)
+    Lan.private_message_received.connect(_on_lan_private_message)
+    Lan.private_message_refused.connect(_on_lan_private_refusal)
     Lan.remote_pose.connect(_on_lan_remote_pose)
     Lan.remote_left.connect(_on_lan_remote_left)
     if _lan_build_enabled:
@@ -323,6 +329,21 @@ func _bind_lan_world() -> void:
     _lan_pose_timer.wait_time = LAN_POSE_INTERVAL
     _lan_pose_timer.timeout.connect(_send_lan_pose)
     add_child(_lan_pose_timer)
+
+
+func lan_chat_allowed() -> bool:
+    return _lan_mode and started and not _leaving and (lan_admin_allowed() or Lan.local_messages_allowed())
+
+
+func _on_lan_private_message(from_id: int, text: String) -> void:
+    if _lan_mode and started and not _leaving and is_instance_valid(chat):
+        var sender := tr("Anfitrião") if from_id == Lan.HOST_ID else str(from_id)
+        chat.record_lan_notice(tr("Privado de %s: %s") % [sender, text])
+
+
+func _on_lan_private_refusal() -> void:
+    if _lan_mode and started and not _leaving and is_instance_valid(chat):
+        chat.record_lan_notice(tr("Mensagem privada não encaminhada. Confira /list ou tente novamente."))
 
 
 func _send_lan_pose() -> void:
@@ -480,6 +501,8 @@ func _commit_lan_build(peer_id: int, cell: Vector3i, id: int) -> bool:
         Lan.sync_lan_player(peer_id, profile)
         if peer_id == Lan.HOST_ID:
             _on_lan_player_updated(profile)
+        else:
+            Lan.note_guest_gameplay(peer_id)
     return committed
 
 
@@ -538,6 +561,19 @@ func _write_lan_departure_pose(peer_id: int, key: String, feet: Vector3, yaw: fl
 
 func lan_admin_allowed() -> bool:
     return _lan_mode and started and not _leaving and Lan.local_admin_allowed()
+
+
+func set_lan_idle_timeout(minutes: int) -> bool:
+    return lan_admin_allowed() and Lan.set_idle_timeout(minutes, _prepare_lan_kick, _on_lan_idle_result)
+
+
+func _on_lan_idle_result(peer_id: int, result: int) -> void:
+    if not lan_admin_allowed():
+        return
+    if result == OK:
+        hud.add_message(tr("Visitante %d desconectado por inatividade.") % peer_id)
+    elif result == ERR_CANT_CREATE:
+        hud.add_message(tr("Não foi possível salvar o visitante %d; ele ficou conectado. O prazo só volta com atividade ou nova configuração.") % peer_id, true)
 
 
 func kick_lan_guest(peer_id: int) -> Error:
@@ -1140,7 +1176,7 @@ func _input(event: InputEvent) -> void:
         player.stand_up()
         get_viewport().set_input_as_handled()
         return
-    if _lan_mode and (event.is_action_pressed("interact") or ((slash or event.is_action_pressed("command_chat")) and not lan_admin_allowed())):
+    if _lan_mode and (event.is_action_pressed("interact") or ((slash or event.is_action_pressed("command_chat")) and not lan_chat_allowed())):
         get_viewport().set_input_as_handled()
         return
     if not inv_ui.visible and (event.is_action_pressed("command_chat") or slash):

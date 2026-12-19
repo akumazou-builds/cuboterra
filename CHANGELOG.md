@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona mensagens privadas na LAN TLS compatível, limite de inatividade opcional por sessão e novas condições nativas de `/execute`.
+
 - Adiciona Queda Suave em botas, edição visual de biomas por coluna e moderação do anfitrião LAN: encerramento seguro, banimento por perfil, listagem e perdão por código.
 
 - Acrescenta busca de biomas, regras de surgimento natural, equipes visuais no solo e `/kick` restrito ao anfitrião LAN.

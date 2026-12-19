@@ -62,6 +62,15 @@ static func apply(game: Node, args: PackedStringArray) -> String:
     return _tr("Cronômetro %s removido.") % id
 
 
+static func elapsed_seconds(game: Node, raw_id: String) -> Variant:
+    var id := Bossbar._id(raw_id)
+    var now: float = game.play_time
+    if id.is_empty() or not is_finite(now) or now < 0.0:
+        return null
+    var timers := _read(game.meta.get(SAVE_KEY), now)
+    return now - float(timers[id]) if timers.has(id) else null
+
+
 static func _read(data: Variant, now: float) -> Dictionary:
     var safe := {}
     if not data is Dictionary or data.size() > MAX_TIMERS:

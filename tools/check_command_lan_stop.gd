@@ -187,10 +187,11 @@ func _guest(who: String) -> bool:
     var game := current_scene
     _press("command_chat")
     var denied: String = game.chat._command("stop")
-    if not _check(not game.chat.visible and not game.lan_admin_allowed() and manager.lan_active()
-        and denied == TranslationServer.translate("Comandos de mundo só funcionam no modo solo."),
-        "guest cannot open admin chat or stop LAN"):
+    if not _check(game.chat.visible and not game.lan_admin_allowed() and manager.lan_active()
+        and "/stop" not in denied and "/msg" in denied,
+        "guest can open message chat but cannot stop LAN"):
         return false
+    game.chat.close()
     if who == "b" and not await _wait(func(): return _has("a.ready")):
         return false
     if not _check(await _place_one(game), "guest spends real stock via native terrain request"):

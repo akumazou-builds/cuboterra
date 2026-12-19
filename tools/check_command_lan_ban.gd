@@ -176,11 +176,12 @@ func _guest() -> bool:
     var game := current_scene
     _press("command_chat")
     var denial: String = game.chat._command("banlist")
-    if not _check(not game.chat.visible and game.ban_lan_guest(1).get("error") == ERR_UNAUTHORIZED
+    if not _check(game.chat.visible and game.ban_lan_guest(1).get("error") == ERR_UNAUTHORIZED
         and game.pardon_lan_guest("ban-000001") == ERR_UNAUTHORIZED
-        and denial == TranslationServer.translate("Comandos de mundo só funcionam no modo solo."),
-        "guest has no LAN ban or pardon privileges"):
+        and "/ban" not in denial and "/msg" in denial,
+        "guest message chat grants no LAN ban or pardon privileges"):
         return false
+    game.chat.close()
     game.player.rotation.y = .7
     if not _mark("guest_ready") or not await _wait(_menu) or not await _wait(func(): return _has("banned")):
         return false
