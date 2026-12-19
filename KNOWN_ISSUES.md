@@ -11,6 +11,8 @@ O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, in
 
 **Comandos de montaria, atributos e mensagens:** `/ride` só controla a montaria do jogador local; `/attribute` só expõe velocidade terrestre; `/tellraw` não processa estilos, componentes ricos ou ações.
 
+**Respawn automático:** precisa de um ponto seguro e pode aguardar carregar chunks. Se não encontrar chão adequado, a tela de morte continua disponível. Sem mudanças no Hunger Games ou na LAN.
+
 **Espectador por comando:** só no solo comum, com retorno ao ponto seguro de entrada. Ao reabrir, o modo original volta; a câmera de `/spectate` só acompanha cinco tipos de criaturas no espectador temporário. `/data` lê somente cinco campos locais e `/place` coloca apenas o cogumelo gigante.
 
 **Diagnóstico e diálogos:** `/tick` consulta o alvo e monitores do motor, sem mudar o ritmo nem congelar a simulação. `/dialog` só abre dois cartões nativos, sem ações clicáveis externas. `/perf` não mede tempo de apresentação da GPU; a substituição de relatório no Windows não foi validada. `/waypoint` só segue um cavalo ou pônei carregado e não persiste.

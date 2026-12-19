@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Completa comandos com Tab no solo e na LAN respeitando o papel do jogador. Adiciona regras de dano de queda e retorno automático seguro no solo.
+
 - Adiciona mensagens privadas na LAN TLS compatível, limite de inatividade opcional por sessão e novas condições nativas de `/execute`.
 
 - Adiciona Queda Suave em botas, edição visual de biomas por coluna e moderação do anfitrião LAN: encerramento seguro, banimento por perfil, listagem e perdão por código.

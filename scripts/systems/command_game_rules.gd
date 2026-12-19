@@ -4,15 +4,16 @@ extends RefCounted
 const SAVE_KEY := "command_game_rules"
 const DEFAULTS := {
     "advance_time": true, "advance_weather": true, "natural_health_regeneration": true,
-    "spawn_mobs": true, "spawn_monsters": true,
+    "spawn_mobs": true, "spawn_monsters": true, "fall_damage": true, "immediate_respawn": false,
 }
 const LEGACY := {
     "dodaylightcycle": "advance_time", "doweathercycle": "advance_weather",
     "naturalregeneration": "natural_health_regeneration",
     "domobspawning": "spawn_mobs",
     "spawnmonsters": "spawn_monsters",
+    "falldamage": "fall_damage", "doimmediaterespawn": "immediate_respawn",
 }
-const USAGE := "Uso: /gamerule [advance_time|advance_weather|natural_health_regeneration|spawn_mobs|spawn_monsters] [true|false]"
+const USAGE := "Uso: /gamerule <regra> [true|false]. Use /gamerule para ver as regras."
 
 
 static func restore(game: Node) -> void:
@@ -23,6 +24,8 @@ static func restore(game: Node) -> void:
     var frozen: Variant = weather_data.get("frozen_kind") if weather_data is Dictionary else null
     game.weather.set_cycle_enabled(rules["advance_weather"], frozen)
     game.mobs.set_natural_spawning(rules["spawn_mobs"], rules["spawn_monsters"])
+    game.player.fall_damage_enabled = rules["fall_damage"]
+    game.immediate_respawn_enabled = rules["immediate_respawn"]
 
 
 static func apply(game: Node, args: PackedStringArray) -> String:
@@ -55,6 +58,10 @@ static func apply(game: Node, args: PackedStringArray) -> String:
                 game.stats.set_natural_regeneration(enabled)
             "spawn_mobs", "spawn_monsters":
                 game.mobs.set_natural_spawning(rules["spawn_mobs"], rules["spawn_monsters"])
+            "fall_damage":
+                game.player.fall_damage_enabled = enabled
+            "immediate_respawn":
+                game.immediate_respawn_enabled = enabled
     return _tr("minecraft:%s = %s") % [key, "true" if rules[key] else "false"]
 
 

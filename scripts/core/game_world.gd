@@ -123,6 +123,9 @@ var _loading_status: Label = null
 var _loading_log: float = 0.0
 var _loading_elapsed: float = 0.0
 var _death: Control = null
+var _death_problem: Label
+var immediate_respawn_enabled := false
+var _immediate_respawn_pending := false
 var _start_pos: Vector3 = Vector3.ZERO
 var _needs_ground: bool = false
 var _spawn_xz: Vector2i = Vector2i.ZERO
@@ -791,6 +794,13 @@ func _build_systems() -> void:
         mobs.setup(world, player, drops, sky, difficulty)
         if not hunger_games and not solo_spectator:
             CommandGameRules.restore(self)
+            var saved_player: Variant = meta.get("player")
+            if immediate_respawn_enabled and saved_player is Dictionary and saved_player.get("dead") == true:
+                # A checkpoint taken during death/loading still needs safe
+                # revalidation. Restore the pending transition, not a death event.
+                _immediate_respawn_pending = true
+                stats.dead = true
+                stats.health = 0.0
     interaction = InteractionScript.new()
     interaction.add_child(interaction.paintings)
     interaction.name = "Interaction"
@@ -937,6 +947,10 @@ func _build_death() -> void:
     var b2: Button = UI.button("Voltar ao menu principal", 320.0, 48.0)
     b2.pressed.connect(_leave_to_menu)
     box.add_child(b2)
+    _death_problem = UI.label("Nenhum ponto de retorno seguro foi encontrado.", 15, UI.TEXT)
+    _death_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _death_problem.hide()
+    box.add_child(_death_problem)
     _death.add_child(box)
     _ui_root.add_child(_death)
 
@@ -1081,11 +1095,22 @@ func _check_ready() -> void:
             _needs_ground = true
             _loading_elapsed = 0.0
             return
-    if _needs_ground:
-        _resolve_ground_spawn()
+    if _needs_ground and not _resolve_ground_spawn(_immediate_respawn_pending):
+        # If every native fallback was invalidated by edits, don't release a
+        # living player into water/solids or start an automatic death loop.
+        _immediate_respawn_pending = false
+        started = true
+        world.set_startup_loading(false)
+        _loading.hide()
+        _death_problem.show()
+        _death.show()
+        return
     if hunger_games and not bool(meta.get("hg_structure",false)):
         _build_hg_start()
     player.teleport(_start_pos)
+    if _immediate_respawn_pending:
+        stats.reset()
+        _immediate_respawn_pending = false
     if spectator:
         player.flying = true
         stats.enabled = false
@@ -1130,7 +1155,7 @@ func _select_command_spawn(use_personal: bool) -> void:
         _needs_ground = false
 
 
-func _resolve_ground_spawn() -> void:
+func _resolve_ground_spawn(require_safe := false) -> bool:
     var x: int = floori(_start_pos.x)
     var z: int = floori(_start_pos.z)
     for r in range(0, 7):
@@ -1139,13 +1164,17 @@ func _resolve_ground_spawn() -> void:
                 if maxi(absi(dx), absi(dz)) != r:
                     continue
                 var gy: int = world.find_standing_y(x + dx, z + dz)
-                if gy >= 0:
-                    _start_pos = Vector3(float(x + dx) + 0.5, float(gy) + 0.02, float(z + dz) + 0.5)
+                var point := Vector3i(x + dx, gy, z + dz)
+                if gy >= 0 and (not require_safe or (gy <= SpawnCommands.MAX_Y and SpawnCommands.is_safe(world, player.body, point))):
+                    _start_pos = SpawnCommands.feet(point)
                     _needs_ground = false
-                    return
+                    return true
+    if require_safe:
+        return false
     var g2: int = world.ground_y(x, z)
     _start_pos = Vector3(float(x) + 0.5, float(maxi(g2, 60)) + 1.5, float(z) + 0.5)
     _needs_ground = false
+    return true
 
 
 func _input(event: InputEvent) -> void:
@@ -1243,12 +1272,12 @@ func _on_inventory_closed() -> void:
     _industrial_storage = NO_INDUSTRIAL_STORAGE
     if storage != NO_INDUSTRIAL_STORAGE and is_instance_valid(industry) and not _leaving:
         industry.wake_near(storage)
-    if started and not _death.visible:
+    if started and not _death.visible and not _immediate_respawn_pending:
         set_gameplay(true)
 
 
 func _on_chat_closed() -> void:
-    if started and not _death.visible and not _leaving and not command_dialog.visible:
+    if started and not _death.visible and not _immediate_respawn_pending and not _leaving and not command_dialog.visible:
         set_gameplay(true)
 
 
@@ -1388,17 +1417,44 @@ func _on_died() -> void:
         hud.add_message("Você agora é espectador.")
         save_game()
         return
+    _immediate_respawn_pending = immediate_respawn_enabled and started and not _leaving and not _lan_mode and not solo_spectator and not spectator
     if chat.visible:
         chat.close()
     if inv_ui.visible:
         inv_ui.close()
     set_gameplay(false)
-    _death.visible = true
+    if _immediate_respawn_pending:
+        player.frozen = true
+        # All death listeners and the damage/command stack must run before
+        # loading a respawn; some listeners still clean up their encounter.
+        _begin_immediate_respawn.call_deferred()
+    else:
+        _death.visible = true
+
+
+func _begin_immediate_respawn() -> void:
+    if not _immediate_respawn_pending or not started or _leaving or not stats.dead:
+        return
+    if interaction.resting_head.y >= 0:
+        # The bed transition still owns the camera/pose. Let its one-shot
+        # cleanup complete before teleporting so it cannot unlock input.
+        interaction.rest_finished.connect(_begin_immediate_respawn, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+        return
+    player.dismount()
+    player.sneaking = false
+    player.body.height = PlayerScript.STANDING_HEIGHT
+    _respawn()
 
 
 func _respawn() -> void:
+    if _death_problem.visible and immediate_respawn_enabled:
+        # The retry button may revalidate a changed spawn, but never
+        # bypass automatic respawn safety checks after an explicit failure.
+        _immediate_respawn_pending = true
     _death.visible = false
-    stats.reset()
+    _death_problem.hide()
+    if not _immediate_respawn_pending:
+        stats.reset()
     player.flying = false
     player.frozen = true
     started = false
@@ -2031,7 +2087,11 @@ func save_game() -> bool:
     if world == null or player == null:
         return false
     var restore: Dictionary = inv_ui.storage_return()
-    if started:
+    # A manual save/exit during automatic respawn can still checkpoint the
+    # dead player until the selected chunks are ready and the reset commits.
+    if started or _immediate_respawn_pending:
+        var recovery: Array = inv_ui.recovery_stacks(restore.is_empty())
+        recovery.append_array(_craft_recovery)
         var p: Vector3 = player.seat_exit if player.seated else player.global_position
         if command_spectator:
             p = _spectator_pos
@@ -2041,7 +2101,7 @@ func save_game() -> bool:
             "health": stats.health, "hunger": stats.hunger, "air": stats.air,
             "flying": _spectator_restore_flight if command_spectator else player.flying, "inventory": inventory.serialize(), "heat": inventory.furnace_heat,
             "selected": interaction.selected, "active_hand": interaction.active_hand, "dead": stats.dead,
-            "craft_recovery": inv_ui.recovery_stacks(restore.is_empty()),
+            "craft_recovery": recovery,
             "brewing_effects": stats.save_brewing_effects(),
             "command_effects": stats.save_command_effects() if not hunger_games and (not solo_spectator or command_spectator) else {},
         }

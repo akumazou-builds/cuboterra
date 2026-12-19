@@ -314,21 +314,38 @@ func _canonical(raw: String) -> String:
 
 
 func _complete_command() -> void:
-    if game._lan_mode or (game.hunger_games and not game.spectator):
+    if game.hunger_games and not game.spectator:
         return
-    var prefix := input.text.substr(1).to_lower()
+    var query := input.text.substr(1).to_lower()
+    var command_namespace := "minecraft:" if query.begins_with("minecraft:") else ""
+    var prefix := query.trim_prefix(command_namespace) if not command_namespace.is_empty() else query
+    var candidates := PackedStringArray()
+    if game._lan_mode:
+        if not game.lan_chat_allowed():
+            return
+        candidates.append_array(["help", "list"])
+        if game.lan_admin_allowed():
+            candidates.append_array(["kick", "stop", "setidletimeout"])
+        if game.lan_moderation_allowed():
+            candidates.append_array(["ban", "banlist", "pardon"])
+        if Lan.local_messages_allowed():
+            candidates.append_array(["msg", "tell", "w"])
+    else:
+        for entry: String in COMMANDS:
+            if _available(entry):
+                candidates.append(entry)
+        for alias: String in ["tp", "xp", "save-all"]:
+            if _available(_canonical(alias)) and (alias != "xp" or not game.hunger_games):
+                candidates.append(alias)
     var matches := PackedStringArray()
-    for candidate: String in COMMANDS:
-        if (_available(candidate)) and candidate.begins_with(prefix):
-            matches.append("/" + candidate)
-    if (not game.solo_spectator or "teleport" in SPECTATOR_COMMANDS) and "tp".begins_with(prefix):
-        matches.append("/tp")
-    if not game.solo_spectator and not game.hunger_games and "xp".begins_with(prefix):
-        matches.append("/xp")
+    for candidate: String in candidates:
+        if candidate.begins_with(prefix):
+            matches.append("/" + command_namespace + candidate)
     if matches.size() == 1:
         input.text = matches[0] + " "
         input.caret_column = input.text.length()
     elif not matches.is_empty():
+        matches.sort()
         _record(tr("Comandos: %s") % " · ".join(matches))
 
 
@@ -392,7 +409,7 @@ func _lan_chat(text: String) -> String:
     var is_host: bool = game.lan_admin_allowed()
     # Parse the command and target, but do not interpret/normalize the body.
     var words := text.strip_edges().replace("\t", " ").split(" ", false, 2)
-    var cmd := words[0].to_lower() if not words.is_empty() else ""
+    var cmd := words[0].to_lower().trim_prefix("minecraft:") if not words.is_empty() else ""
     if can_message and cmd in ["msg", "tell", "w"]:
         return _lan_message(text)
     if can_message and (cmd == "help" and words.size() in [1, 2]):
@@ -450,7 +467,7 @@ func _lan_admin(text: String) -> String:
     var args := text.strip_edges().replace("\t", " ").split(" ", false)
     if args.is_empty():
         return LAN_ADMIN_USAGE
-    var cmd := args[0].to_lower()
+    var cmd := args[0].to_lower().trim_prefix("minecraft:")
     var moderation: bool = game.lan_moderation_allowed()
     var usage := LAN_ADMIN_USAGE + (" · " + LAN_BAN_USAGE if moderation else "")
     if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list", "stop", "ban", "banlist", "pardon", "setidletimeout"])):

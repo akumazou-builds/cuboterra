@@ -59,6 +59,19 @@ func _press(action: StringName) -> void:
     root.push_input(released)
 
 
+func _complete(game: Node, partial: String) -> String:
+    if not game.chat.visible:
+        _press("command_chat")
+    game.chat.input.text = partial
+    var tab := InputEventKey.new()
+    tab.keycode = KEY_TAB
+    tab.pressed = true
+    root.push_input(tab)
+    var buffer: String = game.chat.input.text
+    _press("pause")
+    return buffer
+
+
 func _submit(game: Node, command: String) -> String:
     if not game.chat.visible:
         _press("command_chat")
@@ -102,6 +115,8 @@ func _host(mixed: bool) -> bool:
     var id_b := _id("b")
     if not _check(lan._message_connection(id_a) and lan._message_connection(id_b) != mixed,
         "per-link TLS WebSocket chat negotiation; legacy link is not eligible"):
+        return false
+    if not _check(_complete(game, "/setid") == "/setidletimeout ", "host Tab discovers a permitted admin command"):
         return false
     var journal: String = saves.world_path(game.world_id).path_join("lan_edits.bin")
     var before := FileAccess.get_sha256(journal)
@@ -148,6 +163,9 @@ func _guest(who: String, mixed: bool) -> bool:
             return false
         _mark("b.isolated")
         return await _wait(_menu)
+    if not _check(_complete(game, "/minecraft:te") == "/minecraft:tell "
+            and _complete(game, "/setid") == "/setid", "guest Tab suggests namespaced messaging but not moderation"):
+        return false
     _press("command_chat")
     var guest_list := _submit(game, "/list")
     var controls := _submit(game, "/stop")

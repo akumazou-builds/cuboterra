@@ -39,6 +39,7 @@ const FALL_TICK_GRAVITY := 0.08
 const FALL_TERMINAL_SPEED := FALL_TICK_GRAVITY * FALL_TICK_DRAG * FALL_TICKS_PER_SECOND / (1.0 - FALL_TICK_DRAG)
 const JUMP_V := 2.0 * JUMP_HEIGHT / JUMP_RISE_TIME
 const TERMINAL_V := 50.0
+const STANDING_HEIGHT := 1.8
 const EYE_STAND := 1.62
 const EYE_SNEAK := 1.27
 const Bow = preload("res://scripts/voxel/bow_mesh.gd")
@@ -72,6 +73,7 @@ void fragment() {
 
 var world: Node3D = null
 var stats = null
+var fall_damage_enabled := true
 var inventory = null
 var active_left: bool = false
 var spectator: bool = false
@@ -183,7 +185,7 @@ func _ready() -> void:
     _refresh_left_visibility()
     _fov_current = Settings.fov
     body.half_w = 0.3
-    body.height = 1.8
+    body.height = STANDING_HEIGHT
 
 
 var seated := false
@@ -319,7 +321,7 @@ func set_command_spectator_view(enabled: bool, saved_camera: int) -> void:
     camera_view = 0 if enabled else saved_camera
     _avatar.visible = not enabled and camera_view != 0
     sneaking = false
-    body.height = 1.8
+    body.height = STANDING_HEIGHT
     body.on_floor = false
     body.blocked_x = false
     body.blocked_y = false
@@ -1107,7 +1109,7 @@ func _update_sneak(want: bool) -> void:
         sneaking = true
         body.height = 1.5
     elif sneaking:
-        body.height = 1.8
+        body.height = STANDING_HEIGHT
         if body.overlaps(world, body.pos):
             body.height = 1.5
         else:
@@ -1327,7 +1329,7 @@ func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
             if dist > 0.5:
                 _landing = 0.22
                 landed.emit(dist)
-            if dist > 3.0 and stats != null and stats.enabled:
+            if dist > 3.0 and fall_damage_enabled and stats != null and stats.enabled:
                 var scale: float = inventory.fall_damage_multiplier() if inventory != null else 1.0
                 if stats.damage(ceilf(dist - 3.0) * scale):
                     hurt.emit()

@@ -8,6 +8,7 @@ signal progress_changed(value: float, label: String)
 signal message(text: String)
 signal energy_configuration_requested(cell: Vector3i)
 signal alchemical_charge_requested(cell: Vector3i)
+signal rest_finished
 
 const Ids = preload("res://scripts/core/ids.gd")
 const ORE_EXPERIENCE := {Ids.COAL_ORE: 1, Ids.DIAMOND_ORE: 5, Ids.DEBORITE_ORE: 5}
@@ -713,10 +714,11 @@ func _rest(cell: Vector3i, id: int) -> void:
     resting_head = Vector3i(0,-1,0)
     if stats.dead or stats.health < _rest_health or world.get_block(head.x,head.y,head.z) != Ids.BED or _bed_mate(head,Ids.BED) != foot:
         message.emit(tr("Sono interrompido."))
-        return
-    game.sky.wake_next_morning(sleep_day)
-    game.sky.update_sky(0.0)
-    message.emit(tr("Bom dia!"))
+    else:
+        game.sky.wake_next_morning(sleep_day)
+        game.sky.update_sky(0.0)
+        message.emit(tr("Bom dia!"))
+    rest_finished.emit()
 
 
 func _handle_use(delta: float) -> void:
