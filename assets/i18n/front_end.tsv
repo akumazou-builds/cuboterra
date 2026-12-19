@@ -1696,3 +1696,12 @@ Registro cancelado: o mundo solo não está mais ativo.	Recording cancelled: the
 Registro encerrado sem intervalos suficientes para salvar.	Recording ended without enough frame intervals to save.	El registro terminó sin suficientes intervalos entre fotogramas para guardarlo.	记录已结束，但没有足够的帧间隔可供保存。
 Registro de quadros salvo: %s	Frame recording saved: %s	Registro de fotogramas guardado: %s	帧记录已保存：%s
 Não foi possível salvar o registro de quadros.	Could not save the frame recording.	No se ha podido guardar el registro de fotogramas.	无法保存帧记录。
+Endereço bloqueado nesta sessão LAN.	Address blocked for this LAN session.	Dirección bloqueada para esta sesión LAN.	此地址已在本次局域网会话中封禁。
+Bloqueio de endereço removido nesta sessão LAN.	Address block removed for this LAN session.	Bloqueo de dirección eliminado para esta sesión LAN.	已解除此地址在本次局域网会话中的封禁。
+Informe um IPv4 permitido nesta rede LAN, sem nome ou porta.	Enter an IPv4 address allowed on this LAN, with no name or port.	Introduce una dirección IPv4 permitida en esta LAN, sin nombre ni puerto.	请输入此局域网允许的 IPv4 地址，不要附带名称或端口。
+Esse endereço já está bloqueado nesta sessão LAN.	That address is already blocked for this LAN session.	Esa dirección ya está bloqueada para esta sesión LAN.	此地址已在本次局域网会话中被封禁。
+Não há bloqueio para esse endereço nesta sessão LAN.	That address is not blocked for this LAN session.	Esa dirección no está bloqueada para esta sesión LAN.	此地址未在本次局域网会话中被封禁。
+Limite de bloqueios de endereço nesta sessão LAN atingido.	This LAN session reached its address block limit.	Esta sesión LAN alcanzó el límite de direcciones bloqueadas.	本次局域网会话已达到地址封禁上限。
+Não foi possível salvar os visitantes afetados. Nenhum bloqueio novo foi aplicado.	Could not save affected guests. No new block was applied.	No se pudo guardar el progreso de los invitados afectados. No se aplicó ningún bloqueo nuevo.	无法保存受影响访客的进度。未应用新的封禁。
+Conexão LAN recusada pelo anfitrião.	The host declined the LAN connection.	El anfitrión rechazó la conexión LAN.	主机拒绝了局域网连接。
+Informe um IPv4 que você já conhece. O bloqueio dura até fechar a sala e afeta todos que usam o mesmo endereço.	Enter an IPv4 address you already know. The block lasts until the room closes and affects everyone using the same address.	Introduce una dirección IPv4 que ya conozcas. El bloqueo dura hasta que se cierra la sala y afecta a todos los que usan la misma dirección.	请输入你已知的 IPv4 地址。封禁持续到房间关闭，并影响使用同一地址的所有访客。

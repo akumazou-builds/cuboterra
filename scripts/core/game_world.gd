@@ -651,6 +651,12 @@ func pardon_lan_guest(receipt: String) -> Error:
     return Lan.pardon_guest(receipt, _persist_lan_moderation)
 
 
+func change_lan_address_ban(address: String, blocked: bool) -> Error:
+    if not lan_moderation_allowed():
+        return ERR_UNAUTHORIZED
+    return Lan.change_address_ban(address, blocked, _prepare_lan_kick)
+
+
 func change_lan_whitelist(action: String, target: String) -> Dictionary:
     if not lan_moderation_allowed():
         return {"error": ERR_UNAUTHORIZED}

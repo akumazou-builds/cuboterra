@@ -2,6 +2,7 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona `/ban-ip` e `/pardon-ip` à moderação do anfitrião LAN por sessão, sem listar endereços nem registrá-los no chat ou no save.
 - Adiciona `/jfr start|stop`: diagnóstico solo do Godot em JSON por até 20 s, sem sobrescrever `/perf`. Não gera gravações Java JFR.
 - Esclarece no chat e no painel de `/publish` que a sala LAN é separada e não inclui construções, itens ou progresso do solo.
 - Adiciona `/fetchprofile name|id` no chat solo para consultar dados públicos do Minecraft por HTTPS. Mostra somente nome e UUID, sem vincular a conta ao Cuboterra.

@@ -38,6 +38,7 @@ const MAX_TERRAIN_EDITS := 2048
 const WORLD_HEIGHT := 128
 const MAX_LAN_PROFILES := 128
 const MAX_LAN_INVITES := 64
+const MAX_ADDRESS_BANS := 64
 const DEFAULT_LAN_PLANKS := 64
 const MAX_LAN_PLANKS := MAX_TERRAIN_EDITS + DEFAULT_LAN_PLANKS
 const HOST_PROFILE_KEY := "host"
@@ -78,6 +79,8 @@ var _profile_keys: Dictionary[int, String] = {}
 var _profile_members: Dictionary[String, int] = {}
 const Moderation = preload("res://scripts/network/lan_moderation_records.gd")
 var _moderation: Dictionary = Moderation.empty()
+# Host-only, explicitly entered IPv4 rules for this running room. Not sent or saved.
+var _address_bans: Dictionary[String, bool] = {}
 var _departing: Dictionary[int, bool] = {}
 var _resetting := false
 const IdlePolicy = preload("res://scripts/network/lan_idle_policy.gd")
@@ -765,6 +768,40 @@ func kick_guest(peer_id: int, persist_departure: Callable) -> Error:
     return OK
 
 
+func change_address_ban(address: String, blocked: bool, persist_departure: Callable) -> Error:
+    if not local_admin_allowed() or not _build_enabled or not _peer is WebSocketMultiplayerPeer:
+        return ERR_UNAUTHORIZED
+    # No DNS, prefixes, ranges, or discovery by player name.
+    if not _remote_ipv4_allowed(address) or _parse_ipv4(address).is_empty():
+        return ERR_INVALID_PARAMETER
+    if not blocked:
+        return OK if _address_bans.erase(address) else ERR_DOES_NOT_EXIST
+    if _address_bans.has(address):
+        return ERR_ALREADY_EXISTS
+    if _address_bans.size() >= MAX_ADDRESS_BANS:
+        return ERR_OUT_OF_MEMORY
+    if not persist_departure.is_valid():
+        return ERR_CANT_CREATE
+    var guests := PackedInt32Array()
+    # A small bounded roster, consulted only when the host submits the command.
+    for id: int in _members:
+        if _peer_ipv4(id) != address:
+            continue
+        var key := peer_profile_key(id)
+        if _departing.has(id) or key.is_empty() \
+                or not persist_departure.call(id, key, _peer_positions.get(id, Vector3.INF), _peer_yaws.get(id, NAN)):
+            return ERR_CANT_CREATE
+        guests.append(id)
+    _address_bans[address] = true
+    for id: int in guests:
+        _departing[id] = true
+    for id: int in guests:
+        (multiplayer as SceneMultiplayer).disconnect_peer(id)
+        if _members.has(id):
+            _on_peer_disconnected(id)
+    return OK
+
+
 func ban_guest(peer_id: int, persist_departure: Callable, persist_moderation: Callable) -> Dictionary:
     if not local_admin_allowed() or not _build_enabled:
         return {"error": ERR_UNAUTHORIZED}
@@ -978,6 +1015,7 @@ func _reset() -> void:
     _profile_keys.clear()
     _profile_members.clear()
     _moderation = Moderation.empty()
+    _address_bans.clear()
     _departing.clear()
     if peer != null:
         if multiplayer.multiplayer_peer == peer:
@@ -1006,18 +1044,23 @@ func _clear_pending(id: int) -> void:
         timer.queue_free()
 
 
+func _peer_ipv4(id: int) -> String:
+    if _peer is WebSocketMultiplayerPeer:
+        return (_peer as WebSocketMultiplayerPeer).get_peer_address(id).trim_prefix("::ffff:")
+    if _peer is ENetMultiplayerPeer:
+        var endpoint := (_peer as ENetMultiplayerPeer).get_peer(id)
+        if endpoint != null:
+            return endpoint.get_remote_address().trim_prefix("::ffff:")
+    return ""
+
+
 func _on_peer_connected(id: int) -> void:
     if _role != Role.HOST or _peer == null:
         return
-    var address := ""
-    if _peer is WebSocketMultiplayerPeer:
-        address = (_peer as WebSocketMultiplayerPeer).get_peer_address(id)
-    elif _peer is ENetMultiplayerPeer:
-        var endpoint := (_peer as ENetMultiplayerPeer).get_peer(id)
-        if endpoint != null:
-            address = endpoint.get_remote_address()
+    var address := _peer_ipv4(id)
     if id <= HOST_ID or _members.size() + _pending.size() >= _player_limit - 1 \
-            or not _remote_ipv4_allowed(address) or (not _build_enabled and not address.trim_prefix("::ffff:").begins_with("127.")):
+            or not _remote_ipv4_allowed(address) or (not _build_enabled and not address.begins_with("127.")) \
+            or _address_bans.has(address):
         _peer.disconnect_peer(id)
         return
     var timer := _new_timer()
@@ -1095,6 +1138,9 @@ func _on_server_disconnected() -> void:
 func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
     var id := multiplayer.get_remote_sender_id()
     if _role != Role.HOST or not _pending.has(id) or _rejecting.has(id):
+        return
+    if not _address_bans.is_empty() and _address_bans.has(_peer_ipv4(id)):
+        _reject_guest(id, tr("Conexão LAN recusada pelo anfitrião."))
         return
     if protocol != PROTOCOL:
         _reject_guest(id, "Versão de protocolo LAN incompatível.")

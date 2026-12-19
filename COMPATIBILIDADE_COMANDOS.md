@@ -8,7 +8,7 @@ available in a normal solo session. The verified server SHA-1 was
 `64bb6d763bed0a9f1d632ec347938594144943ed`. No Mojang code, game assets or
 binaries are included in Cuboterra.
 
-**86 of 90 names have a Cuboterra implementation.** Supported means
+**88 of 90 names have a Cuboterra implementation.** Supported means
 an actual, tested solo or LAN subset, not identical syntax or semantics. See
 [the current signatures](COMANDOS.md). Cuboterra-only `/pos`, `/village`,
 `/lightning` and `/save` do not count toward the Java list. Aliases do
@@ -22,7 +22,7 @@ not add capabilities. Unsupported commands are not exposed in `/help`.
 
 ### LAN host only
 
-`/ban`, `/banlist`, `/kick`, `/pardon`, `/setidletimeout`, `/stop` and `/whitelist` are local to the host. Ban and allowlist management are only available in persistent invitation-based worlds. The existing `/list` also reports ephemeral guest IDs in the LAN host chat.
+`/ban`, `/ban-ip`, `/banlist`, `/kick`, `/pardon`, `/pardon-ip`, `/setidletimeout`, `/stop` and `/whitelist` are local to the host. Ban and allowlist management are only available in persistent invitation-based worlds. The existing `/list` also reports ephemeral guest IDs in the LAN host chat.
 
 ### LAN private messages
 
@@ -55,10 +55,9 @@ counted as the Java command: it cannot share the current solo world. LAN current
 recreates its own world and does not stream arbitrary solo terrain edits, inventory,
 or progression.
 
-LAN moderation uses authenticated profiles and opaque ban receipts. The game
-does not provide address discovery, address-based moderation, or IP listings.
-An IP rule would retain an address match and may also affect unrelated players
-behind the same network endpoint.
+IP commands require the host to explicitly type an already-known IPv4 literal.
+They do not show or list addresses and affect only this running LAN room. A
+shared endpoint can affect multiple guests; persistent moderation remains profile-based.
 
 `/transfer` is not available: the current client has one active LAN transport.
 Leaving before the destination accepts would risk losing the current session.
@@ -66,7 +65,7 @@ See [the consent and handoff design](COMANDO_TRANSFER_DESIGN.md).
 
 | Implementation group | Java names without an implementation |
 | --- | --- |
-| Server and diagnostics | `/ban-ip`, `/pardon-ip`, `/publish`, `/transfer` |
+| Server and diagnostics | `/publish`, `/transfer` |
 
 ## Order for further compatibility
 

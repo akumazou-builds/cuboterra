@@ -52,6 +52,7 @@ const LanMessages = preload("res://scripts/network/lan_message_codec.gd")
 const LAN_ADMIN_USAGE := "/help · /list · /kick <guest-id> · /stop · /setidletimeout <minutes>"
 const LAN_WHITELIST_USAGE := "/whitelist <on|off|list|add|remove>"
 const LAN_BAN_USAGE := "/ban <guest-id> · /banlist · /pardon <ban-id>"
+const LAN_ADDRESS_USAGE := "/ban-ip <IPv4> · /pardon-ip <IPv4>"
 const LAN_TEAM_USAGE := "/team <add <id>|remove <id>|list|join <id> <guest-id|@s>|leave <guest-id|@s>>"
 const LAN_TEAM_OPERATOR_USAGE := "/team join <id> <guest-id> · /team leave <guest-id>"
 const LAN_TEAM_GRANT_USAGE := "/op <guest-id> · /deop <guest-id>"
@@ -269,6 +270,16 @@ func _submit(raw: String) -> void:
         return
     # Team text is shown only after the host accepts and delivers it.
     var command_name := text.get_slice(" ", 0).get_slice("\t", 0)
+    # The literal address never enters command history, chat output, or an RPC.
+    var slash_words := text.substr(1).strip_edges().replace("\t", " ") if text.begins_with("/") else ""
+    var slash_name := slash_words.replace("\r", " ").replace("\n", " ").get_slice(" ", 0)
+    if _canonical(slash_name) in ["ban-ip", "pardon-ip"]:
+        var feedback := tr("Comando indisponível. Use /help.")
+        if visible and game._lan_mode and game.lan_moderation_allowed():
+            feedback = _submit_lan_address_ban(slash_words)
+        _record(feedback)
+        close()
+        return
     # Explicit LineEdit submission is the only route to a public network lookup.
     if text.begins_with("/") and _canonical(command_name) == "fetchprofile":
         if visible:
@@ -363,7 +374,7 @@ func _complete_command() -> void:
         if game.lan_admin_allowed():
             candidates.append_array(["kick", "stop", "setidletimeout"])
         if game.lan_moderation_allowed():
-            candidates.append_array(["ban", "banlist", "pardon", "whitelist"])
+            candidates.append_array(["ban", "banlist", "pardon", "whitelist", "ban-ip", "pardon-ip"])
         if Lan.local_messages_allowed():
             candidates.append_array(["msg", "tell", "w"])
         if Lan.local_team_chat_allowed():
@@ -526,6 +537,8 @@ func _lan_chat(text: String) -> String:
             return base_help
         if words.size() == 2:
             var topic := _canonical(words[1])
+            if is_host and game.lan_moderation_allowed() and topic in ["ban-ip", "pardon-ip"]:
+                return LAN_ADDRESS_USAGE + "\n" + tr("Informe um IPv4 que você já conhece. O bloqueio dura até fechar a sala e afeta todos que usam o mesmo endereço.")
             if can_message and topic in ["msg", "tell", "w"]:
                 return LanMessages.USAGE + "\n" + tr("Apenas o destinatário vê a mensagem no jogo. O anfitrião a retransmite e pode lê-la.")
             if can_team and topic in LAN_TEAM_MSG_COMMANDS:
@@ -723,6 +736,27 @@ func _lan_whitelist(args: PackedStringArray) -> String:
     return tr("Use um visitante de /list ou um código de /whitelist list.")
 
 
+func _submit_lan_address_ban(text: String) -> String:
+    var args := text.replace("\t", " ").split(" ", false)
+    if args.size() != 2 or "\r" in text or "\n" in text:
+        return LAN_ADDRESS_USAGE
+    var block := _canonical(args[0]) == "ban-ip"
+    match game.change_lan_address_ban(args[1], block):
+        OK:
+            return tr("Endereço bloqueado nesta sessão LAN.") if block else tr("Bloqueio de endereço removido nesta sessão LAN.")
+        ERR_INVALID_PARAMETER:
+            return tr("Informe um IPv4 permitido nesta rede LAN, sem nome ou porta.")
+        ERR_ALREADY_EXISTS:
+            return tr("Esse endereço já está bloqueado nesta sessão LAN.")
+        ERR_DOES_NOT_EXIST:
+            return tr("Não há bloqueio para esse endereço nesta sessão LAN.")
+        ERR_OUT_OF_MEMORY:
+            return tr("Limite de bloqueios de endereço nesta sessão LAN atingido.")
+        ERR_CANT_CREATE:
+            return tr("Não foi possível salvar os visitantes afetados. Nenhum bloqueio novo foi aplicado.")
+    return tr("Comando indisponível. Use /help.")
+
+
 func _lan_admin(text: String) -> String:
     if not game.lan_admin_allowed():
         return tr("Comando indisponível. Use /help.")
@@ -731,8 +765,8 @@ func _lan_admin(text: String) -> String:
         return LAN_ADMIN_USAGE
     var cmd := args[0].to_lower().trim_prefix("minecraft:")
     var moderation: bool = game.lan_moderation_allowed()
-    var usage := LAN_ADMIN_USAGE + (" · " + LAN_BAN_USAGE + " · " + LAN_WHITELIST_USAGE if moderation else "")
-    if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list", "stop", "ban", "banlist", "pardon", "whitelist", "setidletimeout"])):
+    var usage := LAN_ADMIN_USAGE + (" · " + LAN_BAN_USAGE + " · " + LAN_WHITELIST_USAGE + " · " + LAN_ADDRESS_USAGE if moderation else "")
+    if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list", "stop", "ban", "banlist", "pardon", "whitelist", "setidletimeout", "ban-ip", "pardon-ip"])):
         return usage
     if cmd == "whitelist":
         return _lan_whitelist(args) if moderation else tr("Comando indisponível. Use /help.")

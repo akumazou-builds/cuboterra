@@ -91,6 +91,14 @@ nameplates, selectors or the world save.
 
 ### Opening LAN setup from solo
 
+**LAN address moderation.** In a secure invitation room, the host can submit
+`/ban-ip <IPv4>` or `/pardon-ip <IPv4>` using an address they already know.
+Banning removes matching connected guests after their checkpoints and denies
+new connections from that address. Everyone sharing the address is affected.
+These blocks are cleared when the room closes. The command arguments do not
+enter chat output or history, and no addresses are shown in `/list` or
+`/banlist`. Use `/ban` for persistent, profile-based moderation.
+
 `/publish [port]` opens the existing host-only LAN setup in a regular solo world. It does not start a listener, grant access, or publish the solo world. Confirm **Create lobby** or **Reopen lobby** to checkpoint your solo progress and switch to the separate invitation-only LAN world. If the solo save fails, no lobby opens. The seed is prefilled for a new lobby when supported; no items or terrain edits are copied. No LAN guest, spectator or function execution can use this command.
 
 ### LAN host controls
