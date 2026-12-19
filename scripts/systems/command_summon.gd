@@ -1,5 +1,6 @@
 extends RefCounted
 ## Subconjunto solo. Nenhum dado arbitrário de entidade é lido ou executado.
+const Coordinates = preload("res://scripts/systems/command_coordinates.gd")
 const Animal = preload("res://scripts/systems/animal.gd")
 const Body = preload("res://scripts/voxel/voxel_body.gd")
 const Ids = preload("res://scripts/core/ids.gd")
@@ -41,9 +42,9 @@ static func apply(game, args: PackedStringArray) -> String:
     var candidates: Array[Vector3] = []
     if args.size() == 5:
         candidates.append(Vector3(
-            _coordinate(args[2], player_position.x),
-            _coordinate(args[3], player_position.y),
-            _coordinate(args[4], player_position.z)))
+            Coordinates.axis(args[2], player_position.x),
+            Coordinates.axis(args[3], player_position.y),
+            Coordinates.axis(args[4], player_position.z)))
     else:
         for d: Vector3 in [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]:
             candidates.append(player_position + d * 2.0)
@@ -94,15 +95,6 @@ static func _has_space(game, box, p: Vector3) -> bool:
                 if id < 0 or Ids.is_water(id) or game.mobs.cell_blocked(Vector3i(x, y, z))                         or game.player.body.intersects_cell(x, y, z):
                     return false
     return true
-
-
-static func _coordinate(token: String, origin: float) -> float:
-    if token == "~":
-        return origin
-    if token.begins_with("~"):
-        var offset := token.substr(1)
-        return origin + float(offset) if offset.is_valid_float() else NAN
-    return float(token) if token.is_valid_float() else NAN
 
 
 static func _tr(key: String) -> String:

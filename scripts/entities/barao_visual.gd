@@ -3,6 +3,8 @@ extends Node3D
 
 signal fall_finished
 
+const AttackWarning = preload("res://scripts/entities/attack_warning.gd")
+const BossSurface = preload("res://scripts/entities/boss_surface.gd")
 const STONE := Color("#485456")
 const STONE_LIT := Color("#658080")
 const OAK := Color("#665044")
@@ -163,7 +165,7 @@ static func _build() -> void:
     mat.roughness = 0.94
     mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 
-    var s := _surface(mat)
+    var s := BossSurface.triangles(mat)
     for side in [-1.0, 1.0]:
         _box(s, Vector3(side * 0.40, 0.13, -0.035), Vector3(0.47, 0.26, 0.67), STONE)
         _box(s, Vector3(side * 0.40, 0.30, 0.025), Vector3(0.33, 0.28, 0.42), STONE_LIT)
@@ -172,7 +174,7 @@ static func _build() -> void:
     _box(s, Vector3(0.0, 0.42, 0.08), Vector3(1.05, 0.18, 0.51), STONE)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.0, 0.64, 0.07), Vector3(1.09, 1.16, 0.50), OAK_DARK)
     _box(s, Vector3(0.0, 0.28, -0.14), Vector3(1.20, 0.13, 0.36), STONE)
     _box(s, Vector3(0.0, 1.10, -0.16), Vector3(1.26, 0.18, 0.44), STONE_LIT)
@@ -184,7 +186,7 @@ static func _build() -> void:
     _box(s, Vector3(0.0, 0.39, -0.29), Vector3(0.55, 0.067, 0.07), COPPER)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     # Chapéu de pedra escalonado, vigia de cobre e um único corte claro para cada olho.
     _box(s, Vector3(0.0, 0.085, 0.0), Vector3(0.88, 0.24, 0.57), STONE)
     _box(s, Vector3(0.0, 0.24, 0.045), Vector3(0.68, 0.19, 0.44), STONE_LIT)
@@ -195,7 +197,7 @@ static func _build() -> void:
     _box(s, Vector3(0.0, 0.06, -0.32), Vector3(0.12, 0.21, 0.076), COPPER)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3.ZERO, Vector3(0.29, 0.29, 0.094), COPPER)
     _box(s, Vector3(0.0, 0.0, -0.074), Vector3(0.42, 0.075, 0.080), BRASS)
     _box(s, Vector3(0.0, 0.0, -0.074), Vector3(0.075, 0.42, 0.074), BRASS)
@@ -204,7 +206,7 @@ static func _build() -> void:
         _box(s, Vector3(0.0, side * 0.169, -0.097), Vector3(0.118, 0.065, 0.064), PATINA_LIGHT)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     # Origem na dobradiça, tábuas até o centro; a outra folha usa a mesma malha espelhada.
     for k in 3:
         var color := OAK_LIGHT if k == 1 else OAK
@@ -234,13 +236,6 @@ static func _anchor_badge(s: SurfaceTool) -> void:
     for side in [-1.0, 1.0]:
         _inlay(s, Vector3(X + side * 0.025, 0.503, -0.089), Vector2(0.018, 0.035), BRASS_OLD)
         _inlay(s, Vector3(X + side * 0.071, 0.374, -0.088), Vector2(0.027, 0.056), BRASS_OLD)
-
-
-static func _surface(mat: StandardMaterial3D) -> SurfaceTool:
-    var s := SurfaceTool.new()
-    s.begin(Mesh.PRIMITIVE_TRIANGLES)
-    s.set_material(mat)
-    return s
 
 
 static func _cache(s: SurfaceTool) -> void:
@@ -275,7 +270,7 @@ static func _box(s: SurfaceTool, at: Vector3, size: Vector3, tint: Color) -> voi
 
 
 ## Faixa e crista derivadas dos sinais do golpe, sem relógio próprio.
-class WaveVisual extends MeshInstance3D:
+class WaveVisual extends AttackWarning:
     const WATER_GAP := 0.029
     const CHEVRON_TRAVEL := 0.135
     const SHADE := Color("#16413f")
@@ -324,26 +319,13 @@ void fragment() {
     static var _shared_material: ShaderMaterial
     static var _warning: ArrayMesh
     static var _crest: ArrayMesh
-    var _ink: ShaderMaterial
-    var _animation: Tween
-    var _is_crest := false
-    var _leaving := false
 
     func _init() -> void:
-        hide()
-        top_level = true
-        cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        super()
         if _warning == null:
             _prepare()
         _ink = _shared_material.duplicate()
         material_override = _ink
-
-    func _enter_tree() -> void:
-        _leaving = false
-
-    func _exit_tree() -> void:
-        _leaving = true
-        clear()
 
     func set_warning(start: Vector3, axis: Vector3, length: float, half_width: float, duration: float = 0.0) -> void:
         if _leaving or not is_inside_tree() or is_queued_for_deletion():
@@ -359,12 +341,7 @@ void fragment() {
         global_transform = frame
         _set_crest(false)
         _set_travel(0.0)
-        if is_finite(duration) and duration > 0.0:
-            _animation = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_BOUND).set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-            _animation.tween_method(_set_travel, 0.0, 1.0, duration)
-            _animation.finished.connect(_finish_warning, CONNECT_ONE_SHOT)
-        # Um visibility_changed pode cancelar a preparação no mesmo frame.
-        show()
+        _show_warning(duration)
 
     func set_crest(center: Vector3, axis: Vector3, half_width: float, half_depth: float, progress: float) -> void:
         if _leaving or not is_inside_tree() or is_queued_for_deletion():
@@ -379,28 +356,6 @@ void fragment() {
         _set_crest(true)
         _set_travel(clampf(progress, 0.0, 1.0))
         show()
-
-    func clear() -> void:
-        _cancel_tween()
-        _set_travel(0.0)
-        _set_crest(false)
-        hide()
-
-    func _cancel_tween() -> void:
-        if _animation != null:
-            _animation.kill()
-            _animation = null
-
-    func _finish_warning() -> void:
-        _animation = null
-
-    func _set_travel(value: float) -> void:
-        _ink.set_shader_parameter("travel", value)
-
-    func _set_crest(value: bool) -> void:
-        if _is_crest != value:
-            _is_crest = value
-            _ink.set_shader_parameter("crest", value)
 
     static func _ok(at: Vector3, heading: Vector3, width: float, length: float) -> bool:
         return at.is_finite() and heading.is_finite() and not Vector2(heading.x, heading.z).is_zero_approx() \

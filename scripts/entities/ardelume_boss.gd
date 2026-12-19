@@ -1,17 +1,9 @@
-extends Node3D
+extends "res://scripts/entities/radial_boss.gd"
 ## Guardião enraizado. O aviso e a frente de calor compartilham um
 ## setor certificado; o arco não produz fogo nem altera terreno.
-signal defeated
-signal damaged(amount: float)
-signal deflected
-signal phase_changed(phase: StringName)
 signal telegraph(origin: Vector3, axis: Vector3, reach: float, half_angle: float, duration: float)
 signal sweep_advanced(origin: Vector3, axis: Vector3, inner: float, outer: float, half_angle: float, progress: float)
-signal cleared
 
-const Ids = preload("res://scripts/core/ids.gd")
-const Body = preload("res://scripts/voxel/voxel_body.gd")
-const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
 const Anchor = preload("res://scripts/voxel/earth_furnace_anchor.gd")
 
 const MAX_HP := 50.0
@@ -32,61 +24,28 @@ const MIN_RANGE := 2.0
 const MAX_RANGE := 8.0
 const MIN_ANGLE := 0.10
 const MAX_ANGLE := 1.05
-const FLOOR_ABOVE := 0.72
-const FLOOR_BELOW := 0.12
 const SWEEP_DAMAGE := 5.0
 const SWEEP_KNOCKBACK := 3.6
-const CUE_RADIUS := 20.0
 const CARDINALS := [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]
 
-var body := Body.new()
-var hp := MAX_HP
-var phase: StringName = &"idle"
-var sweep_progress := 0.0
-var _world: Node3D
-var _target: Node3D
-var _visual: Node3D
-var _contacts: RefCounted
-var _bounds: AABB
+
+var sweep_progress: float:
+    get:
+        return _front_progress
 var _fan_origin := Vector3.ZERO
 var _fan_axis := Vector3.ZERO
-var _reach := 0.0
-var _half_angle := 0.0
 var _fan_cos := 0.0
-var _floor_y := 0
-var _outer := 0.0
-var _remaining := 0.0
-var _active := false
-var _advertised := false
-var _connected := false
-var _activation := 0
-var _leaving := true
-@onready var _sfx: Node = get_node_or_null("/root/Sfx")
+
+
+func _init() -> void:
+    super(MAX_HP, &"sweep", WINDUP_TIME, EXPOSED_TIME)
 
 
 ## Chamar após posicionar e orientar o ator no ponto certificado.
 ## Origem no nível dos pés; fan_axis é horizontal, fan_half_angle em radianos.
-var creative_practice := false
-
-
-func configure(world: Node3D, duel_bounds: AABB, player: Node3D, visual: Node3D = null,
-        arena: Dictionary = {}) -> void:
-    set_active(false)
-    _world = world
-    _target = player
-    _bounds = duel_bounds
-    _contacts = world.get("contacts") if is_instance_valid(world) else null
-    body.pos = global_position
+func _configure_attack(arena: Dictionary) -> void:
     body.half_w = BODY_RADIUS
     body.height = BODY_HEIGHT
-    _configure_fan(arena)
-    if is_instance_valid(visual) and _visual == null:
-        _visual = visual
-        add_child(_visual)
-    set_active(true)
-
-
-func _configure_fan(arena: Dictionary) -> void:
     _reach = 0.0
     var origin_value: Variant = arena.get("fan_origin")
     var axis_value: Variant = arena.get("fan_axis")
@@ -128,123 +87,22 @@ func _configure_fan(arena: Dictionary) -> void:
     _fan_cos = cosine
 
 
-func _enter_tree() -> void:
-    _leaving = false
-
-
-func _ready() -> void:
-    set_physics_process(false)
-
-
-func _exit_tree() -> void:
-    _leaving = true
-    _activation += 1
-    _active = false
-    if is_instance_valid(_contacts):
-        _contacts.remove(body)
-    _clear_front()
-
-
-func set_active(enabled: bool) -> void:
-    var next := enabled and hp > 0.0 and _reach > 0.0 and is_inside_tree() \
-        and not _leaving and not is_queued_for_deletion() and _target_available()
-    if next == _active:
-        return
-    _active = next
-    _activation += 1
-    set_physics_process(_active)
-    if is_instance_valid(_contacts):
-        if _active:
-            _contacts.track(body)
-        else:
-            _contacts.remove(body)
-    if _active:
-        return
-    # Limpa a fase antes dos callbacks síncronos. Uma reativação a partir
-    # de cleared já começa neutra e não herda o arco nem o timer antigo.
-    var id := _activation
-    var went_idle := hp > 0.0 and phase != &"idle"
-    if went_idle:
-        phase = &"idle"
-        _remaining = 0.0
-    _clear_front()
-    if id == _activation and hp > 0.0 and not is_queued_for_deletion():
-        if went_idle:
-            phase_changed.emit(&"idle")
-        if id == _activation:
-            _pose(0.0)
-
-
-func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
-    if not _fighting() or not _target_available() or not is_finite(amount) or amount <= 0.0 \
-            or not from_pos.is_finite() or not _bounds.has_point(from_pos):
-        return
-    if phase != &"exposed":
-        _play_cue("ardelume_deflect", global_position + Vector3.UP * 0.60, -8.0, 0.93)
-        deflected.emit()
-        return
-    var applied := minf(hp, amount)
-    hp -= applied
-    if hp > 0.0:
-        damaged.emit(applied)
-        return
-    # Retira o próprio contato antes de publicar a derrota; não toca
-    # outros atores que listeners possam criar de forma síncrona.
-    set_active(false)
-    _enter(&"dead")
-    if not is_queued_for_deletion():
-        _pose(0.0)
-        _play_cue("ardelume_extinguish", global_position + Vector3.UP * 0.62, -4.0, 0.70)
-    damaged.emit(applied)
-    defeated.emit()
-
-
 func raycast_distance(origin: Vector3, direction: Vector3, max_distance: float) -> float:
-    if not _fighting() or not _target_available() or not is_finite(max_distance) or max_distance <= 0.0 \
-            or not origin.is_finite() or not direction.is_finite() or direction.is_zero_approx():
+    if not _fighting() or not _target_available():
         return -1.0
-    var a := to_local(origin)
-    var b := to_local(origin + direction.normalized() * max_distance)
-    var nearest := INF
-    for volume: AABB in HIT_VOLUMES:
-        if volume.has_point(a):
-            return 0.0
-        var hit: Variant = volume.intersects_segment(a, b)
-        if hit != null:
-            nearest = minf(nearest, origin.distance_to(to_global(hit)))
-    return nearest if is_finite(nearest) else -1.0
+    return Targeting.raycast_distance(self, HIT_VOLUMES, origin, direction, max_distance)
 
 
-func _physics_process(delta: float) -> void:
-    if not _fighting() or not is_finite(delta) or delta <= 0.0:
-        return
-    if not _target_available():
-        set_active(false)
-        return
-    var id := _activation
-    var step := minf(delta, 0.10)
-    _remaining = maxf(0.0, _remaining - step)
-    match phase:
-        &"idle":
-            _warn(id)
-        &"windup":
-            if _remaining == 0.0:
-                _enter(&"sweep")
-                if _continues(id, &"sweep"):
-                    _play_cue("ardelume_impact", _fan_origin + Vector3.UP * 0.38, -5.0, 0.65)
-                    _advance(id, step)
-        &"sweep":
-            if not _advertised or _outer >= _reach:
-                _clear_front()
-                if _continues(id, &"sweep"):
-                    _enter(&"exposed", EXPOSED_TIME)
-            else:
-                _advance(id, step)
-        &"exposed":
-            if _remaining == 0.0:
-                _enter(&"idle")
-    if id == _activation and _fighting():
-        _pose(step)
+func _deflect_cue() -> void:
+    _play_cue("ardelume_deflect", global_position + Vector3.UP * 0.60, -8.0, 0.93)
+
+
+func _defeat_cue() -> void:
+    _play_cue("ardelume_extinguish", global_position + Vector3.UP * 0.62, -4.0, 0.70)
+
+
+func _impact_cue() -> void:
+    _play_cue("ardelume_impact", _fan_origin + Vector3.UP * 0.38, -5.0, 0.65)
 
 
 func _warn(id: int) -> void:
@@ -264,8 +122,8 @@ func _advance(id: int, step: float) -> void:
     var previous_inner := maxf(0.0, _outer - FRONT_WIDTH)
     _outer = minf(_reach, _outer + FRONT_SPEED * step)
     var inner := maxf(0.0, _outer - FRONT_WIDTH)
-    sweep_progress = _outer / _reach
-    sweep_advanced.emit(_fan_origin, _fan_axis, inner, _outer, _half_angle, sweep_progress)
+    _front_progress = _outer / _reach
+    sweep_advanced.emit(_fan_origin, _fan_axis, inner, _outer, _half_angle, _front_progress)
     if _continues(id, &"sweep") and not _connected:
         _try_hit(id, previous_inner)
 
@@ -293,66 +151,3 @@ func _try_hit(id: int, inner: float) -> void:
     if not creative_practice:
         _target.take_damage(SWEEP_DAMAGE, _fan_origin, SWEEP_KNOCKBACK)
     _same_run(id, &"sweep")
-
-
-func _continues(id: int, expected: StringName) -> bool:
-    return _same_run(id, expected) and not get_tree().paused
-
-
-func _same_run(id: int, expected: StringName) -> bool:
-    if id != _activation or not _active or _leaving or is_queued_for_deletion() or phase != expected:
-        return false
-    if not _target_available():
-        set_active(false)
-        return false
-    return true
-
-
-func _fighting() -> bool:
-    return _active and hp > 0.0 and is_inside_tree() and not is_queued_for_deletion() and not get_tree().paused
-
-
-func _target_available() -> bool:
-    if not is_instance_valid(_world) or not is_instance_valid(_target) or _target.is_queued_for_deletion() \
-            or _target.get("spectator") == true or (not creative_practice and _target.get("creative") == true) \
-            or not _target.global_position.is_finite() or not _bounds.has_point(_target.global_position):
-        return false
-    var stats: Variant = _target.get("stats")
-    return not stats is Object or stats.get("dead") != true
-
-
-func _clear_front() -> void:
-    var visible := _advertised
-    _advertised = false
-    _outer = 0.0
-    _connected = false
-    sweep_progress = 0.0
-    if visible:
-        cleared.emit()
-
-
-func _enter(next: StringName, duration: float = 0.0) -> void:
-    if phase == next:
-        return
-    phase = next
-    _remaining = duration
-    phase_changed.emit(next)
-
-
-func _play_cue(clip: String, at: Vector3, db: float, pitch: float) -> void:
-    if is_instance_valid(_sfx):
-        _sfx.play_effect_at(clip, at, get_instance_id(), db, pitch, CUE_RADIUS)
-
-
-func _pose(delta: float) -> void:
-    if not is_instance_valid(_visual):
-        return
-    var progress := 0.0
-    match phase:
-        &"windup":
-            progress = clampf(1.0 - _remaining / WINDUP_TIME, 0.0, 1.0)
-        &"sweep":
-            progress = sweep_progress
-        &"exposed":
-            progress = clampf(1.0 - _remaining / EXPOSED_TIME, 0.0, 1.0)
-    _visual.set_pose(delta, phase, progress)

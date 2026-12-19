@@ -125,7 +125,7 @@ func _cancellation() -> void:
     var after := _progress_projection(saver.load_meta(world_id))
     result(_manifest_sha() == before and after == proj and after.wins.is_empty() and not after.seal_flag
         and after.seal_count == 0 and after.wins_stat == 0 and not vitral_victory(game.meta)
-        and not claimed() and count_seals() == 0 and not encounter._victory_save_queued
+        and not claimed() and count_seals() == 0 and not encounter._queued_save
         and int(game.action_stats.get("Chefes derrotados", 0)) == 0,
         "cancelamento não modifica progresso vivo nem grava manifesto/backup, vitória, selo ou estatística")
     print("VITRAL_CUE_CANCEL ", JSON.stringify(after, "", true))

@@ -27,7 +27,7 @@ func is_simulation_active(x: int, z: int) -> bool:
     active_queries += 1
     return super.is_simulation_active(x, z)
 
-func set_block(_x: int, _y: int, _z: int, _id: int) -> bool:
+func set_block(_x: int, _y: int, _z: int, _id: int, _before_write: Callable = Callable()) -> bool:
     desired_writes += 1
     return false
 

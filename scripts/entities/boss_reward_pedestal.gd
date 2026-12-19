@@ -50,3 +50,10 @@ static func in_view(pedestal: Node3D, origin: Vector3, direction: Vector3, reach
     var box := AABB(pedestal.global_position - Vector3(0.36, 0.0, 0.36), Vector3(0.72, 0.73, 0.72))
     var limit: float = minf(reach, float(target.get("dist", reach)))
     return limit > 0.0 and box.intersects_segment(origin, origin + direction * limit) != null
+
+
+## O nó deixa de aparecer no mesmo quadro em que o encontro o descarta.
+static func dismiss(pedestal: Node3D) -> void:
+    if is_instance_valid(pedestal):
+        pedestal.hide()
+        pedestal.queue_free()

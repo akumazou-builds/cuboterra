@@ -1,30 +1,20 @@
-extends Node
+extends "res://scripts/systems/command_frame_capture.gd"
 ## Opt-in Godot performance timeline. This is not JVM profiling or .jfr output.
-const CommandFunction = preload("res://scripts/systems/command_function.gd")
 const USAGE := "/jfr <start|stop>"
 const NODE_NAME := "CommandJfr"
 const MAX_SECONDS := 20
 const SECOND_USEC := 1_000_000
-const REPORT_DIR := "user://diagnostics"
 const REPORT_PATH := REPORT_DIR + "/jfr_latest.json"
 const TEMP_PATH := REPORT_PATH + ".tmp"
 
-var recording := false
-var _started_usec := 0
-var _prev_usec := -1
 var _renderer_available := false
 var _buckets: Array[Dictionary] = []
 
 
-static func available(game: Node) -> bool:
-    return is_instance_valid(game) and is_instance_valid(game.stats) and CommandFunction.can_run(game)
-
-
 static func apply(game: Node, args: PackedStringArray) -> String:
-    if not available(game):
-        return _text("Comando indisponível. Use /help.")
-    if args.size() != 2 or args[1] not in ["start", "stop"]:
-        return _text("Uso: %s") % USAGE
+    var error := _validate(game, args, USAGE)
+    if not error.is_empty():
+        return error
     var capture = game.get_node_or_null(NODE_NAME)
     if args[1] == "stop":
         if not is_instance_valid(capture) or not capture.recording:
@@ -40,19 +30,10 @@ static func apply(game: Node, args: PackedStringArray) -> String:
     return _text("Registrando quadros por até %d s. /jfr stop encerra; um novo relatório substitui o anterior.") % MAX_SECONDS
 
 
-func _ready() -> void:
-    # Observe pause transitions only while capturing so menus do not count as hitches.
-    process_mode = Node.PROCESS_MODE_ALWAYS
-    set_process(false)
-
-
 func _start() -> void:
-    _started_usec = Time.get_ticks_usec()
-    _prev_usec = -1
+    super._start()
     _renderer_available = DisplayServer.get_name() != "headless"
     _buckets.clear()
-    recording = true
-    set_process(true)
 
 
 func _process(_delta: float) -> void:
@@ -68,12 +49,9 @@ func _process(_delta: float) -> void:
     if offset >= MAX_SECONDS * SECOND_USEC:
         game.hud.add_message(_finish("time_limit", now), true)
         return
-    if get_tree().paused:
-        _prev_usec = -1
-        return
-    if _prev_usec >= 0 and now > _prev_usec:
-        _sample(int(offset / float(SECOND_USEC)), now - _prev_usec)
-    _prev_usec = now
+    var elapsed := _interval_usec(now)
+    if elapsed > 0:
+        _sample(int(offset / float(SECOND_USEC)), elapsed)
 
 
 func _sample(second: int, elapsed_usec: int) -> void:
@@ -99,12 +77,6 @@ func _sample(second: int, elapsed_usec: int) -> void:
     bucket["hitches_at_least_50ms"] += int(elapsed_usec >= 50_000)
 
 
-func _stop() -> void:
-    recording = false
-    set_process(false)
-    _prev_usec = -1
-
-
 func _finish(reason: String, now: int) -> String:
     _stop()
     if _buckets.is_empty():
@@ -125,29 +97,8 @@ func _finish(reason: String, now: int) -> String:
         "sampled_interval_count": count,
         "buckets": _buckets,
     }
-    var saved := _export(report)
+    var saved := _export(report, REPORT_PATH, TEMP_PATH)
     _buckets.clear()
     if saved:
         return _text("Registro de quadros salvo: %s") % REPORT_PATH
     return _text("Não foi possível salvar o registro de quadros.")
-
-
-static func _export(report: Dictionary) -> bool:
-    if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIR)) != OK:
-        return false
-    var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
-    if file == null:
-        return false
-    file.store_string(JSON.stringify(report, "\t") + "\n")
-    file.flush()
-    var ok := file.get_error() == OK
-    file.close()
-    var temp := ProjectSettings.globalize_path(TEMP_PATH)
-    if ok and DirAccess.rename_absolute(temp, ProjectSettings.globalize_path(REPORT_PATH)) == OK:
-        return true
-    DirAccess.remove_absolute(temp)
-    return false
-
-
-static func _text(key: String) -> String:
-    return String(TranslationServer.translate(key))

@@ -3,6 +3,7 @@ extends PanelContainer
 
 signal closed
 
+const Coordinates = preload("res://scripts/systems/command_coordinates.gd")
 const CommandTest = preload("res://scripts/systems/command_test.gd")
 const CommandForceLoad = preload("res://scripts/systems/command_forceload.gd")
 const CommandDebug = preload("res://scripts/systems/command_debug.gd")
@@ -921,7 +922,7 @@ func _command(text: String, depth: int = 0) -> String:
         "test":
             return CommandTest.apply(game, args)
         "forceload":
-            return CommandForceLoad.apply(game, args, _coordinate)
+            return CommandForceLoad.apply(game, args, Coordinates.axis)
         "debug":
             return CommandDebug.apply(game, args)
         "perf":
@@ -971,7 +972,7 @@ func _command(text: String, depth: int = 0) -> String:
         "data":
             return CommandData.apply(game, args)
         "spreadplayers":
-            return CommandSpreadPlayers.apply(game, args, _coordinate)
+            return CommandSpreadPlayers.apply(game, args, Coordinates.axis)
         "schedule":
             if game._command_schedule == null:
                 return tr("Comando indisponível. Use /help.")
@@ -1155,8 +1156,8 @@ func _worldborder(args: PackedStringArray) -> String:
             if args.size() != 4:
                 return _usage(KEY)
             var p: Vector3 = game.player.global_position
-            var x := _coordinate(args[2], p.x)
-            var z := _coordinate(args[3], p.z)
+            var x := Coordinates.axis(args[2], p.x)
+            var z := Coordinates.axis(args[3], p.z)
             const CENTER_LIMIT := 29999984.0
             if not is_finite(x) or not is_finite(z) or absf(x) > CENTER_LIMIT or absf(z) > CENTER_LIMIT:
                 return tr("O centro da borda exige coordenadas X/Z válidas entre −29.999.984 e 29.999.984.")
@@ -1588,20 +1589,11 @@ func _edit_blocked(cell: Vector3i) -> bool:
 
 
 func _point(args: PackedStringArray, start: int, origin: Vector3) -> Vector3:
-    return Vector3(_coordinate(args[start], origin.x), _coordinate(args[start + 1], origin.y), _coordinate(args[start + 2], origin.z))
+    return Vector3(Coordinates.axis(args[start], origin.x), Coordinates.axis(args[start + 1], origin.y), Coordinates.axis(args[start + 2], origin.z))
 
 
 func _build_coordinate_valid(point: Vector3) -> bool:
     return point.is_finite() and absf(point.x) <= 1000000.0 and absf(point.z) <= 1000000.0 and point.y >= 1.0 and point.y < 127.0
-
-
-func _coordinate(token: String, origin: float) -> float:
-    if token == "~":
-        return origin
-    if token.begins_with("~"):
-        var offset := token.substr(1)
-        return origin + float(offset) if offset.is_valid_float() else NAN
-    return float(token) if token.is_valid_float() else NAN
 
 
 func _teleport(args: PackedStringArray) -> String:

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Checkpoints opcionais dos comandos solo; não mudam a origem do gerador.
+const Coordinates = preload("res://scripts/systems/command_coordinates.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const WORLD_KEY := "command_world_spawn"
 const PLAYER_KEY := "command_player_spawn"
@@ -18,8 +19,8 @@ static func execute(game: Node, command: String, args: PackedStringArray) -> Str
     var origin: Vector3 = game.player.global_position
     var point := origin
     if args.size() == first + 3:
-        point = Vector3(_coordinate(args[first], origin.x),
-            _coordinate(args[first + 1], origin.y), _coordinate(args[first + 2], origin.z))
+        point = Vector3(Coordinates.block_axis(args[first], origin.x),
+            Coordinates.block_axis(args[first + 1], origin.y), Coordinates.block_axis(args[first + 2], origin.z))
     elif args.size() != first:
         return _text("Uso: /spawnpoint [@s] [<x> <y> <z>]") if personal else _text("Uso: /setworldspawn [<x> <y> <z>]")
     if not point.is_finite() or absf(point.x) > MAX_HORIZONTAL or absf(point.z) > MAX_HORIZONTAL or point.y < MIN_Y or point.y >= MAX_Y + 1:
@@ -69,15 +70,6 @@ static func is_safe(world, body, cell: Vector3i) -> bool:
         if block < 0 or Ids.is_water(block):
             return false
     return not body.overlaps(world, feet(cell))
-
-
-static func _coordinate(token: String, origin: float) -> float:
-    if token == "~":
-        return origin
-    if token.begins_with("~"):
-        var offset := token.substr(1)
-        return origin + float(offset) if offset.is_valid_float() else NAN
-    return float(token) if token.is_valid_int() else NAN
 
 
 static func _text(key: String) -> String:

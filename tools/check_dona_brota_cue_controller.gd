@@ -45,7 +45,7 @@ func get_block(x: int, y: int, z: int) -> int:
     sampled += 1
     return super.get_block(x, y, z)
 
-func set_block(_x: int, _y: int, _z: int, _id: int) -> bool:
+func set_block(_x: int, _y: int, _z: int, _id: int, _before_write: Callable = Callable()) -> bool:
     edited += 1
     return false
 """

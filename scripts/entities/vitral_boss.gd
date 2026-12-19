@@ -1,18 +1,12 @@
-extends Node3D
+extends "res://scripts/entities/timed_boss.gd"
 ## Guardião enraizado. A arena pronta e o jogador são fornecidos pelo encontro;
 ## a cruz reflete nos eixos do mundo e só consulta piso e visada localmente.
 
-signal defeated
-signal damaged(amount: float)
-signal deflected
-signal phase_changed(phase: StringName)
 signal telegraph(center: Vector3, half_length: float, half_width: float, seconds: float)
 signal telegraph_cleared
 signal refraction_at(center: Vector3, half_length: float, half_width: float)
 
-const Ids = preload("res://scripts/core/ids.gd")
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
-const Body = preload("res://scripts/voxel/voxel_body.gd")
 
 const MAX_HP := 42.0
 const BODY_RADIUS := 0.71
@@ -32,30 +26,17 @@ const REFRACTION_DAMAGE := 6.0
 const REFRACTION_KNOCKBACK := 4.0
 const VISIBILITY_RETRY := 0.19
 const FLOOR_TOLERANCE := 0.06
-const CUE_RADIUS := 20.0
 
-var body := Body.new()
-var hp := MAX_HP
-var phase: StringName = &"idle"
 var attack_center := Vector3.INF
 var cross_half_length := 0.0
-var _world: Node3D
-var _target: Node3D
-var _visual: Node3D
-var _contacts: RefCounted
-var _bounds: AABB
-var _active := false
-var _remaining := 0.0
-var _duration := 0.0
-var _retry := 0.0
-@onready var _sfx: Node = get_node_or_null("/root/Sfx")
+
+
+func _init() -> void:
+    super(MAX_HP, VISIBILITY_RETRY, HIT_VOLUMES)
 
 
 ## Posicione sobre `arena.boss` antes de configurar. O comprimento é uma
 ## meia extensão nos quatro sentidos, não um raio circular.
-var creative_practice := false
-
-
 func configure(world: Node3D, duel_bounds: AABB, player: Node3D, visual: Node3D = null,
         half_length: float = CROSS_HALF_LENGTH) -> void:
     set_active(false)
@@ -78,77 +59,16 @@ func configure(world: Node3D, duel_bounds: AABB, player: Node3D, visual: Node3D 
     set_active(true)
 
 
-func _ready() -> void:
-    set_physics_process(false)
+func _attack_ready() -> bool:
+    return cross_half_length >= CROSS_HALF_WIDTH
 
 
-func _exit_tree() -> void:
-    if is_instance_valid(_contacts):
-        _contacts.remove(body)
-    _clear_telegraph()
+func _deflect_cue() -> void:
+    _play_cue("vitral_deflect", global_position + Vector3.UP * 0.80, -8.0, 1.16)
 
 
-## O controlador da região volta a ativar explicitamente ao entrar no duelo.
-## Sem alvo válido, a mira, os contatos e a atualização do ator ficam desligados.
-func set_active(enabled: bool) -> void:
-    var next := enabled and hp > 0.0 and cross_half_length >= CROSS_HALF_WIDTH and _target_available()
-    if next == _active:
-        return
-    _active = next
-    set_physics_process(_active)
-    if is_instance_valid(_contacts):
-        if _active:
-            _contacts.track(body)
-        else:
-            _contacts.remove(body)
-    if _active:
-        return
-    _retry = 0.0
-    _clear_telegraph()
-    if not _active and hp > 0.0 and not is_queued_for_deletion():
-        _enter(&"idle")
-        if phase == &"idle":
-            _pose(0.0)
-
-
-func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
-    if not _fighting() or not _target_available() or not is_finite(amount) or amount <= 0.0:
-        return
-    if not from_pos.is_finite() or not _bounds.has_point(from_pos):
-        return
-    if phase != &"exposed":
-        _play_cue("vitral_deflect", global_position + Vector3.UP * 0.80, -8.0, 1.16)
-        deflected.emit()
-        return
-    var applied := minf(hp, amount)
-    hp = maxf(0.0, hp - applied)
-    if hp <= 0.0:
-        _enter(&"dead")
-        set_active(false)
-        if not is_queued_for_deletion():
-            _pose(0.0)
-            _play_cue("vitral_break", global_position + Vector3.UP, -3.0, 0.72)
-        damaged.emit(applied)
-        defeated.emit()
-    else:
-        damaged.emit(applied)
-
-
-func raycast_distance(origin: Vector3, direction: Vector3, max_distance: float) -> float:
-    if not _fighting() or not _target_available() or not is_finite(max_distance) or max_distance <= 0.0:
-        return -1.0
-    if not origin.is_finite() or not direction.is_finite() or direction.is_zero_approx():
-        return -1.0
-    var a := to_local(origin)
-    var b := to_local(origin + direction.normalized() * max_distance)
-    var nearest := INF
-    for box: AABB in HIT_VOLUMES:
-        if box.has_point(a):
-            return 0.0
-        var hit: Variant = box.intersects_segment(a, b)
-        if hit != null:
-            nearest = minf(nearest, origin.distance_to(to_global(hit)))
-    return nearest if is_finite(nearest) else -1.0
+func _defeat_cue() -> void:
+    _play_cue("vitral_break", global_position + Vector3.UP, -3.0, 0.72)
 
 
 ## Mesma união dos dois retângulos usados no aviso/impacto visual. A altura
@@ -159,43 +79,14 @@ static func cross_contains(at: Vector3, center: Vector3, half_length: float, hal
     return (dx <= half_length and dz <= half_width) or (dz <= half_length and dx <= half_width)
 
 
-func _physics_process(delta: float) -> void:
-    if not _fighting() or not is_finite(delta) or delta <= 0.0:
-        return
-    if not _target_available():
-        set_active(false)
-        return
-    var step := minf(delta, 0.10)
-    _remaining = maxf(0.0, _remaining - step)
+func _step_attack(_step: float) -> void:
     match phase:
-        &"idle":
-            _retry = maxf(0.0, _retry - step)
-            if _retry == 0.0 and not _warn():
-                _retry = VISIBILITY_RETRY
         &"windup":
             if _remaining == 0.0:
                 _refract()
         &"refraction":
             if _remaining == 0.0:
                 _enter(&"exposed", EXPOSED_TIME)
-        &"exposed":
-            if _remaining == 0.0:
-                _enter(&"idle")
-    if _fighting():
-        _pose(step)
-
-
-func _fighting() -> bool:
-    return _active and hp > 0.0 and is_inside_tree() and not is_queued_for_deletion() and not get_tree().paused
-
-
-func _target_available() -> bool:
-    if not is_instance_valid(_world) or not is_instance_valid(_target) or _target.is_queued_for_deletion() \
-            or _target.get("spectator") == true or (not creative_practice and _target.get("creative") == true) \
-            or not _bounds.has_point(_target.global_position):
-        return false
-    var stats: Variant = _target.get("stats")
-    return not stats is Object or stats.get("dead") != true
 
 
 func _warn() -> bool:
@@ -214,7 +105,7 @@ func _warn() -> bool:
 
 func _refract() -> void:
     var center := attack_center
-    _clear_telegraph()
+    _clear_attack()
     if not _fighting() or phase != &"windup":
         return
     _enter(&"refraction", REFRACTION_TIME)
@@ -255,27 +146,7 @@ func _clear_line(origin: Vector3, destination: Vector3) -> bool:
     return distance < 0.001 or _world.raycast(origin, delta, distance, true).is_empty()
 
 
-func _clear_telegraph() -> void:
+func _clear_attack() -> void:
     if attack_center.is_finite():
         attack_center = Vector3.INF
         telegraph_cleared.emit()
-
-
-func _enter(next: StringName, duration: float = 0.0) -> void:
-    if phase == next:
-        return
-    phase = next
-    _remaining = duration
-    _duration = duration
-    phase_changed.emit(next)
-
-
-func _play_cue(clip: String, point: Vector3, db: float, pitch: float) -> void:
-    if is_instance_valid(_sfx):
-        _sfx.play_effect_at(clip, point, get_instance_id(), db, pitch, CUE_RADIUS)
-
-
-func _pose(delta: float) -> void:
-    if is_instance_valid(_visual):
-        var progress := clampf(1.0 - _remaining / _duration, 0.0, 1.0) if _duration > 0.0 else 0.0
-        _visual.set_pose(delta, phase, progress)

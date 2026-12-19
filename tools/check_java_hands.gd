@@ -172,6 +172,18 @@ func _run() -> void:
     for tick in range(49):
         await physics_frame
     _check(began and inventory.slots[2].id == Ids.COOKED_MEAT and inventory.slots[2].count == 2,"F não transfere o tempo de comer para a pilha nova")
+    _check(game.hud._bar_holder.visible and game.hud._action_label.text == "Comendo…",
+        "Legenda acompanha a nova pilha")
+    _tap(KEY_1)
+    _check(not game.hud._bar_holder.visible and game.interaction._eat_time == 0.0,
+        "Trocar de slot interrompe a ação e esconde a barra imediatamente")
+    _tap(KEY_3)
+    for tick in 4:
+        await physics_frame
+    _check(game.hud._bar_holder.visible, "Consumo reinicia ao selecionar comida")
+    game.set_gameplay(false)
+    _check(not game.hud._bar_holder.visible and game.interaction._eat_sound_t == 0.0,
+        "Abrir um menu interrompe a barra e o relógio de som sem esperar um tick")
     _use(false)
     await _finish()
 

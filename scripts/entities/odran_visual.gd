@@ -2,6 +2,7 @@ extends Node3D
 ## Rei fossilizado, sem luz própria. O encontro conduz as poses.
 signal fall_finished
 
+const BossSurface = preload("res://scripts/entities/boss_surface.gd")
 const ROCK := Color("#465854")
 const JADE := Color("#647b6c")
 const PALE := Color("#91a69a")
@@ -182,7 +183,7 @@ static func _model_material() -> StandardMaterial3D:
 
 
 static func _make() -> void:
-    var s := _surface(_model_material())
+    var s := BossSurface.triangles(_model_material())
     for side in [-1, 1]:
         _box(s, Vector3(side * 0.37, 0.10, -0.066), Vector3(0.45, 0.20, 0.63), SHADE)
         _box(s, Vector3(side * 0.37, 0.28, 0.032), Vector3(0.36, 0.24, 0.41), ROCK)
@@ -190,7 +191,7 @@ static func _make() -> void:
     _box(s, Vector3(0.0, 0.40, 0.02), Vector3(1.06, 0.21, 0.47), SASH)
     _parts.append(_finish(s))
 
-    s = _surface(_material)
+    s = BossSurface.triangles(_material)
     _box(s, Vector3(0.0, 0.58, 0.052), Vector3(1.09, 1.06, 0.60), ROCK)
     _box(s, Vector3(0.0, 0.27, 0.03), Vector3(1.16, 0.33, 0.66), SASH)
     _box(s, Vector3(0.0, 0.99, 0.04), Vector3(1.25, 0.27, 0.59), JADE)
@@ -206,7 +207,7 @@ static func _make() -> void:
         _box(s, Vector3(side * 0.326, 0.49, -0.251), Vector3(0.129, 0.042, 0.021), BRASS)
     _parts.append(_finish(s))
 
-    s = _surface(_material)
+    s = BossSurface.triangles(_material)
     # Elmo estreito, coroa irregular com dente quebrado: não é um capacete simétrico.
     _box(s, Vector3(0.0, 0.19, 0.007), Vector3(0.67, 0.43, 0.55), JADE)
     _box(s, Vector3(0.0, 0.245, -0.271), Vector3(0.60, 0.13, 0.074), SHADE)
@@ -224,7 +225,7 @@ static func _make() -> void:
     _box(s, Vector3(-0.19, 0.437, -0.298), Vector3(0.083, 0.055, 0.015), CREST)
     _parts.append(_finish(s))
 
-    s = _surface(_material)
+    s = BossSurface.triangles(_material)
     _box(s, Vector3.ZERO, Vector3(0.66, 0.48, 0.11), SHADE)
     _box(s, Vector3(0.0, 0.0, -0.055), Vector3(0.54, 0.39, 0.055), BRASS)
     _box(s, Vector3(0.0, 0.0, -0.085), Vector3(0.47, 0.33, 0.033), ROCK)
@@ -235,7 +236,7 @@ static func _make() -> void:
             MARKS[i].lerp(CREST, 0.44))
     _parts.append(_finish(s))
 
-    s = _surface(_material)
+    s = BossSurface.triangles(_material)
     _box(s, Vector3(0.0, 0.061, 0.005), Vector3(0.39, 0.25, 0.56), JADE)
     _box(s, Vector3(0.0, -0.207, -0.087), Vector3(0.42, 0.45, 0.42), ROCK)
     _box(s, Vector3(0.0, -0.387, -0.129), Vector3(0.407, 0.16, 0.43), BRASS)
@@ -245,18 +246,11 @@ static func _make() -> void:
     _box(s, Vector3(0.0, -0.197, -0.311), Vector3(0.073, 0.069, 0.012), PALE)
     _parts.append(_finish(s))
 
-    s = _surface(_material)
+    s = BossSurface.triangles(_material)
     _box(s, Vector3(0.19, 0.189, 0.013), Vector3(0.39, 0.54, 0.13), JADE)
     _box(s, Vector3(0.17, 0.074, -0.054), Vector3(0.25, 0.18, 0.042), BRASS)
     _box(s, Vector3(0.148, 0.320, -0.053), Vector3(0.22, 0.154, 0.049), SASH)
     _parts.append(_finish(s))
-
-
-static func _surface(material: Material) -> SurfaceTool:
-    var s := SurfaceTool.new()
-    s.begin(Mesh.PRIMITIVE_TRIANGLES)
-    s.set_material(material)
-    return s
 
 
 static func _finish(s: SurfaceTool) -> ArrayMesh:

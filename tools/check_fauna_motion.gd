@@ -58,6 +58,17 @@ func run() -> void:
     for i in range(60):
         ticks += int(horse._detail_step(1.0/60.0))
     check(ticks == 15,"24 blocos, 15 atualizações")
+    # Em fuga, sem deslocamento, o alvo dos dois eixos é neutro.
+    horse._head.rotation = Vector3(-.3, .09, 0)
+    for i in range(4):
+        horse._animate_legs(1.0/60.0)
+    var medium_pose: Vector3 = horse._head.rotation
+    horse.body.pos = point
+    horse._head.rotation = Vector3(-.3, .09, 0)
+    for i in range(4):
+        horse._animate_legs(1.0/60.0)
+    check(medium_pose.is_equal_approx(horse._head.rotation) and medium_pose.y > 0.0
+        and medium_pose.y < .09, "retorno suave da cabeça equivalente a 15 e 60 Hz")
     horse.body.pos = point + Vector3.RIGHT * 40
     var phase: float = horse._idle_phase
     horse._velocity.x = 2.0

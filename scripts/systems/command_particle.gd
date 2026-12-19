@@ -1,5 +1,6 @@
 extends RefCounted
 ## Small, game-local, decorative effects. No gameplay state or save data.
+const Coordinates = preload("res://scripts/systems/command_coordinates.gd")
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const USAGE := "/particle <marker|heart|snowflake> [<x> <y> <z> [<dx> <dy> <dz> <speed> <count> [normal]]]"
@@ -35,8 +36,8 @@ static func apply(game: Node, args: PackedStringArray) -> String:
     var player_origin: Vector3 = game.player.global_position
     var point := camera.global_position - camera.global_basis.z * 3.0
     if args.size() >= 5:
-        point = Vector3(_coordinate(args[2], player_origin.x), _coordinate(args[3], player_origin.y),
-            _coordinate(args[4], player_origin.z))
+        point = Vector3(Coordinates.axis(args[2], player_origin.x), Coordinates.axis(args[3], player_origin.y),
+            Coordinates.axis(args[4], player_origin.z))
     var spread := Vector3(0.18, 0.18, 0.18)
     var speed := 0.3
     var count := 8
@@ -80,15 +81,6 @@ static func _valid_area(world: Node, player: Vector3, point: Vector3, extent: Ve
             if world.get_block(x << 4, 1, z << 4) < 0:
                 return false
     return true
-
-
-static func _coordinate(token: String, origin: float) -> float:
-    if token == "~":
-        return origin
-    if token.begins_with("~"):
-        var offset := token.substr(1)
-        return origin + float(offset) if offset.is_valid_float() else NAN
-    return float(token) if token.is_valid_float() else NAN
 
 
 static func _tr(key: String) -> String:

@@ -1,5 +1,6 @@
 extends Node3D
 ## Confronto final após o ritual; a restauração é visual e derivada da vitória.
+const RewardPedestal = preload("res://scripts/entities/boss_reward_pedestal.gd")
 const Arena = preload("res://scripts/voxel/odran_arena_plan.gd")
 const Boss = preload("res://scripts/entities/odran_boss.gd")
 const Visual = preload("res://scripts/entities/odran_visual.gd")
@@ -259,9 +260,7 @@ func _clear_crown(actor: Node3D) -> void:
 
 
 func _remove_pedestal() -> void:
-    if is_instance_valid(pedestal):
-        pedestal.hide()
-        pedestal.queue_free()
+    RewardPedestal.dismiss(pedestal)
     pedestal = null
 
 

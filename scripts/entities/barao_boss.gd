@@ -1,17 +1,11 @@
-extends Node3D
+extends "res://scripts/entities/timed_boss.gd"
 ## Guardião enraizado. O encontro fornece margens, direção e pistas molhadas
 ## já certificadas. A crista só avança dentro da pista anunciada.
 
-signal defeated
-signal damaged(amount: float)
-signal deflected
-signal phase_changed(phase: StringName)
 signal telegraph(start: Vector3, axis: Vector3, length: float, half_width: float, duration: float)
 signal crest_advanced(center: Vector3, axis: Vector3, half_width: float, half_depth: float, progress: float)
 signal cleared
 
-const Ids = preload("res://scripts/core/ids.gd")
-const Body = preload("res://scripts/voxel/voxel_body.gd")
 
 const MAX_HP := 46.0
 const BODY_RADIUS := 0.72
@@ -33,19 +27,10 @@ const WAVE_HEIGHT_BELOW := 0.77
 const WAVE_DAMAGE := 5.0
 const WAVE_KNOCKBACK := 3.4
 const RETRY := 0.22
-const CUE_RADIUS := 20.0
 
-var body := Body.new()
-var hp := MAX_HP
-var phase: StringName = &"idle"
 var wave_origin := Vector3.INF
 var crest_center := Vector3.INF
 var wave_progress := 0.0
-var _world: Node3D
-var _target: Node3D
-var _visual: Node3D
-var _contacts: RefCounted
-var _bounds: AABB
 var _axis := Vector3.ZERO
 var _lateral := Vector3.ZERO
 var _center_start := Vector3.ZERO
@@ -57,18 +42,14 @@ var _front_cell := Vector3i.ZERO
 var _advanced := 0.0
 var _wave_done := false
 var _connected := false
-var _active := false
-var _remaining := 0.0
-var _duration := 0.0
-var _retry := 0.0
-@onready var _sfx: Node = get_node_or_null("/root/Sfx")
+
+
+func _init() -> void:
+    super(MAX_HP, RETRY, HIT_VOLUMES)
 
 
 ## Chame após posicionar/orientar o ator em arena.boss. A arena informa
 ## os centros da primeira e da última célula de água, na altura da borda.
-var creative_practice := false
-
-
 func configure(world: Node3D, duel_bounds: AABB, target: Node3D, visual: Node3D = null,
         arena: Dictionary = {}) -> void:
     set_active(false)
@@ -128,90 +109,20 @@ func _configure_lanes(arena: Dictionary) -> void:
             _offsets.append(offset)
 
 
-func _ready() -> void:
-    set_physics_process(false)
+func _attack_ready() -> bool:
+    return not _offsets.is_empty()
 
 
-func _exit_tree() -> void:
-    if is_instance_valid(_contacts):
-        _contacts.remove(body)
-    _clear_wave()
+func _deflect_cue() -> void:
+    _play_cue("barao_deflect", global_position + Vector3.UP * 0.78, -9.0, 0.76)
 
 
-func set_active(enabled: bool) -> void:
-    var next := enabled and hp > 0.0 and not _offsets.is_empty() and _target_available()
-    if next == _active:
-        return
-    _active = next
-    set_physics_process(_active)
-    if is_instance_valid(_contacts):
-        if _active:
-            _contacts.track(body)
-        else:
-            _contacts.remove(body)
-    if _active:
-        return
-    _retry = 0.0
-    _clear_wave()
-    if not _active and hp > 0.0 and not is_queued_for_deletion():
-        _enter(&"idle")
-        if phase == &"idle":
-            _pose(0.0)
+func _defeat_cue() -> void:
+    _play_cue("barao_break", global_position + Vector3.UP, -3.0, 0.76)
 
 
-func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
-    if not _fighting() or not _target_available() or not is_finite(amount) or amount <= 0.0:
-        return
-    if not from_pos.is_finite() or not _bounds.has_point(from_pos):
-        return
-    if phase != &"exposed":
-        _play_cue("barao_deflect", global_position + Vector3.UP * 0.78, -9.0, 0.76)
-        deflected.emit()
-        return
-    var applied := minf(hp, amount)
-    hp = maxf(0.0, hp - applied)
-    if hp <= 0.0:
-        _enter(&"dead")
-        set_active(false)
-        if not is_queued_for_deletion():
-            _pose(0.0)
-            _play_cue("barao_break", global_position + Vector3.UP, -3.0, 0.76)
-        damaged.emit(applied)
-        defeated.emit()
-    else:
-        damaged.emit(applied)
-
-
-func raycast_distance(origin: Vector3, direction: Vector3, max_distance: float) -> float:
-    if not _fighting() or not _target_available() or not is_finite(max_distance) or max_distance <= 0.0:
-        return -1.0
-    if not origin.is_finite() or not direction.is_finite() or direction.is_zero_approx():
-        return -1.0
-    var a := to_local(origin)
-    var b := to_local(origin + direction.normalized() * max_distance)
-    var nearest := INF
-    for box: AABB in HIT_VOLUMES:
-        if box.has_point(a):
-            return 0.0
-        var hit: Variant = box.intersects_segment(a, b)
-        if hit != null:
-            nearest = minf(nearest, origin.distance_to(to_global(hit)))
-    return nearest if is_finite(nearest) else -1.0
-
-
-func _physics_process(delta: float) -> void:
-    if not _fighting() or not is_finite(delta) or delta <= 0.0:
-        return
-    if not _target_available():
-        set_active(false)
-        return
-    var step := minf(delta, 0.10)
-    _remaining = maxf(0.0, _remaining - step)
+func _step_attack(step: float) -> void:
     match phase:
-        &"idle":
-            _retry = maxf(0.0, _retry - step)
-            if _retry == 0.0 and not _warn():
-                _retry = RETRY
         &"windup":
             if _remaining == 0.0:
                 _launch()
@@ -220,24 +131,6 @@ func _physics_process(delta: float) -> void:
                 _finish_wave()
             else:
                 _advance(minf(_length, _advanced + step * WAVE_SPEED))
-        &"exposed":
-            if _remaining == 0.0:
-                _enter(&"idle")
-    if _fighting():
-        _pose(step)
-
-
-func _fighting() -> bool:
-    return _active and hp > 0.0 and is_inside_tree() and not is_queued_for_deletion() and not get_tree().paused
-
-
-func _target_available() -> bool:
-    if not is_instance_valid(_world) or not is_instance_valid(_target) or _target.is_queued_for_deletion() \
-            or _target.get("spectator") == true or (not creative_practice and _target.get("creative") == true) \
-            or not _bounds.has_point(_target.global_position):
-        return false
-    var stats: Variant = _target.get("stats")
-    return not stats is Object or stats.get("dead") != true
 
 
 func _warn() -> bool:
@@ -347,12 +240,12 @@ func _wet(cell: Vector3i) -> bool:
 
 
 func _finish_wave() -> void:
-    _clear_wave()
+    _clear_attack()
     if _fighting() and phase in [&"windup", &"wave"]:
         _enter(&"exposed", EXPOSED_TIME)
 
 
-func _clear_wave() -> void:
+func _clear_attack() -> void:
     if not wave_origin.is_finite():
         return
     wave_origin = Vector3.INF
@@ -361,21 +254,5 @@ func _clear_wave() -> void:
     cleared.emit()
 
 
-func _enter(next: StringName, duration: float = 0.0) -> void:
-    if phase == next:
-        return
-    phase = next
-    _remaining = duration
-    _duration = duration
-    phase_changed.emit(next)
-
-
-func _play_cue(clip: String, at: Vector3, db: float, pitch: float) -> void:
-    if is_instance_valid(_sfx):
-        _sfx.play_effect_at(clip, at, get_instance_id(), db, pitch, CUE_RADIUS)
-
-
-func _pose(delta: float) -> void:
-    if is_instance_valid(_visual):
-        var progress := clampf(1.0 - _remaining / _duration, 0.0, 1.0) if _duration > 0.0 else 0.0
-        _visual.set_pose(delta, phase, wave_progress if phase == &"wave" else progress)
+func _pose_progress(progress: float) -> float:
+    return wave_progress if phase == &"wave" else progress
