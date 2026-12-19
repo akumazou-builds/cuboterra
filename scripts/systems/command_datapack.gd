@@ -8,6 +8,7 @@ const FUNCTIONS := {
     "cuboterra:camp_dawn": ["$local_dawn", "weather clear", "title @s actionbar $camp_ready"],
     "cuboterra:survey": ["pos", "locate structure village", "seed"],
     "cuboterra:gear_check": ["data get entity @s", "xp query @s points", "xp query @s levels"],
+    "cuboterra:surface_delta": ["$sample_surface_delta", "$if_unavailable return fail", "return $surface_delta"],
 }
 
 

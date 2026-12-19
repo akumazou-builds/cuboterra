@@ -3,6 +3,7 @@ extends Node3D
 ## A geração e a montagem dos arrays de malha rodam em threads de trabalho; a criação de recursos
 ## gráficos e a SceneTree são tocadas apenas na thread principal.
 
+var main_thread_probe: Node
 var contacts = preload("res://scripts/voxel/actor_contacts.gd").new()
 const Ids = preload("res://scripts/core/ids.gd")
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
@@ -56,6 +57,12 @@ const GRAVITY_BLOCK_TICK := 0.10
 const GRAVITY_BLOCK_BUDGET := 24
 const WATER_UPDATES_PER_TICK := 128
 const LAN_EDIT_LIMIT := 2048
+const MAX_CHUNK_PINS := 4
+
+# Session-local leases. Parked data is intentionally outside chunks: no
+# world query, collision, edit, simulation or distant visual sees it.
+var _chunk_pins: Dictionary = {}
+var _parked_chunk_data: Dictionary = {}
 
 var _falling_blocks: Dictionary = {}
 var _falling_elapsed: float = 0.0
@@ -180,22 +187,31 @@ func set_lighting(daylight: float, sky_tint: Vector3) -> void:
 func _process(delta: float) -> void:
     if not _active:
         return
+    var probe := main_thread_probe
+    var start := Time.get_ticks_usec() if probe != null else 0
     _update_chunk_set()
     if not _task_ids.is_empty() or not _result_buffer.is_empty():
         _reap_tasks()
         _integrate_results([1000, 2200, 3800][render_pace])
+    var integrated := Time.get_ticks_usec() if probe != null else 0
     if not _mesh_uploads.is_empty() or not _mesh_queue.is_empty() or not _pending_gen.is_empty():
         _refresh_view()
         if _uploads_dirty and not _mesh_uploads.is_empty():
             _upload_visible_meshes()
+    var uploaded := Time.get_ticks_usec() if probe != null else 0
+    var simulated := uploaded
     if _active:
         if not _lan_overlay_enabled:
             if not _resume_jobs.is_empty():
                 _resume_simulation()
             _update_water(delta)
             _update_falling_blocks(delta)
+        if probe != null:
+            simulated = Time.get_ticks_usec()
         if not _pending_gen.is_empty() or not _mesh_queue.is_empty():
             _dispatch_jobs()
+    if probe != null and main_thread_probe == probe:
+        probe.record_frame(start, integrated, uploaded, simulated, Time.get_ticks_usec())
 
 
 func _refresh_view() -> void:
@@ -236,6 +252,7 @@ func _update_chunk_set() -> void:
     _force_refresh = false
     var gen_r: int = _effective_distance() + 1
     var r2: int = gen_r * gen_r + 1
+    var activate_pins: Array[Vector2i] = []
     for dz in range(-gen_r, gen_r + 1):
         for dx in range(-gen_r, gen_r + 1):
             if dx * dx + dz * dz > r2:
@@ -243,7 +260,15 @@ func _update_chunk_set() -> void:
             var key := Vector2i(fc.x + dx, fc.y + dz)
             if not chunks.has(key):
                 chunks[key] = Chunk.new(key.x, key.y)
-                _pending_gen.append(key)
+                if _parked_chunk_data.has(key):
+                    activate_pins.append(key)
+                else:
+                    _pending_gen.append(key)
+    for key in activate_pins:
+        var data = _parked_chunk_data[key]
+        _parked_chunk_data.erase(key)
+        # Fresh live instance: stale mesh results still refer to the old one.
+        _publish_chunk_data(key, chunks[key], data, true)
     var ur: int = gen_r + 2
     var ur2: int = ur * ur
     var to_remove: Array = []
@@ -294,11 +319,57 @@ func _unload_chunk(key: Vector2i) -> void:
         for section in _mesh_uploads[key].values():
             _pending_bytes -= int(section.bytes)
         _mesh_uploads.erase(key)
+    if _chunk_pins.has(key) and ch.state == 1 and ch.storage_error == OK:
+        ch.root = null
+        ch.section_nodes.fill(null)
+        ch.modified = false
+        _parked_chunk_data[key] = ch
+
+
+func chunk_pins() -> Array:
+    return _chunk_pins.keys()
+
+
+func has_chunk_pin(key: Vector2i) -> bool:
+    return _chunk_pins.has(key)
+
+
+func chunk_pin_parked(key: Vector2i) -> bool:
+    return _parked_chunk_data.has(key)
+
+
+func add_chunk_pins(keys: Array[Vector2i]) -> int:
+    if world_dir.is_empty() or _lan_overlay_enabled:
+        return -1
+    if keys.size() > MAX_CHUNK_PINS:
+        return -2
+    var fresh: Array[Vector2i] = []
+    for key in keys:
+        if _chunk_pins.has(key) or key in fresh:
+            continue
+        var ch = chunks.get(key)
+        if ch == null or ch.state != 1 or ch.storage_error != OK:
+            return -1
+        fresh.append(key)
+    if fresh.size() + _chunk_pins.size() > MAX_CHUNK_PINS:
+        return -2
+    for key in fresh:
+        _chunk_pins[key] = true
+    return fresh.size()
+
+
+func remove_chunk_pins(keys: Array[Vector2i]) -> int:
+    var removed := 0
+    for key in keys:
+        if _chunk_pins.erase(key):
+            _parked_chunk_data.erase(key)
+            removed += 1
+    return removed
 
 
 func tracked_bytes() -> int:
     # Volume de blocos, três alturas e bioma por coluna, mais malhas na fila.
-    return _ready_count * (Chunk.VOLUME + 4 * Chunk.SIZE * Chunk.SIZE) + _pending_bytes
+    return (_ready_count + _parked_chunk_data.size()) * (Chunk.VOLUME + 4 * Chunk.SIZE * Chunk.SIZE) + _pending_bytes
 
 
 func _neighbors_ready(key: Vector2i) -> bool:
@@ -554,7 +625,10 @@ func _apply_gen(r: Dictionary) -> void:
     var ch = chunks.get(key)
     if ch == null or ch.state != 0 or ch.get_instance_id() != int(r["chunk_id"]):
         return
-    var data = r["chunk"]
+    _publish_chunk_data(key, ch, r["chunk"])
+
+
+func _publish_chunk_data(key: Vector2i, ch, data, from_pin: bool = false) -> void:
     ch.storage_error = data.storage_error
     if ch.storage_error != OK:
         storage_warning.emit(tr("Trecho %s ilegível. Terreno provisório protegido contra edição.") % key)
@@ -572,6 +646,8 @@ func _apply_gen(r: Dictionary) -> void:
     ch.unstable = data.unstable
     ch.flowing = data.flowing
     ch.wet_edges = data.wet_edges
+    if from_pin:
+        ch.open_sources = data.open_sources
     if _lan_overlay_enabled:
         _replay_lan_chunk(key, ch)
     ch.state = 1

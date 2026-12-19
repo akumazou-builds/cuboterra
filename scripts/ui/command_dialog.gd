@@ -29,6 +29,7 @@ func _ready() -> void:
     content.add_child(hint)
     close_button = UI.button(tr("Fechar"), 120.0, 34.0)
     close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+    content.add_child(close_button)
     close_button.pressed.connect(func() -> void: dismissed.emit())
     hide()
 

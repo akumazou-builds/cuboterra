@@ -3,6 +3,9 @@ extends PanelContainer
 
 signal closed
 
+const CommandTest = preload("res://scripts/systems/command_test.gd")
+const CommandForceLoad = preload("res://scripts/systems/command_forceload.gd")
+const CommandDebug = preload("res://scripts/systems/command_debug.gd")
 const CommandPerf = preload("res://scripts/systems/command_perf.gd")
 const CommandWaypoint = preload("res://scripts/systems/command_waypoint.gd")
 const CommandTick = preload("res://scripts/systems/command_tick.gd")
@@ -74,6 +77,9 @@ const COMMANDS := {
     "version": "/version",
     "tick": CommandTick.USAGE,
     "perf": CommandPerf.USAGE,
+    "debug": CommandDebug.USAGE,
+    "test": CommandTest.USAGE,
+    "forceload": CommandForceLoad.USAGE,
     "waypoint": CommandWaypoint.USAGE,
     "help": "/help [command]",
     "pos": "/pos",
@@ -294,9 +300,13 @@ func _help(args: PackedStringArray) -> String:
             if key == "scoreboard":
                 return _usage(key) + "\n/scoreboard objectives add <id> <dummy|trigger> [name]\n/scoreboard objectives setdisplay sidebar [id]\n/scoreboard players set <holder> <id> <score>\n/scoreboard players enable @s <id>"
             if key == "execute":
-                return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait\n/execute store result score @s clock run time query daytime\n/execute store success score @s found run scoreboard players get @s points"
+                return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait\n/execute store result score @s clock run time query daytime\n/execute store success score @s found run scoreboard players get @s points\n/execute store result score @s depth run function cuboterra:surface_delta"
             if key == "effect":
                 return _usage(key) + "\n" + tr("Efeitos disponíveis: %s.") % ", ".join(PlayerStats.EFFECTS)
+            if key == "test":
+                return _usage(key) + "\n" + tr("Testes isolados na memória:") + "\n" \
+                    + "\n".join(PackedStringArray(CommandTest.IDS)) + "\n" \
+                    + tr("diagnostic_failure falha de propósito para verificar as mensagens.")
             if key == "ride":
                 return _usage(key) + "\n/ride @s mount @e[type=horse,limit=1,sort=nearest]\n/ride @s dismount"
             if key == "worldborder":
@@ -331,6 +341,12 @@ func _command(text: String, depth: int = 0) -> String:
     if key in ["scoreboard", "trigger", "execute", "tag"] and game.hunger_games:
         return tr("Placar e execução condicional só funcionam nos mundos solo comuns.")
     match key:
+        "test":
+            return CommandTest.apply(game, args)
+        "forceload":
+            return CommandForceLoad.apply(game, args, _coordinate)
+        "debug":
+            return CommandDebug.apply(game, args)
         "perf":
             return CommandPerf.apply(game, args)
         "waypoint":
@@ -647,10 +663,21 @@ func _execute_store(args: PackedStringArray) -> String:
         return tr("Comando indisponível. Use /help.")
     if args.size() < 8 or args[2] not in ["result", "success"] or args[3] != "score" or args[6] != "run":
         return _usage("execute")
-    var outcome := _execute_query(args.slice(7))
+    var nested := args.slice(7)
+    var usage := _usage("execute")
+    if nested.size() == 2 and _canonical(nested[0]) == "function":
+        var error: String = _scoreboard.store_error(args[4], args[5], usage)
+        if not error.is_empty():
+            return error
+        var routine := CommandFunction.run_outcome(game, nested[1], _command)
+        if not routine.has_return:
+            return routine.text
+        var value := routine.value if args[2] == "result" else int(routine.success)
+        return _scoreboard.store_score(args[4], args[5], value, game.hud, usage)
+    var outcome := _execute_query(nested)
     if outcome.is_empty():
-        return tr("O armazenamento aceita apenas consultas de placar, horário ou experiência.")
-    return _scoreboard.store_score(args[4], args[5], outcome[args[2]], game.hud, _usage("execute"))
+        return tr("Armazene apenas consultas de placar, horário, experiência ou rotinas internas.")
+    return _scoreboard.store_score(args[4], args[5], outcome[args[2]], game.hud, usage)
 
 
 func _time(args: PackedStringArray, legacy: bool) -> String:

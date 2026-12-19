@@ -84,8 +84,19 @@ func _run() -> void:
     _check(not dialog.visible and not game.pause_menu.visible and game.player.input_enabled, "Escape fecha o cartão sem pausar")
     _submit(game, "/dialog show @s cuboterra:field_guide")
     await process_frame
-    dialog.close_button.pressed.emit()
-    _check(not dialog.visible and game.player.input_enabled, "botão fecha e devolve controle")
+    _check(dialog.close_button.is_visible_in_tree(), "botão de fechar aparece no cartão")
+    var at: Vector2 = dialog.close_button.get_global_rect().get_center()
+    var click := InputEventMouseButton.new()
+    click.button_index = MOUSE_BUTTON_LEFT
+    click.position = at
+    click.global_position = at
+    click.pressed = true
+    root.push_input(click, true)
+    var release := click.duplicate() as InputEventMouseButton
+    release.pressed = false
+    root.push_input(release, true)
+    await process_frame
+    _check(not dialog.visible and game.player.input_enabled, "clique no botão real fecha e devolve controle")
     _submit(game, "/dialog show @s cuboterra:world_status")
     _submit(game, "/kill @s")
     _check(not dialog.visible and game._death.visible and not game.player.input_enabled, "morte dispensa o diálogo sem reabilitar input")

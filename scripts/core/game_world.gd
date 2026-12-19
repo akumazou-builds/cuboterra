@@ -15,6 +15,7 @@ const GOODS := {
 const VoxelWorldScript = preload("res://scripts/voxel/voxel_world.gd")
 const PlayerScript = preload("res://scripts/player/player_controller.gd")
 const DistantSurfaceScript = preload("res://scripts/voxel/distant_surface.gd")
+const DebugProfileScript = preload("res://scripts/systems/command_debug.gd")
 const WaypointScript = preload("res://scripts/systems/command_waypoint.gd")
 const CommandDialogScript = preload("res://scripts/ui/command_dialog.gd")
 const ChatScript = preload("res://scripts/ui/command_chat.gd")
@@ -1176,6 +1177,7 @@ func command_change_mode(mode: int) -> String:
             return tr("Fique de pé em piso seco e livre antes de entrar no modo espectador.")
         command_dialog.dismiss()
         WaypointScript.clear(self)
+        DebugProfileScript.cancel(self)
         _spectator_pos = player.global_position
         _spectator_yaw = player.rotation.y
         _spectator_pitch = player.head.rotation.x
@@ -1274,6 +1276,7 @@ func _on_settings_changed() -> void:
 
 func _on_died() -> void:
     command_dialog.dismiss()
+    DebugProfileScript.cancel(self)
     player.stand_up()
     Sfx.play("death")
     count_event("Mortes")

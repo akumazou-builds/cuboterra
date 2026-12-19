@@ -1512,3 +1512,41 @@ O pacote %s já está desativado.	The %s pack is already disabled.	El paquete %s
 Há rotinas agendadas. Use /schedule clear <id> antes de desativar o pacote.	Routines are scheduled. Use /schedule clear <id> before disabling the pack.	Hay rutinas programadas. Usa /schedule clear <id> antes de desactivar el paquete.	有例程已安排执行。禁用数据包前，请使用 /schedule clear <id>。
 Pacote %s ativado.	Pack %s enabled.	Paquete %s activado.	已启用数据包 %s。
 Pacote %s desativado.	Pack %s disabled.	Paquete %s desactivado.	已禁用数据包 %s。
+Carregamento e integração de chunks	Chunk loading and integration	Carga e integración de chunks	区块加载与整合
+Envio de malhas e câmera	Mesh uploads and camera	Envío de mallas y cámara	网格上传与相机
+Simulação do terreno	Terrain simulation	Simulación del terreno	地形模拟
+Despacho de trabalhos	Job dispatch	Envío de tareas	任务分派
+Não há um perfil de terreno disponível.	No terrain profile is available.	No hay un perfil de terreno disponible.	没有可用的地形性能记录。
+O terreno já está sendo medido.	Terrain profiling is already running.	El perfil de terreno ya está en curso.	正在记录地形性能。
+Medindo o terreno por até 15 s. Use /debug stop para ler os tempos.	Profiling terrain for up to 15 s. Use /debug stop to read the timings.	Midiendo el terreno durante hasta 15 s. Usa /debug stop para leer los tiempos.	正在记录地形性能，最长 15 秒。使用 /debug stop 查看耗时。
+Perfil de terreno pronto. Digite /debug stop para ver o resultado.	Terrain profile ready. Type /debug stop to see the result.	Perfil de terreno listo. Escribe /debug stop para ver el resultado.	地形性能记录已完成。输入 /debug stop 查看结果。
+O perfil foi encerrado sem quadros de terreno.	The profile ended without terrain frames.	El perfil terminó sin fotogramas de terreno.	性能记录已结束，但未采集地形帧。
+Perfil de terreno: %d quadros da thread principal.	Terrain profile: %d main-thread frames.	Perfil de terreno: %d fotogramas del hilo principal.	地形性能：%d 帧主线程数据。
+%s: média %.3f ms · pico %.3f ms.	%s: mean %.3f ms · peak %.3f ms.	%s: media %.3f ms · pico %.3f ms.	%s：平均 %.3f 毫秒 · 峰值 %.3f 毫秒。
+Nenhum chunk retido nesta sessão.	No chunks retained in this session.	No hay chunks retenidos en esta sesión.	本次会话未保留任何区块。
+Chunks retidos nesta sessão: %s.	Chunks retained in this session: %s.	Chunks retenidos en esta sesión: %s.	本次会话保留的区块：%s。
+Coordenadas inválidas para reter chunks.	Invalid coordinates for chunk retention.	Coordenadas no válidas para retener chunks.	保留区块的坐标无效。
+O chunk [%d, %d] não está retido.	Chunk [%d, %d] is not retained.	El chunk [%d, %d] no está retenido.	区块 [%d，%d] 未保留。
+Chunk [%d, %d] retido apenas como dados inativos.	Chunk [%d, %d] retained as inactive data only.	Chunk [%d, %d] retenido solo como datos inactivos.	区块 [%d，%d] 仅保留为非活动数据。
+Chunk [%d, %d] retido e dentro do streaming normal.	Chunk [%d, %d] retained and within normal streaming.	Chunk [%d, %d] retenido y dentro de la carga normal.	区块 [%d，%d] 已保留并处于正常加载范围内。
+Retenções liberadas: %d.	Chunk pins released: %d.	Retenciones eliminadas: %d.	已取消保留的区块：%d。
+O limite é de quatro chunks retidos por sessão.	Up to four chunks can be retained per session.	Se pueden retener hasta cuatro chunks por sesión.	每次会话最多可保留四个区块。
+Visite a área antes: só chunks já carregados e válidos podem ser retidos.	Visit the area first: only valid, already loaded chunks can be retained.	Visita la zona primero: solo pueden retenerse chunks válidos que ya estén cargados.	请先到访该区域：只能保留已加载且有效的区块。
+Retenções adicionadas nesta sessão: %d.	Chunk pins added this session: %d.	Retenciones añadidas en esta sesión: %d.	本次会话新增保留区块：%d。
+Distância vertical da superfície natural: %+d blocos.	Vertical distance from natural terrain: %+d blocks.	Distancia vertical desde el terreno natural: %+d bloques.	距自然地表的垂直距离：%+d 格。
+Não foi possível medir a superfície natural na posição atual.	Could not measure natural terrain at the current position.	No se pudo medir el terreno natural en la posición actual.	无法在当前位置测量自然地表。
+Armazene apenas consultas de placar, horário, experiência ou rotinas internas.	Store only scoreboard, time, or experience queries, or built-in routines.	Solo puedes almacenar consultas de marcador, hora, experiencia o rutinas internas.	仅支持存储记分板、时间或经验查询及内置例程。
+Teste desconhecido. Veja /help test.	Unknown test. See /help test.	Prueba desconocida. Consulta /help test.	未知测试。请查看 /help test。
+O número de repetições deve ser de 1 a 4.	The repeat count must be 1 to 4.	El número de repeticiones debe ser de 1 a 4.	重复次数必须为 1 至 4。
+Teste %s: %d/%d passaram, %d falharam · %d µs.	Test %s: %d/%d passed, %d failed · %d µs.	Prueba %s: %d/%d aprobadas, %d fallidas · %d µs.	测试 %s：%d/%d 通过，%d 失败 · %d µs。
+Primeira falha (execução %d) · %s: esperado %s, obtido %s.	First failure (run %d) · %s: expected %s, got %s.	Primer fallo (ejecución %d) · %s: se esperaba %s y se obtuvo %s.	首次失败（第 %d 次运行）· %s：预期 %s，实际 %s。
+Testes isolados na memória:	Isolated in-memory tests:	Pruebas aisladas en memoria:	隔离的内存测试：
+diagnostic_failure falha de propósito para verificar as mensagens.	diagnostic_failure fails on purpose to verify failure messages.	diagnostic_failure falla a propósito para comprobar los mensajes.	diagnostic_failure 会故意失败以验证错误消息。
+ID da receita registrado no catálogo	recipe ID registered in the item catalog	ID de receta registrado en el catálogo	物品目录中的配方 ID
+ID do resultado retirado	collected output ID	ID del resultado recogido	取出的产物 ID
+quantidade de gravetos	stick count	cantidad de palos	木棍数量
+ingredientes restantes	remaining ingredients	ingredientes restantes	剩余材料
+retirada com cursor cheio	collecting with a full cursor	retirada con el cursor lleno	光标已满时取出
+gravetos no cursor cheio	sticks on the full cursor	palos en el cursor lleno	光标已满时的木棍数量
+topos antes da retirada	surface heights before removal	alturas de superficie antes de retirar	移除前的表面高度
+topos após retirar as folhas	surface heights after leaf removal	alturas de superficie tras retirar las hojas	移除树叶后的表面高度

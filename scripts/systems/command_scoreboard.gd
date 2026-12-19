@@ -345,7 +345,7 @@ func valid_holder(name: String) -> bool:
     return _valid_holder(name)
 
 
-func store_score(name: String, id: String, value: int, hud: Control, usage: String) -> String:
+func store_error(name: String, id: String, usage: String) -> String:
     if not _valid_holder(name):
         return usage
     if not _objectives.has(id):
@@ -353,6 +353,13 @@ func store_score(name: String, id: String, value: int, hud: Control, usage: Stri
     var scores: Dictionary = _objectives[id].scores
     if not scores.has(name) and scores.size() >= MAX_HOLDERS:
         return tr("Limite do placar atingido.")
+    return ""
+
+
+func store_score(name: String, id: String, value: int, hud: Control, usage: String) -> String:
+    var error := store_error(name, id, usage)
+    if not error.is_empty():
+        return error
     var wrapped := _wrap_score(value)
-    scores[name] = wrapped
+    _objectives[id].scores[name] = wrapped
     return _commit(hud, _score_text(name, id, wrapped))
