@@ -54,10 +54,24 @@ static func _read_cbt1(f: FileAccess, length: int, result: Dictionary) -> void:
         return
     var comp := f.get_buffer(length - HEADER)
     if comp.size() == length - HEADER:
-        result.blocks = comp.decompress(VOLUME, FileAccess.COMPRESSION_DEFLATE)
+        result.blocks = _inflate_cbt1(comp)
     if result.blocks.size() != VOLUME:
         result.blocks = PackedByteArray()
         result.error = ERR_FILE_CORRUPT
+
+
+## Decodifica o mesmo CBT1 nativo de um buffer, sem abrir ou criar arquivos.
+static func decode_cbt1_bytes(data: PackedByteArray) -> PackedByteArray:
+    if data.size() <= HEADER or data.size() > HEADER + MAX_COMPRESSED \
+            or data.decode_u32(0) != MAGIC or data.decode_u32(4) != VOLUME \
+            or data.decode_u32(8) != data.size() - HEADER:
+        return PackedByteArray()
+    return _inflate_cbt1(data.slice(HEADER))
+
+
+static func _inflate_cbt1(comp: PackedByteArray) -> PackedByteArray:
+    var blocks := comp.decompress(VOLUME, FileAccess.COMPRESSION_DEFLATE)
+    return blocks if blocks.size() == VOLUME else PackedByteArray()
 
 
 static func _read_cbt2(f: FileAccess, length: int, result: Dictionary) -> void:

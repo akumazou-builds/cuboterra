@@ -1705,3 +1705,11 @@ Limite de bloqueios de endereço nesta sessão LAN atingido.	This LAN session re
 Não foi possível salvar os visitantes afetados. Nenhum bloqueio novo foi aplicado.	Could not save affected guests. No new block was applied.	No se pudo guardar el progreso de los invitados afectados. No se aplicó ningún bloqueo nuevo.	无法保存受影响访客的进度。未应用新的封禁。
 Conexão LAN recusada pelo anfitrião.	The host declined the LAN connection.	El anfitrión rechazó la conexión LAN.	主机拒绝了局域网连接。
 Informe um IPv4 que você já conhece. O bloqueio dura até fechar a sala e afeta todos que usam o mesmo endereço.	Enter an IPv4 address you already know. The block lasts until the room closes and affects everyone using the same address.	Introduce una dirección IPv4 que ya conozcas. El bloqueo dura hasta que se cierra la sala y afecta a todos los que usan la misma dirección.	请输入你已知的 IPv4 地址。封禁持续到房间关闭，并影响使用同一地址的所有访客。
+Trocar de servidor LAN	Switch LAN server	Cambiar de servidor LAN	切换局域网服务器
+Autorizar conexão	Approve connection	Autorizar conexión	授权连接
+Confira o destino e use um convite recebido por um canal de confiança. Só autorize se quiser que este servidor receba uma tentativa de conexão.	Check the destination and use an invite obtained through a trusted channel. Only approve if you want a connection attempt to be sent to this server.	Comprueba el destino y usa una invitación obtenida por un canal de confianza. Autoriza solo si quieres enviar un intento de conexión a este servidor.	请检查目标地址，并使用通过可信渠道取得的邀请码。只有在你希望向该服务器发起连接尝试时才授权。
+Endereço IPv4 do destino	Destination IPv4 address	Dirección IPv4 de destino	目标 IPv4 地址
+Porta do destino	Destination port	Puerto de destino	目标端口
+Convite LAN do destino	Destination LAN invite	Invitación LAN de destino	目标局域网邀请码
+Informe um IPv4 LAN e uma porta entre 1024 e 65535.	Enter a LAN IPv4 address and a port from 1024 to 65535.	Introduce una dirección IPv4 LAN y un puerto entre 1024 y 65535.	请输入局域网 IPv4 地址和 1024 至 65535 之间的端口。
+Confira o convite LAN do destino.	Check the destination LAN invite.	Comprueba la invitación LAN de destino.	请检查目标局域网邀请码。

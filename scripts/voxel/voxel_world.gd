@@ -89,6 +89,8 @@ var _view_projection := Projection()
 var _modified_chunks := {}
 # Só uma cena LAN inicializa este estado, mesmo com snapshot vazio. Os
 # chunks continuam vindo da seed; o journal do anfitrião é o único save.
+const RamTerrainImage = preload("res://scripts/core/solo_snapshot_image.gd")
+var _ram_terrain_image: RamTerrainImage
 var _lan_overlay_enabled := false
 var _lan_overlay: Dictionary = {}
 var _lan_placed_count := 0
@@ -517,6 +519,26 @@ func _urgent(key: Vector2i, ymax: int) -> bool:
     return not _view_planes.is_empty() and _in_render_range(key) and _chunk_in_view(key,ymax,_view_planes)
 
 
+## Optional static base for offline QA, not a public/hosted session API.
+## Require an empty storage path and the existing non-saving overlay lane.
+func install_ram_terrain_image(image: RamTerrainImage) -> bool:
+    if image == null or _ram_terrain_image != null or not _lan_overlay_enabled or world_dir != "" \
+            or generator == null or not chunks.is_empty() or not _task_ids.is_empty() or _chunk_format != 1:
+        return false
+    var meta: Variant = JSON.parse_string(image.manifest_bytes().get_string_from_utf8())
+    # Native saved cells are exact. Fresh cells require the original generator
+    # recipe; biome-column edits are deliberately unsupported in this slice.
+    if not meta is Dictionary or image.seed() != seed_value or meta.has(BIOME_COLUMNS_SAVE_KEY) \
+            or meta.get("biome_scale", 1.0) != biome_scale or typeof(meta.get("biome_layout", 1)) not in [TYPE_INT, TYPE_FLOAT] \
+            or (meta.get("biome_layout", 1) < 2) != legacy_biomes or meta.get("cave_layout", 0) != cave_layout \
+            or meta.get("silent_lakes_layout", 0) != generator.silent_lakes_layout \
+            or meta.get("enchanter_layout", 0) != generator.enchanter_layout \
+            or meta.get("farm_water_layout", 0) != generator.farm_water_layout:
+        return false
+    _ram_terrain_image = image
+    return true
+
+
 func _start_gen_job(key: Vector2i, ch) -> void:
     ch.requested = true
     var job = GenJob.new()
@@ -531,6 +553,9 @@ func _start_gen_job(key: Vector2i, ch) -> void:
     job.allow_cbt2 = _chunk_format == 2
     job.legacy_biomes = legacy_biomes
     job.world_dir = "" if _lan_overlay_enabled else world_dir
+    if _ram_terrain_image != null and _ram_terrain_image.has_chunk(key):
+        job.has_ram_chunk = true
+        job.ram_blocks = _ram_terrain_image.chunk_blocks(key)
     job.results = _results
     _gen_inflight += 1
     var task_id: int = WorkerThreadPool.add_task(job.run, _urgent(key,127), "gerar_chunk")
@@ -631,6 +656,9 @@ func _apply_gen(r: Dictionary) -> void:
     var ch = chunks.get(key)
     if ch == null or ch.state != 0 or ch.get_instance_id() != int(r["chunk_id"]):
         return
+    if r.get("invalid_ram", false):
+        ch.storage_error = ERR_INVALID_DATA
+        return # Fail closed: collision remains solid, no procedural substitute.
     _publish_chunk_data(key, ch, r["chunk"])
 
 

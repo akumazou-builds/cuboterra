@@ -2,6 +2,22 @@
 
 Não implementado. Proposta para **visitantes** de uma sessão LAN segura do Cuboterra. Não reproduz o protocolo do Minecraft, não migra personagens ou saves e não permite que um host redirecione automaticamente seus convidados.
 
+## Protótipo validado nos fontes
+
+O caminho experimental roda apenas quando a próxima abertura da sala opta
+explicitamente pelo subprotocolo de teste. O fluxo normal do menu não o ativa.
+Dois hosts Godot reais e um convidado exercitam a reserva sem alterar o roster,
+o convite ou o save, o cancelamento e um único commit autenticado. A admissão
+não troca a cena ou o transporte ativo do Cuboterra; faltam essa integração e
+a seleção local do vínculo de identidade do destino. Não aparece no chat.
+
+Em paralelo, o protótipo de publicação lê um snapshot CBT1 pequeno
+(até 256 chunks salvos e 8 MiB compactados) e instala seus blocos na base RAM
+sem criar um save no convidado. O teste cobre parede e abertura em divisa,
+inclusive após recarga dos chunks. Não há envio do snapshot pela rede, cópia
+aplicada de dados do personagem ao convidado, compartilhamento de entidades interativas,
+nem suporte a alterações manuais de bioma neste caminho.
+
 ## Estado e sequência
 
 1. **Consentir sem iniciar conexão.** O comando abre uma janela local, sem URL, IP ou convite no histórico de `scripts/ui/command_chat.gd`. O visitante informa o destino LAN/Radmin e o convite recebido por um canal de confiança. A janela exibe o endereço e a porta confirmados e a impressão digital do certificado do convite. Validar formato, porta e política de rede local antes de habilitar a confirmação. Cancelar não toca no transporte, em disco ou em outra máquina.

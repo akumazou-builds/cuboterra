@@ -16,6 +16,8 @@ var allow_cbt2 := false
 var legacy_biomes := false
 var biome_scale: float = 1.0
 var world_dir: String = ""
+var has_ram_chunk := false
+var ram_blocks := PackedByteArray()
 var results: RefCounted = null
 var finished: bool = false
 
@@ -28,7 +30,16 @@ func run() -> void:
         farm_water_layout if not allow_cbt2 else 0)
     var chunk = Chunk.new(key.x, key.y)
     var loaded: bool = false
-    if world_dir != "":
+    if has_ram_chunk:
+        if ram_blocks.size() != Chunk.VOLUME:
+            results.push({"type": 0, "key": key, "chunk_id": chunk_id, "invalid_ram": true})
+            finished = true
+            return
+        chunk.allocate()
+        chunk.blocks = ram_blocks
+        gen.fill_biomes(chunk)
+        loaded = true
+    elif world_dir != "":
         var record := Storage.read_checked(world_dir, key.x, key.y, allow_cbt2)
         chunk.storage_error = record.error
         var data: PackedByteArray = record.blocks

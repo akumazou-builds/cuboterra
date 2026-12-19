@@ -2,6 +2,7 @@ extends Node
 ## Transporte LAN/Radmin. Semente, presença, poses e deltas de terreno limitados.
 ## Inventários, entidades, chunks e arquivos de save não passam pela rede.
 signal world_offered(seed: int)
+signal transfer_preview(seed: int)
 signal session_status(message: String)
 signal session_failed(message: String)
 signal remote_pose(peer_id: int, position: Vector3, yaw: float)
@@ -24,6 +25,10 @@ const Messages = preload("res://scripts/network/lan_message_codec.gd")
 const LanTLS = preload("res://scripts/network/lan_tls.gd")
 const PROTOCOL := 3
 const HOST_ID := 1
+const TRANSFER_SUBPROTOCOL := "cuboterra-lan-transfer-v1"
+const TRANSFER_FRAME_MAGIC := 0x534e5254
+const TRANSFER_PREVIEW := 1
+const TRANSFER_COMMIT := 2
 const MIN_PLAYERS := 2
 const DEFAULT_PLAYERS := 7
 const MAX_PLAYERS := 24
@@ -70,6 +75,12 @@ var _last_terrain_request_us: Dictionary[int, int] = {}
 var _build_enabled := false
 var _terrain_edits: Dictionary[Vector3i, int] = {}
 var _guest_identity := ""
+var _allow_staged_next_host := false
+var _staged_admission := false
+var _staged_ready := false
+var _staged_committing := false
+# A pending socket already holds one bounded pending slot; the reservation is not a member.
+var _staged_reservations: Dictionary[int, Dictionary] = {}
 var _public_certificate := ""
 var _invite_bindings: Dictionary[String, String] = {}
 var _guest_secret := ""
@@ -117,6 +128,14 @@ func _new_timer() -> Timer:
     return timer
 
 
+## Experimental opt-in for the next host start; not exposed in normal game UI.
+func enable_transfer_admission_for_next_host() -> bool:
+    if not is_inside_tree() or not _transport_available() or multiplayer.get_remote_sender_id() != 0:
+        return false
+    _allow_staged_next_host = true
+    return true
+
+
 ## Só aceita IPv4 literal. Radmin exige um endereço 26.x local explícito.
 ## Sem DNS, descoberta, interface curinga, UPnP ou serviço de Internet.
 func host(seed: int, port: int, bind_address: String = "", player_limit: int = DEFAULT_PLAYERS,
@@ -124,6 +143,8 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
         initial_profiles: Dictionary = {}, initial_moderation: Dictionary = {}) -> Error:
     if not _transport_available():
         return ERR_ALREADY_IN_USE
+    var allow_staged := _allow_staged_next_host
+    _allow_staged_next_host = false
     if not _valid_port(port) or not _valid_seed(seed) or player_limit < MIN_PLAYERS or player_limit > MAX_PLAYERS:
         return ERR_INVALID_PARAMETER
     var initial_terrain := _decode_terrain(initial_edits, build_enabled)
@@ -156,7 +177,7 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
         var tls: TLSOptions = invitation.get("tls")
         if tls == null or String(invitation.get("public_pem", "")).is_empty():
             return ERR_CANT_CREATE
-        var socket := _new_websocket()
+        var socket := _new_websocket(allow_staged)
         error = socket.create_server(port, address, tls)
         next = socket
     else:
@@ -184,6 +205,20 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
 
 
 func join(address: String, port: int, invite: String = "") -> Error:
+    return _join(address, port, invite, "")
+
+
+## Internal: only an isolated, explicitly consented admission can supply the
+## existing destination identity. Never use this to fall back to global identity.
+func join_staged(address: String, port: int, invite: String, destination_identity: String) -> Error:
+    if not is_inside_tree() or multiplayer == get_tree().get_multiplayer():
+        return ERR_UNAUTHORIZED
+    if invite.is_empty() or not _is_hex_identity(destination_identity):
+        return ERR_INVALID_PARAMETER
+    return _join(address, port, invite, destination_identity)
+
+
+func _join(address: String, port: int, invite: String, destination_identity: String) -> Error:
     if not _transport_available():
         return ERR_ALREADY_IN_USE
     address = address.strip_edges()
@@ -206,11 +241,13 @@ func join(address: String, port: int, invite: String = "") -> Error:
         if tls == null or not _is_hex_identity(secret):
             session_status.emit("Convite LAN inválido.")
             return ERR_INVALID_DATA
-        identity = _load_or_create_identity()
+        identity = _load_or_create_identity() if destination_identity.is_empty() else destination_identity
         if identity.is_empty():
             session_status.emit("Não foi possível abrir a identidade local de visitante.")
             return ERR_CANT_OPEN
         var socket := _new_websocket()
+        if not destination_identity.is_empty():
+            socket.supported_protocols = PackedStringArray([TRANSFER_SUBPROTOCOL])
         error = socket.create_client("wss://%s:%d" % [address, port], tls)
         next = socket
     elif address.begins_with("127."):
@@ -223,6 +260,7 @@ func join(address: String, port: int, invite: String = "") -> Error:
     if error != OK:
         return error
     _guest_identity = identity
+    _staged_admission = not destination_identity.is_empty()
     _guest_secret = secret
     _setup(next, Role.GUEST)
     _guest_deadline.start(HELLO_TIMEOUT)
@@ -233,9 +271,12 @@ func join(address: String, port: int, invite: String = "") -> Error:
     return OK
 
 
-static func _new_websocket() -> WebSocketMultiplayerPeer:
+static func _new_websocket(allow_staged: bool = false) -> WebSocketMultiplayerPeer:
     var socket := WebSocketMultiplayerPeer.new()
-    socket.supported_protocols = PackedStringArray([Messages.OPERATOR_SUBPROTOCOL, Messages.TEAM_SUBPROTOCOL, Messages.SUBPROTOCOL, "cuboterra-lan-v3"])
+    var protocols := PackedStringArray([Messages.OPERATOR_SUBPROTOCOL, Messages.TEAM_SUBPROTOCOL, Messages.SUBPROTOCOL, "cuboterra-lan-v3"])
+    if allow_staged:
+        protocols.append(TRANSFER_SUBPROTOCOL)
+    socket.supported_protocols = protocols
     return socket
 
 
@@ -676,6 +717,9 @@ func _on_team_packet(peer_id: int, data: PackedByteArray) -> void:
 
 
 func _on_message_packet(peer_id: int, data: PackedByteArray) -> void:
+    if data.size() >= 5 and data.decode_u32(0) == TRANSFER_FRAME_MAGIC:
+        _handle_transfer_packet(peer_id, data)
+        return
     if not (Messages.has_header(data) or Messages.has_team_delivery_header(data)) or not _message_connection(peer_id):
         return
     var kind := data[4]
@@ -1007,6 +1051,11 @@ func _reset() -> void:
     _build_enabled = false
     _terrain_edits.clear()
     _guest_identity = ""
+    _allow_staged_next_host = false
+    _staged_admission = false
+    _staged_ready = false
+    _staged_committing = false
+    _staged_reservations.clear()
     _guest_secret = ""
     _public_certificate = ""
     _invite_bindings.clear()
@@ -1039,6 +1088,7 @@ func _clear_pending(id: int) -> void:
     var timer: Timer = _pending.get(id)
     _pending.erase(id)
     _rejecting.erase(id)
+    _staged_reservations.erase(id)
     if is_instance_valid(timer):
         timer.stop()
         timer.queue_free()
@@ -1111,9 +1161,19 @@ func _drop_member(id: int) -> void:
 
 func _on_connected_to_server() -> void:
     if _role == Role.GUEST:
+        if _staged_admission and not _is_staged_peer(HOST_ID):
+            _fail(tr("O anfitrião não oferece admissão LAN de transferência."))
+            return
         _rpc_hello.rpc_id(HOST_ID, PROTOCOL, _guest_identity, _guest_secret)
         _guest_identity = ""
         _guest_secret = ""
+
+
+func _is_staged_peer(id: int) -> bool:
+    if not (_peer is WebSocketMultiplayerPeer):
+        return false
+    var socket := (_peer as WebSocketMultiplayerPeer).get_peer(id)
+    return socket != null and socket.get_selected_protocol() == TRANSFER_SUBPROTOCOL
 
 
 func _emit_player_departing(id: int) -> void:
@@ -1139,46 +1199,78 @@ func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
     var id := multiplayer.get_remote_sender_id()
     if _role != Role.HOST or not _pending.has(id) or _rejecting.has(id):
         return
+    var staged := _is_staged_peer(id)
+    if _staged_reservations.has(id):
+        return
+    var verdict := _evaluate_lan_admission(protocol, identity, secret,
+        _peer_ipv4(id) if not _address_bans.is_empty() else "", staged)
+    if not String(verdict.message).is_empty():
+        _reject_guest(id, verdict.message)
+        return
+    if staged:
+        _staged_reservations[id] = {"profile_key": verdict.profile_key, "invite_hash": verdict.invite_hash}
+        var timer: Timer = _pending[id]
+        timer.start(HELLO_TIMEOUT)
+        if _send_transfer_frame(id, TRANSFER_PREVIEW, _seed) != OK:
+            _reject_guest(id, "A sessão LAN não respondeu a tempo.")
+        return
+    _complete_lan_admission(id, verdict.profile_key, verdict.invite_hash)
+
+
+func _send_transfer_frame(id: int, kind: int, seed: int = 0) -> Error:
+    if not _is_staged_peer(id) or not multiplayer is SceneMultiplayer:
+        return ERR_UNAUTHORIZED
+    var packet := PackedByteArray()
+    packet.resize(13 if kind == TRANSFER_PREVIEW else 5)
+    packet.encode_u32(0, TRANSFER_FRAME_MAGIC)
+    packet[4] = kind
+    if kind == TRANSFER_PREVIEW:
+        packet.encode_s64(5, seed)
+    return (multiplayer as SceneMultiplayer).send_bytes(packet, id, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+
+
+func _handle_transfer_packet(id: int, data: PackedByteArray) -> void:
+    if not _is_staged_peer(id):
+        return
+    if _role == Role.GUEST and id == HOST_ID and data.size() == 13 and data[4] == TRANSFER_PREVIEW:
+        var seed := data.decode_s64(5)
+        if not _staged_admission or _accepted or _staged_ready or not _valid_seed(seed):
+            return
+        _staged_ready = true
+        _guest_deadline.start(HELLO_TIMEOUT)
+        transfer_preview.emit(seed)
+    elif _role == Role.HOST and data.size() == 5 and data[4] == TRANSFER_COMMIT:
+        _handle_transfer_commit(id)
+
+
+## Called only by the consent owner after validating the staged destination.
+func confirm_staged() -> Error:
+    if _role != Role.GUEST or not _staged_admission or not _staged_ready or _staged_committing \
+            or _accepted or multiplayer.get_remote_sender_id() != 0:
+        return ERR_UNAUTHORIZED
+    var status := _send_transfer_frame(HOST_ID, TRANSFER_COMMIT)
+    if status == OK:
+        _staged_committing = true
+        _guest_deadline.start(HELLO_TIMEOUT)
+    return status
+
+
+func _handle_transfer_commit(id: int) -> void:
+    if not _pending.has(id) or _rejecting.has(id) or not _staged_reservations.has(id):
+        return
+    var reserved: Dictionary = _staged_reservations[id]
+    var reason := _check_bound_profile(reserved.profile_key, reserved.invite_hash, true)
     if not _address_bans.is_empty() and _address_bans.has(_peer_ipv4(id)):
-        _reject_guest(id, tr("Conexão LAN recusada pelo anfitrião."))
-        return
-    if protocol != PROTOCOL:
-        _reject_guest(id, "Versão de protocolo LAN incompatível.")
-        return
-    var profile_key := ""
-    var invite_hash := ""
-    if _build_enabled:
-        invite_hash = _match_invite(secret)
-        if invite_hash.is_empty():
-            _reject_guest(id, "Convite LAN inválido.")
-            return
-        if not _is_hex_identity(identity):
-            _reject_guest(id, "Identidade de visitante incompatível.")
-            return
-        profile_key = identity.sha256_text()
-        var bound: String = _invite_bindings[invite_hash]
-        if not bound.is_empty() and bound != profile_key:
-            _reject_guest(id, "Este convite pertence a outro visitante.")
-            return
-        if _moderation["records"].has(profile_key):
-            _reject_guest(id, tr("Este perfil está banido deste mundo LAN."))
-            return
-        var allow := Moderation.allow_state(_moderation)
-        if allow["enabled"] and not allow["entries"].has(profile_key):
-            _reject_guest(id, tr("Este perfil não está na lista de permissão deste mundo LAN."))
-            return
-        if _profile_members.has(profile_key):
-            _reject_guest(id, "Esta identidade de visitante já está na sessão LAN.")
-            return
-        if not _has_profile_slot(profile_key):
-            _reject_guest(id, "Esta sala LAN atingiu o limite de perfis guardados.")
-            return
-    elif not identity.is_empty() or not secret.is_empty():
-        _reject_guest(id, "Esta sessão de teste não recebe identidades ou convites.")
-        return
+        reason = tr("Conexão LAN recusada pelo anfitrião.")
     if _next_epoch >= MAX_SEQUENCE:
-        _reject_guest(id, "Reabra a sessão LAN para novas conexões.")
+        reason = "Reabra a sessão LAN para novas conexões."
+    if not reason.is_empty():
+        _reject_guest(id, reason)
         return
+    _complete_lan_admission(id, reserved.profile_key, reserved.invite_hash)
+
+
+func _complete_lan_admission(id: int, profile_key: String, invite_hash: String) -> void:
     _clear_pending(id)
     _next_epoch += 1
     var epoch := _next_epoch
@@ -1201,6 +1293,50 @@ func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
         player_wire = _encode_profile(_player_profiles[profile_key])
     _rpc_offer.rpc_id(id, PROTOCOL, _seed, roster, _build_enabled, terrain_snapshot(), player_wire)
     session_status.emit(tr("Visitante conectado. %d/%d na sessão LAN.") % [_members.size() + 1, _player_limit])
+
+
+## Shared destination policy: checks only; does not bind invitations, reserve
+## roster entries, advance epochs, or save any player/world data.
+func _evaluate_lan_admission(protocol: int, identity: String, secret: String,
+        address: String, previously_bound: bool = false) -> Dictionary:
+    if _address_bans.has(address):
+        return {"message": tr("Conexão LAN recusada pelo anfitrião.")}
+    if protocol != PROTOCOL:
+        return {"message": "Versão de protocolo LAN incompatível."}
+    if _next_epoch >= MAX_SEQUENCE:
+        return {"message": "Reabra a sessão LAN para novas conexões."}
+    if not _build_enabled:
+        if previously_bound or not identity.is_empty() or not secret.is_empty():
+            return {"message": "Esta sessão de teste não recebe identidades ou convites."}
+        return {"message": "", "profile_key": "", "invite_hash": ""}
+    var invite_hash := _match_invite(secret)
+    if invite_hash.is_empty():
+        return {"message": "Convite LAN inválido."}
+    if not _is_hex_identity(identity):
+        return {"message": "Identidade de visitante incompatível."}
+    var profile_key := identity.sha256_text()
+    var error := _check_bound_profile(profile_key, invite_hash, previously_bound)
+    return {"message": "", "profile_key": profile_key, "invite_hash": invite_hash} if error.is_empty() else {"message": error}
+
+
+func _check_bound_profile(profile_key: String, invite_hash: String, previously_bound: bool) -> String:
+    if not _invite_bindings.has(invite_hash):
+        return "Convite LAN inválido."
+    var bound: String = _invite_bindings[invite_hash]
+    if previously_bound and bound.is_empty():
+        return "O perfil precisa estar vinculado ao convite de destino."
+    if not bound.is_empty() and bound != profile_key:
+        return "Este convite pertence a outro visitante."
+    if _moderation["records"].has(profile_key):
+        return tr("Este perfil está banido deste mundo LAN.")
+    var allow := Moderation.allow_state(_moderation)
+    if allow["enabled"] and not allow["entries"].has(profile_key):
+        return tr("Este perfil não está na lista de permissão deste mundo LAN.")
+    if _profile_members.has(profile_key):
+        return "Esta identidade de visitante já está na sessão LAN."
+    if not _has_profile_slot(profile_key):
+        return "Esta sala LAN atingiu o limite de perfis guardados."
+    return ""
 
 
 func _reject_guest(id: int, message: String) -> void:
@@ -1229,7 +1365,7 @@ func _on_pending_deadline(id: int) -> void:
 @rpc("authority", "call_remote", "reliable", 0)
 func _rpc_offer(protocol: int, seed: int, roster: PackedInt32Array, build_enabled: bool,
         initial_edits: PackedInt32Array, player_wire: PackedFloat64Array) -> void:
-    if _role != Role.GUEST or _accepted or multiplayer.get_remote_sender_id() != HOST_ID:
+    if _role != Role.GUEST or _accepted or (_staged_admission and not _staged_committing) or multiplayer.get_remote_sender_id() != HOST_ID:
         return
     var initial_terrain := _decode_terrain(initial_edits, build_enabled)
     var initial_player := _decode_profile(player_wire)

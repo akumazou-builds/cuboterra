@@ -61,7 +61,9 @@ shared endpoint can affect multiple guests; persistent moderation remains profil
 
 `/transfer` is not available: the current client has one active LAN transport.
 Leaving before the destination accepts would risk losing the current session.
-See [the consent and handoff design](COMANDO_TRANSFER_DESIGN.md).
+See [the consent and handoff design](COMANDO_TRANSFER_DESIGN.md). Experimental fixtures validate an authenticated
+reservation on a second LAN transport and byte-exact static voxel collision
+from a bounded offline snapshot. Neither changes the available commands.
 
 | Implementation group | Java names without an implementation |
 | --- | --- |
