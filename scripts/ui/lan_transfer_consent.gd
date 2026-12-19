@@ -37,7 +37,7 @@ func _ready() -> void:
     add_child(content)
 
     var notice := Label.new()
-    notice.text = tr("Confira o destino e use um convite recebido por um canal de confiança. Só autorize se quiser que este servidor receba uma tentativa de conexão.")
+    notice.text = tr("Use um convite que você já usou na sala de destino. O destino recebe o mesmo identificador do seu perfil LAN usado no acesso normal. O teu inventário e progresso atuais não são enviados.")
     notice.custom_minimum_size.x = 350
     notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     content.add_child(notice)

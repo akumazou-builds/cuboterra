@@ -44,6 +44,21 @@ func commit_ready_destination() -> Error:
     return _destination.confirm_staged()
 
 
+## Call from the game coordinator, deferred after offer_received. On success
+## this adapter relinquishes the destination socket and can be freed safely.
+func adopt_accepted_destination(active_lan: Node, expected_source: MultiplayerPeer) -> Error:
+    if not _offered or not is_instance_valid(_destination) or not is_instance_valid(active_lan) \
+            or active_lan.get_script() != Transport or _context == null:
+        return ERR_UNCONFIGURED
+    var status: Error = active_lan._adopt_staged_guest(_destination, _context, _path, expected_source)
+    if status == OK:
+        _destination = null
+        _context = null
+        _path = NodePath()
+        _offered = false
+    return status
+
+
 func _on_preview(seed: int, destination: Node) -> void:
     if _destination == destination:
         preview_ready.emit(seed)

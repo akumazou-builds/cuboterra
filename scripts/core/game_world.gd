@@ -20,6 +20,8 @@ const WaypointScript = preload("res://scripts/systems/command_waypoint.gd")
 const CommandDialogScript = preload("res://scripts/ui/command_dialog.gd")
 const ChatScript = preload("res://scripts/ui/command_chat.gd")
 const LanDialogScript = preload("res://scripts/ui/lan_dialog.gd")
+const TransferConsent = preload("res://scripts/ui/lan_transfer_consent.gd")
+const TransferAdmission = preload("res://scripts/network/lan_transfer_admission.gd")
 const SpawnCommands = preload("res://scripts/systems/command_spawn.gd")
 const WeatherScript = preload("res://scripts/systems/weather.gd")
 const CommandLoot = preload("res://scripts/systems/command_loot.gd")
@@ -157,6 +159,12 @@ var _lan_pose_timer: Timer
 var distant_surface: Node3D
 var chat: Control
 var _command_publish_dialog: CanvasLayer
+var _command_transfer_panel: TransferConsent
+var _command_transfer_attempt: TransferAdmission
+var _transfer_epoch := -1
+var _transfer_seed := 0
+var _transfer_source_peer: MultiplayerPeer
+var _transfer_destination: Dictionary = {}
 var command_dialog: Control
 var mine_encounter: Node3D
 var root_grotto: Node3D
@@ -1227,7 +1235,12 @@ func _resolve_ground_spawn(require_safe := false) -> bool:
 
 
 func _input(event: InputEvent) -> void:
-    if not started or _death.visible or _leaving or pause_menu.visible or is_instance_valid(_command_publish_dialog):
+    if not _leaving and is_instance_valid(_command_transfer_attempt) and event.is_action_pressed("pause"):
+        _end_command_transfer(_command_transfer_attempt)
+        hud.add_message(tr("Troca cancelada. Você continua na sala atual."), true)
+        get_viewport().set_input_as_handled()
+        return
+    if not started or _death.visible or _leaving or pause_menu.visible or is_instance_valid(_command_publish_dialog) or is_instance_valid(_command_transfer_panel):
         return
     if interaction.resting_head.y >= 0:
         return
@@ -1327,8 +1340,94 @@ func _on_inventory_closed() -> void:
 
 func _on_chat_closed() -> void:
     if started and not _death.visible and not _immediate_respawn_pending and not _leaving and not command_dialog.visible \
-            and not is_instance_valid(_command_publish_dialog):
+            and not is_instance_valid(_command_publish_dialog) and not is_instance_valid(_command_transfer_panel):
         set_gameplay(true)
+
+
+func command_transfer_available() -> bool:
+    return started and _lan_mode and _lan_build_enabled and not _leaving and not hunger_games \
+        and not spectator and not _death.visible and not pause_menu.visible and not inv_ui.visible \
+        and Game.guest_transfer_epoch(self) >= 0
+
+
+func command_open_transfer() -> Error:
+    if not command_transfer_available():
+        return ERR_UNAUTHORIZED
+    if is_instance_valid(_command_transfer_panel) or is_instance_valid(_command_transfer_attempt):
+        return ERR_BUSY
+    _transfer_epoch = Game.guest_transfer_epoch(self)
+    _transfer_source_peer = multiplayer.multiplayer_peer
+    var panel := TransferConsent.new()
+    _command_transfer_panel = panel
+    panel.consent_granted.connect(_on_transfer_consent)
+    panel.consent_declined.connect(_dispose_transfer_panel)
+    add_child(panel)
+    set_gameplay(false)
+    var result := panel.present()
+    if result != OK:
+        _dispose_transfer_panel()
+    return result
+
+
+func _dispose_transfer_panel() -> void:
+    if is_instance_valid(_command_transfer_panel):
+        _command_transfer_panel.queue_free()
+        _command_transfer_panel = null
+    if not _leaving and not chat.visible and not _death.visible and not pause_menu.visible:
+        set_gameplay(true)
+
+
+func _on_transfer_consent(address: String, port: int, invite: String) -> void:
+    _dispose_transfer_panel()
+    if chat.visible:
+        chat.close()
+    if not command_transfer_available():
+        return
+    var attempt := TransferAdmission.new()
+    _command_transfer_attempt = attempt
+    attempt.preview_ready.connect(_on_transfer_preview.bind(attempt), CONNECT_DEFERRED)
+    attempt.offer_received.connect(_on_transfer_offer.bind(attempt), CONNECT_DEFERRED)
+    attempt.failed.connect(_on_transfer_failed.bind(attempt), CONNECT_DEFERRED)
+    add_child(attempt)
+    var status := Game.begin_guest_transfer(self, attempt, _transfer_epoch, address, port, invite)
+    if status != OK:
+        _on_transfer_failed("", attempt)
+        return
+    hud.add_message(tr("Verificando a sala LAN de destino… Esc cancela."), true)
+
+
+func _on_transfer_preview(seed_value: int, attempt: TransferAdmission) -> void:
+    if _command_transfer_attempt != attempt or _leaving:
+        return
+    _transfer_seed = seed_value
+    _transfer_destination = Game.prepare_guest_transfer(self, _transfer_epoch, seed_value)
+    if _transfer_destination.is_empty() or attempt.commit_ready_destination() != OK:
+        _on_transfer_failed("", attempt)
+
+
+func _on_transfer_offer(seed_value: int, attempt: TransferAdmission) -> void:
+    if _command_transfer_attempt != attempt or _leaving:
+        return
+    if seed_value != _transfer_seed or Game.finish_guest_transfer(self, attempt, _transfer_epoch,
+            seed_value, _transfer_source_peer, _transfer_destination) != OK:
+        _on_transfer_failed("", attempt)
+
+
+func _on_transfer_failed(_private_reason: String, attempt: TransferAdmission) -> void:
+    if _command_transfer_attempt != attempt:
+        return
+    _end_command_transfer(attempt)
+    if not _leaving:
+        hud.add_message(tr("A troca não foi concluída. Confira se o convite já foi usado neste destino. A sala atual continua aberta."), true)
+
+
+func _end_command_transfer(attempt: TransferAdmission) -> void:
+    _command_transfer_attempt = null
+    _transfer_destination = {}
+    _transfer_source_peer = null
+    if is_instance_valid(attempt):
+        attempt.cancel()
+        attempt.queue_free()
 
 
 func command_publish_available() -> bool:

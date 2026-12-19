@@ -8,7 +8,7 @@ available in a normal solo session. The verified server SHA-1 was
 `64bb6d763bed0a9f1d632ec347938594144943ed`. No Mojang code, game assets or
 binaries are included in Cuboterra.
 
-**88 of 90 names have a Cuboterra implementation.** Supported means
+**89 of 90 names have a Cuboterra implementation.** Supported means
 an actual, tested solo or LAN subset, not identical syntax or semantics. See
 [the current signatures](COMANDOS.md). Cuboterra-only `/pos`, `/village`,
 `/lightning` and `/save` do not count toward the Java list. Aliases do
@@ -48,6 +48,14 @@ skin, head or mannequin actions.
 as a native diagnostic counterpart only: it is not Java Flight Recorder and
 does not produce a JVM `.jfr` archive.
 
+### Secure LAN transfer
+
+`/transfer` is usable by a regular secure LAN guest. It connects only to
+a compatible room whose invite is already associated with that guest's LAN
+profile. Confirmation and a verified native destination offer precede the
+scene change. It does not copy the world or inventory, or direct other guests.
+See [the consent and handoff design](COMANDO_TRANSFER_DESIGN.md).
+
 ## Still missing or not counted
 
 Cuboterra's `/publish [port]` opens the secure LAN lobby setup. It is not
@@ -59,15 +67,9 @@ IP commands require the host to explicitly type an already-known IPv4 literal.
 They do not show or list addresses and affect only this running LAN room. A
 shared endpoint can affect multiple guests; persistent moderation remains profile-based.
 
-`/transfer` is not available: the current client has one active LAN transport.
-Leaving before the destination accepts would risk losing the current session.
-See [the consent and handoff design](COMANDO_TRANSFER_DESIGN.md). Experimental fixtures validate an authenticated
-reservation on a second LAN transport and byte-exact static voxel collision
-from a bounded offline snapshot. Neither changes the available commands.
-
 | Implementation group | Java names without an implementation |
 | --- | --- |
-| Server and diagnostics | `/publish`, `/transfer` |
+| Server and diagnostics | `/publish` |
 
 ## Order for further compatibility
 

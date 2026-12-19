@@ -2,6 +2,8 @@ extends Node
 ## Estado global e troca de cenas (autoload "Game").
 
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
+const LanTransport = preload("res://scripts/network/lan_session.gd")
+const TransferAdmission = preload("res://scripts/network/lan_transfer_admission.gd")
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 const WORLD_SCENE := "res://scenes/game_world.tscn"
 
@@ -85,6 +87,9 @@ func _host_lan_world(seed_value: int, port: int, bind_address: String, player_li
     _lan_role = &"host"
     _lan_epoch += 1
     lan_menu_notice = ""
+    # Secure invitation hosts can receive a transfer only for a previously bound profile.
+    if persistent:
+        Lan.enable_transfer_admission_for_next_host()
     var err: Error = Lan.host(seed_value, port, bind_address, player_limit, persistent, edits, profiles, moderation)
     if err != OK:
         _clear_lan()
@@ -116,6 +121,77 @@ func join_lan(address: String, port: int, invite: String = "") -> Error:
     if err != OK:
         _clear_lan()
     return err
+
+
+## Never leave a shared host world through this guest-side command.
+func guest_transfer_epoch(source: Node) -> int:
+    if not is_instance_valid(source) or get_tree().current_scene != source or _lan_role != &"guest" \
+            or not _lan_world_entered or current_id != SaveManager.LAN_GUEST_RUNTIME_ID \
+            or not Lan.lan_build_enabled() or not _connected_secure_guest_peer():
+        return -1
+    return _lan_epoch
+
+
+func _connected_secure_guest_peer() -> bool:
+    var peer := multiplayer.multiplayer_peer
+    return peer is WebSocketMultiplayerPeer and not multiplayer.is_server() \
+        and multiplayer.get_remote_sender_id() == 0 and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+func begin_guest_transfer(source: Node, attempt: TransferAdmission, epoch: int,
+        address: String, port: int, invite: String) -> Error:
+    if guest_transfer_epoch(source) != epoch or epoch < 0 or not is_instance_valid(attempt) \
+            or attempt.get_parent() != source:
+        return ERR_UNAUTHORIZED
+    # Use exactly the normal LAN identity already on disk; do not create a
+    # second profile or send it through the active source room.
+    var identity := LanTransport._read_identity()
+    if identity.is_empty():
+        return ERR_FILE_NOT_FOUND
+    return attempt.begin_after_consent(address, port, invite, identity)
+
+
+func prepare_guest_transfer(source: Node, epoch: int, seed_value: int) -> Dictionary:
+    if epoch < 0 or guest_transfer_epoch(source) != epoch:
+        return {}
+    var data := SaveManager.lan_guest_meta(seed_value)
+    if data.is_empty() or not bool(data.get("lan_sandbox", false)) \
+            or int(data.get("seed", 0)) != seed_value:
+        return {}
+    var resource := load(WORLD_SCENE) as PackedScene
+    if resource == null or not resource.can_instantiate():
+        return {}
+    return {"meta": data, "resource": resource}
+
+
+## Deferred after the destination's native offer. This path writes no save.
+func finish_guest_transfer(source: Node, attempt: TransferAdmission, epoch: int,
+        seed_value: int, expected_peer: MultiplayerPeer, prepared: Dictionary) -> Error:
+    if epoch < 0 or guest_transfer_epoch(source) != epoch or not is_instance_valid(attempt) \
+            or attempt.get_parent() != source or multiplayer.multiplayer_peer != expected_peer:
+        return ERR_UNAUTHORIZED
+    if not prepared.get("meta") is Dictionary or int(prepared.meta.get("seed", 0)) != seed_value \
+            or not prepared.get("resource") is PackedScene or not prepared.resource.can_instantiate():
+        return ERR_INVALID_DATA
+    var world: Node = prepared.resource.instantiate()
+    if not is_instance_valid(world):
+        return ERR_CANT_CREATE
+    var adopted := attempt.adopt_accepted_destination(Lan, expected_peer)
+    if adopted != OK:
+        world.free()
+        return adopted
+    _lan_epoch += 1
+    current_meta = prepared.meta
+    lan_menu_notice = ""
+    lan_status_message = ""
+    lan_session_hint = tr("Sessão LAN segura")
+    source.set("_leaving", true) # no origin gameplay or save work after the swap
+    get_tree().paused = false
+    var status := get_tree().change_scene_to_node(world)
+    if status != OK:
+        world.free()
+        _on_lan_failed(tr("Não foi possível abrir o mundo isolado da sessão local."))
+    return status
 
 
 func _open_lan_world(seed_value: int, persistent_id: String = "") -> Error:

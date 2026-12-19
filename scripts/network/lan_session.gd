@@ -111,13 +111,27 @@ func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
     _guest_deadline = _new_timer()
     _guest_deadline.timeout.connect(_on_guest_deadline)
-    multiplayer.peer_connected.connect(_on_peer_connected)
-    multiplayer.peer_disconnected.connect(_on_peer_disconnected)
-    multiplayer.connected_to_server.connect(_on_connected_to_server)
-    multiplayer.connection_failed.connect(_on_connection_failed)
-    multiplayer.server_disconnected.connect(_on_server_disconnected)
-    if multiplayer is SceneMultiplayer:
-        (multiplayer as SceneMultiplayer).peer_packet.connect(_on_message_packet)
+    _attach_multiplayer_signals(multiplayer)
+
+
+func _attach_multiplayer_signals(api: MultiplayerAPI) -> void:
+    api.peer_connected.connect(_on_peer_connected)
+    api.peer_disconnected.connect(_on_peer_disconnected)
+    api.connected_to_server.connect(_on_connected_to_server)
+    api.connection_failed.connect(_on_connection_failed)
+    api.server_disconnected.connect(_on_server_disconnected)
+    if api is SceneMultiplayer:
+        (api as SceneMultiplayer).peer_packet.connect(_on_message_packet)
+
+
+func _detach_multiplayer_signals(api: MultiplayerAPI) -> void:
+    api.peer_connected.disconnect(_on_peer_connected)
+    api.peer_disconnected.disconnect(_on_peer_disconnected)
+    api.connected_to_server.disconnect(_on_connected_to_server)
+    api.connection_failed.disconnect(_on_connection_failed)
+    api.server_disconnected.disconnect(_on_server_disconnected)
+    if api is SceneMultiplayer:
+        (api as SceneMultiplayer).peer_packet.disconnect(_on_message_packet)
 
 
 func _new_timer() -> Timer:
@@ -128,7 +142,7 @@ func _new_timer() -> Timer:
     return timer
 
 
-## Experimental opt-in for the next host start; not exposed in normal game UI.
+## Opt in on the next secure host start; legacy/ordinary client negotiation is unchanged.
 func enable_transfer_admission_for_next_host() -> bool:
     if not is_inside_tree() or not _transport_available() or multiplayer.get_remote_sender_id() != 0:
         return false
@@ -375,15 +389,15 @@ func _selected_message_protocol(id: int) -> String:
 
 func _message_connection(id: int) -> bool:
     var protocol := _selected_message_protocol(id)
-    return protocol in [Messages.SUBPROTOCOL, Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL]
+    return protocol in [Messages.SUBPROTOCOL, Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL, TRANSFER_SUBPROTOCOL]
 
 
 func _team_connection(id: int) -> bool:
-    return _selected_message_protocol(id) in [Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL]
+    return _selected_message_protocol(id) in [Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL, TRANSFER_SUBPROTOCOL]
 
 
 func _operator_connection(id: int) -> bool:
-    return _selected_message_protocol(id) == Messages.OPERATOR_SUBPROTOCOL
+    return _selected_message_protocol(id) in [Messages.OPERATOR_SUBPROTOCOL, TRANSFER_SUBPROTOCOL]
 
 
 func local_messages_allowed() -> bool:
@@ -1011,7 +1025,71 @@ func _setup(peer: MultiplayerPeer, role: Role) -> void:
     multiplayer.multiplayer_peer = peer
 
 
-func _reset() -> void:
+## Internal game-thread handoff. Caller must freeze/replace the origin scene,
+## and call deferred after the accepted offer (not from inside an RPC).
+func _adopt_staged_guest(stage: Node, context: SceneMultiplayer, branch: NodePath,
+        expected_source: MultiplayerPeer) -> Error:
+    if not is_inside_tree() or get_path() != NodePath("/root/Lan") or _resetting or _role != Role.GUEST \
+            or not _accepted or not _build_enabled or not (_peer is WebSocketMultiplayerPeer) \
+            or _peer != expected_source or _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+        return ERR_UNAUTHORIZED
+    var tree := get_tree()
+    var original := multiplayer as SceneMultiplayer
+    if original == null or original != tree.get_multiplayer() or original.multiplayer_peer != expected_source \
+            or original.get_remote_sender_id() != 0:
+        return ERR_BUSY
+    if not is_instance_valid(stage) or stage.get_script() != get_script() or not stage.is_inside_tree() \
+            or stage.get_parent() == null or stage.get_parent().get_path() != branch \
+            or stage.name != "Lan" or context == null or original == context or stage.multiplayer != context \
+            or context.root_path != branch or context.get_remote_sender_id() != 0 \
+            or stage.is_queued_for_deletion() or stage._role != Role.GUEST or not stage._staged_admission \
+            or not stage._staged_committing or not stage._accepted or not stage._build_enabled \
+            or not stage._is_staged_peer(HOST_ID):
+        return ERR_UNCONFIGURED
+    var accepted_peer: MultiplayerPeer = context.multiplayer_peer
+    if not (accepted_peer is WebSocketMultiplayerPeer) or stage._peer != accepted_peer \
+            or accepted_peer == expected_source or accepted_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED \
+            or not context.get_peers().has(HOST_ID):
+        return ERR_CANT_CONNECT
+
+    # Mutate only after all preconditions. Do not touch accepted_peer or clear
+    # SceneMultiplayer: it owns the live RPC cache and reliable connection.
+    _reset(false)
+    _detach_multiplayer_signals(original)
+    stage._detach_multiplayer_signals(context)
+    _role = Role.GUEST
+    _peer = accepted_peer
+    _old_relay = stage._old_relay
+    _seed = stage._seed
+    _accepted = true
+    _build_enabled = true
+    _members = stage._members.duplicate()
+    _terrain_edits = stage._terrain_edits.duplicate()
+    _guest_player = stage._guest_player.duplicate(true)
+    _departing = stage._departing.duplicate()
+    _send_sequence = stage._send_sequence
+    _last_send_us = stage._last_send_us
+    _receive_sequence = stage._receive_sequence.duplicate()
+    _last_receive_us = stage._last_receive_us.duplicate()
+    _peer_positions = stage._peer_positions.duplicate()
+    _peer_yaws = stage._peer_yaws.duplicate()
+    _last_message_us = stage._last_message_us.duplicate()
+    _last_delivery_us = stage._last_delivery_us.duplicate()
+    _last_operator_us = stage._last_operator_us.duplicate()
+    _operator_grant = stage._operator_grant
+    stage._peer = null
+
+    # Godot's incoming RPC cache first resolves the old node object ID, then
+    # falls back to the relative path. Free the former "Lan" synchronously,
+    # before returning to polling; the same relative path now resolves here.
+    stage.free()
+    tree.set_multiplayer(null, branch)
+    tree.set_multiplayer(context)
+    _attach_multiplayer_signals(context)
+    return OK
+
+
+func _reset(notify_game: bool = true) -> void:
     if _resetting:
         return
     _resetting = true
@@ -1072,11 +1150,12 @@ func _reset() -> void:
             if multiplayer is SceneMultiplayer:
                 (multiplayer as SceneMultiplayer).server_relay = _old_relay
         peer.close()
-    if was_operator:
+    if notify_game and was_operator:
         team_operator_changed.emit(false)
     _resetting = false
-    for id: int in ids:
-        remote_left.emit(id)
+    if notify_game:
+        for id: int in ids:
+            remote_left.emit(id)
 
 
 func _fail(message: String) -> void:
@@ -1375,6 +1454,7 @@ func _rpc_offer(protocol: int, seed: int, roster: PackedInt32Array, build_enable
             or not _install_roster(roster):
         _fail("A oferta do anfitrião LAN é incompatível.")
         return
+    _seed = seed
     _build_enabled = build_enabled
     _terrain_edits = initial_terrain
     _guest_player = initial_player

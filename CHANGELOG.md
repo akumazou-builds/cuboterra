@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Ativa `/transfer` para convidados LAN em salas compatíveis, com consentimento, vínculo prévio do convite e troca apenas depois da oferta autenticada.
+- Prepara o formato de terreno para o futuro `/publish` sem transmitir arquivos brutos de save ou inventário; o compartilhamento do mundo solo continua indisponível.
 - Prepara reserva experimental de destino LAN e terreno de snapshot em RAM, testados sem ativar `/transfer` ou compartilhamento do mundo solo.
 - Adiciona `/ban-ip` e `/pardon-ip` à moderação do anfitrião LAN por sessão, sem listar endereços nem registrá-los no chat ou no save.
 - Adiciona `/jfr start|stop`: diagnóstico solo do Godot em JSON por até 20 s, sem sobrescrever `/perf`. Não gera gravações Java JFR.

@@ -84,6 +84,8 @@
 ## 0.1.3.6 · multiplayer local
 
 - [x] Verificar lista de acesso com dois processos TLS, reconexão, salvamento e permissões do anfitrião.
+- [x] Validar `/transfer` pelo chat com dois hosts e um convidado, recusa sem desconexão e entrada na cena do destino.
+- [ ] Repetir a troca entre dois PCs na rede Radmin.
 - [x] Confirmar banimento por endereço, retorno após perdão, descarte ao fechar a sala e ausência do endereço no chat e na moderação em disco.
 - [x] Rodar anfitrião e três hóspedes TLS: equipe certa, isolamento da rival, saída, reconexão e mensagens privadas preservadas.
 - [x] Conceder e revogar operador de equipes em TLS: ações limitadas, reconexão sem permissão e chat v2 preservado.

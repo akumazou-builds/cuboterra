@@ -99,6 +99,14 @@ These blocks are cleared when the room closes. The command arguments do not
 enter chat output or history, and no addresses are shown in `/list` or
 `/banlist`. Use `/ban` for persistent, profile-based moderation.
 
+**LAN transfer.** As a guest in a secure compatible LAN room, enter only
+`/transfer` and fill in the private confirmation window. You must have used
+that same individual invite during a normal join to the destination first.
+The destination receives your existing LAN profile. Your original room stays
+active until the destination has authenticated and admitted you; no inventory,
+position or world data is sent from your original room. Hosts cannot redirect
+guests. See [the transfer guide](COMANDO_TRANSFER_DESIGN.md).
+
 `/publish [port]` opens the existing host-only LAN setup in a regular solo world. It does not start a listener, grant access, or publish the solo world. Confirm **Create lobby** or **Reopen lobby** to checkpoint your solo progress and switch to the separate invitation-only LAN world. If the solo save fails, no lobby opens. The seed is prefilled for a new lobby when supported; no items or terrain edits are copied. No LAN guest, spectator or function execution can use this command.
 
 ### LAN host controls

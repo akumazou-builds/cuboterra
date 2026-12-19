@@ -53,6 +53,7 @@ const LAN_ADMIN_USAGE := "/help · /list · /kick <guest-id> · /stop · /setidl
 const LAN_WHITELIST_USAGE := "/whitelist <on|off|list|add|remove>"
 const LAN_BAN_USAGE := "/ban <guest-id> · /banlist · /pardon <ban-id>"
 const LAN_ADDRESS_USAGE := "/ban-ip <IPv4> · /pardon-ip <IPv4>"
+const LAN_TRANSFER_USAGE := "/transfer"
 const LAN_TEAM_USAGE := "/team <add <id>|remove <id>|list|join <id> <guest-id|@s>|leave <guest-id|@s>>"
 const LAN_TEAM_OPERATOR_USAGE := "/team join <id> <guest-id> · /team leave <guest-id>"
 const LAN_TEAM_GRANT_USAGE := "/op <guest-id> · /deop <guest-id>"
@@ -264,6 +265,11 @@ func _submit(raw: String) -> void:
     if text.is_empty():
         close()
         return
+    # Block transfer-shaped input before any history/echo, including accidental
+    # inline invitations and attempts to invoke transfer through another command.
+    if _is_private_transfer_submission(text):
+        _submit_transfer(text, raw)
+        return
     if game._lan_mode and (not game.lan_chat_allowed() or not text.begins_with("/")):
         _record(tr("Chat LAN: use /help."))
         close()
@@ -371,6 +377,8 @@ func _complete_command() -> void:
         if not game.lan_chat_allowed():
             return
         candidates.append_array(["help", "list"])
+        if _can_open_transfer():
+            candidates.append("transfer")
         if game.lan_admin_allowed():
             candidates.append_array(["kick", "stop", "setidletimeout"])
         if game.lan_moderation_allowed():
@@ -496,6 +504,51 @@ func _on_fetch_profile_completed(status: int, player_name: String, uuid: String)
             _record(tr("O serviço de perfis do Minecraft está indisponível."))
 
 
+func _is_private_transfer_submission(text: String) -> bool:
+    if not text.begins_with("/"):
+        return false
+    var command_line := text.substr(1).replace("\t", " ").replace("\r", " ").replace("\n", " ").strip_edges()
+    var tokens := command_line.split(" ", false)
+    if tokens.is_empty():
+        return false
+    var first := _canonical(tokens[0])
+    if first.begins_with("transfer"):
+        return true
+    if first not in ["execute", "return"]:
+        return false
+    for i in range(1, tokens.size() - 1):
+        if tokens[i].to_lower() == "run" and _canonical(tokens[i + 1]).begins_with("transfer"):
+            return true
+    return false
+
+
+func _can_open_transfer() -> bool:
+    return is_instance_valid(game) and game._lan_mode and game.lan_chat_allowed() \
+        and not game.lan_admin_allowed() and not game.hunger_games and not game.spectator \
+        and game.has_method("command_transfer_available") and game.has_method("command_open_transfer") \
+        and game.command_transfer_available()
+
+
+func _submit_transfer(text: String, raw: String) -> void:
+    if not visible:
+        return
+    if not _can_open_transfer():
+        _record(tr("Comando indisponível. Use /help."))
+        return
+    if raw.contains("\r") or raw.contains("\n") or _canonical(text) != "transfer":
+        _record(tr("Use /transfer sem endereço ou convite na mesma linha. Preencha os dados na janela privada."))
+        return
+    # The scene owns the exclusive consent panel and its gameplay/input state.
+    # Do not close chat here: its closed signal may reactivate gameplay.
+    match game.command_open_transfer():
+        OK:
+            pass
+        ERR_BUSY:
+            _record(tr("A janela de transferência já está aberta."))
+        _:
+            _record(tr("Transferência LAN indisponível nesta conexão."))
+
+
 func record_lan_notice(text: String) -> void:
     _record(text)
     game.hud.add_message(text, true)
@@ -509,6 +562,9 @@ func _lan_chat(text: String) -> String:
     var is_host: bool = game.lan_admin_allowed()
     var is_operator: bool = not is_host and can_team and Lan.local_team_operator()
     var base_help := _lan_admin("help") if is_host else "/help · /list"
+    var can_transfer := _can_open_transfer()
+    if can_transfer:
+        base_help += " · " + LAN_TRANSFER_USAGE
     if can_message:
         base_help += " · " + LanMessages.USAGE
     if can_team:
@@ -520,6 +576,8 @@ func _lan_chat(text: String) -> String:
     # Parse the command and target, but do not interpret/normalize the body.
     var words := text.strip_edges().replace("\t", " ").split(" ", false, 2)
     var cmd := _canonical(words[0]) if not words.is_empty() else ""
+    if cmd == "transfer":
+        return tr("Comando indisponível. Use /help.")
     if can_message and cmd in ["msg", "tell", "w"]:
         return _lan_message(text)
     if can_team and cmd in LAN_TEAM_MSG_COMMANDS:
@@ -537,6 +595,8 @@ func _lan_chat(text: String) -> String:
             return base_help
         if words.size() == 2:
             var topic := _canonical(words[1])
+            if can_transfer and topic == "transfer":
+                return LAN_TRANSFER_USAGE + "\n" + tr("Abre uma janela privada. Nada é enviado até você autorizar a conexão.")
             if is_host and game.lan_moderation_allowed() and topic in ["ban-ip", "pardon-ip"]:
                 return LAN_ADDRESS_USAGE + "\n" + tr("Informe um IPv4 que você já conhece. O bloqueio dura até fechar a sala e afeta todos que usam o mesmo endereço.")
             if can_message and topic in ["msg", "tell", "w"]:
