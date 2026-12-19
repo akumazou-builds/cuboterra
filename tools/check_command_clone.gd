@@ -89,6 +89,32 @@ func _run() -> void:
     _check("must be empty" in result and _block(game, safe) == Ids.AIR
         and _block(game, safe + Vector3i(2, 0, 0)) == Ids.GLASS,
         "preflight aborta sem escrever o primeiro bloco")
+    var replacement := safe + Vector3i(3, 0, 0)
+    _check(_put(game, replacement, Ids.GLASS) and _put(game, replacement + Vector3i.RIGHT, Ids.GLASS),
+        "replace opera sobre blocos simples e preserva o terreno natural")
+    result = _selection(game, src, src + Vector3i(2, 0, 0), replacement, "replace normal")
+    _check(result == "Blocks cloned: 3." and _block(game, replacement) == Ids.STONE
+        and _block(game, replacement + Vector3i.RIGHT) == Ids.AIR
+        and _block(game, replacement + Vector3i(2, 0, 0)) == Ids.PLANKS,
+        "replace copia os blocos e limpa com ar a célula vazia da origem")
+    var protected_replace := replacement + Vector3i(0, 0, 4)
+    _check(_put(game, protected_replace, Ids.GLASS) and _put(game, protected_replace + Vector3i(2, 0, 0), Ids.FURNACE),
+        "destino de teste tem estação especial depois de célula editável")
+    result = _selection(game, src, src + Vector3i(2, 0, 0), protected_replace, "replace")
+    _check("special block" in result and _block(game, protected_replace) == Ids.GLASS
+        and _block(game, protected_replace + Vector3i(2, 0, 0)) == Ids.FURNACE,
+        "replace recusa estação especial sem escrever antes dela")
+    var changed_replace := safe + Vector3i(0, 0, 10)
+    _check(_put(game, changed_replace, Ids.GLASS), "destino de replace começa com vidro")
+    var changed_last := changed_replace + Vector3i(2, 0, 0)
+    game.world.block_changed.connect(func(cell: Vector3i, _old_id: int, new_id: int) -> void:
+        if cell == changed_replace and new_id == Ids.STONE:
+            _put(game, changed_last, Ids.GLASS)
+    , CONNECT_ONE_SHOT)
+    result = _selection(game, src, src + Vector3i(2, 0, 0), changed_replace, "replace")
+    _check("interrupted" in result and _block(game, changed_replace) == Ids.GLASS
+        and _block(game, changed_last) == Ids.GLASS,
+        "replace restaura o bloco anterior e não sobrescreve o terceiro")
     var interrupted := safe + Vector3i(0, 0, -3)
     var last := interrupted + Vector3i(2, 0, 0)
     game.world.block_changed.connect(func(cell: Vector3i, _old_id: int, new_id: int) -> void:

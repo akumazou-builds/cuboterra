@@ -8,6 +8,8 @@ const SURFACE_ID := "cuboterra:surface_delta"
 const DataPack = preload("res://scripts/systems/command_datapack.gd")
 const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
 const ROUTINES := DataPack.FUNCTIONS
+const CACHE_META := &"_command_builtin_programs"
+const RELOAD_USAGE := "/reload"
 
 
 class Outcome extends RefCounted:
@@ -30,6 +32,39 @@ static func can_run(game: Node) -> bool:
         and not game.spectator and not game.stats.dead)
 
 
+static func reload_bundle(game: Node, args: PackedStringArray) -> String:
+    if not can_run(game):
+        return _tr("Comando indisponível. Use /help.")
+    if args.size() != 1:
+        return _tr("Uso: %s") % RELOAD_USAGE
+    # Compile a complete replacement first, without touching world progress,
+    # pack enablement or the scheduled routine queue. The source is bundled.
+    var programs := _compile_programs()
+    game.set_meta(CACHE_META, programs)
+    return _tr("Rotinas internas recarregadas: %d.") % programs.size()
+
+
+static func _compile_programs() -> Dictionary:
+    var programs := {}
+    for id: String in ROUTINES:
+        programs[id] = _compile_steps(ROUTINES[id])
+    return programs
+
+
+static func _compile_steps(steps: Array) -> Array[Dictionary]:
+    var program: Array[Dictionary] = []
+    for step: String in steps:
+        program.append({"text": step, "tokens": step.split(" ", false)})
+    return program
+
+
+static func _programs(game: Node) -> Dictionary:
+    # Node metadata is ephemeral; game.meta is the persisted world dictionary.
+    if not game.has_meta(CACHE_META):
+        game.set_meta(CACHE_META, _compile_programs())
+    return game.get_meta(CACHE_META)
+
+
 static func apply(game: Node, args: PackedStringArray, dispatch: Callable, query: Callable = Callable()) -> String:
     if args.size() != 2:
         return _tr("Uso: %s") % USAGE
@@ -41,7 +76,9 @@ static func run(game: Node, id: String, dispatch: Callable, query: Callable = Ca
 
 
 static func run_outcome(game: Node, id: String, dispatch: Callable, query: Callable = Callable()) -> Outcome:
-    return _run_routine(game, id, dispatch, query, {"remaining": MAX_STEPS}, 0)
+    if not can_run(game):
+        return Outcome.new().finish([_tr("Comando indisponível. Use /help.")])
+    return _run_routine(game, id, dispatch, query, {"remaining": MAX_STEPS, "programs": _programs(game)}, 0)
 
 
 static func _run_routine(game: Node, id: String, dispatch: Callable, query: Callable, budget: Dictionary, depth: int) -> Outcome:
@@ -51,16 +88,25 @@ static func _run_routine(game: Node, id: String, dispatch: Callable, query: Call
         return Outcome.new().finish([_tr("Função desconhecida. Veja /help function.")])
     if not DataPack.routines_enabled(game.meta):
         return Outcome.new().finish([_tr(DataPack.DISABLED)])
-    return _run_steps(game, id, ROUTINES[id], dispatch, query, budget, depth)
+    return _run_compiled(game, id, budget["programs"][id], dispatch, query, budget, depth)
 
 
+## Former entry point retained for isolated program-flow fixtures.
 static func _run_steps(game: Node, id: String, steps: Array, dispatch: Callable, query: Callable, budget: Dictionary, depth: int) -> Outcome:
+    if not budget.has("programs"):
+        budget["programs"] = _programs(game)
+    return _run_compiled(game, id, _compile_steps(steps), dispatch, query, budget, depth)
+
+
+static func _run_compiled(game: Node, id: String, steps: Array, dispatch: Callable, query: Callable, budget: Dictionary, depth: int) -> Outcome:
     var outcome := Outcome.new()
     if depth >= MAX_DEPTH:
         return outcome.finish([_tr("Comandos encadeados demais.")])
     var results: PackedStringArray = [_tr("Função executada: %s.") % id]
     var surface_delta: Variant = null
-    for step: String in steps:
+    for instruction: Dictionary in steps:
+        var step: String = instruction["text"]
+        var tokens: PackedStringArray = instruction["tokens"]
         if budget["remaining"] <= 0:
             results.append(_tr("Comandos encadeados demais."))
             return outcome.finish(results)
@@ -71,14 +117,13 @@ static func _run_steps(game: Node, id: String, steps: Array, dispatch: Callable,
         if step == "$if_unavailable return fail":
             if surface_delta != null:
                 continue
-            step = "return fail"
+            tokens = PackedStringArray(["return", "fail"])
         if step == "return $surface_delta":
-            step = "return %d" % surface_delta if surface_delta is int else "return fail"
+            tokens = PackedStringArray(["return", str(surface_delta) if surface_delta is int else "fail"])
         if step == "$local_dawn":
             game.sky.set_daytime_ticks(1000)
             results.append(_tr("Hora ajustada para %s.") % game.sky.clock_text())
             continue
-        var tokens := step.split(" ", false)
         if not tokens.is_empty() and tokens[0] == "return":
             var child := func(child_id: String) -> Dictionary:
                 var called := _run_routine(game, child_id, dispatch, query, budget, depth + 1)

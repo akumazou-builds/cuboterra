@@ -4,7 +4,7 @@ extends RefCounted
 const Ids = preload("res://scripts/core/ids.gd")
 const MAX_CELLS := 128
 const MAX_XZ := 1000000.0
-const USAGE := "Uso: /clone <início xyz> <fim xyz> <destino xyz> [masked|filtered <bloco>] [normal]"
+const USAGE := "Uso: /clone <início xyz> <fim xyz> <destino xyz> [masked|filtered <bloco>|replace] [normal]"
 const BLOCKS := [Ids.DIRT, Ids.STONE, Ids.COBBLE, Ids.LOG_OAK, Ids.PLANKS,
     Ids.POLISHED_STONE, Ids.BRICKS, Ids.GLASS, Ids.CONCRETE]
 
@@ -17,9 +17,11 @@ static func apply(game: Node, args: PackedStringArray, parse_point: Callable, re
     if args.size() < 10 or args.size() > 13:
         return _tr(USAGE)
     var filter_id := -1
+    var replace_air := false
     var end_args := 10
     if args.size() > 10:
-        if args[10] == "masked":
+        if args[10] in ["masked", "replace"]:
+            replace_air = args[10] == "replace"
             end_args = 11
         elif args[10] == "filtered" and args.size() >= 12:
             filter_id = int(resolve_block.call(args[11]))
@@ -50,6 +52,7 @@ static func apply(game: Node, args: PackedStringArray, parse_point: Callable, re
         return _tr("Origem e destino não podem se sobrepor.")
 
     var edits: Dictionary[Vector3i, int] = {}
+    var originals: Dictionary[Vector3i, int] = {}
     # Snapshot e validação integral em trabalho limitado, sem carregar chunks.
     # Exige seleção acima do terreno de base e destino inteiramente a céu aberto.
     for dx in range(dimensions.x):
@@ -61,42 +64,50 @@ static func apply(game: Node, args: PackedStringArray, parse_point: Callable, re
             if (not game.world.is_simulation_active(sx, sz)
                     or source_min.y <= game.world.generator.height_at(sx, sz)):
                 return _tr("A origem deve estar carregada e acima do terreno natural.")
-            if (not game.world.is_simulation_active(tx, tz)
-                    or target_min.y <= game.world.column_top(tx, tz)
-                    or target_min.y <= game.world.generator.height_at(tx, tz)):
+            if not game.world.is_simulation_active(tx, tz) or target_min.y <= game.world.generator.height_at(tx, tz):
+                if replace_air:
+                    return _tr("O destino de replace deve estar carregado e acima do terreno natural.")
+                return _tr("O destino deve estar vazio, carregado e a céu aberto.")
+            if not replace_air and target_min.y <= game.world.column_top(tx, tz):
                 return _tr("O destino deve estar vazio, carregado e a céu aberto.")
             for dy in range(dimensions.y):
                 var src := Vector3i(sx, source_min.y + dy, sz)
                 var dst := Vector3i(tx, target_min.y + dy, tz)
                 if _blocked(game, src) or _blocked(game, dst):
                     return _tr("Uma célula da seleção está ocupada ou protegida.")
-                if game.world.get_block(dst.x, dst.y, dst.z) != Ids.AIR:
-                    return _tr("O destino deve estar vazio, carregado e a céu aberto.")
+                var original_id: int = game.world.get_block(dst.x, dst.y, dst.z)
+                if original_id != Ids.AIR:
+                    if not replace_air:
+                        return _tr("O destino deve estar vazio, carregado e a céu aberto.")
+                    if original_id not in BLOCKS:
+                        return _tr("O destino de replace contém um bloco especial.")
                 var id: int = game.world.get_block(src.x, src.y, src.z)
-                if id == Ids.AIR or (filter_id >= 0 and id != filter_id):
+                if (not replace_air and id == Ids.AIR) or (filter_id >= 0 and id != filter_id):
                     continue
-                if id not in BLOCKS:
+                if id != Ids.AIR and id not in BLOCKS:
                     return _tr("A origem contém um bloco especial. Use um filtro de bloco simples.")
-                edits[dst] = id
+                if id != original_id:
+                    edits[dst] = id
+                    originals[dst] = original_id
     if edits.is_empty():
         return _tr("Nenhum bloco correspondente foi encontrado na origem.")
 
     var written: Array[Vector3i] = []
     for cell: Vector3i in edits:
         # Sinais síncronos de uma célula anterior podem alterar as próximas.
-        if (not _ready_air(game, cell)
+        if (not _destination_unchanged(game, cell, originals[cell], replace_air)
                 or not game.world.set_block(cell.x, cell.y, cell.z, edits[cell])):
             var rollback_complete := true
             for i in range(written.size() - 1, -1, -1):
                 var previous: Vector3i = written[i]
-                # Não remova blocos de terceiros nem desfaça apoios que passaram
+                # Não sobrescreva blocos de terceiros nem desfaça apoios que passaram
                 # a ter uma ocupação protegida durante a notificação de edição.
                 if game.world.get_block(previous.x, previous.y, previous.z) != edits[previous]:
                     continue
                 if not game.world.is_simulation_active(previous.x, previous.z) or _blocked(game, previous):
                     rollback_complete = false
                     continue
-                rollback_complete = game.world.set_block(previous.x, previous.y, previous.z, Ids.AIR) and rollback_complete
+                rollback_complete = game.world.set_block(previous.x, previous.y, previous.z, originals[previous]) and rollback_complete
             if not rollback_complete:
                 return _tr("A clonagem foi interrompida; blocos que se tornaram protegidos não foram desfeitos.")
             return _tr("A clonagem foi interrompida por uma alteração no terreno.")
@@ -104,10 +115,10 @@ static func apply(game: Node, args: PackedStringArray, parse_point: Callable, re
     return _tr("Blocos clonados: %d.") % written.size()
 
 
-static func _ready_air(game: Node, cell: Vector3i) -> bool:
+static func _destination_unchanged(game: Node, cell: Vector3i, original_id: int, replace_air: bool) -> bool:
     return (game.world.is_simulation_active(cell.x, cell.z)
-        and cell.y > game.world.column_top(cell.x, cell.z)
-        and game.world.get_block(cell.x, cell.y, cell.z) == Ids.AIR
+        and (replace_air or cell.y > game.world.column_top(cell.x, cell.z))
+        and game.world.get_block(cell.x, cell.y, cell.z) == original_id
         and not _blocked(game, cell))
 
 

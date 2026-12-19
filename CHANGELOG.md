@@ -2,6 +2,10 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona `/reload` às rotinas nativas e `/whitelist` à LAN persistente com convites.
+- Adiciona `/clone replace` para substituir blocos simples, incluindo os espaços de ar, sem tocar o terreno natural.
+- Adiciona `/publish` como atalho para configurar um lobby LAN separado, sem iniciar a rede sem confirmação.
+
 - Define um modo sugerido para começar um mundo solo novo da mesma semente, sem alterar o personagem nem copiar o progresso do mundo anterior.
 
 - Adiciona `/return` às rotinas nativas, com resultado assinado, falha explícita e consulta tipada. Funciona com condições, placar e agendamento.

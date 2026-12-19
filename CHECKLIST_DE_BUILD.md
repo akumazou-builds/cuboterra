@@ -2,6 +2,10 @@
 
 ## Comandos solo
 
+- [x] Recarregar o catálogo interno sem executar rotinas ou cancelar agendamentos.
+- [x] Exercitar `/clone replace` com blocos simples, ar, proteção e reversão.
+- [x] Abrir e cancelar a configuração de LAN pelo chat sem iniciar o servidor.
+
 - [x] Verificar cópia seletiva, contornos, interrupções, proteção de murais e reabertura dos blocos clonados.
 
 - [x] Conferir XP no chat, extração válida, combate, HUD e reabertura depois da morte.
@@ -75,6 +79,8 @@
 - [ ] Conferir casas, luz, áudio audível e acabamento dos itens e chefes na janela Windows.
 
 ## 0.1.3.6 · multiplayer local
+
+- [x] Verificar lista de acesso com dois processos TLS, reconexão, salvamento e permissões do anfitrião.
 
 - [x] Rodar sete processos juntos na mesma sessão e observar o movimento de cada avatar.
 - [x] Confirmar saída seletiva e hashes dos saves normais em todos os perfis.

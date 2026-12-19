@@ -25,7 +25,7 @@ game language. Command keywords stay the same across languages.
 | `/tp [@s] <x> <y> <z>`, `/teleport` | Absolute or relative `~` coordinates, loaded and unobstructed destinations only. Example: `/tp @s ~ ~8 ~`. |
 | `/setblock <x> <y> <z> <block> [keep]` | Places one simple block in loaded outdoor air, in solo Creative. |
 | `/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [keep\|outline]` | Same rules as `/setblock`; checks a region of at most 128 cells. `outline` places only the shell. |
-| `/clone <start xyz> <end xyz> <destination xyz> [masked\|filtered <block>] [normal]` | Copies simple blocks without changing the source. Default/explicit `masked` ignores air; `filtered` copies only the chosen block, preserving offsets. |
+| `/clone <start xyz> <end xyz> <destination xyz> [masked\|filtered <block>\|replace] [normal]` | Copies simple blocks without changing the source. Default/explicit `masked` ignores air; `filtered` copies only the chosen block. Explicit `replace` also copies air over simple blocks; destination must be loaded, above natural terrain, and free of protected/special blocks. |
 | `/rotate <@s\|@p\|@a> <yaw pitch\|facing x y z>` | Rotates the local player's view using Java angles or a target coordinate. Supports relative `~` values; does not move the player or rotate a vehicle. |
 | `/particle <marker\|heart\|snowflake> [x y z [dx dy dz speed count [normal]]]` | Spawns a short-lived real visual effect nearby (at most 24 particles, four bursts). `marker` is Cuboterra's own construction marker. |
 | `/locate structure village`, `/village` | Reports the starting village if the world has one. |
@@ -43,6 +43,10 @@ game language. Command keywords stay the same across languages.
 | `/dialog show @s <id>`, `/dialog clear @s` | Opens or closes a real solo panel. Built-in IDs are `cuboterra:field_guide` and `cuboterra:world_status` (mode, local time, coordinates). Close with the button, Escape or the command; the world is not paused. No custom content, actions, other players or saved dialogs. |
 | `/say <message>`, `/me <message>` | Writes to the local chat and HUD. |
 
+### Opening LAN setup from solo
+
+`/publish [port]` opens the existing host-only LAN setup in a regular solo world. It does not start a listener, grant access, or publish the solo world. Confirm **Create lobby** or **Reopen lobby** to checkpoint your solo progress and switch to the separate invitation-only LAN world. If the solo save fails, no lobby opens. The seed is prefilled for a new lobby when supported; no items or terrain edits are copied. No LAN guest, spectator or function execution can use this command.
+
 ### LAN host controls
 
 The local LAN command box opens with **T** or **/**. The host can use
@@ -52,6 +56,16 @@ applicable. `/stop` checkpoints once and closes the entire room; a failed
 checkpoint leaves the room open. An invitation-based persistent world also
 supports `/ban <guest-id>`, `/banlist` and `/pardon <ban-id>`, using opaque
 receipts for authenticated profiles. No IPs or stable profile keys are shown.
+
+Persistent invite-based LAN hosts also have `/whitelist on|off|list`,
+`/whitelist add <guest-id>` (choose a currently connected visitor from
+`/list`), and `/whitelist remove <allow-id>`. A valid invite is still
+required; ban rules still take precedence. Enable only after adding the
+intended visitors. Changes affect future connections, not connected
+visitors (use `/kick` separately). `list` shows only opaque
+`allow-000001`-style receipts. Allowlist and bans persist on the host.
+An older host build that does not recognize persisted allowlist rules
+refuses to open that LAN world rather than ignoring its rules.
 
 `/setidletimeout <0–120>` is host-only and applies only to this session.
 Zero disables it (the default). Meaningful accepted movement, horizontal
@@ -128,6 +142,7 @@ No animated resize, damage, visual wall or warning settings are supported.
 | `/forceload <add\|remove> <x> <z> [<toX> <toZ>]`, `/forceload query [<x> <z>]`, `/forceload remove all` | Retains up to four already-streamed chunks in RAM for this session. Out-of-range chunks retain data only: no mesh, simulation, distant render, forced generation or teleport. Removing a pin does not remove terrain and reopening clears all pins. |
 | `/test run <cuboterra:id> [1–4]` | Runs bounded native checks in disposable in-memory fixtures: `craft_sticks`, `craft_full_cursor` and `chunk_column` under the `cuboterra:` namespace. Reports measured elapsed time and assertions. `diagnostic_failure` intentionally fails to show expected/actual output. No real-world changes, imports or arbitrary assertions. |
 | `/datapack list [enabled\|available]`, `/datapack <enable\|disable> cuboterra:routines` | Controls the one built-in routine pack per world, enabled by default. Clear pending schedules before disabling. While disabled its functions and new schedules are blocked. No imports, creation, arbitrary code, or load-order flags. |
+| `/reload` | Rebuilds the runtime catalog from the six bundled solo routines. Uses no file paths or external packs, does not execute any routine, and preserves pack state and pending schedules. |
 | `/function <id>` | Runs a bounded built-in solo routine. IDs: `cuboterra:camp_dawn` (set dawn without resetting the calendar and clear weather), `cuboterra:survey` (position, village, seed), `cuboterra:gear_check` (state and XP), `cuboterra:surface_delta` (signed blocks above the natural surface in a loaded column), `cuboterra:clock_ticks` (current daylight ticks), and `cuboterra:camp_clock` (prepare camp, then return its native daylight ticks). No external scripts, user-authored functions or function tags. |
 | `return <integer>`, `return fail`, `return run <query-or-function>` | Stops the active built-in routine. Signed 32-bit integers (including zero) count as success. Explicit failure, a rejected query, or a child routine with no result returns failure and zero. The typed query forms are score, time and XP reads or an approved child function. A plain child call does not exit its parent. Chat cannot execute `/return` directly or via `/execute run`; built-in nesting is capped at four function frames and shares a 64-step budget per invocation. |
 | `/schedule function <id> <time>[t\|s\|d] [append\|replace]`, `/schedule clear <id>` | Schedules one bundled routine using the saved world play clock. Default is replace; append holds more runs and clear removes all runs for that routine. Maximum 16 queued runs. A tick is 1/20 second; `d` is always 24,000 ticks, independent of the world’s daylight speed. Does not advance when paused, closed or temporarily spectating. |

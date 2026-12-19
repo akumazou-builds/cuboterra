@@ -19,6 +19,7 @@ const DebugProfileScript = preload("res://scripts/systems/command_debug.gd")
 const WaypointScript = preload("res://scripts/systems/command_waypoint.gd")
 const CommandDialogScript = preload("res://scripts/ui/command_dialog.gd")
 const ChatScript = preload("res://scripts/ui/command_chat.gd")
+const LanDialogScript = preload("res://scripts/ui/lan_dialog.gd")
 const SpawnCommands = preload("res://scripts/systems/command_spawn.gd")
 const WeatherScript = preload("res://scripts/systems/weather.gd")
 const CommandLoot = preload("res://scripts/systems/command_loot.gd")
@@ -155,6 +156,7 @@ var _lan_remote_avatars: Dictionary[int, Node3D] = {}
 var _lan_pose_timer: Timer
 var distant_surface: Node3D
 var chat: Control
+var _command_publish_dialog: CanvasLayer
 var command_dialog: Control
 var mine_encounter: Node3D
 var root_grotto: Node3D
@@ -612,6 +614,12 @@ func pardon_lan_guest(receipt: String) -> Error:
     if not lan_moderation_allowed():
         return ERR_UNAUTHORIZED
     return Lan.pardon_guest(receipt, _persist_lan_moderation)
+
+
+func change_lan_whitelist(action: String, target: String) -> Dictionary:
+    if not lan_moderation_allowed():
+        return {"error": ERR_UNAUTHORIZED}
+    return Lan.whitelist_change(action, target, _persist_lan_moderation)
 
 
 func _persist_lan_moderation(state: Dictionary) -> bool:
@@ -1178,7 +1186,7 @@ func _resolve_ground_spawn(require_safe := false) -> bool:
 
 
 func _input(event: InputEvent) -> void:
-    if not started or _death.visible or _leaving or pause_menu.visible:
+    if not started or _death.visible or _leaving or pause_menu.visible or is_instance_valid(_command_publish_dialog):
         return
     if interaction.resting_head.y >= 0:
         return
@@ -1277,8 +1285,44 @@ func _on_inventory_closed() -> void:
 
 
 func _on_chat_closed() -> void:
-    if started and not _death.visible and not _immediate_respawn_pending and not _leaving and not command_dialog.visible:
+    if started and not _death.visible and not _immediate_respawn_pending and not _leaving and not command_dialog.visible \
+            and not is_instance_valid(_command_publish_dialog):
         set_gameplay(true)
+
+
+func command_publish_available() -> bool:
+    return started and not _lan_mode and not hunger_games and not spectator and not _leaving \
+        and not stats.dead and not inv_ui.visible and not pause_menu.visible and not command_dialog.visible \
+        and not is_instance_valid(_command_publish_dialog)
+
+
+func command_open_publish(port: int) -> bool:
+    if not command_publish_available() or port < 1 or port > LanDialogScript.MAX_PORT:
+        return false
+    var panel := LanDialogScript.new()
+    panel.host_only = true
+    panel.initial_port = port
+    panel.initial_seed = meta.get("seed")
+    panel.before_host = _save_before_publish
+    panel.process_mode = Node.PROCESS_MODE_ALWAYS
+    panel.closed.connect(_on_command_publish_closed)
+    _command_publish_dialog = panel
+    set_gameplay(false)
+    get_tree().paused = true
+    add_child(panel)
+    return true
+
+
+func _save_before_publish() -> bool:
+    return not _leaving and not _lan_mode and save_game()
+
+
+func _on_command_publish_closed() -> void:
+    _command_publish_dialog = null
+    if not _leaving:
+        get_tree().paused = false
+        if not chat.visible and not _death.visible and not _immediate_respawn_pending:
+            set_gameplay(true)
 
 
 func set_difficulty(level: int) -> void:

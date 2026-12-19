@@ -9,6 +9,7 @@ const CommandDebug = preload("res://scripts/systems/command_debug.gd")
 const CommandPerf = preload("res://scripts/systems/command_perf.gd")
 const CommandWaypoint = preload("res://scripts/systems/command_waypoint.gd")
 const CommandTeam = preload("res://scripts/systems/command_team.gd")
+const CommandPublish = preload("res://scripts/systems/command_publish.gd")
 const CommandTick = preload("res://scripts/systems/command_tick.gd")
 const CommandParticle = preload("res://scripts/systems/command_particle.gd")
 const CommandClone = preload("res://scripts/systems/command_clone.gd")
@@ -47,6 +48,7 @@ const PlayerStats = preload("res://scripts/player/player_stats.gd")
 const HISTORY_LIMIT := 32
 const LanMessages = preload("res://scripts/network/lan_message_codec.gd")
 const LAN_ADMIN_USAGE := "/help · /list · /kick <guest-id> · /stop · /setidletimeout <minutes>"
+const LAN_WHITELIST_USAGE := "/whitelist <on|off|list|add|remove>"
 const LAN_BAN_USAGE := "/ban <guest-id> · /banlist · /pardon <ban-id>"
 const COMMANDS := {
     "tag": "/tag <@s|@p|@a> <add|remove> <tag> · /tag <target> list",
@@ -69,13 +71,14 @@ const COMMANDS := {
     "particle": CommandParticle.USAGE,
     "recipe": CommandRecipe.USAGE,
     "place": CommandPlace.USAGE,
-    "clone": "/clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>] [normal]",
+    "clone": "/clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>|replace] [normal]",
     "rotate": CommandRotate.USAGE,
     "spectate": CommandSpectate.USAGE,
     "stopwatch": CommandStopwatch.USAGE,
     "function": CommandFunction.USAGE,
     "return": CommandFunctionReturn.USAGE,
     "datapack": CommandDataPack.USAGE,
+    "reload": CommandFunction.RELOAD_USAGE,
     "loot": CommandLoot.USAGE,
     "data": CommandData.USAGE,
     "spreadplayers": CommandSpreadPlayers.USAGE,
@@ -91,6 +94,7 @@ const COMMANDS := {
     "forceload": CommandForceLoad.USAGE,
     "waypoint": CommandWaypoint.USAGE,
     "team": CommandTeam.USAGE,
+    "publish": CommandPublish.USAGE,
     "help": "/help [command]",
     "pos": "/pos",
     "village": "/village",
@@ -330,7 +334,7 @@ func _complete_command() -> void:
         if game.lan_admin_allowed():
             candidates.append_array(["kick", "stop", "setidletimeout"])
         if game.lan_moderation_allowed():
-            candidates.append_array(["ban", "banlist", "pardon"])
+            candidates.append_array(["ban", "banlist", "pardon", "whitelist"])
         if Lan.local_messages_allowed():
             candidates.append_array(["msg", "tell", "w"])
     else:
@@ -368,6 +372,8 @@ func _help(args: PackedStringArray) -> String:
                 return _usage(key) + "\n" + tr("Altera apenas os salvamentos periódicos desta sessão. Salvamento manual, ao sair e gravações de segurança continuam ativos.")
             if key == "scoreboard":
                 return _usage(key) + "\n/scoreboard objectives add <id> <dummy|trigger> [name]\n/scoreboard objectives setdisplay sidebar [id]\n/scoreboard players set <holder> <id> <score>\n/scoreboard players enable @s <id>"
+            if key == "reload":
+                return _usage(key) + "\n" + tr("Reconstrói apenas o catálogo das rotinas internas, sem alterar a fila ou o mundo.")
             if key == "return":
                 return _usage(key) + "\n" + tr(CommandFunctionReturn.OUTSIDE)
             if key == "execute":
@@ -466,6 +472,44 @@ func _lan_message(text: String) -> String:
             return tr("Destinatário indisponível para mensagens privadas. Confira /list.")
 
 
+func _lan_whitelist(args: PackedStringArray) -> String:
+    if args.size() < 2 or args.size() > 3:
+        return LAN_WHITELIST_USAGE
+    var action := args[1].to_lower()
+    if action == "list" and args.size() == 2:
+        var state: Dictionary = Lan.whitelist_status()
+        var status := tr("ativa") if state["enabled"] else tr("inativa")
+        var receipts: PackedStringArray = state["receipts"]
+        return tr("Lista de permissão LAN (%s): %s.") % [status, tr("vazia") if receipts.is_empty() else ", ".join(receipts)]
+    if ((action in ["on", "off"] and args.size() != 2)
+            or (action in ["add", "remove"] and args.size() != 3) or action not in ["on", "off", "add", "remove"]):
+        return LAN_WHITELIST_USAGE
+    var target := args[2] if args.size() == 3 else ""
+    if action == "add":
+        if target.length() > 10 or not target.is_valid_int():
+            return tr("Informe um ID de visitante exibido em /list.")
+        for letter in target:
+            if not letter in "0123456789":
+                return tr("Informe um ID de visitante exibido em /list.")
+    var result: Dictionary = game.change_lan_whitelist(action, target)
+    match result["error"]:
+        OK:
+            match action:
+                "on":
+                    return tr("Lista de permissão ativa para novas conexões LAN.")
+                "off":
+                    return tr("Lista de permissão desativada; convites ainda são obrigatórios.")
+                "add":
+                    return tr("Visitante autorizado: %s.") % result["receipt"]
+                "remove":
+                    return tr("Permissão %s removida para futuras conexões.") % result["receipt"]
+        ERR_CANT_CREATE:
+            return tr("Não foi possível salvar a lista; nenhuma permissão mudou.")
+        ERR_OUT_OF_MEMORY:
+            return tr("A lista de permissão LAN atingiu o limite.")
+    return tr("Use um visitante de /list ou um código de /whitelist list.")
+
+
 func _lan_admin(text: String) -> String:
     if not game.lan_admin_allowed():
         return tr("Comando indisponível. Use /help.")
@@ -474,9 +518,11 @@ func _lan_admin(text: String) -> String:
         return LAN_ADMIN_USAGE
     var cmd := args[0].to_lower().trim_prefix("minecraft:")
     var moderation: bool = game.lan_moderation_allowed()
-    var usage := LAN_ADMIN_USAGE + (" · " + LAN_BAN_USAGE if moderation else "")
-    if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list", "stop", "ban", "banlist", "pardon", "setidletimeout"])):
+    var usage := LAN_ADMIN_USAGE + (" · " + LAN_BAN_USAGE + " · " + LAN_WHITELIST_USAGE if moderation else "")
+    if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list", "stop", "ban", "banlist", "pardon", "whitelist", "setidletimeout"])):
         return usage
+    if cmd == "whitelist":
+        return _lan_whitelist(args) if moderation else tr("Comando indisponível. Use /help.")
     if cmd == "setidletimeout":
         if args.size() != 2 or args[1].is_empty() or args[1].length() > 3:
             return tr("Use /setidletimeout <0–120>; 0 desativa o limite.")
@@ -573,6 +619,8 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandWaypoint.apply(game, args)
         "team":
             return CommandTeam.apply(game, args, text)
+        "publish":
+            return CommandPublish.apply(game, args, depth)
         "tick":
             return CommandTick.apply(game, args)
         "version":
@@ -601,6 +649,8 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandStopwatch.apply(game, args)
         "datapack":
             return CommandDataPack.apply(game, args)
+        "reload":
+            return CommandFunction.reload_bundle(game, args)
         "function":
             return CommandFunction.apply(game, args, _command, _execute_query)
         "return":
@@ -860,6 +910,10 @@ func _gamemode(args: PackedStringArray) -> String:
 
 
 func _available(command: String) -> bool:
+    if command == "reload":
+        return CommandFunction.can_run(game)
+    if command == "publish":
+        return CommandPublish.available(game)
     return not game.solo_spectator or command in SPECTATOR_COMMANDS or (command in ["gamemode", "spectate"] and game.command_spectator)
 
 func _valid_execute_tail(args: PackedStringArray, end: int) -> bool:

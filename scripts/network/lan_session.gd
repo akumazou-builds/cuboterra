@@ -118,7 +118,7 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
     if players.size() != initial_profiles.size():
         return ERR_INVALID_DATA
     var restored: Variant = Moderation.empty() if initial_moderation.is_empty() else Moderation.normalize(initial_moderation)
-    if restored == null or (not build_enabled and not restored["records"].is_empty()):
+    if restored == null or (not build_enabled and (not restored["records"].is_empty() or restored.has("allow"))):
         return ERR_INVALID_DATA
     var address := bind_address.strip_edges()
     if address.is_empty():
@@ -521,6 +521,58 @@ func pardon_guest(receipt_id: String, persist_moderation: Callable) -> Error:
     return OK
 
 
+func whitelist_status() -> Dictionary:
+    if not local_admin_allowed() or not _build_enabled:
+        return {}
+    var list := Moderation.allow_state(_moderation)
+    var serials: Array = list["entries"].values()
+    serials.sort()
+    var receipts := PackedStringArray()
+    for serial: int in serials:
+        receipts.append(Moderation.allow_receipt(serial))
+    return {"enabled": list["enabled"], "receipts": receipts}
+
+
+func whitelist_change(action: String, target: String, persist_moderation: Callable) -> Dictionary:
+    if not local_admin_allowed() or not _build_enabled:
+        return {"error": ERR_UNAUTHORIZED}
+    var candidate := _moderation.duplicate(true)
+    var list := Moderation.allow_state(candidate)
+    var receipt := ""
+    match action:
+        "on", "off":
+            list["enabled"] = action == "on"
+        "add":
+            var id := int(target)
+            if id <= HOST_ID or not _members.has(id) or _departing.has(id):
+                return {"error": ERR_DOES_NOT_EXIST}
+            var association := peer_profile_key(id)
+            if association.is_empty():
+                return {"error": ERR_DOES_NOT_EXIST}
+            if list["entries"].has(association):
+                return {"error": OK, "receipt": Moderation.allow_receipt(list["entries"][association])}
+            var serial: int = list["next"]
+            if list["entries"].size() >= Moderation.MAX_ALLOWED or serial >= Moderation.MAX_SERIAL:
+                return {"error": ERR_OUT_OF_MEMORY}
+            list["entries"][association] = serial
+            list["next"] = serial + 1
+            receipt = Moderation.allow_receipt(serial)
+        "remove":
+            var serial := Moderation.allow_serial(target)
+            var association: Variant = list["entries"].find_key(serial) if serial > 0 else null
+            if association == null:
+                return {"error": ERR_DOES_NOT_EXIST}
+            list["entries"].erase(association)
+            receipt = Moderation.allow_receipt(serial)
+        _:
+            return {"error": ERR_INVALID_PARAMETER}
+    candidate["allow"] = list
+    if not persist_moderation.is_valid() or not persist_moderation.call(candidate):
+        return {"error": ERR_CANT_CREATE}
+    _moderation = candidate
+    return {"error": OK, "receipt": receipt}
+
+
 ## A chave estável nunca é enviada aos clientes nem retorna em seu processo.
 func peer_profile_key(peer_id: int) -> String:
     if _role != Role.HOST:
@@ -759,6 +811,10 @@ func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
             return
         if _moderation["records"].has(profile_key):
             _reject_guest(id, tr("Este perfil está banido deste mundo LAN."))
+            return
+        var allow := Moderation.allow_state(_moderation)
+        if allow["enabled"] and not allow["entries"].has(profile_key):
+            _reject_guest(id, tr("Este perfil não está na lista de permissão deste mundo LAN."))
             return
         if _profile_members.has(profile_key):
             _reject_guest(id, "Esta identidade de visitante já está na sessão LAN.")

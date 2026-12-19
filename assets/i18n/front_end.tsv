@@ -1369,7 +1369,7 @@ Levante ou desmonte para girar a câmera por comando.	Stand up or dismount befor
 Direção inválida.	Invalid direction.	Dirección no válida.	方向无效。
 Câmera girada: ângulo %.1f, inclinação %.1f.	Camera rotated: yaw %.1f, pitch %.1f.	Cámara girada: rumbo %.1f, inclinación %.1f.	视角已转动：偏航 %.1f，俯仰 %.1f。
 A construção foi interrompida por uma alteração no terreno.	Building stopped because the terrain changed.	La construcción se interrumpió porque cambió el terreno.	地形发生变化，建造已中止。
-Uso: /clone <início xyz> <fim xyz> <destino xyz> [masked|filtered <bloco>] [normal]	Usage: /clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>] [normal]	Uso: /clone <inicio xyz> <fin xyz> <destino xyz> [masked|filtered <bloque>] [normal]	用法：/clone <起点 xyz> <终点 xyz> <目的地 xyz> [masked|filtered <方块>] [normal]
+Uso: /clone <início xyz> <fim xyz> <destino xyz> [masked|filtered <bloco>|replace] [normal]	Usage: /clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>|replace] [normal]	Uso: /clone <inicio xyz> <fin xyz> <destino xyz> [masked|filtered <bloque>|replace] [normal]	用法：/clone <起点 xyz> <终点 xyz> <目的地 xyz> [masked|filtered <方块>|replace] [normal]
 A clonagem de blocos só funciona no Criativo solo.	Block cloning is only available in single-player Creative.	La clonación de bloques solo está disponible en Creativo individual.	只能在单人创造模式中复制方块。
 O filtro deve ser um bloco de construção simples.	The filter must be a simple building block.	El filtro debe ser un bloque de construcción simple.	筛选条件必须是普通建筑方块。
 Coordenadas da clonagem fora dos limites.	Clone coordinates are outside the limits.	Las coordenadas de clonación están fuera de los límites.	复制坐标超出范围。
@@ -1638,3 +1638,20 @@ Uso: /defaultgamemode <survival|creative>	Usage: /defaultgamemode <survival|crea
 Padrão para um mundo novo com a mesma semente: %s. Veja Informações nos mundos salvos.	Default for a new world with the same seed: %s. See Info in Saved Worlds.	Modo predeterminado para un mundo nuevo con la misma semilla: %s. Consulta Información en Mundos guardados.	使用相同种子创建新世界时的默认模式：%s。请查看已保存世界中的信息。
 Novo mundo com esta semente	New world with this seed	Nuevo mundo con esta semilla	使用此种子创建新世界
 Modo sugerido para um mundo novo com esta semente: %s. O progresso não será copiado.	Suggested mode for a new world with this seed: %s. Progress won't be copied.	Modo sugerido para un mundo nuevo con esta semilla: %s. No se copiará el progreso.	使用此种子创建新世界时的建议模式：%s。不会复制进度。
+Rotinas internas recarregadas: %d.	Reloaded built-in routines: %d.	Rutinas internas recargadas: %d.	已重新加载内置例程：%d。
+Reconstrói apenas o catálogo das rotinas internas, sem alterar a fila ou o mundo.	Rebuilds only the built-in routine catalog without changing the queue or world.	Reconstruye solo el catálogo de rutinas internas sin cambiar la cola ni el mundo.	仅重建内置例程目录，不更改队列或世界。
+Configuração da sala LAN aberta.	LAN lobby setup opened.	Configuración de sala LAN abierta.	已打开局域网房间设置。
+O mundo solo não foi salvo. Nenhuma sala foi aberta.	The solo world was not saved. No lobby was opened.	No se pudo guardar el mundo en solitario. No se abrió ninguna sala.	未保存单人世界，未开启房间。
+Este perfil não está na lista de permissão deste mundo LAN.	This profile is not on this LAN world's allowlist.	Este perfil no está en la lista de permitidos de este mundo LAN.	此档案不在该局域网世界的允许名单中。
+ativa	enabled	activa	已启用
+inativa	disabled	inactiva	已禁用
+Lista de permissão LAN (%s): %s.	LAN allowlist (%s): %s.	Lista de permitidos LAN (%s): %s.	局域网允许名单（%s）：%s。
+Lista de permissão ativa para novas conexões LAN.	Allowlist enabled for new LAN connections.	Lista de permitidos activa para nuevas conexiones LAN.	已为新的局域网连接启用允许名单。
+Lista de permissão desativada; convites ainda são obrigatórios.	Allowlist disabled; invites are still required.	Lista de permitidos desactivada; se siguen requiriendo invitaciones.	允许名单已禁用；仍需邀请才能加入。
+Visitante autorizado: %s.	Guest allowed: %s.	Invitado autorizado: %s.	访客已获准：%s。
+Permissão %s removida para futuras conexões.	Allowlist entry %s removed for future connections.	Permiso %s retirado para futuras conexiones.	允许名单条目 %s 已删除，将影响以后的连接。
+Não foi possível salvar a lista; nenhuma permissão mudou.	Could not save the allowlist; no permissions changed.	No se pudo guardar la lista; no cambió ningún permiso.	无法保存允许名单；未更改任何权限。
+A lista de permissão LAN atingiu o limite.	The LAN allowlist is full.	La lista de permitidos LAN está llena.	局域网允许名单已满。
+Use um visitante de /list ou um código de /whitelist list.	Use a guest from /list or an entry from /whitelist list.	Usa un invitado de /list o una entrada de /whitelist list.	请使用 /list 的访客或 /whitelist list 的条目。
+O destino de replace deve estar carregado e acima do terreno natural.	The replace destination must be loaded and above natural terrain.	El destino de replace debe estar cargado y por encima del terreno natural.	replace 的目标区域必须已加载且位于自然地形上方。
+O destino de replace contém um bloco especial.	The replace destination contains a special block.	El destino de replace contiene un bloque especial.	replace 的目标区域含有特殊方块。

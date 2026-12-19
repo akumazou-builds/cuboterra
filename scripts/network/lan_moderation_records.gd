@@ -2,7 +2,8 @@ extends RefCounted
 ## Host-only persisted schema. Public receipts are not derived from identity.
 const MAX_BANS := 64
 const MAX_SERIAL := 2147483647
-const MAX_BYTES := 8192
+const MAX_BYTES := 16384
+const MAX_ALLOWED := 64
 const FILE := "lan_moderation_v1.json"
 
 
@@ -11,7 +12,8 @@ static func empty() -> Dictionary:
 
 
 static func normalize(state: Variant) -> Variant:
-    if not state is Dictionary or state.size() != 2:
+    if not state is Dictionary or not state.has("next") or not state.has("records") \
+            or (state.size() != 2 and (state.size() != 3 or not state.has("allow"))):
         return null
     var next: Variant = state.get("next")
     var records: Variant = state.get("records")
@@ -27,7 +29,38 @@ static func normalize(state: Variant) -> Variant:
             return null
         checked[association] = int(serial)
         seen[int(serial)] = true
-    return {"next": int(next), "records": checked}
+    var result := {"next": int(next), "records": checked}
+    if state.has("allow"):
+        var allow: Variant = state["allow"]
+        if not allow is Dictionary or allow.size() != 3 or not allow.get("enabled") is bool \
+                or not _whole(allow.get("next"), 1, MAX_SERIAL) or not allow.get("entries") is Dictionary \
+                or allow["entries"].size() > MAX_ALLOWED:
+            return null
+        var allowed := {}
+        seen.clear()
+        for key: Variant in allow["entries"]:
+            var id: Variant = allow["entries"][key]
+            if not key is String or not _association_valid(key) \
+                    or not _whole(id, 1, int(allow["next"]) - 1) or seen.has(int(id)):
+                return null
+            allowed[key] = int(id)
+            seen[int(id)] = true
+        result["allow"] = {"enabled": allow["enabled"], "next": int(allow["next"]), "entries": allowed}
+    return result
+
+
+static func allow_state(state: Dictionary) -> Dictionary:
+    return state.get("allow", {"enabled": false, "next": 1, "entries": {}})
+
+
+static func allow_receipt(serial: int) -> String:
+    return "allow-%06d" % serial
+
+
+static func allow_serial(receipt_id: String) -> int:
+    if not receipt_id.begins_with("allow-"):
+        return 0
+    return serial_for("ban-" + receipt_id.substr(6))
 
 
 static func _whole(raw: Variant, minimum: int, maximum: int) -> bool:

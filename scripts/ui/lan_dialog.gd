@@ -14,6 +14,13 @@ const MAX_PLAYERS := Lan.MAX_PLAYERS
 const MIN_SEED := -2147483648
 const MAX_SEED := 2147483647
 
+# The existing menu leaves all options unchanged; /publish uses a host-only
+# setup with an optional save checkpoint before starting a separate LAN world.
+var host_only := false
+var initial_port := DEFAULT_PORT
+var initial_seed: Variant
+var before_host: Callable
+
 var _game: Node
 var _world_list_available := false
 var _root: Control
@@ -52,7 +59,10 @@ func _ready() -> void:
     _build()
     _load_lan_worlds()
     _set_mode(true)
-    _create_tab.grab_focus.call_deferred()
+    if host_only:
+        _world_picker.grab_focus.call_deferred()
+    else:
+        _create_tab.grab_focus.call_deferred()
 
 
 func _input(event: InputEvent) -> void:
@@ -111,6 +121,8 @@ func _build() -> void:
         option.button_group = group
         option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         choices.add_child(option)
+    if host_only:
+        choices.hide()
 
     _world_picker = OptionButton.new()
     _world_picker.custom_minimum_size.y = 42.0
@@ -127,7 +139,10 @@ func _build() -> void:
     _address = _field("Ex.: 192.168.1.24, 127.0.0.1 ou 26.x.x.x", 45)
     _host_bind = _field("Vazio: LAN automática. Para Radmin VPN, use seu 26.x.x.x", 45)
     _port = _field(str(DEFAULT_PORT), 12)
-    _port.text = str(DEFAULT_PORT)
+    _port.text = str(initial_port)
+    if typeof(initial_seed) in [TYPE_INT, TYPE_FLOAT] and initial_seed >= MIN_SEED and initial_seed <= MAX_SEED \
+            and floorf(float(initial_seed)) == float(initial_seed):
+        _seed.text = str(int(initial_seed))
     _invite = _field("Cole o convite que o anfitrião enviou", MAX_INVITE_LENGTH)
     _invite.secret = true
     _player_limit = _field(str(DEFAULT_PLAYERS), 8)
@@ -259,7 +274,7 @@ func _show_mode_hint() -> void:
 
 
 func _set_mode(creating: bool) -> void:
-    if _busy:
+    if _busy or (host_only and not creating):
         return
     _creating = creating
     _create_tab.set_pressed_no_signal(creating)
@@ -295,7 +310,10 @@ func _refresh_tab_order() -> void:
     var fields: Array[Control] = [_back]
     if not _busy:
         if _creating:
-            fields = [_create_tab, _join_tab, _world_picker]
+            fields.clear()
+            if not host_only:
+                fields.append_array([_create_tab, _join_tab])
+            fields.append(_world_picker)
             if _seed_row.visible:
                 fields.append(_seed)
             fields.append_array([_host_bind, _port, _player_limit, _back, _submit])
@@ -386,6 +404,11 @@ func _on_submit() -> void:
             _show_status("Cole o convite seguro que o anfitrião enviou.", true)
             _invite.grab_focus()
             return
+
+    if _creating and before_host.is_valid() and not bool(before_host.call()):
+        _show_status("O mundo solo não foi salvo. Nenhuma sala foi aberta.", true)
+        _submit.grab_focus()
+        return
 
     _failed = false
     _attempt_status = ""
