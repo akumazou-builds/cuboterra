@@ -23,7 +23,7 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
 
 ## Comandos e mecânicas solo
 
-[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 76 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos. O guia e o retrato do mundo em `/dialog` não pausam a partida. `/version` lê o projeto e o runtime; `/tick query` lê os monitores do motor. `/execute store` aceita apenas consultas tipadas de placar, hora e XP. Tab completa comandos autorizados no solo e na LAN. Dano de queda e retorno automático podem ser configurados por mundo solo. `/save-off` pausa só checkpoints periódicos; `/datapack` controla as rotinas nativas; `/time query` lê a data e o tempo de jogo. `/debug` mede etapas do terreno, `/forceload` retém até quatro chunks já carregados sem simulação à distância, e `/test` executa sondas isoladas pelo chat. `/locate biome` procura amostras reais e `/team` personaliza a identidade local. O anfitrião LAN pode listar e desconectar visitantes, sem expor IPs ou liberar comandos de mundo na LAN. `/stop` fecha a sala depois de salvar; banimento e perdão são por perfil do mundo. `/fillbiome` altera a cor e a leitura das colunas carregadas sem reescrever voxels. A sessão LAN aceita mensagem privada via anfitrião e limite de inatividade opcional. `/execute` consulta também bloco, bioma, área ativa, cronômetro e retorno da rotina.
+[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 78 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos. O guia e o retrato do mundo em `/dialog` não pausam a partida. `/version` lê o projeto e o runtime; `/tick query` lê os monitores do motor. `/execute store` aceita apenas consultas tipadas de placar, hora e XP. Tab completa comandos autorizados no solo e na LAN. Dano de queda e retorno automático podem ser configurados por mundo solo. `/save-off` pausa só checkpoints periódicos; `/datapack` controla as rotinas nativas; `/time query` lê a data e o tempo de jogo. `/debug` mede etapas do terreno, `/forceload` retém até quatro chunks já carregados sem simulação à distância, e `/test` executa sondas isoladas pelo chat. `/locate biome` procura amostras reais e `/team` personaliza a identidade local. O anfitrião LAN pode listar e desconectar visitantes, sem expor IPs ou liberar comandos de mundo na LAN. `/stop` fecha a sala depois de salvar; banimento e perdão são por perfil do mundo. `/fillbiome` altera a cor e a leitura das colunas carregadas sem reescrever voxels. A sessão LAN aceita mensagem privada via anfitrião e limite de inatividade opcional. `/execute` consulta também bloco, bioma, área ativa, cronômetro e retorno da rotina.
 
 ## Borda do mundo
 
@@ -34,6 +34,10 @@ após encolher ou mover a borda, ele ainda pode voltar. Não afeta teleporte,
 montarias, criaturas e edição de terreno. Sem parede visual, dano ou transições.
 
 ## Validação
+
+- `/defaultgamemode`: 19/19 no Godot 4.8, incluindo criação real pela tela de mundos salvos, semente assinada, cancelamento e bytes intactos do mundo de origem.
+
+- `/return`: 29/29 em janela Linux no Godot 4.8; valida retorno assinado, zero, falha, consultas tipadas, funções aninhadas, orçamento de passos e agendamento.
 
 - `/function`: 10/10 em janela Linux; aciona relógio, clima, HUD e consultas reais via chat.
 - `/schedule`: 16/16 em janela Linux; usa uma fila limitada e preserva a contagem ao pausar ou reabrir.

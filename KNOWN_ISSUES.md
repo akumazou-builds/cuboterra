@@ -17,7 +17,9 @@ O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, in
 
 **Diagnóstico e diálogos:** `/tick` consulta o alvo e monitores do motor, sem mudar o ritmo nem congelar a simulação. `/dialog` só abre dois cartões nativos, sem ações clicáveis externas. `/perf` não mede tempo de apresentação da GPU; a substituição de relatório no Windows não foi validada. `/waypoint` só segue um cavalo ou pônei carregado e não persiste.
 
-**Rotinas:** `/function` e `/schedule` só aceitam as quatro rotinas incluídas. Não carregam scripts, pacotes ou ações externas, nem executam com o jogo fechado. `/datapack` não importa pacotes externos. `/save-off` só pausa checkpoints periódicos da sessão, nunca o salvamento ao sair ou as gravações de segurança.
+**Modo de jogo padrão:** `/defaultgamemode` só define o modo sugerido para um novo mundo criado por **Informações → Novo mundo com esta semente**. Não muda o modo atual, não copia o progresso e não se aplica a hóspedes LAN ou Hunger Games.
+
+**Rotinas:** `/function` e `/schedule` só aceitam as seis rotinas incluídas. `/return` termina apenas a rotina interna atual; não roda como comando direto no chat e não importa funções. Não carregam scripts, pacotes ou ações externas, nem executam com o jogo fechado. `/datapack` não importa pacotes externos. `/save-off` só pausa checkpoints periódicos da sessão, nunca o salvamento ao sair ou as gravações de segurança.
 
 **Retenção e teste:** `/forceload` não gera mundo no fundo nem aumenta a área simulada; retém só os dados de até quatro chunks já carregados, por sessão. `/debug` não mede workers ou GPU. `/test` só roda sondas originais incluídas no jogo.
 

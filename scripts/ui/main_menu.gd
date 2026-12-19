@@ -3,6 +3,7 @@ extends Node
 ## configurações e sair.
 
 const Ids = preload("res://scripts/core/ids.gd")
+const DefaultGameMode = preload("res://scripts/systems/command_default_gamemode.gd")
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const VoxelWorldScript = preload("res://scripts/voxel/voxel_world.gd")
 const SkyScript = preload("res://scripts/systems/day_night_cycle.gd")
@@ -44,6 +45,9 @@ var _dlg_rename: ConfirmationDialog = null
 var _rename_edit: LineEdit = null
 var _dlg_info: AcceptDialog = null
 var _pending_id: String = ""
+var _info_seed_button: Button
+var _info_seed_id := ""
+var _seed_template: Dictionary = {}
 
 
 func _notification(what: int) -> void:
@@ -176,6 +180,9 @@ func _build_ui() -> void:
     _dlg_info.ok_button_text = "Fechar"
     _dlg_info.theme = UI.get_theme()
     _root.add_child(_dlg_info)
+    _info_seed_button = _dlg_info.add_button(tr("Novo mundo com esta semente"), true, &"new_world_with_seed")
+    _info_seed_button.hide()
+    _dlg_info.custom_action.connect(_prepare_world_from_seed)
     _fade = ColorRect.new()
     _fade.color = Color(0.0, 0.0, 0.0, 1.0)
     _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -199,11 +206,14 @@ func _refresh_locale() -> void:
     _dlg_rename.get_cancel_button().text = tr("Cancelar")
     _dlg_info.title = tr("Informações do mundo")
     _dlg_info.get_ok_button().text = tr("Fechar")
+    _info_seed_button.text = tr("Novo mundo com esta semente")
     if _screens["worlds"].visible:
         _refresh_worlds()
 
 
 func _show_screen(screen_name: String) -> void:
+    if screen_name != "create":
+        _restore_create_draft()
     for k in _screens:
         _screens[k].visible = (k == screen_name)
     if screen_name == "worlds":
@@ -354,7 +364,10 @@ func _on_create_confirm() -> void:
         seed_value = seed_text.to_int()
     else:
         seed_value = seed_text.hash()
-    seed_value = absi(seed_value) % 2147483647
+    if not _seed_template.is_empty() and not _seed_random.button_pressed and seed_text == str(_seed_template.seed):
+        seed_value = int(_seed_template.seed)
+    else:
+        seed_value = absi(seed_value) % 2147483647
     var id: String = SaveManager.create_world(wname, seed_value, _mode_opt.selected, _diff_opt.selected, int(_rd_slider.value), 2.0 if _biomes.selected == 1 else 1.0)
     if id == "":
         _toast_msg("Não foi possível criar o mundo (verifique o espaço em disco).")
@@ -497,8 +510,43 @@ func _show_info(w: Dictionary) -> void:
     t += tr("Distância de renderização: %d chunks\n") % int(w.get("render_distance", 6))
     t += tr("Criado em: %s\nÚltima sessão: %s\nTempo de jogo: %s\n") % [UI.format_date(int(w.get("created", 0))), UI.format_date(int(w.get("last_played", 0))), UI.format_duration(float(w.get("play_time", 0.0)))]
     t += tr("Tamanho em disco: %.0f KB\nPasta: %s") % [kb, ProjectSettings.globalize_path(SaveManager.world_path(id))]
+    var suggested: int = DefaultGameMode.for_seed_template(w)
+    _info_seed_id = id if suggested != DefaultGameMode.NO_MODE and not id.begins_with(":") else ""
+    _info_seed_button.visible = not _info_seed_id.is_empty()
+    if _info_seed_button.visible:
+        t += "\n\n" + tr("Modo sugerido para um mundo novo com esta semente: %s. O progresso não será copiado.") % tr(Ids.MODE_NAMES[suggested])
     _dlg_info.dialog_text = t
     _dlg_info.popup_centered()
+
+
+func _prepare_world_from_seed(action: StringName) -> void:
+    if action != &"new_world_with_seed" or _info_seed_id.is_empty():
+        return
+    var saved: Dictionary = SaveManager.load_meta(_info_seed_id)
+    _info_seed_id = ""
+    var suggested: int = DefaultGameMode.for_seed_template(saved)
+    if suggested == DefaultGameMode.NO_MODE:
+        _dlg_info.hide()
+        _refresh_worlds()
+        return
+    _seed_template = {"seed": int(saved["seed"]), "original_text": _seed_edit.text,
+        "random": _seed_random.button_pressed, "mode": _mode_opt.selected, "biomes": _biomes.selected}
+    _seed_random.button_pressed = false
+    _seed_edit.text = str(_seed_template.seed)
+    _mode_opt.select(suggested)
+    _biomes.select(1 if float(saved.get("biome_scale", 1.0)) >= 1.5 else 0)
+    _dlg_info.hide()
+    _show_screen("create")
+
+
+func _restore_create_draft() -> void:
+    if _seed_template.is_empty():
+        return
+    _seed_random.button_pressed = _seed_template.random
+    _seed_edit.text = _seed_template.original_text
+    _mode_opt.select(_seed_template.mode)
+    _biomes.select(_seed_template.biomes)
+    _seed_template.clear()
 
 
 # ------------------------------------------------------------------ configurações

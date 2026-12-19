@@ -20,6 +20,7 @@ const CommandFillBiome = preload("res://scripts/systems/command_fill_biome.gd")
 const CommandLocateBiome = preload("res://scripts/systems/command_locate_biome.gd")
 const CommandSpreadPlayers = preload("res://scripts/systems/command_spread_players.gd")
 const CommandDataPack = preload("res://scripts/systems/command_datapack.gd")
+const CommandFunctionReturn = preload("res://scripts/systems/command_function_return.gd")
 const CommandFunction = preload("res://scripts/systems/command_function.gd")
 const CommandStopwatch = preload("res://scripts/systems/command_stopwatch.gd")
 const CommandSpectate = preload("res://scripts/systems/command_spectate.gd")
@@ -73,6 +74,7 @@ const COMMANDS := {
     "spectate": CommandSpectate.USAGE,
     "stopwatch": CommandStopwatch.USAGE,
     "function": CommandFunction.USAGE,
+    "return": CommandFunctionReturn.USAGE,
     "datapack": CommandDataPack.USAGE,
     "loot": CommandLoot.USAGE,
     "data": CommandData.USAGE,
@@ -97,6 +99,7 @@ const COMMANDS := {
     "time": "/time <set day|noon|night|midnight|ticks | add ticks | query daytime|day|gametime>",
     "weather": "/weather <clear|rain|thunder|drizzle|snow>",
     "gamemode": "/gamemode <survival|creative|spectator> [@s]",
+    "defaultgamemode": "/defaultgamemode <survival|creative>",
     "difficulty": "/difficulty [peaceful|easy|normal|hard|challenging]",
     "give": "/give [@s] <id|item> [1–64]",
     "clear": "/clear [@s] [item] [maxCount]",
@@ -365,6 +368,8 @@ func _help(args: PackedStringArray) -> String:
                 return _usage(key) + "\n" + tr("Altera apenas os salvamentos periódicos desta sessão. Salvamento manual, ao sair e gravações de segurança continuam ativos.")
             if key == "scoreboard":
                 return _usage(key) + "\n/scoreboard objectives add <id> <dummy|trigger> [name]\n/scoreboard objectives setdisplay sidebar [id]\n/scoreboard players set <holder> <id> <score>\n/scoreboard players enable @s <id>"
+            if key == "return":
+                return _usage(key) + "\n" + tr(CommandFunctionReturn.OUTSIDE)
             if key == "execute":
                 return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait\n/execute store result score @s clock run time query daytime\n/execute store success score @s found run scoreboard players get @s points\n/execute store result score @s depth run function cuboterra:surface_delta\n/execute if biome ~ ~ ~ cuboterra:cherry_grove run say Cherry grove\n/execute if function cuboterra:surface_delta run say Off the natural surface"
             if key == "effect":
@@ -597,7 +602,9 @@ func _command(text: String, depth: int = 0) -> String:
         "datapack":
             return CommandDataPack.apply(game, args)
         "function":
-            return CommandFunction.apply(game, args, _command)
+            return CommandFunction.apply(game, args, _command, _execute_query)
+        "return":
+            return tr(CommandFunctionReturn.OUTSIDE)
         "loot":
             return CommandLoot.apply(game, args)
         "data":
@@ -712,6 +719,8 @@ func _command(text: String, depth: int = 0) -> String:
             return _difficulty(args)
         "gamemode":
             return _gamemode(args)
+        "defaultgamemode":
+            return preload("res://scripts/systems/command_default_gamemode.gd").apply(game, args)
         "give":
             return _give(args)
         "clear":
@@ -872,7 +881,7 @@ func _native_execute_condition(args: PackedStringArray, depth: int) -> Dictionar
         if not CommandFunction.has_function(args[3]):
             return {"error": tr("Função desconhecida. Veja /help function.")}
         var run_command := func(step: String) -> String: return _command(step, depth + 1)
-        var outcome := CommandFunction.run_outcome(game, args[3], run_command)
+        var outcome := CommandFunction.run_outcome(game, args[3], run_command, _execute_query)
         matched = outcome.has_return and outcome.success and outcome.value != 0
     elif kind == "stopwatch":
         var elapsed: Variant = CommandStopwatch.elapsed_seconds(game, args[3])
@@ -973,7 +982,7 @@ func _execute_store(args: PackedStringArray) -> String:
         var error: String = _scoreboard.store_error(args[4], args[5], usage)
         if not error.is_empty():
             return error
-        var routine := CommandFunction.run_outcome(game, nested[1], _command)
+        var routine := CommandFunction.run_outcome(game, nested[1], _command, _execute_query)
         if not routine.has_return:
             return routine.text
         var value := routine.value if args[2] == "result" else int(routine.success)

@@ -55,7 +55,7 @@ func tick(game: Node) -> void:
             break
         var entry: Dictionary = _queue.pop_front()
         var id: String = entry["id"]
-        var feedback: String = Functions.run(game, id, Callable(game.chat, "_command"))
+        var feedback: String = Functions.run(game, id, Callable(game.chat, "_command"), Callable(game.chat, "_execute_query"))
         # The trusted routine already returns a bounded specific status.
         game.hud.add_message(_text("Rotina agendada · %s") % feedback.left(256))
 

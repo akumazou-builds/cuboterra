@@ -9,6 +9,8 @@ const FUNCTIONS := {
     "cuboterra:survey": ["pos", "locate structure village", "seed"],
     "cuboterra:gear_check": ["data get entity @s", "xp query @s points", "xp query @s levels"],
     "cuboterra:surface_delta": ["$sample_surface_delta", "$if_unavailable return fail", "return $surface_delta"],
+    "cuboterra:clock_ticks": ["return run time query daytime"],
+    "cuboterra:camp_clock": ["function cuboterra:camp_dawn", "return run function cuboterra:clock_ticks"],
 }
 
 

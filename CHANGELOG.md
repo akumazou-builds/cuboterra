@@ -2,6 +2,10 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Define um modo sugerido para começar um mundo solo novo da mesma semente, sem alterar o personagem nem copiar o progresso do mundo anterior.
+
+- Adiciona `/return` às rotinas nativas, com resultado assinado, falha explícita e consulta tipada. Funciona com condições, placar e agendamento.
+
 - Completa comandos com Tab no solo e na LAN respeitando o papel do jogador. Adiciona regras de dano de queda e retorno automático seguro no solo.
 
 - Adiciona mensagens privadas na LAN TLS compatível, limite de inatividade opcional por sessão e novas condições nativas de `/execute`.

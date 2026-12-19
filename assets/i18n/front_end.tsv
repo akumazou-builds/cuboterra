@@ -1631,3 +1631,10 @@ Visitante %d desconectado por inatividade.	Guest %d disconnected for inactivity.
 Não foi possível salvar o visitante %d; ele ficou conectado. O prazo só volta com atividade ou nova configuração.	Could not save guest %d, so they remain connected. The timeout resumes after activity or a new setting.	No se pudo guardar al visitante %d, que sigue conectado. El plazo se reactiva con actividad o una nueva configuración.	无法保存访客 %d 的进度，访客仍保持连接。活动或重新设置后才会恢复计时。
 Uso: /gamerule <regra> [true|false]. Use /gamerule para ver as regras.	Usage: /gamerule <rule> [true|false]. Use /gamerule to list the rules.	Uso: /gamerule <regla> [true|false]. Usa /gamerule para ver las reglas.	用法：/gamerule <规则> [true|false]。使用 /gamerule 查看规则。
 Nenhum ponto de retorno seguro foi encontrado.	No safe respawn point was found.	No se encontró un punto de reaparición seguro.	未找到安全的重生点。
+/return só funciona dentro das rotinas internas.	/return only works inside built-in functions.	/return solo funciona dentro de las funciones internas.	/return 仅在内置函数内可用。
+A função retornou %d.	Function returned %d.	La función devolvió %d.	函数返回了 %d。
+A função terminou sem sucesso.	Function returned failure.	La función terminó con un fallo.	函数执行失败。
+Uso: /defaultgamemode <survival|creative>	Usage: /defaultgamemode <survival|creative>	Uso: /defaultgamemode <survival|creative>	用法：/defaultgamemode <survival|creative>
+Padrão para um mundo novo com a mesma semente: %s. Veja Informações nos mundos salvos.	Default for a new world with the same seed: %s. See Info in Saved Worlds.	Modo predeterminado para un mundo nuevo con la misma semilla: %s. Consulta Información en Mundos guardados.	使用相同种子创建新世界时的默认模式：%s。请查看已保存世界中的信息。
+Novo mundo com esta semente	New world with this seed	Nuevo mundo con esta semilla	使用此种子创建新世界
+Modo sugerido para um mundo novo com esta semente: %s. O progresso não será copiado.	Suggested mode for a new world with this seed: %s. Progress won't be copied.	Modo sugerido para un mundo nuevo con esta semilla: %s. No se copiará el progreso.	使用此种子创建新世界时的建议模式：%s。不会复制进度。
