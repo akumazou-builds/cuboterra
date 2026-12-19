@@ -76,6 +76,12 @@ var inventory = null
 var active_left: bool = false
 var spectator: bool = false
 var command_spectator_view: bool = false
+var command_spectate_target: Node3D
+var _command_camera_following := false
+var _command_camera_focus := Vector3.INF
+var _command_camera_forward := Vector3.INF
+var _command_camera_terrain := -1
+const COMMAND_SPECTATE_RANGE_SQ := 16.0 * 16.0
 var mount: Node3D
 var transport_push := Callable()
 var _swing_left: bool = false
@@ -225,6 +231,7 @@ func stand_up() -> void:
 
 
 func teleport(p: Vector3) -> void:
+    stop_command_spectating()
     stand_up()
     dismount()
     _landing = 0.0
@@ -256,7 +263,56 @@ func eye_position() -> Vector3:
     return head.global_position
 
 
+func start_command_spectating(actor: Node3D) -> void:
+    command_spectate_target = actor
+    velocity = Vector3.ZERO
+    _command_camera_following = true
+    _command_camera_focus = Vector3.INF
+    camera.top_level = true
+    _update_camera()
+
+
+func stop_command_spectating() -> bool:
+    if not _command_camera_following:
+        return false
+    _command_camera_following = false
+    command_spectate_target = null
+    camera.top_level = false
+    _camera_revision = -1
+    _update_camera()
+    return true
+
+
+func _follow_command_target() -> bool:
+    var actor := command_spectate_target
+    if not command_spectator_view or not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_visible_in_tree() or actor.hp <= 0:
+        return false
+    var at := actor.global_position
+    if not at.is_finite() or not world.is_simulation_active(floori(at.x), floori(at.z)) or global_position.distance_squared_to(at) > COMMAND_SPECTATE_RANGE_SQ:
+        return false
+    var forward := -actor.global_basis.z
+    forward.y = 0
+    if forward.length_squared() < .01:
+        forward = Vector3.FORWARD
+    forward = forward.normalized()
+    var focus := at + Vector3.UP * maxf(.35, float(actor.body.height) * .72)
+    if focus == _command_camera_focus and forward == _command_camera_forward and world.terrain_revision == _command_camera_terrain:
+        return true
+    _command_camera_focus = focus
+    _command_camera_forward = forward
+    _command_camera_terrain = world.terrain_revision
+    var offset := -forward * 2.25 + Vector3.UP * .90
+    var distance := offset.length()
+    var hit: Dictionary = world.raycast(focus, offset.normalized(), distance, true)
+    var clearance := maxf(.08, float(hit["dist"]) - .18) if not hit.is_empty() else distance
+    var camera_position := focus + offset.normalized() * clearance
+    camera.global_transform = Transform3D(Basis.IDENTITY, camera_position).looking_at(focus + forward * .5)
+    return true
+
+
 func set_command_spectator_view(enabled: bool, saved_camera: int) -> void:
+    if not enabled:
+        stop_command_spectating()
     command_spectator_view = enabled
     spectator = enabled
     flying = enabled
@@ -702,6 +758,10 @@ var _camera_direction := Vector3.ZERO
 
 
 func _update_camera() -> void:
+    if _command_camera_following:
+        if not _follow_command_target():
+            stop_command_spectating()
+        return
     if camera_view == 0:
         _camera_revision = -1
         camera.position = Vector3.ZERO
@@ -892,7 +952,7 @@ func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, tile: int, front
 
 
 func _unhandled_input(event: InputEvent) -> void:
-    if not input_enabled or frozen:
+    if not input_enabled or frozen or _command_camera_following:
         return
     var mm := event as InputEventMouseMotion
     if mm != null:
@@ -908,7 +968,7 @@ func _unhandled_input(event: InputEvent) -> void:
                 dy = -dy
             head.rotation.x = clampf(head.rotation.x - dy, -1.55, 1.55)
         return
-    if creative and not is_instance_valid(mount) and event.is_action_pressed("jump"):
+    if creative and not command_spectator_view and not is_instance_valid(mount) and event.is_action_pressed("jump"):
         var now: int = Time.get_ticks_msec()
         if now - _last_jump_press < 300:
             flying = not flying
@@ -1055,7 +1115,7 @@ func _update_sneak(want: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
-    if world == null or frozen or seated:
+    if world == null or frozen or seated or _command_camera_following:
         return
     delta = minf(delta, 0.05)
     if is_instance_valid(mount):

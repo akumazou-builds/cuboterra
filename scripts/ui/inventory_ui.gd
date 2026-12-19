@@ -17,6 +17,8 @@ const SlotView = preload("res://scripts/ui/slot_view.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const Crafting = preload("res://scripts/systems/crafting_system.gd")
+const CommandRecipe = preload("res://scripts/systems/command_recipe.gd")
+const BOOK_PAGE_SIZE := 12
 const Ritual = preload("res://scripts/core/odran_ritual_progress.gd")
 const PHILOSOPHER_STONE_LOCK := "Pedra Filosofal: colete os seis selos para fabricar."
 
@@ -34,6 +36,13 @@ var _at_bookcase := false
 var _shelf_button: Button
 var _book: VBoxContainer
 var _book_list: VBoxContainer
+var _book_heading: Label
+var _book_marks: Button
+var _book_pages: HBoxContainer
+var _book_previous: Button
+var _book_next: Button
+var _book_page_label: Label
+var _book_page := 0
 var _book_signature: Array = []
 var _right: VBoxContainer = null
 var _preview := AvatarPreview.new()
@@ -88,7 +97,7 @@ func setup(g: Node) -> void:
     _shelf_button.icon=preload("res://scripts/voxel/texture_atlas.gd").icon(226)
     _shelf_button.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
     _shelf_button.toggle_mode=true
-    _shelf_button.tooltip_text = tr("Ver receitas possíveis com os itens da mochila")
+    _shelf_button.tooltip_text = tr("Ver receitas possíveis e marcadas")
     header.add_child(_shelf_button)
     _shelf_button.toggled.connect(_show_book)
     game.inventory.changed.connect(_inventory_changed)
@@ -107,7 +116,28 @@ func setup(g: Node) -> void:
     _book=VBoxContainer.new()
     _book.custom_minimum_size.x=420
     content.add_child(_book)
-    _book.add_child(UI.label("Receitas disponíveis",19,UI.TEXT_DIM))
+    var book_header := HBoxContainer.new()
+    _book.add_child(book_header)
+    _book_heading = UI.label("Receitas disponíveis",19,UI.TEXT_DIM)
+    _book_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    book_header.add_child(_book_heading)
+    _book_marks = UI.button("Marcadas por /recipe",160,34)
+    _book_marks.toggle_mode = true
+    _book_marks.toggled.connect(_toggle_bookmarks)
+    book_header.add_child(_book_marks)
+    _book_pages = HBoxContainer.new()
+    _book.add_child(_book_pages)
+    _book_previous = UI.button("‹",38,30)
+    _book_previous.pressed.connect(_move_book_page.bind(-1))
+    _book_pages.add_child(_book_previous)
+    _book_page_label = UI.label("",14,UI.TEXT_DIM)
+    _book_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _book_page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _book_pages.add_child(_book_page_label)
+    _book_next = UI.button("›",38,30)
+    _book_next.pressed.connect(_move_book_page.bind(1))
+    _book_pages.add_child(_book_next)
+    _book_pages.hide()
     var sc:=ScrollContainer.new()
     sc.custom_minimum_size=Vector2(420,315)
     sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -130,7 +160,7 @@ func _notification(what: int) -> void:
 
 
 func _refresh_language() -> void:
-    _shelf_button.tooltip_text = tr("Ver receitas possíveis com os itens da mochila")
+    _shelf_button.tooltip_text = tr("Ver receitas possíveis e marcadas")
     _active_label.text = "Mão ativa · esquerda" if game.interaction.active_hand == 1 else "Mão ativa · direita"
     _active_label.tooltip_text = tr("Shift + %s para alternar sem mover itens em jogo") % Settings.key_label("switch_hand")
     if _heading_item_id != 0:
@@ -157,17 +187,46 @@ func _inventory_changed() -> void:
     if visible:
         refresh()
 
+func _toggle_bookmarks(_on: bool) -> void:
+    _book_page = 0
+    _refresh_book()
+
+
+func _move_book_page(step: int) -> void:
+    _book_page += step
+    _refresh_book()
+
+
+func refresh_recipe_bookmarks() -> void:
+    if is_instance_valid(_book_marks) and visible and _book.visible and _book_marks.button_pressed:
+        _refresh_book()
+
+
 func _refresh_book() -> void:
     if not _book.visible:
         return
+    _book_marks.visible = CommandRecipe.can_use(game)
+    var only_marked := _book_marks.visible and _book_marks.button_pressed
+    _book_heading.text = "Receitas marcadas" if only_marked else "Receitas disponíveis"
     var recipes: Array = []
     var locked_stone := false
-    for recipe: Dictionary in Crafting.available_recipes(game.inventory.slots):
-        if _craft_recipe_allowed(recipe):
-            recipes.append(recipe)
-        else:
-            locked_stone = true
-    var signature := [recipes, locked_stone, TranslationServer.get_locale()]
+    _book_pages.hide()
+    if only_marked:
+        var all_forms := CommandRecipe.forms(CommandRecipe.bookmarks(game.meta))
+        var pages := maxi(1, ceili(float(all_forms.size()) / BOOK_PAGE_SIZE))
+        _book_page = clampi(_book_page, 0, pages - 1)
+        _book_pages.visible = pages > 1
+        _book_previous.disabled = _book_page == 0
+        _book_next.disabled = _book_page + 1 >= pages
+        _book_page_label.text = tr("Página %d de %d") % [_book_page + 1, pages]
+        recipes = all_forms.slice(_book_page * BOOK_PAGE_SIZE, (_book_page + 1) * BOOK_PAGE_SIZE)
+    else:
+        for recipe: Dictionary in Crafting.available_recipes(game.inventory.slots):
+            if _craft_recipe_allowed(recipe):
+                recipes.append(recipe)
+            else:
+                locked_stone = true
+    var signature := [recipes, locked_stone, only_marked, TranslationServer.get_locale()]
     if _book_signature == signature and _book_list.get_child_count() > 0:
         return
     _book_signature = signature
@@ -177,7 +236,11 @@ func _refresh_book() -> void:
     if locked_stone:
         _book_list.add_child(UI.label(PHILOSOPHER_STONE_LOCK, 14, UI.TEXT_DIM))
     elif recipes.is_empty():
-        _book_list.add_child(UI.label("A mochila ainda não tem ingredientes para uma receita.",14,UI.TEXT_DIM))
+        var empty_text := "Nenhuma receita marcada. Use /recipe give @s <id>." if only_marked \
+            else "A mochila ainda não tem ingredientes para uma receita."
+        var empty_label := UI.label(empty_text, 14, UI.TEXT_DIM)
+        empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        _book_list.add_child(empty_label)
     for r: Dictionary in recipes:
         var line:=HBoxContainer.new()
         line.add_theme_constant_override("separation",10)
@@ -214,6 +277,8 @@ func _refresh_book() -> void:
         line.add_child(info)
         var label: String = ItemDB.item_name(r.id)
         if r.n>1: label+=" ×%d"%r.n
+        if only_marked:
+            label += " · #%d" % int(r.id)
         var protection := SlotView.protection_label(int(r.get("protection", 0)))
         if not protection.is_empty():
             label += " · " + protection
@@ -304,6 +369,8 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
     _at_bookcase = false
     _shelf_button.text = "Receitas"
     _shelf_button.set_pressed_no_signal(false)
+    _book_marks.set_pressed_no_signal(false)
+    _book_page = 0
     _show_book(false)
     mode = kind
     _heading_item_id = 0

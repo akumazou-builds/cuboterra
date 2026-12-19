@@ -33,6 +33,7 @@ const RAILWAY_ENTITY_KEY := "railway_v1"
 const NO_INDUSTRIAL_STORAGE := Vector3i(0, -1, 0)
 const ALCHEMICAL_CHARGE := 6
 const InventoryScript = preload("res://scripts/player/inventory.gd")
+const CommandAdvancement = preload("res://scripts/systems/command_advancement.gd")
 const CommandAttribute = preload("res://scripts/systems/command_attribute.gd")
 const ExperienceScript = preload("res://scripts/systems/player_experience.gd")
 const WorldBorderScript = preload("res://scripts/systems/command_world_border.gd")
@@ -1257,6 +1258,7 @@ func count_event(key: String, by: int = 1) -> void:
     if _lan_mode:
         return
     action_stats[key] = int(action_stats.get(key,0)) + by
+    CommandAdvancement.on_event(self, key, by)
     if key == "Chefes derrotados" and by == 1:
         award_experience(25)
 
@@ -1277,6 +1279,12 @@ func _open_statistics() -> void:
     rows.add_child(UI.label(tr("Tempo de jogo: ") + UI.format_duration(int(play_time)), 18, UI.TEXT))
     for name in ["Blocos quebrados","Blocos colocados","Itens recolhidos","Itens fabricados","Criaturas abatidas","Saltos","Mortes"]:
         rows.add_child(UI.label("%s  %d" % [tr(name),int(action_stats.get(name,0))],16,UI.TEXT))
+    if not _lan_mode and not hunger_games and (not solo_spectator or command_spectator):
+        var advancements := CommandAdvancement.read(meta)
+        rows.add_child(UI.label(tr("Avanços") + "  %d/%d" % [advancements.size(), CommandAdvancement.NAMES.size()], 16, UI.TEXT))
+        for id: String in CommandAdvancement.NAMES:
+            var status := tr("Concluído") if advancements.has(id) else tr("Pendente")
+            rows.add_child(UI.label("%s · %s" % [tr(CommandAdvancement.NAMES[id]), status], 15, UI.TEXT_DIM))
     var extras: Button = UI.button("Detalhes",160,34)
     rows.add_child(extras)
     var extra_rows := VBoxContainer.new()

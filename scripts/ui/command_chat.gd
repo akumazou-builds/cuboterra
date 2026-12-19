@@ -5,12 +5,15 @@ signal closed
 
 const CommandParticle = preload("res://scripts/systems/command_particle.gd")
 const CommandClone = preload("res://scripts/systems/command_clone.gd")
+const CommandRecipe = preload("res://scripts/systems/command_recipe.gd")
 const CommandPlace = preload("res://scripts/systems/command_place.gd")
 const CommandLoot = preload("res://scripts/systems/command_loot.gd")
 const CommandData = preload("res://scripts/systems/command_data.gd")
 const CommandSpreadPlayers = preload("res://scripts/systems/command_spread_players.gd")
 const CommandStopwatch = preload("res://scripts/systems/command_stopwatch.gd")
+const CommandSpectate = preload("res://scripts/systems/command_spectate.gd")
 const CommandRotate = preload("res://scripts/systems/command_rotate.gd")
+const CommandAdvancement = preload("res://scripts/systems/command_advancement.gd")
 const CommandAttribute = preload("res://scripts/systems/command_attribute.gd")
 const CommandBossbar = preload("res://scripts/systems/command_bossbar.gd")
 const CommandSound = preload("res://scripts/systems/command_sound.gd")
@@ -47,14 +50,17 @@ const COMMANDS := {
     "bossbar": "/bossbar <add|remove|list|get|set> …",
     "experience": "/experience <add|set> <@s|@p|@a> <amount> [points|levels] · /experience query <target> <points|levels>",
     "particle": CommandParticle.USAGE,
+    "recipe": CommandRecipe.USAGE,
     "place": CommandPlace.USAGE,
     "clone": "/clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>] [normal]",
     "rotate": CommandRotate.USAGE,
+    "spectate": CommandSpectate.USAGE,
     "stopwatch": CommandStopwatch.USAGE,
     "loot": CommandLoot.USAGE,
     "data": CommandData.USAGE,
     "spreadplayers": CommandSpreadPlayers.USAGE,
     "attribute": CommandAttribute.USAGE,
+    "advancement": CommandAdvancement.USAGE,
     "help": "/help [command]",
     "pos": "/pos",
     "village": "/village",
@@ -311,10 +317,14 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandParticle.apply(game, args)
         "clone":
             return CommandClone.apply(game, args, _point, _item_id)
+        "recipe":
+            return CommandRecipe.apply(game, args, _item_id)
         "place":
             return CommandPlace.apply(game, args, _point, _edit_blocked)
         "rotate":
             return CommandRotate.apply(game, args)
+        "spectate":
+            return CommandSpectate.apply(game, args)
         "stopwatch":
             return CommandStopwatch.apply(game, args)
         "loot":
@@ -325,6 +335,8 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandSpreadPlayers.apply(game, args, _coordinate)
         "attribute":
             return CommandAttribute.apply(game, args)
+        "advancement":
+            return CommandAdvancement.apply(game, args)
         "experience":
             if game.experience == null or game.hunger_games or game.player.spectator:
                 return tr("Comando indisponível. Use /help.")
@@ -540,7 +552,7 @@ func _gamemode(args: PackedStringArray) -> String:
 
 
 func _available(command: String) -> bool:
-    return not game.solo_spectator or command in SPECTATOR_COMMANDS or (command == "gamemode" and game.command_spectator)
+    return not game.solo_spectator or command in SPECTATOR_COMMANDS or (command in ["gamemode", "spectate"] and game.command_spectator)
 
 func _time(args: PackedStringArray, legacy: bool) -> String:
     if args.size() == 2:

@@ -59,8 +59,8 @@ to return to the entry point if it is still available. If it is unloaded or
 blocked, the command keeps you in Spectator rather than placing you in a block.
 Saving during the visit records the original mode and entry point, not the
 camera. Reopening normally resumes there; an invalid entry falls back to spawn.
-This does not add entity-following `/spectate` or change dedicated Spectator,
-LAN or Hunger Games worlds.
+In this temporary mode, `/spectate` can follow one nearby creature. It does not
+change dedicated Spectator, LAN or Hunger Games worlds.
 
 ### World border
 
@@ -88,6 +88,9 @@ No animated resize, damage, visual wall or warning settings are supported.
 | `/loot give @s loot cuboterra:village_chest` | Rolls the ordinary village household chest table (apples, thread and torches). Gives all results or none if the inventory lacks space. Does not change physical chests, grant quest items, or accept other tables. |
 | `/data get entity @s [path [scale]]` | Reads public in-game player fields `Health`, `foodLevel`, `XpLevel`, `Pos` and `Rotation`. Numeric list indexes and decimal scaling are supported. No arbitrary paths, storage, blocks or changes. |
 | `/place feature cuboterra:giant_mushroom [x y z]` | Places the original procedural giant mushroom on exposed grass, dirt or mycelium, in loaded outdoor air with clearance, only in solo Creative. No overwrite, templates, or other features. |
+| `/advancement <grant\|revoke> @s <only <id>\|everything>` | Updates the three persistent solo milestones `cuboterra:first_pickup`, `cuboterra:first_craft`, and `cuboterra:first_build`. They are also earned by ordinary Survival play and appear in Statistics. No boss, item, XP or quest rewards. |
+| `/recipe <give\|take> @s <output-item\|*>` | Adds/removes permanent bookmarks in the real recipe guide, showing regular crafting recipes even without ingredients. This does not change what can be crafted, unlock quests, or grant items. |
+| `/spectate [@e[type=<type>,limit=1,sort=nearest]]` | During a temporary solo spectator visit, follows a visible horse, rabbit, deer, zombie or skeleton within 8 blocks with an over-the-shoulder camera. Detaches with no argument or on losing the target; no control of the creature, multiplayer, or saved camera target. |
 | `/summon <entity> [x y z]` | Spawns an actual creature nearby or at finite absolute/relative coordinates in a free, loaded area (48-block limit). Sheep, cows, oxen, horses, ponies, rabbits, deer, bees, squirrels, snow guardians, zombies and skeletons. Passive animals use existing persistence; hostiles follow normal despawn. No arbitrary entity data. |
 | `/setworldspawn [x y z]`, `/spawnpoint [@s] [x y z]` | Set the world or personal respawn anchor on a loaded dry floor. Death tries personal, then world, then the original location if blocked; opening a world alive does not move the player. |
 | `/gamerule [rule] [true\|false]` | Persistent rules: `advance_time`, `advance_weather`, `natural_health_regeneration` and their `minecraft:` or legacy names. Disabling natural healing does not suppress effects. Keep-inventory/drop rules are unchanged. |

@@ -1436,3 +1436,26 @@ O cogumelo precisa de espaço livre, carregado e a céu aberto.	The mushroom nee
 A colocação foi desfeita após uma alteração no terreno.	Placement was rolled back after a terrain change.	Se revirtió la colocación tras un cambio en el terreno.	地形发生变化，已撤销放置。
 A colocação foi interrompida; células protegidas não foram desfeitas.	Placement was interrupted; protected cells were not reverted.	Se interrumpió la colocación; no se revirtieron las celdas protegidas.	放置已中断，受保护的方块未被撤销。
 Cogumelo gigante colocado: %d blocos.	Giant mushroom placed: %d blocks.	Hongo gigante colocado: %d bloques.	已放置巨型蘑菇：%d 个方块。
+Avanços	Advancements	Progresos	进度
+Primeira coleta	First Pickup	Primera recogida	初次拾取
+Primeira fabricação	First Craft	Primera fabricación	初次制作
+Primeira construção	First Build	Primera construcción	初次建造
+Concluído	Completed	Completado	已完成
+Pendente	Pending	Pendiente	未完成
+Avanço realizado: %s.	Advancement made: %s.	Progreso realizado: %s.	达成进度：%s。
+Avanço desconhecido: %s.	Unknown advancement: %s.	Progreso desconocido: %s.	未知进度：%s。
+Avanços concedidos: %d.	Granted advancements: %d.	Progresos concedidos: %d.	已授予进度：%d。
+Avanços revogados: %d.	Revoked advancements: %d.	Progresos revocados: %d.	已撤销进度：%d。
+Entre no modo espectador com /gamemode spectator para observar uma criatura.	Enter spectator mode with /gamemode spectator to observe a creature.	Entra en modo espectador con /gamemode spectator para observar a una criatura.	使用 /gamemode spectator 进入旁观模式后才能观察生物。
+Câmera livre restaurada.	Free camera restored.	Se ha restaurado la cámara libre.	已恢复自由视角。
+A câmera já está livre.	The camera is already free.	La cámara ya está libre.	当前已是自由视角。
+Nenhuma criatura visível desse tipo a até oito blocos.	No visible creature of that type within eight blocks.	No hay ninguna criatura visible de ese tipo a ocho bloques o menos.	八格内没有可见的此类生物。
+Câmera seguindo a criatura. Use /spectate para voltar à câmera livre.	Following the creature. Use /spectate to return to the free camera.	Siguiendo a la criatura. Usa /spectate para volver a la cámara libre.	正在跟随生物。使用 /spectate 返回自由视角。
+Esse item não tem uma receita comum registrável. Use o ID do resultado ou um nome aceito em /give.	That item has no regular recipe to bookmark. Use the output item ID or a name accepted by /give.	Ese objeto no tiene una receta común para marcar. Usa el ID del resultado o un nombre aceptado por /give.	该物品没有可标记的普通配方。请使用产物 ID 或 /give 支持的名称。
+Resultados marcados no guia de receitas: %d.	Recipe outputs bookmarked: %d.	Resultados marcados en la guía de recetas: %d.	已标记 %d 种配方产物。
+Marcas removidas do guia de receitas: %d.	Recipe outputs unbookmarked: %d.	Resultados desmarcados en la guía de recetas: %d.	已取消标记 %d 种配方产物。
+Ver receitas possíveis e marcadas	View available and bookmarked recipes	Ver recetas posibles y marcadas	查看可制作及已标记配方
+Marcadas por /recipe	Bookmarked by /recipe	Marcadas con /recipe	由 /recipe 标记
+Receitas marcadas	Bookmarked recipes	Recetas marcadas	已标记配方
+Página %d de %d	Page %d of %d	Página %d de %d	第 %d 页，共 %d 页
+Nenhuma receita marcada. Use /recipe give @s <id>.	No bookmarked recipes. Use /recipe give @s <id>.	No hay recetas marcadas. Usa /recipe give @s <id>.	暂无已标记配方。请使用 /recipe give @s <ID>。

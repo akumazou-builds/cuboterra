@@ -11,7 +11,9 @@ O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, in
 
 **Comandos de montaria, atributos e mensagens:** `/ride` só controla a montaria do jogador local; `/attribute` só expõe velocidade terrestre; `/tellraw` não processa estilos, componentes ricos ou ações.
 
-**Espectador por comando:** só no solo comum, com retorno ao ponto seguro de entrada. Ao reabrir, o modo original volta; não há controle de câmera de outras entidades. `/data` lê somente cinco campos locais e `/place` coloca apenas o cogumelo gigante.
+**Espectador por comando:** só no solo comum, com retorno ao ponto seguro de entrada. Ao reabrir, o modo original volta; a câmera de `/spectate` só acompanha cinco tipos de criaturas no espectador temporário. `/data` lê somente cinco campos locais e `/place` coloca apenas o cogumelo gigante.
+
+**Progressão por comandos:** `/advancement` só altera os três novos avanços, sem itens ou desbloqueios de chefes. `/recipe` marca receitas comuns no guia, sem mudar os requisitos do crafting.
 
 **Dispersão e saque:** `/spreadplayers` só move o jogador local em colunas carregadas; não há equipes, altura máxima ou carregamento forçado. `/loot` só usa a tabela doméstica comum, sem itens de missão.
 
