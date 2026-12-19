@@ -3,6 +3,7 @@
 ## Comandos solo
 
 - [x] Recarregar o catálogo interno sem executar rotinas ou cancelar agendamentos.
+- [x] Consultar perfil público da Mojang em Godot por HTTPS e conferir limites, cancelamento e bloqueio da consulta na LAN e em rotinas.
 - [x] Exercitar `/clone replace` com blocos simples, ar, proteção e reversão.
 - [x] Abrir e cancelar a configuração de LAN pelo chat sem iniciar o servidor.
 

@@ -43,6 +43,18 @@ game language. Command keywords stay the same across languages.
 | `/dialog show @s <id>`, `/dialog clear @s` | Opens or closes a real solo panel. Built-in IDs are `cuboterra:field_guide` and `cuboterra:world_status` (mode, local time, coordinates). Close with the button, Escape or the command; the world is not paused. No custom content, actions, other players or saved dialogs. |
 | `/say <message>`, `/me <message>` | Writes to the local chat and HUD. |
 
+### Public Minecraft profile lookup
+
+`/fetchprofile name <player>` or `/fetchprofile id <uuid>` sends the
+entered public identifier to the official Mojang service and displays
+the matching canonical public name and UUID in the current local chat.
+The service sees the connection address like any HTTPS site. Internet
+is required; the bounded query is made only by submitting the command in
+a regular solo world. No requests on startup, from Tab or help, in LAN,
+or through functions, schedules or `/execute`.
+The lookup does not authenticate the player, import skins or heads,
+summon an avatar or link an account to a world. No response is saved.
+
 ### LAN team chat
 
 In a compatible invitation-based TLS lobby, the host can use

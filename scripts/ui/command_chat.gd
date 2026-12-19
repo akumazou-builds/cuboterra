@@ -22,6 +22,7 @@ const CommandLocateBiome = preload("res://scripts/systems/command_locate_biome.g
 const CommandSpreadPlayers = preload("res://scripts/systems/command_spread_players.gd")
 const CommandDataPack = preload("res://scripts/systems/command_datapack.gd")
 const CommandFunctionReturn = preload("res://scripts/systems/command_function_return.gd")
+const CommandFetchProfile = preload("res://scripts/systems/command_fetch_profile.gd")
 const CommandFunction = preload("res://scripts/systems/command_function.gd")
 const CommandStopwatch = preload("res://scripts/systems/command_stopwatch.gd")
 const CommandSpectate = preload("res://scripts/systems/command_spectate.gd")
@@ -84,6 +85,7 @@ const COMMANDS := {
     "return": CommandFunctionReturn.USAGE,
     "datapack": CommandDataPack.USAGE,
     "reload": CommandFunction.RELOAD_USAGE,
+    "fetchprofile": "/fetchprofile name <player> · /fetchprofile id <uuid>",
     "loot": CommandLoot.USAGE,
     "data": CommandData.USAGE,
     "spreadplayers": CommandSpreadPlayers.USAGE,
@@ -178,6 +180,7 @@ var _reply_style: Dictionary = {}
 var _history: Array[String] = []
 var _history_index: int = 0
 var _literal_reply := false
+var _profile_lookup: Node
 var _command_rng := RandomNumberGenerator.new()
 
 
@@ -221,6 +224,8 @@ func open(initial: String = "") -> void:
 
 
 func close() -> void:
+    if is_instance_valid(_profile_lookup):
+        _profile_lookup.cancel()
     input.release_focus()
     hide()
     closed.emit()
@@ -262,6 +267,11 @@ func _submit(raw: String) -> void:
         return
     # Team text is shown only after the host accepts and delivers it.
     var command_name := text.get_slice(" ", 0).get_slice("\t", 0)
+    # Explicit LineEdit submission is the only route to a public network lookup.
+    if text.begins_with("/") and _canonical(command_name) == "fetchprofile":
+        if visible:
+            _record(_submit_fetch_profile(text))
+        return
     var private_team_command: bool = game._lan_mode and _canonical(command_name) in LAN_TEAM_MSG_COMMANDS
     if not private_team_command:
         _append_bounded(_history, text)
@@ -390,6 +400,8 @@ func _help(args: PackedStringArray) -> String:
                 return _usage(key) + "\n/scoreboard objectives add <id> <dummy|trigger> [name]\n/scoreboard objectives setdisplay sidebar [id]\n/scoreboard players set <holder> <id> <score>\n/scoreboard players enable @s <id>"
             if key == "reload":
                 return _usage(key) + "\n" + tr("Reconstrói apenas o catálogo das rotinas internas, sem alterar a fila ou o mundo.")
+            if key == "fetchprofile":
+                return _usage(key) + "\n" + tr("Envia o nome ou UUID informado ao serviço público de perfis do Minecraft. O resultado aparece apenas neste chat.")
             if key == "return":
                 return _usage(key) + "\n" + tr(CommandFunctionReturn.OUTSIDE)
             if key == "execute":
@@ -422,6 +434,42 @@ func _help(args: PackedStringArray) -> String:
         if _available(key):
             lines.append(String(COMMANDS[key]))
     return "\n".join(lines)
+
+
+func _submit_fetch_profile(text: String) -> String:
+    if not _available("fetchprofile"):
+        return tr("Consulta de perfil disponível só digitando o comando em um mundo solo comum.")
+    var args := text.strip_edges().replace("\t", " ").split(" ", false).slice(1)
+    if args.size() != 2 or args[0] not in ["name", "id"]:
+        return _usage("fetchprofile")
+    if not is_instance_valid(_profile_lookup):
+        _profile_lookup = CommandFetchProfile.new()
+        add_child(_profile_lookup)
+        _profile_lookup.completed.connect(_on_fetch_profile_completed)
+    match _profile_lookup.begin(args):
+        OK:
+            return tr("Consultando o perfil público do Minecraft…")
+        ERR_INVALID_PARAMETER:
+            return _usage("fetchprofile")
+        ERR_BUSY:
+            return tr("Aguarde antes de fazer outra consulta de perfil.")
+        _:
+            return tr("O serviço de perfis do Minecraft está indisponível.")
+
+
+func _on_fetch_profile_completed(status: int, player_name: String, uuid: String) -> void:
+    if not is_inside_tree() or not visible or not is_instance_valid(game) or game.chat != self \
+            or not _available("fetchprofile"):
+        return
+    match status:
+        OK:
+            _record(tr("Perfil público do Minecraft: %s · %s") % [player_name, uuid])
+        ERR_DOES_NOT_EXIST:
+            _record(tr("Perfil não encontrado. Confira o nome ou UUID."))
+        ERR_TIMEOUT:
+            _record(tr("A consulta de perfil demorou demais. Tente de novo."))
+        _:
+            _record(tr("O serviço de perfis do Minecraft está indisponível."))
 
 
 func record_lan_notice(text: String) -> void:
@@ -759,6 +807,8 @@ func _command(text: String, depth: int = 0) -> String:
     if key in ["scoreboard", "trigger", "execute", "tag"] and game.hunger_games:
         return tr("Placar e execução condicional só funcionam nos mundos solo comuns.")
     match key:
+        "fetchprofile":
+            return tr("Consulta de perfil disponível só digitando o comando em um mundo solo comum.")
         "test":
             return CommandTest.apply(game, args)
         "forceload":
@@ -1062,6 +1112,8 @@ func _gamemode(args: PackedStringArray) -> String:
 
 
 func _available(command: String) -> bool:
+    if command == "fetchprofile":
+        return is_instance_valid(game) and is_instance_valid(game.stats) and CommandFunction.can_run(game)
     if command == "reload":
         return CommandFunction.can_run(game)
     if command == "publish":

@@ -2,6 +2,8 @@
 
 ## Idiomas
 
+`/fetchprofile` exige internet e depende do serviço da Mojang. Só consulta nome ou UUID público quando alguém envia o comando no solo. Não autentica perfis, não importa skins e não associa a conta à LAN.
+
 O atalho `/publish` abre a configuração de um lobby separado, sem divulgar nem transformar o mundo solo. A lista de acesso vale para futuras conexões em salas persistentes com convites; versões antigas recusam abrir mundos LAN que já gravaram essas regras. O `/clone replace` não toca terreno natural nem entidades; a substituição cobre só blocos de construção simples. O chat de equipe da LAN exige clientes compatíveis. Os membros pertencem à conexão atual. O anfitrião pode delegar somente a atribuição de hóspedes comuns a equipes existentes. Não há níveis de operador Java nem delegação de moderação.
 
 Os comandos ainda não são uma camada de compatibilidade Java: seleção de entidades, execução, itens, edição e regras são subconjuntos, sem scripts externos ou componentes arbitrários. Na LAN o anfitrião tem ferramentas de moderação e encerramento; não há chat público nem banimento por IP. As mensagens privadas usam TLS no caminho até o anfitrião; ele pode ler o texto que retransmite, e clientes antigos não recebem mensagens. O limite de inatividade ignora chat e depende apenas das atividades observáveis. Os registros de banimento valem apenas no respectivo mundo e problemas de leitura bloqueiam a abertura da sala em vez de descartar as restrições. Equipes solo só afetam a apresentação local, e busca de bioma usa amostras, não limites exatos. Builds antigas não gravam os campos opcionais de encantamento que ainda não conheciam; use uma cópia se precisar voltar de versão.

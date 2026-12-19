@@ -1677,3 +1677,11 @@ Você recebeu permissão para organizar equipes. Use /help team.	You may now man
 Sua permissão para organizar equipes foi revogada.	Your team management permission was revoked.	Se han revocado tus permisos para gestionar equipos.	你的队伍管理权限已被撤销。
 O anfitrião atualizou a equipe.	The host updated the team.	El anfitrión ha actualizado el equipo.	主机已更新队伍。
 O anfitrião recusou o pedido. Confira a equipe, o visitante ou sua permissão.	The host declined the request. Check the team, the guest, or your permission.	El anfitrión ha rechazado la solicitud. Comprueba el equipo, el invitado o tus permisos.	主机拒绝了此请求。请检查队伍、访客或你的权限。
+Envia o nome ou UUID informado ao serviço público de perfis do Minecraft. O resultado aparece apenas neste chat.	Sends the entered name or UUID to Minecraft's public profile service. The result appears only in this chat.	Envía el nombre o UUID introducido al servicio público de perfiles de Minecraft. El resultado aparece solo en este chat.	将输入的名称或 UUID 发送给 Minecraft 的公开个人资料服务。结果仅显示在此聊天中。
+Consulta de perfil disponível só digitando o comando em um mundo solo comum.	Profile lookup is available only by typing the command in a regular solo world.	La consulta de perfiles solo está disponible escribiendo el comando en un mundo normal de un jugador.	只能在普通单人世界中输入命令来查询个人资料。
+Consultando o perfil público do Minecraft…	Looking up the public Minecraft profile…	Consultando el perfil público de Minecraft…	正在查询 Minecraft 公开个人资料…
+Aguarde antes de fazer outra consulta de perfil.	Wait before trying another profile lookup.	Espera antes de hacer otra consulta de perfil.	请稍等再查询个人资料。
+O serviço de perfis do Minecraft está indisponível.	The Minecraft profile service is unavailable.	El servicio de perfiles de Minecraft no está disponible.	Minecraft 个人资料服务不可用。
+Perfil público do Minecraft: %s · %s	Public Minecraft profile: %s · %s	Perfil público de Minecraft: %s · %s	Minecraft 公开个人资料：%s · %s
+Perfil não encontrado. Confira o nome ou UUID.	Profile not found. Check the name or UUID.	No se ha encontrado el perfil. Comprueba el nombre o UUID.	未找到个人资料。请检查名称或 UUID。
+A consulta de perfil demorou demais. Tente de novo.	The profile lookup timed out. Try again.	La consulta de perfil ha superado el tiempo de espera. Inténtalo de nuevo.	个人资料查询超时。请重试。
