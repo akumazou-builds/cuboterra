@@ -31,6 +31,11 @@ game language. Command keywords stay the same across languages.
 | `/pos`, `/seed`, `/list` | Reports your position, world seed, or the local player count. |
 | `/lightning [x z]` | Strikes a loaded column. |
 | `/save`, `/save-all` | Requests saving the local world. |
+| `/version` | Reports the loaded Cuboterra project version and the actual Godot runtime version. |
+| `/tick query` | Displays Godot's configured physics frequency, physics and frame time monitors, FPS, and live chunk counters. No rate changes, freeze, step, or sprint. This is not a measured TPS trace. |
+| `/perf start`, `/perf stop` | Records up to ten seconds of local gameplay loop intervals and sampled peak physics time. Paused intervals are skipped. Shows the mean, peak and number of intervals at least 50 ms. Replaces the numeric local report at `user://diagnostics/perf_latest.json`; no upload, coordinates, saves, per-subsystem profiling or GPU present timing. |
+| `/waypoint list`, `/waypoint modify @n[type=horse] <style set cuboterra:locator\|style reset\|color ...>` | Shows a direction and distance badge for one loaded horse or pony within 48 blocks. Color uses a named color, `hex RRGGBB` or `reset`. Drops on unload, death or leaving the world. Does not change animals, survive reopening, or share waypoints over LAN. |
+| `/dialog show @s <id>`, `/dialog clear @s` | Opens or closes a real solo panel. Built-in IDs are `cuboterra:field_guide` and `cuboterra:world_status` (mode, local time, coordinates). Close with the button, Escape or the command; the world is not paused. No custom content, actions, other players or saved dialogs. |
 | `/say <message>`, `/me <message>` | Writes to the local chat and HUD. |
 
 ### Experience
@@ -102,7 +107,8 @@ No animated resize, damage, visual wall or warning settings are supported.
 | `/scoreboard objectives add <id> <dummy\|trigger> [label]` | Persistent objectives. Also `list`, `remove`, `modify <id> displayname <label>` and `setdisplay sidebar [id]`. |
 | `/scoreboard players <set\|add\|remove\|get\|reset\|list\|operation\|enable> …` | Real signed 32-bit scores for the local player and named counters. Arithmetic and swap supported. At most 32 objectives and 64 holders each. |
 | `/trigger <objective> [add\|set <value>]` | A trigger objective must be enabled using `/scoreboard players enable @s <objective>` for each invocation. |
-| `/execute <if\|unless> score <holder> <objective> matches <range> [run <command>]` | Check a score or compare two score holders with `=`, `<`, `<=`, `>`, `>=`. Also supports `if/unless entity @s[tag=<name>]`. Runs a supported command only when its condition passes; nesting limited to four. No other execution contexts or automation. |
+| `/execute <if\|unless> score <holder> <objective> matches <range> [run <command>]` | Check a score or compare two score holders with `=`, `<`, `<=`, `>`, `>=`. Also supports `if/unless entity @s[tag=<name>]`. Runs a supported command only when its condition passes; nesting limited to four. No selector or position execution contexts. |
+| `/execute store <result\|success> score <holder> <objective> run <query>` | Stores a typed value in the real scoreboard. Supports `scoreboard players get`, `time query daytime` and `experience query ...` (or `xp`). A recorded zero is success; a missing score writes zero for both modes. Unsupported actions never run. |
 | `/title <@s\|@p\|@a> <title\|subtitle\|actionbar> <text>` | Shows text in the real HUD. Also supports `times <fadeIn> <stay> <fadeOut>`, `clear` and `reset`. Plain text and literal JSON/SNBT text, not rich components. |
 | `/bossbar <add\|remove\|list\|get\|set> …` | Persistent custom HUD bars: name, max, value, visibility, color, style and solo viewer. Add a viewer with `/bossbar set <id> players @s`. |
 | `/playsound <sound> <source> @s [x y z [volume [pitch]]]`, `/stopsound @s [source\|* [sound]]` | Plays Cuboterra sounds such as `cuboterra:craft` by name on the actual SFX bus. Supports local/spatial playback and stops matching command voices without interrupting normal sounds. No Minecraft sound assets. |
@@ -114,6 +120,9 @@ Examples:
 /scoreboard objectives setdisplay sidebar caves
 /scoreboard players add @s caves 1
 /execute if score @s caves matches 1.. run title @s title Expedition started
+/scoreboard objectives add clock dummy Day clock
+/execute store result score @s clock run time query daytime
+/dialog show @s cuboterra:world_status
 /item replace entity @s weapon.mainhand with iron_sword
 /enchant @s sharpness 5
 /effect give @s slow_falling 60

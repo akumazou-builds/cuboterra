@@ -23,7 +23,7 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
 
 ## Comandos e mecânicas solo
 
-[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 54 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
+[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 59 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos. O guia e o retrato do mundo em `/dialog` não pausam a partida. `/version` lê o projeto e o runtime; `/tick query` lê os monitores do motor. `/execute store` aceita apenas consultas tipadas de placar, hora e XP.
 
 ## Borda do mundo
 

@@ -220,7 +220,8 @@ func _holder_command(args: PackedStringArray, hud: Control, usage: String) -> St
         "get":
             if args.size() != 5:
                 return usage
-            return _score_text(name, id, previous) if scores.has(name) else tr("Nenhuma pontuação registrada.")
+            var queried: Variant = query_score(name, id)
+            return _score_text(name, id, int(queried)) if queried != null else tr("Nenhuma pontuação registrada.")
         "reset":
             if args.size() != 5:
                 return usage
@@ -300,7 +301,7 @@ func predicate(args: PackedStringArray) -> Array:
         return []
     if not _objectives.has(args[4]):
         return []
-    var first: Variant = _score(args[3], args[4])
+    var first: Variant = query_score(args[3], args[4])
     var result := false
     var end := 7
     if args[5] == "matches":
@@ -324,7 +325,7 @@ func predicate(args: PackedStringArray) -> Array:
     else:
         if args.size() < 8 or args[5] not in ["=", "<", "<=", ">", ">="] or (not _valid_holder(args[6]) or not _objectives.has(args[7])):
             return []
-        var second: Variant = _score(args[6], args[7])
+        var second: Variant = query_score(args[6], args[7])
         end = 8
         if first != null and second != null:
             match args[5]:
@@ -336,5 +337,22 @@ func predicate(args: PackedStringArray) -> Array:
     return [result if args[1] == "if" else not result, end]
 
 
-func _score(name: String, id: String) -> Variant:
+func query_score(name: String, id: String) -> Variant:
     return _objectives[id].scores.get(name) if _objectives.has(id) else null
+
+
+func valid_holder(name: String) -> bool:
+    return _valid_holder(name)
+
+
+func store_score(name: String, id: String, value: int, hud: Control, usage: String) -> String:
+    if not _valid_holder(name):
+        return usage
+    if not _objectives.has(id):
+        return tr("Objetivo não encontrado: %s.") % id
+    var scores: Dictionary = _objectives[id].scores
+    if not scores.has(name) and scores.size() >= MAX_HOLDERS:
+        return tr("Limite do placar atingido.")
+    var wrapped := _wrap_score(value)
+    scores[name] = wrapped
+    return _commit(hud, _score_text(name, id, wrapped))

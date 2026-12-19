@@ -15,6 +15,8 @@ const GOODS := {
 const VoxelWorldScript = preload("res://scripts/voxel/voxel_world.gd")
 const PlayerScript = preload("res://scripts/player/player_controller.gd")
 const DistantSurfaceScript = preload("res://scripts/voxel/distant_surface.gd")
+const WaypointScript = preload("res://scripts/systems/command_waypoint.gd")
+const CommandDialogScript = preload("res://scripts/ui/command_dialog.gd")
 const ChatScript = preload("res://scripts/ui/command_chat.gd")
 const SpawnCommands = preload("res://scripts/systems/command_spawn.gd")
 const WeatherScript = preload("res://scripts/systems/weather.gd")
@@ -147,6 +149,7 @@ var _lan_remote_avatars: Dictionary[int, Node3D] = {}
 var _lan_pose_timer: Timer
 var distant_surface: Node3D
 var chat: Control
+var command_dialog: Control
 var mine_encounter: Node3D
 var root_grotto: Node3D
 var dona_brota_encounter: Node3D
@@ -743,6 +746,14 @@ func _build_ui() -> void:
     pause_menu.save_quit_requested.connect(_leave_quit)
     _build_loading()
     _build_death()
+    command_dialog = CommandDialogScript.new()
+    _ui_root.add_child(command_dialog)
+    command_dialog.anchor_left = 0.5
+    command_dialog.anchor_right = 0.5
+    command_dialog.anchor_top = 0.10
+    command_dialog.anchor_bottom = 0.10
+    command_dialog.dismissed.connect(_close_command_dialog)
+    _layout_command_dialog()
     chat = ChatScript.new()
     _ui_root.add_child(chat)
     chat.setup(self)
@@ -752,6 +763,21 @@ func _build_ui() -> void:
 
 func _resize_game_ui() -> void:
     _ui_root.size = get_viewport().get_visible_rect().size
+    _layout_command_dialog()
+
+
+func _layout_command_dialog() -> void:
+    if command_dialog == null:
+        return
+    var half_width := minf(260.0, maxf(120.0, _ui_root.size.x * 0.5 - 12.0))
+    command_dialog.offset_left = -half_width
+    command_dialog.offset_right = half_width
+
+
+func _close_command_dialog() -> void:
+    command_dialog.dismiss()
+    if started and not chat.visible and not _death.visible and not _leaving and not inv_ui.visible and not pause_menu.visible:
+        set_gameplay(true)
 
 
 func _full_rect_color(c: Color) -> ColorRect:
@@ -1014,6 +1040,15 @@ func _input(event: InputEvent) -> void:
         if chat.handle_key(event):
             get_viewport().set_input_as_handled()
         return
+    var key := event as InputEventKey
+    var slash: bool = key != null and key.pressed and not key.echo and (key.unicode == 47 or key.keycode == KEY_SLASH or key.physical_keycode == KEY_SLASH or key.keycode == KEY_KP_DIVIDE)
+    if command_dialog.visible:
+        if event.is_action_pressed("pause"):
+            _close_command_dialog()
+            get_viewport().set_input_as_handled()
+            return
+        if not slash and not event.is_action_pressed("command_chat"):
+            return
     if _lan_build_enabled and (event.is_action_pressed("use") or event.is_action_pressed("attack")):
         get_viewport().set_input_as_handled()
         _lan_build_input(event.is_action_pressed("use"))
@@ -1022,8 +1057,6 @@ func _input(event: InputEvent) -> void:
         player.stand_up()
         get_viewport().set_input_as_handled()
         return
-    var key := event as InputEventKey
-    var slash: bool = key != null and key.pressed and not key.echo and (key.unicode == 47 or key.keycode == KEY_SLASH or key.physical_keycode == KEY_SLASH or key.keycode == KEY_KP_DIVIDE)
     if _lan_mode and (slash or event.is_action_pressed("command_chat") or event.is_action_pressed("interact")):
         get_viewport().set_input_as_handled()
         return
@@ -1074,7 +1107,7 @@ func _resume() -> void:
 
 
 func _on_open_ui(kind: int, pos: Vector3i) -> void:
-    if _lan_mode or solo_spectator or inv_ui.visible or pause_menu.visible or _death.visible:
+    if _lan_mode or solo_spectator or inv_ui.visible or pause_menu.visible or _death.visible or command_dialog.visible:
         return
     set_gameplay(false)
     _industrial_storage = pos if kind in [BlockDB.ACT_CHEST, inv_ui.MODE_DISPENSER] else NO_INDUSTRIAL_STORAGE
@@ -1096,7 +1129,7 @@ func _on_inventory_closed() -> void:
 
 
 func _on_chat_closed() -> void:
-    if started and not _death.visible and not _leaving:
+    if started and not _death.visible and not _leaving and not command_dialog.visible:
         set_gameplay(true)
 
 
@@ -1119,6 +1152,8 @@ func command_change_mode(mode: int) -> String:
             return tr("Encerre o encontro com o chefe antes de entrar no modo espectador.")
         if player.frozen or player.seated or is_instance_valid(player.mount) or not _safe_spectator_anchor(player.global_position):
             return tr("Fique de pé em piso seco e livre antes de entrar no modo espectador.")
+        command_dialog.dismiss()
+        WaypointScript.clear(self)
         _spectator_pos = player.global_position
         _spectator_yaw = player.rotation.y
         _spectator_pitch = player.head.rotation.x
@@ -1216,6 +1251,7 @@ func _on_settings_changed() -> void:
 # ------------------------------------------------------------------ morte e reaparecimento
 
 func _on_died() -> void:
+    command_dialog.dismiss()
     player.stand_up()
     Sfx.play("death")
     count_event("Mortes")

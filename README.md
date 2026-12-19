@@ -242,7 +242,7 @@ e chinês simplificado continuam disponíveis nas configurações. A escolha
 de idioma não traduz nomes de mundos, skins ou texto digitado pelo jogador.
 
 Veja [COMANDOS.md](COMANDOS.md) para comandos solo, exemplos e limites de
-compatibilidade. Dentro do jogo, `/help` mostra os comandos disponíveis.
+compatibilidade. Dentro do jogo, `/help` mostra os comandos disponíveis. Use `/tick query` para os contadores do motor, `/perf start` para diagnosticar travadas ou `/dialog show @s cuboterra:field_guide` para o guia de campo.
 
 ## O que explorar
 

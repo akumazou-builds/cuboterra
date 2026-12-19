@@ -102,6 +102,12 @@ func _replace(next_level: int, next_points: int) -> bool:
 
 
 ## Recebe tokens com o nome do comando em args[0]. Permissões ficam no chat.
+func query_value(target: String, unit: String) -> Variant:
+    if target not in SELF_TARGETS or unit not in ["points", "levels"]:
+        return null
+    return level if unit == "levels" else points
+
+
 func command(args: PackedStringArray) -> String:
     if args.size() < 4 or args.size() > 5:
         return _tr(USAGE)
@@ -111,9 +117,12 @@ func command(args: PackedStringArray) -> String:
     if args[2] not in SELF_TARGETS:
         return _tr("Use @s, @p ou @a para o jogador local.")
     if action == "query":
-        if args.size() != 4 or args[3] not in ["points", "levels"]:
+        if args.size() != 4:
             return _tr(USAGE)
-        return _tr("Nível de experiência: %d.") % level if args[3] == "levels" else _tr("Pontos de experiência neste nível: %d.") % points
+        var queried: Variant = query_value(args[2], args[3])
+        if queried == null:
+            return _tr(USAGE)
+        return _tr("Nível de experiência: %d.") % queried if args[3] == "levels" else _tr("Pontos de experiência neste nível: %d.") % queried
     var unit := args[4] if args.size() == 5 else "points"
     if unit not in ["points", "levels"] or args[3].length() > 11 or not args[3].is_valid_int():
         return _tr(USAGE)

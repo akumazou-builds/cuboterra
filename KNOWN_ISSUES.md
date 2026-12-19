@@ -2,7 +2,7 @@
 
 ## Idiomas
 
-Os comandos ainda não são uma camada de compatibilidade Java: seleção de entidades, execução, itens, edição e regras são subconjuntos, sem funções, componentes arbitrários nem administração LAN. Builds antigas não gravam o campo opcional de Afiação; use uma cópia se precisar voltar de versão.
+Os comandos ainda não são uma camada de compatibilidade Java: seleção de entidades, execução, itens, edição e regras são subconjuntos, sem scripts externos, componentes arbitrários nem administração LAN. Builds antigas não gravam o campo opcional de Afiação; use uma cópia se precisar voltar de versão.
 
 
 O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, incluindo itens, inventário e F3. A fonte chinesa cobre o catálogo, não todos os possíveis nomes livres. A largura das telas e a leitura dos glifos ainda precisam de verificação gráfica no Windows. Módulos que não têm equivalente no Cuboterra não aceitam comandos Minecraft; veja COMANDOS.md.
@@ -12,6 +12,8 @@ O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, in
 **Comandos de montaria, atributos e mensagens:** `/ride` só controla a montaria do jogador local; `/attribute` só expõe velocidade terrestre; `/tellraw` não processa estilos, componentes ricos ou ações.
 
 **Espectador por comando:** só no solo comum, com retorno ao ponto seguro de entrada. Ao reabrir, o modo original volta; a câmera de `/spectate` só acompanha cinco tipos de criaturas no espectador temporário. `/data` lê somente cinco campos locais e `/place` coloca apenas o cogumelo gigante.
+
+**Diagnóstico e diálogos:** `/tick` consulta o alvo e monitores do motor, sem mudar o ritmo nem congelar a simulação. `/dialog` só abre dois cartões nativos, sem ações clicáveis externas. `/perf` não mede tempo de apresentação da GPU; a substituição de relatório no Windows não foi validada. `/waypoint` só segue um cavalo ou pônei carregado e não persiste.
 
 **Rotinas:** `/function` e `/schedule` só aceitam as três rotinas incluídas. Não carregam scripts, pacotes ou ações externas, nem executam com o jogo fechado.
 

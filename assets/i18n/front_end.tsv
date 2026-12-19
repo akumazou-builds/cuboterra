@@ -1468,3 +1468,30 @@ Relógio de jogo inválido para agendamento.	Invalid game clock for scheduling.	
 A fila de rotinas está cheia (16 execuções).	The routine queue is full (16 runs).	La cola de rutinas está llena (16 ejecuciones).	例程队列已满（16 次执行）。
 Rotina %s agendada para daqui a %.2f s de jogo.	Routine %s scheduled in %.2f s of play time.	Rutina %s programada para dentro de %.2f s de juego.	例程 %s 将在游戏时间 %.2f 秒后执行。
 Rotina agendada · %s	Scheduled routine · %s	Rutina programada · %s	已安排的例程 · %s
+O mundo continua rodando enquanto este cartão estiver aberto.	The world keeps running while this card is open.	El mundo sigue activo mientras esta ficha esté abierta.	打开卡片时，世界仍会继续运行。
+Diálogo fechado.	Dialog closed.	Diálogo cerrado.	已关闭对话框。
+Diálogo aberto.	Dialog opened.	Diálogo abierto.	已打开对话框。
+Diálogo desconhecido: %s.	Unknown dialog: %s.	Diálogo desconocido: %s.	未知对话框：%s。
+Guia de campo	Field guide	Guía de campo	野外指南
+Quebre madeira e use o inventário para fabricar tábuas. Uma bancada permite receitas maiores. Em Sobrevivência, prepare comida e luz antes de descer às cavernas.	Break wood and craft planks in your inventory. A workbench lets you craft larger recipes. In Survival, pack food and a light before heading into caves.	Tala madera y fabrica tablas en tu inventario. En un banco de trabajo puedes fabricar recetas más grandes. En Supervivencia, lleva comida y luz antes de bajar a las cuevas.	砍木头后可在物品栏制作木板。使用工作台可以制作更复杂的配方。生存模式下，下洞前记得准备食物和照明。
+Retrato do mundo	World snapshot	Resumen del mundo	世界概况
+Modo: %s · Hora: %s · Posição: %s	Mode: %s · Time: %s · Position: %s	Modo: %s · Hora: %s · Posición: %s	模式：%s · 时间：%s · 位置：%s
+O armazenamento aceita apenas consultas de placar, horário ou experiência.	Store only supports scoreboard, time, or experience queries.	El almacenamiento solo admite consultas de marcador, hora o experiencia.	存储仅支持记分板、时间或经验查询。
+Física: alvo de %d ticks/s · intervalo de %.2f ms.	Physics: target %d ticks/s · interval %.2f ms.	Física: objetivo de %d ticks/s · intervalo de %.2f ms.	物理：目标 %d 刻/秒 · 间隔 %.2f 毫秒。
+Medições do motor: passo físico %.2f ms · quadro %.2f ms · %d FPS.	Engine measurements: physics step %.2f ms · frame %.2f ms · %d FPS.	Mediciones del motor: paso físico %.2f ms · fotograma %.2f ms · %d FPS.	引擎测量：物理步耗时 %.2f 毫秒 · 帧耗时 %.2f 毫秒 · %d FPS。
+Não há uma medição de desempenho em andamento.	No performance recording is running.	No hay una grabación de rendimiento en curso.	没有正在进行的性能记录。
+Já há uma medição de desempenho em andamento.	A performance recording is already running.	Ya hay una grabación de rendimiento en curso.	已有一项性能记录正在进行。
+Gravando por até 10 s. /perf stop encerra antes; o relatório local mais recente será substituído.	Recording for up to 10 s. Use /perf stop to finish early. This replaces the latest local report.	Grabando durante un máximo de 10 s. Usa /perf stop para terminar antes. Se reemplazará el último informe local.	最多记录 10 秒。使用 /perf stop 提前结束。最新的本地报告将被覆盖。
+Medição cancelada porque a partida deixou o modo solo ativo.	Recording canceled because active single-player gameplay ended.	Grabación cancelada porque terminó la partida activa de un jugador.	单人游戏已停止活动，记录已取消。
+Medição encerrada sem intervalos suficientes para salvar.	Recording ended without enough intervals to save.	La grabación terminó sin suficientes intervalos para guardar.	记录已结束，采样间隔不足，无法保存。
+Medição: %d intervalos do jogo · média %.2f ms · pico %.2f ms · %d de 50 ms ou mais.	Recording: %d game loop intervals · mean %.2f ms · peak %.2f ms · %d of at least 50 ms.	Grabación: %d intervalos del juego · media de %.2f ms · pico de %.2f ms · %d de al menos 50 ms.	记录：%d 个游戏循环间隔 · 平均 %.2f 毫秒 · 峰值 %.2f 毫秒 · %d 个不低于 50 毫秒。
+Relatório local: %s	Local report: %s	Informe local: %s	本地报告：%s
+Não foi possível gravar o relatório local.	Could not write the local report.	No se pudo guardar el informe local.	无法写入本地报告。
+Nenhum cavalo está sendo seguido.	No horse is being tracked.	No se está siguiendo a ningún caballo.	当前没有追踪马匹。
+O estilo disponível é cuboterra:locator.	The available style is cuboterra:locator.	El estilo disponible es cuboterra:locator.	可用样式为 cuboterra:locator。
+Use uma cor nomeada ou hex RRGGBB.	Use a named color or hex RRGGBB.	Usa un color con nombre o hex RRGGBB.	请使用命名颜色或十六进制 RRGGBB。
+Nenhum cavalo carregado a até 48 blocos.	No loaded horse within 48 blocks.	No hay ningún caballo cargado a menos de 48 bloques.	48 个方块内没有已加载的马。
+Ative o localizador desse cavalo com style set cuboterra:locator.	Enable this horse locator with style set cuboterra:locator.	Activa el localizador de este caballo con style set cuboterra:locator.	请使用 style set cuboterra:locator 启用此马的定位器。
+Localizador do cavalo removido.	Horse locator removed.	Se eliminó el localizador del caballo.	已移除马匹定位器。
+Cor do localizador atualizada.	Locator color updated.	Color del localizador actualizado.	已更新定位器颜色。
+%s · %d blocos	%s · %d blocks	%s · %d bloques	%s · %d 个方块

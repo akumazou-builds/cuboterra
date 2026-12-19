@@ -3,6 +3,9 @@ extends PanelContainer
 
 signal closed
 
+const CommandPerf = preload("res://scripts/systems/command_perf.gd")
+const CommandWaypoint = preload("res://scripts/systems/command_waypoint.gd")
+const CommandTick = preload("res://scripts/systems/command_tick.gd")
 const CommandParticle = preload("res://scripts/systems/command_particle.gd")
 const CommandClone = preload("res://scripts/systems/command_clone.gd")
 const CommandRecipe = preload("res://scripts/systems/command_recipe.gd")
@@ -37,7 +40,7 @@ const COMMANDS := {
     "tag": "/tag <@s|@p|@a> <add|remove> <tag> · /tag <target> list",
     "scoreboard": "/scoreboard <objectives|players> …",
     "trigger": "/trigger <objective> [add|set <value>]",
-    "execute": "/execute <if|unless> <score|entity> … [run <command>]",
+    "execute": "/execute <if|unless> <score|entity> … [run <command>] · /execute store <result|success> score <holder> <objective> run <query>",
     "summon": "/summon <entity> [x y z]",
     "title": CommandTitle.USAGE,
     "tellraw": CommandTellraw.USAGE,
@@ -65,6 +68,11 @@ const COMMANDS := {
     "attribute": CommandAttribute.USAGE,
     "schedule": CommandSchedule.USAGE,
     "advancement": CommandAdvancement.USAGE,
+    "dialog": preload("res://scripts/ui/command_dialog.gd").USAGE,
+    "version": "/version",
+    "tick": CommandTick.USAGE,
+    "perf": CommandPerf.USAGE,
+    "waypoint": CommandWaypoint.USAGE,
     "help": "/help [command]",
     "pos": "/pos",
     "village": "/village",
@@ -97,7 +105,7 @@ const ALIASES := {
     "dificuldade": "difficulty", "dar": "give", "tp": "teleport",
     "raio": "lightning", "salvar": "save", "save-all": "save",
 }
-const SPECTATOR_COMMANDS := ["help", "pos", "village", "locate", "teleport", "save", "seed", "list", "random", "rotate"]
+const SPECTATOR_COMMANDS := ["help", "pos", "village", "locate", "teleport", "save", "seed", "list", "random", "rotate", "version", "tick"]
 const RANDOM_BOUND := 1000000
 const MAX_COMMAND_DAMAGE := 1000.0
 const MAX_FILL_CELLS := 128
@@ -280,7 +288,7 @@ func _help(args: PackedStringArray) -> String:
             if key == "scoreboard":
                 return _usage(key) + "\n/scoreboard objectives add <id> <dummy|trigger> [name]\n/scoreboard objectives setdisplay sidebar [id]\n/scoreboard players set <holder> <id> <score>\n/scoreboard players enable @s <id>"
             if key == "execute":
-                return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait"
+                return _usage(key) + "\n/execute if score @s points matches 1.. run say Ready\n/execute unless entity @s[tag=ready] run say Wait\n/execute store result score @s clock run time query daytime\n/execute store success score @s found run scoreboard players get @s points"
             if key == "effect":
                 return _usage(key) + "\n" + tr("Efeitos disponíveis: %s.") % ", ".join(PlayerStats.EFFECTS)
             if key == "ride":
@@ -317,6 +325,22 @@ func _command(text: String, depth: int = 0) -> String:
     if key in ["scoreboard", "trigger", "execute", "tag"] and game.hunger_games:
         return tr("Placar e execução condicional só funcionam nos mundos solo comuns.")
     match key:
+        "perf":
+            return CommandPerf.apply(game, args)
+        "waypoint":
+            return CommandWaypoint.apply(game, args)
+        "tick":
+            return CommandTick.apply(game, args)
+        "version":
+            if args.size() != 1:
+                return _usage(key)
+            return tr("%s %s · Godot %s") % [
+                ProjectSettings.get_setting("application/config/name", "Cuboterra"),
+                ProjectSettings.get_setting("application/config/version", "?"),
+                Engine.get_version_info().get("string", "?"),
+            ]
+        "dialog":
+            return game.command_dialog.apply(game, args)
         "particle":
             return CommandParticle.apply(game, args)
         "clone":
@@ -386,6 +410,8 @@ func _command(text: String, depth: int = 0) -> String:
         "execute":
             if depth >= 4:
                 return tr("Comandos encadeados demais.")
+            if args.size() > 1 and args[1] == "store":
+                return _execute_store(args)
             var predicate: Array = _tags.predicate(args) if args.size() >= 3 and args[2] == "entity" else _scoreboard.predicate(args)
             if predicate.is_empty():
                 return _usage(key)
@@ -564,6 +590,48 @@ func _gamemode(args: PackedStringArray) -> String:
 func _available(command: String) -> bool:
     return not game.solo_spectator or command in SPECTATOR_COMMANDS or (command in ["gamemode", "spectate"] and game.command_spectator)
 
+func _daytime_ticks() -> int:
+    return posmod(roundi((game.sky.time_of_day - 0.25) * 24000.0), 24000)
+
+
+# An empty result means unsupported syntax; a recognized failing query is {result:0, success:0}.
+func _execute_query(args: PackedStringArray) -> Dictionary[String, int]:
+    if args.is_empty():
+        return {}
+    var raw := args[0].to_lower().trim_prefix("minecraft:")
+    var key := _canonical(raw)
+    var value: Variant = null
+    match key:
+        "scoreboard":
+            if args.size() != 5 or args[1] != "players" or args[2] != "get" or not _scoreboard.valid_holder(args[3]):
+                return {}
+            value = _scoreboard.query_score(args[3], args[4])
+        "time":
+            if args.size() != 3 or raw == "hora" or args[1].to_lower() != "query" or args[2].to_lower() != "daytime":
+                return {}
+            value = _daytime_ticks()
+        "experience":
+            if game.experience == null or args.size() != 4 or args[1] != "query":
+                return {}
+            value = game.experience.query_value(args[2], args[3])
+            if value == null:
+                return {}
+        _:
+            return {}
+    return {"result": int(value) if value != null else 0, "success": int(value != null)}
+
+
+func _execute_store(args: PackedStringArray) -> String:
+    if not game.started or game._leaving or game.player.spectator or game.stats.dead:
+        return tr("Comando indisponível. Use /help.")
+    if args.size() < 8 or args[2] not in ["result", "success"] or args[3] != "score" or args[6] != "run":
+        return _usage("execute")
+    var outcome := _execute_query(args.slice(7))
+    if outcome.is_empty():
+        return tr("O armazenamento aceita apenas consultas de placar, horário ou experiência.")
+    return _scoreboard.store_score(args[4], args[5], outcome[args[2]], game.hud, _usage("execute"))
+
+
 func _time(args: PackedStringArray, legacy: bool) -> String:
     if args.size() == 2:
         # /hora e /time no formato anterior aceitam horas, não ticks.
@@ -579,7 +647,7 @@ func _time(args: PackedStringArray, legacy: bool) -> String:
         var action := args[1].to_lower()
         var value := args[2].to_lower()
         if action == "query" and value == "daytime":
-            var daytime := posmod(roundi((game.sky.time_of_day - 0.25) * 24000.0), 24000)
+            var daytime := _daytime_ticks()
             return tr("Hora do mundo: %d ticks (%s).") % [daytime, game.sky.clock_text()]
         var presets := {"day": 1000, "noon": 6000, "night": 13000, "midnight": 18000}
         var ticks := int(presets[value]) if action == "set" and presets.has(value) else (int(value) if value.is_valid_int() else -1)
