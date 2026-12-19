@@ -2,6 +2,7 @@ extends RefCounted
 ## Optional, narrow TLS application frames. Never serialize Variants or commands.
 const SUBPROTOCOL := "cuboterra-lan-chat-v1"
 const TEAM_SUBPROTOCOL := "cuboterra-lan-chat-v2"
+const OPERATOR_SUBPROTOCOL := "cuboterra-lan-chat-v3"
 const USAGE := "/msg <host|guest-id> <message>"
 const MAGIC := 0x314d5443  # "CTM1", little endian
 const HEADER := 13
@@ -11,6 +12,10 @@ const REFUSED := 3
 const TEAM_REQUEST := 4
 const TEAM_DELIVERY := 5
 const TEAM_REFUSED := 6
+const OPERATOR_STATE := 7
+const OPERATOR_JOIN := 8
+const OPERATOR_LEAVE := 9
+const OPERATOR_RESULT := 10
 const TEAM_ID_MAX := 16
 const MAX_BYTES := 384
 const MAX_CHARS := 140

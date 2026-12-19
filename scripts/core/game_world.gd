@@ -298,6 +298,10 @@ func _exit_tree() -> void:
                 transport.team_message_received.disconnect(_on_lan_team_message)
             if transport.team_message_refused.is_connected(_on_lan_team_refusal):
                 transport.team_message_refused.disconnect(_on_lan_team_refusal)
+            if transport.team_operator_changed.is_connected(_on_lan_team_operator_changed):
+                transport.team_operator_changed.disconnect(_on_lan_team_operator_changed)
+            if transport.team_operator_result.is_connected(_on_lan_team_operator_result):
+                transport.team_operator_result.disconnect(_on_lan_team_operator_result)
             if transport.remote_pose.is_connected(_on_lan_remote_pose):
                 transport.remote_pose.disconnect(_on_lan_remote_pose)
             if transport.remote_left.is_connected(_on_lan_remote_left):
@@ -327,6 +331,8 @@ func _bind_lan_world() -> void:
     Lan.private_message_refused.connect(_on_lan_private_refusal)
     Lan.team_message_received.connect(_on_lan_team_message)
     Lan.team_message_refused.connect(_on_lan_team_refusal)
+    Lan.team_operator_changed.connect(_on_lan_team_operator_changed)
+    Lan.team_operator_result.connect(_on_lan_team_operator_result)
     Lan.remote_pose.connect(_on_lan_remote_pose)
     Lan.remote_left.connect(_on_lan_remote_left)
     if _lan_build_enabled:
@@ -366,6 +372,18 @@ func _on_lan_team_message(from_id: int, team_id: String, text: String) -> void:
 func _on_lan_team_refusal() -> void:
     if _lan_mode and started and not _leaving and is_instance_valid(chat):
         chat.record_lan_notice(tr("Mensagem de equipe indisponível. Confira sua equipe ou tente novamente."))
+
+
+func _on_lan_team_operator_changed(enabled: bool) -> void:
+    if _lan_mode and started and not _leaving and is_instance_valid(chat):
+        chat.record_lan_notice(tr("Você recebeu permissão para organizar equipes. Use /help team.") if enabled \
+            else tr("Sua permissão para organizar equipes foi revogada."))
+
+
+func _on_lan_team_operator_result(error: int) -> void:
+    if _lan_mode and started and not _leaving and is_instance_valid(chat):
+        chat.record_lan_notice(tr("O anfitrião atualizou a equipe.") if error == OK \
+            else tr("O anfitrião recusou o pedido. Confira a equipe, o visitante ou sua permissão."))
 
 
 func _send_lan_pose() -> void:

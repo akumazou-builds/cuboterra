@@ -117,6 +117,18 @@ func _host() -> bool:
             and "/teammsg" in _submit(game, "/help") and "/team <add" in game.chat._entries.back(),
             "native chat Tab and /help discover host commands"):
         return false
+    if not _check(_complete(game, "/minecraft:o") == "/minecraft:op "
+            and _complete(game, "/deo") == "/deop "
+            and "/op <guest-id>" in _submit(game, "/help")
+            and tr("Autoriza ou revoga apenas a organização de equipes nesta conexão LAN, sem acesso à moderação ou ao mundo.") in _submit(game, "/help minecraft:deop"),
+            "op/deop discovery, complete usage and restricted scope are visible to host"):
+        return false
+    if not _check(_submit(game, "/op @s") == game.chat.LAN_TEAM_GRANT_USAGE
+            and _submit(game, "/op 1") == game.chat.LAN_TEAM_GRANT_USAGE
+            and _submit(game, "/op 42 extra") == game.chat.LAN_TEAM_GRANT_USAGE
+            and _submit(game, "/deop 42") == tr("Não foi possível alterar o operador. Use /list e escolha um visitante compatível.")
+            and not lan.local_team_operator(), "op rejects host, malformed, and nonexistent targets"):
+        return false
     if not _check(_submit(game, "/team add builders") == tr(TEAM_UPDATED)
             and "builders" in _submit(game, "/team list")
             and _submit(game, "/team join builders @s") == tr(TEAM_UPDATED), "host creates, lists and joins team via @s"):

@@ -13,6 +13,8 @@ signal private_message_received(from_id: int, text: String)
 signal private_message_refused
 signal team_message_received(from_id: int, team_id: String, text: String)
 signal team_message_refused
+signal team_operator_changed(enabled: bool)
+signal team_operator_result(error: int)
 signal lan_player_departing(peer_id: int, key: String, position: Vector3, yaw: float)
 
 enum Role { IDLE, HOST, GUEST }
@@ -85,6 +87,10 @@ var _last_delivery_us: Dictionary[int, int] = {}
 # Estado de roteamento do anfitrião: não é replicado nem vai ao save.
 var _session_teams: Dictionary[String, bool] = {}
 var _team_members: Dictionary[int, Dictionary] = {}
+var _team_operators: Dictionary[int, Vector2i] = {} # (connection epoch, grant generation)
+var _operator_grant := 0
+var _next_operator_grant := 1
+var _last_operator_us: Dictionary[int, int] = {}
 
 
 func _ready() -> void:
@@ -226,7 +232,7 @@ func join(address: String, port: int, invite: String = "") -> Error:
 
 static func _new_websocket() -> WebSocketMultiplayerPeer:
     var socket := WebSocketMultiplayerPeer.new()
-    socket.supported_protocols = PackedStringArray([Messages.TEAM_SUBPROTOCOL, Messages.SUBPROTOCOL, "cuboterra-lan-v3"])
+    socket.supported_protocols = PackedStringArray([Messages.OPERATOR_SUBPROTOCOL, Messages.TEAM_SUBPROTOCOL, Messages.SUBPROTOCOL, "cuboterra-lan-v3"])
     return socket
 
 
@@ -325,7 +331,15 @@ func _selected_message_protocol(id: int) -> String:
 
 func _message_connection(id: int) -> bool:
     var protocol := _selected_message_protocol(id)
-    return protocol == Messages.SUBPROTOCOL or protocol == Messages.TEAM_SUBPROTOCOL
+    return protocol in [Messages.SUBPROTOCOL, Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL]
+
+
+func _team_connection(id: int) -> bool:
+    return _selected_message_protocol(id) in [Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL]
+
+
+func _operator_connection(id: int) -> bool:
+    return _selected_message_protocol(id) == Messages.OPERATOR_SUBPROTOCOL
 
 
 func local_messages_allowed() -> bool:
@@ -402,7 +416,7 @@ func local_team_chat_allowed() -> bool:
         return false
     if _role == Role.HOST:
         return local_messages_allowed()
-    return _role == Role.GUEST and _accepted and _selected_message_protocol(HOST_ID) == Messages.TEAM_SUBPROTOCOL
+    return _role == Role.GUEST and _accepted and _team_connection(HOST_ID)
 
 
 ## Só o anfitrião pode consultar ou administrar equipes da sessão.
@@ -427,7 +441,7 @@ func team_peer_ids() -> PackedInt32Array:
 
 func _is_team_peer(id: int) -> bool:
     return id == HOST_ID or (_message_epoch(id) > 0 and not peer_profile_key(id).is_empty() \
-        and _selected_message_protocol(id) == Messages.TEAM_SUBPROTOCOL)
+        and _team_connection(id))
 
 
 func team_admin(action: String, team_id: String, peer_id: int) -> Error:
@@ -458,6 +472,123 @@ func team_admin(action: String, team_id: String, peer_id: int) -> Error:
         _:
             return ERR_INVALID_PARAMETER
     return OK
+
+
+## OP is authority over two exact team membership operations, never general commands.
+func local_team_operator() -> bool:
+    return _role == Role.GUEST and _operator_grant > 0 and local_team_chat_allowed() and _operator_connection(HOST_ID)
+
+
+func _operator_eligible(id: int) -> bool:
+    return id > HOST_ID and _is_team_peer(id) and _operator_connection(id)
+
+
+func _operator_active(id: int) -> bool:
+    return _operator_eligible(id) and _team_operators.get(id, Vector2i.ZERO).x == _message_epoch(id)
+
+
+func team_operator_peer_ids() -> PackedInt32Array:
+    var ids := PackedInt32Array()
+    if local_admin_allowed() and local_team_chat_allowed():
+        for id: int in active_peer_ids():
+            if _operator_eligible(id):
+                ids.append(id)
+        ids.sort()
+    return ids
+
+
+func set_team_operator(peer_id: int, enabled: bool) -> Error:
+    if not local_admin_allowed() or not local_team_chat_allowed():
+        return ERR_UNAUTHORIZED
+    if not _operator_eligible(peer_id):
+        return ERR_DOES_NOT_EXIST
+    if enabled and _operator_active(peer_id):
+        return ERR_ALREADY_EXISTS
+    if not enabled:
+        if not _team_operators.erase(peer_id):
+            return ERR_DOES_NOT_EXIST
+        # Revocation is authoritative even if the guest disconnects before notice.
+        _message_packet_to(peer_id, Messages.envelope(Messages.OPERATOR_STATE, 0, 0, ""))
+        return OK
+    if _next_operator_grant > Messages.MAX_PEER:
+        return ERR_UNAVAILABLE
+    var grant := _next_operator_grant
+    var status := _message_packet_to(peer_id, Messages.envelope(Messages.OPERATOR_STATE, grant, 0, ""))
+    if status == OK:
+        _team_operators[peer_id] = Vector2i(_message_epoch(peer_id), grant)
+        _next_operator_grant += 1
+    return status
+
+
+func request_operator_team(action: String, team_id: String, peer_id: int) -> Error:
+    if not local_team_operator():
+        return ERR_UNAUTHORIZED
+    if peer_id <= HOST_ID or peer_id > Messages.MAX_PEER or peer_id == multiplayer.get_unique_id():
+        return ERR_INVALID_PARAMETER
+    var epoch := _message_epoch(peer_id)
+    if epoch <= 0:
+        return ERR_DOES_NOT_EXIST
+    var kind := Messages.OPERATOR_LEAVE
+    if action == "join" and Messages.valid_team_id(team_id):
+        kind = Messages.OPERATOR_JOIN
+    elif action != "leave" or not team_id.is_empty():
+        return ERR_INVALID_PARAMETER
+    if not _allow_message_rate(_last_operator_us, multiplayer.get_unique_id(), Messages.MESSAGE_INTERVAL_US):
+        return ERR_BUSY
+    var data := Messages.envelope(kind, peer_id, epoch, "")
+    data.resize(Messages.HEADER + 4)
+    data.encode_u32(Messages.HEADER, _operator_grant)
+    data.append_array(team_id.to_ascii_buffer())
+    return _message_packet_to(HOST_ID, data)
+
+
+func _apply_operator_membership(source: int, grant: int, target: int, epoch: int, join: bool, team_id: String) -> Error:
+    if not _operator_active(source) or _team_operators[source].y != grant \
+            or target == source or target <= HOST_ID or _operator_active(target):
+        return ERR_UNAUTHORIZED
+    if not _operator_eligible(target) or _message_epoch(target) != epoch:
+        return ERR_DOES_NOT_EXIST
+    if join:
+        if not _session_teams.has(team_id):
+            return ERR_DOES_NOT_EXIST
+        _team_members[target] = {"team": team_id, "epoch": epoch}
+    elif not _team_members.erase(target):
+        return ERR_DOES_NOT_EXIST
+    return OK
+
+
+func _on_operator_packet(peer_id: int, data: PackedByteArray) -> void:
+    if not _operator_connection(peer_id):
+        return
+    var kind := data[4]
+    var id := data.decode_u32(5)
+    var epoch := data.decode_u32(9)
+    if _role == Role.HOST:
+        if kind not in [Messages.OPERATOR_JOIN, Messages.OPERATOR_LEAVE] or not _operator_eligible(peer_id) \
+                or not _allow_message_rate(_last_operator_us, peer_id, Messages.MESSAGE_INTERVAL_US):
+            return
+        if id > Messages.MAX_PEER or epoch <= 0 or epoch > Messages.MAX_PEER or data.size() < Messages.HEADER + 4:
+            return
+        var grant := data.decode_u32(Messages.HEADER)
+        var joined := kind == Messages.OPERATOR_JOIN
+        var body := data.slice(Messages.HEADER + 4)
+        if (joined and (body.is_empty() or body.size() > Messages.TEAM_ID_MAX)) or (not joined and not body.is_empty()):
+            return
+        var team_id := ""
+        if joined:
+            team_id = body.get_string_from_ascii()
+            if not Messages.valid_team_id(team_id) or team_id.to_ascii_buffer() != body:
+                return
+        var status := _apply_operator_membership(peer_id, grant, id, epoch, joined, team_id)
+        _message_packet_to(peer_id, Messages.envelope(Messages.OPERATOR_RESULT, status, 0, ""))
+    elif _role == Role.GUEST and _accepted and peer_id == HOST_ID and data.size() == Messages.HEADER and epoch == 0:
+        if kind == Messages.OPERATOR_STATE and id <= Messages.MAX_PEER:
+            var changed := (id > 0) != (_operator_grant > 0)
+            _operator_grant = id
+            if changed:
+                team_operator_changed.emit(id > 0)
+        elif kind == Messages.OPERATOR_RESULT and id in [OK, ERR_UNAUTHORIZED, ERR_DOES_NOT_EXIST]:
+            team_operator_result.emit(id)
 
 
 func _active_team(peer_id: int) -> String:
@@ -510,7 +641,7 @@ func _route_team_message(source: int, text: String) -> Error:
 
 
 func _on_team_packet(peer_id: int, data: PackedByteArray) -> void:
-    if _selected_message_protocol(peer_id) != Messages.TEAM_SUBPROTOCOL:
+    if not _team_connection(peer_id):
         return
     var kind := data[4]
     if _role == Role.HOST:
@@ -545,6 +676,9 @@ func _on_message_packet(peer_id: int, data: PackedByteArray) -> void:
     if not (Messages.has_header(data) or Messages.has_team_delivery_header(data)) or not _message_connection(peer_id):
         return
     var kind := data[4]
+    if kind >= Messages.OPERATOR_STATE and kind <= Messages.OPERATOR_RESULT:
+        _on_operator_packet(peer_id, data)
+        return
     if kind in [Messages.TEAM_REQUEST, Messages.TEAM_DELIVERY, Messages.TEAM_REFUSED]:
         _on_team_packet(peer_id, data)
         return
@@ -828,6 +962,11 @@ func _reset() -> void:
     _last_delivery_us.clear()
     _session_teams.clear()
     _team_members.clear()
+    _team_operators.clear()
+    _last_operator_us.clear()
+    var was_operator := _operator_grant > 0
+    _operator_grant = 0
+    _next_operator_grant = 1
     _build_enabled = false
     _terrain_edits.clear()
     _guest_identity = ""
@@ -846,6 +985,8 @@ func _reset() -> void:
             if multiplayer is SceneMultiplayer:
                 (multiplayer as SceneMultiplayer).server_relay = _old_relay
         peer.close()
+    if was_operator:
+        team_operator_changed.emit(false)
     _resetting = false
     for id: int in ids:
         remote_left.emit(id)
@@ -921,6 +1062,8 @@ func _drop_member(id: int) -> void:
     _last_message_us.erase(id)
     _last_delivery_us.erase(id)
     _team_members.erase(id)
+    _team_operators.erase(id)
+    _last_operator_us.erase(id)
 
 
 func _on_connected_to_server() -> void:

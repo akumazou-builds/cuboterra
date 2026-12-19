@@ -54,6 +54,16 @@ for current guest IDs. `@s` is the host in this LAN administration syntax.
 only to the sender and connected teammates. The host relays messages and
 can read them at the transport level; this is not guest-to-guest
 end-to-end encryption. The lobby does not have a public chat.
+Only the host can grant or revoke **team organizer** using
+`/op <guest-id>` and `/deop <guest-id>` on an admitted compatible guest.
+The organizer can request only `/team join <id> <guest-id>` and
+`/team leave <guest-id>` for a different, ordinary, compatible guest.
+Organizers cannot target themselves, the host or another organizer, and
+cannot create or delete teams, grant roles, change admission, moderate,
+save, stop the lobby or run solo commands. Leaving or reconnecting clears
+the grant; revoking the grant does not change team assignments already
+made. The host checks permission when handling each request.
+
 Team assignments last only for the current connection/session: reconnecting
 requires the host to assign the visitor again, and reopening the lobby
 starts with no teams. Older clients still use compatible private messages

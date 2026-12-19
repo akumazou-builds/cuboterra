@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona `/op` e `/deop` no anfitrião LAN para delegar, só durante a conexão, a atribuição de hóspedes comuns a equipes. Não delega moderação nem controle do servidor.
+
 - Adiciona chat de equipe na LAN (`/teammsg` e `/tm`). O anfitrião organiza as equipes da sessão e as mensagens não vão para o chat geral.
 
 - Adiciona `/reload` às rotinas nativas e `/whitelist` à LAN persistente com convites.

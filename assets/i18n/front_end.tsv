@@ -1665,3 +1665,15 @@ Equipes nesta sessão LAN: %s.	Teams in this LAN session: %s.	Equipos en esta se
 Equipes da sessão LAN atualizadas.	LAN session teams updated.	Se han actualizado los equipos de la sesión LAN.	局域网会话的队伍已更新。
 Não foi possível atualizar as equipes. Confira /team list e /list.	Could not update teams. Check /team list and /list.	No se han podido actualizar los equipos. Consulta /team list y /list.	无法更新队伍。请查看 /team list 和 /list。
 Equipe %s · %s: %s	Team %s · %s: %s	Equipo %s · %s: %s	队伍 %s · %s：%s
+Você só pode mudar a equipe de outros visitantes comuns nesta sessão LAN.	You may only change the team of other regular guests in this LAN session.	Solo puedes cambiar el equipo de otros invitados normales en esta sesión LAN.	你只能更改此局域网会话中其他普通访客的队伍。
+Autoriza ou revoga apenas a organização de equipes nesta conexão LAN, sem acesso à moderação ou ao mundo.	Grants or revokes team management for this LAN connection only, with no moderation or world access.	Concede o revoca solo la gestión de equipos para esta conexión LAN, sin acceso a la moderación ni al mundo.	仅授予或撤销此局域网连接的队伍管理权限，不授予管理或世界访问权限。
+Operador de equipes concedido a %d nesta conexão LAN.	Team operator granted to %d for this LAN connection.	Permiso de operador de equipos concedido a %d para esta conexión LAN.	已在此局域网连接中向 %d 授予队伍操作员权限。
+Operador de equipes revogado de %d nesta conexão LAN.	Team operator revoked from %d for this LAN connection.	Permiso de operador de equipos revocado a %d para esta conexión LAN.	已在此局域网连接中撤销 %d 的队伍操作员权限。
+Não foi possível alterar o operador. Use /list e escolha um visitante compatível.	Could not change the team operator. Use /list and choose a compatible guest.	No se ha podido cambiar el operador de equipos. Usa /list y elige un invitado compatible.	无法更改队伍操作员。请使用 /list 并选择兼容的访客。
+Pedido de equipe enviado ao anfitrião.	Team request sent to the host.	Solicitud de equipo enviada al anfitrión.	队伍请求已发送给主机。
+Aguarde um momento antes de enviar outro pedido de equipe.	Wait a moment before sending another team request.	Espera un momento antes de enviar otra solicitud de equipo.	请稍等再发送下一条队伍请求。
+Pedido de equipe indisponível. Confira sua permissão ou tente novamente.	Team request unavailable. Check your permission or try again.	Solicitud de equipo no disponible. Comprueba tus permisos o inténtalo de nuevo.	队伍请求不可用。请检查你的权限或重试。
+Você recebeu permissão para organizar equipes. Use /help team.	You may now manage team assignments. Use /help team.	Ya puedes gestionar las asignaciones de equipos. Usa /help team.	你现在可以管理队伍分配。请使用 /help team。
+Sua permissão para organizar equipes foi revogada.	Your team management permission was revoked.	Se han revocado tus permisos para gestionar equipos.	你的队伍管理权限已被撤销。
+O anfitrião atualizou a equipe.	The host updated the team.	El anfitrión ha actualizado el equipo.	主机已更新队伍。
+O anfitrião recusou o pedido. Confira a equipe, o visitante ou sua permissão.	The host declined the request. Check the team, the guest, or your permission.	El anfitrión ha rechazado la solicitud. Comprueba el equipo, el invitado o tus permisos.	主机拒绝了此请求。请检查队伍、访客或你的权限。
