@@ -93,6 +93,13 @@ var experience: ExperienceScript
 var hunger_games: bool = false
 var spectator: bool = false
 var solo_spectator: bool = false
+var command_spectator: bool = false
+var _spectator_pos := Vector3.ZERO
+var _spectator_yaw := 0.0
+var _spectator_pitch := 0.0
+var _spectator_camera := 0
+var _spectator_restore_flight := false
+var _validate_spectator_anchor_on_load := false
 var furnaces: Dictionary = {}
 var _furnaces_by_chunk := {}
 var _active_furnaces := {}
@@ -624,6 +631,7 @@ func _build_player() -> void:
         if pdata.has("pos") and not bool(pdata.get("dead", false)):
             var p: Array = pdata["pos"]
             _start_pos = Vector3(float(p[0]), float(p[1]), float(p[2]))
+            _validate_spectator_anchor_on_load = not _lan_mode and not hunger_games and not solo_spectator and pdata.get("validate_spectator_anchor", false) == true
             _needs_ground = false
             player.rotation.y = float(pdata.get("yaw", 0.0))
             player.head.rotation.x = float(pdata.get("pitch", 0.0))
@@ -821,8 +829,9 @@ func _process(delta: float) -> void:
         sky.underwater = player.head_in_water
         return
     _tick_furnaces(delta)
-    play_time += delta
-    stats.tick(delta, difficulty)
+    if not command_spectator:
+        play_time += delta
+        stats.tick(delta, difficulty)
     sky.underwater = player.head_in_water
     if _autosave_running:
         _advance_autosave()
@@ -912,6 +921,13 @@ func _check_ready() -> void:
             _loading_elapsed = 0.0
             return
         _command_spawn_candidates.clear()
+    if _validate_spectator_anchor_on_load:
+        _validate_spectator_anchor_on_load = false
+        if not _safe_spectator_anchor(_start_pos, false):
+            _start_pos = _legacy_spawn_position()
+            _needs_ground = true
+            _loading_elapsed = 0.0
+            return
     if _needs_ground:
         _resolve_ground_spawn()
     if hunger_games and not bool(meta.get("hg_structure",false)):
@@ -1083,6 +1099,81 @@ func set_difficulty(level: int) -> void:
     mobs.set_level(level)
     if not creative:
         hud._mode_label.text = tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[level])
+
+
+func command_change_mode(mode: int) -> String:
+    if _lan_mode or hunger_games or not started or _leaving or stats.dead or (solo_spectator and not command_spectator):
+        return tr("Comando indisponível. Use /help.")
+    if mode == Ids.MODE_SPECTATOR:
+        if command_spectator:
+            return tr("Modo: %s.") % tr("Espectador")
+        if is_instance_valid(mobs.encounter_actor) or is_instance_valid(mobs.practice_actor):
+            return tr("Encerre o encontro com o chefe antes de entrar no modo espectador.")
+        if player.frozen or player.seated or is_instance_valid(player.mount) or not _safe_spectator_anchor(player.global_position):
+            return tr("Fique de pé em piso seco e livre antes de entrar no modo espectador.")
+        _spectator_pos = player.global_position
+        _spectator_yaw = player.rotation.y
+        _spectator_pitch = player.head.rotation.x
+        _spectator_camera = player.camera_view
+        _spectator_restore_flight = player.flying
+        command_spectator = true
+        solo_spectator = true
+        spectator = true
+        world.contacts.remove(player.body)
+        interaction.cancel_pending_input()
+        stats.enabled = false
+        if is_instance_valid(industry):
+            industry.actor_moved(_spectator_pos, false)
+        player.set_command_spectator_view(true, 0)
+        player.teleport(_spectator_pos)
+        hud.refresh_spectator_mode()
+        return tr("Modo: %s.") % tr("Espectador")
+    if mode not in [Ids.MODE_SURVIVAL, Ids.MODE_CREATIVE]:
+        return tr("Comando indisponível. Use /help.")
+    if command_spectator:
+        if not _safe_spectator_anchor(_spectator_pos):
+            return tr("Volte para perto do ponto de entrada (%.1f, %.1f, %.1f). O piso precisa estar carregado, seco e desobstruído.") % [_spectator_pos.x, _spectator_pos.y, _spectator_pos.z]
+        command_spectator = false
+        solo_spectator = false
+        spectator = false
+        player.set_command_spectator_view(false, _spectator_camera)
+        player.rotation.y = _spectator_yaw
+        player.head.rotation.x = _spectator_pitch
+        player.teleport(_spectator_pos)
+        set_command_mode(mode == Ids.MODE_CREATIVE)
+        player.flying = creative and _spectator_restore_flight
+        hud.refresh_spectator_mode()
+    else:
+        set_command_mode(mode == Ids.MODE_CREATIVE)
+    return tr("Modo: %s.") % tr("Criativo" if creative else "Sobrevivência")
+
+
+func _safe_spectator_anchor(at: Vector3, require_active: bool = true) -> bool:
+    if not at.is_finite() or at.y < 1.0 or at.y > 126.0:
+        return false
+    # Use the standing body regardless of whether the player was crouching.
+    var body = player.body
+    var original_height: float = body.height
+    body.height = 1.8
+    var safe := _spectator_clear(body, at, require_active)
+    body.height = original_height
+    return safe
+
+
+func _spectator_clear(body, at: Vector3, require_active: bool) -> bool:
+    for x in range(floori(at.x - body.half_w), floori(at.x + body.half_w) + 1):
+        for z in range(floori(at.z - body.half_w), floori(at.z + body.half_w) + 1):
+            var ch = world.chunks.get(Vector2i(x >> 4, z >> 4))
+            if ch == null or ch.state != 1 or ch.storage_error != OK or (require_active and not ch.simulating):
+                return false
+            for y in range(floori(at.y - .06), ceili(at.y + body.height)):
+                if Ids.is_water(world.get_block(x, y, z)):
+                    return false
+                if require_active and y >= floori(at.y + .001) and mobs.cell_blocked(Vector3i(x, y, z)):
+                    return false
+    if body.overlaps(world, at) or not body.overlaps(world, at - Vector3.UP * .06):
+        return false
+    return world.contacts.contact(body, at) == null
 
 
 func set_command_mode(enable_creative: bool) -> void:
@@ -1322,7 +1413,7 @@ func _sync_enchantment_movement() -> void:
 
 
 func _on_enchantment_moved(at: Vector3) -> void:
-    if not started or _leaving:
+    if not started or _leaving or command_spectator:
         return
     var biome := _enchantment_biome(at)
     var provider: String = EnchantmentQuest.provider_for(_enchantment_quest)
@@ -1576,7 +1667,9 @@ func _restore_world_entities() -> void:
         player.moved_cell.connect(_on_industrial_moved)
         player.jumped.connect(func(): industry.actor_moved(player.global_position, false))
         player.landed.connect(func(_distance: float): _on_industrial_moved(player.global_position))
-        player.teleported.connect(func(at: Vector3): industry.actor_moved(at, false))
+        player.teleported.connect(func(at: Vector3):
+            if not command_spectator:
+                industry.actor_moved(at, false))
     interaction.paintings.restore(ents)
     for key in ents:
         if key in [ENERGY_ENTITY_KEY, BREWING_ENTITY_KEY, INDUSTRIAL_ENTITY_KEY, RAILWAY_ENTITY_KEY]:
@@ -1664,7 +1757,7 @@ func _on_brewing_menu_closed() -> void:
 
 
 func _on_industrial_moved(at: Vector3) -> void:
-    if is_instance_valid(industry):
+    if is_instance_valid(industry) and not command_spectator:
         var standing: bool = player.body.on_floor and not player.flying and not player.spectator and not is_instance_valid(player.mount)
         industry.actor_moved(at, standing)
 
@@ -1768,15 +1861,20 @@ func save_game() -> bool:
     var restore: Dictionary = inv_ui.storage_return()
     if started:
         var p: Vector3 = player.seat_exit if player.seated else player.global_position
+        if command_spectator:
+            p = _spectator_pos
         meta["player"] = {
-            "pos": [p.x, p.y, p.z], "yaw": player.rotation.y, "pitch": player.head.rotation.x,
+            "pos": [p.x, p.y, p.z], "yaw": _spectator_yaw if command_spectator else player.rotation.y,
+            "pitch": _spectator_pitch if command_spectator else player.head.rotation.x,
             "health": stats.health, "hunger": stats.hunger, "air": stats.air,
-            "flying": player.flying, "inventory": inventory.serialize(), "heat": inventory.furnace_heat,
+            "flying": _spectator_restore_flight if command_spectator else player.flying, "inventory": inventory.serialize(), "heat": inventory.furnace_heat,
             "selected": interaction.selected, "active_hand": interaction.active_hand, "dead": stats.dead,
             "craft_recovery": inv_ui.recovery_stacks(restore.is_empty()),
             "brewing_effects": stats.save_brewing_effects(),
-            "command_effects": stats.save_command_effects() if not hunger_games and not solo_spectator else {},
+            "command_effects": stats.save_command_effects() if not hunger_games and (not solo_spectator or command_spectator) else {},
         }
+        if command_spectator:
+            meta["player"]["validate_spectator_anchor"] = true
     if _enchantment_enabled() and (meta.has(EnchantmentQuest.SAVE_KEY) or EnchantmentQuest.is_active(_enchantment_quest)):
         # O estado e o inventário são publicados juntos no manifesto do mundo.
         meta[EnchantmentQuest.SAVE_KEY] = EnchantmentQuest.sanitize(_enchantment_quest)
@@ -1791,7 +1889,7 @@ func save_game() -> bool:
             meta[CommandAttribute.SAVE_KEY] = stats.command_movement_speed
     if _command_world_border != null and _command_world_border.active:
         meta[WorldBorderScript.SAVE_KEY] = _command_world_border.save_state()
-    meta["spectator"] = spectator
+    meta["spectator"] = spectator and not command_spectator
     meta["time_of_day"] = sky.time_of_day
     meta["difficulty"] = difficulty
     meta["difficulty_v2"] = true

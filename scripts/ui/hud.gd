@@ -209,7 +209,7 @@ func _build_experience() -> void:
 func _refresh_experience() -> void:
     var level: int = _experience.level
     var points: int = _experience.points
-    var shown := level > 0 or points > 0
+    var shown: bool = not game.solo_spectator and (level > 0 or points > 0)
     _xp_bar.visible = shown
     _xp_level.visible = shown
     if not shown:
@@ -247,6 +247,15 @@ func _on_selected_changed(_i: int) -> void:
     var s = game.inventory.get_stack(game.interaction.active_slot())
     _name_label.text = "" if s == null else ItemDB.item_name(s.id)
     _name_t = 2.0
+
+
+func refresh_spectator_mode() -> void:
+    _hotbar[0].get_parent().visible = not game.solo_spectator
+    _name_label.visible = not game.solo_spectator
+    _mode_label.text = tr("Espectador") if game.solo_spectator else (tr("Criativo") if game.creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty]))
+    if _experience != null:
+        _refresh_experience()
+    refresh_stats()
 
 
 func refresh_stats() -> void:

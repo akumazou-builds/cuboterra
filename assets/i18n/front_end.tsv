@@ -1421,3 +1421,18 @@ Espalhado para %.1f, %.1f, %.1f.	Spread to %.1f, %.1f, %.1f.	Dispersado a %.1f, 
 Não há superfície seca, livre e carregada nesse raio.	No clear, dry, loaded surface within that radius.	No hay ninguna superficie seca, despejada y cargada en ese radio.	该半径内没有已加载且干燥空旷的地面。
 Sem espaço para todo o saque; nada foi entregue.	Not enough room for all loot; nothing was delivered.	No hay espacio para todo el botín; no se entregó nada.	背包空间不足，未发放任何战利品。
 Você recebeu %d itens da tabela de saque da vila.	You received %d items from the village loot table.	Recibiste %d objetos de la tabla de botín de la aldea.	你获得了村庄战利品表中的 %d 件物品。
+Dados do jogador: %s.	Player data: %s.	Datos del jugador: %s.	玩家数据：%s。
+Caminho indisponível. Use Health, foodLevel, XpLevel, Pos ou Rotation.	Path unavailable. Use Health, foodLevel, XpLevel, Pos, or Rotation.	Ruta no disponible. Usa Health, foodLevel, XpLevel, Pos o Rotation.	此路径不可用。请使用 Health、foodLevel、XpLevel、Pos 或 Rotation。
+Dados %s (escalados): %d.	Data %s (scaled): %d.	Datos %s (escalados): %d.	数据 %s（缩放后）：%d。
+Dados %s: %s.	Data %s: %s.	Datos %s: %s.	数据 %s：%s。
+Fique de pé em piso seco e livre antes de entrar no modo espectador.	Stand on clear, dry ground before entering spectator mode.	Ponte de pie sobre suelo seco y despejado antes de entrar en modo espectador.	进入旁观模式前，请站在干燥且空旷的地面上。
+Volte para perto do ponto de entrada (%.1f, %.1f, %.1f). O piso precisa estar carregado, seco e desobstruído.	Return near the entry point (%.1f, %.1f, %.1f). The ground must be loaded, dry, and unobstructed.	Vuelve cerca del punto de entrada (%.1f, %.1f, %.1f). El suelo debe estar cargado, seco y despejado.	请返回入口点（%.1f、%.1f、%.1f）附近。地面必须已加载、干燥且无障碍。
+Encerre o encontro com o chefe antes de entrar no modo espectador.	End the boss encounter before entering spectator mode.	Termina el encuentro con el jefe antes de entrar en modo espectador.	进入旁观模式前，请先结束首领战。
+A colocação de elementos naturais só funciona no Criativo solo.	Placing natural features requires single-player Creative mode.	Colocar elementos naturales requiere el modo Creativo individual.	放置自然特征仅限单人创造模式。
+Elemento desconhecido. Use cuboterra:giant_mushroom.	Unknown feature. Use cuboterra:giant_mushroom.	Elemento desconocido. Usa cuboterra:giant_mushroom.	未知特征。请使用 cuboterra:giant_mushroom。
+Coordenadas de /place fora do limite de construção.	/place coordinates are outside the building limits.	Las coordenadas de /place exceden los límites de construcción.	/place 坐标超出建造范围。
+O cogumelo precisa de grama, terra ou micélio exposto no solo carregado.	The mushroom needs exposed grass, dirt, or mycelium on loaded ground.	El hongo necesita césped, tierra o micelio al descubierto en suelo cargado.	蘑菇需要位于已加载地面上的裸露草方块、泥土或菌丝体。
+O cogumelo precisa de espaço livre, carregado e a céu aberto.	The mushroom needs clear, loaded space open to the sky.	El hongo necesita espacio libre, cargado y a cielo abierto.	蘑菇需要已加载且露天的空旷空间。
+A colocação foi desfeita após uma alteração no terreno.	Placement was rolled back after a terrain change.	Se revirtió la colocación tras un cambio en el terreno.	地形发生变化，已撤销放置。
+A colocação foi interrompida; células protegidas não foram desfeitas.	Placement was interrupted; protected cells were not reverted.	Se interrumpió la colocación; no se revirtieron las celdas protegidas.	放置已中断，受保护的方块未被撤销。
+Cogumelo gigante colocado: %d blocos.	Giant mushroom placed: %d blocks.	Hongo gigante colocado: %d bloques.	已放置巨型蘑菇：%d 个方块。

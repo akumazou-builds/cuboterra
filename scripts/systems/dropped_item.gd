@@ -56,7 +56,7 @@ func _physics_process(delta: float) -> void:
         queue_free()
         return
     var attracted: bool = false
-    if age >= pickup_delay and player != null and inventory != null:
+    if age >= pickup_delay and is_instance_valid(player) and not player.command_spectator_view and inventory != null:
         var to_p: Vector3 = (player.global_position + Vector3(0.0, 0.9, 0.0)) - global_position
         var dist_squared: float = to_p.length_squared()
         if dist_squared < 0.75 * 0.75:

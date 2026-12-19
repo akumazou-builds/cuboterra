@@ -75,6 +75,7 @@ var stats = null
 var inventory = null
 var active_left: bool = false
 var spectator: bool = false
+var command_spectator_view: bool = false
 var mount: Node3D
 var transport_push := Callable()
 var _swing_left: bool = false
@@ -253,6 +254,26 @@ func dismount() -> void:
 
 func eye_position() -> Vector3:
     return head.global_position
+
+
+func set_command_spectator_view(enabled: bool, saved_camera: int) -> void:
+    command_spectator_view = enabled
+    spectator = enabled
+    flying = enabled
+    camera_view = 0 if enabled else saved_camera
+    _avatar.visible = not enabled and camera_view != 0
+    sneaking = false
+    body.height = 1.8
+    body.on_floor = false
+    body.blocked_x = false
+    body.blocked_y = false
+    body.blocked_z = false
+    body.border_blocked_x = false
+    body.border_blocked_z = false
+    guard_slot = -1
+    _refresh_left_visibility()
+    _update_camera()
+    refresh_torch()
 
 
 func cycle_camera() -> void:
@@ -1177,7 +1198,7 @@ func _physics_process(delta: float) -> void:
             push.z = 0.0
         if not push.is_zero_approx():
             transport_push.call(body.pos, push.normalized())
-    if report_moved_cell:
+    if report_moved_cell and not command_spectator_view:
         var cell := Vector3i(body.pos.floor())
         if cell != _reported_cell:
             _reported_cell = cell

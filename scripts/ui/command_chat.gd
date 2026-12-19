@@ -5,7 +5,9 @@ signal closed
 
 const CommandParticle = preload("res://scripts/systems/command_particle.gd")
 const CommandClone = preload("res://scripts/systems/command_clone.gd")
+const CommandPlace = preload("res://scripts/systems/command_place.gd")
 const CommandLoot = preload("res://scripts/systems/command_loot.gd")
+const CommandData = preload("res://scripts/systems/command_data.gd")
 const CommandSpreadPlayers = preload("res://scripts/systems/command_spread_players.gd")
 const CommandStopwatch = preload("res://scripts/systems/command_stopwatch.gd")
 const CommandRotate = preload("res://scripts/systems/command_rotate.gd")
@@ -45,10 +47,12 @@ const COMMANDS := {
     "bossbar": "/bossbar <add|remove|list|get|set> …",
     "experience": "/experience <add|set> <@s|@p|@a> <amount> [points|levels] · /experience query <target> <points|levels>",
     "particle": CommandParticle.USAGE,
+    "place": CommandPlace.USAGE,
     "clone": "/clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>] [normal]",
     "rotate": CommandRotate.USAGE,
     "stopwatch": CommandStopwatch.USAGE,
     "loot": CommandLoot.USAGE,
+    "data": CommandData.USAGE,
     "spreadplayers": CommandSpreadPlayers.USAGE,
     "attribute": CommandAttribute.USAGE,
     "help": "/help [command]",
@@ -57,7 +61,7 @@ const COMMANDS := {
     "locate": "/locate structure village",
     "time": "/time <set day|noon|night|midnight|ticks | add ticks | query daytime>",
     "weather": "/weather <clear|rain|thunder|drizzle|snow>",
-    "gamemode": "/gamemode <survival|creative> [@s]",
+    "gamemode": "/gamemode <survival|creative|spectator> [@s]",
     "difficulty": "/difficulty [peaceful|easy|normal|hard|challenging]",
     "give": "/give [@s] <id|item> [1–64]",
     "clear": "/clear [@s] [item] [maxCount]",
@@ -238,7 +242,7 @@ func _complete_command() -> void:
     var prefix := input.text.substr(1).to_lower()
     var matches := PackedStringArray()
     for candidate: String in COMMANDS:
-        if (not game.solo_spectator or candidate in SPECTATOR_COMMANDS) and candidate.begins_with(prefix):
+        if (_available(candidate)) and candidate.begins_with(prefix):
             matches.append("/" + candidate)
     if (not game.solo_spectator or "teleport" in SPECTATOR_COMMANDS) and "tp".begins_with(prefix):
         matches.append("/tp")
@@ -260,7 +264,7 @@ func _help(args: PackedStringArray) -> String:
         return _usage("help")
     if args.size() == 2:
         var key := _canonical(args[1])
-        if COMMANDS.has(key) and (not game.solo_spectator or key in SPECTATOR_COMMANDS):
+        if COMMANDS.has(key) and (_available(key)):
             if key in ["setblock", "fill"]:
                 return _usage(key) + "\n" + tr("Construção criativa: só ar livre na área carregada, sem substituição, até %d blocos.") % MAX_FILL_CELLS
             if key == "scoreboard":
@@ -281,7 +285,7 @@ func _help(args: PackedStringArray) -> String:
         return tr("Comando indisponível. Use /help.")
     var lines := PackedStringArray()
     for key: String in COMMANDS:
-        if not game.solo_spectator or key in SPECTATOR_COMMANDS:
+        if _available(key):
             lines.append(String(COMMANDS[key]))
     return "\n".join(lines)
 
@@ -298,7 +302,7 @@ func _command(text: String, depth: int = 0) -> String:
         return tr("Use /help para listar os comandos.")
     var raw := args[0].to_lower().trim_prefix("minecraft:")
     var key := _canonical(raw)
-    if game.solo_spectator and key not in SPECTATOR_COMMANDS:
+    if not _available(key):
         return tr("Comando indisponível. Use /help.")
     if key in ["scoreboard", "trigger", "execute", "tag"] and game.hunger_games:
         return tr("Placar e execução condicional só funcionam nos mundos solo comuns.")
@@ -307,12 +311,16 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandParticle.apply(game, args)
         "clone":
             return CommandClone.apply(game, args, _point, _item_id)
+        "place":
+            return CommandPlace.apply(game, args, _point, _edit_blocked)
         "rotate":
             return CommandRotate.apply(game, args)
         "stopwatch":
             return CommandStopwatch.apply(game, args)
         "loot":
             return CommandLoot.apply(game, args)
+        "data":
+            return CommandData.apply(game, args)
         "spreadplayers":
             return CommandSpreadPlayers.apply(game, args, _coordinate)
         "attribute":
@@ -520,13 +528,19 @@ func _gamemode(args: PackedStringArray) -> String:
         return tr("O modo Hunger Games mantém a condição de espectador.")
     if args.size() < 2 or args.size() > 3 or (args.size() == 3 and args[2] != "@s"):
         return _usage("gamemode")
-    var mode := args[1].to_lower()
-    if mode not in ["criativo", "sobrevivencia", "sobrevivência", "creative", "survival"]:
-        return _usage("gamemode")
-    var creative_mode := mode in ["criativo", "creative"]
-    game.set_command_mode(creative_mode)
-    return tr("Modo: %s.") % tr("Criativo" if creative_mode else "Sobrevivência")
+    match args[1].to_lower():
+        "criativo", "creative":
+            return game.command_change_mode(Ids.MODE_CREATIVE)
+        "sobrevivencia", "sobrevivência", "survival":
+            return game.command_change_mode(Ids.MODE_SURVIVAL)
+        "espectador", "spectator":
+            return game.command_change_mode(Ids.MODE_SPECTATOR)
+        _:
+            return _usage("gamemode")
 
+
+func _available(command: String) -> bool:
+    return not game.solo_spectator or command in SPECTATOR_COMMANDS or (command == "gamemode" and game.command_spectator)
 
 func _time(args: PackedStringArray, legacy: bool) -> String:
     if args.size() == 2:

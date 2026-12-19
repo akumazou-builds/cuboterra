@@ -8,7 +8,7 @@ game language. Command keywords stay the same across languages.
 | Command | Supported in Cuboterra |
 | --- | --- |
 | `/help [command]` | Command list or usage for one command. |
-| `/gamemode <survival\|creative> [@s]` | Changes your own game mode. Choose Spectator when creating a world. |
+| `/gamemode <survival\|creative\|spectator> [@s]` | Changes the local mode. In an existing regular solo world, Spectator is a reversible visit from a safe standing point, not a conversion of the save. Spectator-only worlds remain separate. |
 | `/difficulty [peaceful\|easy\|normal\|hard\|challenging]` | Gets or sets the local difficulty. `challenging` is a Cuboterra tier. |
 | `/time set <day\|noon\|night\|midnight\|ticks>` | Sets the clock. Tick values follow a 24,000-tick cycle starting at sunrise. |
 | `/time add <ticks>`, `/time query daytime` | Advances the clock, or reports ticks and time of day. |
@@ -49,6 +49,19 @@ there are no XP orbs, XP is retained on death, and the book quests and
 enchanting recipes are unchanged. Creative awards no gameplay XP.
 The level ceiling is 10,000; the absolute command amount is capped at 1 billion.
 
+### Visit a regular solo world as Spectator
+
+Stand on clear, dry ground outside a boss encounter and use
+`/gamemode spectator` to fly through blocks without interacting or picking up
+items. Health, effects and the recorded play clock stay frozen during the visit; ordinary world
+simulation continues. Use `/gamemode survival` or `/gamemode creative`
+to return to the entry point if it is still available. If it is unloaded or
+blocked, the command keeps you in Spectator rather than placing you in a block.
+Saving during the visit records the original mode and entry point, not the
+camera. Reopening normally resumes there; an invalid entry falls back to spawn.
+This does not add entity-following `/spectate` or change dedicated Spectator,
+LAN or Hunger Games worlds.
+
 ### World border
 
 `/worldborder center ~ ~` centers the square on your current position.
@@ -73,6 +86,8 @@ No animated resize, damage, visual wall or warning settings are supported.
 | `/spreadplayers <x> <z> <spreadDistance> <maxRange> false @s` | Teleports the local player to a random dry, clear loaded surface within the square and the active world border. Supports relative X/Z and ranges 1–32. Separation is validated but has no effect with one player. No teams, `under` or force-loading. |
 | `/stopwatch <create\|restart\|query\|remove> <id> [scale]` | Named persistent local timers, up to 16 per world. Count world play time, not time in menus or outside the world. Only `query` accepts a decimal multiplier; without one, results are seconds. |
 | `/loot give @s loot cuboterra:village_chest` | Rolls the ordinary village household chest table (apples, thread and torches). Gives all results or none if the inventory lacks space. Does not change physical chests, grant quest items, or accept other tables. |
+| `/data get entity @s [path [scale]]` | Reads public in-game player fields `Health`, `foodLevel`, `XpLevel`, `Pos` and `Rotation`. Numeric list indexes and decimal scaling are supported. No arbitrary paths, storage, blocks or changes. |
+| `/place feature cuboterra:giant_mushroom [x y z]` | Places the original procedural giant mushroom on exposed grass, dirt or mycelium, in loaded outdoor air with clearance, only in solo Creative. No overwrite, templates, or other features. |
 | `/summon <entity> [x y z]` | Spawns an actual creature nearby or at finite absolute/relative coordinates in a free, loaded area (48-block limit). Sheep, cows, oxen, horses, ponies, rabbits, deer, bees, squirrels, snow guardians, zombies and skeletons. Passive animals use existing persistence; hostiles follow normal despawn. No arbitrary entity data. |
 | `/setworldspawn [x y z]`, `/spawnpoint [@s] [x y z]` | Set the world or personal respawn anchor on a loaded dry floor. Death tries personal, then world, then the original location if blocked; opening a world alive does not move the player. |
 | `/gamerule [rule] [true\|false]` | Persistent rules: `advance_time`, `advance_weather`, `natural_health_regeneration` and their `minecraft:` or legacy names. Disabling natural healing does not suppress effects. Keep-inventory/drop rules are unchanged. |

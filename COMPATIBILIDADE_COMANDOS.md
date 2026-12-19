@@ -8,7 +8,7 @@ available in a normal solo session. The verified server SHA-1 was
 `64bb6d763bed0a9f1d632ec347938594144943ed`. No Mojang code, game assets or
 binaries are included in Cuboterra.
 
-**47 of 90 names have a Cuboterra implementation.** Supported means
+**49 of 90 names have a Cuboterra implementation.** Supported means
 an actual, tested solo subset, not identical syntax or semantics. See
 [the current signatures](COMANDOS.md). Cuboterra-only `/pos`, `/village`,
 `/lightning` and `/save` do not count toward the Java list. Aliases do
@@ -16,15 +16,15 @@ not add capabilities. Unsupported commands are not exposed in `/help`.
 
 ## Already playable
 
-`/attribute`, `/bossbar`, `/clear`, `/clone`, `/damage`, `/difficulty`, `/effect`, `/enchant`, `/execute`, `/experience`, `/fill`, `/gamemode`, `/gamerule`, `/give`, `/help`, `/item`, `/kill`, `/list`, `/locate`, `/loot`, `/me`, `/particle`, `/playsound`, `/random`, `/ride`, `/rotate`, `/save-all`, `/say`, `/scoreboard`, `/seed`, `/setblock`, `/setworldspawn`, `/spawnpoint`, `/spreadplayers`, `/stopsound`, `/stopwatch`, `/summon`, `/tag`, `/teleport`, `/tellraw`, `/time`, `/title`, `/tp`, `/trigger`, `/weather`, `/worldborder`, `/xp`
+`/attribute`, `/bossbar`, `/clear`, `/clone`, `/damage`, `/data`, `/difficulty`, `/effect`, `/enchant`, `/execute`, `/experience`, `/fill`, `/gamemode`, `/gamerule`, `/give`, `/help`, `/item`, `/kill`, `/list`, `/locate`, `/loot`, `/me`, `/particle`, `/place`, `/playsound`, `/random`, `/ride`, `/rotate`, `/save-all`, `/say`, `/scoreboard`, `/seed`, `/setblock`, `/setworldspawn`, `/spawnpoint`, `/spreadplayers`, `/stopsound`, `/stopwatch`, `/summon`, `/tag`, `/teleport`, `/tellraw`, `/time`, `/title`, `/tp`, `/trigger`, `/weather`, `/worldborder`, `/xp`
 
 ## Still missing
 
 | Implementation group | Java names without an implementation |
 | --- | --- |
-| World edits | `/fillbiome`, `/forceload`, `/place` |
+| World edits | `/fillbiome`, `/forceload` |
 | Entities and gameplay | `/advancement`, `/defaultgamemode`, `/recipe`, `/spectate`, `/tick`, `/waypoint` |
-| Script and metadata | `/data`, `/datapack`, `/function`, `/return`, `/schedule`, `/test` |
+| Script and metadata | `/datapack`, `/function`, `/return`, `/schedule`, `/test` |
 | Presentation and communication | `/dialog`, `/msg`, `/team`, `/teammsg`, `/tell`, `/tm`, `/w` |
 | Server and diagnostics | `/ban`, `/ban-ip`, `/banlist`, `/debug`, `/deop`, `/fetchprofile`, `/jfr`, `/kick`, `/op`, `/pardon`, `/pardon-ip`, `/perf`, `/publish`, `/reload`, `/save-off`, `/save-on`, `/setidletimeout`, `/stop`, `/transfer`, `/version`, `/whitelist` |
 
