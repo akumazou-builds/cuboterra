@@ -23,7 +23,7 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
 
 ## Comandos e mecânicas solo
 
-[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 44 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
+[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 47 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
 
 ## Borda do mundo
 
@@ -34,6 +34,12 @@ após encolher ou mover a borda, ele ainda pode voltar. Não afeta teleporte,
 montarias, criaturas e edição de terreno. Sem parede visual, dano ou transições.
 
 ## Validação
+
+- `/spreadplayers`: fluxo real do chat, incluindo superfície seca, água,
+  ocupação por criatura, borda do mundo e área descarregada.
+- `/stopwatch`: tempo de jogo real, pausa, remoção e reabertura do save.
+- `/loot`: lote indivisível na mochila e 18 comparações de geração
+  dos baús existentes com a sequência original de sorteio.
 
 - `/attribute`: 12/12 na Godot 4.8 em janela Linux e sem renderização.
   Mede deslocamento a pé, confirma que o voo fica igual e testa reabertura.

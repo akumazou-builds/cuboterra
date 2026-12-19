@@ -1406,3 +1406,18 @@ Você montou.	You mounted.	Has montado.	你已开始骑乘。
 O alvo de /tellraw precisa ser @s, @p ou @a no modo solo.	The /tellraw target must be @s, @p, or @a in single-player.	El objetivo de /tellraw debe ser @s, @p o @a en un mundo individual.	单人模式下，/tellraw 的目标必须是 @s、@p 或 @a。
 O texto de /tellraw é inválido ou vazio. Use uma string entre aspas ou um campo text.	The /tellraw text is invalid or empty. Use a quoted string or a text field.	El texto de /tellraw no es válido o está vacío. Usa una cadena entre comillas o un campo text.	/tellraw 文本无效或为空。请使用带引号的字符串或 text 字段。
 O /tellraw aceita só texto literal; componentes ricos e eventos de clique não são aceitos.	/tellraw only accepts literal text; rich components and click events are not supported.	/tellraw solo acepta texto literal; no admite componentes enriquecidos ni eventos de clic.	/tellraw 仅接受纯文本，不支持富文本组件或点击事件。
+O cronômetro %s já existe.	Stopwatch %s already exists.	El cronómetro %s ya existe.	秒表 %s 已存在。
+Limite de %d cronômetros por mundo.	A world can have at most %d stopwatches.	Cada mundo admite hasta %d cronómetros.	每个世界最多可有 %d 个秒表。
+Cronômetro %s iniciado.	Stopwatch %s started.	Cronómetro %s iniciado.	秒表 %s 已启动。
+O cronômetro %s não existe.	Stopwatch %s does not exist.	El cronómetro %s no existe.	秒表 %s 不存在。
+Cronômetro %s: %.3f (escalado).	Stopwatch %s: %.3f (scaled).	Cronómetro %s: %.3f (escalado).	秒表 %s：%.3f（缩放后）。
+Cronômetro %s: %.3f s.	Stopwatch %s: %.3f s.	Cronómetro %s: %.3f s.	秒表 %s：%.3f 秒。
+Cronômetro %s reiniciado.	Stopwatch %s restarted.	Cronómetro %s reiniciado.	秒表 %s 已重新启动。
+Cronômetro %s removido.	Stopwatch %s removed.	Cronómetro %s eliminado.	秒表 %s 已移除。
+Levante ou desmonte antes de espalhar jogadores.	Stand up or dismount before spreading players.	Levántate o desmonta antes de dispersar jugadores.	请先起身或下车，再分散玩家。
+Centro inválido para espalhar jogadores.	Invalid center for spreading players.	Centro no válido para dispersar jugadores.	分散玩家的中心坐标无效。
+Use um raio de 1 a 32 blocos e uma separação de 0 até esse raio.	Use a radius of 1 to 32 blocks and a separation from 0 up to that radius.	Usa un radio de 1 a 32 bloques y una separación entre 0 y ese radio.	半径须为 1 至 32 格，间距不得小于 0 或超过半径。
+Espalhado para %.1f, %.1f, %.1f.	Spread to %.1f, %.1f, %.1f.	Dispersado a %.1f, %.1f, %.1f.	已分散至 %.1f、%.1f、%.1f。
+Não há superfície seca, livre e carregada nesse raio.	No clear, dry, loaded surface within that radius.	No hay ninguna superficie seca, despejada y cargada en ese radio.	该半径内没有已加载且干燥空旷的地面。
+Sem espaço para todo o saque; nada foi entregue.	Not enough room for all loot; nothing was delivered.	No hay espacio para todo el botín; no se entregó nada.	背包空间不足，未发放任何战利品。
+Você recebeu %d itens da tabela de saque da vila.	You received %d items from the village loot table.	Recibiste %d objetos de la tabla de botín de la aldea.	你获得了村庄战利品表中的 %d 件物品。

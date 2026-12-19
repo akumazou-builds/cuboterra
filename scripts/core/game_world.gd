@@ -18,6 +18,7 @@ const DistantSurfaceScript = preload("res://scripts/voxel/distant_surface.gd")
 const ChatScript = preload("res://scripts/ui/command_chat.gd")
 const SpawnCommands = preload("res://scripts/systems/command_spawn.gd")
 const WeatherScript = preload("res://scripts/systems/weather.gd")
+const CommandLoot = preload("res://scripts/systems/command_loot.gd")
 const CommandGameRules = preload("res://scripts/systems/command_game_rules.gd")
 const FurnaceScript = preload("res://scripts/systems/furnace.gd")
 const EnergyWorldScript = preload("res://scripts/systems/energy_world.gd")
@@ -1422,13 +1423,10 @@ func get_chest_slots(pos: Vector3i, original: int = -1) -> Array:
         if block in STORAGE:
             var role := Villages.new().storage_role(world.generator, pos, block)
             if not role.is_empty():
-                var goods: Array = GOODS.get(role, [Ids.APPLE, Ids.THREAD])
+                var goods: Array = GOODS.get(role, CommandLoot.HOUSEHOLD_GOODS)
                 var rng := RandomNumberGenerator.new()
                 rng.seed = hash([world.seed_value, pos, block])
-                for i in range(goods.size()):
-                    arr[i * 9 + rng.randi_range(0,8)] = Stack.new(goods[i], rng.randi_range(1,3))
-                if block == Ids.CHEST:
-                    arr[rng.randi_range(18,26)] = Stack.new(Ids.TORCH, rng.randi_range(2,5))
+                arr = CommandLoot.village_slots(rng, goods, block == Ids.CHEST)
         chests[key] = arr
     return chests[key]
 

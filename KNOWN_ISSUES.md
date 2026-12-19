@@ -11,6 +11,8 @@ O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, in
 
 **Comandos de montaria, atributos e mensagens:** `/ride` só controla a montaria do jogador local; `/attribute` só expõe velocidade terrestre; `/tellraw` não processa estilos, componentes ricos ou ações.
 
+**Dispersão e saque:** `/spreadplayers` só move o jogador local em colunas carregadas; não há equipes, altura máxima ou carregamento forçado. `/loot` só usa a tabela doméstica comum, sem itens de missão.
+
 **Borda do mundo:** limita o movimento do jogador sem montaria no solo. Ainda não há parede visível, duração de transição, avisos nem dano, e não impede teleporte, montarias, criaturas ou edições de terreno.
 
 ## Transporte solo

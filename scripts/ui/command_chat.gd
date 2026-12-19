@@ -5,6 +5,9 @@ signal closed
 
 const CommandParticle = preload("res://scripts/systems/command_particle.gd")
 const CommandClone = preload("res://scripts/systems/command_clone.gd")
+const CommandLoot = preload("res://scripts/systems/command_loot.gd")
+const CommandSpreadPlayers = preload("res://scripts/systems/command_spread_players.gd")
+const CommandStopwatch = preload("res://scripts/systems/command_stopwatch.gd")
 const CommandRotate = preload("res://scripts/systems/command_rotate.gd")
 const CommandAttribute = preload("res://scripts/systems/command_attribute.gd")
 const CommandBossbar = preload("res://scripts/systems/command_bossbar.gd")
@@ -44,6 +47,9 @@ const COMMANDS := {
     "particle": CommandParticle.USAGE,
     "clone": "/clone <start xyz> <end xyz> <destination xyz> [masked|filtered <block>] [normal]",
     "rotate": CommandRotate.USAGE,
+    "stopwatch": CommandStopwatch.USAGE,
+    "loot": CommandLoot.USAGE,
+    "spreadplayers": CommandSpreadPlayers.USAGE,
     "attribute": CommandAttribute.USAGE,
     "help": "/help [command]",
     "pos": "/pos",
@@ -303,6 +309,12 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandClone.apply(game, args, _point, _item_id)
         "rotate":
             return CommandRotate.apply(game, args)
+        "stopwatch":
+            return CommandStopwatch.apply(game, args)
+        "loot":
+            return CommandLoot.apply(game, args)
+        "spreadplayers":
+            return CommandSpreadPlayers.apply(game, args, _coordinate)
         "attribute":
             return CommandAttribute.apply(game, args)
         "experience":
