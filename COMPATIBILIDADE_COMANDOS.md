@@ -8,7 +8,7 @@ available in a normal solo session. The verified server SHA-1 was
 `64bb6d763bed0a9f1d632ec347938594144943ed`. No Mojang code, game assets or
 binaries are included in Cuboterra.
 
-**85 of 90 names have a Cuboterra implementation.** Supported means
+**86 of 90 names have a Cuboterra implementation.** Supported means
 an actual, tested solo or LAN subset, not identical syntax or semantics. See
 [the current signatures](COMANDOS.md). Cuboterra-only `/pos`, `/village`,
 `/lightning` and `/save` do not count toward the Java list. Aliases do
@@ -16,7 +16,7 @@ not add capabilities. Unsupported commands are not exposed in `/help`.
 
 ## Already playable
 
-`/advancement`, `/attribute`, `/bossbar`, `/clear`, `/clone`, `/damage`, `/data`, `/datapack`, `/debug`, `/defaultgamemode`, `/difficulty`, `/dialog`, `/effect`, `/enchant`, `/execute`, `/experience`, `/fetchprofile`, `/fill`, `/fillbiome`, `/forceload`, `/function`, `/gamemode`, `/gamerule`, `/give`, `/help`, `/item`, `/kill`, `/list`, `/locate`, `/loot`, `/me`, `/particle`, `/perf`, `/place`, `/playsound`, `/random`, `/recipe`, `/reload`, `/return`, `/ride`, `/rotate`, `/save-all`, `/save-off`, `/save-on`, `/say`, `/schedule`, `/scoreboard`, `/seed`, `/setblock`, `/setworldspawn`, `/spawnpoint`, `/spectate`, `/spreadplayers`, `/stopsound`, `/stopwatch`, `/summon`, `/tag`, `/team`, `/teleport`, `/tellraw`, `/test`, `/tick`, `/time`, `/title`, `/tp`, `/trigger`, `/version`, `/waypoint`, `/weather`, `/worldborder`, `/xp`
+`/advancement`, `/attribute`, `/bossbar`, `/clear`, `/clone`, `/damage`, `/data`, `/datapack`, `/debug`, `/defaultgamemode`, `/difficulty`, `/dialog`, `/effect`, `/enchant`, `/execute`, `/experience`, `/fetchprofile`, `/fill`, `/fillbiome`, `/forceload`, `/function`, `/gamemode`, `/gamerule`, `/give`, `/help`, `/item`, `/jfr`, `/kill`, `/list`, `/locate`, `/loot`, `/me`, `/particle`, `/perf`, `/place`, `/playsound`, `/random`, `/recipe`, `/reload`, `/return`, `/ride`, `/rotate`, `/save-all`, `/save-off`, `/save-on`, `/say`, `/schedule`, `/scoreboard`, `/seed`, `/setblock`, `/setworldspawn`, `/spawnpoint`, `/spectate`, `/spreadplayers`, `/stopsound`, `/stopwatch`, `/summon`, `/tag`, `/team`, `/teleport`, `/tellraw`, `/test`, `/tick`, `/time`, `/title`, `/tp`, `/trigger`, `/version`, `/waypoint`, `/weather`, `/worldborder`, `/xp`
 
 `/return` is available inside bundled functions only. `/defaultgamemode` sets the suggested mode for an independent new solo world from this seed, not an active player or LAN join.
 
@@ -44,14 +44,29 @@ ordinary compatible guests to an existing team is allowed.
 It displays only a public name and UUID and does not provide Minecraft's
 skin, head or mannequin actions.
 
+`/jfr start|stop` records a real Godot frame timeline in solo. It is counted
+as a native diagnostic counterpart only: it is not Java Flight Recorder and
+does not produce a JVM `.jfr` archive.
+
 ## Still missing or not counted
 
 Cuboterra's `/publish [port]` opens the secure LAN lobby setup. It is not
-counted as the Java command: it cannot expose or transfer the current solo world.
+counted as the Java command: it cannot share the current solo world. LAN currently
+recreates its own world and does not stream arbitrary solo terrain edits, inventory,
+or progression.
+
+LAN moderation uses authenticated profiles and opaque ban receipts. The game
+does not provide address discovery, address-based moderation, or IP listings.
+An IP rule would retain an address match and may also affect unrelated players
+behind the same network endpoint.
+
+`/transfer` is not available: the current client has one active LAN transport.
+Leaving before the destination accepts would risk losing the current session.
+See [the consent and handoff design](COMANDO_TRANSFER_DESIGN.md).
 
 | Implementation group | Java names without an implementation |
 | --- | --- |
-| Server and diagnostics | `/ban-ip`, `/jfr`, `/pardon-ip`, `/publish`, `/transfer` |
+| Server and diagnostics | `/ban-ip`, `/pardon-ip`, `/publish`, `/transfer` |
 
 ## Order for further compatibility
 

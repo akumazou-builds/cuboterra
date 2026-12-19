@@ -5,7 +5,9 @@
 - [x] Recarregar o catálogo interno sem executar rotinas ou cancelar agendamentos.
 - [x] Consultar perfil público da Mojang em Godot por HTTPS e conferir limites, cancelamento e bloqueio da consulta na LAN e em rotinas.
 - [x] Exercitar `/clone replace` com blocos simples, ar, proteção e reversão.
-- [x] Abrir e cancelar a configuração de LAN pelo chat sem iniciar o servidor.
+- [x] Abrir e cancelar a configuração de LAN pelo chat, conferir o aviso de sala separada e não iniciar o servidor.
+- [x] Gravar uma linha do tempo do Godot com `/jfr`, verificar a pausa, o limite de 20 s e a separação do relatório `/perf` em perfil descartável.
+- [ ] Confirmar o salvamento do relatório mais recente de `/jfr` no Windows.
 
 - [x] Verificar cópia seletiva, contornos, interrupções, proteção de murais e reabertura dos blocos clonados.
 

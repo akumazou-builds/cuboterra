@@ -2,7 +2,7 @@
 
 Veja [FASE_9.md](FASE_9.md). Inglês é a língua padrão; o catálogo cobre menus e interfaces de jogo nos quatro idiomas disponíveis, sem alterar o formato dos mundos ou IDs. [COMANDOS.md](COMANDOS.md) descreve o subconjunto solo inspirado no Minecraft Java.
 
-Os comandos cobrem 85 de 90 nomes da referência Java 1.21.11, com escopo solo parcial e moderação restrita ao anfitrião LAN, além de mensagens privadas na LAN compatível. Placar, tags, barras, regras, pontos de renascimento, Afiação, borda, velocidade base, cronômetros, avanços, receitas marcadas e rotinas agendadas persistem no mundo. `/tick query` mostra medições do motor, `/dialog` abre dois painéis nativos e `/execute store` grava consultas no placar. A rodada seguinte uniu calendário persistente, pacote de rotinas e controles da gravação periódica. Também há perfil local do terreno, retenção RAM de quatro chunks sem simulação distante e testes de crafting/chunk pelo chat. `/return` encerra rotinas internas com resultado tipado. `/defaultgamemode` sugere o modo de um novo mundo solo criado pela mesma semente, sem carregar progresso. Não há paridade completa nem sincronização LAN dos comandos de mundo.
+Os comandos cobrem 86 de 90 nomes da referência Java 1.21.11, com escopo solo parcial e moderação restrita ao anfitrião LAN, além de mensagens privadas na LAN compatível. Placar, tags, barras, regras, pontos de renascimento, Afiação, borda, velocidade base, cronômetros, avanços, receitas marcadas e rotinas agendadas persistem no mundo. `/tick query` mostra medições do motor, `/dialog` abre dois painéis nativos e `/execute store` grava consultas no placar. A rodada seguinte uniu calendário persistente, pacote de rotinas e controles da gravação periódica. Também há perfil local do terreno, retenção RAM de quatro chunks sem simulação distante e testes de crafting/chunk pelo chat. `/return` encerra rotinas internas com resultado tipado. `/defaultgamemode` sugere o modo de um novo mundo solo criado pela mesma semente, sem carregar progresso. Não há paridade completa nem sincronização LAN dos comandos de mundo.
 
 Nesta rodada, `/reload` recompila as rotinas internas sem executá-las; `/whitelist` protege novas conexões à LAN com convites; e `/clone replace` copia também ar sobre blocos simples. `/publish` só abre a configuração de uma sala separada e não conta como paridade Java.
 
@@ -11,6 +11,8 @@ Chat de equipe LAN (`/teammsg` e `/tm`): o anfitrião atribui os membros só pel
 Na LAN compatível, `/op` e `/deop` delegam somente organizar hóspedes comuns em equipes durante a conexão; não alteram a administração, convites nem o save.
 
 `/fetchprofile` é opcional, manual e assíncrono. Consulta identificadores públicos do Minecraft e exibe apenas nome e UUID, sem autenticar nem tocar no save.
+
+`/jfr start|stop` registra até 20 s de quadros e contadores do Godot em JSON, sem interferir em `/perf` nem nos saves. É um equivalente nativo, não JVM JFR. O painel de `/publish` explica em quatro idiomas que abre outro mundo e não leva o progresso. A troca segura entre salas está documentada, mas ainda não implementada.
 
 ## Cuboterra 0.1.3.8 · fase 8
 

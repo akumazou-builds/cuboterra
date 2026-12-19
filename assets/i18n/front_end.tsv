@@ -1640,7 +1640,9 @@ Novo mundo com esta semente	New world with this seed	Nuevo mundo con esta semill
 Modo sugerido para um mundo novo com esta semente: %s. O progresso não será copiado.	Suggested mode for a new world with this seed: %s. Progress won't be copied.	Modo sugerido para un mundo nuevo con esta semilla: %s. No se copiará el progreso.	使用此种子创建新世界时的建议模式：%s。不会复制进度。
 Rotinas internas recarregadas: %d.	Reloaded built-in routines: %d.	Rutinas internas recargadas: %d.	已重新加载内置例程：%d。
 Reconstrói apenas o catálogo das rotinas internas, sem alterar a fila ou o mundo.	Rebuilds only the built-in routine catalog without changing the queue or world.	Reconstruye solo el catálogo de rutinas internas sin cambiar la cola ni el mundo.	仅重建内置例程目录，不更改队列或世界。
-Configuração da sala LAN aberta.	LAN lobby setup opened.	Configuración de sala LAN abierta.	已打开局域网房间设置。
+Configuração de uma sala LAN separada aberta. Seu mundo solo não foi compartilhado.	Separate LAN room setup opened. Your single-player world was not shared.	Se abrió la configuración de una sala LAN separada. Tu mundo individual no se compartió.	已打开独立的局域网房间设置。你的单人世界未被共享。
+Seu mundo solo será salvo, mas nenhuma construção, item ou progresso será levado para a sala LAN. A rede só abre quando você criar ou reabrir a sala.	Your single-player world will be saved, but no builds, items, or progress will carry over to the LAN room. Networking starts only when you create or reopen the room.	Tu mundo individual se guardará, pero tus construcciones, objetos y progreso no pasarán a la sala LAN. La conexión de red solo se inicia al crear o reabrir la sala.	你的单人世界会保存，但建筑、物品和进度不会带入局域网房间。只有创建或重新打开房间时才会启用网络。
+Abre apenas a configuração de uma sala LAN separada, sem compartilhar o mundo solo.	Opens setup for a separate LAN room without sharing the single-player world.	Solo abre la configuración de una sala LAN separada, sin compartir el mundo individual.	仅打开独立的局域网房间设置，不会共享单人世界。
 O mundo solo não foi salvo. Nenhuma sala foi aberta.	The solo world was not saved. No lobby was opened.	No se pudo guardar el mundo en solitario. No se abrió ninguna sala.	未保存单人世界，未开启房间。
 Este perfil não está na lista de permissão deste mundo LAN.	This profile is not on this LAN world's allowlist.	Este perfil no está en la lista de permitidos de este mundo LAN.	此档案不在该局域网世界的允许名单中。
 ativa	enabled	activa	已启用
@@ -1685,3 +1687,12 @@ O serviço de perfis do Minecraft está indisponível.	The Minecraft profile ser
 Perfil público do Minecraft: %s · %s	Public Minecraft profile: %s · %s	Perfil público de Minecraft: %s · %s	Minecraft 公开个人资料：%s · %s
 Perfil não encontrado. Confira o nome ou UUID.	Profile not found. Check the name or UUID.	No se ha encontrado el perfil. Comprueba el nombre o UUID.	未找到个人资料。请检查名称或 UUID。
 A consulta de perfil demorou demais. Tente de novo.	The profile lookup timed out. Try again.	La consulta de perfil ha superado el tiempo de espera. Inténtalo de nuevo.	个人资料查询超时。请重试。
+Diagnóstico local do Godot: linha do tempo JSON de até 20 s, não um arquivo Java JFR.	Local Godot diagnostics: a JSON timeline of up to 20 s, not a Java JFR file.	Diagnóstico local de Godot: una cronología JSON de hasta 20 s, no un archivo Java JFR.	Godot 本地诊断：最长 20 秒的 JSON 时间线，不是 Java JFR 文件。
+Use /jfr diretamente no chat para registrar quadros.	Enter /jfr directly in chat to record frames.	Escribe /jfr directamente en el chat para registrar fotogramas.	请在聊天中直接输入 /jfr 来记录帧。
+Não há um registro de quadros ativo.	No frame recording is running.	No hay un registro de fotogramas activo.	没有正在运行的帧记录。
+Já há um registro de quadros ativo.	Frame recording is already running.	Ya hay un registro de fotogramas activo.	帧记录已在运行。
+Registrando quadros por até %d s. /jfr stop encerra; um novo relatório substitui o anterior.	Recording frames for up to %d s. /jfr stop ends it; a new report replaces the previous one.	Registrando fotogramas durante un máximo de %d s. /jfr stop lo detiene; el nuevo informe sustituye al anterior.	正在记录帧，最多 %d 秒。使用 /jfr stop 停止；新报告将替换旧报告。
+Registro cancelado: o mundo solo não está mais ativo.	Recording cancelled: the solo world is no longer active.	Registro cancelado: el mundo de un jugador ya no está activo.	记录已取消：单人世界已不再活动。
+Registro encerrado sem intervalos suficientes para salvar.	Recording ended without enough frame intervals to save.	El registro terminó sin suficientes intervalos entre fotogramas para guardarlo.	记录已结束，但没有足够的帧间隔可供保存。
+Registro de quadros salvo: %s	Frame recording saved: %s	Registro de fotogramas guardado: %s	帧记录已保存：%s
+Não foi possível salvar o registro de quadros.	Could not save the frame recording.	No se ha podido guardar el registro de fotogramas.	无法保存帧记录。

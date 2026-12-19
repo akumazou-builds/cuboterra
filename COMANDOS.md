@@ -45,6 +45,13 @@ game language. Command keywords stay the same across languages.
 
 ### Public Minecraft profile lookup
 
+**Godot recording.** Use `/jfr start` in a regular solo world, reproduce the
+slowdown, then use `/jfr stop` (or wait up to 20 seconds). It replaces
+`user://diagnostics/jfr_latest.json` with a per-second frame timeline, excluding
+pauses. The JSON records timing, hitch counts and samples of engine counters,
+not player/world data or JVM events. It does not replace the existing `/perf`
+report. A failed or cancelled recording leaves the previous report intact.
+
 `/fetchprofile name <player>` or `/fetchprofile id <uuid>` sends the
 entered public identifier to the official Mojang service and displays
 the matching canonical public name and UUID in the current local chat.

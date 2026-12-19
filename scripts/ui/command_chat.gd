@@ -6,6 +6,7 @@ signal closed
 const CommandTest = preload("res://scripts/systems/command_test.gd")
 const CommandForceLoad = preload("res://scripts/systems/command_forceload.gd")
 const CommandDebug = preload("res://scripts/systems/command_debug.gd")
+const CommandJfr = preload("res://scripts/systems/command_jfr.gd")
 const CommandPerf = preload("res://scripts/systems/command_perf.gd")
 const CommandWaypoint = preload("res://scripts/systems/command_waypoint.gd")
 const CommandTeam = preload("res://scripts/systems/command_team.gd")
@@ -96,6 +97,7 @@ const COMMANDS := {
     "version": "/version",
     "tick": CommandTick.USAGE,
     "perf": CommandPerf.USAGE,
+    "jfr": CommandJfr.USAGE,
     "debug": CommandDebug.USAGE,
     "test": CommandTest.USAGE,
     "forceload": CommandForceLoad.USAGE,
@@ -279,7 +281,14 @@ func _submit(raw: String) -> void:
     if text.begins_with("/"):
         if not private_team_command:
             _record(text)
-        var result: String = _command(text.substr(1))
+        var result: String
+        if not game._lan_mode and visible and _canonical(command_name) == "jfr":
+            _literal_reply = false
+            _reply_style = {}
+            var args := text.replace("\t", " ").split(" ", false)
+            result = CommandJfr.apply(game, args)
+        else:
+            result = _command(text.substr(1))
         if not is_inside_tree() or game._leaving:
             return
         _record(result, _reply_style)
@@ -400,6 +409,10 @@ func _help(args: PackedStringArray) -> String:
                 return _usage(key) + "\n/scoreboard objectives add <id> <dummy|trigger> [name]\n/scoreboard objectives setdisplay sidebar [id]\n/scoreboard players set <holder> <id> <score>\n/scoreboard players enable @s <id>"
             if key == "reload":
                 return _usage(key) + "\n" + tr("Reconstrói apenas o catálogo das rotinas internas, sem alterar a fila ou o mundo.")
+            if key == "jfr":
+                return _usage(key) + "\n" + tr("Diagnóstico local do Godot: linha do tempo JSON de até 20 s, não um arquivo Java JFR.")
+            if key == "publish":
+                return _usage(key) + "\n" + tr("Abre apenas a configuração de uma sala LAN separada, sem compartilhar o mundo solo.")
             if key == "fetchprofile":
                 return _usage(key) + "\n" + tr("Envia o nome ou UUID informado ao serviço público de perfis do Minecraft. O resultado aparece apenas neste chat.")
             if key == "return":
@@ -807,6 +820,8 @@ func _command(text: String, depth: int = 0) -> String:
     if key in ["scoreboard", "trigger", "execute", "tag"] and game.hunger_games:
         return tr("Placar e execução condicional só funcionam nos mundos solo comuns.")
     match key:
+        "jfr":
+            return tr("Use /jfr diretamente no chat para registrar quadros.")
         "fetchprofile":
             return tr("Consulta de perfil disponível só digitando o comando em um mundo solo comum.")
         "test":
@@ -1112,6 +1127,8 @@ func _gamemode(args: PackedStringArray) -> String:
 
 
 func _available(command: String) -> bool:
+    if command == "jfr":
+        return CommandJfr.available(game)
     if command == "fetchprofile":
         return is_instance_valid(game) and is_instance_valid(game.stats) and CommandFunction.can_run(game)
     if command == "reload":

@@ -43,6 +43,7 @@ var _limit_row: VBoxContainer
 var _submit: Button
 var _back: Button
 var _status: Label
+var _publish_scope_notice: Label
 var _creating := true
 var _busy := false
 var _closing := false
@@ -109,6 +110,13 @@ func _build() -> void:
         "Jogue em LAN ou numa rede privada Radmin VPN. Mundos LAN ficam separados dos mundos solo.",
         16, UI.TEXT_DIM
     ))
+
+    if host_only:
+        _publish_scope_notice = _wrapped_label(
+            "Seu mundo solo será salvo, mas nenhuma construção, item ou progresso será levado para a sala LAN. A rede só abre quando você criar ou reabrir a sala.",
+            16, UI.TEXT
+        )
+        body.add_child(_publish_scope_notice)
 
     var choices := HBoxContainer.new()
     choices.add_theme_constant_override("separation", 8)

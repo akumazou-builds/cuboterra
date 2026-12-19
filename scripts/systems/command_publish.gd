@@ -29,7 +29,7 @@ static func apply(game: Node, args: PackedStringArray, depth: int) -> String:
             return _tr("Uso: %s") % USAGE
     if not bool(game.call("command_open_publish", port)):
         return _tr("Comando indisponível. Use /help.")
-    return _tr("Configuração da sala LAN aberta.")
+    return _tr("Configuração de uma sala LAN separada aberta. Seu mundo solo não foi compartilhado.")
 
 
 static func _tr(key: String) -> String:
