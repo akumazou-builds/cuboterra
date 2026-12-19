@@ -30,10 +30,10 @@ pular o primeiro acesso manual, entrar com convite ainda sem vínculo ou mover
 inventário e progresso. Use o mesmo convite enquanto a sala de destino estiver
 ativa. Fechar a sala pode exigir novo convite e novo primeiro acesso manual.
 
-O protótipo separado de `/publish` ainda não transmite terreno ao convidado.
-Seu formato de teste carrega configurações de geração e chunks CBT1, sem enviar
-o manifesto bruto, o inventário, os dados do jogador ou as entidades. O conjunto
-é limitado e não suporta alterações manuais de bioma.
+A sala criada por `/publish` não participa de `/transfer`. O cliente entra
+com convite pela tela LAN normal. Recebe configurações de geração e chunks CBT1,
+sem receber o manifesto bruto, o inventário, os dados do jogador ou as entidades.
+O conjunto é limitado e não suporta alterações manuais de bioma.
 
 ## Matriz mínima de QA
 

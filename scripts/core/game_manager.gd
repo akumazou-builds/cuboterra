@@ -4,6 +4,9 @@ extends Node
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
 const LanTransport = preload("res://scripts/network/lan_session.gd")
 const TransferAdmission = preload("res://scripts/network/lan_transfer_admission.gd")
+const PublishedStore = preload("res://scripts/core/lan_published_terrain_store.gd")
+const PublishedEnvelope = preload("res://scripts/core/terrain_snapshot_envelope.gd")
+const SnapshotCapture = preload("res://scripts/core/solo_world_snapshot.gd")
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 const WORLD_SCENE := "res://scenes/game_world.tscn"
 
@@ -59,8 +62,22 @@ func host_lan_persistent(seed_value: int, port: int, bind_address: String = "",
     return _host_lan_world(seed_value, port, bind_address, player_limit, true, world_id)
 
 
+## Only the active solo scene's explicit publish confirmation can call this.
+func host_current_lan_world(source: Node, port: int, bind_address: String, player_limit: int) -> Error:
+    if not is_instance_valid(source) or source != get_tree().current_scene or _lan_role != &"" \
+            or current_id != source.world_id or not get_tree().paused:
+        return ERR_UNAUTHORIZED
+    var captured := SnapshotCapture.capture_closed_solo(SaveManager, current_id)
+    if captured.error != OK:
+        return captured.error
+    var baseline := PublishedEnvelope.pack_native_files(captured.files)
+    if baseline.is_empty():
+        return ERR_INVALID_DATA
+    return _host_lan_world(int(current_meta.seed), port, bind_address, player_limit, true, "", baseline)
+
+
 func _host_lan_world(seed_value: int, port: int, bind_address: String, player_limit: int,
-        persistent: bool, world_id: String) -> Error:
+        persistent: bool, world_id: String, baseline: PackedByteArray = PackedByteArray()) -> Error:
     if _lan_role != &"":
         return ERR_BUSY
     var edits := PackedInt32Array()
@@ -72,6 +89,11 @@ func _host_lan_world(seed_value: int, port: int, bind_address: String, player_li
         var meta: Dictionary = SaveManager.load_meta(world_id)
         if meta.is_empty() or not bool(meta.get("lan_persistent", false)):
             return ERR_FILE_CORRUPT
+        if meta.has("lan_baseline_digest"):
+            var published: Variant = PublishedStore.read(SaveManager, world_id)
+            if not published is Dictionary:
+                return ERR_FILE_CORRUPT
+            baseline = published.wire
         var loaded: Variant = SaveManager.load_lan_state(world_id)
         if not loaded is Dictionary:
             return ERR_FILE_CORRUPT
@@ -88,15 +110,16 @@ func _host_lan_world(seed_value: int, port: int, bind_address: String, player_li
     _lan_epoch += 1
     lan_menu_notice = ""
     # Secure invitation hosts can receive a transfer only for a previously bound profile.
-    if persistent:
+    if persistent and baseline.is_empty():
         Lan.enable_transfer_admission_for_next_host()
-    var err: Error = Lan.host(seed_value, port, bind_address, player_limit, persistent, edits, profiles, moderation)
+    var err: Error = Lan.host(seed_value, port, bind_address, player_limit, persistent, edits, profiles, moderation, baseline)
     if err != OK:
         _clear_lan()
         return err
     lan_session_hint = lan_status_message
     if persistent and world_id.is_empty():
-        world_id = SaveManager.create_lan_persistent(seed_value)
+        world_id = SaveManager.create_lan_persistent(seed_value) if baseline.is_empty() \
+            else PublishedStore.create(SaveManager, seed_value, baseline)
         if world_id.is_empty():
             _clear_lan()
             return ERR_CANT_CREATE
@@ -127,7 +150,7 @@ func join_lan(address: String, port: int, invite: String = "") -> Error:
 func guest_transfer_epoch(source: Node) -> int:
     if not is_instance_valid(source) or get_tree().current_scene != source or _lan_role != &"guest" \
             or not _lan_world_entered or current_id != SaveManager.LAN_GUEST_RUNTIME_ID \
-            or not Lan.lan_build_enabled() or not _connected_secure_guest_peer():
+            or not Lan.lan_build_enabled() or Lan.published_terrain_image() != null or not _connected_secure_guest_peer():
         return -1
     return _lan_epoch
 

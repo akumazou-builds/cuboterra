@@ -1,5 +1,7 @@
 # Fase 9 · Idiomas · 0.1.3.9
 
+`/publish` conclui a cobertura nominal dos 90 comandos de referência Java 1.21.11. O Cuboterra compartilha uma cópia isolada do terreno salvo; os sistemas de progressão e a sintaxe completa não são equivalentes ao Minecraft.
+
 Base: `3b8f0d334c4d00f4abc945792fd2c33f54ada96f` (fase 8), Godot Standard 4.8,
 renderer Compatibility. A fase começa pelos menus de entrada e configuração.
 

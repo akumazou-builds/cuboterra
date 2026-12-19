@@ -15,11 +15,12 @@ const MIN_SEED := -2147483648
 const MAX_SEED := 2147483647
 
 # The existing menu leaves all options unchanged; /publish uses a host-only
-# setup with an optional save checkpoint before starting a separate LAN world.
+# setup with a save checkpoint before sharing a copy of the current terrain.
 var host_only := false
 var initial_port := DEFAULT_PORT
 var initial_seed: Variant
 var before_host: Callable
+var publish_host: Callable
 
 var _game: Node
 var _world_list_available := false
@@ -58,12 +59,16 @@ func _ready() -> void:
         _game.connect("lan_status", _on_lan_status)
         _game.connect("lan_failed", _on_lan_failed)
     _build()
-    _load_lan_worlds()
+    if not host_only:
+        _load_lan_worlds()
     _set_mode(true)
-    if host_only:
-        _world_picker.grab_focus.call_deferred()
-    else:
-        _create_tab.grab_focus.call_deferred()
+    _focus_initial.call_deferred()
+
+
+func _focus_initial() -> void:
+    if is_inside_tree() and not _closing and not _busy:
+        var field: Control = _host_bind if host_only else _create_tab
+        field.grab_focus()
 
 
 func _input(event: InputEvent) -> void:
@@ -113,7 +118,7 @@ func _build() -> void:
 
     if host_only:
         _publish_scope_notice = _wrapped_label(
-            "Seu mundo solo será salvo, mas nenhuma construção, item ou progresso será levado para a sala LAN. A rede só abre quando você criar ou reabrir a sala.",
+            "Crie uma cópia do terreno atual com as construções e escavações salvas. Itens, criaturas e progresso não são copiados. A rede só abre quando você confirmar.",
             16, UI.TEXT
         )
         body.add_child(_publish_scope_notice)
@@ -243,6 +248,8 @@ func _load_lan_worlds() -> void:
         # Os nomes automáticos de salas novas podem ser iguais. Identifique
         # pelo mapa e pela data; um número distingue entradas coincidentes.
         var label := tr("Semente %d") % seed
+        if bool(entry.get("published", false)):
+            label = tr("Mundo compartilhado") + " · " + label
         if played > 0:
             label += " · %s" % UI.format_date(played)
         var count := int(used_labels.get(label, 0)) + 1
@@ -265,15 +272,18 @@ func _on_world_selected(_index: int) -> void:
 
 func _refresh_world_controls() -> void:
     var resuming := not _selected_world_id().is_empty()
-    _world_row.visible = _creating
-    _seed_row.visible = _creating and not resuming
-    _submit.text = ("Reabrir sala" if resuming else "Criar sala") if _creating else "Entrar na sala"
+    _world_row.visible = _creating and not host_only
+    _seed_row.visible = _creating and not resuming and not host_only
+    if host_only:
+        _submit.text = tr("Compartilhar terreno")
+    else:
+        _submit.text = ("Reabrir sala" if resuming else "Criar sala") if _creating else "Entrar na sala"
     _refresh_tab_order()
 
 
 func _show_mode_hint() -> void:
     if _creating:
-        if not _world_list_available:
+        if not host_only and not _world_list_available:
             _show_status("Não foi possível carregar a lista de mundos LAN.", true)
             return
         _show_status("No menu de pausa, use Copiar convite individual. Envie um código diferente a cada convidado, junto com seu IPv4 e porta. Acima de 7 jogadores, a lotação é experimental.")
@@ -320,8 +330,7 @@ func _refresh_tab_order() -> void:
         if _creating:
             fields.clear()
             if not host_only:
-                fields.append_array([_create_tab, _join_tab])
-            fields.append(_world_picker)
+                fields.append_array([_create_tab, _join_tab, _world_picker])
             if _seed_row.visible:
                 fields.append(_seed)
             fields.append_array([_host_bind, _port, _player_limit, _back, _submit])
@@ -364,7 +373,7 @@ func _on_submit() -> void:
             or not _game.has_signal("lan_status") or not _game.has_signal("lan_failed")):
         _show_status("A sessão LAN não está disponível nesta versão.", true)
         return
-    if _creating and not _world_list_available:
+    if _creating and not host_only and not _world_list_available:
         _show_status("Não foi possível carregar a lista de mundos LAN.", true)
         return
 
@@ -375,7 +384,7 @@ func _on_submit() -> void:
         _port.grab_focus()
         return
 
-    var world_id := _selected_world_id()
+    var world_id := "" if host_only else _selected_world_id()
     var seed := 0
     var player_limit := DEFAULT_PLAYERS
     var address := _address.text.strip_edges()
@@ -391,7 +400,7 @@ func _on_submit() -> void:
             _show_status("Informe um total de 2 a 24 jogadores, contando o anfitrião.", true)
             _player_limit.grab_focus()
             return
-        if world_id.is_empty():
+        if world_id.is_empty() and not host_only:
             var seed_text := _seed.text.strip_edges()
             if seed_text.is_empty():
                 seed = randi() & MAX_SEED
@@ -413,6 +422,9 @@ func _on_submit() -> void:
             _invite.grab_focus()
             return
 
+    if host_only and (not before_host.is_valid() or not publish_host.is_valid()):
+        _show_status("A sessão LAN não está disponível nesta versão.", true)
+        return
     if _creating and before_host.is_valid() and not bool(before_host.call()):
         _show_status("O mundo solo não foi salvo. Nenhuma sala foi aberta.", true)
         _submit.grab_focus()
@@ -425,12 +437,19 @@ func _on_submit() -> void:
     if _creating:
         var message := "Criando sala na porta %d…" if world_id.is_empty() else "Reabrindo sala na porta %d…"
         _show_status(tr(message) % port)
-        status = _game.call("host_lan_persistent", seed, port, bind_address, player_limit, world_id)
+        if host_only:
+            status = publish_host.call(port, bind_address, player_limit)
+        else:
+            status = _game.call("host_lan_persistent", seed, port, bind_address, player_limit, world_id)
     else:
         _show_status(tr("Conectando a %s:%d…") % [address, port])
         status = _game.call("join_lan", address, port, _invite.text.strip_edges())
     if status != OK and not _failed:
         _set_busy(false)
+        if host_only and status in [ERR_INVALID_DATA, ERR_FILE_CORRUPT, ERR_OUT_OF_MEMORY]:
+            _show_status("Não foi possível compartilhar este terreno salvo. Nenhuma sala foi aberta.", true)
+            _submit.grab_focus()
+            return
         if not _creating and status == ERR_INVALID_DATA:
             _show_status("Convite inválido. Confira o código ou peça um novo ao anfitrião.", true)
             _invite.grab_focus()

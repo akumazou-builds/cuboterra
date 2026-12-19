@@ -2,6 +2,7 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- `/publish [port]` disponibiliza uma cópia isolada do terreno atual, com construções e escavações salvas, para convidados LAN compatíveis. Sem copiar itens, criaturas ou progresso; o anfitrião mantém o save da sala.
 - Ativa `/transfer` para convidados LAN em salas compatíveis, com consentimento, vínculo prévio do convite e troca apenas depois da oferta autenticada.
 - Prepara o formato de terreno para o futuro `/publish` sem transmitir arquivos brutos de save ou inventário; o compartilhamento do mundo solo continua indisponível.
 - Prepara reserva experimental de destino LAN e terreno de snapshot em RAM, testados sem ativar `/transfer` ou compartilhamento do mundo solo.

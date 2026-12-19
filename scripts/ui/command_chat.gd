@@ -431,7 +431,7 @@ func _help(args: PackedStringArray) -> String:
             if key == "jfr":
                 return _usage(key) + "\n" + tr("Diagnóstico local do Godot: linha do tempo JSON de até 20 s, não um arquivo Java JFR.")
             if key == "publish":
-                return _usage(key) + "\n" + tr("Abre apenas a configuração de uma sala LAN separada, sem compartilhar o mundo solo.")
+                return _usage(key) + "\n" + tr("Compartilha uma cópia do terreno salvo pela LAN após confirmação. Não leva itens, criaturas nem progresso.")
             if key == "fetchprofile":
                 return _usage(key) + "\n" + tr("Envia o nome ou UUID informado ao serviço público de perfis do Minecraft. O resultado aparece apenas neste chat.")
             if key == "return":

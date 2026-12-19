@@ -72,7 +72,7 @@ func _run() -> void:
         return
     var original := FileAccess.get_file_as_bytes(saves.world_path(id).path_join("world.json"))
     var usage: String = game.chat._command("help publish")
-    _check(usage.contains("/publish [port]") and usage.contains("without sharing the single-player world"), "help exposes the supported signature")
+    _check(usage.contains("/publish [port]") and usage.contains("saved terrain over LAN after confirmation"), "help exposes the supported signature")
     for args: String in ["-1", "0", "65536", "22222 true", "12abc", "+44"]:
         _check(game.chat._command("publish " + args).begins_with("Usage:") and not game._command_publish_dialog,
             "invalid port or unsupported syntax leaves world unchanged: " + args)
@@ -89,16 +89,16 @@ func _run() -> void:
     game._lan_mode = false
     var response := await _submit(game, "/minecraft:publish 23456")
     var panel = game._command_publish_dialog
-    _check(response == "Separate LAN room setup opened. Your single-player world was not shared." and panel != null and not game.chat.visible and paused
+    _check(response == "Confirm to share a copy of the current terrain over LAN." and panel != null and not game.chat.visible and paused
         and not game.player.input_enabled, "slash and Enter open a modal and keep gameplay paused")
     if panel != null:
         _check(panel.host_only and panel._creating and not panel._join_tab.is_visible_in_tree()
-            and panel._port.text == "23456" and panel._seed.text == str(SEED)
-            and panel._world_picker.get_node_or_null(panel._world_picker.focus_next) == panel._seed,
-            "existing host form prefills valid port and seed without exposing the join tab")
+            and panel._port.text == "23456" and not panel._seed_row.visible and not panel._world_row.visible
+            and panel._submit.text == "Share Terrain",
+            "host form shows the port and does not offer a different world")
         _check(is_instance_valid(panel._publish_scope_notice) and panel._publish_scope_notice.is_visible_in_tree()
-            and tr(panel._publish_scope_notice.text).contains("no builds, items, or progress")
-            and tr(panel._publish_scope_notice.text).contains("only when you create or reopen"),
+            and tr(panel._publish_scope_notice.text).contains("saved builds and excavations")
+            and tr(panel._publish_scope_notice.text).contains("only after you confirm"),
             "host confirmation explains separate saves and precisely when networking starts")
         _check(not manager.lan_active() and manager.current_id == id and saves.list_lan_persistent().is_empty()
             and FileAccess.get_file_as_bytes(saves.world_path(id).path_join("world.json")) == original,
@@ -120,7 +120,7 @@ func _run() -> void:
             "Escape cancels setup and restores solo controls")
     response = await _submit(game, "/publish")
     panel = game._command_publish_dialog
-    _check(response == "Separate LAN room setup opened. Your single-player world was not shared." and panel != null and panel._port.text == "24570",
+    _check(response == "Confirm to share a copy of the current terrain over LAN." and panel != null and panel._port.text == "24570",
         "default command opens setup with the original default port")
     if panel != null:
         panel._back.pressed.emit()

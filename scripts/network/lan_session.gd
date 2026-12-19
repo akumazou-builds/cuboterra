@@ -25,6 +25,12 @@ const Messages = preload("res://scripts/network/lan_message_codec.gd")
 const LanTLS = preload("res://scripts/network/lan_tls.gd")
 const PROTOCOL := 3
 const HOST_ID := 1
+const TerrainEnvelope = preload("res://scripts/core/terrain_snapshot_envelope.gd")
+const TerrainFragments = preload("res://scripts/core/terrain_snapshot_fragments.gd")
+const PublishedImage = preload("res://scripts/core/solo_snapshot_image.gd")
+const PUBLISH_SUBPROTOCOL := "cuboterra-lan-terrain-v1"
+const PUBLISH_TIMEOUT_MS := 90000
+const PUBLISH_CHUNK_SHIFT := 4 # 16 blocks on each horizontal axis.
 const TRANSFER_SUBPROTOCOL := "cuboterra-lan-transfer-v1"
 const TRANSFER_FRAME_MAGIC := 0x534e5254
 const TRANSFER_PREVIEW := 1
@@ -81,6 +87,13 @@ var _staged_ready := false
 var _staged_committing := false
 # A pending socket already holds one bounded pending slot; the reservation is not a member.
 var _staged_reservations: Dictionary[int, Dictionary] = {}
+var _published_image: PublishedImage
+var _publish_bytes := PackedByteArray()
+var _publish_peer := 0
+var _publish_deadline_ms := 0
+var _publish_verdict := {}
+var _publish_sender: TerrainFragments.Sender
+var _publish_receiver: TerrainFragments.Receiver
 var _public_certificate := ""
 var _invite_bindings: Dictionary[String, String] = {}
 var _guest_secret := ""
@@ -154,13 +167,21 @@ func enable_transfer_admission_for_next_host() -> bool:
 ## Sem DNS, descoberta, interface curinga, UPnP ou serviço de Internet.
 func host(seed: int, port: int, bind_address: String = "", player_limit: int = DEFAULT_PLAYERS,
         build_enabled: bool = false, initial_edits: PackedInt32Array = PackedInt32Array(),
-        initial_profiles: Dictionary = {}, initial_moderation: Dictionary = {}) -> Error:
+        initial_profiles: Dictionary = {}, initial_moderation: Dictionary = {},
+        published_baseline: PackedByteArray = PackedByteArray()) -> Error:
     if not _transport_available():
         return ERR_ALREADY_IN_USE
     var allow_staged := _allow_staged_next_host
     _allow_staged_next_host = false
     if not _valid_port(port) or not _valid_seed(seed) or player_limit < MIN_PLAYERS or player_limit > MAX_PLAYERS:
         return ERR_INVALID_PARAMETER
+    var published: PublishedImage
+    if not published_baseline.is_empty():
+        if not build_enabled:
+            return ERR_INVALID_PARAMETER
+        published = _unpack_published(published_baseline)
+        if published == null or published.seed() != seed:
+            return ERR_INVALID_DATA
     var initial_terrain := _decode_terrain(initial_edits, build_enabled)
     if initial_terrain.size() * 4 != initial_edits.size():
         return ERR_INVALID_DATA
@@ -191,7 +212,7 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
         var tls: TLSOptions = invitation.get("tls")
         if tls == null or String(invitation.get("public_pem", "")).is_empty():
             return ERR_CANT_CREATE
-        var socket := _new_websocket(allow_staged)
+        var socket := _new_websocket(allow_staged, false, published != null)
         error = socket.create_server(port, address, tls)
         next = socket
     else:
@@ -212,6 +233,8 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
     _player_profiles = players
     _moderation = restored
     _public_certificate = invitation.get("public_pem", "")
+    _published_image = published
+    _publish_bytes = published_baseline.duplicate()
     _setup(next, Role.HOST)
     var room := "Radmin" if use_radmin else "LAN"
     session_status.emit(tr("Hospedando %s em %s:%d. Até %d visitantes.") % [room, address, port, player_limit - 1])
@@ -259,7 +282,7 @@ func _join(address: String, port: int, invite: String, destination_identity: Str
         if identity.is_empty():
             session_status.emit("Não foi possível abrir a identidade local de visitante.")
             return ERR_CANT_OPEN
-        var socket := _new_websocket()
+        var socket := _new_websocket(false, destination_identity.is_empty())
         if not destination_identity.is_empty():
             socket.supported_protocols = PackedStringArray([TRANSFER_SUBPROTOCOL])
         error = socket.create_client("wss://%s:%d" % [address, port], tls)
@@ -285,11 +308,17 @@ func _join(address: String, port: int, invite: String, destination_identity: Str
     return OK
 
 
-static func _new_websocket(allow_staged: bool = false) -> WebSocketMultiplayerPeer:
+static func _new_websocket(allow_staged: bool = false, propose_publish: bool = false,
+        require_publish: bool = false) -> WebSocketMultiplayerPeer:
     var socket := WebSocketMultiplayerPeer.new()
     var protocols := PackedStringArray([Messages.OPERATOR_SUBPROTOCOL, Messages.TEAM_SUBPROTOCOL, Messages.SUBPROTOCOL, "cuboterra-lan-v3"])
-    if allow_staged:
-        protocols.append(TRANSFER_SUBPROTOCOL)
+    if require_publish:
+        protocols = PackedStringArray([PUBLISH_SUBPROTOCOL])
+    else:
+        if allow_staged:
+            protocols.append(TRANSFER_SUBPROTOCOL)
+        if propose_publish:
+            protocols.insert(0, PUBLISH_SUBPROTOCOL)
     socket.supported_protocols = protocols
     return socket
 
@@ -314,6 +343,11 @@ func lan_invite() -> String:
         return ""
     _invite_bindings[digest] = ""
     return minted.get("invite", "")
+
+
+## Only the accepting host or an admitted guest can access the RAM baseline.
+func published_terrain_image() -> PublishedImage:
+    return _published_image if lan_build_enabled() and not _resetting else null
 
 
 ## Cópia em grupos x, y, z, id das tábuas já confirmadas pelo anfitrião.
@@ -389,15 +423,15 @@ func _selected_message_protocol(id: int) -> String:
 
 func _message_connection(id: int) -> bool:
     var protocol := _selected_message_protocol(id)
-    return protocol in [Messages.SUBPROTOCOL, Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL, TRANSFER_SUBPROTOCOL]
+    return protocol in [Messages.SUBPROTOCOL, Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL, TRANSFER_SUBPROTOCOL, PUBLISH_SUBPROTOCOL]
 
 
 func _team_connection(id: int) -> bool:
-    return _selected_message_protocol(id) in [Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL, TRANSFER_SUBPROTOCOL]
+    return _selected_message_protocol(id) in [Messages.TEAM_SUBPROTOCOL, Messages.OPERATOR_SUBPROTOCOL, TRANSFER_SUBPROTOCOL, PUBLISH_SUBPROTOCOL]
 
 
 func _operator_connection(id: int) -> bool:
-    return _selected_message_protocol(id) in [Messages.OPERATOR_SUBPROTOCOL, TRANSFER_SUBPROTOCOL]
+    return _selected_message_protocol(id) in [Messages.OPERATOR_SUBPROTOCOL, TRANSFER_SUBPROTOCOL, PUBLISH_SUBPROTOCOL]
 
 
 func local_messages_allowed() -> bool:
@@ -731,6 +765,9 @@ func _on_team_packet(peer_id: int, data: PackedByteArray) -> void:
 
 
 func _on_message_packet(peer_id: int, data: PackedByteArray) -> void:
+    if data.size() >= 5 and data.decode_u32(0) == TerrainFragments.MAGIC:
+        _handle_publish_frame(peer_id, data)
+        return
     if data.size() >= 5 and data.decode_u32(0) == TRANSFER_FRAME_MAGIC:
         _handle_transfer_packet(peer_id, data)
         return
@@ -1134,6 +1171,12 @@ func _reset(notify_game: bool = true) -> void:
     _staged_ready = false
     _staged_committing = false
     _staged_reservations.clear()
+    _clear_publish_stream()
+    if _publish_receiver != null:
+        _publish_receiver.abort()
+        _publish_receiver = null
+    _published_image = null
+    _publish_bytes = PackedByteArray()
     _guest_secret = ""
     _public_certificate = ""
     _invite_bindings.clear()
@@ -1164,6 +1207,8 @@ func _fail(message: String) -> void:
 
 
 func _clear_pending(id: int) -> void:
+    if id == _publish_peer:
+        _clear_publish_stream()
     var timer: Timer = _pending.get(id)
     _pending.erase(id)
     _rejecting.erase(id)
@@ -1243,6 +1288,8 @@ func _on_connected_to_server() -> void:
         if _staged_admission and not _is_staged_peer(HOST_ID):
             _fail(tr("O anfitrião não oferece admissão LAN de transferência."))
             return
+        if _is_publish_peer(HOST_ID):
+            _publish_receiver = TerrainFragments.Receiver.new()
         _rpc_hello.rpc_id(HOST_ID, PROTOCOL, _guest_identity, _guest_secret)
         _guest_identity = ""
         _guest_secret = ""
@@ -1253,6 +1300,13 @@ func _is_staged_peer(id: int) -> bool:
         return false
     var socket := (_peer as WebSocketMultiplayerPeer).get_peer(id)
     return socket != null and socket.get_selected_protocol() == TRANSFER_SUBPROTOCOL
+
+
+func _is_publish_peer(id: int) -> bool:
+    if not (_peer is WebSocketMultiplayerPeer) or not multiplayer is SceneMultiplayer:
+        return false
+    var socket := (_peer as WebSocketMultiplayerPeer).get_peer(id)
+    return socket != null and socket.get_selected_protocol() == PUBLISH_SUBPROTOCOL
 
 
 func _emit_player_departing(id: int) -> void:
@@ -1279,12 +1333,19 @@ func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
     if _role != Role.HOST or not _pending.has(id) or _rejecting.has(id):
         return
     var staged := _is_staged_peer(id)
-    if _staged_reservations.has(id):
+    var published := not _publish_bytes.is_empty()
+    if published and not _is_publish_peer(id):
+        _reject_guest(id, tr("A sala exige suporte a terreno publicado."))
+        return
+    if _staged_reservations.has(id) or id == _publish_peer:
         return
     var verdict := _evaluate_lan_admission(protocol, identity, secret,
         _peer_ipv4(id) if not _address_bans.is_empty() else "", staged)
     if not String(verdict.message).is_empty():
         _reject_guest(id, verdict.message)
+        return
+    if published:
+        _start_publish_stream(id, verdict)
         return
     if staged:
         _staged_reservations[id] = {"profile_key": verdict.profile_key, "invite_hash": verdict.invite_hash}
@@ -1294,6 +1355,118 @@ func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
             _reject_guest(id, "A sessão LAN não respondeu a tempo.")
         return
     _complete_lan_admission(id, verdict.profile_key, verdict.invite_hash)
+
+
+## Bound the chunk coordinates against the actual 16-block world grid before
+## decoding. The authenticated envelope carries no filesystem paths.
+static func _unpack_published(data: PackedByteArray) -> PublishedImage:
+    if data.size() < TerrainEnvelope.HEADER or data.size() > TerrainEnvelope.MAX_BYTES \
+            or data.decode_u32(0) != TerrainEnvelope.MAGIC:
+        return null
+    var count := data.decode_u16(22)
+    if count > TerrainEnvelope.MAX_CHUNKS:
+        return null
+    var offset := TerrainEnvelope.HEADER
+    var chunk_limit := int(WORLD_LIMIT) >> PUBLISH_CHUNK_SHIFT
+    for i in count:
+        if data.size() - offset < TerrainEnvelope.RECORD:
+            return null
+        for coordinate_offset: int in [0, 4]:
+            var chunk_axis := data.decode_s32(offset + coordinate_offset)
+            if chunk_axis < -chunk_limit or chunk_axis >= chunk_limit:
+                return null
+        var length := data.decode_u32(offset + 8)
+        offset += TerrainEnvelope.RECORD
+        if length > data.size() - offset:
+            return null
+        offset += length
+    if offset != data.size():
+        return null
+    return TerrainEnvelope.unpack_terrain(data) as PublishedImage
+
+
+func _clear_publish_stream() -> void:
+    _publish_peer = 0
+    _publish_deadline_ms = 0
+    _publish_verdict = {}
+    if _publish_sender != null:
+        _publish_sender.abort()
+        _publish_sender = null
+
+
+func _send_publish_frame(id: int, frame: PackedByteArray) -> Error:
+    if frame.is_empty() or frame.size() > TerrainFragments.MAX_FRAME_BYTES or not _is_publish_peer(id):
+        return ERR_INVALID_DATA
+    return (multiplayer as SceneMultiplayer).send_bytes(frame, id, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+
+
+func _publish_left_ms() -> int:
+    return _publish_deadline_ms - Time.get_ticks_msec()
+
+
+func _start_publish_stream(id: int, verdict: Dictionary) -> void:
+    if _publish_peer != 0:
+        _reject_guest(id, tr("Outro visitante está carregando o terreno. Tente novamente."))
+        return
+    _publish_sender = TerrainFragments.Sender.new()
+    _publish_peer = id
+    _publish_verdict = verdict
+    _publish_deadline_ms = Time.get_ticks_msec() + PUBLISH_TIMEOUT_MS
+    var timer: Timer = _pending[id]
+    timer.start(HELLO_TIMEOUT)
+    if not _publish_sender.begin(_next_epoch, _publish_bytes) or _send_publish_frame(id, _publish_sender.next_frame()) != OK:
+        _reject_guest(id, tr("Não foi possível enviar o terreno publicado."))
+
+
+func _publish_profile_error(id: int) -> String:
+    var address := _peer_ipv4(id)
+    if _next_epoch >= MAX_SEQUENCE or not _remote_ipv4_allowed(address) \
+            or _address_bans.has(address) or _members.size() + _pending.size() > _player_limit - 1:
+        return tr("Conexão LAN recusada pelo anfitrião.")
+    return _check_bound_profile(_publish_verdict.profile_key, _publish_verdict.invite_hash, false)
+
+
+func _handle_publish_frame(id: int, frame: PackedByteArray) -> void:
+    if not _is_publish_peer(id):
+        return
+    if _role == Role.HOST:
+        if id != _publish_peer or not _pending.has(id) or _rejecting.has(id) or _publish_sender == null:
+            return
+        if _publish_left_ms() <= 0 or not _publish_sender.accept_ack(frame):
+            _reject_guest(id, tr("Envio de terreno LAN não concluído."))
+            return
+        var reason := _publish_profile_error(id)
+        if not reason.is_empty():
+            _reject_guest(id, reason)
+            return
+        if _publish_sender.completed():
+            # Snapshot was validated by the client before its final ACK.
+            _complete_lan_admission(id, _publish_verdict.profile_key, _publish_verdict.invite_hash)
+            return
+        var timer: Timer = _pending[id]
+        timer.start(clampf(float(_publish_left_ms()) / 1000.0, 0.001, HELLO_TIMEOUT))
+        if _send_publish_frame(id, _publish_sender.next_frame()) != OK:
+            _reject_guest(id, tr("Não foi possível enviar o terreno publicado."))
+        return
+    if _role != Role.GUEST or id != HOST_ID or _accepted or _publish_receiver == null:
+        return
+    if _publish_deadline_ms == 0:
+        _publish_deadline_ms = Time.get_ticks_msec() + PUBLISH_TIMEOUT_MS
+    if _publish_left_ms() <= 0 or not _publish_receiver.accept(frame):
+        _fail(tr("Terreno LAN recebido é inválido ou incompleto."))
+        return
+    var ack := _publish_receiver.take_ack()
+    var payload := _publish_receiver.take_complete()
+    if not payload.is_empty():
+        _published_image = _unpack_published(payload)
+        _publish_receiver = null
+        if _published_image == null or _publish_left_ms() <= 0:
+            _fail(tr("Terreno LAN recebido é inválido ou incompleto."))
+            return
+    if _send_publish_frame(id, ack) != OK:
+        _fail(tr("Não foi possível confirmar o terreno publicado."))
+        return
+    _guest_deadline.start(clampf(float(_publish_left_ms()) / 1000.0, 0.001, HELLO_TIMEOUT))
 
 
 func _send_transfer_frame(id: int, kind: int, seed: int = 0) -> Error:
@@ -1419,6 +1592,8 @@ func _check_bound_profile(profile_key: String, invite_hash: String, previously_b
 
 
 func _reject_guest(id: int, message: String) -> void:
+    if id == _publish_peer:
+        _clear_publish_stream()
     _rejecting[id] = true
     _rpc_rejected.rpc_id(id, message)
     var timer: Timer = _pending[id]
@@ -1449,6 +1624,7 @@ func _rpc_offer(protocol: int, seed: int, roster: PackedInt32Array, build_enable
     var initial_terrain := _decode_terrain(initial_edits, build_enabled)
     var initial_player := _decode_profile(player_wire)
     if protocol != PROTOCOL or not _valid_seed(seed) or initial_terrain.size() * 4 != initial_edits.size() \
+            or (_is_publish_peer(HOST_ID) and (_published_image == null or _published_image.seed() != seed)) \
             or build_enabled != (_peer is WebSocketMultiplayerPeer) \
             or (not player_wire.is_empty() and (not build_enabled or initial_player.is_empty())) \
             or not _install_roster(roster):

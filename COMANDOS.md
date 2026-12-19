@@ -107,7 +107,7 @@ active until the destination has authenticated and admitted you; no inventory,
 position or world data is sent from your original room. Hosts cannot redirect
 guests. See [the transfer guide](COMANDO_TRANSFER_DESIGN.md).
 
-`/publish [port]` opens the existing host-only LAN setup in a regular solo world. It does not start a listener, grant access, or publish the solo world. Confirm **Create lobby** or **Reopen lobby** to checkpoint your solo progress and switch to the separate invitation-only LAN world. If the solo save fails, no lobby opens. The seed is prefilled for a new lobby when supported; no items or terrain edits are copied. No LAN guest, spectator or function execution can use this command.
+`/publish [port]` opens the host-only panel in a regular solo world. Select **Share Terrain** to checkpoint the solo save and host a separate invitation-only copy of its terrain, including saved builds and excavations. No listener starts before confirmation; unsupported terrain or a failed save stops the process. The LAN copy has its own save and can be reopened from the normal LAN menu. Inventories, creatures and progression do not carry over. No guest, spectator or function execution can use this command.
 
 ### LAN host controls
 

@@ -224,8 +224,20 @@ func _ready() -> void:
             return
         _lan_profiles = state.get("players", {})
     _build_environment()
-    _build_world(chunk_format)
-    if _lan_build_enabled and not world.apply_lan_edits(Lan.terrain_snapshot()):
+    var published = Lan.published_terrain_image() if _lan_build_enabled else null
+    var recipe := {}
+    if published != null:
+        var parsed: Variant = JSON.parse_string(published.manifest_bytes().get_string_from_utf8())
+        if parsed is Dictionary:
+            recipe = parsed
+    if _lan_build_enabled and meta.has("lan_baseline_digest") and recipe.is_empty():
+        _leaving = true
+        push_error("Terreno base da sala publicada ausente; voltando ao menu.")
+        Game.call_deferred("return_to_menu")
+        return
+    _build_world(chunk_format, recipe)
+    if _lan_build_enabled and (not world.apply_lan_edits(Lan.terrain_snapshot()) \
+            or (published != null and not world.install_ram_terrain_image(published))):
         _leaving = true
         push_error("Edições da sessão LAN inválidas; voltando ao menu.")
         Game.call_deferred("return_to_menu")
@@ -726,22 +738,25 @@ func command_world_border_set_center(value: Vector2) -> bool:
     return _command_world_border != null and _command_world_border.set_center(value)
 
 
-func _build_world(chunk_format: int) -> void:
+func _build_world(chunk_format: int, published_recipe: Dictionary = {}) -> void:
     world = VoxelWorldScript.new()
     world.name = "VoxelWorld"
     add_child(world)
-    var lake_flag: Variant = meta.get("silent_lakes_layout")
+    var published := not published_recipe.is_empty()
+    var generation := published_recipe if published else meta
+    var terrain_path := "" if published else SaveManager.world_path(world_id)
+    var lake_flag: Variant = generation.get("silent_lakes_layout")
     var lake_layout := int(chunk_format == 1 and not hunger_games
         and typeof(lake_flag) in [TYPE_INT, TYPE_FLOAT] and lake_flag == 1)
-    var house_flag: Variant = meta.get("enchanter_layout")
-    var house_layout := int(chunk_format == 1 and not _lan_mode and not hunger_games
+    var house_flag: Variant = generation.get("enchanter_layout")
+    var house_layout := int(chunk_format == 1 and (published or not _lan_mode) and not hunger_games
         and typeof(house_flag) in [TYPE_INT, TYPE_FLOAT] and house_flag == 1)
-    var farm_flag: Variant = meta.get("farm_water_layout")
-    var farm_layout := int(chunk_format == 1 and not _lan_mode and not hunger_games
+    var farm_flag: Variant = generation.get("farm_water_layout")
+    var farm_layout := int(chunk_format == 1 and (published or not _lan_mode) and not hunger_games
         and typeof(farm_flag) in [TYPE_INT, TYPE_FLOAT] and farm_flag == 1)
-    world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance,
-        Settings.quality > 0, float(meta.get("biome_scale", 1.0)), int(meta.get("biome_layout", 1)) < 2,
-        int(meta.get("cave_layout", 0)), chunk_format, lake_layout, house_layout, farm_layout)
+    world.setup(int(meta["seed"]), terrain_path, Settings.render_distance,
+        Settings.quality > 0, float(generation.get("biome_scale", 1.0)), int(generation.get("biome_layout", 1)) < 2,
+        int(generation.get("cave_layout", 0)), chunk_format, lake_layout, house_layout, farm_layout)
     if not _lan_mode and not hunger_games and not solo_spectator:
         world.restore_biome_columns(meta.get(VoxelWorldScript.BIOME_COLUMNS_SAVE_KEY))
 
@@ -1442,8 +1457,8 @@ func command_open_publish(port: int) -> bool:
     var panel := LanDialogScript.new()
     panel.host_only = true
     panel.initial_port = port
-    panel.initial_seed = meta.get("seed")
     panel.before_host = _save_before_publish
+    panel.publish_host = _start_current_world_lan
     panel.process_mode = Node.PROCESS_MODE_ALWAYS
     panel.closed.connect(_on_command_publish_closed)
     _command_publish_dialog = panel
@@ -1451,6 +1466,12 @@ func command_open_publish(port: int) -> bool:
     get_tree().paused = true
     add_child(panel)
     return true
+
+
+func _start_current_world_lan(port: int, bind_address: String, player_limit: int) -> Error:
+    if not is_instance_valid(_command_publish_dialog) or _leaving or _lan_mode or not get_tree().paused:
+        return ERR_UNAUTHORIZED
+    return Game.host_current_lan_world(self, port, bind_address, player_limit)
 
 
 func _save_before_publish() -> bool:

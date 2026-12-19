@@ -19,6 +19,8 @@ const LAN_MAX_PROFILES := 128
 const LAN_MAX_PLANKS := 2112
 const LAN_STATE_MAX_BYTES := 65_536
 const LAN_EDITS_FILE := "lan_edits.bin"
+const LAN_PUBLISHED_TERRAIN_FILE := "published_terrain.bin"
+const LAN_PUBLISHED_VERSION := 5
 # "LNS1" + contagem u32 + seed s64 + tamanho JSON u32 + células + perfis JSON + SHA-256.
 const LAN_EDITS_MAGIC := 0x31534e4c
 const LAN_EDITS_HEADER := 20
@@ -26,7 +28,7 @@ const LAN_EDITS_CELL_BYTES := 16
 const LAN_EDITS_HASH_BYTES := 32
 const MAX_EXACT_JSON_SEED := 9007199254740991
 const DEFAULT_SAVE_VERSION := 3 # Layout da entrada pela superfície, em CBT1.
-const SAVE_VERSION := 4
+const SAVE_VERSION := 4 # Maior versão solo; LAN publicada tem seu próprio handshake.
 const CBT2_TRIAL_SAVE_VERSION := 4
 const FORMAT_CBT1 := 1
 const FORMAT_CBT2 := 2
@@ -164,7 +166,7 @@ func _new_lan_meta(label: String, seed: int) -> Dictionary:
 
 
 func _create_isolated_world(directory: String, prefix: String, meta: Dictionary,
-        journal: PackedByteArray = PackedByteArray()) -> String:
+        journal: PackedByteArray = PackedByteArray(), baseline: PackedByteArray = PackedByteArray()) -> String:
     if not DirAccess.dir_exists_absolute(directory) and DirAccess.make_dir_recursive_absolute(directory) != OK:
         return ""
     var bytes := JSON.stringify(meta, "  ").to_utf8_buffer()
@@ -183,6 +185,7 @@ func _create_isolated_world(directory: String, prefix: String, meta: Dictionary,
                 and Storage.atomic_write_bytes(staging.path_join("world.json.bak"), bytes)
                 and Storage.atomic_write_bytes(staging.path_join("world.json"), bytes)
                 and (journal.is_empty() or Storage.atomic_write_bytes(staging.path_join(LAN_EDITS_FILE), journal))
+                and (baseline.is_empty() or Storage.atomic_write_bytes(staging.path_join(LAN_PUBLISHED_TERRAIN_FILE), baseline))
                 and DirAccess.rename_absolute(staging, dest) == OK):
             return id
         _remove_dir(staging)
@@ -202,7 +205,7 @@ func list_lan_persistent() -> Array:
             continue
         var journal := world_path(id).path_join(LAN_EDITS_FILE)
         out.append({"id": id, "name": String(meta["name"]), "seed": int(meta["seed"]),
-            "last_played": maxi(int(meta.get("last_played", 0)), FileAccess.get_modified_time(journal))})
+            "published": meta.has("lan_baseline_digest"), "last_played": maxi(int(meta.get("last_played", 0)), FileAccess.get_modified_time(journal))})
     out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
         return a.id < b.id if a.last_played == b.last_played else a.last_played > b.last_played)
     return out
@@ -464,7 +467,8 @@ static func _declared_version(data: Dictionary) -> int:
     if not is_finite(numeric) or numeric != floorf(numeric) or numeric < 1.0:
         return 0
     # Não converter um número futuro fora do intervalo antes de rejeitá-lo.
-    return SAVE_VERSION + 1 if numeric > SAVE_VERSION else int(numeric)
+    var maximum := maxi(SAVE_VERSION, LAN_PUBLISHED_VERSION)
+    return maximum + 1 if numeric > maximum else int(numeric)
 
 
 static func _format_is(value: Variant, expected: int) -> bool:
@@ -483,11 +487,24 @@ static func chunk_format(meta: Dictionary) -> int:
     var version := _declared_version(meta)
     if version >= 1 and version <= DEFAULT_SAVE_VERSION and _legacy_format(meta):
         return FORMAT_CBT1
+    if version == LAN_PUBLISHED_VERSION:
+        return FORMAT_CBT1 if _legacy_format(meta) and _is_published_manifest(meta) else 0
     if version == CBT2_TRIAL_SAVE_VERSION:
         var trial: Variant = meta.get("cbt2_trial")
         if typeof(trial) == TYPE_BOOL and trial and _format_is(meta.get("chunk_format"), FORMAT_CBT2):
             return FORMAT_CBT2
     return 0
+
+
+static func _is_published_manifest(meta: Dictionary) -> bool:
+    var digest: Variant = meta.get("lan_baseline_digest")
+    if not digest is String or digest.length() != 64:
+        return false
+    for character: String in digest:
+        if not "0123456789abcdef".contains(character):
+            return false
+    return typeof(meta.get("lan_sandbox")) == TYPE_BOOL and meta["lan_sandbox"] \
+        and typeof(meta.get("lan_persistent")) == TYPE_BOOL and meta["lan_persistent"]
 
 
 func _read_chunk_format(data: Variant) -> int:
@@ -502,8 +519,11 @@ func _matches_namespace(data: Variant, id: String) -> bool:
     if not data is Dictionary:
         return false
     if not is_lan_id(id):
-        return not data.has("lan_sandbox") and not data.has("lan_persistent")
-    return _declared_version(data) == DEFAULT_SAVE_VERSION and typeof(data.get("lan_sandbox")) == TYPE_BOOL \
+        return not data.has("lan_sandbox") and not data.has("lan_persistent") and not data.has("lan_baseline_digest")
+    if _declared_version(data) == LAN_PUBLISHED_VERSION:
+        return _is_published_manifest(data)
+    return _declared_version(data) == DEFAULT_SAVE_VERSION and not data.has("lan_baseline_digest") \
+        and typeof(data.get("lan_sandbox")) == TYPE_BOOL \
         and data["lan_sandbox"] and (not data.has("lan_persistent") \
             or (typeof(data["lan_persistent"]) == TYPE_BOOL and data["lan_persistent"]))
 

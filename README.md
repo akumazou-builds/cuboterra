@@ -2,7 +2,7 @@
 
 [Idiomas](FASE_9.md): inglês por padrão e seleção em Settings → Interface → Language. Inclui menus, F3, inventário, itens, diálogos e outros textos de mundo.
 
-No chat solo, digite `/help`: veja [comandos, exemplos e limites](COMANDOS.md). As rotinas internas podem retornar valores reais para condições e placares, sem scripts externos. Use `/defaultgamemode` para sugerir o modo ao criar outro mundo com a mesma semente, sem copiar seu progresso.
+No chat solo, digite `/help`: veja [comandos, exemplos e limites](COMANDOS.md). As rotinas internas podem retornar valores reais para condições e placares, sem scripts externos. Use `/defaultgamemode` para sugerir o modo ao criar outro mundo com a mesma semente, sem copiar seu progresso. Para jogar nas construções de um mundo solo com amigos, use `/publish` e confirme a cópia de terreno pela LAN. Itens, criaturas e progresso não acompanham a cópia.
 
 No solo, selecione **Espectador** ao criar um mundo. Pressione o botão do meio para pegar o bloco na mira: a Sobrevivência não cria itens.
 
