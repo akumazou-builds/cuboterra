@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Polimento da 0.1.3.9
+
+A validação foi automatizada. Ainda faltam avaliação humana da animação e do som, medição de FPS em janela e teste LAN entre máquinas. Os testes que exigem `/tmp/` usam perfis Linux por padrão. Veja a [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md) para o procedimento empregado no Windows.
+
 ## Idiomas
 
 `/fetchprofile` exige internet e depende do serviço da Mojang. Só consulta nome ou UUID público quando alguém envia o comando no solo. Não autentica perfis, não importa skins e não associa a conta à LAN.

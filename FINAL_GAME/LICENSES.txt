@@ -71,3 +71,9 @@ Wildfire Games, 0 A.D. — https://www.wildfiregames.com/ — CC BY-SA 3.0
 https://creativecommons.org/licenses/by-sa/3.0/ — As cinco adaptações mantêm essa licença.
 hurt_bee adapta bee.ogg de Mobs Animal sob MIT. Consulte assets/audio/LICENSE_bee.txt.
 hurt_rabbit, hurt_deer e hurt_snow são sínteses originais. Gerador em tools/gen_reactions.py.
+
+4) Fonte da interface chinesa
+Cuboterra CJK Interface é um subconjunto renomeado de Noto Sans CJK SC Regular 2.004.
+© 2014-2021 Adobe (http://www.adobe.com/).
+Origem em https://github.com/notofonts/noto-cjk
+Licença SIL Open Font License 1.1, incluída em assets/i18n/OFL.txt.
