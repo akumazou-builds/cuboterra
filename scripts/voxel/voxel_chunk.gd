@@ -19,6 +19,7 @@ var top_hard: PackedByteArray = PackedByteArray()
 var top_soft: PackedByteArray = PackedByteArray()
 var top_occupied: PackedByteArray = PackedByteArray()
 var biomes: PackedByteArray = PackedByteArray()
+var biome_revision := 0
 var ymax: int = 0
 ## 0 = aguardando dados, 1 = dados prontos.
 var state: int = 0

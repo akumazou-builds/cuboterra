@@ -1328,7 +1328,8 @@ func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
                 _landing = 0.22
                 landed.emit(dist)
             if dist > 3.0 and stats != null and stats.enabled:
-                if stats.damage(ceilf(dist - 3.0)):
+                var scale: float = inventory.fall_damage_multiplier() if inventory != null else 1.0
+                if stats.damage(ceilf(dist - 3.0) * scale):
                     hurt.emit()
         fall_peak = body.pos.y
     else:

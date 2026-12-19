@@ -63,6 +63,7 @@ func _host_lan_world(seed_value: int, port: int, bind_address: String, player_li
         return ERR_BUSY
     var edits := PackedInt32Array()
     var profiles: Dictionary = {}
+    var moderation: Dictionary = {}
     if persistent and not world_id.is_empty():
         if not SaveManager.is_lan_id(world_id):
             return ERR_INVALID_PARAMETER
@@ -74,13 +75,17 @@ func _host_lan_world(seed_value: int, port: int, bind_address: String, player_li
             return ERR_FILE_CORRUPT
         edits = loaded["edits"]
         profiles = loaded["players"]
+        var saved_moderation: Variant = SaveManager.load_lan_moderation(world_id)
+        if not saved_moderation is Dictionary:
+            return ERR_FILE_CORRUPT
+        moderation = saved_moderation
         seed_value = int(meta.get("seed", 0))
     if seed_value < -9007199254740991 or seed_value > 9007199254740991:
         return ERR_INVALID_PARAMETER
     _lan_role = &"host"
     _lan_epoch += 1
     lan_menu_notice = ""
-    var err: Error = Lan.host(seed_value, port, bind_address, player_limit, persistent, edits, profiles)
+    var err: Error = Lan.host(seed_value, port, bind_address, player_limit, persistent, edits, profiles, moderation)
     if err != OK:
         _clear_lan()
         return err

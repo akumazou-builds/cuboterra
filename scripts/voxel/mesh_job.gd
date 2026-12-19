@@ -13,6 +13,7 @@ var blocks_n: Array = []
 var hard_n: Array = []
 var soft_n: Array = []
 var biomes: PackedByteArray = PackedByteArray()
+var biome_revision := 0
 var torches: PackedInt32Array = PackedInt32Array()
 var ymax: int = 0
 var use_ao: bool = true
@@ -43,5 +44,5 @@ func run() -> void:
         maxi(0,first-1), mini(127,mini(last,ymax)+1))
     var mesher = Mesher.new()
     var sections: Array = mesher.mesh_chunk(pad, hard, soft, biomes, torches, key.x * 16, key.y * 16, mask, ymax, use_ao, surface_only, section_order, floor_by_column)
-    results.push({"type": 1, "key": key, "chunk_id": chunk_id, "surface_only": surface_only, "mask": mask, "sections": sections})
+    results.push({"type": 1, "key": key, "chunk_id": chunk_id, "biome_revision": biome_revision, "surface_only": surface_only, "mask": mask, "sections": sections})
     finished = true

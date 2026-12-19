@@ -1139,4 +1139,4 @@ func _drop_selected(whole: bool) -> void:
     var protection: int = s.protection
     inventory.consume_from_slot(active_slot(), n)
     var dir: Vector3 = -player.head.global_transform.basis.z
-    drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection, s.art, s.sharpness)
+    drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection, s.art, s.sharpness, s.feather_falling)

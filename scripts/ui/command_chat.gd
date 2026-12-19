@@ -16,6 +16,7 @@ const CommandRecipe = preload("res://scripts/systems/command_recipe.gd")
 const CommandPlace = preload("res://scripts/systems/command_place.gd")
 const CommandLoot = preload("res://scripts/systems/command_loot.gd")
 const CommandData = preload("res://scripts/systems/command_data.gd")
+const CommandFillBiome = preload("res://scripts/systems/command_fill_biome.gd")
 const CommandLocateBiome = preload("res://scripts/systems/command_locate_biome.gd")
 const CommandSpreadPlayers = preload("res://scripts/systems/command_spread_players.gd")
 const CommandDataPack = preload("res://scripts/systems/command_datapack.gd")
@@ -42,7 +43,8 @@ const ItemDB = preload("res://scripts/systems/item_database.gd")
 const CommandEnchant = preload("res://scripts/systems/command_enchant.gd")
 const PlayerStats = preload("res://scripts/player/player_stats.gd")
 const HISTORY_LIMIT := 32
-const LAN_ADMIN_USAGE := "/help · /list · /kick <guest-id>"
+const LAN_ADMIN_USAGE := "/help · /list · /kick <guest-id> · /stop"
+const LAN_BAN_USAGE := "/ban <guest-id> · /banlist · /pardon <ban-id>"
 const COMMANDS := {
     "tag": "/tag <@s|@p|@a> <add|remove> <tag> · /tag <target> list",
     "scoreboard": "/scoreboard <objectives|players> …",
@@ -89,6 +91,7 @@ const COMMANDS := {
     "pos": "/pos",
     "village": "/village",
     "locate": "/locate <structure village|biome <id>>",
+    "fillbiome": CommandFillBiome.USAGE,
     "time": "/time <set day|noon|night|midnight|ticks | add ticks | query daytime|day|gametime>",
     "weather": "/weather <clear|rain|thunder|drizzle|snow>",
     "gamemode": "/gamemode <survival|creative|spectator> [@s]",
@@ -240,7 +243,7 @@ func _submit(raw: String) -> void:
         close()
         return
     if game._lan_mode and (not game.lan_admin_allowed() or not text.begins_with("/")):
-        _record(tr("Administração LAN: use /help, /list ou /kick."))
+        _record(tr("Administração LAN: use /help."))
         close()
         return
     _append_bounded(_history, text)
@@ -248,6 +251,8 @@ func _submit(raw: String) -> void:
     if text.begins_with("/"):
         _record(text)
         var result: String = _command(text.substr(1))
+        if not is_inside_tree() or game._leaving:
+            return
         _record(result, _reply_style)
         # A lista completa precisa continuar acessível na janela rolável.
         if "\n" in result and not _literal_reply:
@@ -363,7 +368,7 @@ func _help(args: PackedStringArray) -> String:
             if key == "experience":
                 return _usage(key) + "\n/xp add @s 7 points\n/xp query @s levels"
             if key == "enchant":
-                return _usage(key) + "\n" + tr("Encantamentos: protection (1–4) em armaduras; sharpness (1–5) em espadas.")
+                return _usage(key) + "\n" + tr("Encantamentos: protection (1–4) em armaduras, sharpness (1–5) em espadas e feather_falling (1–4) em botas.")
             return _usage(key)
         return tr("Comando indisponível. Use /help.")
     var lines := PackedStringArray()
@@ -380,8 +385,27 @@ func _lan_admin(text: String) -> String:
     if args.is_empty():
         return LAN_ADMIN_USAGE
     var cmd := args[0].to_lower()
-    if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list"])):
-        return LAN_ADMIN_USAGE
+    var moderation: bool = game.lan_moderation_allowed()
+    var usage := LAN_ADMIN_USAGE + (" · " + LAN_BAN_USAGE if moderation else "")
+    if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list", "stop", "ban", "banlist", "pardon"])):
+        return usage
+    if cmd == "stop" and args.size() == 1:
+        return game.stop_lan_session()
+    if cmd in ["ban", "banlist", "pardon"] and not moderation:
+        return tr("Banimentos só estão disponíveis para o anfitrião de um mundo LAN com convites.")
+    if cmd == "banlist" and args.size() == 1:
+        var receipts: PackedStringArray = Lan.ban_receipts()
+        if receipts.is_empty():
+            return tr("Este mundo LAN não tem banimentos.")
+        return tr("Banimentos deste mundo LAN: %s.") % ", ".join(receipts)
+    if cmd == "pardon" and args.size() == 2:
+        match game.pardon_lan_guest(args[1]):
+            OK:
+                return tr("Banimento %s removido deste mundo LAN.") % args[1]
+            ERR_CANT_CREATE:
+                return tr("Não foi possível salvar o perdão; o banimento foi mantido.")
+            _:
+                return tr("Informe um código de banimento exibido em /banlist.")
     if cmd == "list" and args.size() == 1:
         var ids: PackedInt32Array = Lan.active_peer_ids()
         ids.sort()
@@ -391,14 +415,25 @@ func _lan_admin(text: String) -> String:
         for id in ids:
             labels.append(str(id))
         return tr("Visitantes LAN (IDs desta conexão): %s.") % ", ".join(labels)
-    if cmd != "kick" or args.size() != 2 or args[1].is_empty() or args[1].length() > 10:
-        return LAN_ADMIN_USAGE
+    if cmd not in ["kick", "ban"] or args.size() != 2 or args[1].is_empty() or args[1].length() > 10:
+        return usage
     for letter in args[1]:
         if not letter in "0123456789":
-            return LAN_ADMIN_USAGE
+            return usage
     var id := int(args[1])
     if id <= Lan.HOST_ID or id > 2147483647:
         return tr("Informe um ID de visitante exibido em /list.")
+    if cmd == "ban":
+        var outcome: Dictionary = game.ban_lan_guest(id)
+        match outcome.get("error"):
+            OK:
+                return tr("Visitante %d banido deste mundo LAN · código %s.") % [id, outcome["receipt"]]
+            ERR_CANT_CREATE:
+                return tr("Não foi possível salvar o banimento; a conexão foi mantida.")
+            ERR_OUT_OF_MEMORY:
+                return tr("Não há espaço para outro banimento neste mundo LAN.")
+            _:
+                return tr("Informe um ID de visitante exibido em /list.")
     match game.kick_lan_guest(id):
         OK:
             return tr("Visitante %d desconectado da LAN.") % id
@@ -545,6 +580,8 @@ func _command(text: String, depth: int = 0) -> String:
             return _help(args)
         "village":
             return _village() if args.size() == 1 else _usage(key)
+        "fillbiome":
+            return CommandFillBiome.apply(game, args, _point)
         "locate":
             if args.size() == 3 and args[1].to_lower() == "structure" and args[2].to_lower().trim_prefix("minecraft:") == "village":
                 return _village()

@@ -2,7 +2,7 @@
 
 ## Idiomas
 
-Os comandos ainda não são uma camada de compatibilidade Java: seleção de entidades, execução, itens, edição e regras são subconjuntos, sem scripts externos ou componentes arbitrários. Na LAN só o anfitrião tem `/list` e `/kick`; não há banimento ou chat compartilhado. Equipes são visuais e locais, e busca de bioma usa amostras, não limites exatos. Builds antigas não gravam o campo opcional de Afiação; use uma cópia se precisar voltar de versão.
+Os comandos ainda não são uma camada de compatibilidade Java: seleção de entidades, execução, itens, edição e regras são subconjuntos, sem scripts externos ou componentes arbitrários. Na LAN o anfitrião tem ferramentas de moderação e encerramento; não há chat compartilhado nem banimento por IP. Os registros de banimento valem apenas no respectivo mundo e problemas de leitura bloqueiam a abertura da sala em vez de descartar as restrições. Equipes são visuais e locais, e busca de bioma usa amostras, não limites exatos. Builds antigas não gravam os campos opcionais de encantamento que ainda não conheciam; use uma cópia se precisar voltar de versão.
 
 
 O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, incluindo itens, inventário e F3. A fonte chinesa cobre o catálogo, não todos os possíveis nomes livres. A largura das telas e a leitura dos glifos ainda precisam de verificação gráfica no Windows. Módulos que não têm equivalente no Cuboterra não aceitam comandos Minecraft; veja COMANDOS.md.

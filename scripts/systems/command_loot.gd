@@ -34,7 +34,7 @@ static func apply(game: Node, args: PackedStringArray) -> String:
     for item in village_slots(rng, HOUSEHOLD_GOODS, true):
         if item == null:
             continue
-        if staged.add_item(item.id, item.count, item.durability, item.protection, item.art, item.sharpness) != 0:
+        if staged.add_item(item.id, item.count, item.durability, item.protection, item.art, item.sharpness, item.feather_falling) != 0:
             return TranslationServer.translate("Sem espaço para todo o saque; nada foi entregue.")
         count += item.count
     for i in range(Inventory.SIZE):

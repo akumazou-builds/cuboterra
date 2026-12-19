@@ -36,7 +36,7 @@ func _first_empty() -> int:
 
 
 ## Adiciona itens; retorna a quantidade que NÃO coube.
-func add_item(id: int, count: int, durability: int = -1, protection: int = 0, art := "", sharpness := 0) -> int:
+func add_item(id: int, count: int, durability: int = -1, protection: int = 0, art := "", sharpness := 0, feather_falling := 0) -> int:
     if Ids.is_petal(id):
         id = Ids.PETAL
     var left: int = count
@@ -57,7 +57,7 @@ func add_item(id: int, count: int, durability: int = -1, protection: int = 0, ar
         if e < 0:
             break
         var n2: int = mini(maxs, left)
-        slots[e] = Stack.new(id, n2, durability, protection, art, sharpness)
+        slots[e] = Stack.new(id, n2, durability, protection, art, sharpness, feather_falling)
         left -= n2
     changed.emit()
     return left
@@ -166,10 +166,13 @@ static func pack_slot(s) -> Variant:
     if s == null:
         return null
     var packed := [s.id,s.count,s.durability,s.protection]
-    if not s.art.is_empty() or s.sharpness > 0:
+    # Keep old records byte-shaped unless the new optional field is needed.
+    if not s.art.is_empty() or s.sharpness > 0 or s.feather_falling > 0:
         packed.append(s.art)
-    if s.sharpness > 0:
+    if s.sharpness > 0 or s.feather_falling > 0:
         packed.append(s.sharpness)
+    if s.feather_falling > 0:
+        packed.append(s.feather_falling)
     return packed
 
 
@@ -185,8 +188,11 @@ func unpack_slot(e) -> Variant:
     # Os manifests JSON podem devolver float mesmo para números inteiros.
     var raw: Variant = e[5] if e.size() > 5 else 0
     var sharpness: int = int(raw) if (raw is int or raw is float) and float(raw) in [1.0, 2.0, 3.0, 4.0, 5.0] else 0
+    var raw_feather: Variant = e[6] if e.size() > 6 else 0
+    var feather: int = int(raw_feather) if (raw_feather is int or raw_feather is float) \
+        and float(raw_feather) in [1.0, 2.0, 3.0, 4.0] else 0
     return Stack.new(id, cnt, int(e[2]), int(e[3]) if e.size() > 3 else 0,
-        e[4] if e.size() > 4 and e[4] is String else "", sharpness)
+        e[4] if e.size() > 4 and e[4] is String else "", sharpness, feather)
 
 
 func serialize() -> Array:
@@ -217,6 +223,15 @@ func armor_reduction() -> float:
         if stack != null and stack.durability > 0:
             reduction += ItemDB.armor_protection(stack.id) + 0.015 * stack.protection * ItemDB.enchantability(stack.id)
     return reduction
+
+
+func fall_damage_multiplier() -> float:
+    # Only the actual boot slot, and only on a fall. No effect on hits,
+    # safe-fall height, durability cost, or other armor slots.
+    var boots = slots[EQUIPPED_SIZE - 1]
+    if boots == null or boots.count != 1 or boots.durability <= 0 or not ItemDB.is_boots(boots.id):
+        return 1.0
+    return 1.0 - float(clampi(boots.feather_falling, 0, Stack.FEATHER_FALLING_MAX) * Stack.FEATHER_FALLING_PERCENT) / 100.0
 
 
 func wear_armor(incoming_damage: float) -> void:

@@ -100,3 +100,5 @@ não validam imagem, áudio audível ou GPU.
 ## Administração local na fase 9
 
 O anfitrião pode abrir o console local com T ou / e usar `/list` e `/kick <ID>`. IDs são temporários e não contêm endereços ou chaves. Uma expulsão mantém o perfil salvo e não revoga o convite; se não puder gravar a posição recente, mantém a conexão. Sem autoridade para convidados, novos RPCs ou mudança de protocolo. Validado em TLS loopback no Godot 4.8 Linux; não em Radmin ou Windows.
+
+O anfitrião também pode usar `/stop` para salvar e fechar a sala. Mundos LAN persistentes com convite oferecem `/ban <ID>`, `/banlist` e `/pardon <código>`, vinculados a perfis autenticados no mundo, sem IP. O banimento e o perdão são comprometidos em armazenamento antes de alterar a conexão ou a admissão. Nunca apagam inventário ou posição. A gravação recusada não encerra a sessão nem desconecta pelo comando.

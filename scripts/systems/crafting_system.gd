@@ -195,7 +195,7 @@ static func available_recipes(slots: Array) -> Array:
             else:
                 var result := ItemDB.transmuted_armor_result(s.id)
                 if result > 0 and _transmuted_durability(s, result) > 0:
-                    transmutable[Vector2i(s.id, s.protection)] = result
+                    transmutable[Vector3i(s.id, s.protection, s.feather_falling)] = result
     var boards := []
     for id in [Ids.PLANKS,Ids.BOARDS,Ids.BOARDS+1,Ids.BOARDS+2,Ids.BOARDS+3]:
         for i in range(mini(9,owned.get(id,0))):
@@ -228,12 +228,12 @@ static func available_recipes(slots: Array) -> Array:
     for book_id: int in _ENCHANTMENT_BOOKS:
         if not books.has(book_id):
             continue
-        var shown: Dictionary[Vector2i, bool] = {}
+        var shown: Dictionary[Vector3i, bool] = {}
         for piece in enchantable:
             var application := _enchantment_recipe(piece, book_id)
             if application.is_empty():
                 continue
-            var effect := Vector2i(piece.id, application["protection"])
+            var effect := Vector3i(piece.id, application["protection"], application.get("feather_falling", 0))
             if shown.has(effect):
                 continue
             shown[effect] = true
@@ -243,8 +243,8 @@ static func available_recipes(slots: Array) -> Array:
                 application.erase("protection")
             available.append(application)
     if has_carbon and has_catalyst:
-        for piece: Vector2i in transmutable:
-            available.append(_transmutation_recipe(piece.x, transmutable[piece], piece.y))
+        for piece: Vector3i in transmutable:
+            available.append(_transmutation_recipe(piece.x, transmutable[piece], piece.y, piece.z))
     return available
 
 
@@ -277,12 +277,15 @@ static func _enchantment_recipe(piece: Stack, book_id: int) -> Dictionary:
         if book_id not in [Ids.ENCHANT_PROTECTION_BOOK, Ids.ENCHANT_MINOR_PROTECTION_BOOK] or protection >= protection_cap:
             return {}
         protection += 1
-    return {
+    var recipe := {
         "id": piece.id, "n": 1, "protection": protection, "durability": durability,
         "enchantment": "renewal" if renewal else "protection", "renewal": renewal,
         "enchantment_tier": "minor" if minor else "superior",
         "unordered": [piece.id, book_id], "need": {piece.id: 1, book_id: 1},
     }
+    if piece.feather_falling > 0:
+        recipe["feather_falling"] = piece.feather_falling
+    return recipe
 
 
 static func _match_enchantment(slots: Array) -> Dictionary:
@@ -307,7 +310,7 @@ static func _match_enchantment(slots: Array) -> Dictionary:
 
 
 ## Entrada informativa: a Pedra é necessária, mas não está entre os consumos.
-static func _transmutation_recipe(original: int, result: int, protection: int) -> Dictionary:
+static func _transmutation_recipe(original: int, result: int, protection: int, feather := 0) -> Dictionary:
     var recipe := {
         "id": result, "n": 1, "bench": true, "transmutation": true,
         "catalyst": Ids.PHILOSOPHER_STONE, "unordered": [original, Ids.COAL, Ids.PHILOSOPHER_STONE],
@@ -315,6 +318,8 @@ static func _transmutation_recipe(original: int, result: int, protection: int) -
     }
     if protection > 0:
         recipe["protection"] = protection
+    if feather > 0:
+        recipe["feather_falling"] = feather
     return recipe
 
 
@@ -359,7 +364,7 @@ static func _match_transmutation(slots: Array) -> Dictionary:
     var left := _transmuted_durability(piece, result)
     if left <= 0:
         return {}
-    var recipe := _transmutation_recipe(piece.id, result, piece.protection)
+    var recipe := _transmutation_recipe(piece.id, result, piece.protection, piece.feather_falling)
     recipe["durability"] = left
     recipe["consume_slots"] = PackedInt32Array([piece_slot, carbon_slot])
     return recipe
@@ -456,7 +461,8 @@ static func take_grid(slots: Array, width: int, cursor):
             or cursor.count + amount > ItemDB.max_stack(id)):
         return null
     if recipe.has("consume_slots"):
-        var created := Stack.new(id, amount, recipe["durability"], recipe.get("protection", 0))
+        var created := Stack.new(id, amount, recipe["durability"], recipe.get("protection", 0),
+            "", 0, recipe.get("feather_falling", 0))
         for index: int in recipe["consume_slots"]:
             _consume_one(slots, index)
         return created

@@ -197,6 +197,10 @@ static func armor_piece(id: int) -> int:
     return (id - Ids.ARMOR_FIRST) % Ids.ARMOR_PIECES
 
 
+static func is_boots(id: int) -> bool:
+    return armor_piece(id) == Ids.ARMOR_PIECES - 1
+
+
 static func _armor_material(id: int) -> int:
     if _is_transmuted_armor(id):
         return TRANSMUTED_MATERIAL

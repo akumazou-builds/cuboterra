@@ -58,6 +58,11 @@ const GRAVITY_BLOCK_BUDGET := 24
 const WATER_UPDATES_PER_TICK := 128
 const LAN_EDIT_LIMIT := 2048
 const MAX_CHUNK_PINS := 4
+const BIOME_COLUMNS_SAVE_KEY := "command_biome_columns_v1"
+const BIOME_COLUMNS_MAX := 512
+# Aditivo do manifesto normal; não altera os bytes CBT1/CBT2.
+var _biome_columns: Dictionary = {}
+var _biome_columns_count := 0
 
 # Session-local leases. Parked data is intentionally outside chunks: no
 # world query, collision, edit, simulation or distant visual sees it.
@@ -574,6 +579,7 @@ func _start_mesh_job(key: Vector2i) -> void:
         job.hard_n.append(n2.top_hard.duplicate())
         job.soft_n.append(n2.top_soft.duplicate())
     job.biomes = ch.biomes.duplicate()
+    job.biome_revision = ch.biome_revision
     if not job.surface_only:
         job.torches = _collect_torches(key)
     job.ymax = ch.ymax
@@ -637,6 +643,10 @@ func _publish_chunk_data(key: Vector2i, ch, data, from_pin: bool = false) -> voi
     ch.top_soft = data.top_soft
     ch.top_occupied = data.top_occupied
     ch.biomes = data.biomes
+    if _biome_columns.has(key):
+        var overrides: Dictionary = _biome_columns[key]
+        for index: int in overrides:
+            ch.biomes[index] = overrides[index]
     ch.ymax = data.ymax
     ch.torches = data.torches
     ch.flowers = data.flowers
@@ -674,6 +684,10 @@ func _apply_mesh(r: Dictionary) -> void:
     if ch == null or ch.get_instance_id() != int(r["chunk_id"]):
         return
     ch.meshing = false
+    if int(r.get("biome_revision", 0)) != ch.biome_revision:
+        ch.dirty_mask = 0xFF
+        _try_queue_mesh(key)
+        return
     if _lan_overlay_enabled and (ch.dirty_mask & int(r["mask"])) != 0:
         # A cópia do worker é anterior a uma edição LAN. Não publique a
         # malha antiga sobre a colisão nova, inclusive na primeira exibição.
@@ -823,10 +837,104 @@ func is_solid(wx: int, wy: int, wz: int) -> bool:
 
 
 func get_biome(wx: int, wz: int) -> int:
-    var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
+    var key := Vector2i(wx >> 4, wz >> 4)
+    var index := (wx & 15) + ((wz & 15) << 4)
+    var ch = chunks.get(key)
     if ch == null or ch.state != 1:
+        if _biome_columns.has(key):
+            var overrides: Dictionary = _biome_columns[key]
+            if overrides.has(index):
+                return int(overrides[index])
         return generator.column(wx, wz).y
-    return ch.biomes[(wx & 15) + ((wz & 15) << 4)]
+    return ch.biomes[index]
+
+
+func restore_biome_columns(raw: Variant) -> void:
+    if not raw is Array or raw.size() > BIOME_COLUMNS_MAX:
+        return
+    for row: Variant in raw:
+        if not row is Array or row.size() != 3:
+            continue
+        var bounds := [1000000, 1000000, Ids.BIOME_NAMES.size() - 1]
+        var exact := true
+        for i in 3:
+            var n: Variant = row[i]
+            if not (n is int or n is float) or not is_finite(float(n)) or absf(float(n)) > bounds[i] or float(n) != floorf(float(n)):
+                exact = false
+                break
+        if not exact or int(row[2]) < 0:
+            continue
+        var x := int(row[0])
+        var z := int(row[1])
+        var key := Vector2i(x >> 4, z >> 4)
+        var index := (x & 15) + ((z & 15) << 4)
+        var values: Dictionary = _biome_columns.get_or_add(key, {})
+        if not values.has(index):
+            _biome_columns_count += 1
+        values[index] = int(row[2])
+
+
+func save_biome_columns() -> Array:
+    var packed := []
+    var keys := _biome_columns.keys()
+    keys.sort()
+    for key: Vector2i in keys:
+        var values: Dictionary = _biome_columns[key]
+        var ordered := values.keys()
+        ordered.sort()
+        for index: int in ordered:
+            packed.append([(key.x << 4) + (index & 15), (key.y << 4) + (index >> 4), int(values[index])])
+    return packed
+
+
+func fill_biome_columns(lo: Vector2i, hi: Vector2i, biome: int, replace: int) -> int:
+    if _lan_overlay_enabled or world_dir.is_empty() or lo.x > hi.x or lo.y > hi.y or (hi.x - lo.x + 1) * (hi.y - lo.y + 1) > 64:
+        return -1
+    if biome < 0 or biome >= Ids.BIOME_NAMES.size():
+        return -1
+    var pending := {}
+    var next_count := _biome_columns_count
+    var total := 0
+    for x in range(lo.x, hi.x + 1):
+        for z in range(lo.y, hi.y + 1):
+            var key := Vector2i(x >> 4, z >> 4)
+            var ch = chunks.get(key)
+            if ch == null or ch.state != 1 or not ch.simulating or ch.storage_error != OK:
+                return -1
+            var index := (x & 15) + ((z & 15) << 4)
+            var old: int = ch.biomes[index]
+            if old == biome or (replace >= 0 and old != replace):
+                continue
+            var natural: int = generator.column(x, z).y
+            var overrides: Dictionary = _biome_columns.get(key, {})
+            var had := overrides.has(index)
+            var keeping := biome != natural
+            next_count += int(keeping) - int(had)
+            var entries: Dictionary = pending.get_or_add(key, {})
+            entries[index] = keeping
+            total += 1
+    if next_count > BIOME_COLUMNS_MAX:
+        return -2
+    for key: Vector2i in pending:
+        var ch = chunks[key]
+        var overrides: Dictionary = _biome_columns.get_or_add(key, {})
+        for index: int in pending[key]:
+            ch.biomes[index] = biome
+            if pending[key][index]:
+                overrides[index] = biome
+            else:
+                overrides.erase(index)
+        if overrides.is_empty():
+            _biome_columns.erase(key)
+        ch.biome_revision += 1
+        if _mesh_uploads.has(key):
+            for section in _mesh_uploads[key].values():
+                _pending_bytes -= int(section.bytes)
+            _mesh_uploads.erase(key)
+        ch.dirty_mask = 0xFF
+        _try_queue_mesh(key)
+    _biome_columns_count = next_count
+    return total
 
 
 var portable_light := Vector3.INF

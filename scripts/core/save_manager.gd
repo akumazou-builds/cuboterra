@@ -2,6 +2,7 @@ extends Node
 ## Mundos normais em user://worlds; CBT2 experimental e LAN têm namespaces isolados.
 ## Cada mundo: world.json (+ .bak), chunks/*.chk e entities.json. Gravações atômicas.
 
+const LanModeration = preload("res://scripts/network/lan_moderation_records.gd")
 const Storage = preload("res://scripts/voxel/chunk_storage.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
@@ -216,6 +217,30 @@ func load_lan_edits(id: String) -> Variant:
 func load_lan_state(id: String) -> Variant:
     var meta := _lan_persistent_meta(id)
     return null if meta.is_empty() else _read_lan_state(id, int(meta["seed"]))
+
+
+## Separate from the existing terrain/profile journal; only on the host.
+func load_lan_moderation(id: String) -> Variant:
+    if _lan_persistent_meta(id).is_empty():
+        return null
+    var folder := _lan_directory(id)
+    if folder == null or folder.is_link(LanModeration.FILE) or folder.is_link(LanModeration.FILE + ".tmp") or folder.dir_exists(LanModeration.FILE):
+        return null
+    if not folder.file_exists(LanModeration.FILE):
+        return LanModeration.empty()
+    var file := FileAccess.open(world_path(id).path_join(LanModeration.FILE), FileAccess.READ)
+    if file == null or file.get_length() < 2 or file.get_length() > LanModeration.MAX_BYTES:
+        return null
+    var bytes := file.get_buffer(file.get_length())
+    file.close()
+    return LanModeration.normalize(JSON.parse_string(bytes.get_string_from_utf8()))
+
+
+func save_lan_moderation(id: String, state: Dictionary) -> bool:
+    var validated: Variant = LanModeration.normalize(state)
+    if validated == null or load_lan_moderation(id) == null:
+        return false
+    return Storage.atomic_write_bytes(world_path(id).path_join(LanModeration.FILE), JSON.stringify(validated).to_utf8_buffer())
 
 
 func save_lan_edits(id: String, edits: PackedInt32Array) -> bool:

@@ -283,6 +283,9 @@ func _refresh_book() -> void:
         if not protection.is_empty():
             label += " · " + protection
         info.add_child(UI.label(label,15,UI.TEXT))
+        var feather := SlotView.feather_falling_label(int(r.get("feather_falling", 0)))
+        if not feather.is_empty():
+            info.add_child(UI.label(feather, 12, UI.TEXT_DIM))
         var station := "Mochila 2 × 2"
         var transmutation := bool(r.get("transmutation", false))
         if transmutation:
@@ -490,7 +493,7 @@ func recovery_stacks(include_cursor := true) -> Array:
 func _return_stack(stack) -> void:
     if stack == null:
         return
-    var left: int = game.inventory.add_item(stack.id, stack.count, stack.durability, stack.protection, stack.art, stack.sharpness)
+    var left: int = game.inventory.add_item(stack.id, stack.count, stack.durability, stack.protection, stack.art, stack.sharpness, stack.feather_falling)
     if left > 0:
         _drop_stack(stack, left)
 
@@ -498,7 +501,7 @@ func _return_stack(stack) -> void:
 func _drop_stack(stack, n: int) -> void:
     var p = game.player
     var dir: Vector3 = -p.head.global_transform.basis.z
-    game.drops.spawn(p.eye_position() + dir * 0.5, stack.id, n, stack.durability, dir * 4.0 + Vector3(0.0, 2.0, 0.0), stack.protection, stack.art, stack.sharpness)
+    game.drops.spawn(p.eye_position() + dir * 0.5, stack.id, n, stack.durability, dir * 4.0 + Vector3(0.0, 2.0, 0.0), stack.protection, stack.art, stack.sharpness, stack.feather_falling)
 
 
 func _on_dim_input(event: InputEvent) -> void:
@@ -669,7 +672,7 @@ func quick_transfer(view, target: int) -> bool:
         return true
     if view.has_meta("palette_id"):
         var id: int = view.get_meta("palette_id")
-        if old != null and (old.id != id or old.sharpness > 0):
+        if old != null and (old.id != id or old.sharpness > 0 or old.feather_falling > 0):
             var empty: int = game.inventory._first_empty()
             if empty < 0:
                 return false
@@ -735,13 +738,13 @@ func _click(arr: Array, i: int, button: int) -> void:
         if cursor == null:
             if s != null:
                 var take: int = (s.count + 1) >> 1
-                cursor = Stack.new(s.id, take, s.durability, s.protection, s.art, s.sharpness)
+                cursor = Stack.new(s.id, take, s.durability, s.protection, s.art, s.sharpness, s.feather_falling)
                 s.count -= take
                 if s.count <= 0:
                     arr[i] = null
         else:
             if s == null:
-                arr[i] = Stack.new(cursor.id, 1, cursor.durability, cursor.protection, cursor.art, cursor.sharpness)
+                arr[i] = Stack.new(cursor.id, 1, cursor.durability, cursor.protection, cursor.art, cursor.sharpness, cursor.feather_falling)
                 cursor.count -= 1
             elif s.id == cursor.id and s.count < ItemDB.max_stack(s.id):
                 s.count += 1
@@ -824,7 +827,8 @@ func _refresh_craft_output() -> void:
     if recipe.is_empty() or locked:
         _craft_output.set_stack(null)
     else:
-        _craft_output.set_stack(Stack.new(recipe["id"], recipe["n"], recipe.get("durability", -1), recipe.get("protection", 0)))
+        _craft_output.set_stack(Stack.new(recipe["id"], recipe["n"], recipe.get("durability", -1),
+            recipe.get("protection", 0), "", 0, recipe.get("feather_falling", 0)))
 
 
 func _take_craft_result(existing):

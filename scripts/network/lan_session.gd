@@ -68,6 +68,8 @@ var _guest_player: Dictionary = {}
 var _player_profiles: Dictionary[String, Dictionary] = {}
 var _profile_keys: Dictionary[int, String] = {}
 var _profile_members: Dictionary[String, int] = {}
+const Moderation = preload("res://scripts/network/lan_moderation_records.gd")
+var _moderation: Dictionary = Moderation.empty()
 var _departing: Dictionary[int, bool] = {}
 var _resetting := false
 
@@ -95,7 +97,7 @@ func _new_timer() -> Timer:
 ## Sem DNS, descoberta, interface curinga, UPnP ou serviço de Internet.
 func host(seed: int, port: int, bind_address: String = "", player_limit: int = DEFAULT_PLAYERS,
         build_enabled: bool = false, initial_edits: PackedInt32Array = PackedInt32Array(),
-        initial_profiles: Dictionary = {}) -> Error:
+        initial_profiles: Dictionary = {}, initial_moderation: Dictionary = {}) -> Error:
     if not _transport_available():
         return ERR_ALREADY_IN_USE
     if not _valid_port(port) or not _valid_seed(seed) or player_limit < MIN_PLAYERS or player_limit > MAX_PLAYERS:
@@ -105,6 +107,9 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
         return ERR_INVALID_DATA
     var players := _decode_profiles(initial_profiles, build_enabled)
     if players.size() != initial_profiles.size():
+        return ERR_INVALID_DATA
+    var restored: Variant = Moderation.empty() if initial_moderation.is_empty() else Moderation.normalize(initial_moderation)
+    if restored == null or (not build_enabled and not restored["records"].is_empty()):
         return ERR_INVALID_DATA
     var address := bind_address.strip_edges()
     if address.is_empty():
@@ -146,6 +151,7 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
     _build_enabled = build_enabled
     _terrain_edits = initial_terrain
     _player_profiles = players
+    _moderation = restored
     _public_certificate = invitation.get("public_pem", "")
     _setup(next, Role.HOST)
     var room := "Radmin" if use_radmin else "LAN"
@@ -318,6 +324,55 @@ func kick_guest(peer_id: int, persist_departure: Callable) -> Error:
     return OK
 
 
+func ban_guest(peer_id: int, persist_departure: Callable, persist_moderation: Callable) -> Dictionary:
+    if not local_admin_allowed() or not _build_enabled:
+        return {"error": ERR_UNAUTHORIZED}
+    if peer_id <= HOST_ID or not _members.has(peer_id) or _departing.has(peer_id):
+        return {"error": ERR_DOES_NOT_EXIST}
+    var association := peer_profile_key(peer_id)
+    if association.is_empty() or not persist_departure.is_valid() or not persist_moderation.is_valid():
+        return {"error": ERR_CANT_CREATE}
+    var serial: int = _moderation["next"]
+    if _moderation["records"].size() >= Moderation.MAX_BANS or serial >= Moderation.MAX_SERIAL:
+        return {"error": ERR_OUT_OF_MEMORY}
+    var candidate := _moderation.duplicate(true)
+    candidate["next"] = serial + 1
+    candidate["records"][association] = serial
+    var prepare := func(id: int, key: String, feet: Vector3, yaw: float) -> bool:
+        if key != association or not persist_departure.call(id, key, feet, yaw) or not persist_moderation.call(candidate):
+            return false
+        _moderation = candidate
+        return true
+    var result := kick_guest(peer_id, prepare)
+    return {"error": result, "receipt": Moderation.receipt(serial)} if result == OK else {"error": result}
+
+
+func ban_receipts() -> PackedStringArray:
+    var output := PackedStringArray()
+    if not local_admin_allowed() or not _build_enabled:
+        return output
+    var serials: Array = _moderation["records"].values()
+    serials.sort()
+    for serial: int in serials:
+        output.append(Moderation.receipt(serial))
+    return output
+
+
+func pardon_guest(receipt_id: String, persist_moderation: Callable) -> Error:
+    if not local_admin_allowed() or not _build_enabled:
+        return ERR_UNAUTHORIZED
+    var serial := Moderation.serial_for(receipt_id)
+    var association: Variant = _moderation["records"].find_key(serial) if serial != 0 else null
+    if association == null:
+        return ERR_DOES_NOT_EXIST
+    var candidate := _moderation.duplicate(true)
+    candidate["records"].erase(association)
+    if not persist_moderation.is_valid() or not persist_moderation.call(candidate):
+        return ERR_CANT_CREATE
+    _moderation = candidate
+    return OK
+
+
 ## A chave estável nunca é enviada aos clientes nem retorna em seu processo.
 func peer_profile_key(peer_id: int) -> String:
     if _role != Role.HOST:
@@ -419,6 +474,7 @@ func _reset() -> void:
     _player_profiles.clear()
     _profile_keys.clear()
     _profile_members.clear()
+    _moderation = Moderation.empty()
     _departing.clear()
     if peer != null:
         if multiplayer.multiplayer_peer == peer:
@@ -545,6 +601,9 @@ func _rpc_hello(protocol: int, identity: String, secret: String) -> void:
         var bound: String = _invite_bindings[invite_hash]
         if not bound.is_empty() and bound != profile_key:
             _reject_guest(id, "Este convite pertence a outro visitante.")
+            return
+        if _moderation["records"].has(profile_key):
+            _reject_guest(id, tr("Este perfil está banido deste mundo LAN."))
             return
         if _profile_members.has(profile_key):
             _reject_guest(id, "Esta identidade de visitante já está na sessão LAN.")

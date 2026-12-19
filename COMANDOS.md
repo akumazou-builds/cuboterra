@@ -15,7 +15,7 @@ game language. Command keywords stay the same across languages.
 | `/weather <clear\|rain\|thunder\|drizzle\|snow>` | Forces the selected weather; no duration argument. |
 | `/give [@s] <id\|item> [1–64]` | Adds to the local inventory. Use a Cuboterra numeric ID or a supported name such as `apple`, `minecraft:oak_planks`, `stone`, or `shield`. |
 | `/clear [@s] [item] [maxCount]` | Removes matching items, including equipped slots. Specifying an item and count `0` counts matches without removing anything. |
-| `/enchant [@s] <protection\|sharpness> [level]` | Applies Protection I–IV to armor or Sharpness I–V to swords in the active hand. Neither can be downgraded. |
+| `/enchant [@s] <protection\|sharpness\|feather_falling> [level]` | Applies Protection I–IV to armor or Sharpness I–V to swords in the active hand. Feather Falling I–IV applies to boots and reduces actual fall damage by 12% per level when equipped (48% at IV), without changing combat, the safe-fall threshold or wear. Enchantments cannot be downgraded by this command. |
 | `/effect give @s <effect> [seconds] [amplifier]` | Applies one of the effects below. Defaults: 30 seconds and amplifier 0 (level I). Bounds: 1–3600 seconds, amplifier 0–4. |
 | `/effect clear @s [effect]` | Clears one matching command effect, or all command effects if no name is given. Does not clear potions from the brewing system. |
 | `/random <value\|roll> <min..max>` | Draws a local integer from the inclusive range, limited to −1,000,000 through 1,000,000. A single integer is also accepted. No named sequences or reset command. |
@@ -28,6 +28,7 @@ game language. Command keywords stay the same across languages.
 | `/rotate <@s\|@p\|@a> <yaw pitch\|facing x y z>` | Rotates the local player's view using Java angles or a target coordinate. Supports relative `~` values; does not move the player or rotate a vehicle. |
 | `/particle <marker\|heart\|snowflake> [x y z [dx dy dz speed count [normal]]]` | Spawns a short-lived real visual effect nearby (at most 24 particles, four bursts). `marker` is Cuboterra's own construction marker. |
 | `/locate structure village`, `/village` | Reports the starting village if the world has one. |
+| `/fillbiome <x1 0 z1> <x2 127 z2> <biome> [replace <biome>]` | Recolors and reassigns native biome columns in a loaded Creative solo area. The full height is required; up to 64 columns per command or 512 overrides per world. Saves separately from terrain blocks. Changes foliage/grass tint and ordinary biome lookups, not procedural ground, regional weather, cave biomes, or quest biomes. Reapply the generated biome to remove an override. |
 | `/locate biome <id>` | Samples native biomes on a 64-block grid up to 1,536 blocks away; reports the nearest matching sample by horizontal distance, not the exact boundary. Does not load chunks or move the player. Try `cuboterra:lavender_fields` or `minecraft:cherry_grove`. |
 | `/pos`, `/seed`, `/list` | Reports your position, world seed, or the local player count. |
 | `/lightning [x z]` | Strikes a loaded column. |
@@ -48,8 +49,7 @@ offers `/help`, `/list` (temporary guest IDs only), and `/kick <guest-id>`.
 Kicking disconnects the selected guest, after preserving the last known
 position when applicable; a failed save keeps the guest connected. It does
 not revoke invitations or ban reconnecting. No IP addresses, invite strings
-or stable profile identifiers are returned. Ordinary world commands and
-guest chat are not enabled by this change.
+or stable profile identifiers are returned. Use `/stop` to checkpoint once and close the entire room; a failed checkpoint leaves the session open. An invitation-based persistent world also supports `/ban <guest-id>`, `/banlist` and `/pardon <ban-id>`. A ban is a durable per-world record for the authenticated profile, not an IP or a data deletion. The host sees only an opaque receipt; a failed write leaves the visitor connected. Ordinary world commands and guest chat are not enabled by this change.
 
 ### Experience
 
@@ -146,8 +146,8 @@ Examples:
 /summon minecraft:horse ~2 ~ ~
 ```
 
-Sharpness is saved in an optional stack field. An earlier build can open the
-world but will not keep Sharpness if it writes the inventory back; use a copy
+Sharpness and Feather Falling are saved in optional stack fields. Earlier builds can open the
+world but may discard the new enchantment data if they write the inventory back; use a copy
 when testing older builds. The Creative catalogue and gameplay quests do not
 require command-granted equipment.
 

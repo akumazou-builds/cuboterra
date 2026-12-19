@@ -1581,3 +1581,33 @@ Você	You	Tú	你
 Use texto literal de uma linha: nome até 30 caracteres, prefixo ou sufixo até 16.	Use single-line literal text: name up to 30 characters, prefix or suffix up to 16.	Usa texto literal de una línea: nombre de hasta 30 caracteres, prefijo o sufijo de hasta 16.	请使用单行纯文本：名称最多 30 个字符，前缀或后缀最多 16 个字符。
 Equipe %s · %s	Team %s · %s	Equipo %s · %s	队伍 %s · %s
 Equipes locais afetam só o nome exibido no HUD e no chat.	Local teams only affect the displayed name on the HUD and in chat.	Los equipos locales solo afectan al nombre que aparece en el HUD y en el chat.	本地队伍只影响 HUD 和聊天中显示的名称。
+Alterar biomas requer um mundo solo no Criativo.	Changing biomes requires a solo Creative world.	Cambiar biomas requiere un mundo individual en Creativo.	更改生物群系需要单人创造模式。
+Coordenadas inválidas para alterar biomas.	Invalid coordinates for changing biomes.	Coordenadas no válidas para cambiar biomas.	更改生物群系的坐标无效。
+Cuboterra exige a coluna inteira de bioma, da altura 0 até 127.	Cuboterra requires the full biome column, from height 0 to 127.	Cuboterra requiere la columna de bioma completa, de la altura 0 a la 127.	Cuboterra 要求选中从高度 0 到 127 的整个生物群系列。
+O limite é de %d colunas por comando.	The limit is %d columns per command.	El límite es de %d columnas por comando.	每条命令最多可更改 %d 列。
+Use apenas colunas carregadas na área de simulação.	Only use loaded columns within the simulation area.	Usa solo columnas cargadas dentro del área de simulación.	请仅使用模拟区域内已加载的列。
+Limite de colunas de bioma alteradas neste mundo atingido.	This world has reached its biome column edit limit.	Este mundo alcanzó el límite de columnas de bioma modificadas.	此世界已达到生物群系列修改上限。
+Bioma %s aplicado em %d colunas.	Applied %s biome to %d columns.	Bioma %s aplicado en %d columnas.	已将 %s 生物群系应用到 %d 列。
+Administração LAN: use /help.	LAN administration: use /help.	Administración LAN: usa /help.	局域网管理：请使用 /help。
+Não foi possível salvar a sessão. Ela continua aberta.	Could not save the session. It is still open.	No se pudo guardar la sesión. Sigue abierta.	无法保存会话。会话仍然开启。
+Sessão LAN salva e encerrada.	LAN session saved and closed.	Sesión LAN guardada y cerrada.	局域网会话已保存并关闭。
+Sessão LAN encerrada.	LAN session closed.	Sesión LAN cerrada.	局域网会话已关闭。
+Administração LAN: use /help para ver os comandos.	LAN administration: use /help to see the commands.	Administración LAN: usa /help para ver los comandos.	局域网管理：使用 /help 查看命令。
+Banimentos só estão disponíveis para o anfitrião de um mundo LAN com convites.	Only the host of an invite-based LAN world can manage bans.	Solo el anfitrión de un mundo LAN por invitación puede gestionar bloqueos.	只有使用邀请的局域网世界主机可以管理封禁。
+Este mundo LAN não tem banimentos.	This LAN world has no bans.	Este mundo LAN no tiene bloqueos.	此局域网世界没有封禁记录。
+Banimentos deste mundo LAN: %s.	Bans for this LAN world: %s.	Bloqueos de este mundo LAN: %s.	此局域网世界的封禁：%s。
+Banimento %s removido deste mundo LAN.	Ban %s removed from this LAN world.	Bloqueo %s eliminado de este mundo LAN.	已解除此局域网世界的封禁 %s。
+Não foi possível salvar o perdão; o banimento foi mantido.	Could not save the pardon; the ban remains in place.	No se pudo guardar el perdón; se mantuvo el bloqueo.	无法保存解封决定，封禁仍然有效。
+Informe um código de banimento exibido em /banlist.	Enter a ban receipt shown by /banlist.	Introduce un código de bloqueo que aparezca en /banlist.	请输入 /banlist 显示的封禁编号。
+Visitante %d banido deste mundo LAN · código %s.	Guest %d banned from this LAN world · receipt %s.	Visitante %d bloqueado en este mundo LAN · código %s.	访客 %d 已被此局域网世界封禁 · 编号 %s。
+Não foi possível salvar o banimento; a conexão foi mantida.	Could not save the ban; the guest remains connected.	No se pudo guardar el bloqueo; el visitante sigue conectado.	无法保存封禁，访客仍保持连接。
+Não há espaço para outro banimento neste mundo LAN.	There is no room for another ban in this LAN world.	No hay espacio para otro bloqueo en este mundo LAN.	此局域网世界的封禁记录已满。
+Este perfil está banido deste mundo LAN.	This profile is banned from this LAN world.	Este perfil está bloqueado en este mundo LAN.	此档案已被该局域网世界封禁。
+Uso: /enchant [@s] <protection|sharpness|feather_falling> [nível]	Usage: /enchant [@s] <protection|sharpness|feather_falling> [level]	Uso: /enchant [@s] <protection|sharpness|feather_falling> [nivel]	用法：/enchant [@s] <protection|sharpness|feather_falling> [等级]
+Encantamento indisponível. Tente protection, sharpness ou feather_falling.	Enchantment unavailable. Try protection, sharpness, or feather_falling.	Encantamiento no disponible. Prueba protection, sharpness o feather_falling.	不支持此附魔。请尝试 protection、sharpness 或 feather_falling。
+O nível de Peso Pena deve estar entre 1 e 4.	Feather Falling level must be between 1 and 4.	El nivel de Caída de pluma debe estar entre 1 y 4.	摔落缓冲等级必须在 1 到 4 之间。
+Segure botas utilizáveis na mão ativa.	Hold usable boots in your active hand.	Sujeta unas botas utilizables con la mano activa.	请用当前活动手持有可用的靴子。
+Estas botas já têm Peso Pena de nível igual ou superior.	These boots already have the same or a higher Feather Falling level.	Estas botas ya tienen un nivel de Caída de pluma igual o superior.	靴子的摔落缓冲等级已达到或超过所选等级。
+Peso Pena %s aplicado: %s.	Applied Feather Falling %s to %s.	Se aplicó Caída de pluma %s a %s.	已施加摔落缓冲 %s：%s。
+Peso Pena %s	Feather Falling %s	Caída de pluma %s	摔落缓冲 %s
+Encantamentos: protection (1–4) em armaduras, sharpness (1–5) em espadas e feather_falling (1–4) em botas.	Enchantments: armor protection (1–4), sword sharpness (1–5), and boots feather_falling (1–4).	Encantamientos: protection (1–4) en armaduras, sharpness (1–5) en espadas y feather_falling (1–4) en botas.	附魔：护甲 protection（1–4）、剑 sharpness（1–5）、靴子 feather_falling（1–4）。

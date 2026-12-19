@@ -2,7 +2,7 @@ extends RefCounted
 ## Encantamentos aplicáveis por comando no mundo solo.
 
 const ItemDB = preload("res://scripts/systems/item_database.gd")
-const USAGE := "Uso: /enchant [@s] <protection|sharpness> [nível]"
+const USAGE := "Uso: /enchant [@s] <protection|sharpness|feather_falling> [nível]"
 const LEVELS := ["1", "2", "3", "4", "5"]
 const ROMAN := ["I", "II", "III", "IV", "V"]
 
@@ -18,12 +18,15 @@ static func apply(game: Node, args: PackedStringArray) -> String:
     var enchantment := args[enchant_index].to_lower().trim_prefix("minecraft:").trim_prefix("cuboterra:")
     var protection := enchantment in ["protection", "proteção", "protecao"]
     var sharpness := enchantment in ["sharpness", "afiação", "afiacao"]
-    if not protection and not sharpness:
-        return _tr("Encantamento indisponível. Tente protection ou sharpness.")
+    var feather := enchantment == "feather_falling"
+    if not protection and not sharpness and not feather:
+        return _tr("Encantamento indisponível. Tente protection, sharpness ou feather_falling.")
     var level := 1
     if args.size() == enchant_index + 2:
         var rank := LEVELS.find(args[enchant_index + 1])
-        if rank < 0 or (protection and rank == 4):
+        if rank < 0 or (not sharpness and rank == 4):
+            if feather:
+                return _tr("O nível de Peso Pena deve estar entre 1 e 4.")
             return _tr("O nível de Proteção deve estar entre 1 e 4." if protection else "O nível de Afiação deve estar entre 1 e 5.")
         level = rank + 1
 
@@ -38,6 +41,13 @@ static func apply(game: Node, args: PackedStringArray) -> String:
             return _tr("Esta armadura já tem Proteção de nível igual ou superior.")
         stack.protection = level
         result = _tr("Proteção %s aplicada: %s.")
+    elif feather:
+        if not usable or not ItemDB.is_boots(stack.id):
+            return _tr("Segure botas utilizáveis na mão ativa.")
+        if stack.feather_falling >= level:
+            return _tr("Estas botas já têm Peso Pena de nível igual ou superior.")
+        stack.feather_falling = level
+        result = _tr("Peso Pena %s aplicado: %s.")
     else:
         if not usable or not ItemDB.is_sword(stack.id):
             return _tr("Segure uma espada utilizável na mão ativa.")

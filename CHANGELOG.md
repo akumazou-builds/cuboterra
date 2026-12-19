@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona Queda Suave em botas, edição visual de biomas por coluna e moderação do anfitrião LAN: encerramento seguro, banimento por perfil, listagem e perdão por código.
+
 - Acrescenta busca de biomas, regras de surgimento natural, equipes visuais no solo e `/kick` restrito ao anfitrião LAN.
 
 - Adiciona testes isolados pelo chat, perfil das etapas do terreno, retenção experimental de até quatro chunks em RAM e retorno tipado na rotina de desnível.

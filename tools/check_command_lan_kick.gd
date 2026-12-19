@@ -91,7 +91,7 @@ func _host() -> bool:
         return false
     var help := _submit(game, "/help")
     var reply := _submit(game, "/list")
-    if not _check(help == "/help · /list · /kick <guest-id>" and str(id) in reply and not key.is_empty()
+    if not _check("/kick <guest-id> · /stop" in help and "/ban <guest-id>" in help and str(id) in reply and not key.is_empty()
             and key not in reply and ADDRESS not in reply and invite not in reply, "host chat allowlist and ephemeral ID only"):
         return false
     var stock: int = game.lan_stock()

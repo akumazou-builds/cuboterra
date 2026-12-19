@@ -546,6 +546,39 @@ func kick_lan_guest(peer_id: int) -> Error:
     return Lan.kick_guest(peer_id, _prepare_lan_kick)
 
 
+func stop_lan_session() -> String:
+    if not lan_admin_allowed() or is_instance_valid(_save_failure):
+        return tr("Comando indisponível. Use /help.")
+    if not save_game():
+        return tr("Não foi possível salvar a sessão. Ela continua aberta.")
+    var notice := tr("Sessão LAN salva e encerrada.") if _lan_build_enabled else tr("Sessão LAN encerrada.")
+    Game.lan_menu_notice = notice
+    # _finish_exit marks the world as leaving before Game closes the room,
+    # preventing a second checkpoint and extra per-peer departure writes.
+    _finish_exit(false)
+    return notice
+
+
+func lan_moderation_allowed() -> bool:
+    return lan_admin_allowed() and _lan_build_enabled
+
+
+func ban_lan_guest(peer_id: int) -> Dictionary:
+    if not lan_moderation_allowed():
+        return {"error": ERR_UNAUTHORIZED}
+    return Lan.ban_guest(peer_id, _prepare_lan_kick, _persist_lan_moderation)
+
+
+func pardon_lan_guest(receipt: String) -> Error:
+    if not lan_moderation_allowed():
+        return ERR_UNAUTHORIZED
+    return Lan.pardon_guest(receipt, _persist_lan_moderation)
+
+
+func _persist_lan_moderation(state: Dictionary) -> bool:
+    return lan_moderation_allowed() and SaveManager.save_lan_moderation(world_id, state)
+
+
 func _prepare_lan_kick(peer_id: int, key: String, feet: Vector3, yaw: float) -> bool:
     if not lan_admin_allowed() or not _lan_build_enabled or key.is_empty():
         return false
@@ -613,6 +646,8 @@ func _build_world(chunk_format: int) -> void:
     world.setup(int(meta["seed"]), SaveManager.world_path(world_id), Settings.render_distance,
         Settings.quality > 0, float(meta.get("biome_scale", 1.0)), int(meta.get("biome_layout", 1)) < 2,
         int(meta.get("cave_layout", 0)), chunk_format, lake_layout, house_layout, farm_layout)
+    if not _lan_mode and not hunger_games and not solo_spectator:
+        world.restore_biome_columns(meta.get(VoxelWorldScript.BIOME_COLUMNS_SAVE_KEY))
 
 
 func _build_player() -> void:
@@ -1436,7 +1471,7 @@ func _enchantment_biome(at: Vector3) -> int:
         return -1
     var x := floori(at.x)
     var z := floori(at.z)
-    return world.get_biome(x, z) if world.is_simulation_active(x, z) else -1
+    return world.generator.column(x, z).y if world.is_simulation_active(x, z) else -1
 
 
 func _accept_enchantment_quest() -> void:
@@ -1630,7 +1665,7 @@ func spill_chest(pos: Vector3i, previous: int = -1) -> void:
     inv_ui.storage_removed(arr)
     for s in arr:
         if s != null:
-            drops.spawn(Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5), s.id, s.count, s.durability, Vector3.ZERO, s.protection, s.art, s.sharpness)
+            drops.spawn(Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5), s.id, s.count, s.durability, Vector3.ZERO, s.protection, s.art, s.sharpness, s.feather_falling)
     chests.erase(key)
 
 
@@ -1688,7 +1723,7 @@ func _on_furnace_block_changed(pos: Vector3i, previous: int, current: int) -> vo
         return
     for stack in furnaces[pos].slots:
         if stack != null:
-            drops.spawn(Vector3(pos) + Vector3.ONE * 0.5, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection, stack.art, stack.sharpness)
+            drops.spawn(Vector3(pos) + Vector3.ONE * 0.5, stack.id, stack.count, stack.durability, Vector3.ZERO, stack.protection, stack.art, stack.sharpness, stack.feather_falling)
     _active_furnaces.erase(pos)
     var key := Vector2i(pos.x >> 4, pos.z >> 4)
     _furnaces_by_chunk[key].erase(pos)
@@ -2002,6 +2037,12 @@ func save_game() -> bool:
             meta[CommandSchedule.SAVE_KEY] = _command_schedule.save_state()
         else:
             meta.erase(CommandSchedule.SAVE_KEY)
+    if not hunger_games and (not solo_spectator or command_spectator):
+        var painted: Array = world.save_biome_columns()
+        if painted.is_empty():
+            meta.erase(VoxelWorldScript.BIOME_COLUMNS_SAVE_KEY)
+        else:
+            meta[VoxelWorldScript.BIOME_COLUMNS_SAVE_KEY] = painted
     meta["weather"] = weather.save_state()
     meta["last_played"] = SaveManager.now_unix()
     meta["render_distance"] = Settings.render_distance
