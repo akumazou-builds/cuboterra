@@ -2,7 +2,11 @@ extends Node3D
 ## Ciclo de dia e noite: rotação do sol e da lua, cor do céu e iluminação do terreno.
 ## time_of_day: 0.25 = nascer do sol, 0.5 = meio-dia, 0.75 = pôr do sol, 0.0 = meia-noite.
 
+const TICKS_PER_DAY := 24000
+const CALENDAR_SAVE_KEY := "world_calendar_day_v1"
+const MAX_CALENDAR_DAY := 2147483646
 var time_of_day: float = 0.30
+var calendar_day: int = 0
 ## Duração de um dia completo, em segundos.
 var day_length: float = 720.0
 var running: bool = true
@@ -123,9 +127,52 @@ func _process(delta: float) -> void:
     update_sky(delta)
 
 
+func daytime_ticks() -> int:
+    # Clamp only the rounding at the end of the day; the day flips at dawn.
+    return clampi(floori(fposmod(time_of_day - 0.25, 1.0) * TICKS_PER_DAY + 0.0000001), 0, TICKS_PER_DAY - 1)
+
+
+func restore_calendar(day: Variant) -> void:
+    calendar_day = 0
+    if not (day is int or day is float) or not is_finite(float(day)):
+        return
+    if float(day) >= 0.0 and float(day) <= float(MAX_CALENDAR_DAY):
+        calendar_day = int(day)
+
+
+func set_calendar_ticks(ticks: int) -> void:
+    @warning_ignore("integer_division")
+    calendar_day = clampi(ticks / TICKS_PER_DAY, 0, MAX_CALENDAR_DAY)
+    set_daytime_ticks(posmod(ticks, TICKS_PER_DAY))
+
+
+func set_daytime_ticks(ticks: int) -> void:
+    time_of_day = fposmod(0.25 + float(ticks) / TICKS_PER_DAY, 1.0)
+
+
+func add_time_ticks(ticks: int) -> void:
+    set_calendar_ticks(calendar_day * TICKS_PER_DAY + daytime_ticks() + ticks)
+
+
+func wake_next_morning(sleep_day: int) -> void:
+    calendar_day = mini(maxi(calendar_day, sleep_day + 1), MAX_CALENDAR_DAY)
+    set_daytime_ticks(1000)
+
+
+func _advance_time(days: float) -> void:
+    if days <= 0.0:
+        return
+    var next := time_of_day + days
+    # Ordinary frames avoid the extra calendar arithmetic until crossing dawn.
+    if days >= 1.0 or (time_of_day < 0.25 and next >= 0.25) or next >= 1.25:
+        var dawns := floori(next - 0.25) - floori(time_of_day - 0.25)
+        calendar_day = mini(calendar_day + dawns, MAX_CALENDAR_DAY)
+    time_of_day = fposmod(next, 1.0)
+
+
 func update_sky(delta: float) -> void:
     if running and cycle_enabled:
-        time_of_day = fposmod(time_of_day + delta / maxf(day_length, 10.0), 1.0)
+        _advance_time(delta / maxf(day_length, 10.0))
     var ang: float = (time_of_day - 0.25) * TAU
     var elev: float = sin(ang)
     daylight = smoothstep(-0.18, 0.25, elev)

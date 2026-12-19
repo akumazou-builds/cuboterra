@@ -2,7 +2,7 @@
 
 Veja [FASE_9.md](FASE_9.md). Inglês é a língua padrão; o catálogo cobre menus e interfaces de jogo nos quatro idiomas disponíveis, sem alterar o formato dos mundos ou IDs. [COMANDOS.md](COMANDOS.md) descreve o subconjunto solo inspirado no Minecraft Java.
 
-Os comandos cobrem 59 de 90 nomes da referência Java 1.21.11, com escopo solo parcial. Placar, tags, barras, regras, pontos de renascimento, Afiação, borda, velocidade base, cronômetros, avanços, receitas marcadas e rotinas agendadas persistem no mundo. `/tick query` mostra medições do motor, `/dialog` abre dois painéis nativos e `/execute store` grava consultas no placar. Não há paridade completa ou sincronização LAN.
+Os comandos cobrem 62 de 90 nomes da referência Java 1.21.11, com escopo solo parcial. Placar, tags, barras, regras, pontos de renascimento, Afiação, borda, velocidade base, cronômetros, avanços, receitas marcadas e rotinas agendadas persistem no mundo. `/tick query` mostra medições do motor, `/dialog` abre dois painéis nativos e `/execute store` grava consultas no placar. A rodada seguinte uniu calendário persistente, pacote de rotinas e controles da gravação periódica. Não há paridade completa ou sincronização LAN.
 
 ## Cuboterra 0.1.3.8 · fase 8
 

@@ -648,6 +648,7 @@ func _rest(cell: Vector3i, id: int) -> void:
         if actor.sleeping and actor.room.head == head:
             message.emit(tr("Esta cama está ocupada."))
             return
+    var sleep_day: int = game.sky.calendar_day
     resting_head = head
     _rest_health = stats.health
     player.frozen = true
@@ -713,7 +714,7 @@ func _rest(cell: Vector3i, id: int) -> void:
     if stats.dead or stats.health < _rest_health or world.get_block(head.x,head.y,head.z) != Ids.BED or _bed_mate(head,Ids.BED) != foot:
         message.emit(tr("Sono interrompido."))
         return
-    game.sky.time_of_day = 7.0/24.0
+    game.sky.wake_next_morning(sleep_day)
     game.sky.update_sky(0.0)
     message.emit(tr("Bom dia!"))
 

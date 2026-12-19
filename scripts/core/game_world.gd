@@ -38,6 +38,7 @@ const InventoryScript = preload("res://scripts/player/inventory.gd")
 const CommandAdvancement = preload("res://scripts/systems/command_advancement.gd")
 const CommandAttribute = preload("res://scripts/systems/command_attribute.gd")
 const ExperienceScript = preload("res://scripts/systems/player_experience.gd")
+const CommandDataPack = preload("res://scripts/systems/command_datapack.gd")
 const CommandSchedule = preload("res://scripts/systems/command_schedule.gd")
 var _command_schedule: CommandSchedule
 const WorldBorderScript = preload("res://scripts/systems/command_world_border.gd")
@@ -126,6 +127,7 @@ var _needs_ground: bool = false
 var _spawn_xz: Vector2i = Vector2i.ZERO
 var _command_spawn_candidates: Array[Vector3i] = []
 var _autosave: float = 0.0
+var _periodic_save_paused := false
 var _autosave_chunks: Array = []
 var _autosave_index := 0
 var _autosave_running := false
@@ -194,7 +196,9 @@ func _ready() -> void:
     play_time = float(meta.get("play_time", 0.0))
     if not _lan_mode and not hunger_games and not solo_spectator:
         _command_schedule = CommandSchedule.new()
-        _command_schedule.restore(meta.get(CommandSchedule.SAVE_KEY), play_time)
+        # Não restaurar rotinas pendentes em metadados inconsistentes.
+        if CommandDataPack.routines_enabled(meta):
+            _command_schedule.restore(meta.get(CommandSchedule.SAVE_KEY), play_time)
     get_tree().auto_accept_quit = false
     Settings.render_distance = clampi(int(meta.get("render_distance", Settings.render_distance)), 2, 16)
     if _lan_build_enabled and multiplayer.is_server():
@@ -664,6 +668,8 @@ func _build_systems() -> void:
     sky.name = "Sky"
     add_child(sky)
     sky.time_of_day = float(meta.get("time_of_day", 0.3))
+    if not _lan_mode and not hunger_games and not solo_spectator:
+        sky.restore_calendar(meta.get(SkyScript.CALENDAR_SAVE_KEY))
     sky.day_length = Settings.day_length_min * 60.0
     sky.setup(world, player.camera, _env)
     weather = WeatherScript.new()
@@ -870,6 +876,8 @@ func _process(delta: float) -> void:
     if _autosave_running:
         _advance_autosave()
         return
+    if _periodic_save_paused:
+        return
     _autosave += delta
     if _autosave >= AUTOSAVE_SECONDS:
         _autosave = 0.0
@@ -879,6 +887,20 @@ func _process(delta: float) -> void:
         _autosave_had_error = false
         _autosave_running = true
         _advance_autosave()
+
+
+func command_periodic_save(enabled: bool) -> String:
+    if _lan_mode or hunger_games or spectator or not started or _leaving or stats.dead:
+        return tr("Comando indisponível. Use /help.")
+    if not enabled and _autosave_running:
+        return tr("Há um salvamento periódico em andamento. Tente de novo quando terminar.")
+    var paused := not enabled
+    if _periodic_save_paused != paused:
+        _periodic_save_paused = paused
+        _autosave = 0.0
+    if enabled:
+        return tr("Salvamentos periódicos ativos nesta sessão.")
+    return tr("Salvamentos periódicos pausados nesta sessão. O salvamento manual e ao sair continuam ativos.")
 
 
 func _advance_autosave() -> void:
@@ -1942,6 +1964,8 @@ func save_game() -> bool:
         meta[WorldBorderScript.SAVE_KEY] = _command_world_border.save_state()
     meta["spectator"] = spectator and not command_spectator
     meta["time_of_day"] = sky.time_of_day
+    if not hunger_games and (not solo_spectator or command_spectator):
+        meta[SkyScript.CALENDAR_SAVE_KEY] = sky.calendar_day
     meta["difficulty"] = difficulty
     meta["difficulty_v2"] = true
     meta["play_time"] = play_time
@@ -2048,4 +2072,4 @@ func debug_text() -> String:
         tr("Inimigos: %d · Fauna: %d") % [mobs.mobs.size() if mobs != null else 0, mobs.animals.size() if mobs != null else 0],
         tr("Horizonte: %.1f MiB em RAM · %d regiões na GPU") % [cached, drawn],
         tr("%s / meta 4096 MiB") % memory,
-    ])
+    ]) + ("\n" + tr("Salvamentos periódicos: pausados nesta sessão.") if _periodic_save_paused else "")

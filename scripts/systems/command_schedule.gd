@@ -1,5 +1,6 @@
 extends RefCounted
 ## Bounded play-clock scheduler for predefined local command routines.
+const DataPack = preload("res://scripts/systems/command_datapack.gd")
 const Functions = preload("res://scripts/systems/command_function.gd")
 const USAGE := "/schedule function <id> <time>[t|s|d] [append|replace] · /schedule clear <id>"
 const SAVE_KEY := "command_schedule_v1"
@@ -25,6 +26,8 @@ func apply(game: Node, args: PackedStringArray) -> String:
     var id := args[2]
     if not Functions.has_function(id):
         return _text("Função desconhecida. Veja /help function.")
+    if not DataPack.routines_enabled(game.meta):
+        return _text(DataPack.DISABLED)
     var delay := _seconds(args[3])
     if delay <= 0.0:
         return _text("Use um atraso de 1 a 168.000 ticks.")
@@ -45,7 +48,7 @@ func apply(game: Node, args: PackedStringArray) -> String:
 func tick(game: Node) -> void:
     # Empty queue and not-yet-due paths check only the next run.
     var now: float = game.play_time
-    if _queue.is_empty() or now < float(_queue[0]["due"]) or not _available(game) or game.get_tree().paused:
+    if _queue.is_empty() or now < float(_queue[0]["due"]) or not _available(game) or game.get_tree().paused or not DataPack.routines_enabled(game.meta):
         return
     for _step in MAX_RUNS_PER_FRAME:
         if _queue.is_empty() or now < float(_queue[0]["due"]):

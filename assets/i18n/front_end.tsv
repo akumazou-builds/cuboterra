@@ -1495,3 +1495,20 @@ Ative o localizador desse cavalo com style set cuboterra:locator.	Enable this ho
 Localizador do cavalo removido.	Horse locator removed.	Se eliminó el localizador del caballo.	已移除马匹定位器。
 Cor do localizador atualizada.	Locator color updated.	Color del localizador actualizado.	已更新定位器颜色。
 %s · %d blocos	%s · %d blocks	%s · %d bloques	%s · %d 个方块
+Dia do mundo: %d.	World day: %d.	Día del mundo: %d.	世界天数：%d。
+Tempo jogado neste mundo: %d ticks.	Active world play time: %d ticks.	Tiempo de juego activo en este mundo: %d ticks.	此世界的活跃游玩时间：%d 刻。
+Altera apenas os salvamentos periódicos desta sessão. Salvamento manual, ao sair e gravações de segurança continuam ativos.	Changes only periodic saves for this session. Manual, exit and safety writes remain active.	Solo cambia los guardados periódicos de esta sesión. Los guardados manuales, al salir y de seguridad siguen activos.	仅更改本次会话的定期存档。手动保存、退出保存和安全写入仍然启用。
+Mundo salvo.	World saved.	Mundo guardado.	世界已保存。
+Há um salvamento periódico em andamento. Tente de novo quando terminar.	A periodic save is in progress. Try again once it finishes.	Hay un guardado periódico en curso. Vuelve a intentarlo cuando termine.	正在进行定期存档。请在完成后重试。
+Salvamentos periódicos ativos nesta sessão.	Periodic saves are active for this session.	Los guardados periódicos están activos en esta sesión.	本次会话已启用定期存档。
+Salvamentos periódicos pausados nesta sessão. O salvamento manual e ao sair continuam ativos.	Periodic saves are paused for this session. Manual and exit saves remain active.	Los guardados periódicos están pausados en esta sesión. Los guardados manuales y al salir siguen activos.	本次会话的定期存档已暂停。仍可手动保存，退出时也会保存。
+Salvamentos periódicos: pausados nesta sessão.	Periodic saves: paused for this session.	Guardados periódicos: pausados en esta sesión.	定期存档：本次会话已暂停。
+O pacote cuboterra:routines está desativado. Use /datapack enable cuboterra:routines.	The cuboterra:routines pack is disabled. Use /datapack enable cuboterra:routines.	El paquete cuboterra:routines está desactivado. Usa /datapack enable cuboterra:routines.	数据包 cuboterra:routines 已禁用。使用 /datapack enable cuboterra:routines 启用。
+Pacotes ativos: %s.	Enabled packs: %s.	Paquetes activos: %s.	已启用的数据包：%s。
+Pacotes disponíveis para ativar: %s.	Packs available to enable: %s.	Paquetes disponibles para activar: %s.	可启用的数据包：%s。
+Pacote de dados desconhecido. Use /datapack list.	Unknown data pack. Use /datapack list.	Paquete de datos desconocido. Usa /datapack list.	未知的数据包。请使用 /datapack list。
+O pacote %s já está ativo.	The %s pack is already enabled.	El paquete %s ya está activado.	数据包 %s 已启用。
+O pacote %s já está desativado.	The %s pack is already disabled.	El paquete %s ya está desactivado.	数据包 %s 已禁用。
+Há rotinas agendadas. Use /schedule clear <id> antes de desativar o pacote.	Routines are scheduled. Use /schedule clear <id> before disabling the pack.	Hay rutinas programadas. Usa /schedule clear <id> antes de desactivar el paquete.	有例程已安排执行。禁用数据包前，请使用 /schedule clear <id>。
+Pacote %s ativado.	Pack %s enabled.	Paquete %s activado.	已启用数据包 %s。
+Pacote %s desativado.	Pack %s disabled.	Paquete %s desactivado.	已禁用数据包 %s。

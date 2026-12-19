@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona controles de saves periódicos por sessão, confirmação de `/save-all flush`, pacote de rotinas ativável por mundo e consultas de calendário e tempo jogado.
+
 - Acrescenta diálogos do jogo, versão do runtime, diagnóstico em `/tick query` e armazenamento de consultas reais no placar via `/execute store`. Inclui localizador de cavalo/pônei com `/waypoint` e relatório local de travadas com `/perf`.
 
 - Adiciona três rotinas locais a `/function` e fila persistente por tempo de jogo a `/schedule`, sem scripts externos ou execução com o mundo fechado.

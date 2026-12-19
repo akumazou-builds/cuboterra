@@ -15,7 +15,7 @@ O catálogo da fase 9 cobre os menus centrais e os principais textos em jogo, in
 
 **Diagnóstico e diálogos:** `/tick` consulta o alvo e monitores do motor, sem mudar o ritmo nem congelar a simulação. `/dialog` só abre dois cartões nativos, sem ações clicáveis externas. `/perf` não mede tempo de apresentação da GPU; a substituição de relatório no Windows não foi validada. `/waypoint` só segue um cavalo ou pônei carregado e não persiste.
 
-**Rotinas:** `/function` e `/schedule` só aceitam as três rotinas incluídas. Não carregam scripts, pacotes ou ações externas, nem executam com o jogo fechado.
+**Rotinas:** `/function` e `/schedule` só aceitam as três rotinas incluídas. Não carregam scripts, pacotes ou ações externas, nem executam com o jogo fechado. `/datapack` não importa pacotes externos. `/save-off` só pausa checkpoints periódicos da sessão, nunca o salvamento ao sair ou as gravações de segurança.
 
 **Progressão por comandos:** `/advancement` só altera os três novos avanços, sem itens ou desbloqueios de chefes. `/recipe` marca receitas comuns no guia, sem mudar os requisitos do crafting.
 

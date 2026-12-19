@@ -13,6 +13,7 @@ const CommandPlace = preload("res://scripts/systems/command_place.gd")
 const CommandLoot = preload("res://scripts/systems/command_loot.gd")
 const CommandData = preload("res://scripts/systems/command_data.gd")
 const CommandSpreadPlayers = preload("res://scripts/systems/command_spread_players.gd")
+const CommandDataPack = preload("res://scripts/systems/command_datapack.gd")
 const CommandFunction = preload("res://scripts/systems/command_function.gd")
 const CommandStopwatch = preload("res://scripts/systems/command_stopwatch.gd")
 const CommandSpectate = preload("res://scripts/systems/command_spectate.gd")
@@ -62,6 +63,7 @@ const COMMANDS := {
     "spectate": CommandSpectate.USAGE,
     "stopwatch": CommandStopwatch.USAGE,
     "function": CommandFunction.USAGE,
+    "datapack": CommandDataPack.USAGE,
     "loot": CommandLoot.USAGE,
     "data": CommandData.USAGE,
     "spreadplayers": CommandSpreadPlayers.USAGE,
@@ -77,7 +79,7 @@ const COMMANDS := {
     "pos": "/pos",
     "village": "/village",
     "locate": "/locate structure village",
-    "time": "/time <set day|noon|night|midnight|ticks | add ticks | query daytime>",
+    "time": "/time <set day|noon|night|midnight|ticks | add ticks | query daytime|day|gametime>",
     "weather": "/weather <clear|rain|thunder|drizzle|snow>",
     "gamemode": "/gamemode <survival|creative|spectator> [@s]",
     "difficulty": "/difficulty [peaceful|easy|normal|hard|challenging]",
@@ -92,7 +94,9 @@ const COMMANDS := {
     "fill": "/fill <x1> <y1> <z1> <x2> <y2> <z2> <block> [keep|outline]",
     "teleport": "/tp [@s] <x> <y> <z>",
     "lightning": "/lightning [x z]",
-    "save": "/save",
+    "save": "/save · /save-all [flush]",
+    "save-off": "/save-off",
+    "save-on": "/save-on",
     "seed": "/seed",
     "list": "/list",
     "me": "/me <message>",
@@ -285,6 +289,8 @@ func _help(args: PackedStringArray) -> String:
         if COMMANDS.has(key) and (_available(key)):
             if key in ["setblock", "fill"]:
                 return _usage(key) + "\n" + tr("Construção criativa: só ar livre na área carregada, sem substituição, até %d blocos.") % MAX_FILL_CELLS
+            if key in ["save-off", "save-on"]:
+                return _usage(key) + "\n" + tr("Altera apenas os salvamentos periódicos desta sessão. Salvamento manual, ao sair e gravações de segurança continuam ativos.")
             if key == "scoreboard":
                 return _usage(key) + "\n/scoreboard objectives add <id> <dummy|trigger> [name]\n/scoreboard objectives setdisplay sidebar [id]\n/scoreboard players set <holder> <id> <score>\n/scoreboard players enable @s <id>"
             if key == "execute":
@@ -355,6 +361,8 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandSpectate.apply(game, args)
         "stopwatch":
             return CommandStopwatch.apply(game, args)
+        "datapack":
+            return CommandDataPack.apply(game, args)
         "function":
             return CommandFunction.apply(game, args, _command)
         "loot":
@@ -479,9 +487,14 @@ func _command(text: String, depth: int = 0) -> String:
         "teleport":
             return _teleport(args)
         "save":
-            if args.size() != 1:
+            var flush := raw == "save-all" and args.size() == 2 and args[1] == "flush"
+            if args.size() != 1 and not flush:
                 return _usage(key)
-            return tr("Salvamento solicitado.") if game.save_game() else tr("Não foi possível salvar o mundo.")
+            if not game.save_game():
+                return tr("Não foi possível salvar o mundo.")
+            return tr("Mundo salvo.") if flush else tr("Salvamento solicitado.")
+        "save-off", "save-on":
+            return game.command_periodic_save(key == "save-on") if args.size() == 1 else _usage(key)
         "seed":
             return tr("Semente: %d") % game.world.seed_value if args.size() == 1 else _usage(key)
         "list":
@@ -591,7 +604,11 @@ func _available(command: String) -> bool:
     return not game.solo_spectator or command in SPECTATOR_COMMANDS or (command in ["gamemode", "spectate"] and game.command_spectator)
 
 func _daytime_ticks() -> int:
-    return posmod(roundi((game.sky.time_of_day - 0.25) * 24000.0), 24000)
+    return game.sky.daytime_ticks()
+
+
+func _game_time_ticks() -> int:
+    return posmod(floori(float(game.play_time) * 20.0), 2147483647)
 
 
 # An empty result means unsupported syntax; a recognized failing query is {result:0, success:0}.
@@ -607,9 +624,13 @@ func _execute_query(args: PackedStringArray) -> Dictionary[String, int]:
                 return {}
             value = _scoreboard.query_score(args[3], args[4])
         "time":
-            if args.size() != 3 or raw == "hora" or args[1].to_lower() != "query" or args[2].to_lower() != "daytime":
+            if args.size() != 3 or raw == "hora" or args[1].to_lower() != "query":
                 return {}
-            value = _daytime_ticks()
+            match args[2].to_lower():
+                "daytime": value = _daytime_ticks()
+                "day": value = game.sky.calendar_day
+                "gametime": value = _game_time_ticks()
+                _: return {}
         "experience":
             if game.experience == null or args.size() != 4 or args[1] != "query":
                 return {}
@@ -646,17 +667,24 @@ func _time(args: PackedStringArray, legacy: bool) -> String:
     if args.size() == 3 and not legacy:
         var action := args[1].to_lower()
         var value := args[2].to_lower()
-        if action == "query" and value == "daytime":
-            var daytime := _daytime_ticks()
-            return tr("Hora do mundo: %d ticks (%s).") % [daytime, game.sky.clock_text()]
+        if action == "query":
+            match value:
+                "daytime":
+                    return tr("Hora do mundo: %d ticks (%s).") % [_daytime_ticks(), game.sky.clock_text()]
+                "day":
+                    return tr("Dia do mundo: %d.") % int(game.sky.calendar_day)
+                "gametime":
+                    return tr("Tempo jogado neste mundo: %d ticks.") % _game_time_ticks()
+                _:
+                    return _usage("time")
         var presets := {"day": 1000, "noon": 6000, "night": 13000, "midnight": 18000}
         var ticks := int(presets[value]) if action == "set" and presets.has(value) else (int(value) if value.is_valid_int() else -1)
         if ticks >= 0 and ticks <= 2147483647:
             if action == "set":
-                game.sky.time_of_day = fposmod(0.25 + float(ticks % 24000) / 24000.0, 1.0)
+                game.sky.set_calendar_ticks(ticks)
                 return tr("Hora ajustada para %s.") % game.sky.clock_text()
             if action == "add":
-                game.sky.time_of_day = fposmod(game.sky.time_of_day + float(ticks % 24000) / 24000.0, 1.0)
+                game.sky.add_time_ticks(ticks)
                 return tr("Hora ajustada para %s.") % game.sky.clock_text()
     return _usage("time")
 
