@@ -23,7 +23,7 @@ renderer Compatibility. A fase começa pelos menus de entrada e configuração.
 
 ## Comandos e mecânicas solo
 
-[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 52 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
+[COMANDOS.md](COMANDOS.md) inclui sintaxe, exemplos e limites. A [matriz Java](COMPATIBILIDADE_COMANDOS.md) separa os 54 nomes testados em algum recorte dos comandos ainda ausentes. Alterações que persistem seguem o salvamento normal dos mundos.
 
 ## Borda do mundo
 
@@ -34,6 +34,9 @@ após encolher ou mover a borda, ele ainda pode voltar. Não afeta teleporte,
 montarias, criaturas e edição de terreno. Sem parede visual, dano ou transições.
 
 ## Validação
+
+- `/function`: 10/10 em janela Linux; aciona relógio, clima, HUD e consultas reais via chat.
+- `/schedule`: 16/16 em janela Linux; usa uma fila limitada e preserva a contagem ao pausar ou reabrir.
 
 - `/spectate`: 12/12 em janela Linux na Godot 4.8; acompanha fauna real,
   sem mover o jogador ou assumir controle do alvo.

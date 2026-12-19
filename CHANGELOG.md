@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona três rotinas locais a `/function` e fila persistente por tempo de jogo a `/schedule`, sem scripts externos ou execução com o mundo fechado.
+
 - Adiciona `/spectate` para acompanhar criaturas, `/advancement` com três avanços do solo e `/recipe` para marcar receitas comuns no guia sem mudar o crafting.
 
 - Permite entrar temporariamente no Espectador por `/gamemode` sem converter o save. Acrescenta leitura de dados do jogador com `/data` e colocação do cogumelo gigante procedural no Criativo com `/place`.

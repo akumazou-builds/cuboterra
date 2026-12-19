@@ -1459,3 +1459,12 @@ Marcadas por /recipe	Bookmarked by /recipe	Marcadas con /recipe	由 /recipe 标�
 Receitas marcadas	Bookmarked recipes	Recetas marcadas	已标记配方
 Página %d de %d	Page %d of %d	Página %d de %d	第 %d 页，共 %d 页
 Nenhuma receita marcada. Use /recipe give @s <id>.	No bookmarked recipes. Use /recipe give @s <id>.	No hay recetas marcadas. Usa /recipe give @s <id>.	暂无已标记配方。请使用 /recipe give @s <ID>。
+Função desconhecida. Veja /help function.	Unknown function. See /help function.	Función desconocida. Consulta /help function.	未知函数。请查看 /help function。
+Função executada: %s.	Function ran: %s.	Función ejecutada: %s.	已运行函数：%s。
+Acampamento pronto	Camp ready	Campamento listo	营地已就绪
+Execuções removidas de %s: %d.	Runs removed for %s: %d.	Ejecuciones eliminadas de %s: %d.	已移除 %s 的执行计划：%d。
+Use um atraso de 1 a 168.000 ticks.	Use a delay from 1 to 168,000 ticks.	Usa un retraso de 1 a 168.000 ticks.	延迟须为 1 至 168,000 刻。
+Relógio de jogo inválido para agendamento.	Invalid game clock for scheduling.	Reloj de juego no válido para programar.	游戏时钟无效，无法安排执行。
+A fila de rotinas está cheia (16 execuções).	The routine queue is full (16 runs).	La cola de rutinas está llena (16 ejecuciones).	例程队列已满（16 次执行）。
+Rotina %s agendada para daqui a %.2f s de jogo.	Routine %s scheduled in %.2f s of play time.	Rutina %s programada para dentro de %.2f s de juego.	例程 %s 将在游戏时间 %.2f 秒后执行。
+Rotina agendada · %s	Scheduled routine · %s	Rutina programada · %s	已安排的例程 · %s

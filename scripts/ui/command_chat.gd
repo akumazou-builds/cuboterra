@@ -10,10 +10,12 @@ const CommandPlace = preload("res://scripts/systems/command_place.gd")
 const CommandLoot = preload("res://scripts/systems/command_loot.gd")
 const CommandData = preload("res://scripts/systems/command_data.gd")
 const CommandSpreadPlayers = preload("res://scripts/systems/command_spread_players.gd")
+const CommandFunction = preload("res://scripts/systems/command_function.gd")
 const CommandStopwatch = preload("res://scripts/systems/command_stopwatch.gd")
 const CommandSpectate = preload("res://scripts/systems/command_spectate.gd")
 const CommandRotate = preload("res://scripts/systems/command_rotate.gd")
 const CommandAdvancement = preload("res://scripts/systems/command_advancement.gd")
+const CommandSchedule = preload("res://scripts/systems/command_schedule.gd")
 const CommandAttribute = preload("res://scripts/systems/command_attribute.gd")
 const CommandBossbar = preload("res://scripts/systems/command_bossbar.gd")
 const CommandSound = preload("res://scripts/systems/command_sound.gd")
@@ -56,10 +58,12 @@ const COMMANDS := {
     "rotate": CommandRotate.USAGE,
     "spectate": CommandSpectate.USAGE,
     "stopwatch": CommandStopwatch.USAGE,
+    "function": CommandFunction.USAGE,
     "loot": CommandLoot.USAGE,
     "data": CommandData.USAGE,
     "spreadplayers": CommandSpreadPlayers.USAGE,
     "attribute": CommandAttribute.USAGE,
+    "schedule": CommandSchedule.USAGE,
     "advancement": CommandAdvancement.USAGE,
     "help": "/help [command]",
     "pos": "/pos",
@@ -327,12 +331,18 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandSpectate.apply(game, args)
         "stopwatch":
             return CommandStopwatch.apply(game, args)
+        "function":
+            return CommandFunction.apply(game, args, _command)
         "loot":
             return CommandLoot.apply(game, args)
         "data":
             return CommandData.apply(game, args)
         "spreadplayers":
             return CommandSpreadPlayers.apply(game, args, _coordinate)
+        "schedule":
+            if game._command_schedule == null:
+                return tr("Comando indisponível. Use /help.")
+            return game._command_schedule.apply(game, args)
         "attribute":
             return CommandAttribute.apply(game, args)
         "advancement":

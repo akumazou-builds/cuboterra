@@ -36,6 +36,8 @@ const InventoryScript = preload("res://scripts/player/inventory.gd")
 const CommandAdvancement = preload("res://scripts/systems/command_advancement.gd")
 const CommandAttribute = preload("res://scripts/systems/command_attribute.gd")
 const ExperienceScript = preload("res://scripts/systems/player_experience.gd")
+const CommandSchedule = preload("res://scripts/systems/command_schedule.gd")
+var _command_schedule: CommandSchedule
 const WorldBorderScript = preload("res://scripts/systems/command_world_border.gd")
 var _command_world_border: WorldBorderScript
 const EXPERIENCE_SAVE_KEY := "player_experience_v1"
@@ -187,6 +189,9 @@ func _ready() -> void:
     creative = not _lan_mode and int(meta.get("mode", 0)) == Ids.MODE_CREATIVE
     difficulty = Ids.world_difficulty(meta)
     play_time = float(meta.get("play_time", 0.0))
+    if not _lan_mode and not hunger_games and not solo_spectator:
+        _command_schedule = CommandSchedule.new()
+        _command_schedule.restore(meta.get(CommandSchedule.SAVE_KEY), play_time)
     get_tree().auto_accept_quit = false
     Settings.render_distance = clampi(int(meta.get("render_distance", Settings.render_distance)), 2, 16)
     if _lan_build_enabled and multiplayer.is_server():
@@ -833,6 +838,8 @@ func _process(delta: float) -> void:
     if not command_spectator:
         play_time += delta
         stats.tick(delta, difficulty)
+        if _command_schedule != null:
+            _command_schedule.tick(self)
     sky.underwater = player.head_in_water
     if _autosave_running:
         _advance_autosave()
@@ -1902,6 +1909,11 @@ func save_game() -> bool:
     meta["difficulty"] = difficulty
     meta["difficulty_v2"] = true
     meta["play_time"] = play_time
+    if _command_schedule != null:
+        if _command_schedule.has_pending():
+            meta[CommandSchedule.SAVE_KEY] = _command_schedule.save_state()
+        else:
+            meta.erase(CommandSchedule.SAVE_KEY)
     meta["weather"] = weather.save_state()
     meta["last_played"] = SaveManager.now_unix()
     meta["render_distance"] = Settings.render_distance
