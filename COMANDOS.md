@@ -43,6 +43,23 @@ game language. Command keywords stay the same across languages.
 | `/dialog show @s <id>`, `/dialog clear @s` | Opens or closes a real solo panel. Built-in IDs are `cuboterra:field_guide` and `cuboterra:world_status` (mode, local time, coordinates). Close with the button, Escape or the command; the world is not paused. No custom content, actions, other players or saved dialogs. |
 | `/say <message>`, `/me <message>` | Writes to the local chat and HUD. |
 
+### LAN team chat
+
+In a compatible invitation-based TLS lobby, the host can use
+`/team add <id>`, `/team list`, `/team join <id> <guest-id|@s>`,
+`/team leave <guest-id|@s>`, and `/team remove <id>`. Use `/list`
+for current guest IDs. `@s` is the host in this LAN administration syntax.
+
+`/teammsg <message>` and its alias `/tm <message>` deliver plain text
+only to the sender and connected teammates. The host relays messages and
+can read them at the transport level; this is not guest-to-guest
+end-to-end encryption. The lobby does not have a public chat.
+Team assignments last only for the current connection/session: reconnecting
+requires the host to assign the visitor again, and reopening the lobby
+starts with no teams. Older clients still use compatible private messages
+but cannot join team chat. This does not change solo teams, combat,
+nameplates, selectors or the world save.
+
 ### Opening LAN setup from solo
 
 `/publish [port]` opens the existing host-only LAN setup in a regular solo world. It does not start a listener, grant access, or publish the solo world. Confirm **Create lobby** or **Reopen lobby** to checkpoint your solo progress and switch to the separate invitation-only LAN world. If the solo save fails, no lobby opens. The seed is prefilled for a new lobby when supported; no items or terrain edits are copied. No LAN guest, spectator or function execution can use this command.

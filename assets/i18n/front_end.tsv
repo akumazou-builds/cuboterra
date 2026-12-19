@@ -1655,3 +1655,13 @@ A lista de permissão LAN atingiu o limite.	The LAN allowlist is full.	La lista 
 Use um visitante de /list ou um código de /whitelist list.	Use a guest from /list or an entry from /whitelist list.	Usa un invitado de /list o una entrada de /whitelist list.	请使用 /list 的访客或 /whitelist list 的条目。
 O destino de replace deve estar carregado e acima do terreno natural.	The replace destination must be loaded and above natural terrain.	El destino de replace debe estar cargado y por encima del terreno natural.	replace 的目标区域必须已加载且位于自然地形上方。
 O destino de replace contém um bloco especial.	The replace destination contains a special block.	El destino de replace contiene un bloque especial.	replace 的目标区域含有特殊方块。
+Só sua equipe recebe a mensagem no jogo. O anfitrião a retransmite e pode lê-la.	Only your team receives the message in-game. The host relays it and can read it.	Solo tu equipo recibe el mensaje en el juego. El anfitrión lo retransmite y puede leerlo.	只有你的队伍能在游戏里收到消息。主机会转发消息，并且能够读取它。
+Equipes LAN desta sessão. Use /list para ver os IDs dos visitantes conectados.	LAN teams for this session. Use /list for connected guest IDs.	Equipos LAN de esta sesión. Usa /list para ver los ID de los invitados conectados.	此局域网会话的队伍。使用 /list 查看已连接访客的 ID。
+Mensagem de equipe encaminhada para envio.	Team message queued for sending.	Mensaje de equipo en cola para enviarse.	队伍消息已排队发送。
+Aguarde um momento antes de enviar outra mensagem de equipe.	Wait a moment before sending another team message.	Espera un momento antes de enviar otro mensaje al equipo.	请稍等再发送下一条队伍消息。
+Mensagem de equipe indisponível. Confira sua equipe ou tente novamente.	Team message unavailable. Check your team or try again.	Mensaje de equipo no disponible. Comprueba tu equipo o inténtalo de nuevo.	无法发送队伍消息。请检查你的队伍或重试。
+Nenhuma equipe nesta sessão LAN.	No teams in this LAN session.	No hay equipos en esta sesión LAN.	此局域网会话中没有队伍。
+Equipes nesta sessão LAN: %s.	Teams in this LAN session: %s.	Equipos en esta sesión LAN: %s.	此局域网会话中的队伍：%s。
+Equipes da sessão LAN atualizadas.	LAN session teams updated.	Se han actualizado los equipos de la sesión LAN.	局域网会话的队伍已更新。
+Não foi possível atualizar as equipes. Confira /team list e /list.	Could not update teams. Check /team list and /list.	No se han podido actualizar los equipos. Consulta /team list y /list.	无法更新队伍。请查看 /team list 和 /list。
+Equipe %s · %s: %s	Team %s · %s: %s	Equipo %s · %s: %s	队伍 %s · %s：%s

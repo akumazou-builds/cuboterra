@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Adiciona chat de equipe na LAN (`/teammsg` e `/tm`). O anfitrião organiza as equipes da sessão e as mensagens não vão para o chat geral.
+
 - Adiciona `/reload` às rotinas nativas e `/whitelist` à LAN persistente com convites.
 - Adiciona `/clone replace` para substituir blocos simples, incluindo os espaços de ar, sem tocar o terreno natural.
 - Adiciona `/publish` como atalho para configurar um lobby LAN separado, sem iniciar a rede sem confirmação.

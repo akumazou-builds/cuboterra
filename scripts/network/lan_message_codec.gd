@@ -1,12 +1,17 @@
 extends RefCounted
 ## Optional, narrow TLS application frames. Never serialize Variants or commands.
 const SUBPROTOCOL := "cuboterra-lan-chat-v1"
+const TEAM_SUBPROTOCOL := "cuboterra-lan-chat-v2"
 const USAGE := "/msg <host|guest-id> <message>"
 const MAGIC := 0x314d5443  # "CTM1", little endian
 const HEADER := 13
 const REQUEST := 1
 const DELIVERY := 2
 const REFUSED := 3
+const TEAM_REQUEST := 4
+const TEAM_DELIVERY := 5
+const TEAM_REFUSED := 6
+const TEAM_ID_MAX := 16
 const MAX_BYTES := 384
 const MAX_CHARS := 140
 const MAX_PEER := 2147483647
@@ -76,3 +81,45 @@ static func message_text(data: PackedByteArray) -> String:
         return ""
     var value := bytes.get_string_from_utf8()
     return value if valid_text(value) and value.to_utf8_buffer() == bytes else ""
+
+
+static func valid_team_id(id: String) -> bool:
+    if id.is_empty() or id.length() > TEAM_ID_MAX:
+        return false
+    for c: String in id:
+        if c not in "abcdefghijklmnopqrstuvwxyz0123456789_-":
+            return false
+    return true
+
+
+static func team_envelope(source: int, epoch: int, team_id: String, text: String) -> PackedByteArray:
+    var data := envelope(TEAM_DELIVERY, source, epoch, "")
+    data.append(team_id.length())
+    data.append_array(team_id.to_ascii_buffer())
+    data.append_array(text.to_utf8_buffer())
+    return data
+
+
+static func has_team_delivery_header(data: PackedByteArray) -> bool:
+    return data.size() >= HEADER + 3 and data.size() <= HEADER + MAX_BYTES + TEAM_ID_MAX + 1 \
+        and data.decode_u32(0) == MAGIC and data[4] == TEAM_DELIVERY
+
+
+static func team_delivery(data: PackedByteArray) -> Dictionary:
+    if not has_team_delivery_header(data):
+        return {}
+    var name_size: int = data[HEADER]
+    var body_offset := HEADER + 1 + name_size
+    if name_size <= 0 or name_size > TEAM_ID_MAX or body_offset >= data.size():
+        return {}
+    var name_bytes := data.slice(HEADER + 1, body_offset)
+    var team_id := name_bytes.get_string_from_ascii()
+    if not valid_team_id(team_id) or team_id.to_ascii_buffer() != name_bytes:
+        return {}
+    var bytes := data.slice(body_offset)
+    if bytes.size() > MAX_BYTES or not valid_utf8(bytes):
+        return {}
+    var value := bytes.get_string_from_utf8()
+    if not valid_text(value) or value.to_utf8_buffer() != bytes:
+        return {}
+    return {"team": team_id, "text": value}

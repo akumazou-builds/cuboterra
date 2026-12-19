@@ -81,6 +81,7 @@
 ## 0.1.3.6 · multiplayer local
 
 - [x] Verificar lista de acesso com dois processos TLS, reconexão, salvamento e permissões do anfitrião.
+- [x] Rodar anfitrião e três hóspedes TLS: equipe certa, isolamento da rival, saída, reconexão e mensagens privadas preservadas.
 
 - [x] Rodar sete processos juntos na mesma sessão e observar o movimento de cada avatar.
 - [x] Confirmar saída seletiva e hashes dos saves normais em todos os perfis.

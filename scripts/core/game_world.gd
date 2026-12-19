@@ -294,6 +294,10 @@ func _exit_tree() -> void:
                 transport.private_message_received.disconnect(_on_lan_private_message)
             if transport.private_message_refused.is_connected(_on_lan_private_refusal):
                 transport.private_message_refused.disconnect(_on_lan_private_refusal)
+            if transport.team_message_received.is_connected(_on_lan_team_message):
+                transport.team_message_received.disconnect(_on_lan_team_message)
+            if transport.team_message_refused.is_connected(_on_lan_team_refusal):
+                transport.team_message_refused.disconnect(_on_lan_team_refusal)
             if transport.remote_pose.is_connected(_on_lan_remote_pose):
                 transport.remote_pose.disconnect(_on_lan_remote_pose)
             if transport.remote_left.is_connected(_on_lan_remote_left):
@@ -321,6 +325,8 @@ func _bind_lan_world() -> void:
     add_child(_lan_avatars)
     Lan.private_message_received.connect(_on_lan_private_message)
     Lan.private_message_refused.connect(_on_lan_private_refusal)
+    Lan.team_message_received.connect(_on_lan_team_message)
+    Lan.team_message_refused.connect(_on_lan_team_refusal)
     Lan.remote_pose.connect(_on_lan_remote_pose)
     Lan.remote_left.connect(_on_lan_remote_left)
     if _lan_build_enabled:
@@ -337,7 +343,7 @@ func _bind_lan_world() -> void:
 
 
 func lan_chat_allowed() -> bool:
-    return _lan_mode and started and not _leaving and (lan_admin_allowed() or Lan.local_messages_allowed())
+    return _lan_mode and started and not _leaving and (lan_admin_allowed() or Lan.local_messages_allowed() or Lan.local_team_chat_allowed())
 
 
 func _on_lan_private_message(from_id: int, text: String) -> void:
@@ -349,6 +355,17 @@ func _on_lan_private_message(from_id: int, text: String) -> void:
 func _on_lan_private_refusal() -> void:
     if _lan_mode and started and not _leaving and is_instance_valid(chat):
         chat.record_lan_notice(tr("Mensagem privada não encaminhada. Confira /list ou tente novamente."))
+
+
+func _on_lan_team_message(from_id: int, team_id: String, text: String) -> void:
+    if _lan_mode and started and not _leaving and is_instance_valid(chat):
+        var sender := tr("Anfitrião") if from_id == Lan.HOST_ID else str(from_id)
+        chat.record_lan_notice(tr("Equipe %s · %s: %s") % [team_id, sender, text])
+
+
+func _on_lan_team_refusal() -> void:
+    if _lan_mode and started and not _leaving and is_instance_valid(chat):
+        chat.record_lan_notice(tr("Mensagem de equipe indisponível. Confira sua equipe ou tente novamente."))
 
 
 func _send_lan_pose() -> void:

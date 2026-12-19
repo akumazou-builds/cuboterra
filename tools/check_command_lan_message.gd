@@ -163,7 +163,7 @@ func _guest(who: String, mixed: bool) -> bool:
             return false
         _mark("b.isolated")
         return await _wait(_menu)
-    if not _check(_complete(game, "/minecraft:te") == "/minecraft:tell "
+    if not _check(_complete(game, "/minecraft:tel") == "/minecraft:tell "
             and _complete(game, "/setid") == "/setid", "guest Tab suggests namespaced messaging but not moderation"):
         return false
     _press("command_chat")

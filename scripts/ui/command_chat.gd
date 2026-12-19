@@ -50,6 +50,9 @@ const LanMessages = preload("res://scripts/network/lan_message_codec.gd")
 const LAN_ADMIN_USAGE := "/help · /list · /kick <guest-id> · /stop · /setidletimeout <minutes>"
 const LAN_WHITELIST_USAGE := "/whitelist <on|off|list|add|remove>"
 const LAN_BAN_USAGE := "/ban <guest-id> · /banlist · /pardon <ban-id>"
+const LAN_TEAM_USAGE := "/team <add <id>|remove <id>|list|join <id> <guest-id|@s>|leave <guest-id|@s>>"
+const LAN_TEAM_MSG_USAGE := "/teammsg <message> · /tm <message>"
+const LAN_TEAM_MSG_COMMANDS := ["teammsg", "tm"]
 const COMMANDS := {
     "tag": "/tag <@s|@p|@a> <add|remove> <tag> · /tag <target> list",
     "scoreboard": "/scoreboard <objectives|players> …",
@@ -255,10 +258,15 @@ func _submit(raw: String) -> void:
         _record(tr("Chat LAN: use /help."))
         close()
         return
-    _append_bounded(_history, text)
+    # Team text is shown only after the host accepts and delivers it.
+    var command_name := text.get_slice(" ", 0).get_slice("\t", 0)
+    var private_team_command: bool = game._lan_mode and _canonical(command_name) in LAN_TEAM_MSG_COMMANDS
+    if not private_team_command:
+        _append_bounded(_history, text)
     _history_index = _history.size()
     if text.begins_with("/"):
-        _record(text)
+        if not private_team_command:
+            _record(text)
         var result: String = _command(text.substr(1))
         if not is_inside_tree() or game._leaving:
             return
@@ -337,6 +345,10 @@ func _complete_command() -> void:
             candidates.append_array(["ban", "banlist", "pardon", "whitelist"])
         if Lan.local_messages_allowed():
             candidates.append_array(["msg", "tell", "w"])
+        if Lan.local_team_chat_allowed():
+            candidates.append_array(LAN_TEAM_MSG_COMMANDS)
+            if game.lan_admin_allowed():
+                candidates.append("team")
     else:
         for entry: String in COMMANDS:
             if _available(entry):
@@ -417,17 +429,35 @@ func _lan_chat(text: String) -> String:
     if not game.lan_chat_allowed():
         return tr("Comandos de mundo só funcionam no modo solo.")
     var can_message: bool = Lan.local_messages_allowed()
+    var can_team: bool = Lan.local_team_chat_allowed()
     var is_host: bool = game.lan_admin_allowed()
+    var base_help := _lan_admin("help") if is_host else "/help · /list"
+    if can_message:
+        base_help += " · " + LanMessages.USAGE
+    if can_team:
+        base_help += " · " + LAN_TEAM_MSG_USAGE
+        if is_host:
+            base_help += "\n" + LAN_TEAM_USAGE
     # Parse the command and target, but do not interpret/normalize the body.
     var words := text.strip_edges().replace("\t", " ").split(" ", false, 2)
-    var cmd := words[0].to_lower().trim_prefix("minecraft:") if not words.is_empty() else ""
+    var cmd := _canonical(words[0]) if not words.is_empty() else ""
     if can_message and cmd in ["msg", "tell", "w"]:
         return _lan_message(text)
-    if can_message and (cmd == "help" and words.size() in [1, 2]):
-        if words.size() == 2 and words[1] in ["msg", "tell", "w"]:
-            return LanMessages.USAGE + "\n" + tr("Apenas o destinatário vê a mensagem no jogo. O anfitrião a retransmite e pode lê-la.")
+    if can_team and cmd in LAN_TEAM_MSG_COMMANDS:
+        return _lan_team_message(text)
+    if is_host and can_team and cmd == "team":
+        return _lan_team_admin(text.strip_edges().replace("\t", " ").split(" ", false))
+    if cmd == "help":
         if words.size() == 1:
-            return (_lan_admin(text) if is_host else "/help · /list") + " · " + LanMessages.USAGE
+            return base_help
+        if words.size() == 2:
+            var topic := _canonical(words[1])
+            if can_message and topic in ["msg", "tell", "w"]:
+                return LanMessages.USAGE + "\n" + tr("Apenas o destinatário vê a mensagem no jogo. O anfitrião a retransmite e pode lê-la.")
+            if can_team and topic in LAN_TEAM_MSG_COMMANDS:
+                return LAN_TEAM_MSG_USAGE + "\n" + tr("Só sua equipe recebe a mensagem no jogo. O anfitrião a retransmite e pode lê-la.")
+            if is_host and can_team and topic == "team":
+                return LAN_TEAM_USAGE + "\n" + tr("Equipes LAN desta sessão. Use /list para ver os IDs dos visitantes conectados.")
     if is_host:
         return _lan_admin(text)
     if can_message and cmd == "list" and words.size() == 1:
@@ -437,7 +467,72 @@ func _lan_chat(text: String) -> String:
         for id in ids:
             labels.append("host" if id == Lan.HOST_ID else str(id))
         return tr("Participantes LAN (IDs desta conexão): %s.") % ", ".join(labels)
-    return "/help · /list · " + LanMessages.USAGE
+    return base_help
+
+
+func _lan_team_message(text: String) -> String:
+    var separator := 0
+    while separator < text.length() and text[separator] not in [" ", "\t"]:
+        separator += 1
+    if separator >= text.length() - 1:
+        return LAN_TEAM_MSG_USAGE
+    var body := text.substr(separator + 1).lstrip(" \t")
+    if body.is_empty():
+        return LAN_TEAM_MSG_USAGE
+    match Lan.send_team_message(body):
+        OK:
+            return tr("Mensagem de equipe encaminhada para envio.")
+        ERR_INVALID_PARAMETER:
+            return tr("Use texto sem controles, até 140 caracteres e 384 bytes.")
+        ERR_BUSY:
+            return tr("Aguarde um momento antes de enviar outra mensagem de equipe.")
+        _:
+            return tr("Mensagem de equipe indisponível. Confira sua equipe ou tente novamente.")
+
+
+func _lan_team_admin(args: PackedStringArray) -> String:
+    if args.size() < 2 or not game.lan_admin_allowed() or not Lan.local_team_chat_allowed():
+        return LAN_TEAM_USAGE
+    var action := args[1].to_lower()
+    var team_id := ""
+    var peer_id := 0
+    match action:
+        "list":
+            if args.size() != 2:
+                return LAN_TEAM_USAGE
+            var ids: PackedStringArray = Lan.team_catalog()
+            ids.sort()
+            return tr("Nenhuma equipe nesta sessão LAN.") if ids.is_empty() else tr("Equipes nesta sessão LAN: %s.") % ", ".join(ids)
+        "add", "remove":
+            if args.size() != 3:
+                return LAN_TEAM_USAGE
+            team_id = args[2]
+        "join", "leave":
+            if args.size() != (4 if action == "join" else 3):
+                return LAN_TEAM_USAGE
+            if action == "join":
+                team_id = args[2]
+            var target := args[args.size() - 1]
+            if target == "@s":
+                peer_id = Lan.HOST_ID
+            else:
+                if target.is_empty() or target.length() > 10:
+                    return LAN_TEAM_USAGE
+                for letter in target:
+                    if not letter in "0123456789":
+                        return LAN_TEAM_USAGE
+                peer_id = int(target)
+                if peer_id <= Lan.HOST_ID or peer_id > LanMessages.MAX_PEER:
+                    return LAN_TEAM_USAGE
+        _:
+            return LAN_TEAM_USAGE
+    match Lan.team_admin(action, team_id, peer_id):
+        OK:
+            return tr("Equipes da sessão LAN atualizadas.")
+        ERR_INVALID_PARAMETER:
+            return LAN_TEAM_USAGE
+        _:
+            return tr("Não foi possível atualizar as equipes. Confira /team list e /list.")
 
 
 func _lan_message(text: String) -> String:
