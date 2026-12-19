@@ -8,6 +8,7 @@ const CommandForceLoad = preload("res://scripts/systems/command_forceload.gd")
 const CommandDebug = preload("res://scripts/systems/command_debug.gd")
 const CommandPerf = preload("res://scripts/systems/command_perf.gd")
 const CommandWaypoint = preload("res://scripts/systems/command_waypoint.gd")
+const CommandTeam = preload("res://scripts/systems/command_team.gd")
 const CommandTick = preload("res://scripts/systems/command_tick.gd")
 const CommandParticle = preload("res://scripts/systems/command_particle.gd")
 const CommandClone = preload("res://scripts/systems/command_clone.gd")
@@ -15,6 +16,7 @@ const CommandRecipe = preload("res://scripts/systems/command_recipe.gd")
 const CommandPlace = preload("res://scripts/systems/command_place.gd")
 const CommandLoot = preload("res://scripts/systems/command_loot.gd")
 const CommandData = preload("res://scripts/systems/command_data.gd")
+const CommandLocateBiome = preload("res://scripts/systems/command_locate_biome.gd")
 const CommandSpreadPlayers = preload("res://scripts/systems/command_spread_players.gd")
 const CommandDataPack = preload("res://scripts/systems/command_datapack.gd")
 const CommandFunction = preload("res://scripts/systems/command_function.gd")
@@ -40,6 +42,7 @@ const ItemDB = preload("res://scripts/systems/item_database.gd")
 const CommandEnchant = preload("res://scripts/systems/command_enchant.gd")
 const PlayerStats = preload("res://scripts/player/player_stats.gd")
 const HISTORY_LIMIT := 32
+const LAN_ADMIN_USAGE := "/help · /list · /kick <guest-id>"
 const COMMANDS := {
     "tag": "/tag <@s|@p|@a> <add|remove> <tag> · /tag <target> list",
     "scoreboard": "/scoreboard <objectives|players> …",
@@ -81,10 +84,11 @@ const COMMANDS := {
     "test": CommandTest.USAGE,
     "forceload": CommandForceLoad.USAGE,
     "waypoint": CommandWaypoint.USAGE,
+    "team": CommandTeam.USAGE,
     "help": "/help [command]",
     "pos": "/pos",
     "village": "/village",
-    "locate": "/locate structure village",
+    "locate": "/locate <structure village|biome <id>>",
     "time": "/time <set day|noon|night|midnight|ticks | add ticks | query daytime|day|gametime>",
     "weather": "/weather <clear|rain|thunder|drizzle|snow>",
     "gamemode": "/gamemode <survival|creative|spectator> [@s]",
@@ -151,6 +155,9 @@ var game: Node
 var input: LineEdit
 var _log: RichTextLabel
 var _entries: Array[String] = []
+var _entry_styles: Array[Dictionary] = []
+var _styled_entries := 0
+var _reply_style: Dictionary = {}
 var _history: Array[String] = []
 var _history_index: int = 0
 var _literal_reply := false
@@ -189,7 +196,7 @@ func setup(game_world: Node) -> void:
 
 func open(initial: String = "") -> void:
     show()
-    input.placeholder_text = tr("Mensagem ou /help")
+    input.placeholder_text = tr("Administração LAN: /help") if game._lan_mode else tr("Mensagem ou /help")
     input.text = initial
     _history_index = _history.size()
     input.grab_focus()
@@ -232,12 +239,16 @@ func _submit(raw: String) -> void:
     if text.is_empty():
         close()
         return
+    if game._lan_mode and (not game.lan_admin_allowed() or not text.begins_with("/")):
+        _record(tr("Administração LAN: use /help, /list ou /kick."))
+        close()
+        return
     _append_bounded(_history, text)
     _history_index = _history.size()
     if text.begins_with("/"):
         _record(text)
         var result: String = _command(text.substr(1))
-        _record(result)
+        _record(result, _reply_style)
         # A lista completa precisa continuar acessível na janela rolável.
         if "\n" in result and not _literal_reply:
             return
@@ -245,7 +256,12 @@ func _submit(raw: String) -> void:
         game.hud.add_message(result, _literal_reply)
     else:
         close()
-        _record(tr("Você: %s") % text)
+        var profile := CommandTeam.presence(game)
+        if profile.is_empty():
+            _record(tr("Você: %s") % text)
+        else:
+            var message := CommandTeam.message(profile, text, "", ": ")
+            _record(message.text, message)
 
 
 func _append_bounded(entries: Array[String], text: String) -> void:
@@ -254,9 +270,35 @@ func _append_bounded(entries: Array[String], text: String) -> void:
         entries.pop_front()
 
 
-func _record(text: String) -> void:
+func _record(text: String, style: Dictionary = {}) -> void:
     _append_bounded(_entries, text)
-    _log.text = "\n".join(_entries)
+    _entry_styles.append(style)
+    _styled_entries += int(not style.is_empty())
+    if _entry_styles.size() > HISTORY_LIMIT:
+        var removed: Dictionary = _entry_styles.pop_front()
+        _styled_entries -= int(not removed.is_empty())
+    if _styled_entries == 0:
+        _log.text = "\n".join(_entries)
+        return
+    _log.clear()
+    for i in _entries.size():
+        if i > 0:
+            _log.add_text("\n")
+        var message := _entries[i]
+        var span := _entry_styles[i]
+        if span.is_empty():
+            _log.add_text(message)
+            continue
+        var color: Color = span.color
+        _log.add_text(message.left(span.start))
+        if color.get_luminance() < .18:
+            _log.push_bgcolor(Color("#cbd3ce"))
+        _log.push_color(color)
+        _log.add_text(message.substr(span.start, span.length))
+        _log.pop()
+        if color.get_luminance() < .18:
+            _log.pop()
+        _log.add_text(message.substr(span.start + span.length))
 
 
 func _canonical(raw: String) -> String:
@@ -307,6 +349,13 @@ func _help(args: PackedStringArray) -> String:
                 return _usage(key) + "\n" + tr("Testes isolados na memória:") + "\n" \
                     + "\n".join(PackedStringArray(CommandTest.IDS)) + "\n" \
                     + tr("diagnostic_failure falha de propósito para verificar as mensagens.")
+            if key == "locate":
+                return _usage(key) + "\n" + tr("IDs de bioma: %s.") % ", ".join(CommandLocateBiome.CUBOTERRA.keys())
+            if key == "team":
+                return _usage(key) + "\n/team add <id> [displayName] · /team list [id] · /team remove <id>" \
+                    + "\n/team join <id> [@s] · /team leave @s" \
+                    + "\n/team modify <id> <displayName|prefix|suffix|color> <value>" \
+                    + "\n" + tr("Equipes locais afetam só o nome exibido no HUD e no chat.")
             if key == "ride":
                 return _usage(key) + "\n/ride @s mount @e[type=horse,limit=1,sort=nearest]\n/ride @s dismount"
             if key == "worldborder":
@@ -324,11 +373,47 @@ func _help(args: PackedStringArray) -> String:
     return "\n".join(lines)
 
 
+func _lan_admin(text: String) -> String:
+    if not game.lan_admin_allowed():
+        return tr("Comando indisponível. Use /help.")
+    var args := text.strip_edges().replace("\t", " ").split(" ", false)
+    if args.is_empty():
+        return LAN_ADMIN_USAGE
+    var cmd := args[0].to_lower()
+    if cmd == "help" and (args.size() == 1 or (args.size() == 2 and args[1] in ["kick", "list"])):
+        return LAN_ADMIN_USAGE
+    if cmd == "list" and args.size() == 1:
+        var ids: PackedInt32Array = Lan.active_peer_ids()
+        ids.sort()
+        if ids.is_empty():
+            return tr("Nenhum visitante conectado à LAN.")
+        var labels := PackedStringArray()
+        for id in ids:
+            labels.append(str(id))
+        return tr("Visitantes LAN (IDs desta conexão): %s.") % ", ".join(labels)
+    if cmd != "kick" or args.size() != 2 or args[1].is_empty() or args[1].length() > 10:
+        return LAN_ADMIN_USAGE
+    for letter in args[1]:
+        if not letter in "0123456789":
+            return LAN_ADMIN_USAGE
+    var id := int(args[1])
+    if id <= Lan.HOST_ID or id > 2147483647:
+        return tr("Informe um ID de visitante exibido em /list.")
+    match game.kick_lan_guest(id):
+        OK:
+            return tr("Visitante %d desconectado da LAN.") % id
+        ERR_CANT_CREATE:
+            return tr("A posição do visitante não pôde ser salva; a conexão foi mantida.")
+        _:
+            return tr("Informe um ID de visitante exibido em /list.")
+
+
 func _command(text: String, depth: int = 0) -> String:
     if depth == 0:
         _literal_reply = false
+        _reply_style = {}
     if game._lan_mode:
-        return tr("Comandos de mundo só funcionam no modo solo.")
+        return _lan_admin(text) if depth == 0 and game.lan_admin_allowed() else tr("Comandos de mundo só funcionam no modo solo.")
     if game.hunger_games and not game.spectator:
         return tr("Comandos liberados depois da morte no Hunger Games.")
     var args: PackedStringArray = text.strip_edges().replace("\t", " ").split(" ", false)
@@ -351,6 +436,8 @@ func _command(text: String, depth: int = 0) -> String:
             return CommandPerf.apply(game, args)
         "waypoint":
             return CommandWaypoint.apply(game, args)
+        "team":
+            return CommandTeam.apply(game, args, text)
         "tick":
             return CommandTick.apply(game, args)
         "version":
@@ -461,6 +548,8 @@ func _command(text: String, depth: int = 0) -> String:
         "locate":
             if args.size() == 3 and args[1].to_lower() == "structure" and args[2].to_lower().trim_prefix("minecraft:") == "village":
                 return _village()
+            if args.size() == 3 and args[1].to_lower() == "biome":
+                return CommandLocateBiome.apply(game, args[2])
             return _usage(key)
         "pos":
             if args.size() != 1:
@@ -518,6 +607,12 @@ func _command(text: String, depth: int = 0) -> String:
         "me", "say":
             if args.size() < 2:
                 return _usage(key)
+            var profile := CommandTeam.presence(game)
+            if not profile.is_empty():
+                _reply_style = CommandTeam.message(profile, CommandTeam.tail(text, 1),
+                    "[" if key == "say" else "* ", "] " if key == "say" else " ")
+                _literal_reply = true
+                return _reply_style.text
             var message := " ".join(args.slice(1))
             return tr("* Você %s") % message if key == "me" else tr("[Você] %s") % message
     return tr("Comando desconhecido. Use /help.")

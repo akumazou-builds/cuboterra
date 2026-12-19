@@ -12,6 +12,8 @@ const MAX_MOBS := 8
 const SPAWN_DELAY := [0.0,12.0,8.0,5.5,3.5]
 const SPAWN_LIMIT := [0,4,6,7,MAX_MOBS]
 var _spawn_timer := Timer.new()
+var natural_spawning := true
+var natural_monsters := true
 
 var world: Node3D = null
 var player: CharacterBody3D = null
@@ -258,13 +260,25 @@ func set_level(level: int) -> void:
     _schedule_spawn()
 
 
+func set_natural_spawning(enable_population: bool, enable_monsters: bool) -> void:
+    var was_populating := natural_spawning
+    natural_spawning = enable_population
+    natural_monsters = enable_monsters
+    if not natural_spawning or not natural_monsters:
+        _spawn_timer.stop()
+    else:
+        _schedule_spawn()
+    if natural_spawning and not was_populating:
+        request_population()
+
+
 func _schedule_spawn() -> void:
-    if difficulty>0 and mobs.size()<SPAWN_LIMIT[difficulty] and _spawn_timer.is_stopped():
+    if natural_spawning and natural_monsters and difficulty>0 and mobs.size()<SPAWN_LIMIT[difficulty] and _spawn_timer.is_stopped():
         _spawn_timer.start(SPAWN_DELAY[difficulty])
 
 
 func _spawn_tick() -> void:
-    if difficulty == 0:
+    if not natural_spawning or not natural_monsters or difficulty == 0:
         return
     var at := Vector3i(player.global_position.floor())
     var underground: bool = world.is_simulation_active(at.x, at.z) and not world.sky_exposed(at.x, at.y + 1, at.z)
@@ -323,6 +337,8 @@ func _update_animals() -> void:
         if point.distance_squared_to(player.global_position) < 48.0 * 48.0 and _in_active_area(point):
             if spawn_animal(int(saved.get("kind", Animal.Kind.SNOW_GUARDIAN)), point, saved) != null:
                 _stored_guardians.remove_at(i)
+    if not natural_spawning:
+        return
     _populate_oaks()
     if animals.size() - dens.size() >= 13 or animals.size() >= 16:
         return
@@ -440,7 +456,9 @@ func _lake_spawn_position(point: Vector3) -> Vector3:
     return Vector3.INF
 
 
-func spawn_snow_guardian(point: Vector3) -> bool:
+func spawn_snow_guardian(point: Vector3, naturally: bool = true) -> bool:
+    if naturally and not natural_spawning:
+        return false
     for animal in animals:
         if is_instance_valid(animal) and animal.kind == Animal.Kind.SNOW_GUARDIAN and animal.global_position.distance_squared_to(point) < 36.0:
             return false
@@ -585,7 +603,7 @@ static func inherited_traits(speed_a: float, speed_b: float, jump_a: float, jump
 
 
 func try_lake_monster(point: Vector3, played: float) -> bool:
-    if played < 28800.0 or randi_range(1,256) != 1:
+    if not natural_spawning or played < 28800.0 or randi_range(1,256) != 1:
         return false
     var coord := Vector3i(point.floor())
     if world.generator.n_lake.get_noise_2d(coord.x,coord.z) < 0.38:
@@ -599,7 +617,7 @@ func try_lake_monster(point: Vector3, played: float) -> bool:
 
 
 func _try_spawn(cave_y: int = -1) -> void:
-    if difficulty == 0 or player.frozen:
+    if not natural_spawning or not natural_monsters or difficulty == 0 or player.frozen:
         return
     if mobs.size() >= SPAWN_LIMIT[difficulty]:
         return

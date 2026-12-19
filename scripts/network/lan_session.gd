@@ -290,6 +290,34 @@ func active_peer_ids() -> PackedInt32Array:
     return ids
 
 
+## Host UI only. No RPC or client-side delegation.
+func local_admin_allowed() -> bool:
+    return _role == Role.HOST and not _resetting and _peer != null and multiplayer is SceneMultiplayer \
+        and multiplayer.multiplayer_peer == _peer and multiplayer.is_server() and multiplayer.get_remote_sender_id() == 0
+
+
+func kick_guest(peer_id: int, persist_departure: Callable) -> Error:
+    if not local_admin_allowed():
+        return ERR_UNAUTHORIZED
+    if peer_id <= HOST_ID or not _members.has(peer_id) or _departing.has(peer_id):
+        return ERR_DOES_NOT_EXIST
+    if _build_enabled:
+        var key := peer_profile_key(peer_id)
+        if key.is_empty() or not persist_departure.is_valid():
+            return ERR_CANT_CREATE
+        # Suppress outgoing profile RPC and the post-disconnect checkpoint
+        # while the native departure snapshot is being committed.
+        _departing[peer_id] = true
+        if not persist_departure.call(peer_id, key, _peer_positions.get(peer_id, Vector3.INF), _peer_yaws.get(peer_id, NAN)):
+            _departing.erase(peer_id)
+            return ERR_CANT_CREATE
+    (multiplayer as SceneMultiplayer).disconnect_peer(peer_id)
+    # Some peers report departure later; the common path is idempotent.
+    if _members.has(peer_id):
+        _on_peer_disconnected(peer_id)
+    return OK
+
+
 ## A chave estável nunca é enviada aos clientes nem retorna em seu processo.
 func peer_profile_key(peer_id: int) -> String:
     if _role != Role.HOST:

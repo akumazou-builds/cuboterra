@@ -1322,7 +1322,7 @@ O espaço de origem está vazio.	The source slot is empty.	El espacio de origen 
 Esse item não cabe neste espaço.	This item does not fit in this slot.	Este objeto no cabe en este espacio.	此物品无法放入该槽位。
 Espaço esvaziado: %s.	Cleared slot %s.	Se vació el espacio %s.	已清空槽位 %s。
 Espaço %s preenchido com %d × %s.	Slot %s now holds %d × %s.	Se colocó en %s: %d × %s.	已在槽位 %s 放入 %d × %s。
-Uso: /gamerule [advance_time|advance_weather|natural_health_regeneration] [true|false]	Usage: /gamerule [advance_time|advance_weather|natural_health_regeneration] [true|false]	Uso: /gamerule [advance_time|advance_weather|natural_health_regeneration] [true|false]	用法：/gamerule [advance_time|advance_weather|natural_health_regeneration] [true|false]
+Uso: /gamerule [advance_time|advance_weather|natural_health_regeneration|spawn_mobs|spawn_monsters] [true|false]	Usage: /gamerule [advance_time|advance_weather|natural_health_regeneration|spawn_mobs|spawn_monsters] [true|false]	Uso: /gamerule [advance_time|advance_weather|natural_health_regeneration|spawn_mobs|spawn_monsters] [true|false]	用法：/gamerule [advance_time|advance_weather|natural_health_regeneration|spawn_mobs|spawn_monsters] [true|false]
 Regras do mundo só podem ser consultadas ou alteradas no Sobrevivência e Criativo solo.	World rules can only be viewed or changed in single-player Survival and Creative.	Las reglas del mundo solo se pueden consultar o cambiar en Supervivencia y Creativo individual.	只能在单人生存或创造模式中查看或更改世界规则。
 Regras do mundo: %s.	World rules: %s.	Reglas del mundo: %s.	世界规则：%s。
 Regra desconhecida. Use /gamerule para listar as regras disponíveis.	Unknown rule. Use /gamerule to list supported rules.	Regla desconocida. Usa /gamerule para ver las reglas disponibles.	未知规则。请使用 /gamerule 查看支持的规则。
@@ -1550,3 +1550,34 @@ retirada com cursor cheio	collecting with a full cursor	retirada con el cursor l
 gravetos no cursor cheio	sticks on the full cursor	palos en el cursor lleno	光标已满时的木棍数量
 topos antes da retirada	surface heights before removal	alturas de superficie antes de retirar	移除前的表面高度
 topos após retirar as folhas	surface heights after leaf removal	alturas de superficie tras retirar las hojas	移除树叶后的表面高度
+Administração LAN: /help	LAN administration: /help	Administración LAN: /help	局域网管理：/help
+Administração LAN: use /help, /list ou /kick.	LAN administration: use /help, /list or /kick.	Administración LAN: usa /help, /list o /kick.	局域网管理：请使用 /help、/list 或 /kick。
+Nenhum visitante conectado à LAN.	No guests are connected to the LAN.	No hay visitantes conectados a la LAN.	没有访客连接到局域网。
+Visitantes LAN (IDs desta conexão): %s.	LAN guests (connection IDs): %s.	Visitantes de LAN (ID de sus conexiones): %s.	局域网访客（连接 ID）：%s。
+Informe um ID de visitante exibido em /list.	Enter a guest ID shown by /list.	Introduce un ID de visitante que aparezca en /list.	请输入 /list 显示的访客 ID。
+Visitante %d desconectado da LAN.	Guest %d disconnected from the LAN.	El visitante %d se ha desconectado de la LAN.	访客 %d 已断开局域网连接。
+A posição do visitante não pôde ser salva; a conexão foi mantida.	The guest's position could not be saved, so the connection was kept open.	No se pudo guardar la posición del visitante, así que sigue conectado.	无法保存访客位置，连接已保留。
+Bioma desconhecido. Veja /help locate.	Unknown biome. See /help locate.	Bioma desconocido. Consulta /help locate.	未知的生物群系。请查看 /help locate。
+Posição fora dos limites da busca de biomas.	Position outside the biome search bounds.	Posición fuera de los límites de búsqueda de biomas.	当前位置超出生物群系搜索边界。
+Não encontrei %s nas amostras em até %d blocos. Tente de outro local.	No sample of %s found within %d blocks. Try from another location.	No se encontró ninguna muestra de %s a %d bloques o menos. Prueba desde otro lugar.	未找到 %s 样本（搜索范围为 %d 格）。请换个位置再试。
+Amostra de %s · X %d, Z %d · %.1f blocos na horizontal.	%s sample · X %d, Z %d · %.1f blocks horizontally.	Muestra de %s · X %d, Z %d · %.1f bloques en horizontal.	%s 样本 · X %d，Z %d · 水平距离 %.1f 格。
+IDs de bioma: %s.	Biome IDs: %s.	Identificadores de bioma: %s.	生物群系 ID：%s。
+Equipe inexistente.	Team does not exist.	El equipo no existe.	队伍不存在。
+Você (@s)	You (@s)	Tú (@s)	你（@s）
+sem membros	no members	sin miembros	无成员
+Equipe %s (%s): %s	Team %s (%s): %s	Equipo %s (%s): %s	队伍 %s（%s）：%s
+Você não está em uma equipe.	You are not on a team.	No estás en un equipo.	你尚未加入队伍。
+Você saiu da equipe.	You left the team.	Saliste del equipo.	你已离开队伍。
+Essa equipe já existe.	That team already exists.	Ese equipo ya existe.	该队伍已存在。
+Limite de %d equipes locais.	Limit of %d local teams.	Límite de %d equipos locales.	本地队伍上限为 %d 支。
+Equipe %s criada.	Team %s created.	Equipo %s creado.	队伍 %s 已创建。
+Equipe %s removida.	Team %s removed.	Equipo %s eliminado.	队伍 %s 已删除。
+Você entrou na equipe %s.	You joined team %s.	Te uniste al equipo %s.	你已加入队伍 %s。
+Use uma cor nomeada de equipe ou reset.	Use a named team color or reset.	Usa un color de equipo con nombre o reset.	请使用命名的队伍颜色或 reset。
+Equipe %s atualizada.	Team %s updated.	Equipo %s actualizado.	队伍 %s 已更新。
+Nenhuma equipe neste mundo.	No teams in this world.	No hay equipos en este mundo.	此世界中没有队伍。
+Equipes locais:	Local teams:	Equipos locales:	本地队伍：
+Você	You	Tú	你
+Use texto literal de uma linha: nome até 30 caracteres, prefixo ou sufixo até 16.	Use single-line literal text: name up to 30 characters, prefix or suffix up to 16.	Usa texto literal de una línea: nombre de hasta 30 caracteres, prefijo o sufijo de hasta 16.	请使用单行纯文本：名称最多 30 个字符，前缀或后缀最多 16 个字符。
+Equipe %s · %s	Team %s · %s	Equipo %s · %s	队伍 %s · %s
+Equipes locais afetam só o nome exibido no HUD e no chat.	Local teams only affect the displayed name on the HUD and in chat.	Los equipos locales solo afectan al nombre que aparece en el HUD y en el chat.	本地队伍只影响 HUD 和聊天中显示的名称。

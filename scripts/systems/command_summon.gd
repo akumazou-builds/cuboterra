@@ -66,7 +66,7 @@ static func apply(game, args: PackedStringArray) -> String:
             if not game.mobs.spawn_hostile(cell, key == "skeleton"):
                 continue
         elif int(passive[1]) == Animal.Kind.SNOW_GUARDIAN:
-            if not game.mobs.spawn_snow_guardian(target):
+            if not game.mobs.spawn_snow_guardian(target, false):
                 continue
         else:
             var data := {"persistent": true, "homeless": key == "squirrel"}

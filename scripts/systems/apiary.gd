@@ -34,7 +34,7 @@ func _activated(key: Vector2i) -> void:
     if chunk==null: return
     for i: int in chunk.bee_homes:
         var p: Vector3i=chunk.world_cell(i)
-        if not rows.has(p) and chunk.blocks[i]==Ids.NATURAL_HIVE:
+        if manager.natural_spawning and not rows.has(p) and chunk.blocks[i]==Ids.NATURAL_HIVE:
             _row(p).guests.append({"ready":_now()+1.5,"nectar":false,"data":{"persistent":true}})
         if rows.has(p) and not rows[p].guests.is_empty():
             _schedule(p)

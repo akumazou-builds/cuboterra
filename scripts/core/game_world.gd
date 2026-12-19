@@ -521,14 +521,39 @@ func _lan_profile_with_pose(key: String, feet: Vector3, yaw: float) -> Dictionar
 func _on_lan_player_departing(peer_id: int, key: String, feet: Vector3, yaw: float) -> void:
     if _leaving or not started or key.is_empty() or not multiplayer.is_server() or not _lan_valid_pose(feet, yaw):
         return
+    if not _write_lan_departure_pose(peer_id, key, feet, yaw) and is_instance_valid(hud):
+        hud.add_message("Não foi possível gravar a última posição de um visitante LAN.")
+
+
+func _write_lan_departure_pose(peer_id: int, key: String, feet: Vector3, yaw: float) -> bool:
     var profile := _lan_profile_with_pose(key, feet, yaw)
     var profiles := _lan_profiles.duplicate()
     profiles[key] = profile
-    if SaveManager.save_lan_state(world_id, Lan.terrain_snapshot(), profiles):
-        _lan_profiles = profiles
-        Lan.sync_lan_player(peer_id, profile)
-    elif is_instance_valid(hud):
-        hud.add_message("Não foi possível gravar a última posição de um visitante LAN.")
+    if not SaveManager.save_lan_state(world_id, Lan.terrain_snapshot(), profiles):
+        return false
+    _lan_profiles = profiles
+    Lan.sync_lan_player(peer_id, profile)
+    return true
+
+
+func lan_admin_allowed() -> bool:
+    return _lan_mode and started and not _leaving and Lan.local_admin_allowed()
+
+
+func kick_lan_guest(peer_id: int) -> Error:
+    if not lan_admin_allowed():
+        return ERR_UNAUTHORIZED
+    return Lan.kick_guest(peer_id, _prepare_lan_kick)
+
+
+func _prepare_lan_kick(peer_id: int, key: String, feet: Vector3, yaw: float) -> bool:
+    if not lan_admin_allowed() or not _lan_build_enabled or key.is_empty():
+        return false
+    # A just-admitted visitor may not have sent a pose; its existing profile
+    # is already retained and must not be overwritten with an invalid pose.
+    if feet == Vector3.INF and is_nan(yaw):
+        return true
+    return _lan_valid_pose(feet, yaw) and _write_lan_departure_pose(peer_id, key, feet, yaw)
 
 
 ## Checkpoint do anfitrião ao sair da sala. Os convidados nunca gravam o progresso.
@@ -680,8 +705,6 @@ func _build_systems() -> void:
         weather.process_mode = Node.PROCESS_MODE_DISABLED
     add_child(weather)
     weather.setup(self, int(meta["seed"]))
-    if not _lan_mode and not hunger_games and not solo_spectator:
-        CommandGameRules.restore(self)
     # O HUD observa o sinal picked, mas em LAN não há conexão do
     # gerenciador com o mapa; chamadas de spawn não criam entidades.
     drops = DropManagerScript.new()
@@ -695,6 +718,8 @@ func _build_systems() -> void:
         mobs.name = "Mobs"
         add_child(mobs)
         mobs.setup(world, player, drops, sky, difficulty)
+        if not hunger_games and not solo_spectator:
+            CommandGameRules.restore(self)
     interaction = InteractionScript.new()
     interaction.add_child(interaction.paintings)
     interaction.name = "Interaction"
@@ -1080,7 +1105,7 @@ func _input(event: InputEvent) -> void:
         player.stand_up()
         get_viewport().set_input_as_handled()
         return
-    if _lan_mode and (slash or event.is_action_pressed("command_chat") or event.is_action_pressed("interact")):
+    if _lan_mode and (event.is_action_pressed("interact") or ((slash or event.is_action_pressed("command_chat")) and not lan_admin_allowed())):
         get_viewport().set_input_as_handled()
         return
     if not inv_ui.visible and (event.is_action_pressed("command_chat") or slash):

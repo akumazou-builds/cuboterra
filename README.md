@@ -242,7 +242,7 @@ e chinês simplificado continuam disponíveis nas configurações. A escolha
 de idioma não traduz nomes de mundos, skins ou texto digitado pelo jogador.
 
 Veja [COMANDOS.md](COMANDOS.md) para comandos solo, exemplos e limites de
-compatibilidade. Dentro do jogo, `/help` mostra os comandos disponíveis. Use `/tick query` para os contadores do motor, `/perf start` para diagnosticar travadas ou `/dialog show @s cuboterra:field_guide` para o guia de campo. `/time query day` informa o dia salvo; `/save-all flush` confirma a gravação local. Use `/debug start` e `/debug stop` para ver o tempo das etapas principais do terreno.
+compatibilidade. Dentro do jogo, `/help` mostra os comandos disponíveis. Use `/tick query` para os contadores do motor, `/perf start` para diagnosticar travadas ou `/dialog show @s cuboterra:field_guide` para o guia de campo. `/time query day` informa o dia salvo; `/save-all flush` confirma a gravação local. Use `/debug start` e `/debug stop` para ver o tempo das etapas principais do terreno. `/locate biome` procura biomas sem carregar o mapa. No modo LAN, apenas o anfitrião tem `/list` e `/kick`.
 
 ## O que explorar
 

@@ -2,12 +2,17 @@ extends RefCounted
 ## Regras reais do mundo solo. As preferências permanecem no manifesto.
 
 const SAVE_KEY := "command_game_rules"
-const DEFAULTS := {"advance_time": true, "advance_weather": true, "natural_health_regeneration": true}
+const DEFAULTS := {
+    "advance_time": true, "advance_weather": true, "natural_health_regeneration": true,
+    "spawn_mobs": true, "spawn_monsters": true,
+}
 const LEGACY := {
     "dodaylightcycle": "advance_time", "doweathercycle": "advance_weather",
     "naturalregeneration": "natural_health_regeneration",
+    "domobspawning": "spawn_mobs",
+    "spawnmonsters": "spawn_monsters",
 }
-const USAGE := "Uso: /gamerule [advance_time|advance_weather|natural_health_regeneration] [true|false]"
+const USAGE := "Uso: /gamerule [advance_time|advance_weather|natural_health_regeneration|spawn_mobs|spawn_monsters] [true|false]"
 
 
 static func restore(game: Node) -> void:
@@ -17,6 +22,7 @@ static func restore(game: Node) -> void:
     var weather_data: Variant = game.meta.get("weather", {})
     var frozen: Variant = weather_data.get("frozen_kind") if weather_data is Dictionary else null
     game.weather.set_cycle_enabled(rules["advance_weather"], frozen)
+    game.mobs.set_natural_spawning(rules["spawn_mobs"], rules["spawn_monsters"])
 
 
 static func apply(game: Node, args: PackedStringArray) -> String:
@@ -24,7 +30,10 @@ static func apply(game: Node, args: PackedStringArray) -> String:
         return _tr("Regras do mundo só podem ser consultadas ou alteradas no Sobrevivência e Criativo solo.")
     var rules := _rules(game.meta)
     if args.size() == 1:
-        return _tr("Regras do mundo: %s.") % "minecraft:advance_time · minecraft:advance_weather · minecraft:natural_health_regeneration"
+        var names := PackedStringArray()
+        for id: String in DEFAULTS:
+            names.append("minecraft:" + id)
+        return _tr("Regras do mundo: %s.") % " · ".join(names)
     if args.size() > 3:
         return _tr(USAGE)
     var key := args[1].to_lower().trim_prefix("minecraft:")
@@ -44,6 +53,8 @@ static func apply(game: Node, args: PackedStringArray) -> String:
                 game.weather.set_cycle_enabled(enabled)
             "natural_health_regeneration":
                 game.stats.set_natural_regeneration(enabled)
+            "spawn_mobs", "spawn_monsters":
+                game.mobs.set_natural_spawning(rules["spawn_mobs"], rules["spawn_monsters"])
     return _tr("minecraft:%s = %s") % [key, "true" if rules[key] else "false"]
 
 

@@ -2,6 +2,8 @@
 
 ## 0.1.3.9 · início da fase 9
 
+- Acrescenta busca de biomas, regras de surgimento natural, equipes visuais no solo e `/kick` restrito ao anfitrião LAN.
+
 - Adiciona testes isolados pelo chat, perfil das etapas do terreno, retenção experimental de até quatro chunks em RAM e retorno tipado na rotina de desnível.
 
 - Adiciona controles de saves periódicos por sessão, confirmação de `/save-all flush`, pacote de rotinas ativável por mundo e consultas de calendário e tempo jogado.

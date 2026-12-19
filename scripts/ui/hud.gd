@@ -36,6 +36,8 @@ var _last_frame_us := 0
 var _window_us := 0
 var _frame_summary := ""
 var _mode_label: Label = null
+var _team_badge: Label
+const CommandTeam = preload("res://scripts/systems/command_team.gd")
 
 
 func setup(g: Node) -> void:
@@ -174,6 +176,15 @@ func _build() -> void:
     UI.place(_mode_label, 1.0, 0.0, -320.0, 10.0, -12.0, 34.0)
     _mode_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(_mode_label)
+    _team_badge = UI.outlined(UI.label("", 14, UI.TEXT_DIM), 4)
+    _team_badge.name = "LocalTeamBadge"
+    _team_badge.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+    _team_badge.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    _team_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    _team_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(_team_badge, 1.0, 0.0, -330.0, 35.0, -12.0, 57.0)
+    add_child(_team_badge)
+    refresh_command_team()
     # depuração
     _debug = UI.outlined(UI.label("", 14, Color(0.95, 0.95, 0.8)), 5)
     UI.place(_debug, 0.0, 0.0, 14.0, 120.0, 620.0, 460.0)
@@ -256,6 +267,21 @@ func refresh_spectator_mode() -> void:
     if _experience != null:
         _refresh_experience()
     refresh_stats()
+    refresh_command_team()
+
+
+func refresh_command_team() -> void:
+    if not is_instance_valid(_team_badge):
+        return
+    var team := CommandTeam.presence(game)
+    _team_badge.visible = not team.is_empty()
+    if team.is_empty():
+        _team_badge.text = ""
+        return
+    var color: Color = team.color
+    _team_badge.text = tr("Equipe %s · %s") % [team.name, team.speaker]
+    _team_badge.add_theme_color_override("font_color", color)
+    _team_badge.add_theme_color_override("font_outline_color", Color("#e8eded") if color.get_luminance() < .24 else Color("#172822"))
 
 
 func refresh_stats() -> void:
@@ -355,6 +381,7 @@ func _notification(what: int) -> void:
         else:
             _mode_label.text = "Criativo" if game.creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty])
         refresh_hotbar()
+        refresh_command_team()
 
 
 func _reset_timing() -> void:

@@ -28,6 +28,7 @@ game language. Command keywords stay the same across languages.
 | `/rotate <@s\|@p\|@a> <yaw pitch\|facing x y z>` | Rotates the local player's view using Java angles or a target coordinate. Supports relative `~` values; does not move the player or rotate a vehicle. |
 | `/particle <marker\|heart\|snowflake> [x y z [dx dy dz speed count [normal]]]` | Spawns a short-lived real visual effect nearby (at most 24 particles, four bursts). `marker` is Cuboterra's own construction marker. |
 | `/locate structure village`, `/village` | Reports the starting village if the world has one. |
+| `/locate biome <id>` | Samples native biomes on a 64-block grid up to 1,536 blocks away; reports the nearest matching sample by horizontal distance, not the exact boundary. Does not load chunks or move the player. Try `cuboterra:lavender_fields` or `minecraft:cherry_grove`. |
 | `/pos`, `/seed`, `/list` | Reports your position, world seed, or the local player count. |
 | `/lightning [x z]` | Strikes a loaded column. |
 | `/save`, `/save-all [flush]` | Saves metadata, modified chunks and entities in the local world; `flush` reports completion after the same synchronous writes. No stronger operating-system power-loss guarantee. |
@@ -39,6 +40,16 @@ game language. Command keywords stay the same across languages.
 | `/waypoint list`, `/waypoint modify @n[type=horse] <style set cuboterra:locator\|style reset\|color ...>` | Shows a direction and distance badge for one loaded horse or pony within 48 blocks. Color uses a named color, `hex RRGGBB` or `reset`. Drops on unload, death or leaving the world. Does not change animals, survive reopening, or share waypoints over LAN. |
 | `/dialog show @s <id>`, `/dialog clear @s` | Opens or closes a real solo panel. Built-in IDs are `cuboterra:field_guide` and `cuboterra:world_status` (mode, local time, coordinates). Close with the button, Escape or the command; the world is not paused. No custom content, actions, other players or saved dialogs. |
 | `/say <message>`, `/me <message>` | Writes to the local chat and HUD. |
+
+### LAN host controls
+
+Only the local LAN host can open this command box with **T** or **/**. It
+offers `/help`, `/list` (temporary guest IDs only), and `/kick <guest-id>`.
+Kicking disconnects the selected guest, after preserving the last known
+position when applicable; a failed save keeps the guest connected. It does
+not revoke invitations or ban reconnecting. No IP addresses, invite strings
+or stable profile identifiers are returned. Ordinary world commands and
+guest chat are not enabled by this change.
 
 ### Experience
 
@@ -105,9 +116,10 @@ No animated resize, damage, visual wall or warning settings are supported.
 | `/schedule function <id> <time>[t\|s\|d] [append\|replace]`, `/schedule clear <id>` | Schedules one bundled routine using the saved world play clock. Default is replace; append holds more runs and clear removes all runs for that routine. Maximum 16 queued runs. A tick is 1/20 second; `d` is always 24,000 ticks, independent of the world’s daylight speed. Does not advance when paused, closed or temporarily spectating. |
 | `/summon <entity> [x y z]` | Spawns an actual creature nearby or at finite absolute/relative coordinates in a free, loaded area (48-block limit). Sheep, cows, oxen, horses, ponies, rabbits, deer, bees, squirrels, snow guardians, zombies and skeletons. Passive animals use existing persistence; hostiles follow normal despawn. No arbitrary entity data. |
 | `/setworldspawn [x y z]`, `/spawnpoint [@s] [x y z]` | Set the world or personal respawn anchor on a loaded dry floor. Death tries personal, then world, then the original location if blocked; opening a world alive does not move the player. |
-| `/gamerule [rule] [true\|false]` | Persistent rules: `advance_time`, `advance_weather`, `natural_health_regeneration` and their `minecraft:` or legacy names. Disabling natural healing does not suppress effects. Keep-inventory/drop rules are unchanged. |
+| `/gamerule [rule] [true\|false]` | Persistent rules: `advance_time`, `advance_weather`, `natural_health_regeneration`, `spawn_mobs`, `spawn_monsters` and their `minecraft:` or legacy names. Disabling natural healing does not suppress effects. Spawn rules affect new natural wildlife/hostiles, or only natural hostiles, respectively. Living creatures, summons, breeding and restored animals are not removed or blocked. Human residents, village populations and boss encounters are separate. Keep-inventory/drop rules are unchanged. |
 | `/worldborder <get\|set <diameter>\|add <delta>\|center <x> <z>>` | Gets or changes the persistent horizontal world border in regular solo worlds. Diameter 1 to 60,000,000 blocks; each center axis ±29,999,984. Center accepts `~` offsets. |
 | `/item replace entity @s <slot> with <item> [count]` | Replaces one actual inventory/equipment slot; `air` clears it. Or use `from entity @s <slot>` to copy an existing stack, including its durability, enchantments and artwork. No block targets or item components. |
+| `/team <add\|list\|remove\|join\|leave\|modify> …` | Up to 12 persistent solo display groups, with `@s` as the only member. Named color and literal display name/prefix/suffix show in the HUD and chat. No PvP, collision, remote recipients or cross-world membership. |
 | `/tag <@s\|@p\|@a> <list\|add <tag>\|remove <tag>>` | Persistent local player tags (max 64). Selectors can filter the player with `tag=` or `tag=!`. |
 | `/scoreboard objectives add <id> <dummy\|trigger> [label]` | Persistent objectives. Also `list`, `remove`, `modify <id> displayname <label>` and `setdisplay sidebar [id]`. |
 | `/scoreboard players <set\|add\|remove\|get\|reset\|list\|operation\|enable> …` | Real signed 32-bit scores for the local player and named counters. Arithmetic and swap supported. At most 32 objectives and 64 holders each. |
