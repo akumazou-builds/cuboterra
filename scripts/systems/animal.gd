@@ -68,6 +68,7 @@ var _composition: Appearance
 var _ears: Node3D
 var _detail_elapsed := 0.0
 var _detail_active := false
+@onready var _settings: Node = self.get_node("/root/Settings")
 var _seat_local_y := 0.0
 const CARGO_SIZE := 9
 var saddle: bool = false
@@ -1256,7 +1257,8 @@ func _swim_ness(delta: float) -> void:
 func _detail_step(delta: float) -> bool:
     if not _visual.visible or not is_instance_valid(manager.player):
         return false
-    var distance_sq: float = body.pos.distance_squared_to(manager.player.global_position)
+    # A pose neutra é a mesma usada fora do alcance dos detalhes.
+    var distance_sq: float = body.pos.distance_squared_to(manager.player.global_position) if _settings.animate_animals else INF
     if distance_sq > 1024.0:
         if _detail_active:
             _detail_active = false

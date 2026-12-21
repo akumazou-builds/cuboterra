@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.3.9 · desempenho
+
+- Paredes e terreno próximos ocultam objetos fora da vista. Folhas, água, vidro, detalhes e texturas com transparência ficam fora do cálculo de barreiras.
+- Pequenos movimentos de câmera reaproveitam a margem de visibilidade da fila de terreno. Novas malhas e mudanças de projeção continuam provocando atualização.
+- Faces opacas e transparentes compartilham o cálculo de vértices, UVs e índices. O jogo conserva os formatos de mundo e as preferências gráficas.
+
 ## 0.1.3.9 · polimento
 
 - As duas mãos usam a mesma curva espelhada em primeira pessoa. Passos na água respeitam a opção de movimento da câmera. Cavalos e outros animais voltam à pose de repouso no mesmo ritmo a distâncias diferentes.

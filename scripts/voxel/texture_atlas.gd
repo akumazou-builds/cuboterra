@@ -651,6 +651,18 @@ static func get_texture() -> ImageTexture:
     return _texture
 
 
+## Uma célula inteiramente opaca continua opaca até o último mip usado pelo terreno.
+## Ler o atlas ativo na thread principal, inclusive quando há um pacote personalizado.
+static func opaque_tiles() -> PackedByteArray:
+    var image := get_image()
+    var tiles := PackedByteArray()
+    tiles.resize((image.get_width() / TILE_SIZE) * (image.get_height() / TILE_SIZE))
+    for tile in tiles.size():
+        var cell := Rect2i((tile % 16) * TILE_SIZE, (tile / 16) * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+        tiles[tile] = int(image.get_region(cell).detect_alpha() == Image.ALPHA_NONE)
+    return tiles
+
+
 static func import_pack(path: String) -> bool:
     var candidate: Image = Image.load_from_file(path)
     if candidate == null or candidate.get_size() != Vector2i(ATLAS_SIZE, ATLAS_SIZE):

@@ -43,3 +43,4 @@ locale/fallback="pt_BR"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+occlusion_culling/occlusion_rays_per_thread=2048

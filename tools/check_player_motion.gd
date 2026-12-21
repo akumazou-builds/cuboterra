@@ -116,6 +116,20 @@ func run() -> void:
         and p._left_wrist.rotation.is_equal_approx(p._wrist.rotation * mirror),
         "Ataque espelha o mesmo arco nas duas mãos")
     settings.view_motion = previous_motion
+    settings.animate_hands = false
+    p._turn_sway = Vector2(.24,-.16)
+    p.swing_arm()
+    p._animate_player(.04)
+    check(p._arm_bob.is_zero_approx() and p._left_arm_bob.is_zero_approx()
+        and is_zero_approx(p._view_roll) and p._wrist.rotation.is_zero_approx(),
+        "mãos fixas zeram deslocamento, rotação e gesto nas duas mãos")
+    p._animate_player(.5)
+    check(is_zero_approx(p._swing) and p.eye_position() == eye, "mãos fixas mantêm relógio e mira")
+    settings.animate_hands = true
+    p.swing_arm()
+    p._animate_player(.1)
+    p._animate_player(.05)
+    check(not p._hands_still and not p._arm_bob.is_zero_approx(), "animação volta ao reativar")
     var id: String = g.world_id
     g.queue_free()
     await process_frame

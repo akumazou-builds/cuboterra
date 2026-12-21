@@ -23,6 +23,8 @@ var _gradient: ShaderMaterial
 var _last_sky := Color(-1,-1,-1)
 var _clouds: MultiMeshInstance3D
 var _cloud_mat: ShaderMaterial
+@onready var _settings: Node = self.get_node("/root/Settings")
+var _last_cloud_tint := Color.TRANSPARENT
 var _last_angle := -100.0
 var _last_clear := false
 var _last_ambient_color := Color.TRANSPARENT
@@ -120,11 +122,11 @@ void fragment() { ALBEDO = tint.rgb * face; }
 
 
 func _process(delta: float) -> void:
-    if camera != null and global_position != camera.global_position:
+    update_sky(delta)
+    if _clouds != null and _clouds.visible and camera != null and global_position != camera.global_position:
         global_position = camera.global_position
         _clouds.position.y = 150.0-global_position.y
         _cloud_mat.set_shader_parameter("camera_xz",Vector2(global_position.x,global_position.z))
-    update_sky(delta)
 
 
 func daytime_ticks() -> int:
@@ -184,10 +186,14 @@ func update_sky(delta: float) -> void:
     if underwater:
         col = Color(0.08, 0.24, 0.45).lerp(Color(0.02, 0.05, 0.12), 1.0 - daylight)
     if _clouds != null:
+        _clouds.visible = not underwater and _settings.show_clouds
+    if _clouds != null and _clouds.visible:
         var cloud_tint := Color("#344261").lerp(Color("#fff7e5"), daylight)
         cloud_tint = cloud_tint.lerp(Color("#f6be90"), twi*0.5).darkened(cloud_cover*0.46)
-        _cloud_mat.set_shader_parameter("tint",cloud_tint.lerp(Color.WHITE,lightning*0.8))
-        _clouds.visible = not underwater
+        cloud_tint = cloud_tint.lerp(Color.WHITE, lightning * 0.8)
+        if cloud_tint != _last_cloud_tint:
+            _last_cloud_tint = cloud_tint
+            _cloud_mat.set_shader_parameter("tint", cloud_tint)
     if _gradient != null and Vector3(col.r-_last_sky.r,col.g-_last_sky.g,col.b-_last_sky.b).length_squared() > 0.00008:
         _last_sky = col
         var horizon := col.lerp(Color("#dae7ef"),daylight*0.36*(1.0-cloud_cover))

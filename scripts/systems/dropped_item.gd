@@ -22,6 +22,8 @@ var player: Node3D = null
 var inventory = null
 var manager: Node = null
 var _mesh: MeshInstance3D = null
+@onready var _settings: Node = self.get_node("/root/Settings")
+var _static_pose := false
 
 
 func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n: int, dur: int, pos: Vector3, v: Vector3, protection_level: int, painting := "", blade_sharpness := 0, boot_feather := 0) -> void:
@@ -67,8 +69,14 @@ func _physics_process(delta: float) -> void:
         if dist_squared < 2.6 * 2.6:
             attracted = true
             vel = vel.lerp(to_p.normalized() * 9.0, minf(1.0, 12.0 * delta))
-    _mesh.rotation.y += delta * 1.6
-    _mesh.position.y = 0.06 * sin(age * 3.0) + 0.06
+    if _settings.animate_drops:
+        _static_pose = false
+        _mesh.rotation.y += delta * 1.6
+        _mesh.position.y = 0.06 * sin(age * 3.0) + 0.06
+    elif not _static_pose:
+        _static_pose = true
+        _mesh.rotation.y = PI * 0.25
+        _mesh.position.y = 0.06
     if not attracted and _rest_revision == world.terrain_revision:
         return
     if not attracted:

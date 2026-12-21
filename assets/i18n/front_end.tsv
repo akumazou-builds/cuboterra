@@ -114,6 +114,21 @@ Alternar mão ativa	Switch active hand	Cambiar mano activa	切换当前手
 Efeitos do shader	Shader effects	Efectos de shaders	着色效果
 Nenhum	None	Ninguno	无
 Padrão	Default	Predeterminado	默认
+Efeitos	Effects	Efectos	特效
+Mais FPS	More FPS	Más FPS	高帧率
+Mais detalhes	More detail	Más detalles	更多细节
+Escolha um perfil ou ajuste cada efeito. A resolução, a distância ativa e o limite de FPS ficam como estão.	Choose a preset or adjust each effect. Resolution, active distance and the FPS limit stay the same.	Elige un perfil o ajusta cada efecto. Se mantienen la resolución, la distancia activa y el límite de FPS.	选择预设或单独调整特效。分辨率、活动距离和帧率上限保持不变。
+Paisagem	Scenery	Paisaje	景观
+Folhas com transparência	See-through leaves	Hojas con transparencia	透明树叶
+Horizonte detalhado	Detailed horizon	Horizonte detallado	精细远景
+Nuvens	Clouds	Nubes	云朵
+Partículas de chuva e neve	Rain and snow particles	Partículas de lluvia y nieve	雨雪粒子
+Animações	Animations	Animaciones	动画
+Ondas na água	Water ripples	Ondas del agua	水面波纹
+Mãos em primeira pessoa	First-person hands	Manos en primera persona	第一人称手部动作
+Gestos dos animais	Animal gestures	Gestos de animales	动物小动作
+Giro e flutuação dos itens	Item spin and bob	Giro y flotación de objetos	掉落物旋转和浮动
+Os avisos de ataque continuam visíveis. As folhas e o horizonte podem levar alguns segundos para atualizar.	Attack cues stay visible. Leaves and the horizon may take a few seconds to update.	Los avisos de ataque siguen visibles. Las hojas y el horizonte pueden tardar unos segundos en actualizarse.	攻击提示仍然可见。树叶和远景可能需要几秒钟才能更新。
 Bonito	Enhanced	Mejorado	增强
 Atlas PNG de 512 × 512, seguindo a disposição das texturas originais.	512 × 512 PNG atlas using the original texture layout.	Atlas PNG de 512 × 512 con la disposición de las texturas originales.	使用原始纹理布局的512 × 512 PNG图集。
 Adicionar texturas	Add textures	Añadir texturas	添加纹理

@@ -757,6 +757,8 @@ func _build_world(chunk_format: int, published_recipe: Dictionary = {}) -> void:
     world.setup(int(meta["seed"]), terrain_path, Settings.render_distance,
         Settings.quality > 0, float(generation.get("biome_scale", 1.0)), int(generation.get("biome_layout", 1)) < 2,
         int(generation.get("cave_layout", 0)), chunk_format, lake_layout, house_layout, farm_layout)
+    if DisplayServer.get_name() != "headless":
+        world.enable_terrain_occlusion()
     if not _lan_mode and not hunger_games and not solo_spectator:
         world.restore_biome_columns(meta.get(VoxelWorldScript.BIOME_COLUMNS_SAVE_KEY))
 

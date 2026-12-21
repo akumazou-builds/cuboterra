@@ -27,6 +27,24 @@ const ACTION_LABELS: Dictionary = {
 
 var preferred_hand: int = 0
 var shader_quality: int = 1
+const EFFECT_DEFAULTS := {
+    "transparent_leaves": false,
+    "detailed_horizon": true,
+    "show_clouds": true,
+    "weather_particles": true,
+    "animate_water": true,
+    "animate_hands": true,
+    "animate_animals": true,
+    "animate_drops": true,
+}
+var transparent_leaves: bool = EFFECT_DEFAULTS.transparent_leaves
+var detailed_horizon: bool = EFFECT_DEFAULTS.detailed_horizon
+var show_clouds: bool = EFFECT_DEFAULTS.show_clouds
+var weather_particles: bool = EFFECT_DEFAULTS.weather_particles
+var animate_water: bool = EFFECT_DEFAULTS.animate_water
+var animate_hands: bool = EFFECT_DEFAULTS.animate_hands
+var animate_animals: bool = EFFECT_DEFAULTS.animate_animals
+var animate_drops: bool = EFFECT_DEFAULTS.animate_drops
 var resolution: Vector2i = Vector2i(1280, 720)
 var fullscreen: bool = false
 var borderless: bool = false
@@ -74,6 +92,9 @@ func load_settings() -> void:
     if err != OK:
         return
     shader_quality = clampi(int(cf.get_value("visual", "shader", 1)),0,2)
+    for effect in EFFECT_DEFAULTS:
+        var value: Variant = cf.get_value("visual", effect, EFFECT_DEFAULTS[effect])
+        set(effect, value if value is bool else EFFECT_DEFAULTS[effect])
     preferred_hand = clampi(int(cf.get_value("interface", "preferred_hand", 0)), 0, 1)
     resolution = Vector2i(int(cf.get_value("video", "res_x", 1280)), int(cf.get_value("video", "res_y", 720)))
     fullscreen = bool(cf.get_value("video", "fullscreen", false))
@@ -122,6 +143,8 @@ func save_settings() -> void:
     cf.set_value("interface", "preferred_hand", preferred_hand)
     cf.set_value("interface", "locale", locale)
     cf.set_value("visual", "shader", shader_quality)
+    for effect in EFFECT_DEFAULTS:
+        cf.set_value("visual", effect, get(effect))
     cf.set_value("video", "res_x", resolution.x)
     cf.set_value("video", "res_y", resolution.y)
     cf.set_value("video", "fullscreen", fullscreen)

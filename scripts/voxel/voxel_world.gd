@@ -17,6 +17,25 @@ const MeshJob = preload("res://scripts/voxel/mesh_job.gd")
 const Gen = preload("res://scripts/voxel/terrain_generator.gd")
 const Shaders = preload("res://scripts/voxel/world_shaders.gd")
 
+# A seção e seu oclusor compartilham a transformação e a vida útil. Uma
+# edição substitui os dois juntos, inclusive ao abrir uma passagem na parede.
+class TerrainSection extends MeshInstance3D:
+    var blocker: OccluderInstance3D
+
+    func update_occlusion(opaque, indices: PackedInt32Array) -> void:
+        if indices.is_empty():
+            if blocker != null:
+                blocker.queue_free()
+                blocker = null
+            return
+        var shape := ArrayOccluder3D.new()
+        shape.set_arrays(opaque[0], indices)
+        if blocker == null:
+            blocker = OccluderInstance3D.new()
+            add_child(blocker)
+        blocker.occluder = shape
+
+
 signal storage_warning(message: String)
 signal haze_changed(color: Vector3)
 signal lighting_changed(level: float, tint: Vector3)
@@ -83,6 +102,10 @@ var _last_priority_revision: int = -1
 var _mesh_queue: Array = []
 var _mesh_uploads: Dictionary = {}
 var _pending_bytes := 0
+var _occluder_tiles := PackedByteArray()
+var _occlusion_view: Viewport
+var _occlusion_allowed := false
+var _transparent_leaves := false
 var _uploads_dirty := true
 var _view_transform := Transform3D.IDENTITY
 var _view_projection := Projection()
@@ -147,6 +170,35 @@ func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multipli
     _active = true
 
 
+func enable_terrain_occlusion() -> void:
+    _occlusion_view = get_viewport()
+    _occluder_tiles = Atlas.opaque_tiles()
+    _occlusion_allowed = true
+    Atlas.get_texture().changed.connect(_check_occluder_tiles)
+
+
+func _check_occluder_tiles() -> void:
+    # Se o novo pacote abrir transparências, desativar o descarte até
+    # restaurar o atlas ou reabrir o mundo com as novas texturas.
+    _occlusion_allowed = Atlas.opaque_tiles() == _occluder_tiles
+    if not _occlusion_allowed:
+        _occlusion_view.use_occlusion_culling = false
+    else:
+        _update_occlusion_height()
+
+
+# No voo alto o terreno quase não cobre a paisagem. Dois limiares evitam
+# alternar o teste a cada quadro durante a subida ou a descida.
+func _update_occlusion_height() -> void:
+    var ch = chunks.get(_last_focus_chunk)
+    if ch == null or ch.state != 1:
+        return
+    var active := _occlusion_view.use_occlusion_culling
+    var needed: bool = focus.y - ch.ymax < (20.0 if active else 16.0)
+    if active != needed:
+        _occlusion_view.use_occlusion_culling = needed
+
+
 func set_render_distance(n: int) -> void:
     var v: int = clampi(n, 2, 16)
     if v != render_distance:
@@ -164,6 +216,17 @@ func set_visual_options() -> void:
     mat_opaque.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_skin.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_trans.set_shader_parameter("visual_style",Settings.shader_quality)
+    mat_trans.set_shader_parameter("animate_water", Settings.animate_water)
+    if _transparent_leaves == Settings.transparent_leaves:
+        return
+    _transparent_leaves = Settings.transparent_leaves
+    mat_opaque.set_shader_parameter("transparent_leaves", _transparent_leaves)
+    # Refazer apenas o entorno com geometria completa, pelo orçamento normal.
+    for key: Vector2i in chunks:
+        var ch = chunks[key]
+        if ch.state == 1 and _in_render_range(key) and not _want_surface_only(key, ch):
+            ch.dirty_mask = 0xFF
+            _try_queue_mesh(key)
 
 
 var light_level := -1.0
@@ -197,6 +260,8 @@ func _process(delta: float) -> void:
     var probe := main_thread_probe
     var start := Time.get_ticks_usec() if probe != null else 0
     _update_chunk_set()
+    if _occlusion_allowed:
+        _update_occlusion_height()
     if not _task_ids.is_empty() or not _result_buffer.is_empty():
         _reap_tasks()
         _integrate_results([1000, 2200, 3800][render_pace])
@@ -230,15 +295,38 @@ func _refresh_view() -> void:
         return
     var pose := camera.get_camera_transform()
     var projection := camera.get_camera_projection()
-    if not _view_planes.is_empty() and pose == _view_transform and projection == _view_projection:
-        return
+    if not _view_planes.is_empty() and projection == _view_projection:
+        if pose == _view_transform:
+            return
+        if not _uploads_dirty and _pending_gen.is_empty() and _mesh_queue.is_empty() and _within_view_margin(pose):
+            return
     _view_transform = pose
     _view_projection = projection
     _view_planes = camera.get_frustum()
     _uploads_dirty = true
 
 
+## A fila em RAM pode conter centenas de chunks atrás do jogador. A caixa de
+## _chunk_in_view já reserva 8 blocos em XZ e 4 em Y. Reusar os planos enquanto
+## até o ponto mais distante se deslocar menos de 3 blocos no espaço da câmera.
+func _within_view_margin(pose: Transform3D) -> bool:
+    var shift := pose.origin.distance_to(_view_transform.origin)
+    if shift >= 3.0:
+        return false
+    var center := Vector3(_last_focus_chunk.x * 16 + 8, 64, _last_focus_chunk.y * 16 + 8)
+    var reach := pose.origin.distance_to(center) + Vector2((render_distance + 2) * 16, 64).length()
+    # Para duas rotações, a soma dos quadrados das diferenças entre os
+    # três eixos vale duas vezes a corda ao quadrado, mesmo em giros mínimos.
+    var old := _view_transform.basis
+    var chord_squared := 0.5 * (pose.basis.x.distance_squared_to(old.x)
+        + pose.basis.y.distance_squared_to(old.y) + pose.basis.z.distance_squared_to(old.z))
+    return shift + sqrt(chord_squared) * reach < 3.0
+
+
 func _exit_tree() -> void:
+    if _occlusion_view != null:
+        _occlusion_view.use_occlusion_culling = false
+        Atlas.get_texture().changed.disconnect(_check_occluder_tiles)
     if _results != null:
         _results.cancelled = true
     for id in _task_ids:
@@ -607,6 +695,8 @@ func _start_mesh_job(key: Vector2i) -> void:
     job.biome_revision = ch.biome_revision
     if not job.surface_only:
         job.torches = _collect_torches(key)
+        job.occluder_tiles = _occluder_tiles
+        job.transparent_leaves = _transparent_leaves
     job.ymax = ch.ymax
     job.use_ao = use_ao and not job.surface_only
     job.results = _results
@@ -740,7 +830,7 @@ func _apply_mesh(r: Dictionary) -> void:
         if section.o == null and section.t == null and ch.section_nodes[sy] == null:
             pending.erase(sy)
             continue
-        var size := 0
+        var size: int = section.occlusion.size() * 4 if section.has("occlusion") else 0
         for data in [section.o, section.t]:
             if data != null:
                 size += data[0].size() * 36 + data[3].size() * 4
@@ -804,7 +894,7 @@ func _surface_from(data: Array, material: Material, mesh: ArrayMesh) -> void:
 
 func _apply_section(ch, sec: Dictionary) -> void:
     var sy: int = sec["sy"]
-    var mi: MeshInstance3D = ch.section_nodes[sy]
+    var mi: TerrainSection = ch.section_nodes[sy]
     var o = sec["o"]
     var t = sec["t"]
     if o == null and t == null:
@@ -818,12 +908,13 @@ func _apply_section(ch, sec: Dictionary) -> void:
     if t != null:
         _surface_from(t, mat_trans, mesh)
     if mi == null:
-        mi = MeshInstance3D.new()
+        mi = TerrainSection.new()
         mi.position = Vector3(0.0, float(sy * 16), 0.0)
         mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         ch.root.add_child(mi)
         ch.section_nodes[sy] = mi
     mi.mesh = mesh
+    mi.update_occlusion(o, sec.get("occlusion", PackedInt32Array()))
 
 
 # ------------------------------------------------------------------ acesso a blocos

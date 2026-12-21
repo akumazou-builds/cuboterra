@@ -85,16 +85,17 @@ func _process(delta: float) -> void:
     intensity = move_toward(intensity, target, delta * 0.38)
     game.sky.cloud_cover = intensity
     _update_thunder(delta)
-    if kind == Kind.CLEAR or game.player.head_in_water:
+    if not Settings.weather_particles or kind == Kind.CLEAR or game.player.head_in_water:
+        _particle_clock = 0.0
         if _active_count > 0:
             _batch.visible_instance_count = 0
             _active_count = 0
     else:
         _particle_clock += delta
-    if _particle_clock >= PARTICLE_INTERVAL:
-        var step: float = minf(_particle_clock, 0.10)
-        _particle_clock = 0.0
-        _draw_precipitation(step)
+        if _particle_clock >= PARTICLE_INTERVAL:
+            var step: float = minf(_particle_clock, 0.10)
+            _particle_clock = 0.0
+            _draw_precipitation(step)
     if kind == Kind.SNOW:
         _snow_clock += delta
         if _snow_clock >= SNOW_INTERVAL:
