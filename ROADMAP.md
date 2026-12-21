@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Próxima validação da 0.1.3.9
+
+Jogar em janela com movimento de câmera nos extremos, alternar mãos e cancelar alimentação durante uma troca de item. Testar avisos de ataque em duas câmeras e confirmar que a coleta de selos sobrevive à reabertura do mundo. Consulte a [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md).
+
 ## 0.1.3.9 · idiomas
 
 Veja [FASE_9.md](FASE_9.md) e [COMANDOS.md](COMANDOS.md). Próximos: completar textos pontuais e conferir layout e fontes em janela no Windows; ampliar a [cobertura parcial dos comandos Java](COMPATIBILIDADE_COMANDOS.md), separando permissões LAN e novas mecânicas.

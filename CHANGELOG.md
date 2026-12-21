@@ -1,5 +1,13 @@
 # Histórico do Cuboterra
 
+## 0.1.3.9 · polimento
+
+- As duas mãos usam a mesma curva espelhada em primeira pessoa. Passos na água respeitam a opção de movimento da câmera. Cavalos e outros animais voltam à pose de repouso no mesmo ritmo a distâncias diferentes.
+- A barra de ação some ao interromper o consumo. Avisos longos quebram linha e deixam espaço para o F3. Trocar de aba encerra a captura de teclas.
+- A busca do Criativo aceita IDs exatos. O catálogo chinês recebeu os glifos ausentes.
+- O pedestal do selo reaparece quando o acesso volta a carregar. Os chefes compartilham a lógica de combate, terreno e progresso aplicável a cada grupo.
+- [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md) com escopo, testes e limites.
+
 ## 0.1.3.9 · início da fase 9
 
 - `/publish [port]` disponibiliza uma cópia isolada do terreno atual, com construções e escavações salvas, para convidados LAN compatíveis. Sem copiar itens, criaturas ou progresso; o anfitrião mantém o save da sala.
