@@ -1,5 +1,7 @@
 # Cuboterra 0.1.3.9 · fase 9 em desenvolvimento
 
+O terreno acompanha o caminho do jogador mesmo ao andar de costas. Ao parar, a direção da câmera ajuda a definir a ordem de carregamento. A superfície distante começa pelo topo. Perto de você, as cavernas carregam primeiro na altura dos seus pés.
+
 O jogo usa as superfícies sólidas próximas para evitar desenhar o que fica escondido. A distância de visão, as texturas e o antisserrilhamento continuam configuráveis. Veja a [comparação de desempenho com a 0.1.2](DESEMPENHO_0.1.3.9.md).
 
 [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md) · A barra de ação identifica mineração, comida e bebida. Na busca do Criativo, digite um ID para ver apenas o item correspondente.

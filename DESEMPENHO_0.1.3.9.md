@@ -1,5 +1,40 @@
 # Cuboterra 0.1.3.9 · desempenho e efeitos
 
+## Vista aérea e caminho do jogador
+
+Em `perf/vista-aerea`, o deslocamento dos últimos 125 ms orienta a fila, inclusive ao andar de lado ou de costas. A amostra fecha no primeiro quadro que alcança esse intervalo. Ao parar, a câmera ajuda a ordenar os pedidos. O salto por teletransporte zera o rumo. O histórico de 60 segundos do F3 continua separado.
+
+O centro e os vizinhos imediatos mantêm a prioridade. Na superfície distante e durante o sobrevoo, a primeira seção é a do topo ocupado. Perto do jogador, a fila começa na altura dos pés e leva em conta a subida ou descida. Cada quadro escolhe no máximo tantos chunks quantas seções pode enviar. A paisagem provisória cobre cada coluna até que todas as seções necessárias estejam prontas.
+
+### Testes de CPU
+
+Godot 4.8 no Windows, sem janela, raio de 16 chunks. Os tempos abaixo medem operações isoladas em filas sintéticas. A renderização e a criação de recursos de GPU ficaram fora do cronômetro.
+
+| Cenário | Antes | Depois |
+| --- | ---: | ---: |
+| Inverter o rumo após 20 s andando a 5 blocos/s | 21 s | 0,125 s |
+| Escolher e retirar 10 seções de 419 chunks, mediana de 51 iterações | 19,76 ms | 3,42 ms |
+| Mesmo teste, percentil 95 | 21,36 ms | 4,27 ms |
+| Retestar a fila em 160 passos de giro, mediana | 2,07 ms | 0,25 ms |
+| Mesmo giro, percentil 95 | 2,31 ms | 0,62 ms |
+
+Os dois primeiros cenários partem de `1d76f0e`. A fila contém três seções por coluna e o teste repõe os pedidos antes de cada iteração. O giro compara `863e02f` com `402d889`, com os mesmos 501 pedidos iniciais e 466 restantes. O teste em `tools/check_phase3.gd` também compara a seleção com o campo de visão completo em 48 posições, incluindo meia-volta, FOV de 76° e 109°, entrada de malha e cancelamento por edição LAN.
+
+### Rodada gráfica curta
+
+Na RX 7600, a revisão `863e02f` carregou as 365 regiões da cena de teste. O mundo descartável usou a semente 121126, posição (8,5 × 94 × 8,5), FOV 109°, 1920 × 1080, qualidade alta, shader Bonito, MSAA 4×, 16 chunks, VSync desligado e FPS sem limite. Houve 80 quadros de aquecimento, 240 com a câmera parada e 240 durante um giro de ±0,12 radiano.
+
+| Vista | FPS médio | Mediana do quadro | Percentil 95 | Percentil 99 |
+| --- | ---: | ---: | ---: | ---: |
+| Aérea fixa | 121,7 | 8,14 ms | 11,61 ms | 15,77 ms |
+| Aérea em giro | 101,3 | 8,31 ms | 11,99 ms | 27,26 ms |
+
+Com a simulação pausada, a imagem ficou idêntica pixel a pixel nos dois ângulos testados ao alternar o descarte das bases e a otimização da máscara. No primeiro ângulo o número de primitivas caiu de 1.055.654 para 1.045.366. No segundo, de 1.051.054 para 1.041.378.
+
+Uma rodada anterior foi interrompida por um desligamento do computador de causa desconhecida. A rodada curta posterior teve duração diferente da comparação histórica abaixo. Ela não estabelece um ganho sustentado nem confirma 200 FPS. A última alteração da fila em giros recebeu validação de CPU e testes de visibilidade depois da rodada gráfica. Falta medir o FPS do executável final.
+
+A exportação Windows x64 inclui o código de `402d889`. Passaram as 72 verificações de `check_phase3.gd`, as 31 de malhas CBT1/CBT2 e a auditoria do pacote. O executável encerrou com código zero após 30 quadros sem janela. Nos testes locais isolados, o Godot registrou erro de leitura de certificados do Windows. A auditoria do pacote e a inicialização fora desse ambiente terminaram sem esse aviso.
+
 ## Configurações → Efeitos
 
 A aba está no menu inicial e na pausa. **Mais FPS** desliga os oito efeitos. **Padrão** conserva a aparência anterior, com folhas opacas. **Mais detalhes** liga todos. Um perfil fica destacado enquanto os controles coincidirem com ele. Qualquer combinação pode ser salva individualmente. Os perfis preservam a distância ativa, a resolução, o FOV, a qualidade, o VSync e o limite de FPS.

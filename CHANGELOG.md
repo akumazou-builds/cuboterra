@@ -2,6 +2,9 @@
 
 ## 0.1.3.9 · desempenho
 
+- O movimento recente orienta a geração local e o horizonte. A câmera desempata posições quando o jogador está parado. O F3 conserva os 60 segundos de trajeto.
+- A fila escolhe apenas os chunks que cabem no envio do quadro. A superfície distante começa pela seção mais alta ocupada e mantém a paisagem provisória até concluir a coluna.
+- Durante o sobrevoo, o jogo evita enviar para desenho as faces inferiores do horizonte que estão de costas. Setores sem interseção com o terreno pronto dispensam o teste da máscara por pixel.
 - Paredes e terreno próximos ocultam objetos fora da vista. Folhas, água, vidro, detalhes e texturas com transparência ficam fora do cálculo de barreiras.
 - Pequenos movimentos de câmera reaproveitam a margem de visibilidade da fila de terreno. Novas malhas e mudanças de projeção continuam provocando atualização.
 - Faces opacas e transparentes compartilham o cálculo de vértices, UVs e índices. O jogo conserva os formatos de mundo e as preferências gráficas.

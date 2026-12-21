@@ -2,6 +2,8 @@
 
 ## Polimento da 0.1.3.9
 
+A meta de 200 FPS em paisagens abertas permanece em aberto. A [rodada aérea curta](DESEMPENHO_0.1.3.9.md) foi anterior ao último ajuste de CPU nos giros. A separação das bases das copas pode aumentar as chamadas de desenho ao caminhar sob as árvores. Falta medir esse cenário em uma partida prolongada.
+
 A validação foi automatizada. Ainda faltam avaliação humana da animação e do som, teste prolongado em tela cheia e teste LAN entre máquinas. Os testes que exigem `/tmp/` usam perfis Linux por padrão. Veja a [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md) para o procedimento empregado no Windows.
 
 A [medição de FPS](DESEMPENHO_0.1.3.9.md) cobre uma GPU e dois pontos de vista. Quando um pacote muda a opacidade das texturas durante a partida, o jogo suspende a oclusão até restaurar a distribuição de opacidade anterior ou reabrir o mundo. Isso pode reduzir o desempenho temporariamente.
