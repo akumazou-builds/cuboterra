@@ -246,10 +246,9 @@ func _check_occlusion() -> void:
     world.render_distance = 16
     world._last_focus_chunk = Vector2i.ZERO
     var eye := Transform3D(Basis.IDENTITY, Vector3(8,64,8))
-    world._view_transform = eye
-    check(world._within_view_margin(eye.translated(Vector3.RIGHT)), "Passo curto descartou a margem de envio")
-    check(not world._within_view_margin(eye.translated(Vector3.UP * 3)), "Deslocamento vertical reutilizou planos antigos")
-    check(not world._within_view_margin(eye.rotated_local(Vector3.UP, 0.02)), "Giro revelou terreno sem renovar os planos")
+    check(world._within_view_margin(eye.translated(Vector3.RIGHT),eye,3.0), "Passo curto descartou a margem de envio")
+    check(not world._within_view_margin(eye.translated(Vector3.UP * 3),eye,3.0), "Deslocamento vertical reutilizou planos antigos")
+    check(not world._within_view_margin(eye.rotated_local(Vector3.UP, 0.02),eye,3.0), "Giro revelou terreno sem renovar os planos")
     world.free()
 
 

@@ -130,6 +130,48 @@ func check_route() -> void:
     w.free()
 
 
+func check_camera_window() -> void:
+    var w = load("res://scripts/voxel/voxel_world.gd").new()
+    root.add_child(w)
+    var cam := Camera3D.new()
+    w.add_child(cam)
+    cam.current = true
+    w._last_focus_chunk = Vector2i(-3,2)
+    w.render_distance = 16
+    var center: Vector2i = w._last_focus_chunk
+    for z in range(-16,17):
+        for x in range(-16,17):
+            var key := center + Vector2i(x,z)
+            if key != center and w._in_render_range(key):
+                w._mesh_uploads[key] = {}
+    var missed := 0
+    var filtered := 0
+    for tick in 48:
+        cam.position = Vector3(-40+sin(tick)*6,95-tick,40)
+        cam.rotation = Vector3(-0.4+0.008*tick,0.11*sin(tick*0.3)+(PI if tick>=24 else 0.0),0)
+        cam.fov = 76.0 if tick<12 or tick>=36 else 109.0
+        w._refresh_view()
+        var candidates: Dictionary = w._uploads_near_view()
+        filtered += int(candidates.size()<w._mesh_uploads.size())
+        for key: Vector2i in w._mesh_uploads:
+            if not candidates.has(key) and w._chunk_in_view(key,127,w._view_planes):
+                missed += 1
+    check(filtered>0 and missed==0,"giros, meia-volta e mudanças de FOV preservam todos os chunks do teste completo")
+    var ch := Chunk.new(center.x,center.y)
+    ch.root = Node3D.new()
+    w.add_child(ch.root)
+    ch.state = 1
+    w.chunks[center] = ch
+    var layer := [PackedVector3Array([Vector3.ZERO]),null,null,PackedInt32Array()]
+    w._apply_mesh({"key":center,"chunk_id":ch.get_instance_id(),"mask":1,"surface_only":false,
+        "sections":[{"sy":0,"o":layer,"t":null}]})
+    check(w._uploads_near_view().has(center) and w._pending_bytes==36,"nova malha entra na seleção durante o giro")
+    w._lan_overlay_enabled = true
+    w._mark_section(ch,0)
+    check(not w._uploads_near_view().has(center) and w._pending_bytes==0,"edição LAN cancela o envio antigo e seus bytes")
+    w.free()
+
+
 func check_visibility() -> void:
     var surface = load("res://scripts/voxel/distant_surface.gd").new()
     var back = surface.BackFaces.new()
@@ -261,6 +303,7 @@ func check_staging(surface) -> void:
 func run() -> void:
     check_streaming()
     check_route()
+    check_camera_window()
     check_visibility()
     var w = channel(false)
     w.set_block(-4, 64, 8, Ids.WATER)

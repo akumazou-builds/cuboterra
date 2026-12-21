@@ -71,6 +71,7 @@ var mat_trans: ShaderMaterial = null
 
 const FULL_DETAIL_RADIUS_SQUARED := 10
 const KEEP_FULL_DETAIL_RADIUS_SQUARED := 17
+const UPLOAD_MARGIN := 48.0
 const WATER_TICK := 0.14
 const GRAVITY_BLOCK_TICK := 0.10
 const GRAVITY_BLOCK_BUDGET := 24
@@ -101,6 +102,9 @@ var _generation_order_dirty := true
 var _last_priority_revision: int = -1
 var _mesh_queue: Array = []
 var _mesh_uploads: Dictionary = {}
+var _upload_candidates := {}
+var _candidate_pose := Transform3D.IDENTITY
+var _candidate_planes: Array[Plane] = []
 var _pending_bytes := 0
 var _occluder_tiles := PackedByteArray()
 var _occlusion_view: Viewport
@@ -291,6 +295,7 @@ func _refresh_view() -> void:
     if camera == null:
         if not _view_planes.is_empty():
             _view_planes.clear()
+            _candidate_planes = []
             chunk_priority.set_view(Vector3.ZERO)
             _uploads_dirty = true
         return
@@ -299,8 +304,10 @@ func _refresh_view() -> void:
     if not _view_planes.is_empty() and projection == _view_projection:
         if pose == _view_transform:
             return
-        if not _uploads_dirty and _pending_gen.is_empty() and _mesh_queue.is_empty() and _within_view_margin(pose):
+        if not _uploads_dirty and _pending_gen.is_empty() and _mesh_queue.is_empty() and _within_view_margin(pose, _view_transform, 3.0):
             return
+    else:
+        _candidate_planes = []
     _view_transform = pose
     chunk_priority.set_view(-pose.basis.z)
     _view_projection = projection
@@ -311,18 +318,18 @@ func _refresh_view() -> void:
 ## A fila em RAM pode conter centenas de chunks atrás do jogador. A caixa de
 ## _chunk_in_view já reserva 8 blocos em XZ e 4 em Y. Reusar os planos enquanto
 ## até o ponto mais distante se deslocar menos de 3 blocos no espaço da câmera.
-func _within_view_margin(pose: Transform3D) -> bool:
-    var shift := pose.origin.distance_to(_view_transform.origin)
-    if shift >= 3.0:
+func _within_view_margin(pose: Transform3D, previous: Transform3D, margin: float) -> bool:
+    var shift := pose.origin.distance_to(previous.origin)
+    if shift >= margin:
         return false
     var center := Vector3(_last_focus_chunk.x * 16 + 8, 64, _last_focus_chunk.y * 16 + 8)
-    var reach := pose.origin.distance_to(center) + Vector2((render_distance + 2) * 16, 64).length()
+    var reach := pose.origin.distance_to(center) + Vector2((render_distance + 2) * 16, 68).length()
     # Para duas rotações, a soma dos quadrados das diferenças entre os
     # três eixos vale duas vezes a corda ao quadrado, mesmo em giros mínimos.
-    var old := _view_transform.basis
+    var old := previous.basis
     var chord_squared := 0.5 * (pose.basis.x.distance_squared_to(old.x)
         + pose.basis.y.distance_squared_to(old.y) + pose.basis.z.distance_squared_to(old.z))
-    return shift + sqrt(chord_squared) * reach < 3.0
+    return shift + sqrt(chord_squared) * reach < margin
 
 
 func _exit_tree() -> void:
@@ -344,6 +351,7 @@ func _update_chunk_set() -> void:
     if fc == _last_focus_chunk and not _force_refresh:
         return
     _uploads_dirty = true
+    _candidate_planes = []
     _last_focus_chunk = fc
     surface_window_changed.emit()
     _force_refresh = false
@@ -412,10 +420,7 @@ func _unload_chunk(key: Vector2i) -> void:
         _meshed_count -= 1
     chunks.erase(key)
     _mesh_queue.erase(key)
-    if _mesh_uploads.has(key):
-        for section in _mesh_uploads[key].values():
-            _pending_bytes -= int(section.bytes)
-        _mesh_uploads.erase(key)
+    _drop_upload(key)
     if _chunk_pins.has(key) and ch.state == 1 and ch.storage_error == OK:
         ch.root = null
         ch.section_nodes.fill(null)
@@ -532,12 +537,12 @@ func _try_queue_mesh(key: Vector2i) -> void:
 
 
 ## Testa a caixa inteira do chunk contra os seis planos. A margem antecipa giros da câmera.
-func _chunk_in_view(key: Vector2i, ymax: int, planes: Array[Plane]) -> bool:
+func _chunk_in_view(key: Vector2i, ymax: int, planes: Array[Plane], margin := 0.0) -> bool:
     var half_height: float = float(ymax + 1) * 0.5
     var center := Vector3(float(key.x * 16 + 8), half_height, float(key.y * 16 + 8))
     var half_size := Vector3(16.0, half_height + 4.0, 16.0)
     for plane in planes:
-        if plane.distance_to(center) > plane.normal.abs().dot(half_size):
+        if plane.distance_to(center) > plane.normal.abs().dot(half_size) + margin:
             return false
     return true
 
@@ -847,15 +852,40 @@ func _apply_mesh(r: Dictionary) -> void:
         _finish_surface(key, ch)
     else:
         _mesh_uploads[key] = pending
+        if not _candidate_planes.is_empty() and _chunk_in_view(key, 127, _candidate_planes, UPLOAD_MARGIN):
+            _upload_candidates[key] = true
     _try_queue_mesh(key)
 
 
+func _drop_upload(key: Vector2i) -> void:
+    _upload_candidates.erase(key)
+    if _mesh_uploads.has(key):
+        for section in _mesh_uploads[key].values():
+            _pending_bytes -= int(section.bytes)
+        _mesh_uploads.erase(key)
+
+
 func _finish_surface(key: Vector2i, ch) -> void:
-    _mesh_uploads.erase(key)
+    _drop_upload(key)
     if not ch.surface_ready:
         ch.surface_ready = true
         ch.root.visible = _in_render_range(key)
         surface_changed.emit(key)
+
+
+# Num giro pequeno, retestar só as colunas que podem alcançar o campo de
+# visão. Usar a altura máxima inclusive se o terreno mudar entre dois giros.
+func _uploads_near_view() -> Dictionary:
+    if startup_loading or _view_planes.is_empty() or _mesh_uploads.size() < 64:
+        return _mesh_uploads
+    if _candidate_planes.is_empty() or not _within_view_margin(_view_transform, _candidate_pose, UPLOAD_MARGIN):
+        _upload_candidates.clear()
+        for key: Vector2i in _mesh_uploads:
+            if _in_render_range(key) and _chunk_in_view(key, 127, _view_planes, UPLOAD_MARGIN):
+                _upload_candidates[key] = true
+        _candidate_pose = _view_transform
+        _candidate_planes = _view_planes
+    return _upload_candidates
 
 
 ## Envia à GPU somente seções que podem entrar na imagem. O restante fica em RAM.
@@ -867,7 +897,7 @@ func _upload_visible_meshes() -> void:
     var selected: Array[Vector2i] = []
     var scores := PackedInt32Array()
     var remaining := 0
-    for key: Vector2i in _mesh_uploads:
+    for key: Vector2i in _uploads_near_view():
         var ch = chunks.get(key)
         if ch == null or not _in_render_range(key):
             continue
@@ -1066,10 +1096,7 @@ func fill_biome_columns(lo: Vector2i, hi: Vector2i, biome: int, replace: int) ->
         if overrides.is_empty():
             _biome_columns.erase(key)
         ch.biome_revision += 1
-        if _mesh_uploads.has(key):
-            for section in _mesh_uploads[key].values():
-                _pending_bytes -= int(section.bytes)
-            _mesh_uploads.erase(key)
+        _drop_upload(key)
         ch.dirty_mask = 0xFF
         _try_queue_mesh(key)
     _biome_columns_count = next_count
@@ -1594,7 +1621,7 @@ func _mark_section(ch, sy: int) -> void:
             _pending_bytes -= int(waiting[sy].bytes)
             waiting.erase(sy)
             if waiting.is_empty():
-                _mesh_uploads.erase(key)
+                _drop_upload(key)
     if ch.meshed and not ch.meshing and not _mesh_queue.has(key):
         _mesh_queue.push_front(key)
         _queue_order_dirty = true
