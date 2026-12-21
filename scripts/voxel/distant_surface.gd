@@ -2,6 +2,7 @@ extends Node3D
 ## Regiões distantes sem entidades, colisões ou simulação. Cache reutilizável em RAM.
 
 signal camera_cell_changed(center: Vector2)
+signal camera_height_changed(floor_y: int)
 
 # Todas as faces deste lote são verticais. Só ocultar se o quadrado inteiro
 # da câmera estiver atrás de TODAS as faces, inclusive copas e bordas.
@@ -22,6 +23,16 @@ class BackFaces extends MeshInstance3D:
         var needed := (side.x>0 and center.x<=hi.x) or (side.x<0 and center.x>=lo.x) or (
             side.y>0 and center.y<=hi.y) or (side.y<0 and center.y>=lo.y)
         visible = needed and not covered
+
+
+# Só há faces horizontais voltadas para baixo neste lote. Guardar a maior
+# altura permite desativar inclusive as bases das copas durante o sobrevoo.
+class BottomFaces extends MeshInstance3D:
+    var covered := false
+    var ceiling: float
+
+    func update_height(floor_y: int) -> void:
+        visible = not covered and floor_y <= ceiling
 
 
 # As malhas de uma página são estáticas. Guardar o alcance real em XZ evita
@@ -162,8 +173,6 @@ var _staging := {}
 var _drawn_count := 0
 var _settled: bool = false
 var _last_priority_revision: int = -1
-var _motion_sample := Vector3.ZERO
-var _motion_time := 0.0
 var _ahead := Vector2.ZERO
 var _scores := {}
 var _priority_chunk := Vector2i(1000000, 1000000)
@@ -174,6 +183,7 @@ var _pages: Dictionary = {}
 var _bytes: int = 0
 var _origin := Vector2i(1000000, 1000000)
 var _eye_cell := Vector2(INF,INF)
+var _eye_floor := -2147483648
 var _direction := Vector3.ZERO
 var _view_radius: int = 0
 var _detailed_horizon := true
@@ -280,17 +290,13 @@ func _process(delta: float) -> void:
     if cell != _eye_cell:
         _eye_cell = cell
         camera_cell_changed.emit(cell)
-    if _motion_time == 0.0:
-        _motion_time = _elapsed
-        _motion_sample = p
-    elif _elapsed-_motion_time >= .20:
-        var offset := Vector2(p.x-_motion_sample.x,p.z-_motion_sample.z)
-        var heading := offset.normalized() if offset.length() > 40.0*(_elapsed-_motion_time) and offset.length() < SIZE else Vector2.ZERO
-        if heading.distance_squared_to(_ahead) > .10:
-            _ahead = heading
-            _last_priority_revision = -1
-        _motion_sample = p
-        _motion_time = _elapsed
+    var floor_y := floori(p.y) & ~7
+    if floor_y != _eye_floor:
+        _eye_floor = floor_y
+        camera_height_changed.emit(floor_y)
+    # O mesmo rumo governa a fila local e o horizonte. Só o voo rápido
+    # acrescenta uma faixa extra de floresta ao conjunto de páginas.
+    _ahead = world.chunk_priority.travel if world.chunk_priority.fast_travel else Vector2.ZERO
     var center := Vector2i(floori(p.x) >> 8, floori(p.z) >> 8)
     var forward: Vector3 = -camera.global_basis.z
     var radius: int = radius_with_margin(p.y, _view_radius)
@@ -373,17 +379,29 @@ func _write_mask_cell(key: Vector2i, ready: bool) -> void:
             _mask_rows[pixel.y] &= ~(1 << pixel.x)
 
 
-# Margem conservadora para arredondamento e para o deslocamento das paredes no shader.
-func _covered(lo: Vector3, hi: Vector3) -> bool:
+# O retângulo pode tocar a janela sem tocar nenhum chunk pronto. Nesse
+# caso, usar o shader sem consulta à máscara nem descarte de fragmentos.
+enum Coverage { EMPTY, PARTIAL, FULL }
+
+
+func _coverage(lo: Vector3, hi: Vector3) -> Coverage:
+    # Folga para o arredondamento e o deslocamento das paredes no shader.
     var a := Vector2i(floori(lo.x-.125)>>4,floori(lo.z-.125)>>4) - _mask_center + Vector2i(17,17)
     var b := Vector2i(floori(hi.x+.125)>>4,floori(hi.z+.125)>>4) - _mask_center + Vector2i(17,17)
-    if a.x<0 or a.y<0 or b.x>=MASK_SIZE or b.y>=MASK_SIZE:
-        return false
+    if b.x < 0 or b.y < 0 or a.x >= MASK_SIZE or a.y >= MASK_SIZE:
+        return Coverage.EMPTY
+    var full := a.x >= 0 and a.y >= 0 and b.x < MASK_SIZE and b.y < MASK_SIZE
+    a = a.maxi(0)
+    b = b.mini(MASK_SIZE - 1)
     var bits := ((1 << (b.x-a.x+1))-1) << a.x
+    var any := false
     for row in range(a.y,b.y+1):
-        if (_mask_rows[row] & bits) != bits:
-            return false
-    return true
+        var line := _mask_rows[row] & bits
+        full = full and line == bits
+        any = any or line != 0
+        if any and not full:
+            return Coverage.PARTIAL
+    return Coverage.FULL if full else Coverage.EMPTY
 
 
 func _select_pages() -> void:
@@ -554,7 +572,9 @@ func _in_corridor(patch: Vector2i) -> bool:
     var center := Vector2(patch*SIZE) + Vector2(128,128)
     var offset := center-Vector2(world.focus.x,world.focus.z)
     if _ahead.is_zero_approx():
-        var look := Vector2(_direction.x,_direction.z).normalized()
+        var look: Vector2 = world.chunk_priority.travel
+        if look == Vector2.ZERO:
+            look = Vector2(_direction.x,_direction.z).normalized()
         return offset.dot(look) > 0 and absf(offset.cross(look)) < 200 and offset.length_squared() < 512*512
     return offset.dot(_ahead) > -64.0 and absf(offset.cross(_ahead)) < 320.0
 
@@ -650,10 +670,10 @@ func _prepare(patch: Vector2i, key: Vector3i, sectors: Array, deadline: int) -> 
     var state: Dictionary = _staging[patch]
     # O limite vale também entre os lotes do mesmo setor. Uma chamada ao
     # servidor pode ultrapassar o prazo, mas a próxima fica para outro quadro.
-    while state.index < sectors.size()*3:
+    while state.index < sectors.size()*4:
         @warning_ignore("integer_division")
-        var sector = sectors[state.index/3]
-        var stage: int = state.index%3
+        var sector = sectors[state.index/4]
+        var stage: int = state.index%4
         state.index += 1
         if stage==0 and not sector.flowers.is_empty():
             _add_flowers(state.node,sector.flowers)
@@ -664,14 +684,21 @@ func _prepare(patch: Vector2i, key: Vector3i, sectors: Array, deadline: int) -> 
             back.configure(sector.side,Vector2(patch*SIZE))
             camera_cell_changed.connect(back.update_side)
             state.node.attach(back)
-        elif stage==2 and not sector.v.is_empty():
+        elif stage==2 and not sector.bottom.v.is_empty():
+            var bottom := BottomFaces.new()
+            bottom.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            bottom.mesh = _surface(sector.bottom)
+            bottom.ceiling = bottom.get_aabb().end.y
+            camera_height_changed.connect(bottom.update_height)
+            state.node.attach(bottom)
+        elif stage==3 and not sector.v.is_empty():
             var part := MeshInstance3D.new()
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             part.mesh = _surface(sector)
             state.node.attach(part)
         if Time.get_ticks_usec() >= deadline:
             break
-    return state.index == sectors.size()*3
+    return state.index == sectors.size()*4
 
 
 func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
@@ -743,7 +770,7 @@ func _check_bounds(node: MeshInstance3D, dirty := Rect2()) -> void:
                 _check_part(part,origin,center,radius)
             elif part is MultiMeshInstance3D:
                 var bounds: AABB = part.get_aabb()
-                part.visible = not bounds.has_volume() or not _covered(origin+bounds.position,origin+bounds.end)
+                part.visible = not bounds.has_volume() or _coverage(origin+bounds.position,origin+bounds.end) != Coverage.FULL
 
 
 func _check_part(part: MeshInstance3D, origin: Vector3, center: Vector2, radius: float) -> void:
@@ -751,12 +778,16 @@ func _check_part(part: MeshInstance3D, origin: Vector3, center: Vector2, radius:
     var lo := origin + bounds.position
     var hi := origin + bounds.end
     var masked := hi.x>=center.x-radius and lo.x<=center.x+radius and hi.z>=center.y-radius and lo.z<=center.y+radius
+    var coverage := _coverage(lo,hi) if masked else Coverage.EMPTY
     if part is BackFaces:
-        part.covered = masked and _covered(lo,hi)
+        part.covered = coverage == Coverage.FULL
         part.update_side(_eye_cell)
+    elif part is BottomFaces:
+        part.covered = coverage == Coverage.FULL
+        part.update_height(_eye_floor)
     elif part.get_parent() != self:
-        part.visible = not masked or not _covered(lo,hi)
-    var desired: Material = null if masked else _outside
+        part.visible = coverage != Coverage.FULL
+    var desired: Material = _outside if coverage == Coverage.EMPTY else null
     if part.material_override != desired:
         part.material_override = desired
 

@@ -452,7 +452,7 @@ func _compare_sectors(page: Dictionary, key: Vector3i, result, world_seed := 121
     var split: Dictionary = result.take_all()[0]
     check(split.sectors.size()==count and split.bytes==page.bytes and split.flowers.is_empty(),"Setores alteraram a quantidade de dados")
     var cursor := PackedInt32Array()
-    cursor.resize(2*count)
+    cursor.resize(3*count)
     for i in range(0,page.flowers.size(),16):
         var slot := (int(page.flowers[i+3])>>6)+4*(int(page.flowers[i+11])>>6)
         var plants: PackedFloat32Array = split.sectors[slot].flowers
@@ -473,6 +473,9 @@ func _compare_sectors(page: Dictionary, key: Vector3i, result, world_seed := 121
         if normal.x*part.side.x+normal.z*part.side.y < 0:
             part = part.back
             slot += count
+        elif normal.y < 0:
+            part = part.bottom
+            slot += 2*count
         var at := cursor[slot]
         for n in range(4):
             if at+n>=part.v.size() or page.v[i+n]!=part.v[at+n] or page.colors[i+n]!=part.colors[at+n] or page.uv[i+n]!=part.uv[at+n]:
@@ -484,7 +487,8 @@ func _compare_sectors(page: Dictionary, key: Vector3i, result, world_seed := 121
                 return
         cursor[slot] += 4
     for slot in count:
-        check(cursor[slot]==split.sectors[slot].v.size() and cursor[slot+count]==split.sectors[slot].back.v.size(),"Face duplicada no horizonte")
+        check(cursor[slot]==split.sectors[slot].v.size() and cursor[slot+count]==split.sectors[slot].back.v.size()
+            and cursor[slot+2*count]==split.sectors[slot].bottom.v.size(),"Face duplicada no horizonte")
     print("Setores · ",page.v.size()>>2," faces e ",page.flowers.size()>>4," flores idênticas, inclusive cor, UV e índices")
 
 # Expandir só durante o teste. Conferir posição, sentido, cor, UV e repetições

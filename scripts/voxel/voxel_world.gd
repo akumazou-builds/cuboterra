@@ -291,6 +291,7 @@ func _refresh_view() -> void:
     if camera == null:
         if not _view_planes.is_empty():
             _view_planes.clear()
+            chunk_priority.set_view(Vector3.ZERO)
             _uploads_dirty = true
         return
     var pose := camera.get_camera_transform()
@@ -301,6 +302,7 @@ func _refresh_view() -> void:
         if not _uploads_dirty and _pending_gen.is_empty() and _mesh_queue.is_empty() and _within_view_margin(pose):
             return
     _view_transform = pose
+    chunk_priority.set_view(-pose.basis.z)
     _view_projection = projection
     _view_planes = camera.get_frustum()
     _uploads_dirty = true
@@ -564,13 +566,16 @@ func _dispatch_jobs() -> void:
     if _gen_inflight + _mesh_inflight >= _max_jobs:
         return
     _order_jobs()
+    var cursor := 0
     while _gen_inflight + _mesh_inflight < _max_jobs:
         while not _pending_gen.is_empty():
             var pending = chunks.get(_pending_gen.front())
             if pending != null and pending.state == 0 and not pending.requested:
                 break
             _pending_gen.pop_front()
-        var next_mesh: int = _next_visible_mesh()
+        # Os candidatos anteriores continuam fora da vista durante este lote.
+        var next_mesh := _next_visible_mesh(cursor)
+        cursor = _mesh_queue.size() if next_mesh < 0 else next_mesh
         if next_mesh >= 0 and (_pending_gen.is_empty() or chunk_priority.chunk_level(_mesh_queue[next_mesh] - _last_focus_chunk) >= chunk_priority.chunk_level(_pending_gen.front() - _last_focus_chunk)):
             var key: Vector2i = _mesh_queue.pop_at(next_mesh)
             _start_mesh_job(key)
@@ -584,15 +589,16 @@ func _dispatch_jobs() -> void:
             break
 
 
-func _next_visible_mesh() -> int:
-    var index: int = 0
+func _next_visible_mesh(index: int) -> int:
     while index < _mesh_queue.size():
         var key: Vector2i = _mesh_queue[index]
         var ch = chunks.get(key)
         if ch == null or not _in_render_range(key):
             _mesh_queue.remove_at(index)
             continue
-        if not _want_surface_only(key, ch) or _chunk_in_view(key, ch.ymax, _view_planes):
+        var offset := key - _last_focus_chunk
+        if not _want_surface_only(key, ch) or _chunk_in_view(key, ch.ymax, _view_planes) \
+                or (offset.length_squared() <= 36 and chunk_priority.on_route(offset)):
             return index
         index += 1
     return -1
@@ -686,7 +692,7 @@ func _start_mesh_job(key: Vector2i) -> void:
     job.chunk_id = ch.get_instance_id()
     job.surface_only = _want_surface_only(key, ch)
     job.mask = ch.dirty_mask
-    job.section_order = chunk_priority.section_order(key - _last_focus_chunk, focus.y)
+    job.section_order = chunk_priority.section_order(focus.y, ch.ymax, job.surface_only)
     for n2 in nbs:
         job.blocks_n.append(n2.blocks.duplicate())
         job.hard_n.append(n2.top_hard.duplicate())
@@ -856,29 +862,43 @@ func _finish_surface(key: Vector2i, ch) -> void:
 func _upload_visible_meshes() -> void:
     var section_budgets: Array[int] = [2, 5, 10]
     var budget: int = section_budgets[render_pace] + (4 if startup_loading else 0)
-    var pending_sections: Array[Vector3i] = []
-    var scores: Dictionary = {}
+    # A máscara só troca o horizonte pela coluna completa. Selecionar no
+    # máximo um chunk por vaga e terminar suas seções antes de abrir outro.
+    var selected: Array[Vector2i] = []
+    var scores := PackedInt32Array()
+    var remaining := 0
     for key: Vector2i in _mesh_uploads:
         var ch = chunks.get(key)
         if ch == null or not _in_render_range(key):
             continue
         if not startup_loading and not _chunk_in_view(key, ch.ymax, _view_planes):
             continue
-        for section_id: int in _mesh_uploads[key]:
-            var section := Vector3i(key.x, section_id, key.y)
-            pending_sections.append(section)
-            scores[section] = chunk_priority.section_score(key - _last_focus_chunk, section_id * 16 + 8.0 - focus.y)
-    _uploads_dirty = pending_sections.size() > budget
-    pending_sections.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return scores[a] > scores[b])
-    for i in range(mini(budget, pending_sections.size())):
-        var section: Vector3i = pending_sections[i]
-        var key := Vector2i(section.x, section.z)
+        remaining += _mesh_uploads[key].size()
+        var score := chunk_priority.chunk_score(key - _last_focus_chunk)
+        if scores.size() == budget:
+            if score <= scores[0]:
+                continue
+            scores.remove_at(0)
+            selected.pop_front()
+        var at := scores.bsearch(score)
+        scores.insert(at, score)
+        selected.insert(at, key)
+    _uploads_dirty = remaining > budget
+    while budget > 0 and not selected.is_empty():
+        var key: Vector2i = selected.pop_back()
+        var ch = chunks[key]
         var pending: Dictionary = _mesh_uploads[key]
-        _apply_section(chunks[key], pending[section.y])
-        _pending_bytes -= int(pending[section.y].bytes)
-        pending.erase(section.y)
+        for sy in chunk_priority.section_order(focus.y, ch.ymax, ch.surface_only):
+            if not pending.has(sy):
+                continue
+            _apply_section(ch, pending[sy])
+            _pending_bytes -= int(pending[sy].bytes)
+            pending.erase(sy)
+            budget -= 1
+            if budget == 0:
+                break
         if pending.is_empty():
-            _finish_surface(key, chunks[key])
+            _finish_surface(key, ch)
 
 
 func _surface_from(data: Array, material: Material, mesh: ArrayMesh) -> void:

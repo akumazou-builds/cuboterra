@@ -69,6 +69,67 @@ func check_streaming() -> void:
     w.free()
 
 
+func check_route() -> void:
+    var w = load("res://scripts/voxel/voxel_world.gd").new()
+    var p = w.chunk_priority
+    var pos := Vector3.ZERO
+    var front := Vector2i(5,0)
+    var back := -front
+    p.reset(pos)
+    p.set_view(Vector3.LEFT)
+    check(p.chunk_score(back)>p.chunk_score(front),"parado, olhar desempata a fila")
+    for i in 160:
+        pos.x += 0.625
+        p.record(pos,0.125)
+    check(p.chunk_score(front)>p.chunk_score(back),"andar de costas segue o deslocamento")
+    check(p.chunk_score(Vector2i(-3,0))>p.chunk_score(front),"vizinhança imediata protegida")
+    pos.x -= 0.625
+    p.record(pos,0.125)
+    check(p.chunk_score(back)>p.chunk_score(front) and p.displacement.x>0,
+        "meia-volta em uma amostra preserva o histórico de 60 segundos")
+    p.set_view(Vector3.RIGHT)
+    p.record(pos,0.125)
+    check(p.travel==Vector2.ZERO and p.chunk_score(front)>p.chunk_score(back),"parada retoma prioridade da câmera")
+    pos += Vector3(0,1,-16)
+    p.record(pos,0.125)
+    check(p.fast_travel and p.travel==Vector2.UP,"voo rápido segue o rumo real")
+    check(p.section_order(124.0,69,false).slice(0,3)==[4,3,2],"sobrevoo começa no teto ocupado")
+    check(p.section_order(20.0,69,true).slice(0,3)==[4,3,2],"topo distante antes de encostas")
+    check(p.section_order(20.0,69,false).slice(0,3)==[1,2,0],"caverna prioriza os pés e a subida")
+    pos.y -= 1.0
+    p.record(pos,0.125)
+    check(p.section_order(31.0,69,false).slice(0,3)==[1,0,2],"descida mantém a seção dos pés")
+    p.reset(Vector3(512,95,0))
+    check(not p.fast_travel and p.travel==Vector2.ZERO and p.displacement==Vector3.ZERO,
+        "teletransporte descarta o rumo anterior")
+    w.focus = Vector3(0,95,0)
+    w._last_focus_chunk = Vector2i.ZERO
+    w.render_pace = 0
+    w.render_distance = 16
+    for key: Vector2i in [back,front]:
+        var ch := Chunk.new(key.x,key.y)
+        ch.root = Node3D.new()
+        ch.root.hide()
+        ch.ymax = 69
+        ch.surface_only = true
+        w.chunks[key] = ch
+        w._mesh_uploads[key] = {}
+        for sy in [2,3,4]:
+            w._mesh_uploads[key][sy] = {"o":null,"t":null,"sy":sy,"bytes":1}
+            w._pending_bytes += 1
+    w._upload_visible_meshes()
+    check(w._mesh_uploads[front].keys()==[2] and not w.chunks[front].root.visible and w._pending_bytes==4,
+        "orçamento de duas seções começa pelo topo sem abrir buraco no horizonte")
+    w._upload_visible_meshes()
+    check(w.chunks[front].surface_ready and w.chunks[front].root.visible and w._mesh_uploads[back].size()==2,
+        "finaliza a coluna antes de avançar para a próxima")
+    w._upload_visible_meshes()
+    check(w._mesh_uploads.is_empty() and not w._uploads_dirty and w._pending_bytes==0,"fila termina sem perder bytes")
+    for ch in w.chunks.values():
+        ch.root.free()
+    w.free()
+
+
 func check_visibility() -> void:
     var surface = load("res://scripts/voxel/distant_surface.gd").new()
     var back = surface.BackFaces.new()
@@ -103,13 +164,15 @@ func check_visibility() -> void:
     for z in range(-5,1):
         for x in range(-5,1):
             surface._write_mask_cell(Vector2i(x,z),true)
-    check(surface._covered(low,high),"setor inteiramente coberto, inclusive colunas 32 e 34")
+    check(surface._coverage(low,high)==surface.Coverage.FULL,"setor inteiramente coberto, inclusive colunas 32 e 34")
     surface._write_mask_cell(Vector2i(-2,-2),false)
-    check(not surface._covered(low,high),"lacuna interna mantém o setor")
+    check(surface._coverage(low,high)==surface.Coverage.PARTIAL,"lacuna interna mantém o setor")
     surface._write_mask_cell(Vector2i(-2,-2),true)
     surface._write_mask_cell(Vector2i(0,0),false)
-    check(not surface._covered(low,high),"a borda mantém a copa visível")
-    check(not surface._covered(low,high+Vector3(20,0,0)),"limite da máscara não descarta terreno")
+    check(surface._coverage(low,high)==surface.Coverage.PARTIAL,"a borda mantém a copa visível")
+    check(surface._coverage(low,high+Vector3(20,0,0))==surface.Coverage.PARTIAL,"limite da máscara não descarta terreno")
+    check(surface._coverage(low-Vector3(144,0,0),low-Vector3(32,0,0))==surface.Coverage.EMPTY,
+        "setor sem contato com terreno pronto dispensa a máscara")
     var w = load("res://scripts/voxel/voxel_world.gd").new()
     w._last_focus_chunk = Vector2i.ZERO
     w._view_planes.append(Plane(Vector3.RIGHT,0))
@@ -154,7 +217,7 @@ func check_mask_updates(surface, w) -> void:
     w.chunks[neighbor].surface_ready = false
     surface._mark_mask_cell(neighbor)
     surface._update_mask()
-    check(part.visible,"a célula na página vizinha reativa o lote")
+    check(part.visible and part.material_override==null,"a célula na página vizinha reativa o lote com máscara")
     w.chunks[neighbor].surface_ready = true
     surface._mark_mask_cell(neighbor)
     surface._update_mask()
@@ -173,22 +236,31 @@ func check_staging(surface) -> void:
     var sector = job.Sector.new()
     sector.side = Vector2i(1,0)
     sector.flowers = PackedFloat32Array([1,0,0,3, 0,1,0,4, 0,0,1,5, 1,1,1,1])
-    for batch in [sector,sector.back]:
+    for batch in [sector,sector.back,sector.bottom]:
         batch.v = PackedVector3Array([Vector3.ZERO, Vector3.UP, Vector3.FORWARD])
         batch.uv = PackedVector2Array([Vector2.ZERO,Vector2.ZERO,Vector2.ZERO])
         batch.colors = PackedColorArray([Color.WHITE,Color.WHITE,Color.WHITE])
         batch.indices = PackedInt32Array([0,1,2])
     var patch := Vector2i.ZERO
     var key := Vector3i(0,1,0)
-    for i in 3:
+    for i in 4:
         var complete: bool = surface._prepare(patch,key,[sector],0)
         var node = surface._staging[patch].node
-        check(complete==(i==2) and not node.visible and node.parts.size()==i+1,
+        check(complete==(i==3) and not node.visible and node.parts.size()==i+1,
             "prazo esgotado preserva montagem parcial sem duplicar lote %d" % i)
+    var bottom = surface._staging[patch].node.parts[2]
+    surface.camera_height_changed.emit(8)
+    check(not bottom.visible,"bases das copas fora de vista no voo")
+    surface.camera_height_changed.emit(0)
+    check(bottom.visible,"descida reativa as bases antes de passar por elas")
+    bottom.covered = true
+    surface.camera_height_changed.emit(-8)
+    check(not bottom.visible,"máscara local preservada na descida")
 
 
 func run() -> void:
     check_streaming()
+    check_route()
     check_visibility()
     var w = channel(false)
     w.set_block(-4, 64, 8, Ids.WATER)

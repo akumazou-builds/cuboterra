@@ -79,6 +79,7 @@ class Faces:
 class Sector extends Faces:
     var flowers := PackedFloat32Array()
     var back := Faces.new()
+    var bottom := Faces.new()
     var side := Vector2i.ZERO
 
     # Normal interna da parede voltada para longe da posição de referência.
@@ -212,6 +213,8 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
         for part in sectors:
             part.indices = _batch_indices(part.v.size()>>2)
             part.back.indices = _batch_indices(part.back.v.size()>>2)
+            part.bottom.indices = _batch_indices(part.bottom.v.size()>>2)
+            bytes += part.bottom.v.size()*36 + part.bottom.indices.size()*4
             bytes += part.back.v.size()*36 + part.back.indices.size()*4
             bytes += part.v.size()*36 + part.indices.size()*4 + part.flowers.size()*4
         results.push({"key": key, "v": _vertices, "colors": _colors, "uv": _uv, "indices": _indices,
@@ -461,17 +464,20 @@ func _mesh_trees(key: Vector3i, gen: Terrain, samples: PackedInt32Array, grid: i
             var part: Sector
             var before := 0
             var back_start := 0
+            var bottom_start := 0
             var variant := Vector3i(col.y,height,((seed_value>>12)&3)*2+(seed_value&1))
             if not sectors.is_empty() and (px&edge)>=3 and (px&edge)<=edge-4 and (pz&edge)>=3 and (pz&edge)<=edge-4:
                 part = sectors[(px>>_shift)+(SIZE>>_shift)*(pz>>_shift)]
                 before = part.v.size()
                 back_start = part.back.v.size()
+                bottom_start = part.bottom.v.size()
                 variant.z += 8*(part.side.x+3*part.side.y)
                 if models.has(variant):
                     var model: Dictionary = models[variant]
                     var shift := Transform3D(Basis.IDENTITY,Vector3(px,y,pz)-model.origin)
                     part.copy_model(model.front,shift)
                     part.back.copy_model(model.back,shift)
+                    part.bottom.copy_model(model.bottom,shift)
                     continue
             var pine: bool = col.y in [Ids.BIOME_MOUNTAINS, Ids.BIOME_SNOWY]
             var crown: Color = _with_tile(Color("#426137") if pine else Color("#55723a"), Atlas.LEAVES_PINE if pine else Atlas.LEAVES)
@@ -508,7 +514,7 @@ func _mesh_trees(key: Vector3i, gen: Terrain, samples: PackedInt32Array, grid: i
                 _box(px-1,pz-1,top-1,3,2,crown,tint)
             if part != null and not models.has(variant):
                 models[variant] = {"origin":Vector3(px,y,pz),"front":part.model_from(before),
-                    "back":part.back.model_from(back_start)}
+                    "back":part.back.model_from(back_start),"bottom":part.bottom.model_from(bottom_start)}
 
 
 func _box(x: int, z: int, y: int, size: int, height: int, color: Color, tint: int = 0) -> void:
@@ -545,6 +551,8 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, axis: i
         var batch: Faces = part
         if axis < 2 and (face.x-axis)*part.side[axis] > 0.0:
             batch = part.back
+        elif axis == 2 and (c-a).cross(b-a).y < 0.0:
+            batch = part.bottom
         _append_face(batch.v,batch.colors,batch.uv,a,b,c,d,color,face)
 
 
