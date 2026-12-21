@@ -50,5 +50,22 @@ func _run() -> void:
     settings._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
     _check(Engine.max_fps == 60, "opção desligada conserva FPS fora da janela")
     _check(Engine.get_physics_ticks_per_second() == 60, "limite não reduz a frequência da física")
+    var graphics := [settings.resolution, settings.render_distance, settings.quality, settings.fov, settings.shader_quality]
+    _check(panel._effect_switches.size() == settings.EFFECT_DEFAULTS.size(), "um controle por efeito")
+    for profile in [0, 2, 1]:
+        panel._apply_effect_preset(profile)
+        var matches := true
+        for prop: String in settings.EFFECT_DEFAULTS:
+            var expected: bool = settings.EFFECT_DEFAULTS[prop] if profile == 1 else profile == 2
+            matches = matches and settings.get(prop) == expected and panel._effect_switches[prop].button_pressed == expected
+        _check(matches, "perfil de efeitos %d" % profile)
+    panel._effect_switches.transparent_leaves.button_pressed = true
+    panel._effect_switches.animate_hands.button_pressed = false
+    settings.transparent_leaves = false
+    settings.animate_hands = true
+    settings.load_settings()
+    _check(settings.transparent_leaves and not settings.animate_hands and settings.show_clouds, "preferências individuais persistem")
+    _check(graphics == [settings.resolution, settings.render_distance, settings.quality, settings.fov, settings.shader_quality]
+        and settings.fps_limit == 60 and not settings.limit_background_fps, "perfis não alteram vídeo, FOV ou limite de FPS")
     print("FPS %d/%d" % [count - failed, count])
     quit(int(failed > 0))

@@ -1,5 +1,7 @@
 # Cuboterra 0.1.3.9 · revisão geral
 
+Este relatório registra a revisão anterior à otimização gráfica. A [comparação de FPS com a 0.1.2](DESEMPENHO_0.1.3.9.md) documenta a etapa seguinte.
+
 A revisão partiu de [dev/0.1.3.9 em b41b5c9](https://github.com/akumazou-builds/cuboterra/tree/b41b5c9295894ce98929ea93f3804bc7ac9efaf7). O código revisado está no commit local `3e18c1d`, na branch `polish/0.1.3.9`. A versão do jogo permanece 0.1.3.9.
 
 ## O que mudou

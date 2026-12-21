@@ -1,5 +1,7 @@
 # Cuboterra 0.1.3.9 · fase 9 aberta nos fontes
 
+A branch local `perf/0.1.3.9` acrescenta oclusão de terreno e reduz o trabalho da fila de envio durante giros. Consulte as [medições no Windows](DESEMPENHO_0.1.3.9.md). A branch de desempenho parte da revisão descrita abaixo.
+
 A [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md) parte de `dev/0.1.3.9` em `b41b5c9`. Compilação e auditoria do executável Windows x64 passaram no Godot 4.8. As mudanças mantêm IDs e formatos de mundo.
 
 Veja [FASE_9.md](FASE_9.md). Inglês é a língua padrão; o catálogo cobre menus e interfaces de jogo nos quatro idiomas disponíveis, sem alterar o formato dos mundos ou IDs. [COMANDOS.md](COMANDOS.md) descreve o subconjunto solo inspirado no Minecraft Java.

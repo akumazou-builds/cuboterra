@@ -77,6 +77,14 @@ func run() -> void:
         and horse._legs[0].rotation.x != 0,"40 blocos, detalhes suspensos e locomoção ativa")
     horse.body.pos = point
     check(horse._detail_step(.016),"reativa ao voltar")
+    var settings := root.get_node("Settings")
+    settings.animate_animals = false
+    phase = horse._idle_phase
+    horse._animate_legs(.1)
+    check(horse._idle_phase == phase and not horse._detail_active and horse._legs[0].rotation.x != 0,
+        "sem gestos de perto, locomoção preservada")
+    settings.animate_animals = true
+    check(horse._detail_step(.016),"gestos voltam sem recriar o animal")
     horse.free()
     var squirrel = create(Animal.Kind.SQUIRREL,{"homeless":true})
     squirrel.carrying = true

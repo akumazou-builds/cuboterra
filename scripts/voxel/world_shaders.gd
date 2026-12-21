@@ -38,8 +38,24 @@ vec3 biome_tint(int id) {
 
 """
 
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const OPAQUE_HEADER := "shader_type spatial;\nrender_mode unshaded, cull_back;\n" + SAMPLE_CODE + BIOME_CODE
-const OPAQUE_CODE := OPAQUE_HEADER + """
+const LEAF_CODE := """
+uniform bool transparent_leaves = false;
+
+bool leaf_tile(int tile) {
+    return tile == %d || tile == %d || tile == %d || tile == %d || tile == %d;
+}
+
+// Grupos de 2 x 2 texels presos à face. Fechar o recorte antes do relevo
+// simplificado evita cintilação e mantém a silhueta das copas distantes.
+float leaf_pattern(vec2 local_uv) {
+    vec2 p = floor(local_uv * 16.0);
+    return fract(dot(p, vec2(0.347, 0.573)) + 0.119 * p.x * p.y);
+}
+"""
+const LEAF_TILES := [Atlas.LEAVES, Atlas.LEAVES_PINE, Atlas.MAPLE_AMBER, Atlas.MAPLE_SCARLET, Atlas.CHERRY_LEAVES]
+const OPAQUE_CODE := OPAQUE_HEADER + (LEAF_CODE % LEAF_TILES) + """
 uniform vec4 portable = vec4(0.0);
 uniform float daylight = 1.0;
 uniform float ambient_min = 0.22;
@@ -50,6 +66,19 @@ void fragment() {
     vec4 tex = textureLod(atlas, UV, tile_lod(UV * vec2(textureSize(atlas, 0))));
     if (tex.a < 0.5) {
         discard;
+    }
+    float distance_to_eye = length(VERTEX);
+    if (transparent_leaves && distance_to_eye < 28.0) {
+        vec2 tiles = UV * vec2(16.0, 32.0);
+        int tile = int(tiles.y) * 16 + int(tiles.x);
+        if (leaf_tile(tile)) {
+            float weight = 1.0 - smoothstep(12.0, 28.0, distance_to_eye);
+            float pattern = leaf_pattern(fract(tiles));
+            if (pattern < 0.19 * weight) {
+                discard;
+            }
+            tex.rgb *= mix(vec3(1.0), vec3(1.10, 1.08, 0.98), weight * step(0.80, pattern));
+        }
     }
     int tid = int(COLOR.a * 16.0 + 0.5);
     vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
@@ -68,12 +97,13 @@ void fragment() {
         vec3 cool = vec3(0.84,0.93,1.10);
         col = pow(max(col,vec3(0.0)),vec3(0.91)) * mix(cool,warm,clamp(COLOR.r * daylight,0.0,1.0));
     }
-    ALBEDO = aerial(col, length(VERTEX));
+    ALBEDO = aerial(col, distance_to_eye);
 }
 """
 
 const TRANS_HEADER := "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_disabled;\n"
 const TRANS_CODE := TRANS_HEADER + SAMPLE_CODE + """
+uniform bool animate_water = true;
 uniform vec4 portable = vec4(0.0);
 uniform float daylight = 1.0;
 uniform float ambient_min = 0.22;
@@ -91,7 +121,7 @@ void fragment() {
     vec3 blk = vec3(lamp) * vec3(1.0, 0.80, 0.55);
     vec3 lit = max(max(sky, blk), vec3(ambient_min));
     vec3 col = tex.rgb * lit * mix(0.20, 1.0, COLOR.b);
-    if (visual_style > 0 && COLOR.a < 0.7) {
+    if (animate_water && visual_style > 0 && COLOR.a < 0.7) {
         vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
         float w = 0.5 + 0.5 * sin(TIME * 1.6 + wp.x * 1.7 + wp.z * 1.3);
         col *= 0.88 + 0.22 * w;

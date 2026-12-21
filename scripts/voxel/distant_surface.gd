@@ -176,6 +176,7 @@ var _origin := Vector2i(1000000, 1000000)
 var _eye_cell := Vector2(INF,INF)
 var _direction := Vector3.ZERO
 var _view_radius: int = 0
+var _detailed_horizon := true
 var _view_fov: float = 0.0
 var _mask_window_dirty := true
 var _mask_cells: Dictionary = {}
@@ -229,6 +230,9 @@ func _set_haze(color: Vector3) -> void:
 
 
 func _style() -> void:
+    if _detailed_horizon != Settings.detailed_horizon:
+        _detailed_horizon = Settings.detailed_horizon
+        _view_radius = 0
     for material in [_material, _plants, _outside, _far]:
         material.set_shader_parameter("visual_style", Settings.shader_quality)
 
@@ -393,6 +397,8 @@ func _select_pages() -> void:
                 continue
             var patch: Vector2i = _origin + offset
             var spacing: int = spacing_for(d)
+            if not _detailed_horizon:
+                spacing = maxi(4, spacing)
             if d > 2 and not _within_view(patch, planes):
                 if d > 8:
                     continue

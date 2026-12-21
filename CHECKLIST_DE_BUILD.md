@@ -6,7 +6,8 @@
 - [x] Validar a paleta, os IDs, as receitas e a carga dos alforjes. Conferir os avisos de ataque e a retomada dos duelos.
 - [x] Exportar o executável x64, auditar os dados incorporados e iniciar sem janela por 30 quadros.
 - [ ] Conferir em partida as duas mãos, as câmeras, a leitura do HUD em quatro idiomas e a mochila com alforjes ao pressionar E.
-- [ ] Ouvir o áudio, medir fluidez em janela e testar uma sala entre dois computadores.
+- [x] Medir FPS com renderização real, câmera parada e em giro, na [comparação com a 0.1.2](DESEMPENHO_0.1.3.9.md).
+- [ ] Ouvir o áudio, medir fluidez em uma partida longa em tela cheia e testar uma sala entre dois computadores.
 
 [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md) com os resultados detalhados.
 

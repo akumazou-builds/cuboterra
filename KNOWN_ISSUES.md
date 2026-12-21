@@ -2,7 +2,9 @@
 
 ## Polimento da 0.1.3.9
 
-A validação foi automatizada. Ainda faltam avaliação humana da animação e do som, medição de FPS em janela e teste LAN entre máquinas. Os testes que exigem `/tmp/` usam perfis Linux por padrão. Veja a [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md) para o procedimento empregado no Windows.
+A validação foi automatizada. Ainda faltam avaliação humana da animação e do som, teste prolongado em tela cheia e teste LAN entre máquinas. Os testes que exigem `/tmp/` usam perfis Linux por padrão. Veja a [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md) para o procedimento empregado no Windows.
+
+A [medição de FPS](DESEMPENHO_0.1.3.9.md) cobre uma GPU e dois pontos de vista. Quando um pacote muda a opacidade das texturas durante a partida, o jogo suspende a oclusão até restaurar a distribuição de opacidade anterior ou reabrir o mundo. Isso pode reduzir o desempenho temporariamente.
 
 ## Idiomas
 

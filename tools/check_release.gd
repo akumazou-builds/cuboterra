@@ -201,7 +201,60 @@ func _audit_industrial_icons(image: Image) -> void:
         unique_icons.append(pixels)
 
 
+func _check_occlusion() -> void:
+    const Mesher = preload("res://scripts/voxel/chunk_mesher.gd")
+    # O autoload Settings só existe depois de iniciar a árvore de teste.
+    var world_script: GDScript = load("res://scripts/voxel/voxel_world.gd")
+    var pad := PackedByteArray()
+    pad.resize(130 * Mesher.PLANE)
+    var column := 3 * Mesher.PLANE + 3 * Mesher.ROW + 3
+    pad[column] = Ids.STONE
+    pad[column+2] = Ids.GLASS
+    pad[column+4] = Ids.FLOWER_RED
+    pad[column+6] = Ids.WATER
+    pad[column+8] = Ids.LEAVES
+    var heights := PackedByteArray()
+    heights.resize(Mesher.PLANE)
+    var mesher := Mesher.new()
+    var build := func() -> Dictionary:
+        return mesher.mesh_chunk(pad, heights, heights, heights, PackedInt32Array(), 0, 0, 1, 2, true)[0]
+    var original: Dictionary = build.call()
+    mesher.occluder_tiles = Atlas.opaque_tiles()
+    var solid: Dictionary = build.call()
+    check(original.o == solid.o and original.t == solid.t, "A oclusão modificou a geometria visível")
+    check(solid.occlusion.size() == 36 and solid.occlusion == solid.o[3].slice(0,36),
+        "Somente as seis faces da pedra podem ocultar objetos")
+    var section = world_script.TerrainSection.new()
+    section.update_occlusion(solid.o, solid.occlusion)
+    check(section.blocker != null, "Faltou o oclusor da pedra")
+    mesher.occluder_tiles[Atlas.STONE] = 0
+    var cutout: Dictionary = build.call()
+    check(cutout.occlusion.is_empty(), "Textura com transparência ocultou objetos")
+    mesher.occluder_tiles[Atlas.STONE] = 1
+    pad[column] = Ids.AIR
+    var open: Dictionary = build.call()
+    section.update_occlusion(open.o, open.occlusion)
+    check(section.blocker == null, "Pedra removida manteve o oclusor")
+    section.free()
+    pad[column+7] = Ids.STONE
+    var closed: Dictionary = build.call()
+    mesher.transparent_leaves = true
+    var porous: Dictionary = build.call()
+    check(porous.o[3].size() == closed.o[3].size() + 6, "A face da pedra deve aparecer atrás das folhas recortadas")
+    check(porous.t == closed.t, "Recorte de folhas alterou água ou vidro")
+    var world = world_script.new()
+    world.render_distance = 16
+    world._last_focus_chunk = Vector2i.ZERO
+    var eye := Transform3D(Basis.IDENTITY, Vector3(8,64,8))
+    world._view_transform = eye
+    check(world._within_view_margin(eye.translated(Vector3.RIGHT)), "Passo curto descartou a margem de envio")
+    check(not world._within_view_margin(eye.translated(Vector3.UP * 3)), "Deslocamento vertical reutilizou planos antigos")
+    check(not world._within_view_margin(eye.rotated_local(Vector3.UP, 0.02)), "Giro revelou terreno sem renovar os planos")
+    world.free()
+
+
 func _check_release() -> void:
+    _check_occlusion()
     _check_horizon()
     _check_walls()
     var sample := Image.create(512, 512, false, Image.FORMAT_RGBA8)

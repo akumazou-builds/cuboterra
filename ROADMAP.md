@@ -2,6 +2,8 @@
 
 ## Próxima validação da 0.1.3.9
 
+Repetir a [comparação com a 0.1.2](DESEMPENHO_0.1.3.9.md) em outros computadores. Verificar os tempos de quadro em exploração prolongada, voo rápido, cavernas, mudanças de pacote e durante a construção e demolição de paredes.
+
 Jogar em janela com movimento de câmera nos extremos, alternar mãos e cancelar alimentação durante uma troca de item. Testar avisos de ataque em duas câmeras e confirmar que a coleta de selos sobrevive à reabertura do mundo. Consulte a [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md).
 
 ## 0.1.3.9 · idiomas

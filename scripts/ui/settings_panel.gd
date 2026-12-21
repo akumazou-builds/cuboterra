@@ -15,6 +15,7 @@ var _res_values: Array = []
 var _tab_labels: Array[String] = []
 var _translated_options: Array = []
 var _language_picker: OptionButton
+var _effect_switches := {}
 
 
 func _ready() -> void:
@@ -34,6 +35,7 @@ func _ready() -> void:
     _build_interface(_page(tabs, "Interface"))
     _build_audio(_page(tabs, "Áudio"))
     _build_game(_page(tabs, "Jogo"))
+    _build_effects(_page(tabs, "Efeitos"))
     # A captura pertence somente à aba de controles visível.
     tabs.tab_changed.connect(func(_index: int) -> void: _cancel_rebind())
     visibility_changed.connect(_cancel_rebind)
@@ -147,6 +149,49 @@ func _check(prop: String) -> CheckButton:
 
 func _on_check_toggled(v: bool, prop: String) -> void:
     Settings.set(prop, v)
+    Settings.apply_and_save()
+
+
+func _build_effects(box: VBoxContainer) -> void:
+    var presets := HBoxContainer.new()
+    presets.add_theme_constant_override("separation", 10)
+    box.add_child(presets)
+    var names := ["Mais FPS", "Padrão", "Mais detalhes"]
+    for index in names.size():
+        var choice := UI.button(names[index], 0, 38)
+        choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        choice.pressed.connect(_apply_effect_preset.bind(index))
+        presets.add_child(choice)
+    _note(box, "Escolha um perfil ou ajuste cada efeito. A resolução, a distância ativa e o limite de FPS ficam como estão.")
+    _effect_group(box, "Paisagem", {
+        "transparent_leaves": "Folhas com transparência",
+        "detailed_horizon": "Horizonte detalhado",
+        "show_clouds": "Nuvens",
+        "weather_particles": "Partículas de chuva e neve",
+    })
+    _effect_group(box, "Animações", {
+        "animate_water": "Ondas na água",
+        "animate_hands": "Mãos em primeira pessoa",
+        "animate_animals": "Gestos dos animais",
+        "animate_drops": "Giro e flutuação dos itens",
+    })
+    _note(box, "Os avisos de ataque continuam visíveis. As folhas e o horizonte podem levar alguns segundos para atualizar.")
+
+
+func _effect_group(box: VBoxContainer, title: String, labels: Dictionary) -> void:
+    box.add_child(UI.label(title, 18, UI.AMBER))
+    for prop: String in labels:
+        var toggle := _check(prop)
+        toggle.name = prop
+        _effect_switches[prop] = toggle
+        _row(box, labels[prop], toggle)
+
+
+func _apply_effect_preset(index: int) -> void:
+    for prop: String in _effect_switches:
+        var on: bool = Settings.EFFECT_DEFAULTS[prop] if index == 1 else index == 2
+        Settings.set(prop, on)
+        _effect_switches[prop].set_pressed_no_signal(on)
     Settings.apply_and_save()
 
 

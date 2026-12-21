@@ -28,6 +28,9 @@ var _ov := PackedVector3Array()
 var _ouv := PackedVector2Array()
 var _oc := PackedColorArray()
 var _oi := PackedInt32Array()
+var occluder_tiles := PackedByteArray()
+var transparent_leaves := false
+var _occluder_indices := PackedInt32Array()
 var _tv := PackedVector3Array()
 var _tuv := PackedVector2Array()
 var _tc := PackedColorArray()
@@ -86,6 +89,7 @@ func _reset_arrays() -> void:
     _ouv = PackedVector2Array()
     _oc = PackedColorArray()
     _oi = PackedInt32Array()
+    _occluder_indices = PackedInt32Array()
     _tv = PackedVector3Array()
     _tuv = PackedVector2Array()
     _tc = PackedColorArray()
@@ -118,7 +122,7 @@ func mesh_chunk(pad: PackedByteArray, hard: PackedByteArray, soft: PackedByteArr
             o = [_ov, _ouv, _oc, _oi]
         if _tv.size() > 0:
             t = [_tv, _tuv, _tc, _ti]
-        out.append({"sy": sy, "o": o, "t": t})
+        out.append({"sy": sy, "o": o, "t": t, "occlusion": _occluder_indices})
     return out
 
 
@@ -177,6 +181,7 @@ func _ao(pad: PackedByteArray, idx: int, k: int, opaque_tbl: PackedByteArray, s1
 func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: PackedByteArray, biomes: PackedByteArray, ox: int, oz: int, use_ao: bool, surface_floor: PackedByteArray, min_y: int, ymax: int) -> void:
     var shape_tbl: PackedByteArray = BlockDB.SHAPE
     var opaque_tbl: PackedByteArray = BlockDB.OPAQUE
+    var hard_tbl: PackedByteArray = BlockDB.HARD_BLOCK
     var tinted_tbl: PackedByteArray = BlockDB.TINTED
     var tiles: PackedInt32Array = BlockDB.TILES
     var rects: Array = Geo.RECTS
@@ -237,7 +242,10 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                     var nb: int = pad[idx + off]
                     var ybottom: float = 0.0
                     if opaque_tbl[nb] == 1:
-                        continue
+                        # As frestas podem revelar um tronco ou o chão. Faces
+                        # internas entre dois blocos de folhas continuam ocultas.
+                        if not transparent_leaves or hard_tbl[nb] == 1 or (opaque_tbl[b] == 1 and hard_tbl[b] == 0):
+                            continue
                     if is_liquid and Ids.is_water(nb):
                         if f == 2 or f == 3:
                             continue
@@ -267,6 +275,8 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                     if b == Ids.LEAVES and biomes[x + (z << 4)] == Ids.BIOME_AUTUMN:
                         tile = BiomeAtlas.MAPLE_AMBER if (((ox+x) >> 2) + ((oz+z) >> 2)) % 2 == 0 else BiomeAtlas.MAPLE_SCARLET
                     var rect: Rect2 = rects[tile]
+                    # As copas têm frestas menores do que a grade de oclusão.
+                    var occludes := not occluder_tiles.is_empty() and hard_tbl[b] != 0 and occluder_tiles[tile] != 0
                     if trans:
                         var alpha: float = 0.62 if is_liquid else 1.0
                         var ct := Color(sky, blk, shade, alpha)
@@ -281,10 +291,10 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                         var c1 := Color(sky, blk, shade * float(AO_LEVELS[a1]), tint)
                         var c2 := Color(sky, blk, shade * float(AO_LEVELS[a2]), tint)
                         var c3 := Color(sky, blk, shade * float(AO_LEVELS[a3]), tint)
-                        _emit_face(false, f, x, ly, z, rect, c0, c1, c2, c3, ytop, (a1 + a3) > (a0 + a2), ybottom)
+                        _emit_face(false, f, x, ly, z, rect, c0, c1, c2, c3, ytop, (a1 + a3) > (a0 + a2), ybottom, occludes)
                     else:
                         var cn := Color(sky, blk, shade, tint)
-                        _emit_face(false, f, x, ly, z, rect, cn, cn, cn, cn, ytop, false, ybottom)
+                        _emit_face(false, f, x, ly, z, rect, cn, cn, cn, cn, ytop, false, ybottom, occludes)
 
 
 # A ordem é estável. Cada estágio acrescenta só uma folha à superfície.
@@ -313,37 +323,34 @@ func _water_top(pad: PackedByteArray, index: int) -> float:
     return 1.0 if Ids.is_water(pad[index + PLANE]) else Ids.water_height(pad[index])
 
 
-func _emit_face(trans: bool, f: int, x: int, y: int, z: int, rect: Rect2, c0: Color, c1: Color, c2: Color, c3: Color, ytop: float, flip: bool, ybottom: float) -> void:
+func _emit_face(trans: bool, f: int, x: int, y: int, z: int, rect: Rect2, c0: Color, c1: Color, c2: Color, c3: Color, ytop: float, flip: bool, ybottom: float, occludes := false) -> void:
     var fv: Array = Geo.FACE_VERTS[f]
     var fu: Array = Geo.FACE_UVS[f]
     var fx: float = float(x)
     var fy: float = float(y)
     var fz: float = float(z)
     var cs: Array = [c0, c1, c2, c3]
-    if trans:
-        var base: int = _tv.size()
-        for k in range(4):
-            var v: Vector3 = fv[k]
-            var u: Vector2 = fu[k]
-            _tv.push_back(Vector3(fx + v.x, fy + lerpf(ybottom, ytop, v.y), fz + v.z))
-            _tuv.push_back(Vector2(rect.position.x + u.x * rect.size.x, rect.position.y + u.y * rect.size.y))
+    var base := _tv.size() if trans else _ov.size()
+    for k in range(4):
+        var v: Vector3 = fv[k]
+        var u: Vector2 = fu[k]
+        var vertex := Vector3(fx + v.x, fy + lerpf(ybottom, ytop, v.y), fz + v.z)
+        var uv := rect.position + u * rect.size
+        if trans:
+            _tv.push_back(vertex)
+            _tuv.push_back(uv)
             _tc.push_back(cs[k])
-        if flip:
-            _ti.append_array(PackedInt32Array([base + 1, base + 2, base + 3, base + 1, base + 3, base]))
         else:
-            _ti.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
-    else:
-        var base2: int = _ov.size()
-        for k in range(4):
-            var v2: Vector3 = fv[k]
-            var u2: Vector2 = fu[k]
-            _ov.push_back(Vector3(fx + v2.x, fy + lerpf(ybottom, ytop, v2.y), fz + v2.z))
-            _ouv.push_back(Vector2(rect.position.x + u2.x * rect.size.x, rect.position.y + u2.y * rect.size.y))
+            _ov.push_back(vertex)
+            _ouv.push_back(uv)
             _oc.push_back(cs[k])
-        if flip:
-            _oi.append_array(PackedInt32Array([base2 + 1, base2 + 2, base2 + 3, base2 + 1, base2 + 3, base2]))
-        else:
-            _oi.append_array(PackedInt32Array([base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3]))
+    var indices := PackedInt32Array([base + 1, base + 2, base + 3, base + 1, base + 3, base]) if flip else PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3])
+    if trans:
+        _ti.append_array(indices)
+    else:
+        _oi.append_array(indices)
+        if occludes:
+            _occluder_indices.append_array(indices)
 
 
 ## Plantas e tochas: dois planos diagonais de dupla face.

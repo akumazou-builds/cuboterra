@@ -164,6 +164,7 @@ var _stride: float = 0.0
 var _stride_weight: float = 0.0
 var _arm_bob := Vector2.ZERO
 var _left_arm_bob := Vector2.ZERO
+var _hands_still := false
 
 
 func _ready() -> void:
@@ -534,6 +535,34 @@ func _animate_player(delta: float) -> void:
     _stride_weight = move_toward(_stride_weight, target_weight, delta * 7.0)
     if stepping:
         _stride = fposmod(_stride + speed * delta * 3.1, TAU)
+    # Os relógios continuam avançando com mãos fixas e durante a troca de câmera.
+    var t: float = 1.0 - _swing / SWING_DURATION
+    var equip_progress := _equip_right / EQUIP_DURATION
+    var left_equip_progress := _equip_left / EQUIP_DURATION
+    _swing = maxf(0.0, _swing - delta)
+    _equip_left = maxf(0.0, _equip_left - delta)
+    _equip_right = maxf(0.0, _equip_right - delta)
+    _landing = maxf(0.0, _landing - delta)
+    _idle_phase = fposmod(_idle_phase + delta * 2.8, TAU)
+    var guarding := guard_slot>=0 and input_enabled and not frozen and not seated
+    _guard_raise = move_toward(_guard_raise,1.0 if guarding else 0.0,delta*7.0)
+    _guard_hit = maxf(0,_guard_hit-5*delta)
+    var left_guard: bool = _left_id==Ids.SHIELD and (guard_slot==inventory.OFF_HAND or _held_item_id!=Ids.SHIELD)
+    var lift_guard := _guard_raise*(1.0-.2*_guard_hit)
+    if camera_view == 0 and not Settings.animate_hands:
+        if not _hands_still:
+            _hands_still = true
+            _view_roll = 0.0
+            _turn_sway = Vector2.ZERO
+            _swim_depth = 0.0
+            _pose_view_hand(_first_person_arm, _wrist, 1.0, 0, 0, 0, 0, 0, 0)
+            _pose_view_hand(_left_arm, _left_wrist, -1.0, 0, 0, 0, 0, 0, 0)
+            _pose_bows(0.0)
+        _arm_bob = Vector2.ZERO
+        _left_arm_bob = Vector2.ZERO
+        _update_view_guard_and_light(left_guard, float(guarding))
+        return
+    _hands_still = false
     var stride_angle: float = sin(_stride) * _stride_weight
     var step_height := cos(_stride)
     var lift := step_height * step_height * _stride_weight
@@ -542,20 +571,14 @@ func _animate_player(delta: float) -> void:
     _view_roll = -0.009 * sway
     var dip := 0.0
     if _landing > 0.0:
-        _landing = maxf(0.0, _landing - delta)
         dip = sin(PI * _landing / 0.22) * 0.048
     var bounce := (lift * 0.042 - dip) * motion
     var airborne: bool = not riding and not seated and not frozen and not body.on_floor and not in_water and not flying
     var jump_pose: float = clampf(velocity.y / JUMP_V, -0.35, 1.0) if airborne else 0.0
-    var t: float = 1.0 - _swing / SWING_DURATION
     var swing: float = smoothstep(0.10, 0.43, t) * (1.0 - smoothstep(0.49, 1.0, t))
     var windup: float = smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.16, 0.31, t))
-    var equip: float = smoothstep(0.0, 1.0, _equip_right / EQUIP_DURATION)
-    _swing = maxf(0.0, _swing - delta)
-    var left_equip := smoothstep(0.0, 1.0, _equip_left / EQUIP_DURATION)
-    _equip_left = maxf(0.0, _equip_left - delta)
-    _equip_right = maxf(0.0, _equip_right - delta)
-    _idle_phase = fposmod(_idle_phase + delta * 2.8, TAU)
+    var equip: float = smoothstep(0.0, 1.0, equip_progress)
+    var left_equip := smoothstep(0.0, 1.0, left_equip_progress)
     # O retorno das mãos deve durar o mesmo tempo em qualquer taxa de quadros.
     _turn_sway *= exp(-8.0 * delta)
     var action_size: float = 1.0 if _swing_style == 0 else 0.62
@@ -565,10 +588,7 @@ func _animate_player(delta: float) -> void:
     if is_bow_swing:
         swing = 0.0
         windup = 0.0
-    if _held_item_id == Ids.BOW:
-        _apply_bow_draw(_held_first_person, _held_world, 1.0, 0.0 if _swing_left else bow_pulse)
-    if _left_id == Ids.BOW:
-        _apply_bow_draw(_left_view_item, _left_world_item, -1.0, bow_pulse if _swing_left else 0.0)
+    _pose_bows(bow_pulse)
     var sword_slash: bool = swing > 0.0 and _swing_style == 0 and ItemDB.tool_type(swing_item) == BlockDB.TOOL_SWORD
     var slash: float = swing if sword_slash else 0.0
     var hit: float = swing * action_size
@@ -582,11 +602,6 @@ func _animate_player(delta: float) -> void:
         windup = 0.0
         eat = 0.0
 
-    var guarding := guard_slot>=0 and input_enabled and not frozen and not seated
-    _guard_raise = move_toward(_guard_raise,1.0 if guarding else 0.0,delta*7.0)
-    _guard_hit = maxf(0,_guard_hit-5*delta)
-    var left_guard: bool = _left_id==Ids.SHIELD and (guard_slot==inventory.OFF_HAND or _held_item_id!=Ids.SHIELD)
-    var lift_guard := _guard_raise*(1.0-.2*_guard_hit)
     if camera_view != 0:
         if not frozen and _blink_enabled:
             _blink(delta)
@@ -642,6 +657,17 @@ func _animate_player(delta: float) -> void:
         _left_arm.rotation.x -= (.28*reach+.12)*amount
         _arm_bob += Vector2(-reach*.125 + absf(sweep)*.09,reach*.115 - sweep*.065)*amount
         _left_arm_bob += Vector2(-reach*.125 - absf(sweep)*.09,-reach*.115 + sweep*.065)*amount
+    _update_view_guard_and_light(left_guard, lift_guard)
+
+
+func _pose_bows(pulse: float) -> void:
+    if _held_item_id == Ids.BOW:
+        _apply_bow_draw(_held_first_person, _held_world, 1.0, 0.0 if _swing_left else pulse)
+    if _left_id == Ids.BOW:
+        _apply_bow_draw(_left_view_item, _left_world_item, -1.0, pulse if _swing_left else 0.0)
+
+
+func _update_view_guard_and_light(left_guard: bool, lift_guard: float) -> void:
     if left_guard:
         _left_arm_bob += Vector2(.26,.21)*lift_guard
     elif _held_item_id==Ids.SHIELD:
@@ -976,8 +1002,9 @@ func _unhandled_input(event: InputEvent) -> void:
     var mm := event as InputEventMouseMotion
     if mm != null:
         if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-            _turn_sway -= mm.relative * 0.010
-            _turn_sway = _turn_sway.clamp(Vector2(-0.32, -0.32), Vector2(0.32, 0.32))
+            if Settings.animate_hands:
+                _turn_sway -= mm.relative * 0.010
+                _turn_sway = _turn_sway.clamp(Vector2(-0.32, -0.32), Vector2(0.32, 0.32))
             var sens: float = Settings.mouse_sens * 0.0175
             rotate_y(-mm.relative.x * sens)
             if seated:
