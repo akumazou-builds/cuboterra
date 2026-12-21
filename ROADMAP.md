@@ -2,6 +2,8 @@
 
 ## Próxima validação da 0.1.3.9
 
+Comparar o custo de agrupar superfícies opacas e reduzir a geometria sobreposta do horizonte. Medir tempo de GPU, CPU de renderização e chamadas por quadro. Conferir os pixels e a ordem de transparência de água e vidro.
+
 Medir o voo prolongado a 16 chunks com FOV de 76° e 109°, nas mesmas rotas. Separar o custo da paisagem já carregada do tempo até completar as colunas depois de uma meia-volta. Incluir descidas entre as copas e caminhadas no subsolo.
 
 Repetir a [comparação com a 0.1.2](DESEMPENHO_0.1.3.9.md) em outros computadores. Verificar os tempos de quadro em exploração prolongada, voo rápido, cavernas, mudanças de pacote e durante a construção e demolição de paredes.

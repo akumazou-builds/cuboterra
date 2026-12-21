@@ -2,7 +2,7 @@
 
 ## Polimento da 0.1.3.9
 
-A meta de 200 FPS em paisagens abertas permanece em aberto. A [rodada aérea curta](DESEMPENHO_0.1.3.9.md) foi anterior ao último ajuste de CPU nos giros. A separação das bases das copas pode aumentar as chamadas de desenho ao caminhar sob as árvores. Falta medir esse cenário em uma partida prolongada.
+A meta de 200 FPS em paisagens abertas permanece em aberto. O [diagnóstico com a fila final](DESEMPENHO_0.1.3.9.md) registrou de 6,11 a 6,34 ms de GPU por quadro nas medianas da vista aérea. A separação das bases das copas pode aumentar as chamadas de desenho ao caminhar sob as árvores. Falta medir esse cenário em uma partida prolongada.
 
 A validação foi automatizada. Ainda faltam avaliação humana da animação e do som, teste prolongado em tela cheia e teste LAN entre máquinas. Os testes que exigem `/tmp/` usam perfis Linux por padrão. Veja a [Revisão da 0.1.3.9](REVISAO_0.1.3.9.md) para o procedimento empregado no Windows.
 

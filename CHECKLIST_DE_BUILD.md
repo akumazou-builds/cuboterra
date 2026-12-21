@@ -6,6 +6,7 @@
 - [x] Comparar a seleção com o campo de visão completo ao girar, mudar o FOV e receber edições.
 - [x] Conferir os dois formatos de mundo, a transição entre malhas e a cobertura do horizonte.
 - [x] Comparar a imagem em dois ângulos na rodada curta de `863e02f`, a 16 chunks.
+- [x] Medir CPU e GPU na cena aérea dos fontes de `402d889`, incluindo o contador 3D do processo no Windows.
 - [x] Compilar 630 scripts, exportar o Windows x64, verificar os 340 itens do Criativo e as 229 receitas estáticas no pacote e iniciar o executável por 30 quadros sem janela.
 - [ ] Medir a versão final em voo, em giro e ao caminhar sob as copas em partida prolongada.
 

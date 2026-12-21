@@ -31,7 +31,22 @@ Na RX 7600, a revisão `863e02f` carregou as 365 regiões da cena de teste. O mu
 
 Com a simulação pausada, a imagem ficou idêntica pixel a pixel nos dois ângulos testados ao alternar o descarte das bases e a otimização da máscara. No primeiro ângulo o número de primitivas caiu de 1.055.654 para 1.045.366. No segundo, de 1.051.054 para 1.041.378.
 
-Uma rodada anterior foi interrompida por um desligamento do computador de causa desconhecida. A rodada curta posterior teve duração diferente da comparação histórica abaixo. Ela não estabelece um ganho sustentado nem confirma 200 FPS. A última alteração da fila em giros recebeu validação de CPU e testes de visibilidade depois da rodada gráfica. Falta medir o FPS do executável final.
+Uma rodada anterior foi interrompida por um desligamento do computador de causa desconhecida. A rodada curta posterior teve duração diferente da comparação histórica abaixo. Ela não estabelece um ganho sustentado nem confirma 200 FPS.
+
+### Diagnóstico de CPU e GPU com a fila final
+
+Na revisão `402d889`, com a mesma cena, a RX 7600 usou OpenGL Compatibility. Após 60 quadros de aquecimento, o teste mediu dois intervalos de 2,4 s nos fontes, em janela fora da tela. O jogo manteve os 16 chunks, o FOV de 109°, os efeitos no padrão e o limite de FPS desligado. Os números abaixo são medianas por quadro, exceto a média de FPS e a contagem de quadros.
+
+| Vista | Quadros | FPS médio | Quadro | CPU de renderização | GPU | Chamadas de desenho |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Aérea fixa | 276 | 114,6 | 8,83 ms | 3,28 ms | 6,34 ms | 1.232 |
+| Aérea em giro | 248 | 117,0 | 8,41 ms | 3,22 ms | 6,11 ms | 1.230 |
+
+O contador 3D do Windows para o processo do jogo marcou 26,7%, 35,0%, 35,4% e 34,0%. A thread mais ocupada consumiu de 73% a 89% do tempo de um processador lógico nas janelas acumuladas. As amostras do Windows têm intervalos próprios e podem incluir o início ou o fim da captura.
+
+Os tempos da janela principal vêm de [RenderingServer no Godot](https://docs.godotengine.org/en/stable/classes/class_renderingserver.html#class-renderingserver-method-viewport-get-measured-render-time-gpu). CPU e GPU podem trabalhar simultaneamente. Os tempos medidos pelo motor e a ocupação 3D do processo no Windows descrevem aspectos diferentes. O diagnóstico não isolou esperas do driver nem mediu os clocks da placa.
+
+Para sustentar 200 FPS, cada quadro dispõe de 5 ms. O tempo de GPU já ultrapassa esse valor. Em um teste de isolamento anterior, pausar a simulação passou de 114,8 para 116,2 FPS e ocultar o horizonte com a simulação parada chegou a 231,4 FPS. A versão jogável mantém todo o horizonte. A próxima comparação deve medir o agrupamento de superfícies opacas e a quantidade de geometria sobreposta, preservando a ordenação de água e vidro. Ainda falta medir o executável em partida prolongada.
 
 A exportação Windows x64 inclui o código de `402d889`. Passaram as 72 verificações de `check_phase3.gd`, as 31 de malhas CBT1/CBT2 e a auditoria do pacote. O executável encerrou com código zero após 30 quadros sem janela. Nos testes locais isolados, o Godot registrou erro de leitura de certificados do Windows. A auditoria do pacote e a inicialização fora desse ambiente terminaram sem esse aviso.
 
