@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.4 · Mundo Vivo experimental no navegador
+
+- Adiciona um HTML offline com terreno de Y = −256 a 511, ilhas, chalé, pinheiros, carvalhos, cerejeiras, borboletas e vaga-lumes.
+- A mina conecta cinco níveis, com passarelas, tochas e sete minérios. A barra permite construir e minerar durante a sessão.
+- Um Worker prioriza a direção do jogador. Lotes de terreno distante, faces contínuas de água e instâncias mantêm o raio de 16 chunks.
+- Inclui [testes e comparação de geometria com o Godot](web/README.md). A versão Windows continua separada.
+
 ## 0.1.3.9 · desempenho
 
 - O movimento recente orienta a geração local e o horizonte. A câmera desempata posições quando o jogador está parado. O F3 conserva os 60 segundos de trajeto.

@@ -1,5 +1,13 @@
 # Verificações da build
 
+## 0.1.4 · protótipo web
+
+- [x] Executar os 11 testes de terreno e malhas e gerar o HTML com os recursos locais.
+- [x] Testar em arquivo local e por HTTP no Edge com perfil descartável, verificar controles e inspecionar as capturas.
+- [x] Conferir geometria e contagens por quadro no [teste comparativo](web/README.md). Medir o mundo novo separadamente.
+- [ ] Validar com um jogador, experimentar outros navegadores e medir uma rota longa com geração em movimento.
+- [ ] Para distribuição web, usar só o HTML gerado do jogo, preservando créditos. Excluir as cópias de diagnóstico e perfis de teste.
+
 ## Vista aérea e prioridade do terreno
 
 - [x] Conferir a fila em caminhada de costas, parada, voo, subida, descida e teletransporte.

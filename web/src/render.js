@@ -1,0 +1,219 @@
+import * as T from 'three';
+
+const shared = {
+    clock:{value:0},day:{value:1},cutout:{value:true},wave:{value:true},
+    depth:{value:0},waterline:{value:0},wind:{value:true},cloudTime:{value:0},
+    lamps:{value:Array.from({length:6},()=>new T.Vector3())},count:{value:0}
+};
+const atmosphere = /* glsl */'\
+uniform float clock,day,depth,waterline;\n\
+const vec3 sun=vec3(0.61,0.37,-0.70);\n\
+vec3 haze(vec3 dir) {\n\
+    float warmth=pow(max(0.,dot(dir,sun)),5.);\n\
+    vec3 h=mix(vec3(.15,.19,.35),vec3(.79,.91,.98),day);\n\
+    h=mix(h,vec3(1.,.87,.70),warmth*day*.68);\n\
+    return mix(mix(h,vec3(.076,.075,.115),depth),vec3(.09,.33,.45),waterline);\n\
+}\n\
+float hash2(vec2 v){vec3 p=fract(v.xyx*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}\n';
+
+export function createStage(canvas,atlasImage) {
+    const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+    const scene=new T.Scene();
+    // O terreno é estático. Evitar propagar uma transformação da raiz
+    // para todas as seções em cada quadro.
+    scene.matrixAutoUpdate=false;
+    const camera=new T.PerspectiveCamera(74,1,.045,410);
+    camera.rotation.order='YXZ';
+    function resize() {
+        const scale=Math.min(devicePixelRatio,2);
+        renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false);
+        camera.aspect=innerWidth/innerHeight;
+        camera.updateProjectionMatrix();
+    }
+    resize();
+    window.addEventListener('resize',resize);
+    const atlas=new T.Texture(atlasImage);
+    atlas.flipY=false;
+    atlas.magFilter=T.NearestFilter;
+    atlas.minFilter=T.NearestMipmapLinearFilter;
+    atlas.needsUpdate=true;
+    const sky=new T.Mesh(new T.BoxGeometry(2,2,2),new T.ShaderMaterial({
+        uniforms:shared,side:T.BackSide,depthWrite:false,
+        vertexShader:'varying vec3 ray; void main(){ ray=position; gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*ray,1.)).xyww; }',
+        fragmentShader:atmosphere+SKY
+    }));
+    sky.renderOrder=2;
+    sky.frustumCulled=false;
+    scene.add(sky);
+    const materials=['land','water','flora'].map((type,i)=>new T.ShaderMaterial({
+        defines:{[type.toUpperCase()]:1},uniforms:{...shared,atlas:{value:atlas}},
+        vertexShader:VERTEX,fragmentShader:atmosphere+FRAGMENT,side:i===2 ? T.DoubleSide:T.FrontSide,
+        transparent:i===1,depthWrite:i!==1
+    }));
+    const distant=materials[0].clone();
+    distant.uniforms=materials[0].uniforms;
+    distant.defines={LAND:1,DISTANT:1};
+    const indices = new Map();
+    function batch(buffer,i,far) {
+        if (!buffer.byteLength) return;
+        const geom=new T.BufferGeometry();
+        const data=new T.InterleavedBuffer(new Int16Array(buffer),4);
+        geom.setAttribute('position',new T.InterleavedBufferAttribute(data,3,0));
+        geom.setAttribute('meta',new T.InterleavedBufferAttribute(data,1,3));
+        const quads=data.count/4;
+        const capacity=2**Math.ceil(Math.log2(quads));
+        if (!indices.has(capacity)) {
+            const array = capacity<16384 ? new Uint16Array(capacity*6) : new Uint32Array(capacity*6);
+            for (let f=0;f<capacity;f++) {
+                const v=4*f;
+                array.set([v,v+1,v+2,v,v+2,v+3],f*6);
+            }
+            indices.set(capacity,new T.BufferAttribute(array,1));
+        }
+        geom.setIndex(indices.get(capacity));
+        geom.setDrawRange(0,6*quads);
+        geom.computeBoundingBox();
+        geom.boundingSphere=geom.boundingBox.getBoundingSphere(new T.Sphere());
+        const part=new T.Mesh(geom,far && i===0 ? distant:materials[i]);
+        part.scale.setScalar(1/16);
+        part.matrixAutoUpdate=false;
+        part.updateMatrix();
+        return part;
+    }
+    function add(chunk,far=false) {
+        const group=new T.Group();
+        group.position.set(chunk.x*16,0,chunk.z*16);
+        group.matrixAutoUpdate=false;
+        group.updateMatrix();
+        [chunk.land,chunk.water,chunk.flora].forEach((buf,i)=>{
+            const part=batch(buf,i,far);
+            if (part) group.add(part);
+        });
+        scene.add(group);
+        return group;
+    }
+    function remove(group) {
+        scene.remove(group);
+        for (const part of group.children) {
+            part.geometry.setIndex(null); // compartilhado entre chunks
+            part.geometry.dispose();
+        }
+    }
+    return {renderer,scene,camera,add,remove,uniforms:shared};
+}
+
+const SKY=/* glsl */`
+varying vec3 ray;
+uniform float cloudTime;
+void main(){
+    vec3 d=normalize(ray);
+    vec3 horizon=haze(d);
+    float up=max(0.,d.y);
+    float dotSun=max(0.,dot(d,sun));
+    vec3 color=mix(horizon,mix(vec3(.028,.036,.118),vec3(.20,.55,.86),day),smoothstep(.0,.88,pow(up,.74)));
+    if(up>.02 && depth<.999 && waterline<.5) {
+        vec2 cell=d.xz/up*120.;
+        float star=step(.998,hash2(floor(cell)))*(1.-smoothstep(.04,.27,length(fract(cell)-.5)));
+        color+=star*(1.-day);
+        vec2 light=vec2(dot(d,normalize(cross(sun,vec3(0,1,0)))),d.y-sun.y);
+        float disk=1.-smoothstep(.037,.039,max(abs(light.x),abs(light.y)));
+        color+=vec3(1.,.75,.45)*pow(dotSun,28.)*.28;
+        color=mix(color,mix(vec3(.8,.93,1.),vec3(1.,1.,.84),day),disk*step(.9,dotSun));
+        vec2 p=(cameraPosition.xz+d.xz/up*110.+vec2(cloudTime*1.1,0.))/26.;
+        vec2 q=floor(p*4.)/4.;
+        float clouds=hash2(floor(q*.51))*0.62+hash2(floor(q))*0.26+hash2(floor(q*2.))*.12;
+        vec3 cloud=mix(vec3(.22,.25,.40),mix(vec3(.91,.93,.98),vec3(1.,.995,.95),step(.69,clouds)),day);
+        color=mix(color,cloud,step(.61,clouds)*smoothstep(.04,.26,up)*.93);
+    }
+    gl_FragColor=vec4(mix(color,horizon,max(depth,waterline)),1.);
+}
+`;
+
+const VERTEX=/* glsl */`
+attribute float meta;
+uniform float clock;
+uniform bool wind;
+uniform vec3 lamps[6];
+uniform int count;
+varying float glow;
+varying vec3 wp;
+varying vec2 tileUV;
+varying float brightness;
+flat varying float tile;
+void main(){
+    int c=gl_VertexID%4;
+    tileUV=vec2(c==1||c==2?1.:0.,c<2?1.:0.);
+    tile=mod(meta,256.);
+    brightness=mod(floor(meta/256.),256.)/255.;
+    wp=(modelMatrix*vec4(position,1.)).xyz;
+    glow=0.;
+    #ifndef DISTANT
+    if (distance(wp,cameraPosition)<44.) {
+        for(int i=0;i<count;i++) {
+            vec3 v=wp-lamps[i];
+            glow=max(glow,1.-smoothstep(0.,55.,dot(v,v)));
+        }
+    }
+    #endif
+    #ifdef FLORA
+    if(wind && c>=2 && tile!=28.) wp.x+=.05*sin(clock*2.+wp.z*.6+wp.x);
+    #endif
+    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+}
+`;
+
+const FRAGMENT=/* glsl */`
+uniform sampler2D atlas;
+uniform bool cutout,wave;
+varying float glow;
+varying vec3 wp;
+varying vec2 tileUV;
+varying float brightness;
+flat varying float tile;
+void main(){
+    vec3 ray=wp-cameraPosition;
+    float dist=length(ray);
+    vec3 direction=ray/max(.01,dist);
+    float alpha=1.;
+    vec3 col;
+    #ifdef WATER
+        float t=wave ? clock : 0.;
+        vec2 px=floor(wp.xz*12.)/12.;
+        float ripple=sin(px.x*1.26+t*1.2+sin(px.y*.9))*sin(px.y*3.3-t*.87);
+        float waves=hash2(floor(vec2(px.x*1.6,px.y*4.)+ripple*.32));
+        float fresnel=pow(1.-abs(direction.y),3.);
+        float flash=pow(max(0.,dot(reflect(direction,vec3(0,1,0)),sun)),18.);
+        col=mix(vec3(.04,.72,.69),vec3(.06,.41,.69),.5+.34*sin(wp.z*.11+wp.x*.04)+.14*cos(wp.x*.14-wp.z*.09));
+        col=mix(col,haze(direction),.09+.45*fresnel)+ripple*.024+waves*.023;
+        col+=vec3(1.,.97,.85)*smoothstep(.92-.23*flash,1.,waves)*smoothstep(.32,.89,ripple)*(.39+flash);
+        alpha=.78+.14*fresnel;
+        col*=mix(vec3(.18,.29,.47),vec3(1.),day);
+    #else
+        vec2 uv=(vec2(mod(tile,16.),floor(tile/16.))*32.+.5+31.*tileUV)/512.;
+        float lod=clamp(log2(max(length(dFdx(tileUV)),length(dFdy(tileUV)))*31.)-.2,0.,5.);
+        vec4 tex=textureLod(atlas,uv,lod);
+        #ifdef FLORA
+        if (tex.a<.38) discard;
+        #endif
+        col=tex.rgb;
+        bool leaf=tile==20.||tile==21.||tile==185.;
+        #ifndef DISTANT
+        if(leaf && cutout && dist<32. && hash2(floor(tileUV*16.))<.095*(1.-smoothstep(15.,32.,dist))) discard;
+        #endif
+        float variation=sin(wp.x*.36+wp.z*.23)*.05+cos(wp.z*.4-wp.x*.29)*.04;
+        if(leaf || tile==0.) col*=vec3(1.08+variation,1.08+variation,.91);
+        if(tile==185.) col=mix(col,vec3(1.,.68,.79),.19)+vec3(.13,.07,.095)+variation*.55;
+        float lamp=(1.-smoothstep(1.,14.,dist));
+        float sky=brightness;
+        vec3 lit=mix(vec3(.27,.36,.58),vec3(1.09,1.025,.96),day)*sky;
+        lit=max(lit,vec3(.12,.13,.18)+vec3(.89,.66,.41)*lamp*(.36+.64*max(depth,1.-day)));
+        lit+=vec3(1.,.54,.19)*glow*mix(.96,.41,day*(1.-depth));
+        col=pow(max(vec3(0.),col*lit),vec3(.93));
+        if(tile==28.) col=max(col,tex.rgb);
+    #endif
+    float fog=smoothstep(48.,248.,dist);
+    fog=mix(fog,smoothstep(10.,83.,dist),depth);
+    fog=mix(fog,smoothstep(1.,17.,dist),waterline);
+    gl_FragColor=vec4(mix(col,haze(direction),fog),alpha);
+}
+`;

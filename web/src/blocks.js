@@ -1,0 +1,16 @@
+export const tiles = {
+    1:0,2:2,3:3,4:4,5:5,6:6,7:8,8:10,9:11,10:12,11:13,12:14,13:15,14:17,15:19,16:20,17:21,
+    19:23,20:24,23:27,24:28,28:35,29:36,30:37,31:38,46:41,47:42,55:184,56:185,62:235,64:237,65:238,66:239
+};
+export const names = {
+    1:'Grama',2:'Terra',3:'Rocha',4:'Areia',5:'Cascalho',6:'Neve',7:'Arenito',
+    8:'Carvão',9:'Ferro',10:'Ouro',11:'Diamante',12:'Cobre',13:'Tronco',14:'Pinheiro',15:'Tábuas',
+    16:'Folhas',17:'Acículas',19:'Tijolos',20:'Vidro',23:'Água',24:'Tocha',28:'Rocha matriz',
+    29:'Papoula',30:'Margarida',31:'Capim',46:'Deborita',47:'Platina',
+    55:'Cerejeira',56:'Flores de cerejeira',62:'Reboco',64:'Viga',65:'Pedra rústica',66:'Telhas'
+};
+export const plant = id => id===24 || (id>=29 && id<=31);
+export const solid = id => !!id && id!==23 && !plant(id);
+export const leaf = id => id===16 || id===17 || id===56;
+export const key = (x,z) => x+','+z;
+export const blockIndex = (x,y,z,min) => (y-min)*256+(z&15)*16+(x&15);

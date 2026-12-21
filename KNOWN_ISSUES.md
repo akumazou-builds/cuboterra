@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## 0.1.4 · navegador
+
+O protótipo requer WebGL 2 e teclado com mouse. As edições de blocos são temporárias. Não há importação dos mundos nativos, inventário completo, combate, áudio ou rede. O recorte vertical das galerias e a troca de regiões ainda precisam de testes extensos em voo. Os [testes curtos no Edge](web/README.md) medem o cenário carregado. Não garantem 200 FPS em partida ou em monitores de outra frequência.
+
 ## Polimento da 0.1.3.9
 
 A meta de 200 FPS em paisagens abertas permanece em aberto. O [diagnóstico com a fila final](DESEMPENHO_0.1.3.9.md) registrou de 6,11 a 6,34 ms de GPU por quadro nas medianas da vista aérea. A separação das bases das copas pode aumentar as chamadas de desenho ao caminhar sob as árvores. Falta medir esse cenário em uma partida prolongada.

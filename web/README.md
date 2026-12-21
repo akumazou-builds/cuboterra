@@ -1,0 +1,89 @@
+# Cuboterra 0.1.4 · Mundo Vivo no navegador
+
+A versão experimental usa Three.js r180 e WebGL 2. O arquivo `dist/index.html` contém jogo, texturas, biblioteca e gerador. Abra no navegador de um computador com mouse e teclado ou sirva o arquivo por HTTP. Funciona offline. O aplicativo do Godot e os mundos do jogador continuam separados.
+
+O mundo tem 768 blocos de altura, de Y = −256 até 511. A clareira liga o chalé à entrada da mina. A descida em espiral atravessa cinco níveis de galerias com vigas, passarelas e veios de sete minérios. No mirante há uma costa com enseadas e ilhas. As árvores têm galhos, copas distintas e pétalas de cerejeira. De dia aparecem borboletas perto das flores. À noite, vaga-lumes.
+
+## Como jogar
+
+| Controle | Ação |
+| --- | --- |
+| Clique na cena | Capturar o mouse |
+| WASD, mouse ou setas | Andar e olhar |
+| Espaço e Shift | Pular e correr, ou subir e descer em voo |
+| F | Alternar voo |
+| Botão esquerdo ou E | Minerar |
+| 1–7 ou roda, depois botão direito ou Q | Selecionar uma ferramenta ou bloco e construir |
+| R, I, G, V | Ir para clareira, mirante, mina ou vista aérea |
+| N | Alternar dia e noite |
+| Esc, F3 | Pausa e opções, dados de desempenho |
+
+As opções de recorte de folhas, insetos e pétalas, ondas e vento ficam no navegador se o armazenamento local estiver disponível. As edições de blocos duram apenas nesta sessão, mesmo ao viajar e voltar. A barra tem recursos de construção livres. A contagem coletada é informativa. Ainda faltam inventário de sobrevivência, receitas, combate com arco, fauna completa, áudio, rede e leitura dos saves do Godot. A navegação por toque e uma partida longa ainda precisam de validação.
+
+## O que a comparação mostrou
+
+**Manter o Godot como base do jogo completo e desenvolver a edição web em paralelo.** Nos testes com a mesma geometria não houve vantagem consistente para o Three.js. No novo mundo, agrupar superfícies e reduzir o trabalho por quadro trouxe um resultado promissor para o navegador. A mesma técnica merece um teste na versão nativa.
+
+### Mesma cena nos dois motores
+
+Windows, RX 7600, Godot 4.8 Compatibility OpenGL e Edge 159.0.4402.72 com ANGLE Direct3D 11. GPU real, Godot em janela fora da tela e Edge sem janela em perfil temporário, usando Playwright 1.62.1. As duas capturas usam 1920 × 1080, MSAA 4× e a seed 121126 da revisão `1cd1192`. A câmera fica em (8,5 / 95,62 / 8,5), inclinação −0,19 rad, FOV vertical 109°. São 16 chunks de raio, 365 regiões do horizonte carregadas e estilo Bonito.
+
+O Godot criou a cena. Um único recorte conservador reuniu as superfícies do terreno necessárias aos ângulos do teste. O navegador reutilizou as posições, índices, cores, atlas com mipmaps, máscara, instâncias de flores e os cálculos dos shaders do Godot. O índice foi invertido para a convenção de faces do WebGL. A fase da água foi fixada. Os dois lados desenharam **1.264 chamadas e 1.177.126 triângulos em todos os quadros**. A diferença absoluta média da captura fixa foi de 0,83 no vermelho, 0,75 no verde e 0,62 no azul, em uma escala de 0 a 255.
+
+O teste mede o desenho do terreno. Ambos usam fundo liso, sem interface, entidades, simulação, geração ou atualização de chunks durante a medição. O comparador não reproduz uma partida completa. A câmera percorre os mesmos ângulos por quadro, em 144 quadros fixos e outros 144 em giro de ±0,12 radiano após aquecimento.
+
+| Execução | FPS fixo | p50 / p95 do quadro em ms | FPS em giro | p50 / p95 do quadro em ms |
+| --- | ---: | ---: | ---: | ---: |
+| Godot sem limite | 133,2 | 7,26 / 10,09 | 128,9 | 7,44 / 11,25 |
+| Edge sem limite solicitado | 106,1 | 9,20 / 13,10 | 118,3 | 8,20 / 11,30 |
+| Edge padrão | 124,1 | 7,80 / 10,30 | 133,2 | 7,30 / 9,90 |
+
+Os drivers e a apresentação dos quadros diferem. O Edge padrão chegou a superar a execução com os limites desligados. Uma rodada breve por configuração não permite distinguir com confiança variações de carga, driver e agendamento. O arquivo `dist/comparar.html` incorpora os dados da cena e permite repetir a parte web. Seu SHA-256 interno verifica a geometria antes da execução.
+
+### Mundo Vivo jogável
+
+O gerador web usa a mesma semente numérica, com outro algoritmo, outras montanhas e cavernas. O FOV é de 74° e o horizonte é formado pelos próprios 16 chunks, sem as 365 regiões externas do Godot. **Não dividir os FPS abaixo pelos FPS da tabela anterior para calcular ganho de motor.**
+
+Mesma placa, 1080p, MSAA 4×, 797 colunas completas de dados no raio circular de 16 chunks, opções visuais ligadas. Cada ponto recebeu 40 quadros para aquecer e 120 para medir. As câmeras ficaram paradas, inclusive na posição aérea. A simulação e as animações ficaram ativas.
+
+| Vista | Chamadas antes → depois | FPS antes do agrupamento | FPS sem limite, duas rodadas | p95 da segunda em ms | FPS com o Edge padrão |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Clareira | 585 → 247 | 254,7 | 449,6 e 459,8 | 3,7 | 144,0 |
+| Mirante | 605 → 253 | 176,3 | 348,7 e 349,1 | 4,6 | 144,0 |
+| Vista aérea | 632 → 252 | 181,1 | 323,6 e 337,2 | 4,0 | 143,8 |
+
+A versão final ficou pronta em aproximadamente 3,1 a 3,5 s no servidor local, com os 797 chunks. O teste sem limite usa parâmetros de diagnóstico apenas na sessão descartável. A taxa de [requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame) costuma acompanhar a atualização da tela. Os números são intervalos entre quadros do aplicativo, sem medir o que chegou fisicamente ao monitor. Faltam medições sustentadas em movimento, com outras placas e em navegadores diferentes.
+
+## Como o terreno cabe no orçamento
+
+- Um Worker gera os dados e constrói as malhas em segundo plano. A fila dá prioridade à vizinhança imediata e à direção de movimento. Os dados verticais usam índices relativos ao limite inferior.
+- A superfície inclui a base das colunas vizinhas. Perto do jogador há uma faixa adicional de cavernas que acompanha a altitude. Cada vértice usa oito bytes e os índices são compartilhados.
+- Chunks distantes formam lotes 2 × 2. Uma variante do shader evita o descarte de folhas além do alcance do recorte. Retângulos de água no mesmo nível compartilham faces, com ondas em coordenadas mundiais.
+- As sombras das copas ficam na malha. Até seis tochas próximas contribuem por vértice. Borboletas, pétalas e vaga-lumes usam instâncias locais. O raio de carregamento permanece em 16.
+
+## Reproduzir
+
+Use Node 24 e pnpm com o repositório completo. O atlas original de Cuboterra vem de `../scripts/voxel/atlas_data.gd`. O HTML gerado incorpora a licença MIT do Three.js. Execute dentro de `web`.
+
+```powershell
+pnpm install --frozen-lockfile
+node --test tests/*.test.mjs
+node build.mjs
+```
+
+A automação opcional requer Playwright disponível para o Node e Microsoft Edge instalado. Para repetir a comparação nativa, primeiro importe o projeto com Godot Standard 4.8 no Windows. O script usa uma cópia descartável dentro de `web/dist`, redireciona os perfis locais e impede a captura do mouse do sistema. Ajuste o caminho do executável.
+
+```powershell
+./bench/native.ps1 -Godot "C:/Godot/Godot_v4.8-stable_win64.exe"
+node build.mjs --bench
+node bench/measure.cjs --uncapped
+node bench/measure.cjs
+node bench/playtest.cjs
+node bench/live.cjs
+node bench/live.cjs --normal
+node bench/check.cjs
+```
+
+Os 11 testes de dados validam geração, limites, caminho até Y = −225, minérios, acesso ao abrigo, ilhas, copas, água e lotes. O teste automatizado no Edge cobre as quatro vistas, dia e noite, voo, movimento, mouse capturado, quebra e colocação de bloco, pausa, efeitos, F3 e redimensionamento. As capturas foram inspecionadas. Ainda falta avaliação humana da experiência.
+
+Para distribuir apenas o jogo, copie `dist/index.html`. Não publique a pasta de testes, os perfis temporários ou a cena bruta.

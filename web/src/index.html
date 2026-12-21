@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuboterra · Mundo Vivo</title>
+<style>
+:root{--ink:#17292b;--cream:#fff6d8;--gold:#ffe39b;--mint:#c0f496;--s:clamp(34px,5.6vw,59px)}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;user-select:none;font:600 14px 'Segoe UI',sans-serif;color:var(--cream);background:#243e45}
+canvas,#screen,#loading,#pause{position:fixed;inset:0;width:100%;height:100%}
+canvas{outline:0;cursor:crosshair}
+#screen{pointer-events:none;text-shadow:0 2px 2px #13252ccc;background:linear-gradient(#0a1e362e,transparent 19%,transparent 77%,#091b2e3b)}
+#brand{position:absolute;top:23px;left:29px;display:flex;align-items:center;gap:13px}
+#brand strong{font:900 22px/1.05 'Arial Black','Segoe UI',sans-serif;letter-spacing:.065em;color:#fffae8;text-shadow:0 3px 0 #213a42,2px 2px 0 #213a42,-1px -1px #213a42}
+#brand small{display:block;margin-top:5px;letter-spacing:.17em;font:bold 11px monospace;color:#fff0c0}
+#status{position:absolute;right:24px;top:24px;display:flex;align-items:center;gap:10px}
+#stats,#gear,#help{background:#13252cca;border:2px solid #ffffff4d;box-shadow:0 3px 0 #12242cc7;padding:8px 12px;border-radius:5px;color:#fffce6}
+#stats{font:bold 14px monospace}
+button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}
+#gear,#help{height:37px;min-width:38px;padding:4px 8px;font-size:19px}
+#help{position:absolute;right:25px;bottom:30px}
+#gear:hover,#help:hover{background:#365653}
+#debug{position:absolute;top:78px;right:24px;text-align:right;font:14px/1.65 Consolas,monospace;background:#10232ddb;padding:10px 14px}
+#aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 1px #13252c)}
+#aim:before,#aim:after{content:'';background:white;position:absolute;left:-8px;top:-1px;width:16px;height:2px}
+#aim:after{transform:rotate(90deg)}
+#location{position:absolute;left:26px;bottom:29px;font:bold 13px/1.65 Consolas,monospace}
+#location strong{display:block;font-size:16px;font-family:'Segoe UI',sans-serif}
+#tools{position:absolute;left:50%;bottom:23px;transform:translateX(-50%);text-align:center}
+#tip,#notice{white-space:nowrap;display:inline-block;margin-bottom:11px;padding:6px 12px;background:#0c2129b8;border-radius:4px;font-size:13px}
+#notice{position:absolute;top:17%;left:50%;transform:translateX(-50%);font-size:17px}
+#bar{display:flex;gap:3px;padding:5px;background:#17212bdd;box-shadow:0 4px #131927;border-radius:5px}
+.slot{width:var(--s);height:var(--s);position:relative;background:linear-gradient(#6c6556cc,#494b42cc);border:2px solid #958c78;border-bottom:4px solid #302f2c;box-shadow:inset 0 2px #ffffff24;display:grid;place-items:center}
+.slot.active{border-color:#fff3ae;outline:2px solid #ffcb6b;background:#947646;z-index:2;transform:translateY(-4px)}
+.slot label{position:absolute;top:0;left:3px;font:bold 11px monospace;color:#fff5cf}
+.cube,.tool{width:calc(var(--s)*.55);height:calc(var(--s)*.55);position:relative;display:block;filter:drop-shadow(0 3px 1px #14191166)}
+.tool{width:calc(var(--s)*.74);height:calc(var(--s)*.74);image-rendering:pixelated}
+.cube i{position:absolute;display:block;transform-origin:0 0;top:0;left:50%;width:100%;height:100%;image-rendering:pixelated}
+.cube i:first-child{transform:matrix(.52,.26,-.52,.26,0,0)}
+.cube i:nth-child(2){top:26%;left:-2%;transform:matrix(.52,.26,0,.63,0,0);filter:brightness(.86)}
+.cube i:nth-child(3){top:52%;transform:matrix(.52,-.26,0,.63,0,0);filter:brightness(.65)}
+#brand .cube{width:39px;height:39px}
+#pause,#loading{display:grid;place-items:center;background:#1025308c;backdrop-filter:blur(6px);z-index:3}
+[hidden]{display:none!important}
+article{width:min(450px,95vw);background:var(--ink);padding:23px 26px;box-shadow:0 6px #0c161b;border:3px solid #758477;border-radius:7px;max-height:95vh;overflow:auto}
+h1{font-size:25px;letter-spacing:.02em;margin:0 0 8px}
+article small{color:var(--mint);font:bold 12px monospace;letter-spacing:.09em}
+article p{line-height:1.55;color:#dbdfdb}
+article label{display:flex;justify-content:space-between;border-top:1px solid #ffffff26;padding:7px 0}
+input{accent-color:var(--mint);width:17px;height:17px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+article button{padding:9px;background:#39534e;border:1px solid #6d887e;border-bottom:3px solid #0b1b1c;border-radius:4px}
+article button:hover{filter:brightness(1.2)}
+#resume{background:var(--mint);color:#142c28;width:100%;margin-top:9px}
+#progress{height:7px;background:#10212a;margin:14px auto;width:100%}
+#progress i{display:block;background:var(--mint);height:7px;width:0}
+@media(max-width:900px){#location{top:80px;bottom:auto}#brand{left:16px}#help{bottom:108px;right:18px}#tip{font-size:11px}#status{right:15px}}
+@media(max-width:540px){#brand strong{font-size:15px}#brand small{font-size:8px}#brand .cube{display:none}#location{display:none}#tip{white-space:normal}#debug{font-size:11px}#bar{gap:1px}}
+</style>
+</head>
+<body>
+<canvas tabindex="0" aria-label="Mundo de Cuboterra"></canvas>
+<div id="screen">
+<div id="brand"><div><strong>CUBOTERRA</strong><small>MUNDO VIVO · 0.1.4</small></div></div>
+<div id="status"><span id="stats">… FPS</span><button id="gear" aria-label="Opções" title="Opções (Esc)">⚙</button></div>
+<div id="aim"></div><div id="notice" hidden></div><pre id="debug" hidden></pre>
+<div id="location"><strong id="place"></strong><span id="coords"></span></div>
+<div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="bar"></div></div>
+<button id="help" aria-label="Ajuda" title="Controles">?</button>
+</div>
+<div id="pause" hidden><article>
+<small>CUBOTERRA &nbsp; / &nbsp; MUNDO VIVO</small><h1>Pausa</h1>
+<p>WASD para andar, Espaço para pular, Shift para correr. F ativa o voo. Suba com Espaço e desça com Shift.</p>
+<p>Olhe com o mouse ou as setas. Quebre com o botão esquerdo ou E e construa com o direito ou Q. Use a roda ou 1–7 para trocar de bloco. N alterna o dia e a noite. F3 mostra o desempenho.</p>
+<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button></nav>
+<label>Folhas com transparência<input type="checkbox" id="cutout" checked></label>
+<label>Borboletas, pétalas e vaga-lumes<input type="checkbox" id="life" checked></label>
+<label>Movimento da água<input type="checkbox" id="wave" checked></label>
+<label>Vento e movimento das nuvens<input type="checkbox" id="wind" checked></label>
+<p>Versão de teste · Seed 121126 · As alterações no mundo duram até fechar ou recarregar esta página.</p>
+<button id="resume">Continuar</button>
+</article></div>
+<div id="loading"><article><small>CUBOTERRA &nbsp; / &nbsp; WEBGL 2</small><h1>Mundo Vivo</h1><div id="progress"><i></i></div><span id="loadText">Preparando as ilhas…</span></article></div>
+<!--bundle-->
+</body>
+</html>

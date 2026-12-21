@@ -1,5 +1,7 @@
 # Cuboterra 0.1.3.9 · fase 9 aberta nos fontes
 
+Na branch local `dev/0.1.4`, [Mundo Vivo](web/README.md) é uma edição web experimental com arquipélago, cerejeiras, mina e construção livre. O comparador reproduz a geometria aérea de `1cd1192`. O projeto nativo e os saves permanecem em 0.1.3.9. A pasta `web` é ignorada pelo importador do Godot.
+
 Em `perf/vista-aerea`, a geração, a montagem de malhas e o envio ao renderizador usam o movimento recente. A superfície distante e o terreno completo têm ordens verticais próprias. O jogo mantém o raio configurado, os orçamentos por quadro e os formatos de mundo. Os testes de direção, orçamento e cobertura estão em `tools/check_phase3.gd`.
 
 A branch local `perf/0.1.3.9` acrescenta oclusão de terreno e reduz o trabalho da fila de envio durante giros. Consulte as [medições no Windows](DESEMPENHO_0.1.3.9.md). A branch de desempenho parte da revisão descrita abaixo.

@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Mundo Vivo 0.1.4
+
+Medir deslocamento contínuo entre a costa e a mina, tempo de carregamento e memória depois de várias viagens. Avaliar o agrupamento de superfícies no Godot com o mesmo comparador. Antes de migrar mundos, definir persistência versionada das edições, verificar compatibilidade de IDs e decidir como portar inventário, arco, áudio e rede.
+
 ## Próxima validação da 0.1.3.9
 
 Comparar o custo de agrupar superfícies opacas e reduzir a geometria sobreposta do horizonte. Medir tempo de GPU, CPU de renderização e chamadas por quadro. Conferir os pixels e a ordem de transparência de água e vidro.

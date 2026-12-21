@@ -1,0 +1,103 @@
+import { key, blockIndex } from './blocks.js';
+import { MIN_Y, MAX_Y } from './terrain.js';
+import { distantRegions } from './regions.js';
+
+export function createWorld(stage,fail) {
+    const url=URL.createObjectURL(new Blob([WORKER_SOURCE],{type:'text/javascript'}));
+    const worker=new Worker(url);
+    URL.revokeObjectURL(url);
+    worker.onerror=e=>fail(e.message || 'Falha ao gerar terreno');
+    const regions=distantRegions(stage);
+    const chunks=new Map(), pending=new Set(), dirty=new Set();
+    let wanted=new Map(), queue=[], cx,cz,band,heading,revision=0;
+    function remove(ch) {
+        if (ch.group) stage.remove(ch.group);
+        else regions.update(ch,false);
+    }
+    function pump() {
+        while (queue.length && pending.size<4) {
+            const job=queue.pop();
+            if (pending.has(job.k)) continue;
+            dirty.delete(job.k);
+            pending.add(job.k);
+            worker.postMessage(job);
+        }
+    }
+    function sort(yaw) {
+        heading=yaw;
+        const dx=-Math.sin(yaw),dz=-Math.cos(yaw);
+        for (const job of queue) {
+            const along=dx*(job.x-cx)+dz*(job.z-cz);
+            job.cost=job.dist<2.1 ? job.dist : job.dist-.49*along+2;
+        }
+        queue.sort((a,b)=>b.cost-a.cost);
+    }
+    function update(pos,yaw,force=false) {
+        const x=Math.floor(pos.x/16),z=Math.floor(pos.z/16);
+        const b=32*Math.round((pos.y-16)/32)+16;
+        if (!force && x===cx && z===cz && b===band) {
+            if (queue.length && Math.cos(yaw-heading)<.87) sort(yaw);
+            return;
+        }
+        cx=x;cz=z;band=b;
+        worker.postMessage({type:'trim',x,z});
+        wanted=new Map();
+        queue=[];
+        for(let i=-16;i<=16;i++) for(let j=-16;j<=16;j++) {
+            const dist=Math.hypot(i,j);
+            if (dist>16) continue;
+            const k=key(cx+i,cz+j);
+            const job={k,x:cx+i,z:cz+j,band:dist<=5 ? band:null,dist};
+            wanted.set(k,job);
+            if (!pending.has(k) && (dirty.has(k) || chunks.get(k)?.band!==job.band)) queue.push(job);
+        }
+        for(const [k,ch] of chunks) if (!wanted.has(k)) {
+            remove(ch);
+            chunks.delete(k);
+            dirty.delete(k);
+        }
+        sort(yaw);
+        pump();
+    }
+    worker.onmessage=({data})=>{
+        const {k,band,anchors,blocks,x,z}=data;
+        pending.delete(k);
+        const job=wanted.get(k);
+        if (job) {
+            if (job.band!==band || dirty.has(k)) queue.push(job);
+            else {
+                if (chunks.has(k)) remove(chunks.get(k));
+                if (blocks) {
+                    chunks.set(k,{band,anchors,blocks,x,z,group:stage.add(data)});
+                    revision++;
+                } else {
+                    regions.update(data,true);
+                    chunks.set(k,data);
+                }
+            }
+        }
+        pump();
+    };
+    function chunkAt(x,z) { return chunks.get(key(Math.floor(x/16),Math.floor(z/16))); }
+    function block(x,y,z) {
+        if (y<MIN_Y) return 28;
+        if (y>MAX_Y) return 0;
+        return chunkAt(x,z)?.blocks?.[blockIndex(x,y,z,MIN_Y)] ?? 28;
+    }
+    function edit(x,y,z,id) {
+        const ch=chunkAt(x,z);
+        if (y<=MIN_Y || y>MAX_Y || !ch?.blocks || block(x,y,z)===28) return false;
+        const index=blockIndex(x,y,z,MIN_Y);
+        ch.blocks[index]=id;
+        worker.postMessage({type:'edit',k:key(ch.x,ch.z),index,id});
+        dirty.add(key(ch.x,ch.z));
+        if ((x&15)===0) dirty.add(key(ch.x-1,ch.z));
+        if ((x&15)===15) dirty.add(key(ch.x+1,ch.z));
+        if ((z&15)===0) dirty.add(key(ch.x,ch.z-1));
+        if ((z&15)===15) dirty.add(key(ch.x,ch.z+1));
+        update(stage.camera.position,stage.camera.rotation.y,true);
+        return true;
+    }
+    return {chunkAt,block,edit,update,flush:regions.flush,get revision(){return revision},
+        get count(){return chunks.size},get ready(){return regions.empty && !pending.size && !queue.length && chunks.size===797}};
+}
