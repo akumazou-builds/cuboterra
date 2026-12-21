@@ -10,7 +10,6 @@ const SOUTH := 4
 const WEST := 8
 const PORT_MASK := 15
 const TRACK_HEIGHT := 0.105
-const CART_SEAT := Vector3(0, 0.40, 0)
 const GAUGE_HALF := 0.192
 const RAIL_HALF := 0.027
 const PORTS := [NORTH, EAST, SOUTH, WEST]

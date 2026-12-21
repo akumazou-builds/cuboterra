@@ -34,6 +34,9 @@ func _ready() -> void:
     _build_interface(_page(tabs, "Interface"))
     _build_audio(_page(tabs, "Áudio"))
     _build_game(_page(tabs, "Jogo"))
+    # A captura pertence somente à aba de controles visível.
+    tabs.tab_changed.connect(func(_index: int) -> void: _cancel_rebind())
+    visibility_changed.connect(_cancel_rebind)
     var back: Button = UI.button("Voltar", 180.0, 42.0)
     back.pressed.connect(_on_back)
     root.add_child(back)
@@ -309,7 +312,7 @@ func _cancel_rebind() -> void:
 
 
 func _input(event: InputEvent) -> void:
-    if _rebind_action == "":
+    if _rebind_action == "" or not is_visible_in_tree():
         return
     var k := event as InputEventKey
     if k == null or not k.pressed or k.echo:

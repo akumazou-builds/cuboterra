@@ -1,7 +1,7 @@
 extends RefCounted
 ## Verifica uma bacia carregada e escolhe um duelo transitável. Não gera
 ## terreno, não altera água, não conserva estado nem consulta por quadro.
-const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
+const Ground = preload("res://scripts/voxel/arena_ground.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const Lake = preload("res://scripts/voxel/silent_lake_plan.gd")
 
@@ -26,7 +26,9 @@ static func resolve(world: Node, lake_plan: Dictionary) -> Dictionary:
     var cross := Vector3i(-along.z, 0, along.x)
     var extent := along.abs() * Lake.HALF.x + cross.abs() * Lake.HALF.y
     var outside := extent + Vector3i(1, 0, 1)
-    if not _ready(world, center - outside, center + outside):
+    var middle := Vector2i(center.x, center.z)
+    var radius := Vector2i(outside.x, outside.z)
+    if not Ground.chunks_active(world, middle - radius, middle + radius):
         return {}
 
     var boss := center + along * Lake.HALF.x
@@ -70,14 +72,6 @@ static func resolve(world: Node, lake_plan: Dictionary) -> Dictionary:
     }
 
 
-static func _ready(world: Node, low: Vector3i, high: Vector3i) -> bool:
-    for z in range(low.z >> 4, (high.z >> 4) + 1):
-        for x in range(low.x >> 4, (high.x >> 4) + 1):
-            if not world.is_simulation_active(x << 4, z << 4):
-                return false
-    return true
-
-
 static func _wet_basin(world: Node, center: Vector3i, along: Vector3i, cross: Vector3i) -> bool:
     for a in range(-3, 4):
         for b in range(-2, 3):
@@ -87,7 +81,7 @@ static func _wet_basin(world: Node, center: Vector3i, along: Vector3i, cross: Ve
             var cell := center + along * a + cross * b
             if _block(world, cell - Vector3i.UP) != Ids.WATER or _block(world, cell - Vector3i.UP * 2) != Ids.WATER:
                 return false
-            if not _firm(_block(world, cell - Vector3i.UP * 3)):
+            if not Ground.firm(_block(world, cell - Vector3i.UP * 3)):
                 return false
             if _block(world, cell) != Ids.AIR or _block(world, cell + Vector3i.UP) != Ids.AIR:
                 return false
@@ -105,16 +99,7 @@ static func _can_step_out(world: Node, dry_cell: Vector3i) -> bool:
 
 
 static func _dry_pad(world: Node, cell: Vector3i, headroom: int = 2) -> bool:
-    if not _firm(_block(world, cell - Vector3i.UP)):
-        return false
-    for y in headroom:
-        if _block(world, cell + Vector3i.UP * y) != Ids.AIR:
-            return false
-    return true
-
-
-static func _firm(id: int) -> bool:
-    return id in Anchor.NATURAL_FLOORS and id not in [Ids.SAND, Ids.GRAVEL]
+    return Ground.dry(world, Vector2i(cell.x, cell.z), cell.y, headroom)
 
 
 static func _block(world: Node, cell: Vector3i) -> int:

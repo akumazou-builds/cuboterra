@@ -2,6 +2,7 @@ extends Node3D
 ## Sentinela de magnetita, carvão e cobre: martelos e placas que protegem o núcleo.
 signal fall_finished
 
+const BossSurface = preload("res://scripts/entities/boss_surface.gd")
 const CHARCOAL := Color("#353236")
 const MAGNETITE := Color("#56515a")
 const GRAY := Color("#777076")
@@ -173,7 +174,7 @@ static func _build() -> void:
     mat.vertex_color_is_srgb = true
     mat.roughness = 0.97
     mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-    var s := _surface(mat)
+    var s := BossSurface.triangles(mat)
     for side in [-1.0, 1.0]:
         _box(s, Vector3(side * 0.379, 0.095, -0.08), Vector3(0.48, 0.19, 0.68), CHARCOAL)
         _box(s, Vector3(side * 0.38, 0.25, 0.06), Vector3(0.38, 0.28, 0.49), MAGNETITE)
@@ -181,7 +182,7 @@ static func _build() -> void:
     _box(s, Vector3(0.0, 0.37, 0.04), Vector3(0.96, 0.29, 0.51), SLAG)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.0, 0.54, 0.025), Vector3(1.17, 0.99, 0.64), MAGNETITE)
     _box(s, Vector3(0.0, 0.20, 0.03), Vector3(1.23, 0.17, 0.60), CHARCOAL)
     _box(s, Vector3(0.0, 1.05, 0.043), Vector3(1.12, 0.24, 0.62), GRAY)
@@ -196,7 +197,7 @@ static func _build() -> void:
         _box(s, Vector3(vent * 0.141, 0.775, 0.370), Vector3(0.063, 0.155, 0.017), SCALE)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.0, 0.12, 0.0), Vector3(0.76, 0.33, 0.58), MAGNETITE)
     _box(s, Vector3(0.0, 0.30, 0.01), Vector3(0.64, 0.16, 0.51), GRAY)
     _box(s, Vector3(0.0, 0.39, 0.043), Vector3(0.44, 0.08, 0.41), SLAG)
@@ -207,14 +208,14 @@ static func _build() -> void:
     _box(s, Vector3(-0.195, 0.078, -0.294), Vector3(0.194, 0.027, 0.026), SCALE)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3.ZERO, Vector3(0.51, 0.45, 0.12), RUST)
     _box(s, Vector3(0.0, 0.014, -0.086), Vector3(0.39, 0.32, 0.08), CORE)
     _box(s, Vector3(0.0, 0.015, -0.129), Vector3(0.32, 0.083, 0.04), CORE_EDGE)
     _box(s, Vector3(0.0, 0.015, -0.133), Vector3(0.086, 0.225, 0.047), CORE_EDGE)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.0, -0.12, 0.0), Vector3(0.28, 0.33, 0.32), MAGNETITE)
     _box(s, Vector3(0.0, -0.37, -0.06), Vector3(0.34, 0.19, 0.37), COPPER)
     _box(s, Vector3(0.0, -0.58, -0.16), Vector3(0.54, 0.40, 0.53), CHARCOAL)
@@ -225,20 +226,13 @@ static func _build() -> void:
     _box(s, Vector3(0.009, -0.601, -0.455), Vector3(0.151, 0.056, 0.029), SCALE)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.19, 0.27, 0.0), Vector3(0.39, 0.56, 0.115), CHARCOAL)
     _box(s, Vector3(0.189, 0.27, -0.064), Vector3(0.35, 0.36, 0.086), RUST)
     _box(s, Vector3(0.31, 0.312, -0.118), Vector3(0.097, 0.31, 0.052), COPPER)
     _box(s, Vector3(0.095, 0.27, -0.127), Vector3(0.064, 0.085, 0.048), BRONZE)
     _box(s, Vector3(0.231, 0.137, -0.109), Vector3(0.174, 0.056, 0.023), PATINA)
     _cache(s)
-
-
-static func _surface(mat: StandardMaterial3D) -> SurfaceTool:
-    var s := SurfaceTool.new()
-    s.begin(Mesh.PRIMITIVE_TRIANGLES)
-    s.set_material(mat)
-    return s
 
 
 static func _cache(s: SurfaceTool) -> void:

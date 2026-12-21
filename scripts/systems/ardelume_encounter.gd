@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/systems/seal_encounter.gd"
 ## Desafio voluntário nas Fornalhas da Terra, sem escrever nos voxels.
 const Arena = preload("res://scripts/voxel/ardelume_arena_plan.gd")
 const Boss = preload("res://scripts/entities/ardelume_boss.gd")
@@ -6,24 +6,7 @@ const Visual = preload("res://scripts/entities/ardelume_visual.gd")
 const Progress = preload("res://scripts/core/ardelume_progress.gd")
 const Reward = preload("res://scripts/core/ardelume_reward.gd")
 const RewardSite = preload("res://scripts/voxel/ardelume_reward_site.gd")
-const RewardPedestal = preload("res://scripts/entities/boss_reward_pedestal.gd")
 const Ids = preload("res://scripts/core/ids.gd")
-
-var game: Node3D
-var world: Node3D
-var pedestal: Node3D
-var reward_pedestal: Node3D
-var _reward_site := {}
-var boss: Node3D
-var creative_practice := false
-var warning: Node3D
-var current_region := Vector2i.ZERO
-var arena := {}
-var duel_bounds := AABB()
-var _interior := false
-var _furnace := {}
-var _awake := false
-var _queued_save := false
 
 
 func setup(owner_game: Node3D) -> void:
@@ -39,63 +22,8 @@ func setup(owner_game: Node3D) -> void:
     game.stats.died.connect(_on_player_died)
 
 
-func _on_enter(region: Vector2i, furnace: Dictionary) -> void:
-    current_region = region
-    _furnace = furnace
-    _interior = true
-    if _reward_pending():
-        _refresh_reward()
-    else:
-        _refresh()
-
-
-func _on_leave() -> void:
-    _interior = false
-    _furnace = {}
-    _clear_reward()
-    _clear_arena()
-
-
-func _on_chunk(key: Vector2i) -> void:
-    if not _interior or not arena.is_empty():
-        return
-    var center: Vector3i = _furnace.center
-    var origin := Vector2i(center.x >> 4, center.z >> 4)
-    if absi(key.x - origin.x) > 1 or absi(key.y - origin.y) > 1:
-        return
-    if _reward_pending():
-        if not is_instance_valid(reward_pedestal):
-            _refresh_reward()
-    else:
-        _refresh()
-
-
-func _on_chunk_off(key: Vector2i) -> void:
-    if is_instance_valid(reward_pedestal):
-        for kind: String in ["cell", "approach"]:
-            var at: Vector3i = _reward_site[kind]
-            if key == Vector2i(at.x >> 4, at.z >> 4):
-                _remove_reward_pedestal()
-                break
-    if arena.is_empty():
-        return
-    var check: AABB = arena.get("watch", duel_bounds)
-    var first := check.position
-    var last := check.end - Vector3(0.01, 0.01, 0.01)
-    if (key.x >= (floori(first.x) >> 4) and key.x <= (floori(last.x) >> 4)
-            and key.y >= (floori(first.z) >> 4) and key.y <= (floori(last.z) >> 4)):
-        _clear_arena()
-
-
-func _on_block(cell: Vector3i, _old_id: int, _new_id: int) -> void:
-    if not _interior:
-        return
-    if _reward_pending():
-        var watch: AABB = _reward_site.get("watch", AABB())
-        if watch.has_point(Vector3(cell) + Vector3.ONE * 0.5):
-            _refresh_reward()
-        return
-    var center: Vector3i = _furnace.center
+func _terrain_changed(cell: Vector3i) -> void:
+    var center: Vector3i = _room.center
     # Uma edição local pode reparar um piso que não aceitou o desafio.
     var check: AABB = arena.get("watch", AABB(Vector3(center) - Vector3(10, 16, 10), Vector3(21, 21, 21)))
     if not check.has_point(Vector3(cell) + Vector3.ONE * 0.5):
@@ -106,19 +34,12 @@ func _on_block(cell: Vector3i, _old_id: int, _new_id: int) -> void:
         game.hud.add_message("O piso mudou. O desafio de Ardelume foi interrompido.")
 
 
-func _refresh(candidate: Dictionary = {}, resolved: bool = false) -> void:
-    if not _interior or Progress.is_defeated(game.meta, current_region):
-        return
-    if not resolved:
-        candidate = Arena.resolve(world, _furnace)
-    if candidate == arena:
-        return
-    _clear_arena()
-    if candidate.is_empty():
-        return
-    arena = candidate
-    duel_bounds = candidate.bounds
-    _make_pedestal()
+func _is_defeated() -> bool:
+    return Progress.is_defeated(game.meta, current_region)
+
+
+func _resolve_arena() -> Dictionary:
+    return Arena.resolve(world, _room)
 
 
 func _make_pedestal() -> void:
@@ -157,7 +78,7 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
     if not duel_bounds.has_point(game.player.global_position):
         game.hud.add_message("Entre no salão para desafiar Ardelume.")
         return true
-    var candidate := Arena.resolve(world, _furnace)
+    var candidate := _resolve_arena()
     if candidate != arena:
         _refresh(candidate, true)
         game.hud.add_message("O piso do desafio mudou.")
@@ -256,130 +177,34 @@ func _clear_fan(actor: Node3D) -> void:
         warning.clear()
 
 
-func _remove_fan() -> void:
-    var cue := warning
-    warning = null
-    if is_instance_valid(cue):
-        cue.clear()
-        if is_instance_valid(cue):
-            cue.queue_free()
-
-
-func _remove_pedestal() -> void:
-    if is_instance_valid(pedestal):
-        pedestal.hide()
-        pedestal.queue_free()
-    pedestal = null
-
-
-func _clear_arena() -> void:
-    arena = {}
-    duel_bounds = AABB()
-    _remove_pedestal()
-    _remove_boss()
-
-
-func _remove_boss() -> void:
-    var actor := boss
-    boss = null
-    _awake = false
-    if is_instance_valid(actor) and game.mobs.encounter_actor == actor:
-        game.mobs.encounter_actor = null
-    _remove_fan()
-    if is_instance_valid(actor):
-        actor.hide()
-        actor.queue_free()
-        actor.set_active(false)
-
-
 func _on_player_died() -> void:
     if is_instance_valid(boss) and boss.hp > 0.0:
         _clear_arena()
         _refresh()
 
 
-func _on_fall_finished(actor: Node3D) -> void:
-    if boss == actor and actor.hp <= 0.0:
-        _remove_boss()
-
-
 func _on_victory(actor: Node3D, original_region: Vector2i) -> void:
-    # O registro pertence ao duelo original, até numa saída no sinal de morte.
-    if not Progress.record_victory(game.meta, original_region):
-        return
-    if game.mobs.encounter_actor == actor:
-        game.mobs.encounter_actor = null
-    if boss == actor:
-        _awake = false
-        _remove_fan()
-    if _interior and current_region == original_region:
-        _remove_pedestal()
-        _refresh_reward()
-    game.count_event("Chefes derrotados")
-    game.hud.add_message("Ardelume derrotado. O salão voltou ao silêncio.")
-    _queue_progress_save()
+    if Progress.record_victory(game.meta, original_region):
+        _finish_victory(actor, original_region, "Ardelume derrotado. O salão voltou ao silêncio.")
 
 
 func _reward_pending() -> bool:
     return _interior and Reward.is_pending(game.meta, current_region)
 
 
-func _refresh_reward() -> void:
-    if not _reward_pending():
-        _clear_reward()
-        return
-    var choice := RewardSite.resolve(_furnace, world.get_block, world.is_simulation_active)
-    if choice == _reward_site and is_instance_valid(reward_pedestal):
-        return
-    _remove_reward_pedestal()
-    _reward_site = choice
-    if not choice.has("cell"):
-        return
-    reward_pedestal = RewardPedestal.build(choice.cell, Ids.ARDELUME_SEAL, "SeloDaBrasa",
+func _resolve_reward_site() -> Dictionary:
+    return RewardSite.resolve(_room, world.get_block, world.is_simulation_active)
+
+
+func _build_reward(cell: Vector3i) -> Node3D:
+    return RewardPedestal.build(cell, Ids.ARDELUME_SEAL, "SeloDaBrasa",
         Color("#594134"), Color("#ffd19a"))
-    add_child(reward_pedestal)
 
 
 func _use_reward_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dictionary) -> bool:
-    if not _reward_pending() or game.stats.dead:
-        return false
-    if not RewardPedestal.in_view(reward_pedestal, origin, direction, reach, target):
-        return false
-    var verified := RewardSite.resolve(_furnace, world.get_block, world.is_simulation_active)
-    if not verified.has("cell") or verified.cell != _reward_site.cell:
-        _refresh_reward()
-        game.hud.add_message("O apoio do selo mudou. Procure o pedestal no salão.")
-        return true
-    if not Reward.claim(game.meta, current_region, game.inventory):
-        game.hud.add_message("Mochila cheia. O selo continua no pedestal.")
-        return true
-    _clear_reward()
-    game.hud.add_message("Selo da Brasa recebido.")
-    _queue_progress_save()
-    return true
+    return _try_claim(origin, direction, reach, target, Reward.claim,
+        "O apoio do selo mudou. Procure o pedestal no salão.", "Selo da Brasa recebido.")
 
 
-func _remove_reward_pedestal() -> void:
-    if is_instance_valid(reward_pedestal):
-        reward_pedestal.hide()
-        reward_pedestal.queue_free()
-    reward_pedestal = null
-
-
-func _clear_reward() -> void:
-    _remove_reward_pedestal()
-    _reward_site = {}
-
-
-func _queue_progress_save() -> void:
-    if not _queued_save:
-        _queued_save = true
-        _save_victory.call_deferred()
-
-
-func _save_victory() -> void:
-    _queued_save = false
-    if not is_instance_valid(game) or not game.is_inside_tree() or game.is_queued_for_deletion():
-        return
-    if not game.save_game():
-        game.hud.add_message("Não foi possível gravar o progresso da Fornalha. Tente salvar novamente.")
+func _on_save_failed() -> void:
+    game.hud.add_message("Não foi possível gravar o progresso da Fornalha. Tente salvar novamente.")

@@ -67,9 +67,9 @@ func _ready() -> void:
     if not Game.lan_menu_notice.is_empty():
         _toast_msg(Game.lan_menu_notice)
         Game.lan_menu_notice = ""
-    _fade.color.a = 1.0
-    var tw: Tween = create_tween()
+    var tw: Tween = _fade.create_tween()
     tw.tween_property(_fade, "color:a", 0.0, 1.4)
+    tw.tween_callback(_fade.hide)
 
 
 # ------------------------------------------------------------------ fundo 3D
@@ -154,6 +154,7 @@ func _build_ui() -> void:
     _root.add_child(ver)
     _toast = UI.outlined(UI.label("", 18, UI.AMBER), 6)
     _toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(_toast, 0.5, 1.0, -400.0, -70.0, 400.0, -40.0)
     _toast.modulate.a = 0.0
     _root.add_child(_toast)
@@ -222,6 +223,7 @@ func _show_screen(screen_name: String) -> void:
 
 func _toast_msg(text: String) -> void:
     _toast.text = tr(text)
+    _toast.modulate.a = 1.0
     _toast_t = 4.0
 
 

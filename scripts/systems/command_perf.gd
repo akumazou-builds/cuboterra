@@ -1,14 +1,11 @@
-extends Node
+extends "res://scripts/systems/command_frame_capture.gd"
 ## Explicit local-only stopwatch with constant memory and no work while idle.
 const USAGE := "/perf <start|stop>"
 const NODE_NAME := "CommandPerf"
 const CAPTURE_USEC := 10_000_000
-const REPORT_DIR := "user://diagnostics"
 const REPORT_PATH := REPORT_DIR + "/perf_latest.json"
-const TEMP_PATH := REPORT_DIR + "/perf_latest.json.tmp"
-var recording := false
-var _started_usec := 0
-var _prev_usec := -1
+const TEMP_PATH := REPORT_PATH + ".tmp"
+
 var _count := 0
 var _sum_usec := 0
 var _peak_usec := 0
@@ -18,10 +15,9 @@ var _physics_peak_ms := 0.0
 
 
 static func apply(game: Node, args: PackedStringArray) -> String:
-    if not _available(game):
-        return _text("Comando indisponível. Use /help.")
-    if args.size() != 2 or args[1] not in ["start", "stop"]:
-        return _text("Uso: %s") % USAGE
+    var error := _validate(game, args, USAGE)
+    if not error.is_empty():
+        return error
     var capture = game.get_node_or_null(NODE_NAME)
     if args[1] == "stop":
         if not is_instance_valid(capture) or not capture.recording:
@@ -37,53 +33,34 @@ static func apply(game: Node, args: PackedStringArray) -> String:
     return _text("Gravando por até 10 s. /perf stop encerra antes; o relatório local mais recente será substituído.")
 
 
-func _ready() -> void:
-    # An open pause menu is not a 2-second gameplay stutter. Detect pauses
-    # even while the parent gameplay tree is not processing.
-    process_mode = Node.PROCESS_MODE_ALWAYS
-    set_process(false)
-
-
 func _start() -> void:
-    _started_usec = Time.get_ticks_usec()
-    _prev_usec = -1
+    super._start()
     _count = 0
     _sum_usec = 0
     _peak_usec = 0
     _hitches_33 = 0
     _hitches_50 = 0
     _physics_peak_ms = 0.0
-    recording = true
-    set_process(true)
 
 
 func _process(_delta: float) -> void:
     var game := get_parent()
-    if not _available(game):
+    if not available(game):
         _stop()
-        if game.started and not game._leaving:
+        if is_instance_valid(game) and game.started and not game._leaving:
             game.hud.add_message(_text("Medição cancelada porque a partida deixou o modo solo ativo."), true)
         return
     var now := Time.get_ticks_usec()
-    if get_tree().paused:
-        _prev_usec = -1
-    else:
-        if _prev_usec >= 0 and now > _prev_usec:
-            var elapsed := now - _prev_usec
-            _count += 1
-            _sum_usec += elapsed
-            _peak_usec = maxi(_peak_usec, elapsed)
-            _hitches_33 += int(elapsed >= 33_330)
-            _hitches_50 += int(elapsed >= 50_000)
-            _physics_peak_ms = maxf(_physics_peak_ms, 1000.0 * Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS))
-        _prev_usec = now
+    var elapsed := _interval_usec(now)
+    if elapsed > 0:
+        _count += 1
+        _sum_usec += elapsed
+        _peak_usec = maxi(_peak_usec, elapsed)
+        _hitches_33 += int(elapsed >= 33_330)
+        _hitches_50 += int(elapsed >= 50_000)
+        _physics_peak_ms = maxf(_physics_peak_ms, 1000.0 * Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS))
     if now - _started_usec >= CAPTURE_USEC:
         game.hud.add_message(_finish(), true)
-
-
-func _stop() -> void:
-    recording = false
-    set_process(false)
 
 
 func _finish() -> String:
@@ -106,31 +83,6 @@ func _finish() -> String:
         "physics_target_ticks_per_second": Engine.physics_ticks_per_second,
     }
     var summary := _text("Medição: %d intervalos do jogo · média %.2f ms · pico %.2f ms · %d de 50 ms ou mais.") % [_count, average, peak, _hitches_50]
-    if _export(report):
+    if _export(report, REPORT_PATH, TEMP_PATH):
         return summary + " " + _text("Relatório local: %s") % REPORT_PATH
     return summary + " " + _text("Não foi possível gravar o relatório local.")
-
-
-static func _export(report: Dictionary) -> bool:
-    if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIR)) != OK:
-        return false
-    var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
-    if file == null:
-        return false
-    file.store_string(JSON.stringify(report, "\t") + "\n")
-    file.flush()
-    var ok := file.get_error() == OK
-    file.close()
-    var temp := ProjectSettings.globalize_path(TEMP_PATH)
-    if ok and DirAccess.rename_absolute(temp, ProjectSettings.globalize_path(REPORT_PATH)) == OK:
-        return true
-    DirAccess.remove_absolute(temp)
-    return false
-
-
-static func _available(game: Node) -> bool:
-    return game.started and not game._leaving and not game._lan_mode and not game.hunger_games and not game.spectator and not game.stats.dead
-
-
-static func _text(key: String) -> String:
-    return String(TranslationServer.translate(key))

@@ -93,6 +93,29 @@ func run() -> void:
     check(is_zero_approx(p._avatar_legs[0].rotation.z) and p._avatar_legs[0].scale==Vector3.ONE,"pose depois de desmontar")
     p.cycle_camera()
     check(p.camera_view==0 and not p._avatar.visible,"retorno à primeira pessoa")
+    p._turn_sway = Vector2(.24,-.16)
+    p._animate_player(.1)
+    var single_step: Vector2 = p._turn_sway
+    p._turn_sway = Vector2(.24,-.16)
+    for frame in 6:
+        p._animate_player(.1 / 6.0)
+    check(single_step.is_equal_approx(p._turn_sway) and single_step.x > 0.0,"retorno das mãos independente do FPS")
+    var settings = root.get_node("Settings")
+    var previous_motion = settings.view_motion
+    settings.view_motion = 0
+    p.in_water = true
+    p.velocity = Vector3(0,0,-3)
+    p._stride = 1.0
+    p._animate_player(.05)
+    check(is_zero_approx(p._arm_bob.y) and is_zero_approx(p._left_arm_bob.y),"passada na água respeita movimento de câmera desativado")
+    var right: Vector2 = p._pose_view_hand(p._first_person_arm, p._wrist, 1.0, .35, .6, .2, .0, .3, .9)
+    var left: Vector2 = p._pose_view_hand(p._left_arm, p._left_wrist, -1.0, .35, .6, .2, .0, .3, .9)
+    var mirror := Vector3(1, -1, -1)
+    check(right.is_equal_approx(left * Vector2(-1, 1))
+        and p._left_arm.rotation.is_equal_approx(p._first_person_arm.rotation * mirror)
+        and p._left_wrist.rotation.is_equal_approx(p._wrist.rotation * mirror),
+        "Ataque espelha o mesmo arco nas duas mãos")
+    settings.view_motion = previous_motion
     var id: String = g.world_id
     g.queue_free()
     await process_frame

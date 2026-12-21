@@ -21,6 +21,17 @@ func _run() -> void:
     var settings := root.get_node("Settings")
     var panel: Control = load("res://scripts/ui/settings_panel.gd").new()
     root.add_child(panel)
+    panel.tabs.current_tab = 1
+    var action: String = settings.DEFAULT_KEYS.keys()[0]
+    var button: Button = panel._key_buttons[action]
+    panel._start_rebind(action, button)
+    panel.tabs.current_tab = 0
+    _check(panel._rebind_action == "" and button.text == settings.key_label(action), "trocar de aba cancela a captura e restaura a tecla")
+    panel.tabs.current_tab = 1
+    panel._start_rebind(action, button)
+    panel.hide()
+    _check(panel._rebind_action == "" and button.text == settings.key_label(action), "ocultar o painel cancela a captura de teclas")
+    panel.show()
     _check(settings.fps_limit == 0 and Engine.max_fps == 0, "padrão legado sem limite extra")
     panel._on_fps_limit_selected(3)
     _check(settings.fps_limit == 60 and Engine.max_fps == 60, "escolha do painel aplica 60 FPS")

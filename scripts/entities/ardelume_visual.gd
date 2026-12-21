@@ -3,6 +3,8 @@ extends Node3D
 ## A cavidade âmbar é pigmento; o encontro é o único relógio da pose ativa.
 signal fall_finished
 
+const AttackWarning = preload("res://scripts/entities/attack_warning.gd")
+const BossSurface = preload("res://scripts/entities/boss_surface.gd")
 const COAL := Color("#38333b")
 const COAL_LIGHT := Color("#56464a")
 const SOOT := Color("#2a242c")
@@ -178,7 +180,7 @@ static func _build() -> void:
     mat.vertex_color_is_srgb = true
     mat.roughness = 0.96
     mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-    var s := _surface(mat)
+    var s := BossSurface.triangles(mat)
     _box(s, Vector3(0.0, 0.095, 0.0), Vector3(0.31, 0.19, 0.44), SOOT)
     _box(s, Vector3(0.0, 0.25, 0.04), Vector3(0.27, 0.30, 0.31), COAL_LIGHT)
     _box(s, Vector3(0.0, 0.38, 0.045), Vector3(0.30, 0.12, 0.28), CLAY)
@@ -186,7 +188,7 @@ static func _build() -> void:
         _box(s, Vector3(toe * 0.076, 0.072, -0.211 + toe * 0.012), Vector3(0.067, 0.086, 0.119), GLAZE)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.0, 0.10, 0.008), Vector3(0.91, 0.42, 1.02), SOOT)
     _box(s, Vector3(0.0, 0.255, 0.08), Vector3(0.94, 0.34, 0.88), COAL)
     _box(s, Vector3(0.0, 0.14, -0.405), Vector3(0.72, 0.31, 0.36), COAL_LIGHT)
@@ -200,7 +202,7 @@ static func _build() -> void:
         _box(s, Vector3(side * 0.464, 0.179, -0.329), Vector3(0.152, 0.178, 0.258), RUBY)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.0, 0.09, -0.10), Vector3(0.66, 0.35, 0.42), COAL)
     _box(s, Vector3(0.0, 0.034, -0.36), Vector3(0.60, 0.212, 0.29), SOOT)
     _box(s, Vector3(0.0, 0.17, -0.18), Vector3(0.55, 0.15, 0.38), RUBY)
@@ -211,7 +213,7 @@ static func _build() -> void:
         _box(s, Vector3(side * 0.17, 0.090, -0.492), Vector3(0.07, 0.054, 0.048), COAL_LIGHT)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.0, -0.048, -0.195), Vector3(0.543, 0.135, 0.42), COAL_LIGHT)
     _box(s, Vector3(0.0, 0.018, -0.202), Vector3(0.40, 0.04, 0.34), AMBER)
     _box(s, Vector3(0.0, 0.032, -0.285), Vector3(0.257, 0.022, 0.17), AMBER_EDGE)
@@ -219,21 +221,21 @@ static func _build() -> void:
         _box(s, Vector3(side * 0.218, 0.012, -0.35), Vector3(0.060, 0.075, 0.075), GLAZE)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.0, 0.025, 0.16), Vector3(0.50, 0.31, 0.34), COAL)
     _box(s, Vector3(0.0, 0.015, 0.42), Vector3(0.366, 0.24, 0.37), COAL_LIGHT)
     _box(s, Vector3(-0.023, 0.155, 0.16), Vector3(0.31, 0.14, 0.22), RUBY)
     _box(s, Vector3(0.035, 0.11, 0.44), Vector3(0.25, 0.09, 0.205), GLAZE)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     _box(s, Vector3(0.0, 0.0, 0.16), Vector3(0.29, 0.20, 0.33), COAL)
     _box(s, Vector3(0.0, 0.01, 0.43), Vector3(0.221, 0.14, 0.27), RUBY)
     _box(s, Vector3(0.0, 0.055, 0.555), Vector3(0.14, 0.11, 0.18), RUBY_LIGHT)
     _box(s, Vector3(-0.017, 0.095, 0.16), Vector3(0.199, 0.087, 0.22), CINDER)
     _cache(s)
 
-    s = _surface(mat)
+    s = BossSurface.triangles(mat)
     # Arestas em escada nas duas metades da crista. Os lados abrem juntos.
     _box(s, Vector3(0.14, 0.013, 0.012), Vector3(0.30, 0.108, 0.72), CINDER)
     _box(s, Vector3(0.159, 0.056, -0.189), Vector3(0.312, 0.114, 0.24), GLAZE)
@@ -242,13 +244,6 @@ static func _build() -> void:
     _box(s, Vector3(0.146, 0.125, 0.060), Vector3(0.20, 0.091, 0.137), RUBY_LIGHT)
     _box(s, Vector3(0.112, 0.064, 0.278), Vector3(0.236, 0.105, 0.18), CLAY)
     _cache(s)
-
-
-static func _surface(mat: StandardMaterial3D) -> SurfaceTool:
-    var s := SurfaceTool.new()
-    s.begin(Mesh.PRIMITIVE_TRIANGLES)
-    s.set_material(mat)
-    return s
 
 
 static func _cache(s: SurfaceTool) -> void:
@@ -271,7 +266,7 @@ static func _box(s: SurfaceTool, center: Vector3, size: Vector3, tint: Color) ->
 
 ## Dois lotes unitários imutáveis: contorno/hachura de cinza e crista facetada.
 ## O sinal define a geometria. O relógio da preparação só pigmenta o interior.
-class FanVisual extends MeshInstance3D:
+class FanVisual extends AttackWarning:
     const FLOOR_GAP := 0.030
     const STEPS := 32
     const RIM_INK := Color(0.98, 0.81, 0.56)
@@ -337,27 +332,14 @@ void fragment() {
     static var _shared_material: ShaderMaterial
     static var _warning: ArrayMesh
     static var _sweep: ArrayMesh
-    var _ink: ShaderMaterial
     var _bound := 0.0
-    var _animation: Tween
-    var _is_crest := false
-    var _leaving := false
 
     func _init() -> void:
-        hide()
-        top_level = true
-        cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        super()
         if _shader == null:
             _prepare()
         _ink = _shared_material.duplicate()
         material_override = _ink
-
-    func _enter_tree() -> void:
-        _leaving = false
-
-    func _exit_tree() -> void:
-        _leaving = true
-        clear()
 
     func set_warning(origin: Vector3, axis: Vector3, reach: float, half_angle: float, duration: float = 0.0) -> void:
         if _leaving or not is_inside_tree() or is_queued_for_deletion():
@@ -371,12 +353,7 @@ void fragment() {
             return
         _cancel_tween()
         _apply(origin, axis, 0.0, reach, half_angle, 0.0, false)
-        if is_finite(duration) and duration > 0.0:
-            _animation = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_BOUND).set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-            _animation.tween_method(_set_travel, 0.0, 1.0, duration)
-            _animation.finished.connect(_finish_warning, CONNECT_ONE_SHOT)
-        # visibility_changed pode cancelar o encontro de forma síncrona.
-        show()
+        _show_warning(duration)
 
     func set_sweep(origin: Vector3, axis: Vector3, inner: float, outer: float, half_angle: float, progress: float) -> void:
         if _leaving or not is_inside_tree() or is_queued_for_deletion():
@@ -387,28 +364,6 @@ void fragment() {
         _cancel_tween()
         _apply(origin, axis, inner, outer, half_angle, clampf(progress, 0.0, 1.0), true)
         show()
-
-    func clear() -> void:
-        _cancel_tween()
-        _set_travel(0.0)
-        _set_crest(false)
-        hide()
-
-    func _cancel_tween() -> void:
-        if _animation != null:
-            _animation.kill()
-            _animation = null
-
-    func _finish_warning() -> void:
-        _animation = null
-
-    func _set_travel(value: float) -> void:
-        _ink.set_shader_parameter("travel", value)
-
-    func _set_crest(value: bool) -> void:
-        if _is_crest != value:
-            _is_crest = value
-            _ink.set_shader_parameter("crest", value)
 
     func _apply(origin: Vector3, direction: Vector3, inner: float, outer: float, angle: float, progress: float, is_crest: bool) -> void:
         var axis := Vector3(direction.x, 0.0, direction.z).normalized()

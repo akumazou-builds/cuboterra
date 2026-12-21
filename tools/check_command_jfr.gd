@@ -84,10 +84,15 @@ func _run() -> void:
             found_hitch = found_hitch or (bucket.interval_peak_ms >= 70.0 and bucket.hitches_at_least_50ms >= 1)
     _check(good and found_hitch and not FileAccess.file_exists(Perf.REPORT_PATH), "bounded timestamped metrics capture test hitch and do not touch /perf")
     DirAccess.make_dir_absolute(ProjectSettings.globalize_path(Jfr.TEMP_PATH))
+    _submit(game, "/perf start")
+    var perf := game.get_node_or_null(Perf.NODE_NAME)
     _submit(game, "/jfr start")
     await _frames(4)
     _submit(game, "/jfr stop")
     _check(FileAccess.get_file_as_string(Jfr.REPORT_PATH) == previous, "blocked temporary output does not replace previous recording")
+    _check(is_instance_valid(perf) and perf.recording and perf._count > 0, "failed JFR export leaves simultaneous /perf capture running")
+    _check(Perf.REPORT_PATH in _submit(game, "/perf stop") and FileAccess.get_file_as_string(Jfr.REPORT_PATH) == previous,
+        "/perf saves independently of the blocked JFR output")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(Jfr.TEMP_PATH))
     _submit(game, "/jfr start")
     game.spectator = true

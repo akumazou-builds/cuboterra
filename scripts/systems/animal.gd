@@ -1281,6 +1281,8 @@ func _animate_legs(delta: float) -> void:
         _contact.visible = body.on_floor
     var moving: float = Vector2(_velocity.x, _velocity.z).length()
     _phase = fposmod(_phase + (3.0 if kind == Kind.BEE else moving * 4.0) * delta, TAU)
+    # _detail_step zera o acumulador ao atualizar a pose a 15 Hz.
+    var pose_delta := _detail_elapsed + delta
     if _head != null and _detail_step(delta):
         var calm := moving < .08 and _flee_time <= 0.0 and not is_instance_valid(rider)
         var rest := sin(_idle_phase)
@@ -1299,8 +1301,9 @@ func _animate_legs(delta: float) -> void:
             if _wander_time < 1.7:
                 var grazing := sin(PI * clampf(_wander_time / 1.7, 0.0, 1.0))
                 head_pitch -= (.35 + .042 * sin(_idle_phase * 5.0)) * grazing
-        _head.rotation.x = lerpf(_head.rotation.x, head_pitch, minf(1.0, delta * 9.0))
-        _head.rotation.y = .09 * rest if calm else 0.0
+        var blend := 1.0 - exp(-9.0 * pose_delta)
+        _head.rotation.x = lerpf(_head.rotation.x, head_pitch, blend)
+        _head.rotation.y = lerpf(_head.rotation.y, .09 * rest if calm else 0.0, blend)
     for i in range(_legs.size()):
         var sign_value: float = 1.0 if i == 0 or i == 3 else -1.0
         _legs[i].rotation.x = sin(_phase) * sign_value * minf(moving * 0.52, 0.8)

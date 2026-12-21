@@ -156,6 +156,14 @@ func _run() -> void:
     _check(inventory.slots[1] == null and inventory.slots[inventory.ARMOR_START] == helmet,
         "atalho equipa capacete no slot vazio correto")
 
+    ui._query.text = str(item)
+    ui._filter_catalog()
+    var results := grid.get_children().filter(func(slot): return slot.visible)
+    _check(results.size() == 1 and results[0] == first, "busca por ID não mistura números com dígitos em comum")
+    ui._query.text = ""
+    ui._filter_catalog()
+    _check(grid.get_children().all(func(slot): return slot.visible), "limpar a busca restaura a lista completa")
+
     ui.close()
     var furnace_pos := Vector3i(0, 110, 0)
     game._on_open_ui(ui.MODE_FURNACE, furnace_pos)

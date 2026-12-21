@@ -3,6 +3,7 @@ extends Node3D
 
 signal fall_finished
 
+const BossSurface = preload("res://scripts/entities/boss_surface.gd")
 const LEAD := Color("#39344e")
 const LEAD_LIGHT := Color("#65577a")
 const BLUE := Color("#587bc6")
@@ -168,7 +169,7 @@ static func _build_meshes() -> void:
     material.vertex_color_is_srgb = true
     material.roughness = 0.91
     material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-    var s := _surface(material)
+    var s := BossSurface.triangles(material)
     for side in [-1.0, 1.0]:
         _box(s, Vector3(side * 0.37, 0.10, -0.02), Vector3(0.40, 0.20, 0.61), LEAD)
         _box(s, Vector3(side * 0.33, 0.28, 0.025), Vector3(0.30, 0.29, 0.44), LEAD_LIGHT)
@@ -177,7 +178,7 @@ static func _build_meshes() -> void:
     _box(s, Vector3(0.0, 0.44, 0.32), Vector3(0.46, 0.14, 0.10), BLUE)
     _cache(s)
 
-    s = _surface(material)
+    s = BossSurface.triangles(material)
     _pane(s, Vector3(0.0, 0.37, 0.0), Vector2(0.63, 0.55), 0.32, 0.21, LEAD)
     _pane(s, Vector3(0.0, 0.22, -0.23), Vector2(0.23, 0.31), 0.10, 0.09, BLUE, true)
     _pane(s, Vector3(-0.31, 0.43, -0.24), Vector2(0.23, 0.33), 0.085, 0.11, AQUA, true)
@@ -185,7 +186,7 @@ static func _build_meshes() -> void:
     _pane(s, Vector3(0.0, 0.38, 0.295), Vector2(0.37, 0.37), 0.073, 0.12, PLUM, true)
     _cache(s)
 
-    s = _surface(material)
+    s = BossSurface.triangles(material)
     _pane(s, Vector3(0.0, 0.20, 0.0), Vector2(0.36, 0.27), 0.20, 0.105, LEAD)
     _pane(s, Vector3(0.0, 0.42, 0.0), Vector2(0.14, 0.16), 0.13, 0.078, GOLD)
     for side in [-1.0, 1.0]:
@@ -194,13 +195,13 @@ static func _build_meshes() -> void:
     _box(s, Vector3(0.0, 0.104, -0.184), Vector3(0.165, 0.032, 0.053), GOLD)
     _cache(s)
 
-    s = _surface(material)
+    s = BossSurface.triangles(material)
     _pane(s, Vector3.ZERO, Vector2(0.23, 0.22), 0.065, 0.105, LEAD_LIGHT)
     _pane(s, Vector3(0.0, 0.012, -0.051), Vector2(0.147, 0.147), 0.061, 0.064, GOLD)
     _box(s, Vector3(0.0, 0.024, -0.116), Vector3(0.088, 0.088, 0.024), IVORY)
     _cache(s)
 
-    s = _surface(material)
+    s = BossSurface.triangles(material)
     # Frisos dos dois lados permitem compartilhar a mesma malha nas duas placas laterais.
     _pane(s, Vector3(0.27, 0.045, 0.0), Vector2(0.23, 0.32), 0.11, 0.105, LEAD)
     _pane(s, Vector3(0.26, 0.135, -0.098), Vector2(0.135, 0.137), 0.032, 0.057, BLUE, true)
@@ -208,13 +209,6 @@ static func _build_meshes() -> void:
     _pane(s, Vector3(0.26, 0.02, 0.098), Vector2(0.147, 0.228), 0.035, 0.074, AQUA, true)
     _box(s, Vector3(0.47, 0.05, 0.0), Vector3(0.103, 0.14, 0.218), GOLD)
     _cache(s)
-
-
-static func _surface(material: StandardMaterial3D) -> SurfaceTool:
-    var s := SurfaceTool.new()
-    s.begin(Mesh.PRIMITIVE_TRIANGLES)
-    s.set_material(material)
-    return s
 
 
 static func _cache(s: SurfaceTool) -> void:
@@ -260,10 +254,10 @@ static func _pane(s: SurfaceTool, center: Vector3, half: Vector2, depth: float, 
                 shade = shade.lerp(GLASS_LIGHT, 0.19)
             elif i == 3 or i == 4:
                 shade = shade.darkened(0.13)
-        _tri(s, front, cp, ap, shade)
-        _tri(s, back, an, cn, shade.darkened(0.11))
-        _tri(s, ap, cp, cn, tint.darkened(0.25))
-        _tri(s, ap, cn, an, tint.darkened(0.25))
+        BossSurface.add_triangle(s, front, cp, ap, shade)
+        BossSurface.add_triangle(s, back, an, cn, shade.darkened(0.11))
+        BossSurface.add_triangle(s, ap, cp, cn, tint.darkened(0.25))
+        BossSurface.add_triangle(s, ap, cn, an, tint.darkened(0.25))
         if veined and center.z <= 0.0 and i == 6:
             _vein(s, front, cp, ap, Vector3.FORWARD, tint)
         if veined and center.z > 0.0 and i == 2:
@@ -279,16 +273,8 @@ static func _vein(s: SurfaceTool, tip: Vector3, right: Vector3, left: Vector3,
     var knee_r := tip.lerp(right.lerp(left, 0.45), 0.57) + lift
     var knee_l := tip.lerp(right.lerp(left, 0.56), 0.57) + lift
     var end := tip.lerp(right.lerp(left, 0.68), 0.83) + lift
-    _tri(s, start, knee_r, knee_l, tint.lerp(GLASS_LIGHT, 0.67))
-    _tri(s, knee_r, end, knee_l, tint.lerp(GLASS_LIGHT, 0.40))
-
-
-static func _tri(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tint: Color) -> void:
-    s.set_color(tint)
-    s.set_normal((c - a).cross(b - a).normalized())
-    s.add_vertex(a)
-    s.add_vertex(b)
-    s.add_vertex(c)
+    BossSurface.add_triangle(s, start, knee_r, knee_l, tint.lerp(GLASS_LIGHT, 0.67))
+    BossSurface.add_triangle(s, knee_r, end, knee_l, tint.lerp(GLASS_LIGHT, 0.40))
 
 
 ## O contorno da cruz nunca contrai. A única animação é o avanço de

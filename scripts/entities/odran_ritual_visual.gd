@@ -2,6 +2,7 @@ extends Node3D
 ## Altar de pedra e silhueta simbólica do arco. Sem mecânica ou colisão.
 ## Bits 0..5: três marcas da esquerda para a direita na frente, depois três atrás.
 
+const BossSurface = preload("res://scripts/entities/boss_surface.gd")
 const FOOTPRINT := Vector3(0.57, 1.0, 0.72)
 const STONE := Color("#4e5c5b")
 const JADE := Color("#617b72")
@@ -76,7 +77,7 @@ static func _make() -> void:
     m.roughness = 0.97
     m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 
-    var s := _surface(m)
+    var s := BossSurface.triangles(m)
     _box(s, Vector3(0.0, 0.135, -0.17), Vector3(1.47, 0.27, 0.96), SHADOW)
     _box(s, Vector3(0.0, 0.39, -0.17), Vector3(1.24, 0.34, 0.76), STONE)
     _box(s, Vector3(0.0, 0.585, -0.17), Vector3(1.36, 0.17, 0.90), JADE)
@@ -87,7 +88,7 @@ static func _make() -> void:
         _box(s, Vector3(side * 0.61, 0.182, -0.587), Vector3(0.14, 0.09, 0.060), STONE_LIT)
     _parts.append(_finish(s))
 
-    s = _surface(m)
+    s = BossSurface.triangles(m)
     for side in [-1, 1]:
         _box(s, Vector3(side * 0.70, 0.54, 0.415), Vector3(0.22, 1.08, 0.32), STONE)
         _box(s, Vector3(side * 0.65, 1.24, 0.42), Vector3(0.24, 0.48, 0.32), JADE)
@@ -97,7 +98,7 @@ static func _make() -> void:
     _box(s, Vector3(0.0, 1.951, 0.425), Vector3(0.26, 0.18, 0.35), STONE_LIT)
     _parts.append(_finish(s))
 
-    s = _surface(m)
+    s = BossSurface.triangles(m)
     for side in [-1, 1]:
         _box(s, Vector3(side * 0.257, 0.93, 0.42), Vector3(0.494, 1.24, 0.145), SHADOW)
         _box(s, Vector3(side * 0.275, 0.98, 0.342), Vector3(0.36, 0.09, 0.05), JADE)
@@ -105,7 +106,7 @@ static func _make() -> void:
     _box(s, Vector3(0.0, 1.183, 0.318), Vector3(0.18, 0.20, 0.08), BRASS)
     _parts.append(_finish(s))
 
-    s = _surface(m)
+    s = BossSurface.triangles(m)
     for side in [-1, 1]:
         _box(s, Vector3(side * 0.574, 1.27, 0.249), Vector3(0.075, 0.34, 0.041), OPEN_STONE)
         _box(s, Vector3(side * 0.43, 1.55, 0.272), Vector3(0.15, 0.057, 0.034), OPEN_STONE)
@@ -113,11 +114,11 @@ static func _make() -> void:
     _box(s, Vector3(0.0, 1.835, 0.263), Vector3(0.12, 0.071, 0.036), BRASS)
     _parts.append(_finish(s))
 
-    s = _surface(m)
+    s = BossSurface.triangles(m)
     _socket_base(s, false, SHADOW)
     _socket = _finish(s)
     for i in 6:
-        s = _surface(m)
+        s = BossSurface.triangles(m)
         _socket_base(s, true, PALLET[i])
         # Uma pedra elevada e linha clara distinguem a marca mesmo sem matiz.
         _box(s, Vector3(0.0, 0.095, 0.0), Vector3(0.152, 0.028, 0.155), PALLET[i])
@@ -132,13 +133,6 @@ static func _socket_base(s: SurfaceTool, filled: bool, tint: Color) -> void:
         _box(s, Vector3(side * 0.107, 0.061, 0.0), Vector3(0.038, 0.03, 0.253), rim)
         _box(s, Vector3(0.0, 0.061, side * 0.107), Vector3(0.176, 0.03, 0.038), rim)
     _box(s, Vector3(0.0, 0.05 if not filled else 0.062, 0.0), Vector3(0.176, 0.016, 0.176), tint)
-
-
-static func _surface(mat: StandardMaterial3D) -> SurfaceTool:
-    var s := SurfaceTool.new()
-    s.begin(Mesh.PRIMITIVE_TRIANGLES)
-    s.set_material(mat)
-    return s
 
 
 static func _finish(s: SurfaceTool) -> ArrayMesh:

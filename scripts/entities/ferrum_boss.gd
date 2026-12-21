@@ -1,18 +1,12 @@
-extends Node3D
+extends "res://scripts/entities/timed_boss.gd"
 ## Guardião plantado. Três placas no chão, uma ordem travada e três pulsos
 ## espaçados. A arena certifica o piso; este ator nunca altera voxels.
 
-signal defeated
-signal damaged(amount: float)
-signal deflected
-signal phase_changed(phase: StringName)
 signal telegraph(points: PackedVector3Array, radius: float, duration: float, spacing: float)
 signal impact_at(index: int, point: Vector3, radius: float)
 signal cleared
 
-const Ids = preload("res://scripts/core/ids.gd")
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
-const Body = preload("res://scripts/voxel/voxel_body.gd")
 
 const MAX_HP := 48.0
 const BODY_RADIUS := 0.72
@@ -33,33 +27,20 @@ const PULSE_DAMAGE := 5.0
 const PULSE_KNOCKBACK := 3.7
 const FLOOR_TOLERANCE := 0.06
 const RETRY := 0.25
-const CUE_RADIUS := 20.0
 
-var body := Body.new()
-var hp := MAX_HP
-var phase: StringName = &"idle"
 var pulse_index := -1
-var _world: Node3D
-var _target: Node3D
-var _visual: Node3D
-var _contacts: RefCounted
-var _bounds: AABB
 var _radius := 0.0
 var _pads := PackedVector3Array()
 var _pattern := PackedVector3Array()
-var _active := false
-var _remaining := 0.0
-var _duration := 0.0
-var _retry := 0.0
 var _pulse_visible := false
-@onready var _sfx: Node = get_node_or_null("/root/Sfx")
+
+
+func _init() -> void:
+    super(MAX_HP, RETRY, HIT_VOLUMES)
 
 
 ## Chamar após posicionar o ator em arena.boss. `strikes` contém três
 ## centros mundiais já alinhados ao piso, com raio e área certificados.
-var creative_practice := false
-
-
 func configure(world: Node3D, duel_bounds: AABB, player: Node3D, visual: Node3D = null,
         arena: Dictionary = {}) -> void:
     set_active(false)
@@ -100,90 +81,20 @@ func _configure_pads(arena: Dictionary) -> void:
     _pads = selected
 
 
-func _ready() -> void:
-    set_physics_process(false)
+func _attack_ready() -> bool:
+    return _pads.size() == PULSE_COUNT
 
 
-func _exit_tree() -> void:
-    if is_instance_valid(_contacts):
-        _contacts.remove(body)
-    _clear_pattern()
+func _deflect_cue() -> void:
+    _play_cue("ferrum_deflect", global_position + Vector3.UP * 0.75, -8.0, 1.12)
 
 
-func set_active(enabled: bool) -> void:
-    var next := enabled and hp > 0.0 and _pads.size() == PULSE_COUNT and _target_available()
-    if next == _active:
-        return
-    _active = next
-    set_physics_process(_active)
-    if is_instance_valid(_contacts):
-        if _active:
-            _contacts.track(body)
-        else:
-            _contacts.remove(body)
-    if _active:
-        return
-    _retry = 0.0
-    _clear_pattern()
-    if not _active and hp > 0.0 and not is_queued_for_deletion():
-        _enter(&"idle")
-        if phase == &"idle":
-            _pose(0.0)
+func _defeat_cue() -> void:
+    _play_cue("ferrum_break", global_position + Vector3.UP, -3.0, 0.70)
 
 
-func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
-    if not _fighting() or not _target_available() or not is_finite(amount) or amount <= 0.0 \
-            or not from_pos.is_finite() or not _bounds.has_point(from_pos):
-        return
-    if phase != &"exposed":
-        _play_cue("ferrum_deflect", global_position + Vector3.UP * 0.75, -8.0, 1.12)
-        deflected.emit()
-        return
-    var applied := minf(amount, hp)
-    hp = maxf(0.0, hp - applied)
-    if hp <= 0.0:
-        _enter(&"dead")
-        set_active(false)
-        if not is_queued_for_deletion():
-            _pose(0.0)
-            _play_cue("ferrum_break", global_position + Vector3.UP, -3.0, 0.70)
-        damaged.emit(applied)
-        defeated.emit()
-    else:
-        damaged.emit(applied)
-
-
-func raycast_distance(origin: Vector3, direction: Vector3, max_distance: float) -> float:
-    if not _fighting() or not _target_available() or not is_finite(max_distance) or max_distance <= 0.0:
-        return -1.0
-    if not origin.is_finite() or not direction.is_finite() or direction.is_zero_approx():
-        return -1.0
-    var a := to_local(origin)
-    var b := to_local(origin + direction.normalized() * max_distance)
-    var nearest := INF
-    for box: AABB in HIT_VOLUMES:
-        if box.has_point(a):
-            return 0.0
-        var hit: Variant = box.intersects_segment(a, b)
-        if hit != null:
-            nearest = minf(nearest, origin.distance_to(to_global(hit)))
-    return nearest if is_finite(nearest) else -1.0
-
-
-func _physics_process(delta: float) -> void:
-    if not _fighting() or not is_finite(delta) or delta <= 0.0:
-        return
-    if not _target_available():
-        set_active(false)
-        return
-    # Nem um quadro atrasado pode consumir dois intervalos de golpe.
-    var step := minf(delta, 0.10)
-    _remaining = maxf(0.0, _remaining - step)
+func _step_attack(_step: float) -> void:
     match phase:
-        &"idle":
-            _retry = maxf(0.0, _retry - step)
-            if _retry == 0.0 and not _warn():
-                _retry = RETRY
         &"windup":
             if _remaining == 0.0:
                 _enter(&"pulse", PULSE_SPACING)
@@ -194,14 +105,9 @@ func _physics_process(delta: float) -> void:
                 if pulse_index < PULSE_COUNT - 1:
                     _pulse()
                 else:
-                    _clear_pattern()
+                    _clear_attack()
                     if _fighting() and phase == &"pulse":
                         _enter(&"exposed", EXPOSED_TIME)
-        &"exposed":
-            if _remaining == 0.0:
-                _enter(&"idle")
-    if _fighting():
-        _pose(step)
 
 
 func _warn() -> bool:
@@ -287,20 +193,7 @@ func _clear_line(origin: Vector3, destination: Vector3) -> bool:
     return distance < 0.001 or _world.raycast(origin, delta, distance, true).is_empty()
 
 
-func _fighting() -> bool:
-    return _active and hp > 0.0 and is_inside_tree() and not is_queued_for_deletion() and not get_tree().paused
-
-
-func _target_available() -> bool:
-    if not is_instance_valid(_world) or not is_instance_valid(_target) or _target.is_queued_for_deletion() \
-            or _target.get("spectator") == true or (not creative_practice and _target.get("creative") == true) \
-            or not _bounds.has_point(_target.global_position):
-        return false
-    var stats: Variant = _target.get("stats")
-    return not stats is Object or stats.get("dead") != true
-
-
-func _clear_pattern() -> void:
+func _clear_attack() -> void:
     if _pattern.is_empty():
         return
     _pattern.clear()
@@ -308,22 +201,6 @@ func _clear_pattern() -> void:
     cleared.emit()
 
 
-func _enter(next: StringName, duration: float = 0.0) -> void:
-    if phase == next:
-        return
-    phase = next
-    _remaining = duration
-    _duration = duration
-    phase_changed.emit(next)
-
-
-func _play_cue(clip: String, at: Vector3, db: float, pitch: float) -> void:
-    if is_instance_valid(_sfx):
-        _sfx.play_effect_at(clip, at, get_instance_id(), db, pitch, CUE_RADIUS)
-
-
-func _pose(delta: float) -> void:
-    if is_instance_valid(_visual):
-        var progress := clampf(1.0 - _remaining / _duration, 0.0, 1.0) if _duration > 0.0 else 0.0
-        # Placa invalidada não repete a martelada da marca anterior.
-        _visual.set_pose(delta, phase, 1.0 if phase == &"pulse" and not _pulse_visible else progress)
+func _pose_progress(progress: float) -> float:
+    # Placa invalidada não repete a martelada da marca anterior.
+    return 1.0 if phase == &"pulse" and not _pulse_visible else progress

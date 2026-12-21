@@ -462,7 +462,7 @@ func _test_bow() -> void:
     _shot()
     interaction.message.disconnect(on_message)
     _check(is_equal_approx(cow.hp, unchanged) and inventory.count_of(Ids.ARROW) == 0
-        and held[1].mesh == rest and messages.has("Sem flechas"),
+        and held[1].mesh == rest and messages.has(TranslationServer.translate("Sem flechas")),
         "sem munição não dispara e informa Sem flechas; não fica preso em pose")
     cow.queue_free()
     await process_frame

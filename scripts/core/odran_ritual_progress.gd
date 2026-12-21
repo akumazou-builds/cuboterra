@@ -1,6 +1,7 @@
 extends RefCounted
 ## O ritual reconhece concessões naturais no manifesto, não itens na mochila.
 ## Ordem fixa dos bits: Brocaço, Dona Brota, Vitral, Barão, Ferrúm, Ardelume.
+const Regional = preload("res://scripts/core/regional_boss_progress.gd")
 const Brocaco = preload("res://scripts/core/brocaco_progress.gd")
 const Brota = preload("res://scripts/core/dona_brota_reward.gd")
 const Vitral = preload("res://scripts/core/vitral_reward.gd")
@@ -18,22 +19,6 @@ static func _key(region: Vector2i) -> String:
     return "%d,%d" % [region.x, region.y]
 
 
-static func _canonical_key(raw: Variant) -> String:
-    if not (raw is String or raw is StringName):
-        return ""
-    var key := String(raw)
-    if key.length() < 3 or key.length() > 23:
-        return ""
-    var parts := key.split(",")
-    if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
-        return ""
-    var x := parts[0].to_int()
-    var z := parts[1].to_int()
-    if x < -2147483648 or x > 2147483647 or z < -2147483648 or z > 2147483647:
-        return ""
-    return key if key == _key(Vector2i(x, z)) else ""
-
-
 static func _has_mine_claim(meta: Dictionary) -> bool:
     var entries: Variant = meta.get(Brocaco.META_KEY)
     if not entries is Dictionary:
@@ -41,7 +26,7 @@ static func _has_mine_claim(meta: Dictionary) -> bool:
     for region: Variant in entries:
         var state: Variant = entries[region]
         if (state is String or state is StringName) and String(state) == Brocaco.CLAIMED:
-            if not _canonical_key(region).is_empty():
+            if not Regional.canonical_key(region).is_empty():
                 return true
     return false
 
@@ -60,7 +45,7 @@ static func is_ready(meta: Dictionary) -> bool:
 
 ## Identifica o registro canônico. O acesso efetivo ainda verifica os seis bits.
 static func armed_region(meta: Dictionary) -> String:
-    return _canonical_key(meta.get(META_KEY))
+    return Regional.canonical_key(meta.get(META_KEY))
 
 
 static func is_armed(meta: Dictionary, region: Vector2i) -> bool:

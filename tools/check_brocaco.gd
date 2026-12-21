@@ -119,9 +119,14 @@ func click_action(a: String) -> void:
     action.action = a
     action.pressed = true
     Input.parse_input_event(action)
+    Input.flush_buffered_events()
     await ticks(2)
-    action.pressed = false
-    Input.parse_input_event(action)
+    # Dois ticks físicos podem ocorrer no mesmo quadro de exibição.
+    var release := InputEventAction.new()
+    release.action = a
+    release.pressed = false
+    Input.parse_input_event(release)
+    Input.flush_buffered_events()
     await ticks(2)
 
 func fill_bag() -> void:

@@ -2,6 +2,7 @@ extends Node3D
 ## Guardiã da gruta: apresentação original em malhas voxel compartilhadas.
 ## Base em Y=0, frente em -Z. O encontro chama set_pose enquanto ativo.
 
+const BossSurface = preload("res://scripts/entities/boss_surface.gd")
 const ROOT_DARK := Color("#4c4639")
 const ROOT_WARM := Color("#775440")
 const STEM := Color("#52724e")
@@ -184,13 +185,6 @@ static func _part(parent: Node3D, label: String, at: Vector3, mesh_index: int) -
     return pivot
 
 
-static func _surface(material: StandardMaterial3D) -> SurfaceTool:
-    var out := SurfaceTool.new()
-    out.begin(Mesh.PRIMITIVE_TRIANGLES)
-    out.set_material(material)
-    return out
-
-
 static func _cache(surface: SurfaceTool) -> void:
     surface.index()
     _shared.append(surface.commit())
@@ -251,7 +245,7 @@ static func _build_meshes() -> void:
     var material := StandardMaterial3D.new()
     material.vertex_color_use_as_albedo = true
     material.roughness = 0.91
-    var ground := _surface(material)
+    var ground := BossSurface.triangles(material)
     _box(ground, Vector3(0.0, 0.17, 0.0), Vector3(0.72, 0.34, 0.64), ROOT_DARK)
     _box(ground, Vector3(0.0, 0.305, 0.06), Vector3(0.57, 0.21, 0.48), ROOT_WARM)
     _box(ground, Vector3(-0.34, 0.095, 0.16), Vector3(0.38, 0.19, 0.22), ROOT_WARM)
@@ -264,7 +258,7 @@ static func _build_meshes() -> void:
     _box(ground, Vector3(0.465, 0.133, 0.308), Vector3(0.074, 0.028, 0.111), BARK_EDGE)
     _cache(ground)
 
-    var stalk := _surface(material)
+    var stalk := BossSurface.triangles(material)
     _box(stalk, Vector3(0.0, 0.25, 0.0), Vector3(0.36, 0.58, 0.34), STEM)
     _box(stalk, Vector3(-0.04, 0.57, -0.015), Vector3(0.31, 0.39, 0.29), LEAF_DARK)
     _box(stalk, Vector3(0.035, 0.83, -0.04), Vector3(0.27, 0.39, 0.25), STEM)
@@ -276,7 +270,7 @@ static func _build_meshes() -> void:
     _box(stalk, Vector3(-0.069, 0.646, -0.155), Vector3(0.045, 0.165, 0.021), BARK_GRAIN)
     _cache(stalk)
 
-    var bud := _surface(material)
+    var bud := BossSurface.triangles(material)
     _box(bud, Vector3(0.0, 0.07, -0.01), Vector3(0.56, 0.44, 0.50), ROOT_WARM)
     _box(bud, Vector3(0.0, 0.17, 0.04), Vector3(0.62, 0.28, 0.50), PETAL_SHADE)
     _box(bud, Vector3(0.0, 0.30, 0.01), Vector3(0.46, 0.21, 0.42), PETAL_ROSE)
@@ -291,19 +285,19 @@ static func _build_meshes() -> void:
         _box(bud, Vector3(side * 0.215, 0.369, -0.111), Vector3(0.080, 0.071, 0.109), BUD_PALE)
     _cache(bud)
 
-    var petal := _surface(material)
+    var petal := BossSurface.triangles(material)
     _blade(petal, [Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.12, -0.075),
         Vector3(0.0, -0.27, -0.19), Vector3(0.014, -0.41, -0.26), Vector3(0.031, -0.52, -0.36)],
         [0.09, 0.18, 0.235, 0.193, 0.072], PETAL_SHADE, PETAL_TIP)
     _cache(petal)
 
-    var fan := _surface(material)
+    var fan := BossSurface.triangles(material)
     _blade(fan, [Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.14, -0.16), Vector3(0.0, 0.27, -0.28),
         Vector3(0.024, 0.33, -0.42), Vector3(0.037, 0.41, -0.57), Vector3(0.061, 0.49, -0.66)],
         [0.052, 0.18, 0.235, 0.178, 0.109, 0.028], LEAF_DARK, LEAF_EDGE)
     _cache(fan)
 
-    var roots := _surface(material)
+    var roots := BossSurface.triangles(material)
     _box(roots, Vector3(0.0, 0.034, -0.11), Vector3(0.25, 0.20, 0.26), ROOT_DARK)
     _box(roots, Vector3(0.035, 0.02, -0.26), Vector3(0.20, 0.16, 0.20), ROOT_WARM)
     _box(roots, Vector3(0.048, 0.003, -0.39), Vector3(0.16, 0.125, 0.18), ROOT_WARM)

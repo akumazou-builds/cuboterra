@@ -2,6 +2,7 @@ extends RefCounted
 ## Chaminés naturais de basalto e crostas de escória, sem luz ou atividade.
 ## Uma única malha estática, com cores de vértice, para cada chunk.
 
+const BossSurface = preload("res://scripts/entities/boss_surface.gd")
 const Grid = preload("res://scripts/voxel/voxel_chunk.gd")
 const PIXELS := 32.0
 const BASALT := [
@@ -77,7 +78,7 @@ static func _chimney(s: SurfaceTool, frame: Transform3D, variant: int) -> void:
         _wall(s, shoulder, lip, i, basalt.lerp(rim, 0.24 if index & 1 else 0.55))
         _wall(s, lip, mouth, i, rim.lerp(SOOT, 0.34 if index & 1 else 0.19))
         _wall(s, mouth, throat, i, SOOT.lightened(0.05 if index & 2 else 0.0))
-        _triangle(s, throat[i], throat[j], soot_floor, THROAT)
+        BossSurface.add_triangle(s, throat[i], throat[j], soot_floor, THROAT)
 
 
 static func _crust(s: SurfaceTool, frame: Transform3D, at: Vector3i, radius: int, height: int, key: int) -> void:
@@ -88,7 +89,7 @@ static func _crust(s: SurfaceTool, frame: Transform3D, at: Vector3i, radius: int
         var j := (i + 1) & 7
         var ink: Color = SLAG[(i + key) & 7]
         _wall(s, bottom, top, i, ink.darkened(0.17))
-        _triangle(s, top[i], top[j], cap, ink)
+        BossSurface.add_triangle(s, top[i], top[j], cap, ink)
 
 
 static func _ring(frame: Transform3D, at: Vector3i, r: int, clip: int, rim_key: int = -1) -> PackedVector3Array:
@@ -110,13 +111,5 @@ static func _voxel(frame: Transform3D, at: Vector3i) -> Vector3:
 
 static func _wall(s: SurfaceTool, a: PackedVector3Array, b: PackedVector3Array, i: int, tint: Color) -> void:
     var j := (i + 1) & 7
-    _triangle(s, a[i], a[j], b[j], tint)
-    _triangle(s, a[i], b[j], b[i], tint)
-
-
-static func _triangle(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tint: Color) -> void:
-    s.set_color(tint)
-    s.set_normal((c - a).cross(b - a).normalized())
-    s.add_vertex(a)
-    s.add_vertex(b)
-    s.add_vertex(c)
+    BossSurface.add_triangle(s, a[i], a[j], b[j], tint)
+    BossSurface.add_triangle(s, a[i], b[j], b[i], tint)

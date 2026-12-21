@@ -1061,11 +1061,15 @@ func _refresh_catalog_language() -> void:
 
 func _filter_catalog() -> void:
     var term := _normalize(_query.text)
+    # Um ID completo deve distinguir, por exemplo, 1 de 10 e 101.
+    var by_id := term.is_valid_int()
+    var requested_id := term.to_int() if by_id else 0
     var count := 0
     for slot in _catalog_grid.get_children():
         var group: int = slot.get_meta("category")
         var matches: bool = _category.selected == 0 or group == _category.selected or (_category.selected == 1 and group in [11,12,13,14,15])
-        slot.visible = matches and (term.is_empty() or term in slot.get_meta("search"))
+        var found: bool = slot.get_meta("palette_id") == requested_id if by_id else (term.is_empty() or term in slot.get_meta("search"))
+        slot.visible = matches and found
         count += int(slot.visible)
     _catalog_count.text = tr("Nenhum resultado") if count == 0 else tr("%d item" if count == 1 else "%d itens") % count
     _catalog_scroll.scroll_vertical = 0

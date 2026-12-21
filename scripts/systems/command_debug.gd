@@ -1,5 +1,6 @@
 extends Node
 ## Sob demanda, mede etapas da thread principal do terreno, não workers/GPU.
+const CommandFunction = preload("res://scripts/systems/command_function.gd")
 const USAGE := "/debug <start|stop>"
 const NODE_NAME := "CommandDebug"
 const LIMIT_USEC := 15_000_000
@@ -12,7 +13,7 @@ var _result := ""
 
 
 static func apply(game: Node, args: PackedStringArray) -> String:
-    if not game.started or game._leaving or game._lan_mode or game.hunger_games or game.spectator or game.stats.dead:
+    if not CommandFunction.can_run(game):
         return _text("Comando indisponível. Use /help.")
     if args.size() != 2 or args[1] not in ["start", "stop"]:
         return _text("Uso: %s") % USAGE

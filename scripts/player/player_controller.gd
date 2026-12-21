@@ -38,7 +38,6 @@ const SLOW_FALL_GRAVITY := 4.0
 const FALL_TICK_GRAVITY := 0.08
 const FALL_TERMINAL_SPEED := FALL_TICK_GRAVITY * FALL_TICK_DRAG * FALL_TICKS_PER_SECOND / (1.0 - FALL_TICK_DRAG)
 const JUMP_V := 2.0 * JUMP_HEIGHT / JUMP_RISE_TIME
-const TERMINAL_V := 50.0
 const STANDING_HEIGHT := 1.8
 const EYE_STAND := 1.62
 const EYE_SNEAK := 1.27
@@ -557,7 +556,8 @@ func _animate_player(delta: float) -> void:
     _equip_left = maxf(0.0, _equip_left - delta)
     _equip_right = maxf(0.0, _equip_right - delta)
     _idle_phase = fposmod(_idle_phase + delta * 2.8, TAU)
-    _turn_sway = _turn_sway.lerp(Vector2.ZERO, minf(delta * 8.0, 1.0))
+    # O retorno das mãos deve durar o mesmo tempo em qualquer taxa de quadros.
+    _turn_sway *= exp(-8.0 * delta)
     var action_size: float = 1.0 if _swing_style == 0 else 0.62
     var swing_item: int = _left_id if _swing_left else _held_item_id
     var is_bow_swing := _swing_style == SWING_BOW and swing_item == Ids.BOW
@@ -592,8 +592,8 @@ func _animate_player(delta: float) -> void:
             _blink(delta)
         _avatar_legs[0].rotation.x = 0.78 * stride_angle - 0.25 * jump_pose
         _avatar_legs[1].rotation.x = -0.78 * stride_angle + 0.39 * jump_pose
-        _avatar_arms[0].rotation.x = -0.48 * stride_angle + 0.30 * jump_pose + left_hit * 1.18 + (0.42 if _left_id != 0 else 0.0)
-        _left_world_wrist.rotation.x = -0.27 * left_hit
+        _avatar_arms[0].rotation.x = -0.48 * stride_angle + 0.30 * jump_pose + left_hit * 1.18 - 0.27 * left_windup + (0.42 if _left_id != Ids.AIR else 0.0)
+        _left_world_wrist.rotation.x = -0.27 * left_hit + 0.23 * left_eat
         var hold: float = 0.42 if _held_item_id != Ids.AIR else 0.0
         _avatar_arms[1].rotation.x = hold + 0.34 * stride_angle + 1.18 * hit - 0.27 * windup + 0.24 * jump_pose
         _avatar_arms[0 if _swing_left else 1].rotation.x += .45 * bow_pulse
@@ -618,20 +618,21 @@ func _animate_player(delta: float) -> void:
             _crawl(lift_guard,left_guard,hit,left_hit)
         return
 
-    _left_arm.rotation = Vector3(0.29 + 0.70 * left_hit - 0.32 * left_windup + 0.19 * left_equip, -0.22 - 0.52 * left_hit + 0.30 * left_eat, 0.27 - 0.09 * sway)
-    _left_wrist.rotation = Vector3(-0.17 * left_hit + 0.32 * left_eat, -0.38 * left_hit + 0.21 * left_windup, 0.35 * left_hit + (slash * 0.58 if _swing_left else 0.0))
-    _arm_bob = Vector2(sway * 0.047 - 0.19 * hit - 0.09 * eat + 0.06 * windup, bounce + 0.060 * hit + 0.14 * eat - 0.23 * equip - 0.057 * jump_pose)
-    _left_arm_bob = Vector2(-sway * 0.047 + left_hit * 0.19 + 0.09 * left_eat - left_windup * 0.06, bounce + left_hit * 0.060 + 0.14 * left_eat - 0.23 * left_equip - 0.057 * jump_pose)
-    _arm_bob += Vector2(-.07,.09) * bow_pulse if not _swing_left else Vector2.ZERO
-    _left_arm_bob += Vector2(.07,.09) * bow_pulse if _swing_left else Vector2.ZERO
-    if in_water and stepping:
-        _arm_bob.y += 0.025 * sin(_stride)
-        _left_arm_bob.y -= 0.025 * sin(_stride)
-    var drift := (_turn_sway * 0.25 + Vector2(0, sin(_idle_phase) * 0.009)) * motion
-    _left_arm_bob += drift
-    _arm_bob += drift
-    _first_person_arm.rotation = Vector3(0.29 + 0.70 * hit - 0.32 * windup + 0.19 * equip, 0.22 + 0.52 * hit - 0.30 * eat, -0.27 + 0.09 * sway)
-    _wrist.rotation = Vector3(-0.17 * hit + 0.32 * eat, 0.38 * hit - 0.21 * windup, -0.35 * hit - (0.58 * slash if not _swing_left else 0.0))
+    var drift := (_turn_sway * 0.25 + Vector2(0.0, sin(_idle_phase) * 0.009)) * motion
+    drift.y += bounce - 0.057 * jump_pose
+    _arm_bob = drift + _pose_view_hand(_first_person_arm, _wrist, 1.0, sway, hit, windup, eat, equip,
+        0.0 if _swing_left else slash)
+    _left_arm_bob = drift + _pose_view_hand(_left_arm, _left_wrist, -1.0, sway, left_hit, left_windup,
+        left_eat, left_equip, slash if _swing_left else 0.0)
+    if bow_pulse != 0.0:
+        if _swing_left:
+            _left_arm_bob += Vector2(0.07, 0.09) * bow_pulse
+        else:
+            _arm_bob += Vector2(-0.07, 0.09) * bow_pulse
+    if in_water:
+        var wade := 0.025 * sway * (1.0 - _swim_weight)
+        _arm_bob.y += wade
+        _left_arm_bob.y -= wade
     if _swim_weight > 0.0:
         var reach := cos(_swim_phase)
         var sweep := sin(_swim_phase)
@@ -655,6 +656,22 @@ func _animate_player(delta: float) -> void:
         _hand_light = light
         for material in _view_materials:
             material.set_shader_parameter("view_light", light)
+
+
+## A mesma curva serve às duas mãos. Só os eixos laterais são espelhados.
+static func _pose_view_hand(arm: Node3D, wrist: Node3D, side: float, sway: float, hit: float,
+        windup: float, eat: float, equip: float, slash: float) -> Vector2:
+    arm.rotation = Vector3(
+        0.29 + 0.70 * hit - 0.32 * windup + 0.19 * equip,
+        side * (0.22 + 0.52 * hit - 0.30 * eat),
+        side * (-0.27 + 0.09 * sway))
+    wrist.rotation = Vector3(
+        -0.17 * hit + 0.32 * eat,
+        side * (0.38 * hit - 0.21 * windup),
+        -side * (0.35 * hit + 0.58 * slash))
+    return Vector2(
+        side * (0.047 * sway - 0.19 * hit - 0.09 * eat + 0.06 * windup),
+        0.060 * hit + 0.14 * eat - 0.23 * equip)
 
 
 # Só a malha da cabeça muda nos quatro instantes da piscada.

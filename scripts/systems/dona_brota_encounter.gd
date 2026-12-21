@@ -404,9 +404,7 @@ func _use_reward_in_view(origin: Vector3, direction: Vector3, reach: float, targ
 
 
 func _remove_reward_pedestal() -> void:
-    if is_instance_valid(reward_pedestal):
-        reward_pedestal.hide()
-        reward_pedestal.queue_free()
+    RewardPedestal.dismiss(reward_pedestal)
     reward_pedestal = null
 
 

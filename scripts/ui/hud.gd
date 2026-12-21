@@ -22,7 +22,7 @@ var _xp_bar: ProgressBar = null
 var _xp_level: Label = null
 var _bar_holder: Control = null
 var _bar_fill: ColorRect = null
-var _bar_label: Label = null
+var _action_label: Label
 var _msg_box: VBoxContainer = null
 var _debug: Label = null
 var _name_label: Label = null
@@ -110,6 +110,11 @@ func _build() -> void:
     _bar_fill.position = Vector2(1.0, 1.0)
     _bar_fill.size = Vector2(0.0, 6.0)
     _bar_holder.add_child(_bar_fill)
+    _action_label = UI.outlined(UI.label("", 16, UI.TEXT), 4)
+    _action_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _action_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(_action_label, 0.5, 0.0, -110.0, 11.0, 110.0, 35.0)
+    _bar_holder.add_child(_action_label)
     # hotbar
     var total_w: float = SLOT_PX * 9.0 + GAP * 8.0
     var holder := Control.new()
@@ -191,10 +196,16 @@ func _build() -> void:
     _debug.visible = false
     _debug.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(_debug)
+    _msg_box.minimum_size_changed.connect(_place_debug)
     if game.solo_spectator:
         _mode_label.text = "Espectador"
     else:
         _mode_label.text = "Criativo" if game.creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty])
+
+
+func _place_debug() -> void:
+    # Uma fila cheia ou um aviso multilinha pode passar do início habitual do F3.
+    _debug.position.y = maxf(120.0, _msg_box.position.y + _msg_box.get_combined_minimum_size().y + 10.0)
 
 
 func _build_experience() -> void:
@@ -257,6 +268,7 @@ func _on_selected_changed(_i: int) -> void:
     refresh_hotbar()
     var s = game.inventory.get_stack(game.interaction.active_slot())
     _name_label.text = "" if s == null else ItemDB.item_name(s.id)
+    _name_label.modulate.a = 1.0
     _name_t = 2.0
 
 
@@ -306,10 +318,12 @@ func refresh_stats() -> void:
         _food[i].texture = Atlas.icon(ft)
 
 
-func set_progress(value: float, _label: String) -> void:
+func set_progress(value: float, label: String) -> void:
     if value <= 0.0:
         _bar_holder.visible = false
         return
+    if _action_label.text != label:
+        _action_label.text = label
     _bar_holder.visible = true
     _bar_fill.size = Vector2(98.0 * clampf(value, 0.0, 1.0), 6.0)
 
@@ -318,13 +332,13 @@ func add_message(text: String, literal := false) -> void:
     var l: Label = UI.outlined(UI.label(text, 17, UI.TEXT), 5)
     if literal:
         l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-        l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     l.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _msg_box.add_child(l)
     while _msg_box.get_child_count() > 6:
         _msg_box.get_child(0).queue_free()
         _msg_box.remove_child(_msg_box.get_child(0))
-    var tw: Tween = create_tween()
+    var tw: Tween = l.create_tween()
     tw.tween_interval(3.0)
     tw.tween_property(l, "modulate:a", 0.0, 0.8)
     tw.tween_callback(l.queue_free)

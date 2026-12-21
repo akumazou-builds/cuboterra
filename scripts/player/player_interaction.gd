@@ -18,6 +18,7 @@ const ItemDB = preload("res://scripts/systems/item_database.gd")
 const BedPose = preload("res://scripts/voxel/bed_pose.gd")
 const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
 
+const EAT_DURATION := 1.6
 const REACH := 5.0
 const POTION_ITEMS := [Ids.POTION_HEAL, Ids.POTION_BREATH, Ids.POTION_WARD]
 const NON_PREFERRED_DAMAGE := 0.70
@@ -99,8 +100,7 @@ func select(i: int) -> void:
     if i == selected:
         return
     selected = clampi(i, 0, 8)
-    _stop_mining()
-    _eat_time = 0.0
+    _cancel_progress()
     _refresh_held_item()
     selected_changed.emit(selected)
 
@@ -124,8 +124,7 @@ func active_slot() -> int:
 func set_active_hand(hand: int) -> void:
     active_hand = clampi(hand, 0, 1)
     player.set_active_hand(active_hand)
-    _stop_mining()
-    _eat_time = 0.0
+    _cancel_progress()
     selected_changed.emit(selected)
 
 
@@ -145,6 +144,7 @@ func _switch_hand() -> void:
 
 ## A desativação pode acontecer antes do próximo tick (Esc logo após clique).
 func cancel_pending_input() -> void:
+    _cancel_progress()
     _attack_pending = false
     _use_pending = false
     _pick_pending = false
@@ -178,11 +178,7 @@ func _unhandled_input(event: InputEvent) -> void:
         inventory.slots[selected] = secondary
         inventory.slots[inventory.OFF_HAND] = primary
         if primary != null or secondary != null:
-            _stop_mining()
-            if _eat_time > 0.0:
-                _eat_time = 0.0
-                _eat_sound_t = 0.0
-                progress_changed.emit(0.0, "")
+            _cancel_progress()
             inventory.changed.emit()
         get_viewport().set_input_as_handled()
         return
@@ -209,8 +205,6 @@ func _physics_process(delta: float) -> void:
     _place_cd = maxf(0.0, _place_cd - delta)
     _creative_cd = maxf(0.0, _creative_cd - delta)
     if not player.input_enabled or player.frozen or player.spectator or player.seated or is_instance_valid(player.mount):
-        _stop_mining()
-        _eat_time = 0.0
         cancel_pending_input()
         _aim_revision = -1
         target = {}
@@ -232,10 +226,14 @@ func _physics_process(delta: float) -> void:
         player.guard_slot = guard
         _attack_pending = false
         _use_pending = false
-        _stop_mining()
+        _cancel_progress()
         return
     _handle_attack_and_mining(delta, origin, dir)
+    var previous_eat := _eat_time
     _handle_use(delta)
+    # Interações prioritárias podem interromper o consumo antes da próxima mordida.
+    if previous_eat > 0.0 and delta > 0.0 and _eat_time == previous_eat:
+        _stop_eating()
 
 
 ## Usa o mesmo raio do cursor e ignora estados internos (porta aberta, escada girada etc.).
@@ -310,8 +308,7 @@ func _pick_aimed_item(origin: Vector3, dir: Vector3) -> void:
         select(slot)
         if active_hand != 0:
             set_active_hand(0)
-        _stop_mining()
-        _eat_time = 0.0
+        _cancel_progress()
 
 
 func shield_slot() -> int:
@@ -373,7 +370,7 @@ func _handle_attack_and_mining(delta: float, origin: Vector3, dir: Vector3) -> v
         _mine_sound_t = 0.28
         Sfx.play_block("dig", BlockDB.sound_of(id), -4.0)
     var frac: float = clampf(_mine_progress / maxf(_mine_time, 0.001), 0.0, 1.0)
-    progress_changed.emit(frac, "")
+    progress_changed.emit(frac, "Minerando…")
     _darken.visible = true
     var bounds: AABB = BlockDB.selection_box(id)
     _darken.position = Vector3(pos) + bounds.get_center()
@@ -382,6 +379,18 @@ func _handle_attack_and_mining(delta: float, origin: Vector3, dir: Vector3) -> v
     if _mine_progress >= _mine_time:
         _break_block(pos)
         _stop_mining()
+
+
+func _cancel_progress() -> void:
+    _stop_mining()
+    _stop_eating()
+
+
+func _stop_eating() -> void:
+    if _eat_time > 0.0:
+        _eat_time = 0.0
+        _eat_sound_t = 0.0
+        progress_changed.emit(0.0, "")
 
 
 func _stop_mining() -> void:
@@ -721,10 +730,24 @@ func _rest(cell: Vector3i, id: int) -> void:
     rest_finished.emit()
 
 
+## Ordem de interação dos altares compartilhando a mesma linha de visão.
+func _use_encounter() -> bool:
+    var game := get_parent()
+    var origin: Vector3 = player.eye_position()
+    var direction: Vector3 = -player.head.global_basis.z
+    for encounter in [game.mine_encounter, game.dona_brota_encounter, game.vitral_encounter,
+            game.barao_encounter, game.ferrum_encounter, game.ardelume_encounter,
+            game.odran_ritual, game.odran_encounter]:
+        if encounter != null and encounter.use_in_view(origin, direction, REACH, target):
+            return true
+    return false
+
+
 func _handle_use(delta: float) -> void:
     var pressed := _use_pending or Input.is_action_just_pressed("use")
     _use_pending = false
     var s = inventory.get_stack(active_slot())
+    var crouching: bool = player.sneaking or Input.is_action_pressed("crouch")
     var transport_id: int = s.id if s != null else Ids.AIR
     var railway: Node3D = get_parent().get("railway")
     if transport_id in [Ids.MINE_TRACK, Ids.POWERED_TRACK, Ids.MINECART] and not is_instance_valid(railway):
@@ -732,7 +755,7 @@ func _handle_use(delta: float) -> void:
             message.emit(tr("Transporte sobre trilhos disponível em mundos solo."))
         return
     if pressed and is_instance_valid(railway) and not is_instance_valid(player.mount):
-        var rail: Dictionary = railway.use(player, transport_id, target, player.sneaking or Input.is_action_pressed("crouch"))
+        var rail: Dictionary = railway.use(player, transport_id, target, crouching)
         if rail.get("handled", false):
             if rail.get("consume", false):
                 if not creative:
@@ -749,33 +772,9 @@ func _handle_use(delta: float) -> void:
         if pressed:
             get_parent().drink_potion(active_slot())
         return
-    if pressed:
-        var encounter = get_parent().mine_encounter
-        if encounter != null and encounter.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
-            return
-        var brota = get_parent().dona_brota_encounter
-        if brota != null and brota.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
-            return
-        var vitral = get_parent().vitral_encounter
-        if vitral != null and vitral.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
-            return
-        var barao = get_parent().barao_encounter
-        if barao != null and barao.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
-            return
-        var ferrum = get_parent().ferrum_encounter
-        if ferrum != null and ferrum.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
-            return
-        var ardelume = get_parent().ardelume_encounter
-        if ardelume != null and ardelume.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
-            return
-        var ritual = get_parent().odran_ritual
-        if ritual != null and ritual.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
-            return
-        var odran = get_parent().odran_encounter
-        if odran != null and odran.use_in_view(player.eye_position(), -player.head.global_basis.z, REACH, target):
-            return
+    if pressed and _use_encounter():
+        return
     var held: bool = Input.is_action_pressed("use")
-    var crouching: bool = player.sneaking or Input.is_action_pressed("crouch")
     var holding_kit := industrial_enabled and s != null and not Ids.industrial_kind(s.id).is_empty()
     if industrial_enabled and not target.is_empty() and not (holding_kit and crouching):
         var cell: Vector3i = target["pos"]
@@ -784,8 +783,7 @@ func _handle_use(delta: float) -> void:
                 get_parent().open_industrial(cell, crouching)
             return
     if (brewing_enabled and not target.is_empty() and int(target["id"]) == Ids.POT
-            and not player.sneaking and not Input.is_action_pressed("crouch")
-            and get_parent().is_brewing_station(target["pos"])):
+            and not crouching and get_parent().is_brewing_station(target["pos"])):
         if pressed:
             get_parent().open_brewing_station(target["pos"])
         return
@@ -795,7 +793,7 @@ func _handle_use(delta: float) -> void:
             if pressed:
                 alchemical_charge_requested.emit(target["pos"])
             return
-        if s == null or player.sneaking or Input.is_action_pressed("crouch"):
+        if s == null or crouching:
             if pressed:
                 energy_configuration_requested.emit(target["pos"])
             return
@@ -833,7 +831,7 @@ func _handle_use(delta: float) -> void:
         if act != BlockDB.ACT_NONE:
             open_ui.emit(act, target["pos"])
             return
-    if s!=null and s.id==Ids.SHIELD and held:
+    if held and s != null and s.id == Ids.SHIELD:
         player.guard_slot = active_slot()
         return
     if held and s != null and ItemDB.food_value(s.id) > 0.0 and not creative:
@@ -844,18 +842,16 @@ func _handle_use(delta: float) -> void:
                 _eat_sound_t = 0.3
                 player.swing_arm(2)
                 Sfx.play("eat", -6.0, randf_range(0.9, 1.1))
-            progress_changed.emit(clampf(_eat_time / 1.6, 0.0, 1.0), "")
-            if _eat_time >= 1.6:
+            var drink: bool = s.id in [Ids.HONEY_BOTTLE, Ids.MILK]
+            var action := "Bebendo…" if drink else "Comendo…"
+            progress_changed.emit(clampf(_eat_time / EAT_DURATION, 0.0, 1.0), action)
+            if _eat_time >= EAT_DURATION:
                 stats.eat(ItemDB.food_value(s.id))
-                var honey: bool=s.id in [Ids.HONEY_BOTTLE,Ids.MILK]
                 inventory.consume_from_slot(active_slot(), 1)
-                if honey: _give_harvest(Ids.GLASS_BOTTLE,1)
-                _eat_time = 0.0
-                progress_changed.emit(0.0, "")
+                if drink:
+                    _give_harvest(Ids.GLASS_BOTTLE, 1)
+                _stop_eating()
         return
-    if _eat_time > 0.0:
-        _eat_time = 0.0
-        progress_changed.emit(0.0, "")
     if s != null and s.id == Ids.PETAL:
         if pressed and not target.is_empty() and _try_place(s):
             player.swing_arm(1)

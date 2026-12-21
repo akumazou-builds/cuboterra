@@ -1,5 +1,6 @@
 extends RefCounted
 ## Sons locais sintetizados pelo projeto; não aceita arquivos, URLs ou recursos externos.
+const Coordinates = preload("res://scripts/systems/command_coordinates.gd")
 const SfxData = preload("res://scripts/audio/sfx_data.gd")
 const POOL_NAME := "CommandSoundPlayers"
 const MAX_VOICES := 4
@@ -17,7 +18,7 @@ static func play(game, args: PackedStringArray) -> String:
         return _tr("Som desconhecido. Experimente cuboterra:craft ou cuboterra:break_stone.")
     var spot: Vector3 = game.player.global_position
     if args.size() >= 7:
-        spot = Vector3(_coordinate(args[4], spot.x), _coordinate(args[5], spot.y), _coordinate(args[6], spot.z))
+        spot = Vector3(Coordinates.axis(args[4], spot.x), Coordinates.axis(args[5], spot.y), Coordinates.axis(args[6], spot.z))
         if not spot.is_finite() or spot.distance_squared_to(game.player.global_position) > MAX_RADIUS * MAX_RADIUS:
             return _tr("O som deve estar a até 32 blocos do jogador.")
     var volume: float = _number(args[7]) if args.size() >= 8 else 1.0
@@ -86,14 +87,6 @@ static func _allowed(game) -> bool:
 static func _clip(raw: String) -> String:
     var key := raw.to_lower().trim_prefix("cuboterra:")
     return key if SfxData.CLIPS.has(key) else ""
-
-
-static func _coordinate(token: String, base: float) -> float:
-    if token == "~":
-        return base
-    if token.begins_with("~"):
-        return base + _number(token.substr(1))
-    return _number(token)
 
 
 static func _number(token: String) -> float:
