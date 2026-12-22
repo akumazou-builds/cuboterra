@@ -57,6 +57,24 @@ article button:hover{filter:brightness(1.2)}
 #progress i{display:block;background:var(--mint);height:7px;width:0}
 @media(max-width:900px){#location{top:80px;bottom:auto}#brand{left:16px}#help{bottom:108px;right:18px}#tip{font-size:11px}#status{right:15px}}
 @media(max-width:540px){#brand strong{font-size:15px}#brand small{font-size:8px}#brand .cube{display:none}#location{display:none}#tip{white-space:normal}#debug{font-size:11px}#bar{gap:1px}}
+#market{position:fixed;inset:0;background:#0b1826a6;display:grid;place-items:center;z-index:4}
+#market article{width:min(800px,96vw);--s:51px}
+#market header,#market footer{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#market h1{color:var(--gold);margin:0}
+#market #rank{color:var(--mint)}
+#market #line{min-height:2em;line-height:1.5}
+#market .deal{padding:10px 12px;margin-bottom:6px;background:#254142;display:grid;align-items:center;gap:8px;grid-template-columns:1fr 20px 1fr 38px 166px}
+#market .deal:nth-child(even){background:#203739}
+#market .deal button:not(:disabled){background:var(--mint);color:var(--ink)}
+#market .deal button:disabled{cursor:default;color:#a6bdb8}
+#market small{display:block;font-size:12px;color:#b8ceca;letter-spacing:0}
+#market .item{display:flex;align-items:center;gap:10px}
+#market .item span{flex:none}
+#market footer{margin-top:14px}
+#market footer small{margin-right:auto}
+#lang{background:#264144;color:white;border:1px solid #9fbea4;padding:6px}
+@media(max-width:660px){#market .deal{font-size:12px;grid-template-columns:1fr 1fr;gap:4px}
+#market .deal b{display:none}#market article{padding:12px;--s:36px}}
 </style>
 </head>
 <body>
@@ -69,16 +87,23 @@ article button:hover{filter:brightness(1.2)}
 <div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="bar"></div></div>
 <button id="help" aria-label="Ajuda" title="Controles">?</button>
 </div>
+<div id="market" hidden><article role="dialog" aria-labelledby="merchant">
+<header><h1 id="merchant"></h1><span id="rank"></span></header><p id="line" aria-live="polite"></p>
+<div id="deals"></div><footer><small>Estoque renovado ao amanhecer.</small><button id="chat">Conversar</button><button id="back">Voltar</button></footer>
+</article></div>
 <div id="pause" hidden><article>
 <small>CUBOTERRA &nbsp; / &nbsp; MUNDO VIVO</small><h1>Pausa</h1>
 <p>WASD para andar, Espaço para pular, Shift para correr. F ativa o voo. Suba com Espaço e desça com Shift.</p>
-<p>Olhe com o mouse ou as setas. Quebre com o botão esquerdo ou E e construa com o direito ou Q. Use a roda ou 1–7 para trocar de bloco. N alterna o dia e a noite. F3 mostra o desempenho.</p>
-<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button></nav>
+<p>Mire num morador e use E ou o botão direito para trocar. Use o botão esquerdo para minerar, o direito para construir e 1–7 para selecionar. N alterna dia e noite.</p>
+<p>Use B para alternar os itens da mochila. O espaço 8 consome uma unidade por bloco.</p>
+<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button></nav>
+<label>Idioma<select id="lang"><option value="pt_BR">Português</option><option value="en">English</option><option value="es">Español</option><option value="zh_CN">简体中文</option></select></label>
 <label>Folhas com transparência<input type="checkbox" id="cutout" checked></label>
 <label>Borboletas, pétalas e vaga-lumes<input type="checkbox" id="life" checked></label>
+<label>Animais e pólen<input type="checkbox" id="animals" checked></label>
 <label>Movimento da água<input type="checkbox" id="wave" checked></label>
 <label>Vento e movimento das nuvens<input type="checkbox" id="wind" checked></label>
-<p>Versão de teste · Seed 121126 · As alterações no mundo duram até fechar ou recarregar esta página.</p>
+<p>Seed 121126 · O progresso desta sessão se perde ao recarregar.</p>
 <button id="resume">Continuar</button>
 </article></div>
 <div id="loading"><article><small>CUBOTERRA &nbsp; / &nbsp; WEBGL 2</small><h1>Mundo Vivo</h1><div id="progress"><i></i></div><span id="loadText">Preparando as ilhas…</span></article></div>

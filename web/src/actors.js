@@ -1,0 +1,211 @@
+import * as T from 'three';
+import { height } from './terrain.js';
+import { solid } from './blocks.js';
+
+const outfits=[
+    [0x358880,0xf1ac6d,0x582f2a,0xea9d62],
+    [0x4b658f,0xc88861,0x3f302e,0x9e512e],
+    [0xb1566c,0xffcf9d,0x62382d,0xd89a50]
+];
+const grass=new Set([1,2,4,5,65]);
+
+// Escolher um pouso com dois blocos de espaço livre. Nenhum teste de
+// terreno é feito por quadro, apenas no pouso ou no início de uma ação.
+function landing(world,x,z) {
+    x=Math.floor(x);z=Math.floor(z);
+    if(!world.chunkAt(x,z)?.blocks) return;
+    const floor=height(x,z);
+    for(let y=floor+1;y>=floor-2;y--) {
+        const id=world.block(x,y,z);
+        if(!solid(id)) continue;
+        if(grass.has(id) && !solid(world.block(x,y+1,z)) && !solid(world.block(x,y+2,z))) {
+            return new T.Vector3(x+.5,y+1,z+.5);
+        }
+        return;
+    }
+}
+
+function startMove(a,p,world,t,flee) {
+    const base=flee?Math.atan2(a.pos.x-p.x,a.pos.z-p.z):a.yaw+1.7;
+    const distance=a.bird ? 5 : flee?2:1;
+    for(const turn of [0,.7,-.7,1.5,-1.5,Math.PI]) {
+        const yaw=base+turn;
+        const end=landing(world,a.pos.x+Math.sin(yaw)*distance,a.pos.z+Math.cos(yaw)*distance);
+        if(!end || Math.abs(end.y-a.pos.y)>1 || end.distanceToSquared(a.home)>64 || end.distanceToSquared(p)<2) continue;
+        const arc=a.bird?2.3:.52;
+        let clear=true;
+        for(let i=1;i<distance*3;i++) {
+            const f=i/(distance*3);
+            const x=Math.floor(a.pos.x+(end.x-a.pos.x)*f),z=Math.floor(a.pos.z+(end.z-a.pos.z)*f);
+            const y=Math.floor(a.pos.y+(end.y-a.pos.y)*f+4*f*(1-f)*arc);
+            if(solid(world.block(x,y,z)) || solid(world.block(x,y+1,z))) {clear=false;break}
+        }
+        if(!clear) continue;
+        a.yaw=Math.atan2(end.x-a.pos.x,end.z-a.pos.z);
+        a.move={from:a.pos.clone(),end,start:t,duration:a.bird?1.65:.41,arc};
+        return;
+    }
+    a.next=t+.75;
+}
+
+// Blocos coloridos de todas as figuras compartilham geometria, material
+// e uma única chamada de desenho. A pose é atualizada a 30 Hz.
+export function addActors({scene,camera,uniforms},world,people) {
+    const geo=new T.BoxGeometry();
+    const tones=[];
+    for(let i=0;i<geo.attributes.normal.count;i++) {
+        const tone=.8+.15*geo.attributes.normal.getY(i)+.09*geo.attributes.normal.getX(i);
+        tones.push(tone,tone,tone);
+    }
+    geo.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+    const batch=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),320);
+    batch.count=0;
+    batch.frustumCulled=false;
+    batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    scene.add(batch);
+    const root=new T.Object3D(),part=new T.Object3D(),matrix=new T.Matrix4(),ink=new T.Color();
+    const residents=people.map(person=>new T.Vector3(...person.at).add(new T.Vector3(.5,0,.5)));
+    const animals=[[5,4],[11,3],[10,26],[5,30],[35,12],[74,33],[3,5],[14,4],[12,27],[6,34],[32,10]]
+        .map(([x,z],i)=>({bird:i<6,home:new T.Vector3(x+.5,height(x,z)+1,z+.5),pos:null,
+            next:i*.8,alert:0,phase:i*2.7,yaw:i*2.33,move:null}));
+    function origin(pos,yaw) {
+        root.position.copy(pos);
+        root.rotation.y=yaw;
+        root.updateMatrix();
+    }
+    function box(x,y,z,w,h,d,color,rx=0,rz=0) {
+        part.position.set(x,y,z);
+        part.rotation.set(rx,0,rz);
+        part.scale.set(w,h,d);
+        part.updateMatrix();
+        matrix.multiplyMatrices(root.matrix,part.matrix);
+        batch.setMatrixAt(batch.count,matrix);
+        batch.setColorAt(batch.count++,ink.setHex(color));
+    }
+    function human(pos,i,t,dist) {
+        const [cloth,skin,hair,accent]=outfits[i%outfits.length];
+        origin(pos,Math.atan2(camera.position.x-pos.x,camera.position.z-pos.z));
+        const head=1.53+.013*Math.sin(t*2+i);
+        const wave=dist<42 ? Math.max(0,Math.sin(t*1.6+i)) : 0;
+        for(const s of [-1,1]) {
+            box(s*.122,.36,0,.225,.55,.28,0x36414b);
+            box(s*.122,.10,.035,.245,.2,.36,0x583628);
+            const lift=s>0?wave:0;
+            box(s*(.346+lift*.12),1.05+lift*.14,0,.18,.38,.26,cloth,0,s*(.09+lift*1.3));
+            box(s*(.377+lift*.22),.78+lift*.59,.022,.16,.19,.21,skin);
+        }
+        box(0,.94,0,.52,.67,.32,cloth);
+        box(0,.84,.17,.36,.49,.055,accent);
+        box(0,.804,.01,.55,.084,.36,0x67412e);
+        box(0,.805,.208,.1,.078,.04,0xffdf8b);
+        box(0,1.235,0,.53,.106,.36,0xffecba);
+        box(0,head,0,.52,.50,.50,skin);
+        box(0,head+.19,-.015,.57,.17,.56,hair);
+        box(0,head,-.22,.55,.46,.12,hair);
+        for(const s of [-1,1]) {
+            box(s*.265,head+.04,-.04,.06,i===1?.26:.48,.35,hair);
+            box(s*.118,head+.01,.254,.056,(t+i)%4<.13?.012:.077,.02,0x31262c);
+            box(s*.161,head-.069,.254,.075,.032,.016,0xe18a71);
+        }
+        box(0,head-.108,.255,.094,.024,.019,0x884334);
+        if(i===1) {
+            box(0,head-.192,.224,.45,.12,.11,hair);
+            box(0,head+.276,.04,.64,.106,.65,cloth);
+        } else if(i===0) {
+            box(0,head+.26,0,.82,.075,.79,0xffcf7b);
+            box(0,head+.365,0,.52,.16,.52,0xe9af53);
+            box(0,head+.316,0,.54,.052,.54,cloth);
+        } else {
+            box(0,head+.29,-.205,.32,.24,.30,hair);
+            box(.24,head+.16,.13,.14,.14,.14,0xff91b7);
+            box(.24,head+.16,.21,.067,.067,.03,0xffdc76);
+        }
+    }
+    function animal(a,t) {
+        const fleeing=a.pos.distanceToSquared(camera.position)<10;
+        if(!a.move && t>=a.alert && (fleeing || t>=a.next)) {
+            startMove(a,camera.position,world,t,fleeing);
+            a.alert=t+.8;
+        }
+        if(a.move) {
+            const {from,end,start,duration,arc}=a.move;
+            const f=Math.min(1,(t-start)/duration);
+            a.pos.lerpVectors(from,end,f);
+            a.pos.y+=arc*4*f*(1-f);
+            if(f>=1) {a.move=null;a.next=t+(a.bird?9:3)+a.phase%3;a.alert=t+.4}
+        }
+        const time=t+a.phase;
+        origin(a.pos,a.yaw);
+        if(a.bird) {
+            const peck=a.move?0:Math.max(0,Math.sin(time*2))**4*Math.abs(Math.sin(time*8));
+            const wing=a.move?Math.sin(time*25):0;
+            const blue=a.phase%4<2?0x3c7188:0x9f523b;
+            box(0,.202,0,.264,.22,.376,blue);
+            box(0,.19,.139,.226,.18,.15,0xffdf99);
+            box(0,.345-.172*peck,.154,.23,.22,.23,blue);
+            box(0,.317-.235*peck,.3,.103,.066,.11,0xffb642);
+            box(0,.226,-.236,.14,.062,.19,blue,.28);
+            for(const s of [-1,1]) {
+                box(.079*s,.369-.174*peck,.27,.035,.04,.018,0x191c2b);
+                box(s*(a.move?.25:.14),.231+wing*.091,0,a.move?.286:.067,.073,.29,0x24475f,0,s*wing);
+                box(.064*s,.056,0,.037,.104,.053,0xe3924c);
+            }
+        } else {
+            const fur=a.phase%4<2?0xffe4c3:0xba8763;
+            const ear=a.move?.65:.14+.1*Math.sin(time*4);
+            box(0,.221,0,.351,.32,.492,fur);
+            box(0,.407,.20,.321,.30,.29,fur);
+            box(0,.28,-.27,.148,.14,.144,0xfff4df);
+            box(0,.37,.357,.085,.048,.032,0xe88f80);
+            for(const s of [-1,1]) {
+                box(s*.098,.662,.157,.099,.315,.088,fur,-ear,s*.126);
+                box(s*.098,.66,.202,.049,.24,.015,0xffb6af,-ear,s*.126);
+                box(s*.11,.438,.35,.048,.055,.018,0x2d2021);
+                box(s*.157,.087,-.101,.132,.17,.278,fur);
+                box(s*.10,.055,.17,.093,.11,.177,0xfff2d9);
+            }
+        }
+    }
+    const dir=new T.Vector3(),offset=new T.Vector3();
+    function focus() {
+        camera.getWorldDirection(dir);
+        let target=-1,best=.87;
+        for(let i=0;i<residents.length;i++) {
+            const pos=residents[i];
+            offset.copy(pos);offset.y+=1.35;offset.sub(camera.position);
+            const dist=offset.length();
+            if(dist>5.5 || dist<.1) continue;
+            const align=offset.dot(dir)/dist;
+            if(align<=best) continue;
+            let hidden=false;
+            for(let step=.2;step<dist;step+=.2) {
+                const f=step/dist;
+                if(solid(world.block(Math.floor(camera.position.x+offset.x*f),Math.floor(camera.position.y+offset.y*f),
+                    Math.floor(camera.position.z+offset.z*f)))) {hidden=true;break}
+            }
+            if(!hidden) {target=i;best=align}
+        }
+        return target;
+    }
+    let last=-1;
+    function update(t,enabled) {
+        if(t-last<1/30) return;
+        last=t;
+        batch.count=0;
+        for(let i=0;i<residents.length;i++) {
+            const pos=residents[i],dist=pos.distanceToSquared(camera.position);
+            if(dist<38**2) human(pos,i,t,dist);
+        }
+        if(enabled && uniforms.day.value>.5) for(const a of animals) {
+            if(a.home.distanceToSquared(camera.position)>26**2) continue;
+            if(!a.pos) a.pos=landing(world,a.home.x,a.home.z);
+            if(a.pos) animal(a,t);
+        }
+        batch.visible=!!batch.count;
+        if(!batch.visible) return;
+        const light=.37+.63*uniforms.day.value;
+        batch.material.color.setRGB(light,light,light*.85+.15);
+        batch.instanceMatrix.needsUpdate=batch.instanceColor.needsUpdate=true;
+    }
+    return {focus,update};
+}

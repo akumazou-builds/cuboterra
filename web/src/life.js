@@ -56,13 +56,14 @@ export function addLife({scene,camera,uniforms},world) {
         batch.setMatrixAt(batch.count,dummy.matrix);
         batch.setColorAt(batch.count++,color.setRGB(r,g,b));
     }
-    return function update(t,enabled) {
+    return function update(t,enabled,pollen) {
         find(Math.floor(camera.position.x/16),Math.floor(camera.position.z/16));
-        wings.visible=particles.visible=enabled && uniforms.depth.value<.8;
-        if(!wings.visible) return;
+        wings.visible=enabled && uniforms.depth.value<.8;
+        particles.visible=(enabled || pollen) && uniforms.depth.value<.8;
+        if(!particles.visible) return;
         wings.count=particles.count=0;
         const day=uniforms.day.value>.5;
-        for(let i=0;i<Math.min(day?24:92,flowers.length);i++) {
+        for(let i=0;enabled && i<Math.min(day?24:92,flowers.length);i++) {
             const {x,y,z,h}=flowers[i];
             const theta=h+t*.76;
             const radius=.5+.48*Math.sin(theta*.68);
@@ -81,7 +82,19 @@ export function addLife({scene,camera,uniforms},world) {
                 put(particles,1.35,1,.31);
             }
         }
-        for(let i=0;i<Math.min(50,trees.length);i++) {
+        if(day && pollen && camera.position.y>60 && camera.position.y<95) {
+            for(let i=0;i<32;i++) {
+                const a=t*.48+i*2.7;
+                dummy.position.set(Math.floor(camera.position.x/16)*16+(i*17.3+a*.7)%24-4,
+                    65.4+Math.sin(a*.8)*.42+i*3.4%2,
+                    Math.floor(camera.position.z/16)*16+(i*13.25+Math.sin(a)+24)%24-4);
+                if(dummy.position.distanceToSquared(camera.position)>180) continue;
+                dummy.quaternion.copy(camera.quaternion);
+                dummy.scale.setScalar(.027+.01*Math.sin(a*3));
+                put(particles,1,.91,.63);
+            }
+        }
+        for(let i=0;enabled && i<Math.min(50,trees.length);i++) {
             const {x,y,z,h}=trees[i];
             const f=(t*.17+h)%1;
             dummy.position.set(x+f*1.8+Math.sin(t+h)*.54,y-4.8*f,z+Math.sin(h+t*.82)*.64);

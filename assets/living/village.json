@@ -1,0 +1,166 @@
+{
+  "people": [
+    {
+      "name": "Iara",
+      "job": "Carpinteira",
+      "at": [
+        2,
+        65,
+        32
+      ],
+      "lines": [
+        "Trouxe carvalho? Estou refazendo a ponte da mina.",
+        "A madeira da cerejeira fica linda na luz da tarde.",
+        "O chalé da encosta foi minha primeira obra.",
+        "Ouvi um pica-pau no telhado. De novo!",
+        "Deixei vigas secando na sombra pra você."
+      ],
+      "offers": [
+        [
+          13,
+          3,
+          12,
+          1
+        ],
+        [
+          12,
+          1,
+          15,
+          12
+        ],
+        [
+          12,
+          1,
+          64,
+          4
+        ],
+        [
+          12,
+          2,
+          66,
+          10
+        ],
+        [
+          12,
+          3,
+          55,
+          6
+        ]
+      ]
+    },
+    {
+      "name": "Bento",
+      "job": "Ferreiro",
+      "at": [
+        14,
+        65,
+        32
+      ],
+      "lines": [
+        "Um veio de cobre passa sob a primeira galeria.",
+        "Leve tochas. Eu marco a volta pela parede direita.",
+        "A forja ainda está quente. Pode chegar.",
+        "Quando o martelo cala, dá pra ouvir o mar.",
+        "Guardei o melhor minério para quem volta sempre."
+      ],
+      "offers": [
+        [
+          65,
+          12,
+          12,
+          1
+        ],
+        [
+          12,
+          1,
+          24,
+          8
+        ],
+        [
+          12,
+          2,
+          9,
+          3
+        ],
+        [
+          12,
+          3,
+          10,
+          2
+        ],
+        [
+          12,
+          6,
+          11,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "Luma",
+      "job": "Jardineira",
+      "at": [
+        8,
+        65,
+        37
+      ],
+      "lines": [
+        "A praça se enche de luz quando os vaga-lumes chegam.",
+        "As borboletas sempre encontram minhas flores.",
+        "Viu a cerejeira no mirante? Plantei aquela muda.",
+        "Um coelho acabou de passar por entre os vasos.",
+        "Que tal um jardim de vidro no alto da ilha?"
+      ],
+      "offers": [
+        [
+          4,
+          10,
+          12,
+          1
+        ],
+        [
+          12,
+          1,
+          29,
+          6
+        ],
+        [
+          12,
+          1,
+          30,
+          6
+        ],
+        [
+          12,
+          2,
+          20,
+          10
+        ],
+        [
+          12,
+          3,
+          56,
+          12
+        ]
+      ]
+    }
+  ],
+  "items": {
+    "4": "Areia",
+    "9": "Minério de ferro",
+    "10": "Minério de ouro",
+    "11": "Minério de diamante",
+    "12": "Minério de cobre",
+    "13": "Tronco de carvalho",
+    "15": "Tábuas",
+    "20": "Vidro",
+    "24": "Tocha",
+    "29": "Flor vermelha",
+    "30": "Flor amarela",
+    "55": "Tronco de cerejeira",
+    "56": "Folhas de cerejeira",
+    "64": "Viga de madeira",
+    "65": "Pedra rústica",
+    "66": "Telha de barro"
+  }
+}
