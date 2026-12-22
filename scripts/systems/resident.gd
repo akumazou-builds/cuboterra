@@ -30,6 +30,7 @@ var _rise := 0.0
 var _speed := 1.3
 var _last_greeting := -99.0
 var _speaking := 0.0
+var _speech_key := ""
 var _segments := 0
 var _blocked := 0.0
 var _leg_time := 0.0
@@ -332,7 +333,9 @@ func greet(point: Vector3) -> void:
         return
     _last_greeting = manager.game.play_time
     var lines := [who.greeting,"O pão sai cedo da padaria.","A praça fica bonita ao entardecer."]
-    if is_enchanter():
+    if who.get("market",false):
+        lines = preload("res://scripts/living/village.gd").DATA.people[who.index].lines.duplicate()
+    elif is_enchanter():
         lines = ["Tenho uma missão para quem quer aprender encantamentos. Fale comigo."]
     elif who.age=="criança":
         lines.append_array(["Você viu o esquilo esconder a noz?","Aposto que chego primeiro ao poço!"])
@@ -357,8 +360,18 @@ func greet(point: Vector3) -> void:
 
 func say(line: String) -> void:
     _speaking = 2.5
-    _label.text = "%s · %s\n%s" % [who.full_name, tr(who.job), tr(line)]
+    _speech_key = line
+    _refresh_speech()
     _label.show()
+
+
+func _refresh_speech() -> void:
+    _label.text = "%s · %s\n%s" % [who.full_name, tr(who.job), tr(_speech_key)]
+
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_TRANSLATION_CHANGED and _speaking>0 and is_instance_valid(_label):
+        _refresh_speech()
 
 
 func flee(from: Vector3) -> void:

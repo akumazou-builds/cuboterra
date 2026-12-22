@@ -1,5 +1,14 @@
 # Histórico do Cuboterra
 
+## 0.1.4 · Vila das Flores
+
+- Iara, Bento e Luma oferecem quinze trocas e quinze falas. O estoque volta ao amanhecer e cada comerciante libera uma oferta especial depois de duas trocas.
+- Pássaros reagem à aproximação, coelhos visitam a clareira e o pólen acompanha a luz do dia. Os efeitos têm controles próprios.
+- Os atalhos Alt+H no Godot e H na web levam à vila. No navegador, B percorre a mochila e o espaço 8 usa os materiais ganhos.
+- O catálogo em português, inglês, espanhol e chinês simplificado passou a atender também a edição web. A troca de idioma atualiza textos visíveis do HUD e falas dos moradores no Godot.
+
+- Segurar o botão direito ao abrir um bloco interativo preserva o material na mão. Para construir contra a face de um desses blocos, agache-se.
+
 ## 0.1.4 · Mundo Vivo no Godot
 
 - Novos mundos solo com 768 blocos de altura, cinco níveis de mineração, ilhas, árvores, chalé e fauna leve.

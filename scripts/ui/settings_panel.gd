@@ -176,6 +176,7 @@ func _build_effects(box: VBoxContainer) -> void:
         "detailed_horizon": "Horizonte detalhado",
         "show_clouds": "Nuvens",
         "weather_particles": "Partículas de chuva e neve",
+        "birds_pollen": "Pássaros e pólen",
     })
     _effect_group(groups, "Animações", {
         "animate_water": "Ondas na água",

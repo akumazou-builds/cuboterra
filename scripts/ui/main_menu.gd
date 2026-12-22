@@ -13,6 +13,7 @@ const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 const BIOME_SIZES := ["Normal · ~32 chunks", "Expandido · ~64 chunks"]
 const MENU_SEED := 121126
 const GAME_VERSION := "0.1.4"
+var _version_label: Label
 
 var _world: Node3D = null
 var _sky: Node3D = null
@@ -154,9 +155,9 @@ func _build_ui() -> void:
     _screens["settings"] = _build_settings()
     for k in _screens:
         _root.add_child(_screens[k])
-    var ver: Label = UI.outlined(UI.label("Cuboterra %s · Mundo Vivo" % GAME_VERSION, 13, UI.TEXT_DIM), 4)
-    UI.place(ver, 0.0, 1.0, 16.0, -30.0, 400.0, -8.0)
-    _root.add_child(ver)
+    _version_label = UI.outlined(UI.label("",13,UI.TEXT_DIM),4)
+    UI.place(_version_label,0.0,1.0,16.0,-30.0,400.0,-8.0)
+    _root.add_child(_version_label)
     _toast = UI.outlined(UI.label("", 18, UI.AMBER), 6)
     _toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -197,6 +198,7 @@ func _build_ui() -> void:
 
 
 func _refresh_locale() -> void:
+    _version_label.text = "Cuboterra %s · %s" % [GAME_VERSION,tr("Mundo Vivo")]
     for index in Ids.MODE_NAMES.size():
         _mode_opt.set_item_text(index, tr(Ids.MODE_NAMES[index]))
     for index in Ids.DIFFICULTY_NAMES.size():

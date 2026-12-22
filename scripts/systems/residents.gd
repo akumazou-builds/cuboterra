@@ -1,6 +1,7 @@
 extends Node3D
 ## A população é derivada da seed. Só há atores na área simulada da povoação.
 const Villages = preload("res://scripts/voxel/villages.gd")
+const Market = preload("res://scripts/living/village.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const Resident = preload("res://scripts/systems/resident.gd")
 const ENCHANTER_RARITY := 12
@@ -153,11 +154,12 @@ func _process(_delta: float) -> void:
 
 
 func _sync(at: Vector3i) -> void:
-    var region := Vector2i(at.x >> 8, at.z >> 8)
+    var living: bool = game.world.get("living") == true
+    var region := Vector2i.ZERO if living else Vector2i(at.x >> 8, at.z >> 8)
     if region != _region:
         alarm_until = 0.0
         _region = region
-        info = Villages.plan(game.world.generator, region)
+        info = Market.town() if living else Villages.plan(game.world.generator, region)
         _clear()
     if info.is_empty():
         return
@@ -167,8 +169,11 @@ func _sync(at: Vector3i) -> void:
         return
     if knights.is_empty():
         _post_knights(center)
-        _assign_rooms()
-        production.index(game,info)
+        if living:
+            production.game = game
+        else:
+            _assign_rooms()
+            production.index(game,info)
         var generator = game.world.generator
         var layout := int(generator.enchanter_layout) if "enchanter_layout" in generator else 0
         _enchanter = select_enchanter(game.world.seed_value, _region, info, production, _rooms, layout)
@@ -401,7 +406,9 @@ func _spawn(index: int) -> void:
     if index < _rooms.size():
         actor.room = _rooms[index]
         door = actor.room.door
-    actor.setup(self,who,door,work,plaza,door)
+    if game.world.get("living") == true:
+        work = Market.merchant(who)
+    actor.setup(self,who,door,work,plaza,work if who.get("market",false) else door)
     _assign_turn(actor)
     people[index] = actor
     if index == production.dairy:

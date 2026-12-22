@@ -2,6 +2,8 @@
 
 ## Mundo Vivo 0.1.4
 
+A primeira feira já funciona nos dois motores. A próxima comparação deve cobrir rotinas dos moradores, mochila e persistência no navegador. Acompanhar os preços e o estoque ao longo de vários dias de jogo antes de expandir as vilas para outras regiões.
+
 Medir a memória e os tempos de quadro em viagens contínuas da costa ao fundo da mina. Exercitar as passagens verticais durante a edição. Ampliar a simulação de ecossistemas e a cobertura de comandos nas alturas novas.
 
 ## Próxima validação da 0.1.3.9

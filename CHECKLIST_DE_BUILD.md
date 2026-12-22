@@ -2,6 +2,11 @@
 
 ## 0.1.4 · Godot
 
+- [x] Abrir o executável exportado em perfil descartável com `--headless`. Conferir a planta e as ofertas no pacote com `tools/check_market.gd`, além das 340 entradas do Criativo e 229 receitas em `tools/check_release.gd`.
+- [x] Conferir estoque, saldo, mochila cheia, desbloqueio, reposição e serialização dos dados dos três moradores.
+- [x] Executar `tools/check_ai_audio.gd` com o cobre na mão. Conferir acesso a bancada, baú e fornalha, mira, golpe, mochila com alforjes e sinal PCM no barramento SFX. A escuta humana segue pendente.
+- [x] Exercitar a troca de idioma na interface e na partida e negociar duas vezes com a Iara em espanhol.
+
 - [x] Comparar o gerador com o da web na seed 121126, raio 16.
 - [x] Verificar edição, colisão, gravação e leitura nos limites e nas emendas verticais.
 - [x] Abrir um mundo normal, conferir os quatro locais e a noite, medir em OpenGL e em Vulkan com e sem sombras por raios. [Resultados](MUNDO_VIVO.md).
@@ -9,7 +14,8 @@
 
 ## 0.1.4 · protótipo web
 
-- [x] Executar os 11 testes de terreno e malhas e gerar o HTML com os recursos locais.
+- [x] Executar os 14 testes de terreno, malhas e comércio e gerar o HTML com os recursos locais.
+- [x] Abrir o HTML offline no Edge, mudar para espanhol, visitar a vila, comprar duas vezes, conferir o saldo e selecionar o material com B.
 - [x] Testar em arquivo local e por HTTP no Edge com perfil descartável, verificar controles e inspecionar as capturas.
 - [x] Conferir geometria e contagens por quadro no [teste comparativo](web/README.md). Medir o mundo novo separadamente.
 - [ ] Validar com um jogador, experimentar outros navegadores e medir uma rota longa com geração em movimento.

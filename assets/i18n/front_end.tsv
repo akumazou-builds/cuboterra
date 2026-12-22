@@ -1754,3 +1754,105 @@ Não foi possível enviar o terreno publicado.	Could not send the published terr
 Envio de terreno LAN não concluído.	LAN terrain transfer did not finish.	No se completó el envío del terreno por la red local.	局域网地形传输未完成。
 Terreno LAN recebido é inválido ou incompleto.	Received LAN terrain is invalid or incomplete.	El terreno recibido por la red local no es válido o está incompleto.	收到的局域网地形无效或不完整。
 Não foi possível confirmar o terreno publicado.	Could not confirm the published terrain.	No se pudo confirmar el terreno compartido.	无法确认共享地形。
+Carpinteira	Carpenter	Carpintera	木匠
+Jardineira	Gardener	Jardinera	园丁
+Trouxe carvalho? Estou refazendo a ponte da mina.	Got any oak? I'm rebuilding the mine bridge.	¿Traes roble? Estoy reparando el puente de la mina.	带橡木了吗？我在修矿井的桥。
+A madeira da cerejeira fica linda na luz da tarde.	Cherry wood looks lovely in the afternoon light.	El cerezo luce precioso al atardecer.	樱花木在午后的阳光下真美。
+O chalé da encosta foi minha primeira obra.	The hillside cabin was my first build.	La cabaña de la colina fue mi primera obra.	山坡上的小屋是我盖的第一座房子。
+Ouvi um pica-pau no telhado. De novo!	I heard a woodpecker on the roof. Again!	Oí un pájaro carpintero en el tejado. ¡Otra vez!	屋顶上又有啄木鸟了！
+Deixei vigas secando na sombra pra você.	I've got beams drying in the shade for you.	Te dejé unas vigas secando a la sombra.	我给你留了几根阴干的木梁。
+Um veio de cobre passa sob a primeira galeria.	There's a copper vein under the first gallery.	Hay una veta de cobre bajo la primera galería.	第一层矿道下面有一条铜矿脉。
+Leve tochas. Eu marco a volta pela parede direita.	Take torches. I mark the way back on the right wall.	Lleva antorchas. Yo marco el regreso en la pared derecha.	带上火把。我在右墙标出回去的路。
+A forja ainda está quente. Pode chegar.	The forge is still warm. Come on over.	La fragua sigue caliente. Acércate.	炉火还旺，过来吧。
+Quando o martelo cala, dá pra ouvir o mar.	When my hammer stops, you can hear the sea.	Cuando calla el martillo, se oye el mar.	锤声一停，就听得到海了。
+Guardei o melhor minério para quem volta sempre.	I save the best ore for regulars.	Guardo el mejor mineral para mis clientes habituales.	好矿石都留给老顾客。
+A praça se enche de luz quando os vaga-lumes chegam.	Fireflies light up the square after dark.	Las luciérnagas iluminan la plaza al anochecer.	夜晚的萤火虫会点亮广场。
+As borboletas sempre encontram minhas flores.	Butterflies always find my flowers.	Las mariposas siempre encuentran mis flores.	蝴蝶总能找到我的花。
+Viu a cerejeira no mirante? Plantei aquela muda.	See the cherry tree at the lookout? I planted it.	¿Viste el cerezo del mirador? Lo planté yo.	看见观景台的樱花树了吗？是我种的。
+Um coelho acabou de passar por entre os vasos.	A rabbit just hopped between the pots.	Un conejo acaba de saltar entre las macetas.	一只兔子刚从花盆间跳过。
+Que tal um jardim de vidro no alto da ilha?	How about a glass garden atop the island?	¿Qué tal un jardín de cristal en lo alto de la isla?	在岛顶建一座玻璃花园怎么样？
+Voltar ao menu	Back to menu	Volver al menú	返回菜单
+Voltar ao menu principal	Back to main menu	Volver al menú principal	返回主菜单
+Jogador 	Player 	Jugador 	玩家
+O anfitrião não oferece admissão LAN de transferência.	The host does not accept LAN transfers.	El anfitrión no acepta transferencias LAN.	主机不接受局域网转移。
+Cronômetro %s não existe.	Timer %s does not exist.	El temporizador %s no existe.	计时器 %s 不存在。
+Conversar	Talk	Conversar	交谈
+Confiança  %d / 2	Trust  %d / 2	Confianza  %d / 2	信任度  %d / 2
+Oferta especial liberada	Special offer unlocked	Oferta especial desbloqueada	特别交易已解锁
+Estoque renovado ao amanhecer.	Stock refills at dawn.	Las existencias se reponen al amanecer.	黎明时补货。
+Na mochila  %d	In bag  %d	En la mochila  %d	背包内  %d
+Troca concluída.	Trade complete.	Intercambio completado.	交易完成。
+Faça duas trocas	Trade twice first	Haz dos intercambios	先交易两次
+Volte ao amanhecer	Back at dawn	Vuelve al amanecer	黎明时再来
+Faltam itens	Need more items	Faltan objetos	物品不足
+Mundo Vivo	Living World	Mundo Vivo	生机世界
+Vila das Flores	Blossom Village	Aldea de las Flores	花村
+Pássaros e pólen	Birds and pollen	Aves y polen	鸟儿与花粉
+Mirante das cerejeiras	Cherry lookout	Mirador de los cerezos	樱花观景台
+Clareira da mina	Mine clearing	Claro de la mina	矿井空地
+Galeria do cobre	Copper gallery	Galería de cobre	铜矿道
+Arquipélago	Archipelago	Archipiélago	群岛
+A pé	On foot	A pie	步行
+Voo	Flight	Vuelo	飞行
+Picareta	Pickaxe	Pico	镐
+Picareta · clique para minerar	Pickaxe · click to mine	Pico · pulsa para minar	镐 · 点击开采
+Amanhecer	Dawn	Amanecer	黎明
+Anoitecer	Dusk	Anochecer	黄昏
+Voo · Espaço para subir, Shift para descer	Flight · Space to rise, Shift to descend	Vuelo · Espacio para subir, Mayús para bajar	飞行 · 空格上升，Shift 下降
+Selecione um bloco com 2–7	Choose a block with 2–7	Elige un bloque con 2–7	用 2–7 选择方块
+Use as setas para olhar ao redor	Use arrow keys to look around	Usa las flechas para mirar alrededor	用方向键查看周围
+Clique para jogar · WASD para andar · F para voar	Click to play · WASD to move · F to fly	Clic para jugar · WASD para caminar · F para volar	点击开始 · WASD 移动 · F 飞行
+Rocha matriz	Bedrock	Roca madre	基岩
+Clareira	Clearing	Claro	空地
+Ilhas	Islands	Islas	群岛
+Mina	Mine	Mina	矿井
+Vista aérea	Aerial view	Vista aérea	鸟瞰
+Vila	Village	Aldea	村庄
+Pausa	Paused	Pausa	已暂停
+Animais e pólen	Animals and pollen	Animales y polen	动物与花粉
+Borboletas, pétalas e vaga-lumes	Butterflies, petals and fireflies	Mariposas, pétalos y luciérnagas	蝴蝶、花瓣与萤火虫
+Movimento da água	Water motion	Movimiento del agua	水面波动
+Vento e movimento das nuvens	Wind and cloud movement	Viento y movimiento de nubes	风与云的移动
+Preparando as ilhas…	Preparing the islands…	Preparando las islas…	正在准备岛屿…
+Preparando a clareira	Preparing the clearing	Preparando el claro	正在准备空地
+WASD para andar, Espaço para pular, Shift para correr. F ativa o voo. Suba com Espaço e desça com Shift.	WASD to move, Space to jump, Shift to run. F toggles flight. Rise with Space and descend with Shift.	WASD para caminar, Espacio para saltar, Mayús para correr. F activa el vuelo. Sube con Espacio y baja con Mayús.	WASD 移动，空格跳跃，Shift 奔跑。F 切换飞行，空格上升，Shift 下降。
+Mire num morador e use E ou o botão direito para trocar. Use o botão esquerdo para minerar, o direito para construir e 1–7 para selecionar. N alterna dia e noite.	Aim at a resident and press E or right-click to trade. Left-click to mine, right-click to build and use 1–7 to select. N switches day and night.	Apunta a un habitante y pulsa E o el botón derecho para comerciar. Pulsa el izquierdo para minar, el derecho para construir y 1–7 para elegir. N alterna día y noche.	瞄准村民后按 E 或右键交易。左键开采，右键建造，1–7 选择。N 切换昼夜。
+Seed 121126 · O progresso desta sessão se perde ao recarregar.	Seed 121126 · Reloading clears session progress.	Semilla 121126 · Al recargar se pierde el progreso de esta sesión.	种子 121126 · 刷新后会清空本次进度。
+Falar com	Talk to	Hablar con	交谈
+Ajuda	Help	Ayuda	帮助
+Opções	Options	Opciones	选项
+Tronco	Log	Tronco	原木
+Acículas	Pine needles	Acículas	松针
+Cerejeira	Cherry tree	Cerezo	樱花树
+Reboco	Plaster	Revoque	灰泥
+Mundo de Cuboterra	Cuboterra world	Mundo de Cuboterra	方块大地
+Vila das Flores · atrás da clareira	Blossom Village · behind the clearing	Aldea de las Flores · tras el claro	花村 · 空地后方
+Visitando %s:%d	Visiting %s:%d	Visitando %s:%d	正在访问 %s:%d
+Sessão LAN	LAN session	Sesión LAN	局域网会话
+Reabra a sessão LAN para novas conexões.	Reopen the LAN session to accept new connections.	Vuelve a abrir la sesión LAN para aceptar conexiones.	请重新开启局域网会话以接受新连接。
+Versão de protocolo LAN incompatível.	Incompatible LAN protocol version.	Versión de protocolo LAN incompatible.	局域网协议版本不兼容。
+Esta sessão de teste não recebe identidades ou convites.	This test session does not accept identities or invites.	Esta sesión de prueba no acepta identidades ni invitaciones.	测试会话不接受身份或邀请。
+Identidade de visitante incompatível.	Incompatible guest identity.	Identidad de visitante incompatible.	访客身份不兼容。
+Esta identidade de visitante já está na sessão LAN.	This guest is already in the LAN session.	El visitante ya está en la sesión LAN.	该访客已在局域网会话中。
+Esta sala LAN atingiu o limite de perfis guardados.	This LAN room has reached its saved profile limit.	La sala LAN alcanzó el límite de perfiles guardados.	该局域网房间已达到保存档案上限。
+O visitante não concluiu o protocolo LAN.	The guest did not complete the LAN handshake.	El visitante no completó la conexión LAN.	访客未完成局域网连接。
+Use B para alternar os itens da mochila. O espaço 8 consome uma unidade por bloco.	Press B to cycle through your bag. Slot 8 uses one item per block.	Usa B para alternar los objetos de la mochila. La ranura 8 consume una unidad por bloque.	按 B 切换背包物品。使用第 8 格放置方块会消耗一个物品。
+Mochila vazia	Empty bag	Mochila vacía	背包为空
+Seed 121126 · raio 16	Seed 121126 · radius 16	Semilla 121126 · radio 16	种子 121126 · 半径 16
+chamadas	draw calls	llamadas	绘制调用
+triângulos	triangles	triángulos	三角形
+Não foi possível abrir o mundo. Confira a aceleração gráfica e o WebGL 2.	Could not open the world. Check graphics acceleration and WebGL 2.	No se pudo abrir el mundo. Comprueba la aceleración gráfica y WebGL 2.	无法打开世界。请检查硬件加速和 WebGL 2。
+A conexão com a GPU foi perdida. Recarregue a página.	Lost connection to the GPU. Reload the page.	Se perdió la conexión con la GPU. Recarga la página.	与 GPU 的连接已断开。请刷新页面。
+Falha no processamento do chunk %s	Failed to process chunk %s	No se pudo procesar el chunk %s	无法处理区块 %s
+Capim	Grass	Hierba	草
+Viga	Beam	Viga	梁
+Telhas	Roof tiles	Tejas	屋瓦
+Papoula	Poppy	Amapola	虞美人
+Margarida	Daisy	Margarita	雏菊
+Flores de cerejeira	Cherry blossoms	Flores de cerezo	樱花
+Platina	Platinum	Platino	铂
+Pinheiro	Pine	Pino	松树
+Rocha	Rock	Roca	岩石
+Cobre	Copper	Cobre	铜
+Ferro	Iron	Hierro	铁
+Ouro	Gold	Oro	金

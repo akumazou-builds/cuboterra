@@ -185,6 +185,12 @@ func smith_service(actor, held, supply: bool) -> String:
 func offer(actor) -> void:
     if actor.sleeping or actor._flee>0 or actor.manager.wanted():
         return
+    if actor.who.get("market",false):
+        if unavailable(actor).is_empty() and not game.spectator:
+            var market := preload("res://scripts/living/market_panel.gd").new()
+            game.add_child(market)
+            market.open(game,actor)
+        return
     if actor.is_enchanter():
         if not game.open_enchanter_dialog(actor):
             actor.greet(game.player.eye_position())

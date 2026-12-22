@@ -2,6 +2,7 @@ extends RefCounted
 ## Gerador do Mundo Vivo. Mesma grade de web/src/terrain.js, sem alterar os
 ## mundos antigos. Cada chamada produz arrays independentes para o worker.
 
+const Village = preload("res://scripts/living/village.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const MIN_Y := -256
 const MAX_Y := 511
@@ -122,6 +123,9 @@ static func _elevation(x: int, z: int, hills: float, ridge: float, peaks: float,
         y = _archipelago(x, z, y, hills, ridge, detail)
     if absi(x) < 112 and absi(z) < 112:
         y = _clearing(x, z, y, detail)
+    var edge := maxi(absi(x - 8) - 16, absi(z - 35) - 13)
+    if edge < 6:
+        y = lerpf(64.0, y, smoothstep(0.0, 6.0, edge))
     return floori(y + 0.5)
 
 
@@ -356,6 +360,8 @@ func _forest(d: Decoration, seed: int) -> void:
             var z := gz * 6 + 1 + ((h >> 2) & 3)
             if x < d.x0 - 5 or x > d.x0 + 20 or z < d.z0 - 5 or z > d.z0 + 20:
                 continue
+            if Village.in_square(x,z,4):
+                continue
             if absi(x - 20) <= 7 and absi(z + 8) <= 7:
                 continue
             var dx := absi(x - 8)
@@ -498,6 +504,8 @@ func generate(cx: int, cz: int, seed: int = DEFAULT_SEED) -> Dictionary:
         top[c] = maxi(y, SEA)
         while not blocks[(top[c] - MIN_Y) * 256 + c]:
             top[c] -= 1
+        if Village.in_square(x,z,0):
+            continue
         if blocks[surface] != Ids.GRASS or (absi(x - 8) <= 2 and z <= 11 and z >= -16):
             continue
         if (x >= 33 and x <= 40 and z >= 9 and z <= 13) or (absi(x - 20) <= 1 and z >= -4 and z <= 0):
@@ -511,4 +519,10 @@ func generate(cx: int, cz: int, seed: int = DEFAULT_SEED) -> Dictionary:
     var detail := Decoration.new(x0, z0, blocks, top)
     _forest(detail, seed)
     _structures(detail)
+    if x0 >= -16 and x0 <= 16 and z0 >= 16 and z0 <= 48:
+        for r: Array in Village.SQUARE:
+            for x in range(maxi(x0,int(r[0])),mini(x0+16,int(r[3])+1)):
+                for z in range(maxi(z0,int(r[2])),mini(z0+16,int(r[5])+1)):
+                    for y in range(int(r[1]),int(r[4])+1):
+                        detail.put(x,y,z,int(r[6]))
     return {"blocks": blocks, "top": top, "ground": ground, "floor": lower}

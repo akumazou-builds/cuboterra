@@ -35,6 +35,10 @@ func controls() -> void:
     var cell := origin + Vector3i(0, 1, -2)
     g.player.rotation.y = 0.0
     g.player.head.rotation.x = 0.0
+    # Simula a primeira interação com o minério inicial na mão.
+    var copper: int = g.inventory.count_of(Ids.COPPER_ORE)
+    check(copper == 2 and g.inventory.get_stack(g.interaction.active_slot()).id == Ids.COPPER_ORE,
+        "minérios de boas-vindas na mão")
     for id: int in [Ids.WORKBENCH, Ids.CHEST, Ids.FURNACE]:
         g.world.set_block(cell.x, cell.y, cell.z, id)
         await ticks(3)
@@ -49,6 +53,8 @@ func controls() -> void:
         Input.action_release("use")
         var mode := 1 if id == Ids.WORKBENCH else (3 if id == Ids.CHEST else 2)
         check(g.inv_ui.visible and g.inv_ui.mode == mode, "ação do botão direito abre %d" % id)
+        check(g.inventory.count_of(Ids.COPPER_ORE) == copper and g.world.get_block(cell.x, cell.y, cell.z+1) == Ids.AIR,
+            "uso do bloco %d preserva o minério e a mira" % id)
         if g.inv_ui.visible:
             g.inv_ui.close()
     g.world.set_block(cell.x, cell.y, cell.z, Ids.AIR)

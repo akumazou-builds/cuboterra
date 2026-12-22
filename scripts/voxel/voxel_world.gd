@@ -793,7 +793,7 @@ func _reap_tasks() -> void:
             WorkerThreadPool.wait_for_task_completion(id)
             var job = _jobs[id]
             if not job.finished:
-                loading_error = "Falha no processamento do chunk %s" % str(job.key)
+                loading_error = tr("Falha no processamento do chunk %s") % str(job.key)
                 push_error(loading_error)
                 _active = false
             _jobs.erase(id)

@@ -822,14 +822,18 @@ func _handle_use(delta: float) -> void:
         return
     if pressed and _use_vehicle_or_animal(s):
         return
-    if pressed and not target.is_empty() and not player.sneaking:
+    # O botão pode ficar pressionado por vários passos de física. Só o primeiro
+    # abre a interface. Os demais também precisam impedir a colocação acidental.
+    if (pressed or held) and not target.is_empty() and not crouching:
         if BlockDB.TOGGLE.has(int(target.id)):
-            _toggle_panel(target.pos, int(target.id))
-            _place_cd = 0.25
+            if pressed:
+                _toggle_panel(target.pos, int(target.id))
+                _place_cd = 0.25
             return
         var act: int = BlockDB.interaction_of(int(target["id"]))
         if act != BlockDB.ACT_NONE:
-            open_ui.emit(act, target["pos"])
+            if pressed:
+                open_ui.emit(act, target["pos"])
             return
     if held and s != null and s.id == Ids.SHIELD:
         player.guard_slot = active_slot()

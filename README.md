@@ -1,5 +1,9 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+Para conhecer a **Vila das Flores**, crie um mundo no Criativo, use **Alt+H** e caminhe até um dos moradores. Mire nele e use o botão direito. Iara, Bento e Luma têm cinco ofertas cada. Você começa com dois minérios de cobre. Duas trocas com a mesma pessoa liberam a oferta especial dela. Cada oferta volta a ter quatro unidades ao amanhecer.
+
+Pássaros pousam, bicam o chão e levantam voo quando você se aproxima. Coelhos circulam pela clareira. Em **Configurações → Efeitos** você pode desligar pássaros e pólen. Na [edição para navegador](web/README.md), tecle **H** para visitar a vila, **E** para negociar e **B** para escolher um bloco da mochila.
+
 Crie um mundo em Sobrevivência, Criativo ou Espectador. A semente `121126` reproduz a clareira, o chalé, a galeria de cobre e as ilhas da [versão web](web/README.md). A construção vai de Y −255 a 511. A base em −256 é protegida.
 
 No Criativo ou Espectador, use **Alt+R** para voltar à clareira, **Alt+I** para o mirante, **Alt+G** para a mina, **Alt+V** para a vista aérea e **Alt+N** para alternar dia e noite. No Criativo, **Alt+F** alterna o voo.

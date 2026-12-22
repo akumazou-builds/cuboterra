@@ -1,5 +1,9 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+A Vila das Flores usa a planta de `assets/living/square.json` e as falas e ofertas de `assets/living/village.json` nos dois motores. O Godot grava estoque e confiança por pessoa nos metadados do mundo. A edição de navegador mantém os dois na sessão. O HTML incorpora o catálogo necessário de `assets/i18n/front_end.tsv` e os dados da vila na compilação. O contrato de compra cobre custo, quantidade entregue, espaço disponível, estoque, desbloqueio e reposição.
+
+A versão de navegador fica na branch local `web/mundo-vivo-0.1.4`. Para comparar os dois motores use a semente `121126` em um mundo novo. A comparação de terreno inclui a praça, as construções e as três posições de atendimento no nível 65.
+
 O gerador de `scripts/living` usa a mesma grade que `web/src/terrain.js`. Os novos mundos solo normais recebem `living_layout=1`. A edição nativa lê e grava as 48 seções por coluna, com compressão e escrita atômica. As duas versões compartilham a semente de referência e os locais de visita. [Validação](MUNDO_VIVO.md).
 
 A pasta `web` continua excluída do pacote Godot. A versão Windows usa Compatibility por padrão. O efeito opcional usa consultas de raios Vulkan no Forward+.

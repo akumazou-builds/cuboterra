@@ -29,7 +29,8 @@ var preferred_hand: int = 0
 var shader_quality: int = 1
 var ray_tracing := false
 const EFFECT_DEFAULTS := {
-    "transparent_leaves": true,
+    "transparent_leaves": false,
+    "birds_pollen": true,
     "living_particles": true,
     "detailed_horizon": true,
     "show_clouds": true,
@@ -39,7 +40,9 @@ const EFFECT_DEFAULTS := {
     "animate_animals": true,
     "animate_drops": true,
 }
-var transparent_leaves: bool = EFFECT_DEFAULTS.transparent_leaves
+## Perfis novos começam com todos os detalhes. Padrão fecha o recorte das folhas.
+var transparent_leaves := true
+var birds_pollen: bool = EFFECT_DEFAULTS.birds_pollen
 var living_particles: bool = EFFECT_DEFAULTS.living_particles
 var detailed_horizon: bool = EFFECT_DEFAULTS.detailed_horizon
 var show_clouds: bool = EFFECT_DEFAULTS.show_clouds

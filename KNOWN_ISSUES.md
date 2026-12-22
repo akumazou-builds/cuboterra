@@ -2,6 +2,10 @@
 
 ## 0.1.4 · Godot
 
+A nova feira fica na Vila das Flores junto à clareira. As aldeias do gerador anterior mantêm o comércio antigo. Os três moradores novos usam materiais já cadastrados no jogo. O navegador mantém os comerciantes junto aos postos e usa animações mais simples. O estoque e os itens da mochila web se perdem ao recarregar a página.
+
+A revisão de idiomas cobriu os nomes de itens e blocos, as falas da feira, o HUD e os fluxos dos testes de localização. Mensagens de modos especiais e diálogos fora dos fluxos exercitados ainda precisam de revisão em contexto.
+
 Sombras solares até 40 blocos em Vulkan com suporte a RayQuery. Folhas e flores usam a malha opaca como aproximação. Reflexos e iluminação global ficam fora do efeito. A validação inclui uma RX 7600. Outros drivers, partidas longas e mudanças de driver no executável precisam de testes.
 
 O formato da nova coluna é local. LAN e Hunger Games mantêm a topologia anterior. Não há migração automática de mundos. Parte dos índices de simulação, comandos e estruturas do gerador anterior ainda trabalha na faixa de 0 a 127. A paridade medida cobre os dados de terreno, sem garantir a mesma interface, jogabilidade ou imagem em cada quadro.

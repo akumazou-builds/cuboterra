@@ -197,10 +197,7 @@ func _build() -> void:
     _debug.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(_debug)
     _msg_box.minimum_size_changed.connect(_place_debug)
-    if game.solo_spectator:
-        _mode_label.text = "Espectador"
-    else:
-        _mode_label.text = "Criativo" if game.creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty])
+    refresh_mode()
 
 
 func _place_debug() -> void:
@@ -272,10 +269,21 @@ func _on_selected_changed(_i: int) -> void:
     _name_t = 2.0
 
 
+func refresh_mode() -> void:
+    if game._lan_mode:
+        _mode_label.text = tr("Construção LAN · Tábuas: %d") % game._lan_planks if game._lan_build_enabled else tr("Exploração LAN")
+    elif game.solo_spectator or game.spectator:
+        _mode_label.text = tr("Espectador")
+    elif game.creative:
+        _mode_label.text = tr("Criativo")
+    else:
+        _mode_label.text = tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty])
+
+
 func refresh_spectator_mode() -> void:
     _hotbar[0].get_parent().visible = not game.solo_spectator
     _name_label.visible = not game.solo_spectator
-    _mode_label.text = tr("Espectador") if game.solo_spectator else (tr("Criativo") if game.creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty]))
+    refresh_mode()
     if _experience != null:
         _refresh_experience()
     refresh_stats()
@@ -388,12 +396,10 @@ func _notification(what: int) -> void:
     if what == NOTIFICATION_PAUSED or what == NOTIFICATION_TRANSLATION_CHANGED:
         _reset_timing()
     if what == NOTIFICATION_TRANSLATION_CHANGED and is_instance_valid(_mode_label):
-        if game._lan_mode:
-            _mode_label.text = tr("Construção LAN · Tábuas: %d") % game._lan_planks if game._lan_build_enabled else "Exploração LAN"
-        elif game.solo_spectator or game.spectator:
-            _mode_label.text = "Espectador"
-        else:
-            _mode_label.text = "Criativo" if game.creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[game.difficulty])
+        refresh_mode()
+        if _name_t > 0.0:
+            var stack = game.inventory.get_stack(game.interaction.active_slot())
+            _name_label.text = "" if stack == null else ItemDB.item_name(stack.id)
         refresh_hotbar()
         refresh_command_team()
 

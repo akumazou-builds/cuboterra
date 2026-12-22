@@ -183,6 +183,7 @@ var residents
 
 # Os atalhos de visita usam Alt para manter a troca de mão e a câmera.
 const LANDMARKS := {
+    KEY_H: [Vector3(8.5,65.001,25.5),PI,0.0],
     KEY_R: [Vector3(8.5,65.001,11.5),-.095,.10],
     KEY_I: [Vector3(37.5,74.001,10.5),-1.45,-.16],
     KEY_G: [Vector3(-48.5,32.001,-10.5),.278,.228],
@@ -192,7 +193,11 @@ const LANDMARKS := {
 
 func _visit_landmark(code: int) -> bool:
     if code == KEY_N:
-        sky.time_of_day = .386 if sky.is_night() else .92
+        if sky.is_night():
+            sky.wake_next_morning(sky.calendar_day)
+            sky.time_of_day = .386
+        else:
+            sky.time_of_day = .92
         sky.update_sky(0.0)
         return true
     if code == KEY_F and creative and not spectator:
@@ -615,7 +620,7 @@ func _lan_profile(key: String) -> Dictionary:
 func _on_lan_player_updated(profile: Dictionary) -> void:
     _lan_planks = clampi(int(profile.get("planks", LAN_START_PLANKS)), 0, LAN_MAX_PLANKS)
     if is_instance_valid(hud):
-        hud._mode_label.text = tr("Construção LAN · Tábuas: %d") % _lan_planks
+        hud.refresh_mode()
 
 
 static func _lan_valid_pose(feet: Vector3, yaw: float) -> bool:
@@ -861,6 +866,9 @@ func _build_player() -> void:
                 if not solo_spectator:
                     stats.restore_command_effects(pdata.get("command_effects"))
             player.flying = spectator or (bool(pdata.get("flying", false)) and creative)
+    if world.living and not solo_spectator and not meta.get("market_welcome",false):
+        inventory.add_item(Ids.COPPER_ORE,2)
+        meta["market_welcome"] = true
     if _needs_ground:
         _select_command_spawn(bool(pdata.get("dead", false)) if pdata is Dictionary else false)
     player.teleport(_start_pos)
@@ -884,6 +892,9 @@ func _build_systems() -> void:
         var life := preload("res://scripts/living/life.gd").new()
         add_child(life)
         life.setup(world, player.camera, sky)
+        var meadow := preload("res://scripts/living/meadow.gd").new()
+        add_child(meadow)
+        meadow.setup(self)
     weather = WeatherScript.new()
     weather.name = "Weather"
     if _lan_mode:
@@ -952,7 +963,7 @@ func _build_ui() -> void:
     _ui_root.add_child(hud)
     hud.setup(self)
     if _lan_mode:
-        hud._mode_label.text = tr("Construção LAN · Tábuas: %d") % _lan_planks if _lan_build_enabled else "Exploração LAN"
+        hud.refresh_mode()
     world.storage_warning.connect(hud.add_message)
     inv_ui = InvUIScript.new()
     _ui_root.add_child(inv_ui)
@@ -1540,7 +1551,7 @@ func set_difficulty(level: int) -> void:
     difficulty = level
     mobs.set_level(level)
     if not creative:
-        hud._mode_label.text = tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[level])
+        hud.refresh_mode()
 
 
 func command_change_mode(mode: int) -> String:
@@ -1635,7 +1646,7 @@ func set_command_mode(enable_creative: bool) -> void:
     if not creative:
         player.flying = false
     hud.refresh_stats()
-    hud._mode_label.text = "Criativo" if creative else tr("Sobrevivência · %s") % tr(Ids.DIFFICULTY_NAMES[difficulty])
+    hud.refresh_mode()
 
 
 func _on_settings_changed() -> void:

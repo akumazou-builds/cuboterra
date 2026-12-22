@@ -137,7 +137,7 @@ func join_lan(address: String, port: int, invite: String = "") -> Error:
     if _lan_role != &"":
         return ERR_BUSY
     _lan_role = &"guest"
-    lan_session_hint = "Sessão LAN segura" if not invite.is_empty() else "Visitando %s:%d" % [address.strip_edges(), port]
+    lan_session_hint = tr("Sessão LAN segura") if not invite.is_empty() else tr("Visitando %s:%d") % [address.strip_edges(), port]
     _lan_epoch += 1
     lan_menu_notice = ""
     var err: Error = Lan.join(address, port, invite)
