@@ -1,5 +1,11 @@
 # Limitações e riscos
 
+## 0.1.4 · Godot
+
+Sombras solares até 40 blocos em Vulkan com suporte a RayQuery. Folhas e flores usam a malha opaca como aproximação. Reflexos e iluminação global ficam fora do efeito. A validação inclui uma RX 7600. Outros drivers, partidas longas e mudanças de driver no executável precisam de testes.
+
+O formato da nova coluna é local. LAN e Hunger Games mantêm a topologia anterior. Não há migração automática de mundos. Parte dos índices de simulação, comandos e estruturas do gerador anterior ainda trabalha na faixa de 0 a 127. A paridade medida cobre os dados de terreno, sem garantir a mesma interface, jogabilidade ou imagem em cada quadro.
+
 ## 0.1.4 · navegador
 
 O protótipo requer WebGL 2 e teclado com mouse. As edições de blocos são temporárias. Não há importação dos mundos nativos, inventário completo, combate, áudio ou rede. O recorte vertical das galerias e a troca de regiões ainda precisam de testes extensos em voo. Os [testes curtos no Edge](web/README.md) medem o cenário carregado. Não garantem 200 FPS em partida ou em monitores de outra frequência.

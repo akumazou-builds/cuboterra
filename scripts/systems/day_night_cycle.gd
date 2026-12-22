@@ -27,12 +27,14 @@ var _cloud_mat: ShaderMaterial
 var _last_cloud_tint := Color.TRANSPARENT
 var _last_angle := -100.0
 var _last_clear := false
+var _living := false
 var _last_ambient_color := Color.TRANSPARENT
 var _last_ambient_energy := -1.0
 
 
 func setup(p_world: Node3D, p_camera: Camera3D, p_env: Environment) -> void:
     world = p_world
+    _living = world != null and world.get("living") == true
     camera = p_camera
     env = p_env
     if env != null:
@@ -75,6 +77,13 @@ void sky() {
         env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
     _make_clouds()
     update_sky(0.0)
+
+
+func solar_direction() -> Vector3:
+    var angle := (time_of_day - .25)*TAU
+    if _living:
+        return Vector3(.657*cos(angle),.351*sin(angle),-.754*cos(angle)).normalized()
+    return Vector3(cos(angle),sin(angle),.25).normalized()
 
 
 func _make_clouds() -> void:
@@ -180,6 +189,8 @@ func update_sky(delta: float) -> void:
     daylight = smoothstep(-0.18, 0.25, elev)
     var twi: float = 1.0 - smoothstep(0.0, 0.35, absf(elev))
     var col: Color = Color(0.015, 0.025, 0.07).lerp(Color(0.50, 0.72, 0.96), daylight)
+    if _living:
+        col = col.lerp(Color("#287dc8"),daylight)
     col = col.lerp(Color(0.95, 0.5, 0.3), twi * 0.5)
     col = col.lerp(Color(0.30, 0.38, 0.48) * lerpf(0.32, 1.0, daylight), cloud_cover * 0.78)
     col = col.lerp(Color(0.82, 0.87, 1.0), lightning)
@@ -197,6 +208,8 @@ func update_sky(delta: float) -> void:
     if _gradient != null and Vector3(col.r-_last_sky.r,col.g-_last_sky.g,col.b-_last_sky.b).length_squared() > 0.00008:
         _last_sky = col
         var horizon := col.lerp(Color("#dae7ef"),daylight*0.36*(1.0-cloud_cover))
+        if _living:
+            horizon = horizon.lerp(Color("#c9e8fa"),daylight*(1.0-cloud_cover))
         if underwater:
             horizon = col
         _gradient.set_shader_parameter("horizon",horizon)
@@ -226,7 +239,12 @@ func update_sky(delta: float) -> void:
         _last_angle = ang
         _last_clear = clear
         _gradient.set_shader_parameter("clear_sky", clear)
-        _gradient.set_shader_parameter("solar_axis", Vector3(cos(ang), elev, 0.25).normalized())
+        var sun := solar_direction()
+        _gradient.set_shader_parameter("solar_axis", sun)
+        if _living:
+            world.mat_opaque.set_shader_parameter("living_sun",sun)
+            world.mat_trans.set_shader_parameter("living_sun",sun)
+            world.solar_changed.emit(sun)
         _gradient.set_shader_parameter("solar_color", Color(1.0, 0.95, 0.75).lerp(Color(1.0, 0.6, 0.3), twi))
 
 

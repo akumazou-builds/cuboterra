@@ -55,6 +55,8 @@ class SectorPage extends MeshInstance3D:
 
 
 const Shaders = preload("res://scripts/voxel/world_shaders.gd")
+const Batches = preload("res://scripts/voxel/terrain_batches.gd")
+var _batches := Batches.new()
 const Job = preload("res://scripts/voxel/distant_surface_job.gd")
 const Results = preload("res://scripts/voxel/chunk_results.gd")
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
@@ -130,7 +132,13 @@ void fragment() {
     if (tile == 241) {
         col = max(col, texel * vec3(1.0,0.80,0.55));
     }
-    ALBEDO = aerial(col, dist);
+    if (living_world && visual_style > 0) {
+        vec3 ray = world_position-CAMERA_POSITION_WORLD;
+        float depth = 1.-smoothstep(38.,60.,CAMERA_POSITION_WORLD.y);
+        ALBEDO = living_air(display_color(col),ray,depth,clamp((light-.14)/.86,0.,1.));
+    } else {
+        ALBEDO = aerial(col,dist);
+    }
 }
 """
 
@@ -226,12 +234,20 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
         material.set_shader_parameter("atlas", Atlas.get_texture())
     _far.shader = Shader.new()
     _far.shader.code = FAR_SHADER
+    if world.living:
+        world.solar_changed.connect(_set_sun)
+        _set_sun(world.mat_opaque.get_shader_parameter("living_sun"))
     _set_haze(world.haze_color)
     world.haze_changed.connect(_set_haze)
     world.lighting_changed.connect(_set_light)
     _set_light(world.light_level, world._last_tint)
     Settings.changed.connect(_style)
     _style()
+
+
+func _set_sun(direction: Vector3) -> void:
+    for material in [_material, _plants, _outside]:
+        material.set_shader_parameter("living_sun",direction)
 
 
 func _set_haze(color: Vector3) -> void:
@@ -245,6 +261,7 @@ func _style() -> void:
         _view_radius = 0
     for material in [_material, _plants, _outside, _far]:
         material.set_shader_parameter("visual_style", Settings.shader_quality)
+        material.set_shader_parameter("living_world", world.living)
 
 
 func _set_light(level: float, tint: Vector3) -> void:
@@ -299,7 +316,9 @@ func _process(delta: float) -> void:
     _ahead = world.chunk_priority.travel if world.chunk_priority.fast_travel else Vector2.ZERO
     var center := Vector2i(floori(p.x) >> 8, floori(p.z) >> 8)
     var forward: Vector3 = -camera.global_basis.z
-    var radius: int = radius_with_margin(p.y, _view_radius)
+    # Uma página mede 256 blocos. Depois de 248 a névoa do Mundo Vivo
+    # é opaca. Manter também as diagonais de reserva para o próximo giro.
+    var radius: int = 3 if world.living and Settings.shader_quality > 0 else radius_with_margin(p.y, _view_radius)
     if center != _origin or forward.dot(_direction) < 0.985 or radius != _view_radius or absf(camera.fov - _view_fov) > 4.0:
         _origin = center
         _direction = forward
@@ -313,6 +332,21 @@ func _process(delta: float) -> void:
         _integrate()
     if not _settled:
         _schedule()
+    if _settled and not _batches.dirty.is_empty():
+        _batches.flush(self,_far_part,_far,SIZE)
+
+
+func batches_ready() -> bool:
+    return _batches.dirty.is_empty()
+
+
+func _far_part(patch: Vector2i, parts: Array) -> void:
+    var page = _pages.get(patch)
+    if page == null or not page.node.visible or page.node.material_override != _far:
+        return
+    var entry = _cache.get(page.key)
+    if entry != null and not entry.v.is_empty():
+        parts.append(Batches.Part.new(page.node,page.node.position,[entry.v,entry.uv,entry.colors]))
 
 
 func _mark_mask_cell(key: Vector2i) -> void:
@@ -456,14 +490,19 @@ func _select_pages() -> void:
         var page: Dictionary = _pages[patch]
         if not _wanted.has(patch):
             if page.node.visible:
+                if page.node.material_override == _far:
+                    _batches.invalidate(patch)
                 page.seen = _elapsed
                 page.node.hide()
                 if _evict_timer.is_stopped():
                     _evict_timer.start(EVICT_GPU_AFTER)
         else:
             _drawn_count += 1
+            var was_far: bool = page.node.visible and page.node.material_override == _far
             if not page.node.visible or page.node.mesh != null:
                 _check_bounds(page.node)
+            if was_far != (page.node.material_override == _far):
+                _batches.invalidate(patch)
             page.node.show()
             page.seen = _elapsed
     _trim_cache()
@@ -638,6 +677,7 @@ func _schedule() -> void:
 func _launch(key: Vector3i, urgent: bool, far_job: bool) -> void:
     var worker = Job.new()
     worker.eye = _eye_cell
+    worker.living = world.living
     var task: Callable = worker.build.bind(key, world.seed_value, _results, world.biome_scale,
         world.legacy_biomes, true, int(world.generator.enchanter_layout),
         int(world.generator.farm_water_layout))
@@ -712,6 +752,8 @@ func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
         add_child(node)
     if _pages.has(patch):
         var old: Node3D = _pages[patch].node
+        if old.material_override == _far:
+            _batches.invalidate(patch)
         old.hide()
         old.queue_free()
     else:
@@ -723,6 +765,8 @@ func _upload(patch: Vector2i, key: Vector3i, entry: Dictionary) -> void:
     _check_bounds(node)
     node.show()
     _pages[patch] = {"key": key, "node": node, "seen": _elapsed}
+    if node.material_override == _far:
+        _batches.invalidate(patch)
 
 
 func _add_flowers(node: MeshInstance3D, buffer: PackedFloat32Array) -> void:

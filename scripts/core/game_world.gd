@@ -13,6 +13,8 @@ const GOODS := {
     "Celeiro": [Ids.WHEAT, Ids.WOOL], "Estábulo": [Ids.APPLE, Ids.WHEAT]
 }
 const VoxelWorldScript = preload("res://scripts/voxel/voxel_world.gd")
+const SunShadows = preload("res://scripts/voxel/ray_shadows.gd")
+var _sun_shadows: CompositorEffect
 const PlayerScript = preload("res://scripts/player/player_controller.gd")
 const DistantSurfaceScript = preload("res://scripts/voxel/distant_surface.gd")
 const DebugProfileScript = preload("res://scripts/systems/command_debug.gd")
@@ -175,10 +177,35 @@ var ferrum_encounter: Node3D
 var ardelume_encounter: Node3D
 var odran_ritual: Node3D
 var odran_encounter: Node3D
-
-
 var petals
 var residents
+
+
+# Os atalhos de visita usam Alt para manter a troca de mão e a câmera.
+const LANDMARKS := {
+    KEY_R: [Vector3(8.5,65.001,11.5),-.095,.10],
+    KEY_I: [Vector3(37.5,74.001,10.5),-1.45,-.16],
+    KEY_G: [Vector3(-48.5,32.001,-10.5),.278,.228],
+    KEY_V: [Vector3(8.5,128,8.5),-1.31,-.46],
+}
+
+
+func _visit_landmark(code: int) -> bool:
+    if code == KEY_N:
+        sky.time_of_day = .386 if sky.is_night() else .92
+        sky.update_sky(0.0)
+        return true
+    if code == KEY_F and creative and not spectator:
+        player.flying = not player.flying
+        return true
+    if not LANDMARKS.has(code):
+        return false
+    var view: Array = LANDMARKS[code]
+    player.teleport(view[0])
+    player.flying = spectator or code == KEY_V
+    player.rotation.y = view[1]
+    player.head.rotation.x = view[2]
+    return true
 
 
 func _ready() -> void:
@@ -305,6 +332,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+    if _sun_shadows != null:
+        _sun_shadows.close()
+        _sun_shadows = null
     if _lan_mode:
         if is_instance_valid(_lan_pose_timer):
             _lan_pose_timer.stop()
@@ -754,6 +784,7 @@ func _build_world(chunk_format: int, published_recipe: Dictionary = {}) -> void:
     var farm_flag: Variant = generation.get("farm_water_layout")
     var farm_layout := int(chunk_format == 1 and (published or not _lan_mode) and not hunger_games
         and typeof(farm_flag) in [TYPE_INT, TYPE_FLOAT] and farm_flag == 1)
+    world.living = not _lan_mode and not hunger_games and int(meta.get("living_layout",0))==1
     world.setup(int(meta["seed"]), terrain_path, Settings.render_distance,
         Settings.quality > 0, float(generation.get("biome_scale", 1.0)), int(generation.get("biome_layout", 1)) < 2,
         int(generation.get("cave_layout", 0)), chunk_format, lake_layout, house_layout, farm_layout)
@@ -833,6 +864,9 @@ func _build_player() -> void:
     if _needs_ground:
         _select_command_spawn(bool(pdata.get("dead", false)) if pdata is Dictionary else false)
     player.teleport(_start_pos)
+    if world.living and (not pdata is Dictionary or not pdata.has("pos")):
+        player.rotation.y = -0.095
+        player.head.rotation.x = 0.10
     player.frozen = true
     world.focus = _start_pos
 
@@ -846,6 +880,10 @@ func _build_systems() -> void:
         sky.restore_calendar(meta.get(SkyScript.CALENDAR_SAVE_KEY))
     sky.day_length = Settings.day_length_min * 60.0
     sky.setup(world, player.camera, _env)
+    if world.living:
+        var life := preload("res://scripts/living/life.gd").new()
+        add_child(life)
+        life.setup(world, player.camera, sky)
     weather = WeatherScript.new()
     weather.name = "Weather"
     if _lan_mode:
@@ -1048,6 +1086,10 @@ func _process(delta: float) -> void:
         _check_ready()
         return
     world.chunk_priority.record(player.global_position, delta)
+    if _sun_shadows != null:
+        var sun: Vector3 = sky.solar_direction()
+        var strength := smoothstep(.02,.28,sun.y)*(1.0-clampf(sky.cloud_cover,0.0,1.0))
+        _sun_shadows.sync(world,player.camera,Vector4(sun.x,sun.y,sun.z,strength))
     if _lan_mode:
         sky.underwater = player.head_in_water
         return
@@ -1276,6 +1318,10 @@ func _input(event: InputEvent) -> void:
             return
         if not slash and not event.is_action_pressed("command_chat"):
             return
+    if key and key.pressed and not key.echo and key.alt_pressed and not inv_ui.visible \
+            and world.living and (creative or solo_spectator) and _visit_landmark(key.keycode):
+        get_viewport().set_input_as_handled()
+        return
     if _lan_build_enabled and (event.is_action_pressed("use") or event.is_action_pressed("attack")):
         get_viewport().set_input_as_handled()
         _lan_build_input(event.is_action_pressed("use"))
@@ -1548,7 +1594,7 @@ func command_change_mode(mode: int) -> String:
 
 
 func _safe_spectator_anchor(at: Vector3, require_active: bool = true) -> bool:
-    if not at.is_finite() or at.y < 1.0 or at.y > 126.0:
+    if not at.is_finite() or not world.build_height(floori(at.y)):
         return false
     # Use the standing body regardless of whether the player was crouching.
     var body = player.body
@@ -1595,6 +1641,14 @@ func set_command_mode(enable_creative: bool) -> void:
 func _on_settings_changed() -> void:
     if world == null or player == null:
         return
+    if Settings.ray_tracing and SunShadows.supported() and _sun_shadows == null:
+        _sun_shadows = SunShadows.new()
+        player.camera.compositor = Compositor.new()
+        player.camera.compositor.compositor_effects = [_sun_shadows]
+    elif not Settings.ray_tracing and _sun_shadows != null:
+        player.camera.compositor = null
+        _sun_shadows.close()
+        _sun_shadows = null
     world.set_render_distance(Settings.render_distance)
     world.set_render_pace(Settings.render_pace)
     world.use_ao = Settings.quality > 0

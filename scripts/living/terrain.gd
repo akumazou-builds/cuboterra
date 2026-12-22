@@ -1,0 +1,514 @@
+extends RefCounted
+## Gerador do Mundo Vivo. Mesma grade de web/src/terrain.js, sem alterar os
+## mundos antigos. Cada chamada produz arrays independentes para o worker.
+
+const Ids = preload("res://scripts/core/ids.gd")
+const MIN_Y := -256
+const MAX_Y := 511
+const SEA := 56
+const DEFAULT_SEED := 121126
+const VOLUME := (MAX_Y - MIN_Y + 1) * 256
+const ISLANDS := [
+    [91, -17, 34, 24, 33], [106, -10, 20, 13, 21],
+    [75, 34, 17, 14, 25], [123, 73, 31, 26, 38],
+    [161, 34, 44, 28, 75], [167, -66, 41, 37, 59],
+    [205, -5, 25, 22, 28], [119, -87, 19, 21, 25],
+]
+
+
+# Math.imul e >>> de JavaScript operam em 32 bits. Manter os bits baixos
+# após cada multiplicação também garante o deslocamento lógico à direita.
+static func _hash(x: int, z: int, seed: int) -> int:
+    var h := ((x * 0x1f1f1f1f) ^ (z * 0x6c8e9cf5) ^ seed) & 0xffffffff
+    h = ((h ^ (h >> 16)) * 0x7feb352d) & 0xffffffff
+    h = ((h ^ (h >> 15)) * (0x846ca68b - 0x100000000)) & 0xffffffff
+    return h ^ (h >> 16)
+
+
+static func _sq(value: float) -> float:
+    return value * value
+
+
+static func _noise(x: int, z: int, scale: float, seed: int) -> float:
+    var u := x / scale
+    var v := z / scale
+    var a := floori(u)
+    var b := floori(v)
+    var t := smoothstep(0.0, 1.0, u - a)
+    var left := lerpf(_hash(a, b, seed), _hash(a + 1, b, seed), t)
+    var right := lerpf(_hash(a, b + 1, seed), _hash(a + 1, b + 1, seed), t)
+    return lerpf(left, right, smoothstep(0.0, 1.0, v - b)) / 2147483648.0 - 1.0
+
+
+# Interpolar os mesmos vértices da grade uma vez por faixa, em vez de
+# recalcular quatro hashes em cada coluna para cada camada de ruído.
+static func _field(x0: int, z0: int, scale: int, seed: int) -> PackedFloat64Array:
+    var first_z := floori(z0 / float(scale))
+    var last_z := floori((z0 + 15) / float(scale))
+    var first_x := floori(x0 / float(scale))
+    var last_x := floori((x0 + 15) / float(scale))
+    var rows := PackedFloat64Array()
+    rows.resize(16 * (last_z - first_z + 2))
+    for b in range(first_z, last_z + 2):
+        var row := 16 * (b - first_z)
+        var left := _hash(first_x, b, seed)
+        for a in range(first_x, last_x + 1):
+            var right := _hash(a + 1, b, seed)
+            for x in range(maxi(a * scale, x0), mini((a + 1) * scale, x0 + 16)):
+                var t := smoothstep(0.0, 1.0, x / float(scale) - a)
+                rows[row + x - x0] = lerpf(left, right, t)
+            left = right
+    var result := PackedFloat64Array()
+    result.resize(256)
+    for z in 16:
+        var v := (z0 + z) / float(scale)
+        var b := floori(v)
+        var blend := smoothstep(0.0, 1.0, v - b)
+        var index := (b - first_z) * 16
+        for x in 16:
+            result[z * 16 + x] = lerpf(rows[index + x], rows[index + x + 16], blend) / 2147483648.0 - 1.0
+    return result
+
+
+static func _archipelago(x: int, z: int, y: float, hills: float, ridge: float, detail: float) -> float:
+    var water := smoothstep(28.0, 60.0, x) * smoothstep(0.0, 80.0, 320 - x) * smoothstep(0.0, 72.0, 188 - absi(z))
+    var rise := 0.0
+    for island: Array in ISLANDS:
+        var ix: int = x - island[0]
+        var iz: int = z - island[1]
+        var rx: int = island[2]
+        var rz: int = island[3]
+        if absi(ix) > rx + 6 or absi(iz) > rz + 6:
+            continue
+        var t := 1.0 - _sq((ix + detail) / rx) - _sq((iz + hills * 5.0) / rz)
+        if t > 0.0:
+            rise = maxf(rise, t * sqrt(t) * island[4])
+    return lerpf(y, 45.0 + detail + hills * 2.0 + rise * (1.0 - ridge * 0.42), water)
+
+
+static func _clearing(x: int, z: int, y: float, detail: float) -> float:
+    var bay := _sq((x - 38) / 29.0) + _sq((z + 8) / 32.0)
+    if bay < 2.0:
+        y = lerpf(y, 46.0 + bay * 11.0 + detail, smoothstep(0.0, 1.0, 2.0 - bay) * smoothstep(0.0, 20.0, 60 - x))
+    var hill := _sq((x + 26) / 42.0) + _sq((z + 45) / 46.0)
+    if hill < 1.5:
+        y = lerpf(y, 65.0 + (1.5 - hill) * 13.0 + detail, smoothstep(0.0, 1.0, 1.5 - hill))
+    var meadow := sqrt((x - 8) * (x - 8) + (z - 8) * (z - 8))
+    var lip := smoothstep(0.0, 8.0, -z) * smoothstep(0.0, 12.0, 17 - absi(x - 8))
+    y = lerpf(64.0 + (9.5 + detail * 0.25) * lip, y, smoothstep(13.0, 36.0, meadow))
+    if z < -4 and z > -43:
+        var cover := 74.0 + (z + 12) * 0.49 - maxi(0, absi(x - 7) - 8) * 1.4
+        y = lerpf(y, maxf(y, cover), smoothstep(4.0, 12.0, -z) * smoothstep(-43.0, -36.0, z))
+    var shelf := maxi(absi(x - 20), absi(z + 8))
+    if shelf < 7:
+        y = lerpf(66.0, y, smoothstep(4.0, 7.0, shelf))
+    var lookout := _sq((x - 34) / 12.0) + _sq((z - 12) / 21.0)
+    if lookout < 1.8:
+        y = lerpf(y, 73.0, smoothstep(0.0, 1.0, 1.33 - sqrt(lookout)))
+    return y
+
+
+func height(x: int, z: int, seed: int = DEFAULT_SEED) -> int:
+    var hills := _noise(x, z, 60, seed + 1)
+    var ridge := absf(_noise(x, z, 38, seed + 2))
+    var peaks := clampf(_noise(x, z, 135, seed + 3) * 1.6 - 0.12, 0.0, 1.0)
+    var detail := _noise(x, z, 14, seed + 4) * 3.4 + _noise(x, z, 6, seed + 5)
+    return _elevation(x, z, hills, ridge, peaks, detail)
+
+
+static func _elevation(x: int, z: int, hills: float, ridge: float, peaks: float, detail: float) -> int:
+    var y := 65.0 + 17.0 * hills + 95.0 * (peaks * peaks) * (1.0 - ridge * 0.82) + detail
+    if x > 28 and x < 320 and absi(z) < 188:
+        y = _archipelago(x, z, y, hills, ridge, detail)
+    if absi(x) < 112 and absi(z) < 112:
+        y = _clearing(x, z, y, detail)
+    return floori(y + 0.5)
+
+
+func ground_map(cx: int, cz: int, seed: int = DEFAULT_SEED) -> PackedInt32Array:
+    var x0 := cx * 16
+    var z0 := cz * 16
+    var hills := _field(x0, z0, 60, seed + 1)
+    var ridge := _field(x0, z0, 38, seed + 2)
+    var peaks := _field(x0, z0, 135, seed + 3)
+    var coarse := _field(x0, z0, 14, seed + 4)
+    var fine := _field(x0, z0, 6, seed + 5)
+    var result := PackedInt32Array()
+    result.resize(256)
+    for c in 256:
+        var peak := clampf(peaks[c] * 1.6 - 0.12, 0.0, 1.0)
+        result[c] = _elevation(x0 + (c & 15), z0 + (c >> 4), hills[c], absf(ridge[c]), peak, coarse[c] * 3.4 + fine[c])
+    return result
+
+
+static func _mineral(y: int, h: int) -> int:
+    var n := h & 31
+    if n < 8:
+        return Ids.IRON_ORE
+    if n < 15:
+        return Ids.PLATINUM_ORE if y < -100 else Ids.COPPER_ORE
+    if n < 23 or y > 32:
+        return Ids.COAL_ORE
+    if n < 28 or y > -30:
+        return Ids.GOLD_ORE
+    return Ids.DIAMOND_ORE if n < 31 or y > -120 else Ids.DEBORITE_ORE
+
+
+static func _veins(blocks: PackedByteArray, x0: int, z0: int, seed: int, ceiling: int) -> void:
+    for y in range(MIN_Y + 8, ceiling + 8, 8):
+        for z in range(-8, 17, 8):
+            for x in range(-8, 17, 8):
+                var h := _hash(x0 + x, z0 + z, seed ^ (y * 103687))
+                var a := x + ((h >> 5) & 7)
+                var b := z + ((h >> 8) & 7)
+                if a < -3 or b < -3 or a > 18 or b > 18:
+                    continue
+                var level := y + ((h >> 11) & 7)
+                var id := _mineral(level, h)
+                var slope := ((h >> 16) % 3) - 1
+                var length := 1 + ((h >> 19) & 1)
+                for i in range(-length, length + 1):
+                    var lx := a + i
+                    # Math.round(-0.5) retorna zero, diferente de roundi.
+                    var lz := b + ((i * slope + 1) >> 1)
+                    if lx < 0 or lx >= 16 or lz < -1 or lz >= 16:
+                        continue
+                    var ly := level + (1 if i > 0 else 0)
+                    var index := (ly - MIN_Y) * 256 + lz * 16 + lx
+                    if lz >= 0:
+                        if blocks[index] == Ids.STONE:
+                            blocks[index] = id
+                        if blocks[index - 256] == Ids.STONE:
+                            blocks[index - 256] = id
+                    if lz < 15 and blocks[index + 16] == Ids.STONE:
+                        blocks[index + 16] = id
+
+
+static func _cut(blocks: PackedByteArray, col: int, y: int, roof: int, ore: int) -> void:
+    var i := (y - MIN_Y) * 256 + col
+    if ore and blocks[i] == Ids.STONE:
+        blocks[i] = ore
+    for j in range(y, roof):
+        i += 256
+        blocks[i] = Ids.AIR
+    if ore and blocks[i + 256] == Ids.STONE:
+        blocks[i + 256] = ore
+
+
+static func _galleries(blocks: PackedByteArray, col: int, x: int, z: int, seed: int, ground: int, west: int, north: int, fields: Array[PackedFloat64Array]) -> void:
+    # Deslocamento de até 8 blocos, raio máximo de 16.
+    if absi(posmod(x + 98, 96) - 48) > 24 and absi(posmod(z + 60, 96) - 48) > 24:
+        return
+    var landing := clampf((-west - 4) / 12.0, 0.0, 1.0) * clampf((55 + west) / 16.0, 0.0, 1.0) * clampf((40 - absi(north)) / 13.0, 0.0, 1.0)
+    var step := 32 - floori((PI + atan2(north, -west)) * 64.0 / TAU) if landing else 0
+    for level in range(31, MIN_Y, -64):
+        var phase := level * 0.13 + (seed & 255)
+        var dx := x + 50 + 8.0 * sin((z + 12) * 0.061 + phase)
+        var dz := z + 12 + 8.0 * sin((x + 50) * 0.052 - phase)
+        dx = absf(dx - 96 * floori(dx / 96.0 + 0.5))
+        dz = absf(dz - 96 * floori(dz / 96.0 + 0.5))
+        var small := minf(dx, dz)
+        if small > 16.0:
+            continue
+        var bulge := sin(x * 0.13 + z * 0.09 + phase)
+        var distance := small / (4.5 + bulge * 1.7)
+        var tube := 1.0 - distance * distance
+        dx /= 19.0
+        dz /= 15.0
+        var chamber := 1.0 - dx * dx - dz * dz
+        if tube <= 0.0 and chamber <= 0.0:
+            continue
+        var n := fields[(31 - level) >> 6][col]
+        var y := level + floori(lerpf(n * 1.4 + bulge, step, landing) + 0.5)
+        var span := maxf(6.0 * sqrt(maxf(0.0, tube)), 14.0 * sqrt(maxf(0.0, chamber)))
+        var roof := mini(ground - 5, y + floori(span + n * 2.0 + 0.5))
+        if roof > y:
+            var vein := _hash(x >> 1, z >> 1, seed - level)
+            _cut(blocks, col, y, roof, _mineral(y, vein >> 8) if vein % 9 == 0 else 0)
+
+
+static func _descent(blocks: PackedByteArray, col: int, x: int, z: int, seed: int, ground: int, dx: int, dz: int) -> int:
+    var lower := ground - 6
+    var distance_sq := dx * dx + dz * dz
+    if distance_sq < 400 or distance_sq > 1444:
+        return lower
+    var distance := sqrt(distance_sq)
+    var angle := atan2(-dz, dx)
+    if angle < 0.0:
+        angle += TAU
+    var bend := 2.4 * sin(3.0 * angle) + 1.2 * sin(5.0 * angle)
+    var offset := absf(distance - 29.0 - bend)
+    if offset > 5.5:
+        return lower
+    var start := 63 - floori(angle * 64.0 / TAU)
+    for y in range(start, MIN_Y + 3, -64):
+        var width := 4.3 + 1.1 * cos(angle * 7.0 + y * 0.025)
+        if offset >= width:
+            continue
+        var fraction := offset / width
+        var roof := y + 3 + floori(4.0 * sqrt(1.0 - fraction * fraction) + 0.5)
+        if x > -24 and x < 24 and z > -55 and z <= -12 and y >= 46:
+            lower = mini(lower, y - 1)
+        else:
+            roof = mini(roof, ground - 5)
+        if roof > y:
+            var vein := _hash(x >> 1, z >> 1, seed + y)
+            _cut(blocks, col, y, roof, _mineral(y, vein >> 8) if vein % 7 == 0 else 0)
+    return lower
+
+
+static func _portal(blocks: PackedByteArray, col: int, x: int, z: int, ground: int) -> void:
+    var dx := absi(x - 8)
+    var width := 5.25 + (z + 12) / 9.0
+    var y := 64 if z > -9 else 63
+    var roof := y + floori(7.0 * sqrt(1.0 - _sq(dx / width)) + 0.5)
+    _cut(blocks, col, y, roof, 0)
+    for ly in range(roof + 1, ground):
+        blocks[(ly - MIN_Y) * 256 + col] = Ids.STONE
+    if dx >= 4 and z <= -6 and z >= -10:
+        for ly in range(roof + 1, mini(ground, roof + 2) + 1):
+            blocks[(ly - MIN_Y) * 256 + col] = Ids.IRON_ORE if x < 8 else Ids.COPPER_ORE
+
+
+# Cada construção ou copa é escrita em coordenadas mundiais. O recorte é
+# local, sem depender dos chunks vizinhos nem da ordem de geração.
+class Decoration:
+    var x0: int
+    var z0: int
+    var blocks: PackedByteArray
+    var top: PackedInt32Array
+
+    func _init(x: int, z: int, data: PackedByteArray, levels: PackedInt32Array) -> void:
+        x0 = x
+        z0 = z
+        blocks = data
+        top = levels
+
+    func put(x: int, y: int, z: int, id: int, leaf: int = 0) -> void:
+        var lx := x - x0
+        var lz := z - z0
+        if lx < 0 or lx >= 16 or lz < 0 or lz >= 16:
+            return
+        var col := lx + 16 * lz
+        var i := (y - MIN_Y) * 256 + col
+        var old := blocks[i]
+        if leaf and old:
+            if id == leaf:
+                return
+            if old != Ids.LEAVES and old != Ids.LEAVES_PINE and old != Ids.CHERRY_LEAVES and not (old >= Ids.FLOWER_RED and old <= Ids.TALL_GRASS):
+                return
+        blocks[i] = id
+        if id and y > top[col]:
+            top[col] = y
+
+
+const DIRECTIONS := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+const PINE_RADII := [0, 1, 1, 2, 1, 2, 1, 3]
+
+
+static func _disk(d: Decoration, x: int, y: int, z: int, radius: int, leaf: int, branch: Vector2i = Vector2i.ZERO, h: int = 0) -> void:
+    for a in range(maxi(-radius, d.x0 - x), mini(radius, d.x0 + 15 - x) + 1):
+        for b in range(maxi(-radius, d.z0 - z), mini(radius, d.z0 + 15 - z) + 1):
+            var dist := a * a + b * b
+            if dist > radius * radius + 1:
+                continue
+            d.put(x + a, y, z + b, leaf, leaf)
+            if branch != Vector2i.ZERO and dist >= 4 and (_hash(branch.x + a, branch.y + b, h) & 3) == 0:
+                d.put(x + a, y - 1, z + b, leaf, leaf)
+
+
+static func _tree(d: Decoration, x: int, z: int, y: int, h: int, trunk: int) -> void:
+    var cherry := trunk == Ids.CHERRY_LOG
+    var leaf := Ids.CHERRY_LEAVES if cherry else (Ids.LEAVES_PINE if trunk == Ids.LOG_PINE else Ids.LEAVES)
+    var high := y + (4 if trunk == Ids.LOG_OAK else 6) + ((h >> 17) & 3)
+    for ly in range(y + 1, high + 1):
+        d.put(x, ly, z, trunk, leaf)
+    if trunk == Ids.LOG_PINE:
+        var levels := PINE_RADII.size() if high - y >= 8 else PINE_RADII.size() - 2
+        for i in levels:
+            _disk(d, x, high + 1 - i, z, PINE_RADII[i], leaf)
+        return
+    var dir: Vector2i = DIRECTIONS[(h >> 20) & 3]
+    for i in range(3 if cherry else 2):
+        var side := dir if i == 0 else (-dir if i == 1 else Vector2i(-dir.y, dir.x))
+        var length := 3 if i == 0 and cherry else 2
+        var base := high - (2 if i == 0 else 1)
+        for j in range(1, length + 1):
+            d.put(x + side.x * j, base, z + side.y * j, trunk, leaf)
+        var branch := side * length
+        var a := x + branch.x
+        var b := z + branch.y
+        d.put(a, base + 1, b, trunk, leaf)
+        _disk(d, a, base + 1, b, 2 if cherry else 1, leaf, branch if cherry else Vector2i.ZERO, h)
+        _disk(d, a, base + 2, b, 1, leaf)
+    _disk(d, x, high - 1, z, 2, leaf)
+    _disk(d, x, high, z, 2, leaf)
+    _disk(d, x, high + 1, z, 1, leaf)
+    if cherry:
+        _disk(d, x - dir.x, high + 2, z - dir.y, 1, leaf)
+
+
+func _forest(d: Decoration, seed: int) -> void:
+    for gz in range(floori((d.z0 - 5) / 6.0), floori((d.z0 + 20) / 6.0) + 1):
+        for gx in range(floori((d.x0 - 5) / 6.0), floori((d.x0 + 20) / 6.0) + 1):
+            var h := _hash(gx, gz, seed + 97)
+            var x := gx * 6 + 1 + (h & 3)
+            var z := gz * 6 + 1 + ((h >> 2) & 3)
+            if x < d.x0 - 5 or x > d.x0 + 20 or z < d.z0 - 5 or z > d.z0 + 20:
+                continue
+            if absi(x - 20) <= 7 and absi(z + 8) <= 7:
+                continue
+            var dx := absi(x - 8)
+            if dx <= 8 and z >= -18 and z <= 14:
+                continue
+            var lookout := gx == 6 and (gz == 0 or gz == 3)
+            var islet := gx == 12 and gz == 5
+            if x >= 29 and x <= 48 and z >= -2 and z <= 24 and not lookout:
+                continue
+            var edge := dx <= 15 and z >= -12 and z <= 0
+            if not lookout and not islet and ((h >> 6) & 255) > (144.0 if edge else 105.0 + 115.0 * _noise(x, z, 31, seed + 22)):
+                continue
+            var y := height(x, z, seed)
+            if y <= SEA + 1 or y > 112:
+                continue
+            var pine := gz == 3 if lookout else (y > 87 or ((h >> 15) & 7) == 0)
+            var cherry := lookout or islet or (x < 0 and x >= -8 and z >= -6 and z <= 1) or (h >> 29) == 0
+            _tree(d, x, z, y, h, Ids.LOG_PINE if pine else (Ids.CHERRY_LOG if cherry else Ids.LOG_OAK))
+
+
+static func _lodge(d: Decoration) -> void:
+    for z in range(-12, -3):
+        for x in range(16, 25):
+            var dx := absi(x - 20)
+            var dz := absi(z + 8)
+            var roof := 74 - dx
+            d.put(x, roof, z, Ids.ROOF_TILE)
+            if dx > 3 or dz > 3:
+                continue
+            d.put(x, 66, z, Ids.PLANKS)
+            d.put(x, 67, z, Ids.AIR)
+            if dx < 3 and dz < 3:
+                continue
+            for y in range(67, roof):
+                if z == -5 and dx <= 1 and y <= 69:
+                    continue
+                if dx == 3 and dz <= 1 and (y == 68 or y == 69):
+                    continue
+                var beam := (dx == 3 and dz == 3) or y == 70 or (dx == 0 and y > 70)
+                d.put(x, y, z, Ids.TIMBER if beam else (Ids.COBBLE if y == 67 else Ids.PLASTER))
+    for y in range(67, 76):
+        d.put(22, y, -10, Ids.BRICKS)
+    d.put(22, 76, -10, Ids.COBBLE)
+    for x in range(17, 24):
+        var door := absi(x - 20) <= 1
+        d.put(x, 66, -4, Ids.COBBLE if door else Ids.GRASS)
+        d.put(x, 67, -4, Ids.AIR if door else (Ids.FLOWER_RED if x % 2 else Ids.FLOWER_YELLOW))
+    d.put(18, 67, -4, Ids.TORCH)
+    d.put(22, 67, -4, Ids.TORCH)
+
+
+static func _mine_frame(d: Decoration, x: int, y: int, z: int) -> void:
+    for u in range(-3, 4):
+        d.put(x + u, y + 6, z, Ids.TIMBER)
+        if absi(u) == 2:
+            d.put(x + u, y + 5, z, Ids.PLANKS)
+        if absi(u) != 3:
+            continue
+        d.put(x + u, y + 1, z, Ids.COBBLE)
+        for v in range(2, 6):
+            d.put(x + u, y + v, z, Ids.LOG_PINE)
+    var beam := x + (3 if x % 2 == 0 else -3)
+    d.put(beam, y + 1, z + 1, Ids.COBBLE)
+    d.put(beam, y + 2, z + 1, Ids.TORCH)
+
+
+static func _structures(d: Decoration) -> void:
+    if d.z0 != -16 and d.z0 != -32:
+        return
+    if d.x0 == 16 and d.z0 == -16:
+        _lodge(d)
+    elif d.x0 == 0:
+        _mine_frame(d, 9, 63, -14)
+        _mine_frame(d, 10, 61, -19)
+        _mine_frame(d, 9, 60, -24)
+    elif d.x0 == -64 or d.x0 == -48:
+        _mine_frame(d, -51, 33, -16)
+        _mine_frame(d, -52, 35, -22)
+        d.put(-55, 42, -20, Ids.TORCH)
+        for z in range(-24, -12):
+            for x in range(-56, -53):
+                d.put(x, 41, z, Ids.PLANKS)
+            if z == -22 or z == -16:
+                for y in range(34, 41):
+                    d.put(-56, y, z, Ids.TIMBER)
+                d.put(-54, 40, z, Ids.TIMBER)
+
+
+func generate(cx: int, cz: int, seed: int = DEFAULT_SEED) -> Dictionary:
+    var x0 := cx * 16
+    var z0 := cz * 16
+    var top := PackedInt32Array()
+    var ground := ground_map(cx, cz, seed)
+    var lower := PackedInt32Array()
+    top.resize(256)
+    lower.resize(256)
+    var low := MAX_Y
+    var high := MIN_Y
+    for c in 256:
+        var h := ground[c]
+        low = mini(low, h)
+        high = maxi(high, h)
+    # Preencher planos inteiros em código nativo e tratar só a faixa variável.
+    var blocks := PackedByteArray()
+    blocks.resize((low - MIN_Y + 1) * 256)
+    blocks.fill(Ids.STONE)
+    var sky := PackedByteArray()
+    sky.resize(VOLUME - blocks.size())
+    sky.fill(Ids.AIR)
+    blocks.append_array(sky)
+    var fields: Array[PackedFloat64Array] = []
+    for level in range(31, MIN_Y, -64):
+        fields.append(_field(x0, z0, 6, seed + level))
+    for c in 256:
+        blocks[c] = Ids.BEDROCK
+        var x := x0 + (c & 15)
+        var z := z0 + (c >> 4)
+        var y := ground[c]
+        var surface := (y - MIN_Y) * 256 + c
+        for ly in range(low + 1, y):
+            blocks[(ly - MIN_Y) * 256 + c] = Ids.STONE
+        var shore := y <= SEA + 1
+        var cliff := y > 89 and absf(_noise(x, z, 19, seed + 9)) < 0.42
+        if shore:
+            blocks[surface] = Ids.GRAVEL if y < SEA - 3 else Ids.SAND
+        else:
+            blocks[surface] = Ids.SNOW if y > 111 else (Ids.STONE if cliff else Ids.GRASS)
+        if not cliff and y <= 111:
+            blocks[surface - 256] = Ids.SAND if shore else Ids.DIRT
+            blocks[surface - 512] = blocks[surface - 256]
+        for ly in range(y + 1, SEA + 1):
+            blocks[(ly - MIN_Y) * 256 + c] = Ids.WATER
+        var dx := posmod(x + 21 + 96, 192) - 96
+        var dz := posmod(z + 12 + 96, 192) - 96
+        _galleries(blocks, c, x, z, seed, y, dx, dz, fields)
+        lower[c] = _descent(blocks, c, x, z, seed, y, dx, dz)
+        if z >= -11 and z <= 0 and absi(x - 8) <= 5.25 + (z + 12) / 9.0:
+            _portal(blocks, c, x, z, y)
+            lower[c] = 61
+        top[c] = maxi(y, SEA)
+        while not blocks[(top[c] - MIN_Y) * 256 + c]:
+            top[c] -= 1
+        if blocks[surface] != Ids.GRASS or (absi(x - 8) <= 2 and z <= 11 and z >= -16):
+            continue
+        if (x >= 33 and x <= 40 and z >= 9 and z <= 13) or (absi(x - 20) <= 1 and z >= -4 and z <= 0):
+            continue
+        var meadow := absi(x - 8) <= 8 and z > -6 and z < 16
+        var h := _hash(x, z, seed)
+        if (h & 255) < (60 if meadow else 23):
+            blocks[surface + 256] = Ids.TALL_GRASS if ((h >> 8) & 3) == 0 else (Ids.FLOWER_YELLOW if (h >> 10) & 1 else Ids.FLOWER_RED)
+            top[c] += 1
+    _veins(blocks, x0, z0, seed, high)
+    var detail := Decoration.new(x0, z0, blocks, top)
+    _forest(detail, seed)
+    _structures(detail)
+    return {"blocks": blocks, "top": top, "ground": ground, "floor": lower}

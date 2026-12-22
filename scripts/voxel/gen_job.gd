@@ -4,6 +4,8 @@ extends RefCounted
 const Gen = preload("res://scripts/voxel/terrain_generator.gd")
 const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
 const Storage = preload("res://scripts/voxel/chunk_storage.gd")
+const Volume = preload("res://scripts/living/volume.gd")
+var living := false
 
 var key: Vector2i = Vector2i.ZERO
 var chunk_id: int = 0
@@ -30,7 +32,10 @@ func run() -> void:
         farm_water_layout if not allow_cbt2 else 0)
     var chunk = Chunk.new(key.x, key.y)
     var loaded: bool = false
-    if has_ram_chunk:
+    if living:
+        chunk.living = Volume.new()
+        loaded = chunk.living.load_column(chunk,seed_value,world_dir)
+    elif has_ram_chunk:
         if ram_blocks.size() != Chunk.VOLUME:
             results.push({"type": 0, "key": key, "chunk_id": chunk_id, "invalid_ram": true})
             finished = true
@@ -48,7 +53,7 @@ func run() -> void:
             chunk.blocks = data
             gen.fill_biomes(chunk)
             loaded = true
-    if not loaded:
+    if not loaded and not living:
         gen.generate_chunk(chunk)
     chunk.compute_heights()
     chunk.scan_torches()

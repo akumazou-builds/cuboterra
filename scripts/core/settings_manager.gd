@@ -27,8 +27,10 @@ const ACTION_LABELS: Dictionary = {
 
 var preferred_hand: int = 0
 var shader_quality: int = 1
+var ray_tracing := false
 const EFFECT_DEFAULTS := {
-    "transparent_leaves": false,
+    "transparent_leaves": true,
+    "living_particles": true,
     "detailed_horizon": true,
     "show_clouds": true,
     "weather_particles": true,
@@ -38,6 +40,7 @@ const EFFECT_DEFAULTS := {
     "animate_drops": true,
 }
 var transparent_leaves: bool = EFFECT_DEFAULTS.transparent_leaves
+var living_particles: bool = EFFECT_DEFAULTS.living_particles
 var detailed_horizon: bool = EFFECT_DEFAULTS.detailed_horizon
 var show_clouds: bool = EFFECT_DEFAULTS.show_clouds
 var weather_particles: bool = EFFECT_DEFAULTS.weather_particles
@@ -92,6 +95,7 @@ func load_settings() -> void:
     if err != OK:
         return
     shader_quality = clampi(int(cf.get_value("visual", "shader", 1)),0,2)
+    ray_tracing = cf.get_value("visual","ray_tracing",false) == true
     for effect in EFFECT_DEFAULTS:
         var value: Variant = cf.get_value("visual", effect, EFFECT_DEFAULTS[effect])
         set(effect, value if value is bool else EFFECT_DEFAULTS[effect])
@@ -143,6 +147,7 @@ func save_settings() -> void:
     cf.set_value("interface", "preferred_hand", preferred_hand)
     cf.set_value("interface", "locale", locale)
     cf.set_value("visual", "shader", shader_quality)
+    cf.set_value("visual","ray_tracing",ray_tracing)
     for effect in EFFECT_DEFAULTS:
         cf.set_value("visual", effect, get(effect))
     cf.set_value("video", "res_x", resolution.x)

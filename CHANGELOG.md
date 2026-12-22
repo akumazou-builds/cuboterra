@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.4 · Mundo Vivo no Godot
+
+- Novos mundos solo com 768 blocos de altura, cinco níveis de mineração, ilhas, árvores, chalé e fauna leve.
+- Água animada, luz quente nas galerias, recorte das folhas e sombras solares opcionais na GPU.
+- Agrupamento de malhas opacas, união das faces coplanares de água e prioridade vertical de carregamento.
+
 ## 0.1.4 · Mundo Vivo experimental no navegador
 
 - Adiciona um HTML offline com terreno de Y = −256 a 511, ilhas, chalé, pinheiros, carvalhos, cerejeiras, borboletas e vaga-lumes.

@@ -11,8 +11,8 @@ const TitleLogo = preload("res://scripts/ui/title_logo.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
 const BIOME_SIZES := ["Normal · ~32 chunks", "Expandido · ~64 chunks"]
-const MENU_SEED := 7313377
-const GAME_VERSION := "0.1.3.9"
+const MENU_SEED := 121126
+const GAME_VERSION := "0.1.4"
 
 var _world: Node3D = null
 var _sky: Node3D = null
@@ -56,6 +56,15 @@ func _notification(what: int) -> void:
 
 
 func _ready() -> void:
+    # Somente o binário distribuído reinicia. A marca de tentativa impede
+    # um ciclo se o driver fizer fallback para Compatibility.
+    if Settings.ray_tracing and not OS.has_feature("editor") and DisplayServer.get_name()!="headless" \
+            and RenderingServer.get_current_rendering_driver_name()!="vulkan" \
+            and "--rt-attempt" not in OS.get_cmdline_user_args() and "--no-rt" not in OS.get_cmdline_user_args():
+        set_process(false)
+        OS.set_restart_on_exit(true,PackedStringArray(["--rendering-driver","vulkan","--rendering-method","forward_plus","--","--rt-attempt"]))
+        get_tree().quit()
+        return
     get_tree().auto_accept_quit = false
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     get_tree().paused = false
@@ -83,14 +92,10 @@ func _build_backdrop() -> void:
     add_child(we)
     _world = VoxelWorldScript.new()
     add_child(_world)
+    _world.living = true
     _world.setup(MENU_SEED, "", 5, true)
-    var top_h: int = 42
-    for i in range(12):
-        var a: float = float(i) / 12.0 * TAU
-        var col: Vector2i = _world.generator.column(int(cos(a) * 34.0), int(sin(a) * 34.0))
-        top_h = maxi(top_h, col.x)
-    _center = Vector3(0.0, float(maxi(_world.generator.column(0, 0).x, 42)), 0.0)
-    _cam_height = float(top_h) + 18.0
+    _center = Vector3(12.0,69.0,-4.0)
+    _cam_height = 92.0
     _camera = Camera3D.new()
     add_child(_camera)
     _camera.fov = 65.0
@@ -149,7 +154,7 @@ func _build_ui() -> void:
     _screens["settings"] = _build_settings()
     for k in _screens:
         _root.add_child(_screens[k])
-    var ver: Label = UI.outlined(UI.label("Cuboterra %s" % GAME_VERSION, 13, UI.TEXT_DIM), 4)
+    var ver: Label = UI.outlined(UI.label("Cuboterra %s · Mundo Vivo" % GAME_VERSION, 13, UI.TEXT_DIM), 4)
     UI.place(ver, 0.0, 1.0, 16.0, -30.0, 400.0, -8.0)
     _root.add_child(ver)
     _toast = UI.outlined(UI.label("", 18, UI.AMBER), 6)
@@ -319,6 +324,8 @@ func _build_create() -> Control:
     for label in BIOME_SIZES:
         _biomes.add_item(label)
     _row(box, "Tamanho dos biomas", _biomes)
+    _mode_opt.item_selected.connect(_refresh_biome_option)
+    _refresh_biome_option(_mode_opt.selected)
     _diff_opt = OptionButton.new()
     for j in range(Ids.DIFFICULTY_NAMES.size()):
         _diff_opt.add_item(Ids.DIFFICULTY_NAMES[j], j)
@@ -354,6 +361,10 @@ func _build_create() -> Control:
     return panel
 
 
+func _refresh_biome_option(mode: int) -> void:
+    _biomes.get_parent().visible = mode == Ids.MODE_HG
+
+
 func _on_create_confirm() -> void:
     var wname: String = _name_edit.text.strip_edges()
     if wname == "":
@@ -370,7 +381,7 @@ func _on_create_confirm() -> void:
         seed_value = int(_seed_template.seed)
     else:
         seed_value = absi(seed_value) % 2147483647
-    var id: String = SaveManager.create_world(wname, seed_value, _mode_opt.selected, _diff_opt.selected, int(_rd_slider.value), 2.0 if _biomes.selected == 1 else 1.0)
+    var id: String = SaveManager.create_world(wname, seed_value, _mode_opt.selected, _diff_opt.selected, int(_rd_slider.value), 2.0 if _mode_opt.selected == Ids.MODE_HG and _biomes.selected == 1 else 1.0)
     if id == "":
         _toast_msg("Não foi possível criar o mundo (verifique o espaço em disco).")
         return
@@ -536,6 +547,7 @@ func _prepare_world_from_seed(action: StringName) -> void:
     _seed_random.button_pressed = false
     _seed_edit.text = str(_seed_template.seed)
     _mode_opt.select(suggested)
+    _refresh_biome_option(suggested)
     _biomes.select(1 if float(saved.get("biome_scale", 1.0)) >= 1.5 else 0)
     _dlg_info.hide()
     _show_screen("create")
@@ -547,6 +559,7 @@ func _restore_create_draft() -> void:
     _seed_random.button_pressed = _seed_template.random
     _seed_edit.text = _seed_template.original_text
     _mode_opt.select(_seed_template.mode)
+    _refresh_biome_option(_seed_template.mode)
     _biomes.select(_seed_template.biomes)
     _seed_template.clear()
 

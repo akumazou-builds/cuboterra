@@ -33,6 +33,11 @@ static var STONE_WALL: Array[Color] = [
     _with_tile(Color("#706b5f").darkened(0.08),Atlas.STONE)]
 
 
+const Living = preload("res://scripts/living/terrain.gd")
+var living := false
+var _sea := Terrain.SEA_LEVEL
+
+
 static func _top_colors() -> PackedColorArray:
     var palette := PackedColorArray()
     for cover in COLORS.size():
@@ -157,10 +162,13 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     heights.resize(stride * stride)
     biomes.resize(stride * stride)
     var samples := PackedInt32Array()
-    if spacing == 1:
+    if spacing == 1 or living:
         samples.resize(stride * stride)
     var gen := Terrain.new(seed_value, biome_scale, legacy_layout, 0, 0, enchanter_layout, farm_water_layout)
-    var town := Villages.plan(gen, Vector2i(key.x, key.z))
+    var live := Living.new() if living else null
+    _sea = Living.SEA if living else Terrain.SEA_LEVEL
+    var maps := {}
+    var town := {} if living else Villages.plan(gen, Vector2i(key.x, key.z))
     var pieces := {}
     if not town.is_empty() and spacing <= 4:
         pieces = Villages.new().skyline(town,Vector2i(key.x,key.z)*SIZE)
@@ -178,11 +186,20 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
         var near_town := absi(dz) <= town_limit
         for x in range(-1, grid + 1):
             var wx := first_x + x*spacing
-            var col: Vector2i = gen.column(wx,wz)
+            var col: Vector2i
+            if living and spacing == 1:
+                var cell := Vector2i(wx >> 4,wz >> 4)
+                if not maps.has(cell):
+                    maps[cell] = live.ground_map(cell.x,cell.y,seed_value)
+                col = Vector2i(maps[cell][(wx&15)+((wz&15)<<4)],Ids.BIOME_MEADOW)
+            elif living:
+                col = Vector2i(live.height(wx,wz,seed_value),Ids.BIOME_MEADOW)
+            else:
+                col = gen.column(wx,wz)
             var i := x + row
-            if spacing == 1:
+            if not samples.is_empty():
                 samples[i] = (col.y << 8) | col.x
-            heights[i] = maxi(col.x, Terrain.SEA_LEVEL) + 1
+            heights[i] = maxi(col.x, _sea) + 1
             biomes[i] = _cover(col)
             if near_town:
                 var dx := x * spacing + half_spacing - plaza.x
@@ -196,9 +213,9 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
                             Ids.PLANKS: biomes[i] = 16
                             Ids.DIRT: biomes[i] = 17
                             Ids.SAND: biomes[i] = 3
-                            _: biomes[i] = _cover(Vector2i(maxi(heights[i],Terrain.SEA_LEVEL+2),col.y))
+                            _: biomes[i] = _cover(Vector2i(maxi(heights[i],_sea+2),col.y))
                         continue
-            if spacing == 1 and (col.y == Ids.BIOME_MEADOW or col.y == Ids.BIOME_LAVENDER) and col.x >= Terrain.SEA_LEVEL+2 and x >= 0 and z >= 0 and x < grid and z < grid:
+            if spacing == 1 and (col.y == Ids.BIOME_MEADOW or col.y == Ids.BIOME_LAVENDER) and col.x >= _sea+2 and x >= 0 and z >= 0 and x < grid and z < grid:
                 _flower(gen,wx,wz,col.y,Vector3(x,heights[i],z))
     _mesh_tops(grid, spacing, heights, biomes)
     _mesh_walls(grid,spacing,heights,biomes,results)
@@ -236,7 +253,7 @@ func _mesh_walls(grid: int, spacing: int, heights: PackedInt32Array, biomes: Pac
 
 
 func _cover(col: Vector2i) -> int:
-    if col.x < Terrain.SEA_LEVEL:
+    if col.x < _sea:
         return 8
     if col.y == Ids.BIOME_MOUNTAINS:
         if col.x > 92:
@@ -246,7 +263,7 @@ func _cover(col: Vector2i) -> int:
         return 10
     if col.y == Ids.BIOME_SWAMP:
         return 12
-    if col.x < Terrain.SEA_LEVEL + 2:
+    if col.x < _sea + 2:
         return Ids.BIOME_DESERT
     return col.y + 2 if col.y >= Ids.BIOME_MEADOW else col.y
 
@@ -447,10 +464,12 @@ func _mesh_trees(key: Vector3i, gen: Terrain, samples: PackedInt32Array, grid: i
             var pz: int = z + ((seed_value >> 2) & 3)
             var col: Vector2i
             if not samples.is_empty():
-                var sample: int = samples[(pz+1)*(grid+2)+px+1]
+                var sample: int = samples[(floori(float(pz)/key.y)+1)*(grid+2)+floori(float(px)/key.y)+1]
                 col = Vector2i(sample & 255, sample >> 8)
             else:
                 col = gen.column(base_x + px, base_z + pz)
+            if living and col.x < _sea+2:
+                continue
             if not gen.tree_allowed(base_x+px, base_z+pz, col, seed_value):
                 continue
             if not town.is_empty() and maxi(absi(px-plaza.x),absi(pz-plaza.y)) <= town.radius+8:

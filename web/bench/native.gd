@@ -72,7 +72,7 @@ func intersects(box: AABB):
 func collect(source):
     if not source.is_visible_in_tree():
         return
-    if source is MeshInstance3D and source.mesh != null:
+    if source is MeshInstance3D and source.mesh != null and (source.layers & 1):
         add_mesh(source, source.mesh, null)
     if source is MultiMeshInstance3D and source.multimesh != null:
         add_mesh(source, source.multimesh.mesh, source.multimesh)

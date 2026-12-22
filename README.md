@@ -1,6 +1,10 @@
-# Cuboterra 0.1.3.9 · fase 9 em desenvolvimento
+# Cuboterra 0.1.4 · Mundo Vivo
 
-**0.1.4 em teste** · [Mundo Vivo no navegador](web/README.md) reúne a edição experimental em Three.js, os controles e a comparação de renderização com o Godot. Ela roda separada dos mundos da versão Windows.
+Crie um mundo em Sobrevivência, Criativo ou Espectador. A semente `121126` reproduz a clareira, o chalé, a galeria de cobre e as ilhas da [versão web](web/README.md). A construção vai de Y −255 a 511. A base em −256 é protegida.
+
+No Criativo ou Espectador, use **Alt+R** para voltar à clareira, **Alt+I** para o mirante, **Alt+G** para a mina, **Alt+V** para a vista aérea e **Alt+N** para alternar dia e noite. No Criativo, **Alt+F** alterna o voo.
+
+Em **Configurações → Efeitos**, ajuste folhas, água, borboletas e vaga-lumes. Para sombras solares por hardware, ligue **Ray tracing solar · Vulkan** e reabra o executável. No editor, use `--rendering-method forward_plus --rendering-driver vulkan`. Se o driver falhar na inicialização, abra com `-- --no-rt` para desativar a opção. [Medições e limites](MUNDO_VIVO.md).
 
 O terreno acompanha o caminho do jogador mesmo ao andar de costas. Ao parar, a direção da câmera ajuda a definir a ordem de carregamento. A superfície distante começa pelo topo. Perto de você, as cavernas carregam primeiro na altura dos seus pés.
 

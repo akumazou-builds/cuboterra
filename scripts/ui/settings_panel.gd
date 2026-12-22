@@ -182,7 +182,19 @@ func _build_effects(box: VBoxContainer) -> void:
         "animate_hands": "Mãos em primeira pessoa",
         "animate_animals": "Gestos dos animais",
         "animate_drops": "Giro e flutuação dos itens",
+        "living_particles": "Borboletas e vaga-lumes",
     })
+    # RT é opt-in, independente dos perfis de animação.
+    var ray := _check("ray_tracing")
+    ray.name = "RayTracing"
+    ray.text = "Ray tracing solar · Vulkan"
+    ray.add_theme_font_size_override("font_size",15)
+    groups.get_child(0).add_child(ray)
+    if RenderingServer.get_current_rendering_driver_name() != "vulkan":
+        _note(box,"Ray tracing requer Vulkan. Após ativar, feche e abra o jogo para aplicar.")
+    elif not preload("res://scripts/voxel/ray_shadows.gd").supported():
+        ray.disabled = true
+        _note(box,"Ray tracing indisponível nesta placa ou driver.")
     _note(box, "Escolha um perfil ou ajuste cada efeito. A resolução, a distância ativa e o limite de FPS ficam como estão.")
     _note(box, "Os avisos de ataque continuam visíveis. As folhas e o horizonte podem levar alguns segundos para atualizar.")
     _highlight_preset()

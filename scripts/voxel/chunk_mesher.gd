@@ -31,6 +31,7 @@ var _oi := PackedInt32Array()
 var occluder_tiles := PackedByteArray()
 var transparent_leaves := false
 var _occluder_indices := PackedInt32Array()
+var _water_only := true
 var _tv := PackedVector3Array()
 var _tuv := PackedVector2Array()
 var _tc := PackedColorArray()
@@ -47,12 +48,12 @@ static func _make_sky_table(start: float, slope: float, floor_v: float) -> Packe
 
 
 ## Monta o array de blocos 18 x 130 x 18 (índice = (x+1) + (z+1)*18 + (y+1)*324).
-static func build_padded(own: PackedByteArray, xm: PackedByteArray, xp: PackedByteArray, zm: PackedByteArray, zp: PackedByteArray, first: int = 0, last: int = 127) -> PackedByteArray:
+static func build_padded(own: PackedByteArray, xm: PackedByteArray, xp: PackedByteArray, zm: PackedByteArray, zp: PackedByteArray, first: int = 0, last: int = 127, offset_y := 0) -> PackedByteArray:
     var pad := PackedByteArray()
     # resize inicializa o espaço com zeros. Manter os índices absolutos de Y.
     pad.resize((first + 1) * PLANE)
     for y in range(first, last + 1):
-        var yo: int = y << 8
+        var yo: int = (y+offset_y) << 8
         pad.append(0)
         pad.append_array(zm.slice(yo + 240, yo + 256))
         pad.append(0)
@@ -85,6 +86,7 @@ static func build_padded_heights(c: PackedByteArray, xm: PackedByteArray, xp: Pa
 
 
 func _reset_arrays() -> void:
+    _water_only = true
     _ov = PackedVector3Array()
     _ouv = PackedVector2Array()
     _oc = PackedColorArray()
@@ -121,6 +123,8 @@ func mesh_chunk(pad: PackedByteArray, hard: PackedByteArray, soft: PackedByteArr
         if _ov.size() > 0:
             o = [_ov, _ouv, _oc, _oi]
         if _tv.size() > 0:
+            if _water_only and _tv.size() >= 8:
+                _merge_water()
             t = [_tv, _tuv, _tc, _ti]
         out.append({"sy": sy, "o": o, "t": t, "occlusion": _occluder_indices})
     return out
@@ -280,6 +284,9 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                     if trans:
                         var alpha: float = 0.62 if is_liquid else 1.0
                         var ct := Color(sky, blk, shade, alpha)
+                        if _water_only and (b != Ids.WATER or f != 2 or (not _tv.is_empty()
+                                and (_tc[0] != ct or not is_equal_approx(_tv[0].y, ly+ytop)))):
+                            _water_only = false
                         _emit_face(true, f, x, ly, z, rect, ct, ct, ct, ct, ytop, false, ybottom)
                     elif use_ao:
                         var k0: int = f * 4
@@ -317,6 +324,49 @@ func _petals(id: int, at: Vector3, wx: int, wz: int, rect: Rect2, color: Color) 
             _oc.append(color)
         for index: int in PETAL_TRIANGLES:
             _oi.append(start + index)
+
+
+# Só entra aqui uma superfície inteira de topos de água parada, na mesma
+# altura e luz. Vidro, cascatas e laterais mantêm a ordem original.
+func _merge_water() -> void:
+    var grid := PackedByteArray()
+    grid.resize(256)
+    for i in range(0,_tv.size(),4):
+        var point := _tv[i]
+        grid[int(point.z)*16+int(point.x)] = 1
+    var y := _tv[0].y
+    var color := _tc[0]
+    _tv.clear()
+    _tuv.clear()
+    _tc.clear()
+    _ti.clear()
+    for cell in 256:
+        if grid[cell] == 0:
+            continue
+        var x := cell & 15
+        var z := cell >> 4
+        var width := 1
+        while x+width < 16 and grid[cell+width]:
+            width += 1
+        var depth := 0
+        while z+depth < 16:
+            var row := cell+depth*16
+            var valid := true
+            for dx in width:
+                if not grid[row+dx]:
+                    valid = false
+                    break
+            if not valid:
+                break
+            for dx in width:
+                grid[row+dx] = 0
+            depth += 1
+        var base := _tv.size()
+        for v: Vector3 in Geo.FACE_VERTS[2]:
+            _tv.append(Vector3(x+v.x*width,y,z+v.z*depth))
+            _tuv.append(Vector2(-1.0-v.x*width,v.z*depth))
+            _tc.append(color)
+        _ti.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
 
 
 func _water_top(pad: PackedByteArray, index: int) -> float:

@@ -119,6 +119,10 @@ Mais FPS	More FPS	Más FPS	高帧率
 Mais detalhes	More detail	Más detalles	更多细节
 Escolha um perfil ou ajuste cada efeito. A resolução, a distância ativa e o limite de FPS ficam como estão.	Choose a preset or adjust each effect. Resolution, active distance and the FPS limit stay the same.	Elige un perfil o ajusta cada efecto. Se mantienen la resolución, la distancia activa y el límite de FPS.	选择预设或单独调整特效。分辨率、活动距离和帧率上限保持不变。
 Paisagem	Scenery	Paisaje	景观
+Borboletas e vaga-lumes	Butterflies and fireflies	Mariposas y luciérnagas	飞行动物与萤火
+Ray tracing solar · Vulkan	Sun ray tracing · Vulkan	Trazado de rayos solar · Vulkan	日光追踪 · Vulkan
+Ray tracing requer Vulkan. Após ativar, feche e abra o jogo para aplicar.	Ray tracing requires Vulkan. Restart the game after enabling it.	El trazado de rayos requiere Vulkan. Reinicia el juego después de activarlo.	光线追踪需要 Vulkan。启用后请重新启动游戏。
+Ray tracing indisponível nesta placa ou driver.	Ray tracing is unavailable with this GPU or driver.	El trazado de rayos no está disponible con esta tarjeta o controlador.	当前设备不支持光线追踪。
 Folhas com transparência	See-through leaves	Hojas con transparencia	透明树叶
 Horizonte detalhado	Detailed horizon	Horizonte detallado	精细远景
 Nuvens	Clouds	Nubes	云朵

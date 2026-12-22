@@ -16,11 +16,22 @@ const GenJob = preload("res://scripts/voxel/gen_job.gd")
 const MeshJob = preload("res://scripts/voxel/mesh_job.gd")
 const Gen = preload("res://scripts/voxel/terrain_generator.gd")
 const Shaders = preload("res://scripts/voxel/world_shaders.gd")
+const Batches = preload("res://scripts/voxel/terrain_batches.gd")
+var _batches := Batches.new()
+var _batch_bytes := 0
+var geometry_revision := 0
+const Volume = preload("res://scripts/living/volume.gd")
+var living := false
+var _underground_band := 0
+var _keep_casters := false
 
 # A seção e seu oclusor compartilham a transformação e a vida útil. Uma
 # edição substitui os dois juntos, inclusive ao abrir uma passagem na parede.
 class TerrainSection extends MeshInstance3D:
     var blocker: OccluderInstance3D
+    var opaque: Array
+    var shadow_data: Array
+    var mesh_bytes := 0
 
     func update_occlusion(opaque, indices: PackedInt32Array) -> void:
         if indices.is_empty():
@@ -37,6 +48,7 @@ class TerrainSection extends MeshInstance3D:
 
 
 signal storage_warning(message: String)
+signal solar_changed(direction: Vector3)
 signal haze_changed(color: Vector3)
 signal lighting_changed(level: float, tint: Vector3)
 signal surface_changed(key: Vector2i)
@@ -152,6 +164,7 @@ func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multipli
         legacy_layout: bool = false, caves: int = 0, chunk_format: int = 1,
         silent_lakes_layout: int = 0, enchanter_layout: int = 0, farm_water_layout: int = 0) -> void:
     seed_value = p_seed
+    _keep_casters = RenderingServer.get_current_rendering_driver_name()=="vulkan"
     world_dir = p_dir
     render_distance = clampi(p_render, 2, 16)
     use_ao = p_ao
@@ -169,6 +182,9 @@ func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multipli
     mat_opaque = Shaders.make_material(false, tex)
     mat_skin = mat_opaque.duplicate()
     mat_trans = Shaders.make_material(true, tex)
+    if living:
+        mat_trans.set_shader_parameter("living_world",true)
+        mat_opaque.set_shader_parameter("living_world",true)
     Settings.changed.connect(set_visual_options)
     set_visual_options()
     _active = true
@@ -229,7 +245,7 @@ func set_visual_options() -> void:
     for key: Vector2i in chunks:
         var ch = chunks[key]
         if ch.state == 1 and _in_render_range(key) and not _want_surface_only(key, ch):
-            ch.dirty_mask = 0xFF
+            ch.dirty_mask = Volume.ALL if living else 0xFF
             _try_queue_mesh(key)
 
 
@@ -288,6 +304,21 @@ func _process(delta: float) -> void:
             _dispatch_jobs()
     if probe != null and main_thread_probe == probe:
         probe.record_frame(start, integrated, uploaded, simulated, Time.get_ticks_usec())
+    if not _batches.dirty.is_empty() and (not _uploads_dirty or _mesh_uploads.is_empty()):
+        _batches.flush(self,_collect_batch,mat_opaque,16)
+
+
+func batches_ready() -> bool:
+    return _batches.dirty.is_empty()
+
+
+func _collect_batch(key: Vector2i, parts: Array) -> void:
+    var ch = chunks.get(key)
+    if ch == null or not ch.surface_only or ch.root == null or not ch.root.visible:
+        return
+    for section: TerrainSection in ch.section_nodes:
+        if section != null and section.mesh_bytes > 0:
+            parts.append(Batches.Part.new(section,ch.root.position+section.position,section.opaque))
 
 
 func _refresh_view() -> void:
@@ -348,6 +379,17 @@ func _exit_tree() -> void:
 
 func _update_chunk_set() -> void:
     var fc := Vector2i(floori(focus.x) >> 4, floori(focus.z) >> 4)
+    if living:
+        var band := 2 if focus.y < -64.0 else (1 if focus.y < 64.0 else 0)
+        if band != _underground_band:
+            _underground_band = band
+            for dz in range(-5,6):
+                for dx in range(-5,6):
+                    var key := fc+Vector2i(dx,dz)
+                    var near_chunk = chunks.get(key)
+                    if near_chunk != null and near_chunk.meshed and not near_chunk.surface_only:
+                        near_chunk.dirty_mask |= 0xffff
+                        _try_queue_mesh(key)
     if fc == _last_focus_chunk and not _force_refresh:
         return
     _uploads_dirty = true
@@ -391,7 +433,10 @@ func _update_chunk_set() -> void:
     for key: Vector2i in chunks:
         var ch = chunks[key]
         if ch.root != null:
-            ch.root.visible = ch.surface_ready and _in_render_range(key)
+            var show_chunk: bool = ch.surface_ready and _in_render_range(key)
+            if ch.root.visible != show_chunk:
+                _batches.invalidate(key)
+                ch.root.visible = show_chunk
         _update_simulation(ch, key)
         _try_queue_mesh(key)
     _generation_order_dirty = true
@@ -404,10 +449,15 @@ func _unload_chunk(key: Vector2i) -> void:
     if ch == null:
         return
     if not _lan_overlay_enabled and ch.modified and world_dir != "" and ch.state == 1:
-        if not Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks, _chunk_format):
+        if not _write_chunk(ch):
             storage_warning.emit(tr("Falha ao salvar o terreno %s. Alterações mantidas em memória.") % key)
             return
     if ch.root != null:
+        _batches.invalidate(key)
+        for section: TerrainSection in ch.section_nodes:
+            if section != null:
+                _batch_bytes -= section.mesh_bytes
+        geometry_revision += 1
         ch.root.queue_free()
     if ch.simulating:
         ch.simulating = false
@@ -471,7 +521,8 @@ func remove_chunk_pins(keys: Array[Vector2i]) -> int:
 
 func tracked_bytes() -> int:
     # Volume de blocos, três alturas e bioma por coluna, mais malhas na fila.
-    return (_ready_count + _parked_chunk_data.size()) * (Chunk.VOLUME + 4 * Chunk.SIZE * Chunk.SIZE) + _pending_bytes
+    var extra := Volume.COUNT*4096+2048 if living else 0
+    return (_ready_count + _parked_chunk_data.size()) * (Chunk.VOLUME + 4 * Chunk.SIZE * Chunk.SIZE + extra) + _pending_bytes + _batch_bytes
 
 
 func _neighbors_ready(key: Vector2i) -> bool:
@@ -530,7 +581,7 @@ func _try_queue_mesh(key: Vector2i) -> void:
     if not _neighbors_ready(key):
         return
     if needs_full_remesh:
-        ch.dirty_mask = 0xFF
+        ch.dirty_mask = Volume.ALL if living else 0xFF
     if not _mesh_queue.has(key):
         _mesh_queue.append(key)
         _queue_order_dirty = true
@@ -538,8 +589,13 @@ func _try_queue_mesh(key: Vector2i) -> void:
 
 ## Testa a caixa inteira do chunk contra os seis planos. A margem antecipa giros da câmera.
 func _chunk_in_view(key: Vector2i, ymax: int, planes: Array[Plane], margin := 0.0) -> bool:
-    var half_height: float = float(ymax + 1) * 0.5
-    var center := Vector3(float(key.x * 16 + 8), half_height, float(key.y * 16 + 8))
+    var low := Volume.LOW if living and focus.y<64 else 0
+    var high := ymax
+    if living:
+        var chunk = chunks.get(key)
+        high = chunk.living.highest if chunk != null and chunk.living != null else Volume.HIGH
+    var half_height: float = float(high-low+1) * 0.5
+    var center := Vector3(float(key.x * 16 + 8), low+half_height, float(key.y * 16 + 8))
     var half_size := Vector3(16.0, half_height + 4.0, 16.0)
     for plane in planes:
         if plane.distance_to(center) > plane.normal.abs().dot(half_size) + margin:
@@ -644,6 +700,7 @@ func _start_gen_job(key: Vector2i, ch) -> void:
     job.key = key
     job.chunk_id = ch.get_instance_id()
     job.seed_value = seed_value
+    job.living = living
     job.biome_scale = biome_scale
     job.cave_layout = cave_layout
     job.silent_lakes_layout = generator.silent_lakes_layout
@@ -698,8 +755,16 @@ func _start_mesh_job(key: Vector2i) -> void:
     job.surface_only = _want_surface_only(key, ch)
     job.mask = ch.dirty_mask
     job.section_order = chunk_priority.section_order(focus.y, ch.ymax, job.surface_only)
+    if living:
+        job.floors = ch.living.floor_y
+        job.focus_y = floori(focus.y)
     for n2 in nbs:
-        job.blocks_n.append(n2.blocks.duplicate())
+        if living:
+            n2.living.shared = true
+            job.blocks_n.append(n2.living.blocks)
+            job.tops.append(n2.living.top)
+        else:
+            job.blocks_n.append(n2.blocks.duplicate())
         job.hard_n.append(n2.top_hard.duplicate())
         job.soft_n.append(n2.top_soft.duplicate())
     job.biomes = ch.biomes.duplicate()
@@ -768,6 +833,9 @@ func _publish_chunk_data(key: Vector2i, ch, data, from_pin: bool = false) -> voi
     if ch.storage_error != OK:
         storage_warning.emit(tr("Trecho %s ilegível. Terreno provisório protegido contra edição.") % key)
     ch.blocks = data.blocks
+    if living:
+        ch.living = data.living
+        ch.section_nodes.resize(Volume.COUNT)
     ch.top_hard = data.top_hard
     ch.top_soft = data.top_soft
     ch.top_occupied = data.top_occupied
@@ -814,7 +882,7 @@ func _apply_mesh(r: Dictionary) -> void:
         return
     ch.meshing = false
     if int(r.get("biome_revision", 0)) != ch.biome_revision:
-        ch.dirty_mask = 0xFF
+        ch.dirty_mask = Volume.ALL if living else 0xFF
         _try_queue_mesh(key)
         return
     if _lan_overlay_enabled and (ch.dirty_mask & int(r["mask"])) != 0:
@@ -832,6 +900,8 @@ func _apply_mesh(r: Dictionary) -> void:
         _meshed_count += 1
     ch.meshed = true
     _uploads_dirty = true
+    if ch.surface_only != surface_only:
+        _batches.invalidate(key)
     ch.surface_only = surface_only
     var pending: Dictionary = _mesh_uploads.get(key, {})
     for section in r["sections"]:
@@ -870,6 +940,7 @@ func _finish_surface(key: Vector2i, ch) -> void:
     if not ch.surface_ready:
         ch.surface_ready = true
         ch.root.visible = _in_render_range(key)
+        _batches.invalidate(key)
         surface_changed.emit(key)
 
 
@@ -918,7 +989,8 @@ func _upload_visible_meshes() -> void:
         var key: Vector2i = selected.pop_back()
         var ch = chunks[key]
         var pending: Dictionary = _mesh_uploads[key]
-        for sy in chunk_priority.section_order(focus.y, ch.ymax, ch.surface_only):
+        var order := Volume.order(focus.y,ch.living.highest,ch.surface_only) if living else chunk_priority.section_order(focus.y, ch.ymax, ch.surface_only)
+        for sy in order:
             if not pending.has(sy):
                 continue
             _apply_section(ch, pending[sy])
@@ -947,6 +1019,12 @@ func _apply_section(ch, sec: Dictionary) -> void:
     var mi: TerrainSection = ch.section_nodes[sy]
     var o = sec["o"]
     var t = sec["t"]
+    geometry_revision += 1
+    _batches.invalidate(Vector2i(ch.cx,ch.cz))
+    if mi != null:
+        _batch_bytes -= mi.mesh_bytes
+        mi.mesh_bytes = 0
+        mi.opaque = []
     if o == null and t == null:
         if mi != null:
             mi.queue_free()
@@ -959,11 +1037,16 @@ func _apply_section(ch, sec: Dictionary) -> void:
         _surface_from(t, mat_trans, mesh)
     if mi == null:
         mi = TerrainSection.new()
-        mi.position = Vector3(0.0, float(sy * 16), 0.0)
+        mi.position = Vector3(0.0, float(sy * 16 + (Volume.LOW if living else 0)), 0.0)
         mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         ch.root.add_child(mi)
         ch.section_nodes[sy] = mi
     mi.mesh = mesh
+    mi.shadow_data = [o[0],o[3]] if _keep_casters and o != null else []
+    if ch.surface_only and o != null and t == null:
+        mi.opaque = o
+        mi.mesh_bytes = o[0].size()*36 + o[3].size()*4
+        _batch_bytes += mi.mesh_bytes
     mi.update_occlusion(o, sec.get("occlusion", PackedInt32Array()))
 
 
@@ -983,18 +1066,26 @@ func set_mine_barrier(cell: Vector3i, closed: bool) -> void:
 
 ## Id do bloco; AIR fora da altura do mundo; -1 se o chunk ainda não está pronto.
 func get_block(wx: int, wy: int, wz: int) -> int:
-    if wy < 0 or wy >= 128:
+    if wy < (Volume.LOW if living else 0) or wy > (Volume.HIGH if living else 127):
         return Ids.AIR
     var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
     if ch == null or ch.state != 1:
         return -1
     if ch.mine_barrier_count > 0 and mine_barriers.has(Vector3i(wx, wy, wz)):
         return Ids.BEDROCK
-    return ch.blocks[(wx & 15) + ((wz & 15) << 4) + (wy << 8)]
+    var i := (wx & 15) + ((wz & 15) << 4) + (wy << 8)
+    return ch.living.blocks[i+Volume.OFFSET] if living else ch.blocks[i]
+
+
+func build_height(y: int) -> bool:
+    return y > Volume.LOW and y <= Volume.HIGH if living else y >= 1 and y <= 126
 
 
 ## Sólido para colisão. Chunks ainda não carregados contam como sólidos (ninguém entra no vazio).
 func is_solid(wx: int, wy: int, wz: int) -> bool:
+    if living:
+        var block := get_block(wx,wy,wz)
+        return block < 0 or _solid_tbl[block] == 1
     if wy < 0 or wy >= 128:
         return false
     var ch = chunks.get(Vector2i(wx >> 4, wz >> 4))
@@ -1097,7 +1188,7 @@ func fill_biome_columns(lo: Vector2i, hi: Vector2i, biome: int, replace: int) ->
             _biome_columns.erase(key)
         ch.biome_revision += 1
         _drop_upload(key)
-        ch.dirty_mask = 0xFF
+        ch.dirty_mask = Volume.ALL if living else 0xFF
         _try_queue_mesh(key)
     _biome_columns_count = next_count
     return total
@@ -1313,7 +1404,9 @@ func _refresh_lan_cell(ch, cell: Vector3i, index: int, id: int) -> void:
 ## Troca um bloco e marca apenas as seções afetadas para nova malha.
 ## A cobrança opcional só acontece quando a edição já passou por todas as validações.
 func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Callable()) -> bool:
-    if _lan_overlay_enabled or wy < 0 or wy > 127 or not BlockDB.is_valid(id):
+    if _lan_overlay_enabled or not BlockDB.is_valid(id):
+        return false
+    if wy < (Volume.LOW+1 if living else 0) or wy > (Volume.HIGH if living else 127):
         return false
     var key := Vector2i(wx >> 4, wz >> 4)
     var ch = chunks.get(key)
@@ -1325,7 +1418,7 @@ func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Call
     var lz: int = wz & 15
     var col: int = lx + (lz << 4)
     var i: int = col + (wy << 8)
-    var old: int = ch.blocks[i]
+    var old: int = ch.living.blocks[Volume.OFFSET+i] if living else ch.blocks[i]
     if id == Ids.CEMENT:
         if Ids.is_water(old):
             id = Ids.CONCRETE
@@ -1338,6 +1431,24 @@ func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Call
         id = Ids.CONCRETE
     if old == id or (before_write.is_valid() and not before_write.call()):
         return false
+    if living:
+        ch.living.put(col,wy,id)
+        if wy < 0 or wy >= 128:
+            ch.modified = true
+            terrain_revision += 1
+            _modified_chunks[key] = true
+            _mark_edit(ch,lx,wy,lz)
+            var pos := Vector3i(wx,wy,wz)
+            if BlockDB.EMIT[old] > 0 or BlockDB.EMIT[id] > 0:
+                ch.torches.erase(pos)
+                if BlockDB.EMIT[id] > 0:
+                    ch.torches.append(pos)
+                _mark_light_region(wx,wy,wz)
+            _queue_water_edit(pos,old,id)
+            _queue_falling(pos)
+            _queue_falling(pos+Vector3i.UP)
+            block_changed.emit(pos,old,id)
+            return true
     ch.blocks[i] = id
     if old in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER,Ids.CHERRY_LEAVES] or id in [Ids.FLOWER_RED,Ids.FLOWER_YELLOW,Ids.BLUE_FLOWER,Ids.WHITE_FLOWER,Ids.CHERRY_LEAVES] or Ids.is_hive(old) or Ids.is_hive(id):
         ch.index_habitat(i)
@@ -1385,7 +1496,7 @@ func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Call
 
 
 func place_long_grass(pos: Vector3i) -> bool:
-    if pos.y < 1 or pos.y > 126 or not supports(Ids.LONG_GRASS, pos):
+    if not build_height(pos.y) or not supports(Ids.LONG_GRASS, pos):
         return false
     var lower: int = get_block(pos.x, pos.y, pos.z)
     var upper: int = get_block(pos.x, pos.y + 1, pos.z)
@@ -1473,7 +1584,7 @@ func _queue_water_area(pos: Vector3i) -> void:
 
 func _queue_water_cell(pos: Vector3i) -> void:
     var id: int = _water_block(pos)
-    if pos.y > 0 and pos.y < 128 and (id == Ids.AIR or Ids.is_flowing_water(id) or Ids.is_layer(id)):
+    if pos.y > (Volume.LOW if living else 0) and pos.y <= (Volume.HIGH if living else 127) and (id == Ids.AIR or Ids.is_flowing_water(id) or Ids.is_layer(id)):
         _water_pending[pos] = true
 
 
@@ -1483,7 +1594,7 @@ func _queue_water_edit(pos: Vector3i, old: int, id: int) -> void:
     for direction: Vector3i in DIRS6:
         var neighbor: Vector3i = pos + direction
         var adjacent := _water_block(neighbor)
-        if adjacent == Ids.WATER and direction != Vector3i.DOWN:
+        if adjacent == Ids.WATER and direction != Vector3i.DOWN and neighbor.y >= 0 and neighbor.y < 128:
             var ch = chunks[Vector2i(neighbor.x >> 4, neighbor.z >> 4)]
             ch.index_source((neighbor.x & 15) + ((neighbor.z & 15) << 4) + (neighbor.y << 8))
         if Ids.is_water(adjacent):
@@ -1537,7 +1648,7 @@ func _has_gravity(id: int) -> bool:
 
 
 func _queue_falling(pos: Vector3i) -> void:
-    if pos.y > 1 and _has_gravity(get_block(pos.x, pos.y, pos.z)) and BlockDB.is_replaceable(get_block(pos.x, pos.y - 1, pos.z)):
+    if pos.y > (Volume.LOW+1 if living else 1) and _has_gravity(get_block(pos.x, pos.y, pos.z)) and BlockDB.is_replaceable(get_block(pos.x, pos.y - 1, pos.z)):
         _falling_blocks[pos] = true
 
 
@@ -1585,7 +1696,7 @@ func _update_water(delta: float) -> void:
 
 
 func _update_water_cell(pos: Vector3i) -> void:
-    if pos.y < 1 or pos.y > 127 or not is_simulation_active(pos.x, pos.z):
+    if pos.y <= (Volume.LOW if living else 0) or pos.y > (Volume.HIGH if living else 127) or not is_simulation_active(pos.x, pos.z):
         return
     var current: int = _water_block(pos)
     if current != Ids.AIR and not Ids.is_flowing_water(current) and not Ids.is_layer(current):
@@ -1611,7 +1722,9 @@ func _update_water_cell(pos: Vector3i) -> void:
 
 
 func _mark_section(ch, sy: int) -> void:
-    if sy < 0 or sy > 7:
+    if living:
+        sy += 16
+    if sy < 0 or sy >= (Volume.COUNT if living else 8):
         return
     ch.dirty_mask |= (1 << sy)
     var key := Vector2i(ch.cx, ch.cz)
@@ -1631,7 +1744,7 @@ func _mark_range(key: Vector2i, s0: int, s1: int) -> void:
     var ch = chunks.get(key)
     if ch == null or ch.state != 1:
         return
-    for s in range(maxi(s0, 0), mini(s1, 7) + 1):
+    for s in range(maxi(s0, -16 if living else 0), mini(s1, 31 if living else 7) + 1):
         _mark_section(ch, s)
 
 
@@ -1660,8 +1773,8 @@ func _mark_edit(ch, lx: int, wy: int, lz: int) -> void:
 
 
 func _mark_light_region(wx: int, wy: int, wz: int) -> void:
-    var s0: int = clampi((wy - 10) >> 4, 0, 7)
-    var s1: int = clampi((wy + 10) >> 4, 0, 7)
+    var s0: int = (wy - 10) >> 4
+    var s1: int = (wy + 10) >> 4
     for cz in range((wz - 10) >> 4, ((wz + 10) >> 4) + 1):
         for cx in range((wx - 10) >> 4, ((wx + 10) >> 4) + 1):
             _mark_range(Vector2i(cx, cz), s0, s1)
@@ -1752,8 +1865,10 @@ func ground_y(wx: int, wz: int) -> int:
     if ch == null or ch.state != 1:
         return -1
     var col: int = (wx & 15) + ((wz & 15) << 4)
-    for y in range(127, 0, -1):
-        var b: int = ch.blocks[col + (y << 8)]
+    for y in range(ch.living.top[col] if living else 127, 0, -1):
+        var b: int = ch.living.blocks[Volume.OFFSET+col+(y<<8)] if living else ch.blocks[col + (y << 8)]
+        if living and b in [Ids.CHERRY_LEAVES,Ids.CHERRY_LOG]:
+            continue
         if _solid_tbl[b] == 1 and b != Ids.LEAVES and b != Ids.LEAVES_PINE and b != Ids.LOG_OAK and b != Ids.LOG_PINE:
             return y
     return -1
@@ -1847,11 +1962,17 @@ func save_modified_chunk(key: Vector2i) -> bool:
     var ch = chunks.get(key)
     if ch == null or ch.state != 1 or not ch.modified:
         return false
-    if not Storage.write_chunk(world_dir, ch.cx, ch.cz, ch.blocks, _chunk_format):
+    if not _write_chunk(ch):
         return false
     ch.modified = false
     _modified_chunks.erase(key)
     return true
+
+
+func _write_chunk(ch) -> bool:
+    if living:
+        return ch.living.save(world_dir,ch.cx,ch.cz)
+    return Storage.write_chunk(world_dir,ch.cx,ch.cz,ch.blocks,_chunk_format)
 
 
 func save_modified_chunks() -> int:

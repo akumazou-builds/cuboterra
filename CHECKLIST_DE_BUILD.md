@@ -1,5 +1,12 @@
 # Verificações da build
 
+## 0.1.4 · Godot
+
+- [x] Comparar o gerador com o da web na seed 121126, raio 16.
+- [x] Verificar edição, colisão, gravação e leitura nos limites e nas emendas verticais.
+- [x] Abrir um mundo normal, conferir os quatro locais e a noite, medir em OpenGL e em Vulkan com e sem sombras por raios. [Resultados](MUNDO_VIVO.md).
+- [ ] Testar uma sessão humana prolongada com áudio e o ciclo de retomada após trocar de driver.
+
 ## 0.1.4 · protótipo web
 
 - [x] Executar os 11 testes de terreno e malhas e gerar o HTML com os recursos locais.

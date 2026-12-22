@@ -11,6 +11,7 @@ const SECTIONS := 8
 
 var cx: int = 0
 var cz: int = 0
+var living: RefCounted
 ## Índice = x + (z << 4) + (y << 8)
 var blocks: PackedByteArray = PackedByteArray()
 ## Altura do bloco que bloqueia a luz do céu (cubos opacos, exceto folhas) por coluna.
@@ -121,11 +122,13 @@ func _update_ymax() -> void:
 
 func scan_torches() -> void:
     torches.clear()
+    var data: PackedByteArray = living.blocks if living != null else blocks
+    var start_y := -256 if living != null else 0
     for light_id in [Ids.TORCH, Ids.LANTERN, Ids.ENERGY_LIT]:
-        var i: int = blocks.find(light_id)
+        var i: int = data.find(light_id)
         while i >= 0:
-            torches.append(Vector3i(cx * 16 + (i & 15), i >> 8, cz * 16 + ((i >> 4) & 15)))
-            i = blocks.find(light_id, i + 1)
+            torches.append(Vector3i(cx * 16 + (i & 15), start_y + (i >> 8), cz * 16 + ((i >> 4) & 15)))
+            i = data.find(light_id, i + 1)
 
 # Índices esparsos montados no worker. Durante o jogo, só uma edição altera o índice.
 # Um único ponto de coleta por chunk. O índice é calculado no worker.

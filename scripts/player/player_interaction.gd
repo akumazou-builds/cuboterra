@@ -981,7 +981,7 @@ func _use_vehicle_or_animal(stack) -> bool:
                 if Ids.boat_item(id):
                     # O raio pode alcançar a água por baixo da superfície.
                     # Suba só nesta coluna e só em água contígua.
-                    while cell.y < 127 and Ids.is_water(world.get_block(cell.x, cell.y + 1, cell.z)):
+                    while Ids.is_water(world.get_block(cell.x, cell.y + 1, cell.z)):
                         cell.y += 1
                     point.y = cell.y + Ids.water_height(world.get_block(cell.x, cell.y, cell.z)) - 0.12
                 found = true
@@ -1047,7 +1047,7 @@ func _try_place(s) -> bool:
     var cur: int = world.get_block(pos.x, pos.y, pos.z)
     if (cur != tid if join_slab else cur < 0 or not BlockDB.is_replaceable(cur)):
         return false
-    if pos.y < 1 or pos.y > 126:
+    if not world.build_height(pos.y):
         return false
     var is_brewing: bool = brewing_enabled and s.id == Ids.BREWING_STAND
     var machine := Ids.industrial_kind(s.id) if industrial_enabled else ""

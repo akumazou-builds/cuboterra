@@ -2,7 +2,7 @@
 
 ## Mundo Vivo 0.1.4
 
-Medir deslocamento contínuo entre a costa e a mina, tempo de carregamento e memória depois de várias viagens. Avaliar o agrupamento de superfícies no Godot com o mesmo comparador. Antes de migrar mundos, definir persistência versionada das edições, verificar compatibilidade de IDs e decidir como portar inventário, arco, áudio e rede.
+Medir a memória e os tempos de quadro em viagens contínuas da costa ao fundo da mina. Exercitar as passagens verticais durante a edição. Ampliar a simulação de ecossistemas e a cobertura de comandos nas alturas novas.
 
 ## Próxima validação da 0.1.3.9
 

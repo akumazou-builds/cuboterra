@@ -1,6 +1,8 @@
-# Cuboterra 0.1.3.9 · fase 9 aberta nos fontes
+# Cuboterra 0.1.4 · Mundo Vivo
 
-Na branch local `dev/0.1.4`, [Mundo Vivo](web/README.md) é uma edição web experimental com arquipélago, cerejeiras, mina e construção livre. O comparador reproduz a geometria aérea de `1cd1192`. O projeto nativo e os saves permanecem em 0.1.3.9. A pasta `web` é ignorada pelo importador do Godot.
+O gerador de `scripts/living` usa a mesma grade que `web/src/terrain.js`. Os novos mundos solo normais recebem `living_layout=1`. A edição nativa lê e grava as 48 seções por coluna, com compressão e escrita atômica. As duas versões compartilham a semente de referência e os locais de visita. [Validação](MUNDO_VIVO.md).
+
+A pasta `web` continua excluída do pacote Godot. A versão Windows usa Compatibility por padrão. O efeito opcional usa consultas de raios Vulkan no Forward+.
 
 Em `perf/vista-aerea`, a geração, a montagem de malhas e o envio ao renderizador usam o movimento recente. A superfície distante e o terreno completo têm ordens verticais próprias. O jogo mantém o raio configurado, os orçamentos por quadro e os formatos de mundo. Os testes de direção, orçamento e cobertura estão em `tools/check_phase3.gd`.
 
