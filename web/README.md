@@ -4,6 +4,12 @@ A versão experimental usa Three.js r180 e WebGL 2. O arquivo `dist/index.html` 
 
 O mundo tem 768 blocos de altura, de Y = −256 até 511. A clareira liga o chalé à entrada da mina. A descida em espiral atravessa cinco níveis de galerias com vigas, passarelas e veios de sete minérios. No mirante há uma costa com enseadas e ilhas. As árvores têm galhos, copas distintas e pétalas de cerejeira. De dia aparecem borboletas perto das flores. À noite, vaga-lumes.
 
+## Vila das Flores
+
+Use **H** e ande até um morador. Mire nele e use **E** ou o botão direito. Cada pessoa oferece cinco trocas, com quatro unidades de cada por dia. Você começa com dois minérios de cobre. A segunda troca com a mesma pessoa libera a oferta especial. A primeira luz do dia repõe o estoque.
+
+As ofertas, a planta da vila e as falas vêm de `assets/living` no repositório. A pausa permite escolher português, inglês, espanhol ou chinês simplificado e ajustar os efeitos de animais e pólen. Os moradores da web permanecem nos pontos de venda. A mochila e as trocas duram até recarregar a página.
+
 ## Como jogar
 
 | Controle | Ação |
@@ -12,7 +18,9 @@ O mundo tem 768 blocos de altura, de Y = −256 até 511. A clareira liga o chal
 | WASD, mouse ou setas | Andar e olhar |
 | Espaço e Shift | Pular e correr, ou subir e descer em voo |
 | F | Alternar voo |
-| Botão esquerdo ou E | Minerar |
+| Botão esquerdo ou E longe dos moradores | Minerar |
+| H, depois E ou botão direito perto de um morador | Visitar a vila e abrir as ofertas |
+| B ou 8 | Percorrer ou selecionar o material da mochila e gastar uma unidade por bloco colocado |
 | 1–7 ou roda, depois botão direito ou Q | Selecionar uma ferramenta ou bloco e construir |
 | R, I, G, V | Ir para clareira, mirante, mina ou vista aérea |
 | N | Alternar dia e noite |
@@ -84,6 +92,6 @@ node bench/live.cjs --normal
 node bench/check.cjs
 ```
 
-Os 11 testes de dados validam geração, limites, caminho até Y = −225, minérios, acesso ao abrigo, ilhas, copas, água e lotes. O teste automatizado no Edge cobre as quatro vistas, dia e noite, voo, movimento, mouse capturado, quebra e colocação de bloco, pausa, efeitos, F3 e redimensionamento. As capturas foram inspecionadas. Ainda falta avaliação humana da experiência.
+Os 14 testes de dados validam geração, limites, caminho até Y = −225, minérios, acesso ao abrigo, ilhas, copas, água, lotes e trocas. O teste automatizado no Edge cobre as quatro vistas, dia e noite, voo, movimento, mouse capturado, quebra e colocação de bloco, pausa, efeitos, F3 e redimensionamento. A verificação da vila incluiu a troca para espanhol, duas compras com a Luma e a seleção do material com B. As capturas foram inspecionadas. Ainda falta avaliação humana da experiência.
 
 Para distribuir apenas o jogo, copie `dist/index.html`. Não publique a pasta de testes, os perfis temporários ou a cena bruta.

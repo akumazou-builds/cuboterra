@@ -1,5 +1,7 @@
 // A ordem dos bytes acompanha scripts/core/ids.gd. Cada plano horizontal
 // ocupa 256 bytes. O Y do mundo pode ser negativo, o índice já é relativo.
+import squarePlan from '../../assets/living/square.json' with { type: 'json' };
+const inSquare = (x,z,pad) => Math.abs(x-8)<=16+pad && Math.abs(z-35)<=13+pad;
 export const MIN_Y = -256, MAX_Y = 511, SEA = 56;
 const DEFAULT_SEED = 121126;
 const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, GRAVEL = 5, SNOW = 6;
@@ -79,6 +81,8 @@ export function height(x, z, seed = DEFAULT_SEED) {
         const lookout = square((x - 34) / 12) + square((z - 12) / 21);
         if (lookout < 1.8) y = mix(y, 73, smooth(clamp(1.33 - Math.sqrt(lookout))));
     }
+    const edge = Math.max(Math.abs(x - 8) - 16, Math.abs(z - 35) - 13);
+    if (edge < 6) y = mix(64, y, smooth(clamp(edge / 6)));
     return Math.round(y);
 }
 
@@ -260,6 +264,7 @@ function forest(blocks, top, x0, z0, seed) {
             const h = hash(gx, gz, seed + 97);
             const x = gx * 6 + 1 + (h & 3), z = gz * 6 + 1 + ((h >>> 2) & 3);
             if (x < x0 - 5 || x > x0 + 20 || z < z0 - 5 || z > z0 + 20) continue;
+            if (inSquare(x,z,4)) continue;
             if (Math.abs(x - 20) <= 7 && Math.abs(z + 8) <= 7) continue;
             const dx = Math.abs(x - 8);
             if (dx <= 8 && z >= -18 && z <= 14) continue;
@@ -385,6 +390,7 @@ export function generate(cx, cz, seed = DEFAULT_SEED) {
         if (z >= -11 && z <= 0 && Math.abs(x - 8) < 7) portal(blocks, c, x, z, y, floor);
         top[c] = Math.max(y, SEA);
         while (!blocks[(top[c] - MIN_Y) * 256 + c]) top[c]--;
+        if (inSquare(x,z,0)) continue;
         if (blocks[surface] !== GRASS || (Math.abs(x - 8) <= 2 && z <= 11 && z >= -16)
             || (x >= 33 && x <= 40 && z >= 9 && z <= 13)
             || (Math.abs(x - 20) <= 1 && z >= -4 && z <= 0)) continue;
@@ -397,5 +403,16 @@ export function generate(cx, cz, seed = DEFAULT_SEED) {
     veins(blocks, x0, z0, seed, high);
     forest(blocks, top, x0, z0, seed);
     structures(blocks, top, x0, z0);
+    if (x0>=-16 && x0<=16 && z0>=16 && z0<=48) {
+        for (const [ax,ay,az,bx,by,bz,id] of squarePlan) {
+            for(let x=Math.max(x0,ax); x<=Math.min(x0+15,bx); x++) {
+                for(let z=Math.max(z0,az); z<=Math.min(z0+15,bz); z++) {
+                    const col = (x-x0) + 16*(z-z0);
+                    for(let y=ay;y<=by;y++) blocks[(y-MIN_Y)*256+col] = id;
+                    if(id) top[col] = Math.max(top[col],by);
+                }
+            }
+        }
+    }
     return { blocks, top, ground, floor };
 }
