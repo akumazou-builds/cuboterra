@@ -1,5 +1,7 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+A verificação do Radmin em scripts/network/lan_session.gd consulta os IPv4 locais e as interfaces. No Windows, se o endereço não aparecer, a verificação consulta ipconfig e valida a associação local sem transmitir pacotes.
+
 O HTML independente mantém inventário, edições, progresso da feira e posição em localStorage. A versão web tem combate e rotinas próprios em JavaScript. A descrição anterior da sessão temporária está superada.
 
 A Vila das Flores usa a planta de `assets/living/square.json` e as falas e ofertas de `assets/living/village.json` nos dois motores. O Godot grava estoque e confiança por pessoa nos metadados do mundo. A edição de navegador mantém os dois na sessão. O HTML incorpora o catálogo necessário de `assets/i18n/front_end.tsv` e os dados da vila na compilação. O contrato de compra cobre custo, quantidade entregue, espaço disponível, estoque, desbloqueio e reposição.

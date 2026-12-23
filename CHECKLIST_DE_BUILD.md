@@ -1,5 +1,7 @@
 # Verificações da build
 
+O teste tools/check_radmin_detection.gd com -- --require-adapter passou no Windows com um adaptador 26.x ativo. Para um computador sem Radmin, omita o argumento. A verificação não entra em uma sala.
+
 Verificado no Edge o inventário de 41 espaços, a troca da tocha e a recarga da mina. No Windows, a luz portátil foi conferida com mão vazia, minério e tocha. Faltam testes longos de combate e de trajetória na feira.
 
 ## 0.1.4 · Godot

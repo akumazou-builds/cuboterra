@@ -1,5 +1,7 @@
 # Próximos passos
 
+Validar a entrada por convite individual entre dois PCs com Radmin VPN, incluindo uma reconexão do adaptador após iniciar o jogo.
+
 Comparar receitas, armaduras, navegação dos moradores e combates longos entre a edição Three.js e o executável.
 
 ## Mundo Vivo 0.1.4

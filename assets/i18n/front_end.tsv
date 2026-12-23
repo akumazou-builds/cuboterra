@@ -1243,7 +1243,7 @@ Arquivo de mundo inválido ou de versão incompatível.	World file is invalid or
 Sessão LAN segura	Secure LAN session	Sesión LAN segura	安全局域网会话
 Selecione um IP 26.x que esteja ativo neste computador.	Select an active 26.x IP address on this computer.	Selecciona una dirección IP 26.x activa en este equipo.	请选择此电脑上有效的 26.x IP 地址。
 Selecione um IP privado que esteja ativo neste computador.	Select an active private IP address on this computer.	Selecciona una dirección IP privada activa en este equipo.	请选择此电脑上有效的私有 IP 地址。
-Conecte o Radmin VPN antes de usar um endereço 26.x.	Connect to Radmin VPN before using a 26.x address.	Conecta Radmin VPN antes de usar una dirección 26.x.	使用 26.x 地址前，请先连接 Radmin VPN。
+Este computador não detectou um IPv4 26.x do Radmin. Confira o IP local no Radmin VPN e tente novamente.	No local Radmin 26.x IPv4 address was detected. Check the local IP in Radmin VPN and try again.	Este equipo no detectó una dirección IPv4 26.x de Radmin. Comprueba la IP local en Radmin VPN y vuelve a intentarlo.	此电脑未检测到 Radmin 的 26.x IPv4 地址。请在 Radmin VPN 中检查本机 IP 后重试。
 Convite LAN inválido.	Invalid LAN invite.	Invitación LAN no válida.	局域网邀请无效。
 Não foi possível abrir a identidade local de visitante.	Could not load the local guest identity.	No se pudo abrir la identidad local del invitado.	无法加载本地访客身份。
 Use o convite do anfitrião para entrar pela rede.	Use the host's invite to join over the network.	Usa la invitación del anfitrión para unirte por la red.	请使用主机的邀请通过网络加入。

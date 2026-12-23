@@ -1,5 +1,7 @@
 # Limitações e riscos
 
+Um aviso sobre a ausência de IPv4 local 26.x ocorre antes da conexão ao anfitrião. A lista de endereços do Windows no computador visitante precisa conter um IPv4 26.x utilizável. A validação da sala entre dois computadores ainda está pendente.
+
 A web usa saves locais separados do Godot e tem menos itens, receitas e comportamentos. Mudar de perfil ou apagar os dados do navegador pode remover os mundos. As notas antigas sobre estoque temporário e postos fixos descrevem a versão anterior.
 
 ## 0.1.4 · Godot

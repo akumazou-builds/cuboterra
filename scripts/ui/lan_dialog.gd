@@ -456,8 +456,7 @@ func _on_submit() -> void:
             return
         # Ao retornar ERR_UNAVAILABLE, preserve a orientação do transporte
         # sobre a interface; não apresente um status genérico como sucesso.
-        if status == ERR_UNAVAILABLE and (_attempt_status.begins_with("Selecione")
-                or _attempt_status.begins_with("Conecte o Radmin VPN")):
+        if status == ERR_UNAVAILABLE and not _attempt_status.is_empty():
             _show_status(_attempt_status, true)
         else:
             var message := "Não foi possível entrar na sala (%s)."

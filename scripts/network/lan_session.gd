@@ -196,7 +196,7 @@ func host(seed: int, port: int, bind_address: String = "", player_limit: int = D
         address = _default_bind()
     var use_radmin := _radmin_ipv4(address)
     if use_radmin:
-        if not IP.get_local_addresses().has(address):
+        if _local_radmin(address).is_empty():
             session_status.emit("Selecione um IP 26.x que esteja ativo neste computador.")
             return ERR_UNAVAILABLE
     elif not _private_ipv4(address):
@@ -265,7 +265,7 @@ func _join(address: String, port: int, invite: String, destination_identity: Str
     if not use_radmin and not _private_ipv4(address):
         return ERR_INVALID_PARAMETER
     if use_radmin and _local_radmin().is_empty():
-        session_status.emit("Conecte o Radmin VPN antes de usar um endereço 26.x.")
+        session_status.emit("Este computador não detectou um IPv4 26.x do Radmin. Confira o IP local no Radmin VPN e tente novamente.")
         return ERR_UNAVAILABLE
     var next: MultiplayerPeer
     var error: Error
@@ -1960,13 +1960,51 @@ func _remote_ipv4_allowed(address: String) -> bool:
     return _radmin_ipv4(literal) if _radmin_host else _private_ipv4(literal)
 
 
-static func _local_radmin() -> String:
-    var choices := PackedStringArray()
-    for address: String in IP.get_local_addresses():
-        if _radmin_ipv4(address):
-            choices.append(address)
-    choices.sort()
-    return "" if choices.is_empty() else choices[0]
+# O convidado precisa de um 26.x próprio. Para hospedar, a interface
+# precisa corresponder exatamente ao endereço informado na criação.
+static func _select_radmin(addresses: PackedStringArray, required: String = "") -> String:
+    for raw: String in addresses:
+        var address := raw.strip_edges().to_lower().trim_prefix("::ffff:")
+        if (required.is_empty() or address == required) and _radmin_ipv4(address):
+            return address
+    return ""
+
+
+static func _local_radmin(required: String = "") -> String:
+    var address := _select_radmin(IP.get_local_addresses(), required)
+    if not address.is_empty():
+        return address
+    for adapter: Dictionary in IP.get_local_interfaces():
+        address = _select_radmin(adapter.addresses, required)
+        if not address.is_empty():
+            return address
+    return _windows_radmin(required)
+
+
+static func _windows_radmin(required: String = "") -> String:
+    # Somente na tentativa de entrar/criar pelo Radmin. Não usa shell,
+    # não recebe argumentos do usuário nem registra os dados dos adaptadores.
+    if OS.get_name() != "Windows":
+        return ""
+    var root := OS.get_environment("SystemRoot")
+    if not root.is_absolute_path():
+        return ""
+    var output := []
+    if OS.execute(root.path_join("System32/ipconfig.exe"), PackedStringArray(), output) != OK:
+        return ""
+    for line: String in "".join(output).split("\n"):
+        if "ipv4" not in line.to_lower():
+            continue
+        var candidate := _select_radmin(line.get_slice(":",1).split(" ",false), required)
+        if candidate.is_empty():
+            continue
+        # Só aceitar IP que o Windows permite associar a um socket local.
+        # Porta efêmera, sem conexão nem envio de pacotes.
+        var local := PacketPeerUDP.new()
+        if local.bind(0,candidate) == OK:
+            local.close()
+            return candidate
+    return ""
 
 
 static func _radmin_ipv4(address: String) -> bool:

@@ -1,5 +1,7 @@
 # Histórico do Cuboterra
 
+A 0.1.4 ganhou uma verificação alternativa do adaptador do Radmin no Windows, tratamento de IPv4 mapeado e um aviso que diferencia ausência de endereço local de falha de conexão.
+
 Removida a luz permanente da câmera. A demo permite ativá-la só na semente 121126. Adicionados reflexos na água, sombras Vulkan mais suaves e inventário persistente na edição Three.js.
 
 ## 0.1.4 · Vila das Flores
