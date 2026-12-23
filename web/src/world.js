@@ -2,11 +2,16 @@ import { key, blockIndex } from './blocks.js';
 import { MIN_Y, MAX_Y } from './terrain.js';
 import { distantRegions } from './regions.js';
 
-export function createWorld(stage,fail) {
+export function createWorld(stage,fail,saved=[]) {
+    const edits=new Map(saved);
     const url=URL.createObjectURL(new Blob([WORKER_SOURCE],{type:'text/javascript'}));
     const worker=new Worker(url);
     URL.revokeObjectURL(url);
     worker.onerror=e=>fail(e.message || 'Falha ao gerar terreno');
+    for(const [pos,id] of edits){
+        const [x,y,z]=pos.split(',').map(Number);
+        worker.postMessage({type:'edit',k:key(x>>4,z>>4),index:blockIndex(x,y,z,MIN_Y),id});
+    }
     const regions=distantRegions(stage);
     const chunks=new Map(), pending=new Set(), dirty=new Set();
     let wanted=new Map(), queue=[], cx,cz,band,heading,revision=0;
@@ -89,6 +94,7 @@ export function createWorld(stage,fail) {
         if (y<=MIN_Y || y>MAX_Y || !ch?.blocks || block(x,y,z)===28) return false;
         const index=blockIndex(x,y,z,MIN_Y);
         ch.blocks[index]=id;
+        edits.set([x,y,z].join(','),id);
         worker.postMessage({type:'edit',k:key(ch.x,ch.z),index,id});
         dirty.add(key(ch.x,ch.z));
         if ((x&15)===0) dirty.add(key(ch.x-1,ch.z));
@@ -98,6 +104,6 @@ export function createWorld(stage,fail) {
         update(stage.camera.position,stage.camera.rotation.y,true);
         return true;
     }
-    return {chunkAt,block,edit,update,flush:regions.flush,get revision(){return revision},
+    return {edits,chunkAt,block,edit,update,flush:regions.flush,get revision(){return revision},
         get count(){return chunks.size},get ready(){return regions.empty && !pending.size && !queue.length && chunks.size===797}};
 }

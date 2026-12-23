@@ -188,13 +188,29 @@ export function addActors({scene,camera,uniforms},world,people) {
         return target;
     }
     let last=-1;
-    function update(t,enabled) {
+    const jobs=residents.map(v=>v.clone());
+    const homes=[[.5,32.5],[16.5,32.5],[8.5,40.5]];
+    function update(t,enabled,hour=9) {
         if(t-last<1/30) return;
+        const step=Math.min(.12,t-last)*1.45;
         last=t;
         batch.count=0;
         for(let i=0;i<residents.length;i++) {
             const pos=residents[i],dist=pos.distanceToSquared(camera.position);
-            if(dist<38**2) human(pos,i,t,dist);
+            if(dist<38**2){
+                const atHome=hour<5||hour>=19;
+                const working=hour>=7&&hour<12||hour>=14&&hour<18;
+                const [x,z]=atHome?homes[i]:working?[jobs[i].x,jobs[i].z]:[6.5+i*2,29.5];
+                const dx=x-pos.x,dz=z-pos.z;
+                const length=Math.hypot(dx,dz);
+                if(length>.12&&dist>4){
+                    const nx=pos.x+dx/length*step,nz=pos.z+dz/length*step;
+                    const free=(a,b)=>![65,66].some(y=>solid(world.block(Math.floor(a),y,Math.floor(b))));
+                    if(free(nx,pos.z))pos.x=nx;
+                    if(free(pos.x,nz))pos.z=nz;
+                }
+                human(pos,i,t,dist);
+            }
         }
         if(enabled && uniforms.day.value>.5) for(const a of animals) {
             if(a.home.distanceToSquared(camera.position)>26**2) continue;
@@ -207,5 +223,5 @@ export function addActors({scene,camera,uniforms},world,people) {
         batch.material.color.setRGB(light,light,light*.85+.15);
         batch.instanceMatrix.needsUpdate=batch.instanceColor.needsUpdate=true;
     }
-    return {focus,update};
+    return {focus,update,residents};
 }

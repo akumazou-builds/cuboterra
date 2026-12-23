@@ -1,5 +1,7 @@
 # Verificações da build
 
+Verificado no Edge o inventário de 41 espaços, a troca da tocha e a recarga da mina. No Windows, a luz portátil foi conferida com mão vazia, minério e tocha. Faltam testes longos de combate e de trajetória na feira.
+
 ## 0.1.4 · Godot
 
 - [x] Abrir o executável exportado em perfil descartável com `--headless`. Conferir a planta e as ofertas no pacote com `tools/check_market.gd`, além das 340 entradas do Criativo e 229 receitas em `tools/check_release.gd`.

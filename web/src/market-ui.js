@@ -38,7 +38,7 @@ export function translateUI(changed) {
 
 export function merchantPanel(market,icon,setOpen) {
     let id=-1;
-    const status={ready:'Trocar',empty:'Volte ao amanhecer',short:'Faltam itens',locked:'Faça duas trocas'};
+    const status={ready:'Trocar',empty:'Volte ao amanhecer',short:'Faltam itens',locked:'Faça duas trocas',full:'Libere espaço na mochila.'};
     function draw() {
         const p=people[id],s=market.stalls[id];
         $('merchant').textContent=p.name+' · '+tr(p.job);

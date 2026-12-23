@@ -1,5 +1,7 @@
 # Cuboterra 0.1.4 · Mundo Vivo no navegador
 
+E abre o inventário. K troca o item da mão esquerda. Q negocia. Clique em uma pilha e no destino para movê-la. O botão direito no destino separa parte da pilha. A pausa permite salvar em três mundos locais. Use ?demo=1 para habilitar a luz de apoio na seed 121126. A seção abaixo registra os controles do protótipo anterior.
+
 A versão experimental usa Three.js r180 e WebGL 2. O arquivo `dist/index.html` contém jogo, texturas, biblioteca e gerador. Abra no navegador de um computador com mouse e teclado ou sirva o arquivo por HTTP. Funciona offline. O aplicativo do Godot e os mundos do jogador continuam separados.
 
 O mundo tem 768 blocos de altura, de Y = −256 até 511. A clareira liga o chalé à entrada da mina. A descida em espiral atravessa cinco níveis de galerias com vigas, passarelas e veios de sete minérios. No mirante há uma costa com enseadas e ilhas. As árvores têm galhos, copas distintas e pétalas de cerejeira. De dia aparecem borboletas perto das flores. À noite, vaga-lumes.

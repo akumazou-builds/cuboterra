@@ -16,27 +16,67 @@ layout(push_constant,std430) uniform View {
     vec4 forward;
     vec4 sun;
 } pc;
+float view_z(ivec2 pixel) {
+    float depth=texelFetch(depth_tex,pixel,0).r;
+    float n=pc.eye_near.w, f=pc.right_far.w;
+    return n*f/(n+depth*(f-n));
+}
+
+float blocked(vec3 origin,vec3 dir) {
+    rayQueryEXT q;
+    rayQueryInitializeEXT(q,scene,gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT,
+        255,origin,.005,normalize(dir),22.0);
+    while(rayQueryProceedEXT(q)) {}
+    return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT ? 0.0 : 1.0;
+}
+
 void main() {
     ivec2 p=ivec2(gl_GlobalInvocationID.xy);
     ivec2 size=imageSize(result);
     if(any(greaterThanEqual(p,size))) return;
-    float d=texelFetch(depth_tex,p,0).r;
-    float n=pc.eye_near.w, f=pc.right_far.w;
-    float z=n*f/(n+d*(f-n));
-    if(z<0.55 || z>40.0) return;
+    float z=view_z(p);
+    if(z<0.55 || z>48.0) return;
     vec2 uv=(vec2(p)+0.5)/vec2(size)*2.0-1.0;
     vec3 delta=z*(pc.forward.xyz+uv.x*pc.right_far.xyz-uv.y*pc.up.xyz);
     float distance_to_eye=length(delta);
-    if(distance_to_eye>=40.0) return;
-    vec3 hit=pc.eye_near.xyz+delta;
-    rayQueryEXT q;
-    rayQueryInitializeEXT(q,scene,gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT,
-        255,hit-0.004*normalize(delta),0.007,pc.sun.xyz,18.0);
-    while(rayQueryProceedEXT(q)) {}
-    if(rayQueryGetIntersectionTypeEXT(q,true)!=gl_RayQueryCommittedIntersectionNoneEXT) {
-        float k=pc.sun.w*(1.0-smoothstep(24.0,40.0,distance_to_eye));
+    if(distance_to_eye>=48.0) return;
+    vec3 look=delta/z;
+    // Usa a amostra da mesma face nas descontinuidades do mapa de profundidade.
+    ivec2 x=ivec2(1,0), y=x.yx;
+    float l=view_z(max(p-x,ivec2(0))), r=view_z(min(p+x,size-1));
+    float u=view_z(max(p-y,ivec2(0))), b=view_z(min(p+y,size-1));
+    vec3 dx=look*(abs(r-z)<abs(l-z)?r-z:z-l)+2.0*z*pc.right_far.xyz/float(size.x);
+    vec3 dy=look*(abs(b-z)<abs(u-z)?b-z:z-u)-2.0*z*pc.up.xyz/float(size.y);
+    vec3 normal=normalize(cross(dy,dx));
+    vec3 sun=normalize(pc.sun.xyz);
+    float facing=dot(sun,normal);
+    if(facing<=.015) return;
+    vec3 hit=pc.eye_near.xyz+delta+normal*(.007+.00022*z);
+    float shade;
+    // Um disco solar estável evita ruído temporal ao mover a câmera.
+    if(distance_to_eye<26.0) {
+        vec3 axis=normalize(cross(sun,abs(sun.x)<.9?vec3(1,0,0):vec3(0,0,1)));
+        vec3 side=cross(sun,axis);
+        vec3 offset=(axis*.012+side*.008)*(1.-smoothstep(17.,26.,distance_to_eye));
+        float a=blocked(hit,sun+offset), b=blocked(hit,sun-offset);
+        shade=a;
+        if(a!=b) {
+            vec3 perp=cross(sun,offset);
+            shade=.25*(a+b+blocked(hit,sun+perp)+blocked(hit,sun-perp));
+        }
+    } else {
+        shade=blocked(hit,sun);
+    }
+    if(shade>0.0) {
+        float k=shade*pc.sun.w*(1.0-smoothstep(31.0,48.0,distance_to_eye))*smoothstep(.015,.22,facing);
         vec4 c=imageLoad(result,p);
-        c.rgb*=mix(vec3(1.0),vec3(.47,.57,.70),k);
+        // Preserva a luz ambiente e a cor das faces já escuras.
+        k*=smoothstep(.012,.115,dot(c.rgb,vec3(.23,.66,.11)));
+        // A profundidade é opaca. Atenua a sombra do leito no espelho da água.
+        if (pc.eye_near.y>57. && hit.y<57.) {
+            k*=1.-.9*smoothstep(.02,.13,min(c.g,c.b)-c.r);
+        }
+        c.rgb*=mix(vec3(1.0),vec3(.52,.63,.77),k);
         imageStore(result,p,c);
     }
 }
@@ -69,6 +109,7 @@ static func supported() -> bool:
 
 
 func _init() -> void:
+    # A resolução final do MSAA substitui a cor de um passe anterior.
     effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
     access_resolved_color = true
     access_resolved_depth = true
@@ -78,7 +119,7 @@ func _init() -> void:
 func sync(world, camera: Camera3D, sunlight: Vector4) -> void:
     var pos := camera.global_position
     var key := Vector2i(floori(pos.x)>>4,floori(pos.z)>>4)
-    var height := floori(pos.y)>>4
+    var height := floori(pos.y)>>3
     var lens := Vector3(camera.near,camera.far,tan(deg_to_rad(camera.fov)*.5))
     RenderingServer.call_on_render_thread(_view.bind(sunlight,lens))
     if key == _key and height == _height and _revision == world.geometry_revision:
@@ -95,7 +136,7 @@ func sync(world, camera: Camera3D, sunlight: Vector4) -> void:
             for section in chunk.section_nodes:
                 if section == null or section.shadow_data.is_empty():
                     continue
-                if absf(section.position.y+8-pos.y)>72.0:
+                if absf(section.position.y+8-pos.y)>83.0:
                     continue
                 meshes[section.mesh.get_instance_id()] = [section.shadow_data,chunk.root.position+section.position]
     RenderingServer.call_on_render_thread(_replace.bind(meshes))

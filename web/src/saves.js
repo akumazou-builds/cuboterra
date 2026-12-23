@@ -1,0 +1,30 @@
+import {validItem,fits} from './inventory.js';
+import {names} from './blocks.js';
+
+const PREFIX='cuboterra.014.world.';
+export const demoLight=(seed,enabled)=>enabled&&seed===121126;
+export const saveKey=(slot,demo)=>PREFIX+(demo?'demo.':'')+slot;
+const xyz=key=>/^-?\d+,-?\d+,-?\d+$/.test(key);
+function verify(ok){if(!ok)throw Error('Invalid world')}
+export function validate(s) {
+    verify(s?.version===1&&Number.isInteger(s.seed)&&s.seed>=0&&s.seed<=2147483647);
+    verify(Array.isArray(s.slots)&&s.slots.length===41&&s.slots.every((a,i)=>validItem(a)&&(!a||fits(i,a.id))));
+    verify(Array.isArray(s.pose)&&s.pose.length===5&&s.pose.every(x=>Number.isFinite(x)&&Math.abs(x)<1e7)&&s.pose[1]>=-254&&s.pose[1]<515);
+    verify(Number.isInteger(s.selected)&&s.selected>=0&&s.selected<9&&typeof s.creative==='boolean');
+    verify(Number.isFinite(s.hour)&&s.hour>=0&&s.hour<24&&[s.hp,s.food].every(n=>Number.isFinite(n)&&n>=0&&n<=20));
+    verify(Array.isArray(s.edits)&&s.edits.every(([k,v])=>xyz(k)&&Number(k.split(',')[1])>-256&&Number(k.split(',')[1])<=511&&Number.isInteger(v)&&(v===0||v<256&&Object.hasOwn(names,v)&&v!==28)));
+    verify(Array.isArray(s.free)&&s.free.every(xyz));
+    verify(Array.isArray(s.stalls)&&s.stalls.length===3&&s.stalls.every(t=>Number.isSafeInteger(t.trades)&&t.trades>=0&&Number.isSafeInteger(t.line)&&t.line>=0&&Array.isArray(t.stock)&&t.stock.length===5&&t.stock.every(n=>Number.isInteger(n)&&n>=0&&n<=4)));
+    verify(s.boxes&&Object.entries(s.boxes).every(([k,v])=>xyz(k)&&Array.isArray(v)&&v.length===27&&v.every(validItem)));
+    verify(Array.isArray(s.villagers)&&s.villagers.length===3&&s.villagers.every(pos=>pos.length===3&&pos.every(n=>Number.isFinite(n)&&Math.abs(n)<500)));
+    verify(s.enemies.length<=8&&s.enemies.every(m=>Array.isArray(m)&&m.length===4&&m.every(Number.isFinite)&&m[3]>0&&m[3]<=20));
+    return s;
+}
+export function readSave(key,store=localStorage) {
+    const raw=store.getItem(key);
+    return raw?validate(JSON.parse(raw)):null;
+}
+export function writeSave(key,data,store=localStorage){
+    const json=JSON.stringify(validate(data));
+    store.setItem(key,json);
+}

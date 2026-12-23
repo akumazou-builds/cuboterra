@@ -34,7 +34,7 @@ if (process.argv.includes('--bench')) {
     const translations=Object.fromEntries((await read('../assets/i18n/front_end.tsv')).trimEnd()
         .split(/\r?\n/).slice(1).map(line=>line.split('\t')).map(([pt,...text])=>[pt,text]));
     const sources=await Promise.all(['src/index.html','src/main.js','src/market-ui.js','src/blocks.js',
-        'src/player.js','../assets/living/village.json'].map(read));
+        'src/inventory.js','src/adventure.js','src/player.js','../assets/living/village.json'].map(read));
     const catalog=Object.fromEntries(Object.entries(translations).filter(([pt])=>sources.some(s=>s.includes(pt))));
     await page('index.html','src/index.html',await bundle('src/main.js',{CATALOG:catalog,
         WORKER_SOURCE:await bundle('src/worker.js'), ATLAS:'data:image/png;base64,'+atlas

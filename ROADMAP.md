@@ -1,5 +1,7 @@
 # Próximos passos
 
+Comparar receitas, armaduras, navegação dos moradores e combates longos entre a edição Three.js e o executável.
+
 ## Mundo Vivo 0.1.4
 
 A primeira feira já funciona nos dois motores. A próxima comparação deve cobrir rotinas dos moradores, mochila e persistência no navegador. Acompanhar os preços e o estoque ao longo de vários dias de jogo antes de expandir as vilas para outras regiões.

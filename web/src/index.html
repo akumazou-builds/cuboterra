@@ -75,6 +75,13 @@ article button:hover{filter:brightness(1.2)}
 #lang{background:#264144;color:white;border:1px solid #9fbea4;padding:6px}
 @media(max-width:660px){#market .deal{font-size:12px;grid-template-columns:1fr 1fr;gap:4px}
 #market .deal b{display:none}#market article{padding:12px;--s:36px}}
+#inventory{position:fixed;inset:0;background:#04141daa;display:grid;place-items:center;z-index:5}
+#inventory article{width:min(920px,98vw);--s:clamp(25px,5vw,50px)}
+#pack{display:flex;gap:18px;flex-wrap:wrap}#grid{display:grid;grid-template-columns:repeat(9,var(--s));gap:3px}
+#grid strong{grid-column:1/-1;padding:7px;color:var(--gold)}
+.slot small{position:absolute;bottom:1px;right:2px;color:white;text-shadow:1px 1px black}
+#recipes{flex:1;min-width:200px;display:grid;gap:4px;overflow:auto;max-height:390px}#recipes button{text-align:left;font-size:13px}#recipes button:disabled{opacity:.52}
+#vitals{margin:6px auto;color:#ffdeb1;text-shadow:1px 1px #222}#closeBag{float:right}#worldSlot{background:#274448;color:white}
 </style>
 </head>
 <body>
@@ -84,9 +91,10 @@ article button:hover{filter:brightness(1.2)}
 <div id="status"><span id="stats">… FPS</span><button id="gear" aria-label="Opções" title="Opções (Esc)">⚙</button></div>
 <div id="aim"></div><div id="notice" hidden></div><pre id="debug" hidden></pre>
 <div id="location"><strong id="place"></strong><span id="coords"></span></div>
-<div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="bar"></div></div>
+<div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="vitals"></div><div id="bar"></div></div>
 <button id="help" aria-label="Ajuda" title="Controles">?</button>
 </div>
+<div id="inventory" hidden><article><button id="closeBag">Voltar</button><h1>Inventário</h1><div id="pack"><div id="grid"></div><div id="recipes"></div></div></article></div>
 <div id="market" hidden><article role="dialog" aria-labelledby="merchant">
 <header><h1 id="merchant"></h1><span id="rank"></span></header><p id="line" aria-live="polite"></p>
 <div id="deals"></div><footer><small>Estoque renovado ao amanhecer.</small><button id="chat">Conversar</button><button id="back">Voltar</button></footer>
@@ -94,16 +102,16 @@ article button:hover{filter:brightness(1.2)}
 <div id="pause" hidden><article>
 <small>CUBOTERRA &nbsp; / &nbsp; MUNDO VIVO</small><h1>Pausa</h1>
 <p>WASD para andar, Espaço para pular, Shift para correr. F ativa o voo. Suba com Espaço e desça com Shift.</p>
-<p>Mire num morador e use E ou o botão direito para trocar. Use o botão esquerdo para minerar, o direito para construir e 1–7 para selecionar. N alterna dia e noite.</p>
-<p>Use B para alternar os itens da mochila. O espaço 8 consome uma unidade por bloco.</p>
+<p>E · Inventário   /   K · Mão esquerda   /   Q · Usar</p>
 <nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button></nav>
 <label>Idioma<select id="lang"><option value="pt_BR">Português</option><option value="en">English</option><option value="es">Español</option><option value="zh_CN">简体中文</option></select></label>
 <label>Folhas com transparência<input type="checkbox" id="cutout" checked></label>
 <label>Borboletas, pétalas e vaga-lumes<input type="checkbox" id="life" checked></label>
 <label>Animais e pólen<input type="checkbox" id="animals" checked></label>
 <label>Movimento da água<input type="checkbox" id="wave" checked></label>
+<label>Reflexos na água<input type="checkbox" id="reflect" checked></label>
 <label>Vento e movimento das nuvens<input type="checkbox" id="wind" checked></label>
-<p>Seed 121126 · O progresso desta sessão se perde ao recarregar.</p>
+<label>121126<select id="worldSlot"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label><button id="save">Salvar</button>
 <button id="resume">Continuar</button>
 </article></div>
 <div id="loading"><article><small>CUBOTERRA &nbsp; / &nbsp; WEBGL 2</small><h1>Mundo Vivo</h1><div id="progress"><i></i></div><span id="loadText">Preparando as ilhas…</span></article></div>

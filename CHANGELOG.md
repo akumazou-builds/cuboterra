@@ -1,5 +1,7 @@
 # Histórico do Cuboterra
 
+Removida a luz permanente da câmera. A demo permite ativá-la só na semente 121126. Adicionados reflexos na água, sombras Vulkan mais suaves e inventário persistente na edição Three.js.
+
 ## 0.1.4 · Vila das Flores
 
 - Iara, Bento e Luma oferecem quinze trocas e quinze falas. O estoque volta ao amanhecer e cada comerciante libera uma oferta especial depois de duas trocas.

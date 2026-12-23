@@ -175,6 +175,7 @@ func _build_effects(box: VBoxContainer) -> void:
         "transparent_leaves": "Folhas com transparência",
         "detailed_horizon": "Horizonte detalhado",
         "show_clouds": "Nuvens",
+        "water_reflections": "Reflexos na água",
         "weather_particles": "Partículas de chuva e neve",
         "birds_pollen": "Pássaros e pólen",
     })

@@ -1,5 +1,7 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+A web usa apenas Three.js. E abre a mochila, K troca a mão e Q interage. A pausa oferece três mundos locais. A luz de apoio só aparece na seed 121126 com --demo depois de -- no Godot ou ?demo=1 no HTML.
+
 Para conhecer a **Vila das Flores**, crie um mundo no Criativo, use **Alt+H** e caminhe até um dos moradores. Mire nele e use o botão direito. Iara, Bento e Luma têm cinco ofertas cada. Você começa com dois minérios de cobre. Duas trocas com a mesma pessoa liberam a oferta especial dela. Cada oferta volta a ter quatro unidades ao amanhecer.
 
 Pássaros pousam, bicam o chão e levantam voo quando você se aproxima. Coelhos circulam pela clareira. Em **Configurações → Efeitos** você pode desligar pássaros e pólen. Na [edição para navegador](web/README.md), tecle **H** para visitar a vila, **E** para negociar e **B** para escolher um bloco da mochila.

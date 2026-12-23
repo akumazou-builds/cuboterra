@@ -1,3 +1,6 @@
+import {inventory,stack} from './inventory.js';
+import {readSave,writeSave,saveKey,demoLight} from './saves.js';
+import {adventure} from './adventure.js';
 import { addActors } from './actors.js';
 import { createMarket } from './market.js';
 import { people, tr, translateUI, merchantPanel } from './market-ui.js';
@@ -9,7 +12,7 @@ import { names, tiles, solid } from './blocks.js';
 
 const $=id=>document.getElementById(id);
 const canvas=document.querySelector('canvas');
-const settings=['wave','life','cutout','wind','animals'];
+const settings=['wave','life','cutout','wind','animals','reflect'];
 let stopped=false;
 function fail(message) {
     stopped=true;
@@ -41,15 +44,46 @@ async function boot() {
     const {camera,scene,renderer,uniforms}=stage;
     renderer.debug.onShaderError=(gl,program,v,f)=>fail(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f));
     canvas.addEventListener('webglcontextlost',()=>fail(tr('A conexão com a GPU foi perdida. Recarregue a página.')));
-    const world=createWorld(stage,fail);
+    const query=new URLSearchParams(window.location.search);
+    const demo=demoLight(121126,query.get('demo')==='1');
+    uniforms.demoFill.value=demo;
+    const key=saveKey(query.get('slot')||'1',demo);
+    let saved,readonly=false;
+    try{saved=readSave(key)}catch{readonly=true}
+    const world=createWorld(stage,fail,saved?.edits);
     const player=createPlayer(stage,world);
     const life=addLife(stage,world);
     const p=camera.position;
-    const slots=[0,1,65,15,56,66,24];
+    const inv=inventory(saved?.slots),slots=inv.slots;
+    if(!saved)[[12,2],[276,1],[267,1],[24,8],[15,12],[263,4],[361,1],[362,12],[371,1]].forEach(([id,n],i)=>slots[i]=stack(id,n));
     let selected=0,notice,paused=false,playing=false,day=true,activeLife=true,location='inicio';
     let collecting=0,placed=0;
     const actors=addActors(stage,world,people);
-    const market=createMarket(people);
+    const market=createMarket(people,inv,saved);
+    const game=adventure(stage,world,inv,saved,icon,say),state=game.state;
+    saved?.villagers.forEach((a,i)=>actors.residents[i].fromArray(a));
+    selected=saved?.selected??0;
+    function save(manual=false){
+        if(!playing)return;
+        try{
+            if(readonly)throw Error();
+            writeSave(key,{...state,seed:121126,version:1,slots,selected,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
+                location,flying:player.flying,free:[...market.creative],edits:[...world.edits],stalls:market.stalls,
+                villagers:actors.residents.map(v=>v.toArray()),enemies:game.enemies()});
+            if(manual)$('save').textContent=tr('Jogo salvo.');
+        }catch{$('save').textContent=tr('Não foi possível salvar tudo. O jogo vai tentar novamente.')}
+    }
+    window.addEventListener('pagehide',()=>save());
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+    $('save').onclick=()=>save(true);
+    $('worldSlot').value=query.get('slot')||'1';
+    $('worldSlot').onchange=()=>{save();query.set('slot',$('worldSlot').value);window.location.search=query.toString()};
+    function bag(open,id=0,pos=''){
+        paused=open;player.keys.clear();$('inventory').hidden=!open;
+        if(open){game.open(id,pos);if(document.pointerLockElement)document.exitPointerLock()}
+        else {refreshBag();save();lock()}
+    }
+    $('closeBag').onclick=()=>bag(false);
     const panel=merchantPanel(market,icon,open=>{
         paused=open;
         player.keys.clear();
@@ -62,49 +96,30 @@ async function boot() {
         $('notice').hidden=false;
         notice=setTimeout(()=>$('notice').hidden=true,1450);
     }
-    function select(index) {
-        selected=(index+slots.length)%slots.length;
-        [...$('bar').children].forEach((el,i)=>el.classList.toggle('active',i===selected));
-        $('tip').textContent=tr(names[slots[selected]] ?? 'Picareta');
+    function select(index){
+        selected=(index+9)%9;
+        refreshBag();
     }
     $('brand').prepend(icon(0,1));
-    slots.forEach((id,i)=>{
-        const button=document.createElement('button');
-        button.title=names[id] ?? 'Picareta · clique para minerar';
-        button.className='slot'+(i===0?' active':'');
-        const label=document.createElement('label');
-        label.textContent=i+1;
-        button.append(icon(id?tiles[id]:60,id===1?1:tiles[id],!id||id===24),label);
-        button.onclick=()=>select(i);
-        $('bar').appendChild(button);
-    });
-    const bagButton=document.createElement('button');
-    bagButton.className='slot';
-    bagButton.onclick=()=>refreshBag(true);
-    $('bar').append(bagButton);
-    function refreshBag(cycle=false) {
-        const items=Object.keys(market.bag).map(Number).filter(id=>market.bag[id]>0 && tiles[id]!=null);
-        const at=items.indexOf(slots[7]);
-        bagButton.hidden=!items.length;
-        if(!items.length){
-            slots.length=7;
-            if(selected===7) select(0);
-            if(cycle) say(tr('Mochila vazia'));
-            return;
+    function refreshBag(){
+        $('bar').replaceChildren();
+        for(let i=0;i<9;i++){
+            const b=document.createElement('button'),item=slots[i];
+            b.className='slot'+(i===selected?' active':'');
+            if(item){
+                b.title=tr(names[item.id]);b.append(icon(tiles[item.id],tiles[item.id],item.id>=256||item.id===24));
+                const q=document.createElement('small');q.textContent=item.hp||item.n;b.append(q);
+            }
+            const label=document.createElement('label');label.textContent=i+1;b.append(label);
+            b.onclick=()=>select(i);$('bar').append(b);
         }
-        const id=items[at<0?0:(at+Number(cycle))%items.length];
-        slots[7]=id;
-        const count=document.createElement('label');
-        count.textContent='8 · '+market.bag[id];
-        bagButton.title=tr(names[id])+' · B';
-        bagButton.replaceChildren(icon(tiles[id],tiles[id],[24,29,30].includes(id)),count);
-        if(cycle) select(7);
+        $('tip').textContent=tr(names[slots[selected]?.id]||'Mão');
     }
     refreshBag();
     function options() {
         for(const setting of settings) {
             if (setting==='life') activeLife=$('life').checked;
-            else if (setting!=='animals') uniforms[setting].value=$(setting).checked;
+            else if (uniforms[setting]) uniforms[setting].value=$(setting).checked;
             try { localStorage.setItem('cuboterra.web.'+setting,String($(setting).checked)); } catch {}
         }
     }
@@ -149,37 +164,40 @@ async function boot() {
     function interact(place,talk=place) {
         const actor=talk?actors.focus():-1;
         if(actor>=0) return panel.open(actor);
-        const hit=player.target();
-        if (!hit) return;
-        if (place) {
-            const id=slots[selected];
-            if (!id) return say(tr('Selecione um bloco com 2–7'));
-            if (solid(id) && player.overlaps(...hit.previous)) return;
-            if (world.edit(...hit.previous,id)) {
-                placed++;
-                if(selected===7) {
-                    market.bag[id]--;
-                    refreshBag();
-                } else market.place(hit.previous);
-            }
-        } else {
-            if(!world.edit(...hit.cells,0)) return say(tr('Rocha matriz'));
-            const n=market.mine(hit.cells,hit.id);
-            refreshBag();
-            collecting++;
-            say((n?'+1 ':'')+tr(names[hit.id])+(n?' · '+n:''));
+        const hit=player.target(),id=slots[selected]?.id;
+        if(!place&&game.attack(id,selected,hit)){refreshBag();return}
+        if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft'))return bag(true,hit.id,hit.cells.join(','));
+        if(place&&[263,265].includes(id)){state.food=Math.min(20,state.food+5);state.hp=Math.min(20,state.hp+3);inv.use(selected);refreshBag();return}
+        if(place&&id===361){game.attack(id,selected,hit);refreshBag();return}
+        if(!hit)return;
+        if(place){
+            if(!id||id>=256||solid(id)&&player.overlaps(...hit.previous))return;
+            if(world.edit(...hit.previous,id)){placed++;inv.use(selected)}
+        }else{
+            const k=hit.cells.join(',');
+            if(hit.id===28)return;
+            if(state.boxes[k]?.some(Boolean))return say(tr('Libere espaço na mochila.'));
+            if(!inv.exchange([],hit.id,1,false))return say(tr('Libere espaço na mochila.'));
+            if(!world.edit(...hit.cells,0))return;
+            delete state.boxes[k];
+            if([267,268,269].includes(id))inv.use(selected,true);
+            market.mine(hit.cells,hit.id);collecting++;say('+1 '+tr(names[hit.id]));
         }
+        refreshBag();
     }
     canvas.oncontextmenu=e=>e.preventDefault();
     canvas.onmousedown=e=>{
         if (paused || !playing) return;
         if (document.pointerLockElement!==canvas) return lock();
+        if(e.button===2&&slots[36]?.id===371&&actors.focus()<0){game.guard(true);return}
         if (e.button===0 || e.button===2) interact(e.button===2);
     };
+    window.addEventListener('mouseup',()=>game.guard(false));
     canvas.onwheel=e=>{if(!paused) select(selected+Math.sign(e.deltaY))};
     window.addEventListener('keydown',e=>{
         if (!playing || e.altKey || e.metaKey || (e.ctrlKey && e.code!=='ControlLeft')) return;
         const k=e.code;
+        if(!$('inventory').hidden){if(!e.repeat&&['KeyE','KeyB','Escape'].includes(k))bag(false);return}
         if(panel.isOpen()){if(k==='Escape') panel.close();return}
         if (k==='Escape') {
             if (!e.repeat && !document.pointerLockElement) pause(!paused);
@@ -191,27 +209,35 @@ async function boot() {
         if(e.repeat) return;
         const place={KeyI:'ilha',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila'}[k];
         if (place) go(place);
-        if (k==='KeyN') {day=!day;if(day)market.dawn();say(tr(day?'Amanhecer':'Anoitecer'))}
+        if (k==='KeyN') {day=!day;state.hour=day?9:21;if(day)market.dawn();say(tr(day?'Amanhecer':'Anoitecer'))}
         if (k==='KeyF') say(tr(player.toggle()?'Voo · Espaço para subir, Shift para descer':'A pé'));
         if (k==='F3') $('debug').hidden=!$('debug').hidden;
-        if(k==='KeyB') refreshBag(true);
-        if (/^Digit[1-8]$/.test(k) && Number(k.slice(-1))<=slots.length) select(Number(k.slice(-1))-1);
-        if (k==='KeyE' || k==='KeyQ') interact(k==='KeyQ',true);
+        if(k==='KeyE'||k==='KeyB')bag(true);
+        if(k==='KeyK'){inv.transfer(slots[selected]?selected:36,slots[selected]?36:selected);refreshBag()}
+        if(/^Digit[1-9]$/.test(k))select(Number(k.slice(-1))-1);
+        if(k==='KeyQ')interact(true,true);
     });
     window.addEventListener('keyup',e=>player.keys.delete(e.code));
     translateUI(()=>{
         $('place').textContent=tr(locations[location][6]);
-        [...$('bar').children].forEach((el,i)=>el.title=tr(names[slots[i]]??'Picareta · clique para minerar'));
+        refreshBag();
         if(playing) select(selected);
         coordinates();
     });
-    go(location);
+    go(saved&&Object.hasOwn(locations,saved.location)?saved.location:location);
+    if(saved){
+        p.fromArray(saved.pose);camera.rotation.set(saved.pose[4],saved.pose[3],0,'YXZ');
+        if(player.flying!==!!saved.flying)player.toggle();
+        world.update(p,camera.rotation.y,true);
+    }
+    day=state.hour>=5&&state.hour<19;
+    let autosave=0;
     let last=performance.now(),stamp=last,frames=0,fps=0;
     function report() {
         const {calls,triangles}=renderer.info.render;
         return {location,x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
-            fps,calls,triangles,collecting,placed,selected,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[12]};
+            demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[12]};
     }
     window.cuboterra={report};
     function tick(now) {
@@ -230,6 +256,13 @@ async function boot() {
             stamp=now;
         }
         player.step(dt);
+        state.hour=(state.hour+dt/30)%24;
+        const daytime=state.hour>=5&&state.hour<19;
+        if(!day&&daytime)market.dawn();
+        day=daytime;
+        game.tick(dt,()=>go('inicio'));
+        uniforms.heldTorch.value=slots[selected]?.id===24||slots[36]?.id===24;
+        if((autosave+=dt)>12){autosave=0;save()}
         player.target();
         uniforms.clock.value+=dt;
         if(uniforms.wind.value) uniforms.cloudTime.value+=dt;
@@ -237,10 +270,11 @@ async function boot() {
         uniforms.waterline.value=Number(world.block(Math.floor(p.x),Math.floor(p.y),Math.floor(p.z))===23);
         uniforms.depth.value=Math.min(1,Math.max(0,(61-p.y)/16));
         life(uniforms.clock.value,activeLife,$('animals').checked);
-        actors.update(uniforms.clock.value,$('animals').checked);
+        actors.update(uniforms.clock.value,$('animals').checked,state.hour);
         const target=actors.focus();
-        const tip=target>=0?'E · '+tr('Falar com')+' '+people[target].name:tr(names[slots[selected]]??'Picareta');
+        const tip=target>=0?'Q · '+tr('Falar com')+' '+people[target].name:tr(names[slots[selected]?.id]??'Mão');
         if($('tip').textContent!==tip && (document.pointerLockElement===canvas || target>=0 || $('tip').textContent.startsWith('E · '))) $('tip').textContent=tip;
+        stage.reflect($('reflect').checked);
         renderer.render(scene,camera);
         frames++;
         if (frames<5 && now-stamp>300) {frames=0;stamp=now}

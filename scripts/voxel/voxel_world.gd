@@ -80,6 +80,7 @@ var mine_barriers: Dictionary = {}
 var mat_skin: ShaderMaterial
 var mat_opaque: ShaderMaterial = null
 var mat_trans: ShaderMaterial = null
+var _reflecting_water := false
 
 const FULL_DETAIL_RADIUS_SQUARED := 10
 const KEEP_FULL_DETAIL_RADIUS_SQUARED := 17
@@ -185,6 +186,8 @@ func setup(p_seed: int, p_dir: String, p_render: int, p_ao: bool, biome_multipli
     if living:
         mat_trans.set_shader_parameter("living_world",true)
         mat_opaque.set_shader_parameter("living_world",true)
+        var demo := OS.has_feature("demo") or "--demo" in OS.get_cmdline_user_args()
+        mat_opaque.set_shader_parameter("demo_fill",demo and seed_value == 121126)
     Settings.changed.connect(set_visual_options)
     set_visual_options()
     _active = true
@@ -235,6 +238,11 @@ func set_render_pace(level: int) -> void:
 func set_visual_options() -> void:
     mat_opaque.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_skin.set_shader_parameter("visual_style",Settings.shader_quality)
+    var reflect_water: bool = living and Settings.water_reflections and Settings.shader_quality > 0
+    if reflect_water != _reflecting_water:
+        _reflecting_water = reflect_water
+        # A variante econômica dispensa as cópias de cor e de profundidade.
+        mat_trans.shader.code = Shaders.water_shader(reflect_water)
     mat_trans.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_trans.set_shader_parameter("animate_water", Settings.animate_water)
     if _transparent_leaves == Settings.transparent_leaves:

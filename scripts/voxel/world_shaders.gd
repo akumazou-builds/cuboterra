@@ -69,6 +69,7 @@ vec3 biome_tint(int id) {
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const OPAQUE_HEADER := "shader_type spatial;\nrender_mode unshaded, cull_back;\n" + SAMPLE_CODE + BIOME_CODE
 const LEAF_CODE := """
+uniform bool demo_fill = false;
 uniform bool transparent_leaves = false;
 
 bool leaf_tile(int tile) {
@@ -140,8 +141,9 @@ void fragment() {
             }
         }
         float day = clamp((daylight-.14)/.86,0.,1.);
-        float fill = (1.-smoothstep(1.,14.,distance_to_eye))*(.36+.64*max(depth,1.-day));
+        // A luz de apresentação fica isolada das fontes físicas e da simulação.
         vec3 light = mix(vec3(.27,.36,.58),vec3(1.09,1.025,.96),day)*COLOR.r;
+        float fill = demo_fill ? (1.-smoothstep(1.,14.,distance_to_eye))*(.36+.64*max(depth,1.-day)) : 0.;
         light = max(light,vec3(.12,.13,.18)+vec3(.89,.66,.41)*fill);
         float glow = 1.-smoothstep(0.,55.,100.*(1.-lamp)*(1.-lamp));
         light += vec3(1.,.54,.19)*glow*mix(.96,.41,day*(1.-depth));
@@ -155,8 +157,77 @@ void fragment() {
 """
 
 const TRANS_HEADER := "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_disabled;\n"
-const TRANS_CODE := TRANS_HEADER + SAMPLE_CODE + """
+# A superfície simplificada e o chunk pronto usam a mesma paleta, fase
+# de onda e cintilação. O horizonte não lê texturas da própria tela.
+const LAKE_LIGHT := """
 uniform bool animate_water = true;
+
+vec3 lake_surface(vec3 wp, vec3 direction, vec2 px, float t, float day, float fresnel, out float ripple) {
+    ripple = sin(px.x*1.26+t*1.2+sin(px.y*.9))*sin(px.y*3.3-t*.87);
+    float waves = hash2(floor(vec2(px.x*1.6,px.y*4.)+ripple*.32));
+    float flash = pow(max(0.,dot(reflect(direction,vec3(0.,1.,0.)),living_sun)),18.);
+    vec3 col = mix(vec3(.04,.72,.69),vec3(.06,.41,.69),.5+.34*sin(wp.z*.11+wp.x*.04)+.14*cos(wp.x*.14-wp.z*.09));
+    col = mix(col,haze_color,.09+.45*fresnel)+ripple*.024+waves*.023;
+    col += vec3(1.,.97,.85)*smoothstep(.92-.23*flash,1.,waves)*smoothstep(.32,.89,ripple)*(.39+flash);
+    return col*mix(vec3(.18,.29,.47),vec3(1.),day);
+}
+
+vec3 reflected_sky(float altitude, float day) {
+    return mix(haze_color,vec3(.24,.55,.90)*mix(.15,1.,day),smoothstep(.0,.75,altitude));
+}
+"""
+
+const REFLECT_CODE := """
+#ifdef WATER_REFLECTIONS
+uniform sampler2D water_screen : hint_screen_texture, filter_linear, repeat_disable;
+uniform sampler2D water_depth : hint_depth_texture, filter_nearest, repeat_disable;
+
+// Ambos os motores usam Z invertido. O limite distante em NDC é -1 no
+// WebGL/OpenGL e 0 no Vulkan. Só refletimos a cena opaca já desenhada.
+vec3 water_trace(vec3 start, vec3 rd, mat4 proj, mat4 inv_proj, vec3 sky_color, float far_limit) {
+    float last = 0.0;
+    float limit = 0.22;
+    float stride = 0.22;
+    bool crossing = false;
+    vec2 point = vec2(0.);
+    float behind = 0.;
+    int refine = 0;
+    for (int i=0; i<23; i++) {
+        float step_at = crossing ? (last + limit)*.5 : limit;
+        vec3 pos = start+rd*step_at;
+        if (pos.z>-.08) break;
+        vec4 clip = proj * vec4(pos,1.);
+        vec2 st = clip.xy/clip.w*.5+.5;
+        if (min(st.x,st.y)<=.001 || max(st.x,st.y)>=.999) break;
+        float d = textureLod(water_depth,st,0.).r;
+        float ndc = mix(far_limit,1.,d);
+        float view_z = inv_proj[3].z/(inv_proj[2].w*ndc+inv_proj[3].w);
+        float gap = view_z-pos.z;
+        if (d>.000001 && gap>0.) {
+            crossing = true;
+            limit = step_at;
+            point = st;
+            behind = gap;
+        } else {
+            last = step_at;
+            if (!crossing) {
+                stride *= 1.27;
+                limit += stride;
+            }
+        }
+        if (crossing && ++refine>=5) {
+            float edge = min(min(point.x,1.-point.x),min(point.y,1.-point.y));
+            float weight = smoothstep(.0,.065,edge)*(1.-smoothstep(.28,1.1+.04*limit,behind));
+            weight *= 1.-smoothstep(40.,72.,limit);
+            return mix(sky_color,display_color(textureLod(water_screen,point,0.).rgb),weight);
+        }
+    }
+    return sky_color;
+}
+#endif
+"""
+
+const TRANS_CODE := TRANS_HEADER + SAMPLE_CODE + LAKE_LIGHT + REFLECT_CODE + """
 uniform vec4 portable = vec4(0.0);
 uniform float daylight = 1.0;
 uniform float ambient_min = 0.22;
@@ -200,20 +271,39 @@ void fragment() {
         vec3 wp = CAMERA_POSITION_WORLD+ray;
         float t = animate_water ? TIME : 0.;
         vec2 px = floor(wp.xz*12.)/12.;
-        float ripple = sin(px.x*1.26+t*1.2+sin(px.y*.9))*sin(px.y*3.3-t*.87);
-        float waves = hash2(floor(vec2(px.x*1.6,px.y*4.)+ripple*.32));
+        float ripple;
         float fresnel = pow(1.-abs(direction.y),3.);
-        float flash = pow(max(0.,dot(reflect(direction,vec3(0.,1.,0.)),living_sun)),18.);
-        col = mix(vec3(.04,.72,.69),vec3(.06,.41,.69),.5+.34*sin(wp.z*.11+wp.x*.04)+.14*cos(wp.x*.14-wp.z*.09));
-        col = mix(col,haze_color,.09+.45*fresnel)+ripple*.024+waves*.023;
-        col += vec3(1.,.97,.85)*smoothstep(.92-.23*flash,1.,waves)*smoothstep(.32,.89,ripple)*(.39+flash);
         float day = clamp((daylight-.14)/.86,0.,1.);
-        col *= mix(vec3(.18,.29,.47),vec3(1.),day);
+        col = lake_surface(wp,direction,px,t,day,fresnel,ripple);
+#ifdef WATER_REFLECTIONS
+        vec3 face = cross(dFdx(wp),dFdy(wp));
+        if (direction.y<-.001 && abs(face.y)>abs(face.x)+abs(face.z)) {
+            // As ondas são discretas de perto e somem com a distância.
+            float dist = length(ray);
+            float swell = (1.-smoothstep(10.,75.,dist))*.015;
+            vec3 normal = normalize(vec3(swell*ripple,1.,swell*sin(px.x*2.+t*.95+px.y*.89)));
+            vec3 mirror = reflect(direction,normal);
+            vec3 horizon = reflected_sky(mirror.y,day);
+            vec3 reflected = horizon;
+            if (dist<100. && mirror.y>.001) {
+                vec3 reflected_view = mat3(VIEW_MATRIX)*mirror;
+                vec3 hit = water_trace(VERTEX,reflected_view,PROJECTION_MATRIX,INV_PROJECTION_MATRIX,horizon,CLIP_SPACE_FAR);
+                reflected = mix(hit,horizon,smoothstep(68.,100.,dist));
+            }
+            float glow = pow(max(0.,dot(mirror,living_sun)),220.)*day;
+            float amount = (.16+.66*fresnel)*smoothstep(.05,.55,COLOR.r);
+            col = mix(col,reflected,amount)+vec3(1.,.84,.58)*glow*.65;
+        }
+#endif
         ALBEDO = living_air(col,ray,0.,day);
         ALPHA = .78+.14*fresnel;
     }
 }
 """
+
+
+static func water_shader(reflections: bool) -> String:
+    return "#define WATER_REFLECTIONS\n" + TRANS_CODE if reflections else TRANS_CODE
 
 
 static func make_material(transparent: bool, atlas: Texture2D) -> ShaderMaterial:

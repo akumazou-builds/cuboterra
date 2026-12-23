@@ -1,8 +1,9 @@
 import * as T from 'three';
 
 const shared = {
-    clock:{value:0},day:{value:1},cutout:{value:true},wave:{value:true},
-    depth:{value:0},waterline:{value:0},wind:{value:true},cloudTime:{value:0},
+    mirrorPass:{value:false},
+    clock:{value:0},day:{value:1},cutout:{value:true},wave:{value:true},heldTorch:{value:false},
+    depth:{value:0},waterline:{value:0},wind:{value:true},cloudTime:{value:0},demoFill:{value:false},
     lamps:{value:Array.from({length:6},()=>new T.Vector3())},count:{value:0}
 };
 const atmosphere = /* glsl */'\
@@ -99,7 +100,27 @@ export function createStage(canvas,atlasImage) {
             part.geometry.dispose();
         }
     }
-    return {renderer,scene,camera,add,remove,uniforms:shared};
+    const mirror=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(480,270);
+    const view=new T.Matrix4();
+    const water=materials[1];
+    Object.assign(water.uniforms,{mirrorMap:{value:target.texture},mirrorView:{value:view},reflectWater:{value:false}});
+    let last=-1;
+    function reflect(enabled){
+        const p=camera.position;
+        const active=enabled&&p.y>56.88&&p.y<125&&p.x>12&&p.x<350&&Math.abs(p.z)<215;
+        water.uniforms.reflectWater.value=active;
+        if(!active||shared.clock.value-last<.08)return;
+        last=shared.clock.value;
+        mirror.copy(camera);mirror.position.y=113.75-p.y;mirror.rotation.x=-camera.rotation.x;
+        mirror.updateMatrixWorld();
+        view.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+        water.visible=false;shared.mirrorPass.value=true;
+        renderer.setRenderTarget(target);
+        renderer.render(scene,mirror);
+        renderer.setRenderTarget(null);
+        water.visible=true;shared.mirrorPass.value=false;
+    }
+    return {renderer,scene,camera,add,remove,uniforms:shared,reflect};
 }
 
 const SKY=/* glsl */`
@@ -164,13 +185,19 @@ void main(){
 
 const FRAGMENT=/* glsl */`
 uniform sampler2D atlas;
-uniform bool cutout,wave;
+#ifdef WATER
+uniform sampler2D mirrorMap;
+uniform mat4 mirrorView;
+uniform bool reflectWater;
+#endif
+uniform bool cutout,wave,heldTorch,demoFill,mirrorPass;
 varying float glow;
 varying vec3 wp;
 varying vec2 tileUV;
 varying float brightness;
 flat varying float tile;
 void main(){
+    if(mirrorPass && wp.y<56.87) discard;
     vec3 ray=wp-cameraPosition;
     float dist=length(ray);
     vec3 direction=ray/max(.01,dist);
@@ -188,6 +215,12 @@ void main(){
         col+=vec3(1.,.97,.85)*smoothstep(.92-.23*flash,1.,waves)*smoothstep(.32,.89,ripple)*(.39+flash);
         alpha=.78+.14*fresnel;
         col*=mix(vec3(.18,.29,.47),vec3(1.),day);
+        if(reflectWater && abs(wp.y-56.875)<.01){
+            vec4 clip=mirrorView*vec4(wp,1.);
+            vec2 st=clip.xy/max(.001,clip.w)*.5+.5+vec2(.003,.009)*ripple;
+            float edge=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
+            col=mix(col,texture2D(mirrorMap,st).rgb,(.12+.56*fresnel)*smoothstep(.0,.07,edge));
+        }
     #else
         vec2 uv=(vec2(mod(tile,16.),floor(tile/16.))*32.+.5+31.*tileUV)/512.;
         float lod=clamp(log2(max(length(dFdx(tileUV)),length(dFdy(tileUV)))*31.)-.2,0.,5.);
@@ -203,11 +236,12 @@ void main(){
         float variation=sin(wp.x*.36+wp.z*.23)*.05+cos(wp.z*.4-wp.x*.29)*.04;
         if(leaf || tile==0.) col*=vec3(1.08+variation,1.08+variation,.91);
         if(tile==185.) col=mix(col,vec3(1.,.68,.79),.19)+vec3(.13,.07,.095)+variation*.55;
-        float lamp=(1.-smoothstep(1.,14.,dist));
+        float held=heldTorch ? 1.-smoothstep(0.,55.,dist*dist) : 0.;
         float sky=brightness;
         vec3 lit=mix(vec3(.27,.36,.58),vec3(1.09,1.025,.96),day)*sky;
-        lit=max(lit,vec3(.12,.13,.18)+vec3(.89,.66,.41)*lamp*(.36+.64*max(depth,1.-day)));
-        lit+=vec3(1.,.54,.19)*glow*mix(.96,.41,day*(1.-depth));
+        float fill=demoFill ? (1.-smoothstep(1.,14.,dist))*(.36+.64*max(depth,1.-day)) : 0.;
+        lit=max(lit,vec3(.12,.13,.18)+vec3(.89,.66,.41)*fill);
+        lit+=vec3(1.,.54,.19)*max(glow,held)*mix(.96,.41,day*(1.-depth));
         col=pow(max(vec3(0.),col*lit),vec3(.93));
         if(tile==28.) col=max(col,tex.rgb);
     #endif

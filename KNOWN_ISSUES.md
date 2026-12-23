@@ -1,5 +1,7 @@
 # Limitações e riscos
 
+A web usa saves locais separados do Godot e tem menos itens, receitas e comportamentos. Mudar de perfil ou apagar os dados do navegador pode remover os mundos. As notas antigas sobre estoque temporário e postos fixos descrevem a versão anterior.
+
 ## 0.1.4 · Godot
 
 A nova feira fica na Vila das Flores junto à clareira. As aldeias do gerador anterior mantêm o comércio antigo. Os três moradores novos usam materiais já cadastrados no jogo. O navegador mantém os comerciantes junto aos postos e usa animações mais simples. O estoque e os itens da mochila web se perdem ao recarregar a página.

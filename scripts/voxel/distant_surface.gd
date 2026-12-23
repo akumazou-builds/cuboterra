@@ -65,7 +65,8 @@ const PAGE_CHUNKS := SIZE >> 4
 const MASK_SIZE := 35
 const EVICT_GPU_AFTER := 1.30
 const ENGINE_MEMORY_TARGET := 4 * 1024 * 1024 * 1024
-const SHADER := Shaders.OPAQUE_HEADER + """
+const SHADER := Shaders.OPAQUE_HEADER + Shaders.LAKE_LIGHT + """
+uniform bool water_reflections = true;
 uniform sampler2D detail_mask : filter_nearest, repeat_disable;
 uniform vec2 mask_center = vec2(0.0);
 uniform float light = 1.0;
@@ -135,7 +136,18 @@ void fragment() {
     if (living_world && visual_style > 0) {
         vec3 ray = world_position-CAMERA_POSITION_WORLD;
         float depth = 1.-smoothstep(38.,60.,CAMERA_POSITION_WORLD.y);
-        ALBEDO = living_air(display_color(col),ray,depth,clamp((light-.14)/.86,0.,1.));
+        float day = clamp((light-.14)/.86,0.,1.);
+        col = display_color(col);
+        if (tile == 27) {
+            vec3 direction = normalize(ray);
+            float fresnel = pow(1.-abs(direction.y),3.);
+            float ripple;
+            col = lake_surface(world_position,direction,floor(world_position.xz*12.)/12.,animate_water?TIME:0.,day,fresnel,ripple);
+            if (water_reflections && direction.y<0.) {
+                col = mix(col,reflected_sky(-direction.y,day),.16+.66*fresnel);
+            }
+        }
+        ALBEDO = living_air(col,ray,depth,day);
     } else {
         ALBEDO = aerial(col,dist);
     }
@@ -262,6 +274,9 @@ func _style() -> void:
     for material in [_material, _plants, _outside, _far]:
         material.set_shader_parameter("visual_style", Settings.shader_quality)
         material.set_shader_parameter("living_world", world.living)
+    for material in [_material, _outside]:
+        material.set_shader_parameter("animate_water", Settings.animate_water)
+        material.set_shader_parameter("water_reflections", Settings.water_reflections)
 
 
 func _set_light(level: float, tint: Vector3) -> void:

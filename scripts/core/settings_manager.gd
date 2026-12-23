@@ -36,6 +36,7 @@ const EFFECT_DEFAULTS := {
     "show_clouds": true,
     "weather_particles": true,
     "animate_water": true,
+    "water_reflections": true,
     "animate_hands": true,
     "animate_animals": true,
     "animate_drops": true,
@@ -48,6 +49,7 @@ var detailed_horizon: bool = EFFECT_DEFAULTS.detailed_horizon
 var show_clouds: bool = EFFECT_DEFAULTS.show_clouds
 var weather_particles: bool = EFFECT_DEFAULTS.weather_particles
 var animate_water: bool = EFFECT_DEFAULTS.animate_water
+var water_reflections: bool = EFFECT_DEFAULTS.water_reflections
 var animate_hands: bool = EFFECT_DEFAULTS.animate_hands
 var animate_animals: bool = EFFECT_DEFAULTS.animate_animals
 var animate_drops: bool = EFFECT_DEFAULTS.animate_drops
