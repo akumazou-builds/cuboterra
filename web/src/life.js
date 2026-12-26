@@ -19,9 +19,11 @@ export function addLife({scene,camera,uniforms},world) {
         scene.add(batch);
     }
     const dummy=new T.Object3D(),color=new T.Color(),flowers=[],trees=[],lamps=[];
-    let revision=-1,lastX,lastZ;
+    let revision=-1,lastX,lastZ,lastHeight;
     function find(x,z) {
-        if (revision===world.revision && x===lastX && z===lastZ) return;
+        const band = Math.floor(camera.position.y/4);
+        if (revision===world.revision && x===lastX && z===lastZ && lastHeight===band) return;
+        lastHeight=band;
         revision=world.revision;lastX=x;lastZ=z;
         flowers.length=trees.length=lamps.length=0;
         for(let dx=-2;dx<=2;dx++) for(let dz=-2;dz<=2;dz++) {
@@ -32,10 +34,11 @@ export function addLife({scene,camera,uniforms},world) {
                 const px=a[i]+.5+ch.x*16,pz=a[i+2]+.5+ch.z*16;
                 const distance=(camera.position.x-px)**2+(camera.position.z-pz)**2;
                 if(distance>38*38) continue;
-                if(a[i+3]===24) {
+                if(a[i+3]===24 || a[i+3]===49) {
                     lamps.push({x:px,y:a[i+1]+.79,z:pz,distance:distance+(a[i+1]-camera.position.y)**2});
                     continue;
                 }
+                if(a[i+3]===50) continue;
                 const hash=Math.abs(Math.sin(px*27.41+pz*11.763));
                 const tree=a[i+3]===56;
                 if (!tree && hash<.77) continue;

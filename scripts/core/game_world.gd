@@ -1666,6 +1666,7 @@ func set_command_mode(enable_creative: bool) -> void:
 func _on_settings_changed() -> void:
     if world == null or player == null:
         return
+    player.refresh_hand_atlas()
     if Settings.ray_tracing and SunShadows.supported() and _sun_shadows == null:
         _sun_shadows = SunShadows.new()
         player.camera.compositor = Compositor.new()

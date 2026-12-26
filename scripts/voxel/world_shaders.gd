@@ -145,11 +145,19 @@ void fragment() {
         // A luz de apresentação fica isolada das fontes físicas e da simulação.
         vec3 light = mix(vec3(.27,.36,.58),vec3(1.09,1.025,.96),day)*COLOR.r;
         float fill = demo_fill ? (1.-smoothstep(1.,14.,distance_to_eye))*(.36+.64*max(depth,1.-day)) : 0.;
-        light = max(light,vec3(.12,.13,.18)+vec3(.89,.66,.41)*fill);
+        light = max(light,vec3(.12,.13,.18)+vec3(.076,.09,.11)*depth+vec3(.89,.66,.41)*fill);
         float glow = 1.-smoothstep(0.,55.,100.*(1.-lamp)*(1.-lamp));
         light += vec3(1.,.54,.19)*glow*mix(.96,.41,day*(1.-depth));
         col = pow(max(vec3(0.),base*light*mix(.36,1.,COLOR.b)),vec3(.93));
         if (tile == 28) { col = max(col,base); }
+        if ((tile >= 10 && tile <= 14) || tile == 41 || tile == 42) {
+            float peak = max(max(base.r,base.g),base.b);
+            float facet = max(smoothstep(.59,.89,peak),smoothstep(.115,.32,peak-min(base.r,min(base.g,base.b))));
+            col = max(col,base*(.18+.41*facet));
+        } else if (tile >= 43 && tile <= 47) {
+            float cap = (tile == 47 || tile == 44) ? smoothstep(.46,.80,base.g) : 0.;
+            col = max(col,base*(.36+.56*cap));
+        }
         ALBEDO = living_air(col,ray,depth,day);
     } else {
         ALBEDO = aerial(col, distance_to_eye);

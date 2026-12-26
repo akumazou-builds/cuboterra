@@ -43,6 +43,7 @@ const BOSS_EGG_FIRST := 347
 const MINE_TRACK := 354
 const MINECART := 355
 const POWERED_TRACK := 356
+const MILK := 357
 const RailIcons = preload("res://scripts/voxel/rail_icons.gd")
 const EGG_ROWS := [2,3,4,4,5,5,6,6,6,6,6,5,4,2]
 const EGG_OUTLINE := Color("#422635")
@@ -331,7 +332,7 @@ static func _expanded(base: Image) -> Image:
                 ink = Color("557183")
             if y < 8:
                 ink = Color("966036")
-            out.set_pixel(256+x,608+y,ink)
+            out.set_pixel((MILK & 15)*32+x,(MILK >> 4)*32+y,ink)
     for tile: int in [111,125,126,127] + range(256,312):
         var dst := Vector2i((tile & 15)*32,(tile >> 4)*32)
         if tile < 256 and base.get_region(Rect2i(dst,Vector2i(32,32))).get_used_rect().has_area():
@@ -616,21 +617,25 @@ static func _brocaco_seal(image: Image) -> void:
             image.set_pixelv(origin + Vector2i(x, y), ink)
 
 
+static func _stock(pixels: int) -> Image:
+    var front: String = AtlasData.PNG_64 if pixels == 64 else (AtlasData.PNG_16 if pixels == 16 else AtlasData.PNG_B64)
+    var back: String = AtlasData.EXTRA_64 if pixels == 64 else (AtlasData.EXTRA_16 if pixels == 16 else AtlasData.EXTRA_32)
+    var width := pixels * 16
+    var result := Image.create(width, 2 * width, false, Image.FORMAT_RGBA8)
+    for i in 2:
+        var page := Image.new()
+        var bytes := Marshalls.base64_to_raw(front if i == 0 else back)
+        if page.load_png_from_buffer(bytes) != OK or page.get_size() != Vector2i(width,width):
+            push_error("Atlas inválido %d px, página %d" % [pixels,i])
+            continue
+        page.convert(Image.FORMAT_RGBA8)
+        result.blit_rect(page,Rect2i(0,0,width,width),Vector2i(0,i*width))
+    return result
+
+
 static func get_image() -> Image:
     if _image == null:
-        var img := Image.new()
-        var err: int = img.load_png_from_buffer(Marshalls.base64_to_raw(AtlasData.PNG_B64))
-        if err != OK:
-            push_error("Atlas: falha ao decodificar o PNG embutido (erro %d)." % err)
-            var data := PackedByteArray()
-            data.resize(ATLAS_SIZE * ATLAS_SIZE * 4)
-            data.fill(180)
-            img = Image.new()
-            img.set_data(ATLAS_SIZE, ATLAS_SIZE, false, Image.FORMAT_RGBA8, data)
-        if img.get_format() != Image.FORMAT_RGBA8:
-            img.convert(Image.FORMAT_RGBA8)
-        _icons_013(img,true)
-        img = _expanded(img)
+        var img := _stock(TILE_SIZE)
         _original = img
         _image = img
         if FileAccess.file_exists(CUSTOM_ATLAS):
@@ -657,23 +662,11 @@ static func _display_image() -> Image:
     var base := get_image()
     if display_size == TILE_SIZE:
         return _filtered(base)
-    # Peças geradas no jogo e pacotes pessoais conservam a arte de origem.
+    if base == _original:
+        return _filtered(_stock(display_size))
     var result := base.get_region(Rect2i(Vector2i.ZERO,base.get_size()))
     var width := 16 * display_size
     result.resize(width,width*2,Image.INTERPOLATE_NEAREST if display_size > TILE_SIZE else Image.INTERPOLATE_BILINEAR)
-    if base == _original:
-        var art := Image.new()
-        var data: String = AtlasData.PNG_64 if display_size == 64 else AtlasData.PNG_16
-        if art.load_png_from_buffer(Marshalls.base64_to_raw(data)) == OK and art.get_size() == Vector2i(width,width):
-            # Ovos e células vazias recebem desenhos próprios em _icons_013.
-            for tile in 256:
-                if tile >= 173 and tile <= 182:
-                    continue
-                var rect := _region(tile)
-                if art.get_region(rect).get_used_rect().has_area():
-                    result.blit_rect(art,rect,rect.position)
-        else:
-            push_error("Atlas de %d px inválido" % display_size)
     return _filtered(result)
 
 
@@ -697,6 +690,12 @@ static func select_size(pixels: int) -> void:
     display_size = requested
     if _texture != null:
         _refresh_texture()
+
+
+static func display_image() -> Image:
+    if _texture == null:
+        _refresh_texture()
+    return _display
 
 
 static func get_texture() -> ImageTexture:

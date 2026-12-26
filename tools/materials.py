@@ -1,6 +1,8 @@
 """Arte procedural original do Cuboterra. Coordenadas periódicas por face, em blocos."""
 import numpy as np
 from PIL import Image
+from medieval import METALS, equipment, temper
+from geodes import VEINS, seam, treasure
 
 # Cada rampa combina sombra fria, cor local e luz quente.
 CANOPY = {
@@ -10,15 +12,7 @@ CANOPY = {
     75: "682336 8a2934 a73530 c64232 df5533 f37647 f8a35a",
     185: "823e5a a5506b c66380 df7798 f592ac ffb2c1 ffd2d0",
 }
-ORE = {
-    10: "343038 16151e 282532 413c4b 68606b",
-    11: "69453e a5684a c58c69 eeb28a ffe2b4",
-    12: "744632 bd6b24 f3a22d ffce48 fff4a2",
-    13: "27546a 238592 32ccc5 84f4de deffff",
-    14: "643d39 9b4e32 cf6a3a f29556 ffd097",
-    41: "573369 7f47a7 a56bdd d5a0f7 f7d7ff",
-    42: "3a555f 5b8291 97b9bf c5e3df f3fffd",
-}
+
 BARK = {
     15: "39261f 523324 693e28 7b4c30 8d5a36 9e7046 b58858",
     17: "2d2123 402724 523225 63402d 784e34 885d41 a5754d",
@@ -99,16 +93,7 @@ def rock(tile, n, x, y, f, rng):
     stone = colors[np.clip(level, 1, 7)]
     if tile == 35:
         stone *= .55
-    if tile not in ORE:
-        return stone
-    gem = palette(ORE[tile])
-    for px,py,rad in [(9,12,6),(16,19,3),(39,6,3),(47,24,5),(54,18,2.7),
-                      (23,42,6),(12,50,3.4),(45,53,4),(32,35,2.3)]:
-        dx,dy = x-px,y-py
-        distance = np.maximum(abs(dx)+.36*abs(dy), abs(dy)+.34*abs(dx))
-        tone = np.select([distance>rad,dy < -rad*.41,dx+dy>rad*.36,dx<0],[0,4,1,3],2)
-        stone[distance<=rad+1.5] = gem[tone[distance<=rad+1.5]]
-    return stone
+    return seam(tile,stone) if tile in VEINS else stone
 
 
 def wood(tile, n, x, y, f, rng):
@@ -122,7 +107,7 @@ def wood(tile, n, x, y, f, rng):
     planks = tile in (19,25)
     colors = palette("593525 784b2c 945e37 ab7342 c18b50 d69f60 e3b879" if planks else BARK[tile])
     u,v = (y,x) if planks else (x,y)
-    curve = u+1.3*np.sin(np.pi*v/16+np.sin(u*.68))+.6*f
+    curve = u+1.7*np.sin(np.pi*v/16+np.sin(u*.68))+.6*f
     level = 3.4+1.05*np.sin(curve*.7854)+.78*np.cos(curve*1.57)+.43*f
     # Um nó desvia os veios. Não marcar uma moldura na junção entre dois blocos.
     for px,py in [(10,17),(41,45)]:
@@ -147,7 +132,7 @@ def surface(tile, n):
         return foliage(tile,n,field,rng)
     if tile in (0,1,2,6,7):
         return ground(tile,n,x,y,field,rng)
-    if tile in ORE or tile in (3,35):
+    if tile in VEINS or tile in (3,35):
         return rock(tile,n,x,y,field,rng)
     if tile in BARK or tile in (16,18,19,25):
         return wood(tile,n,x,y,field,rng)
@@ -157,6 +142,28 @@ def surface(tile, n):
         if tile==9:
             level -= (y%16<2)*1.8
         return colors[np.clip((level+rng.normal(0,.36,x.shape)).astype(int),0,6)]
+    if tile in (43,46,47):
+        if tile == 43:
+            ramp = palette("183738 22514b 316755 418760 67a864 98c971")
+            return ramp[np.clip((2.8+field*.85+np.sin(x*.52+y*.72)*.42).astype(int),0,5)]
+        if tile == 46:
+            ramp = palette("775343 946748 bf895a d7b078 edd397 ffeab7")
+            return ramp[np.clip((3.15+field*.46+np.sin(x*.69+field)*.97).astype(int),0,5)]
+        ramp = palette("591e31 782335 963035 c44835 e57938 fdbf5d ffeaba")
+        cap = ramp[np.clip((2.85+field*.58).astype(int),0,4)]
+        for cx,cy,r in [(11,19,4),(47,13,3),(24,38,7),(37,34,2),(49,49,4),(14,56,2)]:
+            dist = np.maximum(abs(x-cx),abs(y-cy))+.53*np.minimum(abs(x-cx),abs(y-cy)) + field*.71
+            cap[dist<r+2] = ramp[4]
+            cap[dist<r] = ramp[5]
+            cap[dist<r-2] = ramp[6 if r>=6 else 5]
+        return cap
+    if 209 <= tile <= 215:
+        ramp = palette(" ".join(METALS[(6,7,1,2,3,5,4)[tile-209]]))
+        # O fio acompanha a lâmina inteira. Sem listras transversais por segmento.
+        bevel = np.select([x<5,x<11,x<33,x<55,x<61],[3,2,2,2,3],3)
+        shade = np.select([x<5,x<11,x<33,x<55,x<61],[.95,1.18,1.04,.83,1.10],.91)
+        metal = ramp[bevel] * (shade+.035*np.sign(field))[...,None]
+        return np.clip(metal,0,1)
     if tile==27:
         colors = palette("24648e 287baa 358ab7 439bc7 61b4d0 91d4de")
         waves = np.sin(y*np.pi/4+.91*np.sin(x*np.pi/8))
@@ -204,18 +211,7 @@ def meadow(tile, n):
     return out
 
 
-def finish(tile, source, n):
-    # Em 16 px, o peso da cobertura preserva contornos finos e evita halos pretos.
-    if n==16:
-        groups = source.reshape(16,2,16,2,4)
-        weights = groups[...,3:4]
-        rgb = (groups[...,:3]*weights).sum((1,3))/np.maximum(weights.sum((1,3)),.001)
-        alpha = weights.mean((1,3))
-        if np.all((weights==0)|(weights==1)):
-            alpha = (alpha>=.25).astype(float)
-        return np.concatenate([rgb,alpha],axis=2)
-    if n==32:
-        return source.copy()
+def relief(tile, source):
     result = source.repeat(2,0).repeat(2,1)
     rgb = result[...,:3]
     value = rgb @ [.26,.60,.14]
@@ -232,16 +228,43 @@ def finish(tile, source, n):
     return result
 
 
-def draw_atlas(base, n):
-    result = np.zeros((16*n,16*n,4),np.float32)
+def master_atlas(base):
+    # Todas as variações partem desta única pintura. Os moldes legados recebem
+    # relevo no mesmo espaço de 64 px que as novas silhuetas.
+    result = np.zeros((1024,1024,4),np.float32)
     for tile in range(256):
         j,i = divmod(tile,16)
         original = base[j*32:j*32+32,i*32:i*32+32]
-        if not original[...,3].any():
-            continue
-        cell = meadow(tile,n) if tile in (36,37,38) else finish(tile,original,n)
-        material = surface(tile,n)
-        if material is not None:
-            cell[...,:3] = material
-        result[j*n:j*n+n,i*n:i*n+n] = cell
-    return Image.fromarray((np.clip(result,0,1)*255+.5).astype(np.uint8))
+        cell = equipment(tile)
+        if cell is None:
+            cell = treasure(tile)
+            if cell is not None:
+                cell = temper(cell)
+        if cell is None:
+            if not original[...,3].any():
+                continue
+            cell = meadow(tile,64) if tile in (36,37,38) else relief(tile,original)
+            material = surface(tile,64)
+            if material is not None:
+                cell[...,:3] = material
+            elif tile in (48,55,56,57,58,170,171,172,202,203,204,230,231,232,233) or 87<=tile<=94 or 102<=tile<=109:
+                cell = temper(cell)
+        result[j*64:j*64+64,i*64:i*64+64] = cell
+    return np.clip(result,0,1)
+
+
+def reduce_art(master, n):
+    # Média por área em alfa pré-multiplicado. O limiar mantém fios e barbantes.
+    h,w,_ = master.shape
+    k = 64//n
+    if k == 1:
+        pix = master
+    else:
+        box = master.reshape(h//k,k,w//k,k,4)
+        weight = box[...,3:4]
+        total = weight.sum((1,3))
+        rgb = (box[...,:3]*weight).sum((1,3))/np.maximum(total,.001)
+        binary = np.all((weight==0)|(weight==1),axis=(1,3))
+        a = total/(k*k)
+        pix = np.concatenate([rgb,np.where(binary,a>=.25,a)],axis=2)
+    return Image.fromarray((np.clip(pix,0,1)*255+.5).astype(np.uint8))

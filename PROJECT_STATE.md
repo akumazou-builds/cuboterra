@@ -1,5 +1,9 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+## Bosques e Forja · 26/12/2026
+
+A partir de `8cecec9`, a 0.1.4 usa um atlas de duas páginas com 358 células e três densidades derivadas da mesma matriz. Os moldes de pacotes personalizados continuam no Godot. A web lê a primeira página. O terreno é reproduzido nos dois motores. A [rodada local](REGRESSAO_0.1.4_BOSQUES.md) inclui equipamentos, interface, terreno, WebGL e pacote Windows.
+
 ## Enseada · 26/12/2026
 
 Base local `4ca3b77` com as texturas, a janela, a vila e a enseada. Controles e inventário em `3aff467`. Consulte [resultados](REGRESSAO_0.1.4_ENSEADA.md) antes de exportar. A versão WebGL usa o mesmo catálogo, terreno, plano da rota e atlas básico. A física, a fabricação e os saves são próprios de cada motor.

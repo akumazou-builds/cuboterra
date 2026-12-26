@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.4 · Mundo Vivo · Bosques e Forja · 26/12/2026
+
+- Redesenhamos ferramentas, armas, armaduras, ovos, alimentos, frascos, livros e medidores. Materiais de terreno, telhados, bancadas, animais e muitas outras peças receberam acabamentos em 64 px, com opções de 32 e 16.
+- Os sete minérios têm forma, distribuição e cores próprias. As galerias terminam em bolsões de minério e dão passagem para bosques de carvalhos e fungos. Os cogumelos vermelhos iluminam os blocos próximos.
+- No Godot, o Criativo ganhou atalhos ilustrados e identificação sob o ponteiro. A mão mostra melhor as ferramentas. Corrigimos a amostragem dos itens ao trocar a resolução e separamos o ícone de leite do selo do Brocaço.
+- Na web, corrigimos os ícones de arco, flecha e escudo e a luz ao descer. [Verificações e limites](REGRESSAO_0.1.4_BOSQUES.md).
+
 ## 0.1.4 · Mundo Vivo · Enseada · 26/12/2026
 
 - A enseada da ponte ganhou tartarugas observáveis, peixes e lanternas ao anoitecer. O diário e as estatísticas acompanham o progresso. Os efeitos têm chaves independentes.

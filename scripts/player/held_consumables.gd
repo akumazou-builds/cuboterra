@@ -12,12 +12,12 @@ static var _unit: Array = []
 
 
 static func mesh_for(id: int) -> ArrayMesh:
-    if _cache.has(id) and Atlas.get_image() == _source:
+    if _cache.has(id) and Atlas.display_image() == _source:
         return _cache[id]
     var parts := _parts(id)
     if parts.is_empty():
         return null
-    var atlas := Atlas.get_image()
+    var atlas := Atlas.display_image()
     if atlas != _source:
         _source = atlas
         _cache.clear()
@@ -189,16 +189,20 @@ static func _ingot(id: int) -> Array:
         Ids.GOLD_INGOT:
             tint = Color("#e0b34f")
         Ids.COPPER_INGOT:
-            tint = Color("#ba7855")
+            tint = Color("#ef8742")
         Ids.PLATINUM_INGOT:
-            tint = Color("#c1d3d8")
+            tint = Color("#6bd4a2")
         Ids.TULAMEENITE_INGOT:
-            tint = Color("#8f9d9d")
+            tint = Color("#e58f85")
         Ids.DEBORITE_INGOT:
-            tint = Color("#695482")
+            tint = Color("#a653dd")
         Ids.BRICK:
             tint = Color("#ad6357")
     return [
+        [Vector3(.226,.016,.137), Vector3(0,-.030,0), tint.darkened(.42)],
+        [Vector3(.205,.013,.121), Vector3(0,.019,0), tint.lightened(.1)],
+        [Vector3(.218,.010,.014), Vector3(0,.012,.063), tint.lightened(.46)],
+        [Vector3(.057,.009,.098), Vector3(-.051,.057,.001), tint.lightened(.48)],
         [Vector3(.221, .054, .133), Vector3(0, -.010, 0), tint.darkened(.21)],
         [Vector3(.188, .041, .105), Vector3(0, .035, 0), tint],
         [Vector3(.122, .011, .023), Vector3(-.018, .057, -.020), tint.lightened(.20)],
@@ -208,13 +212,14 @@ static func _ingot(id: int) -> Array:
 ## Escolha limitada a um ladrilho ao equipar pela primeira vez. Usa texels
 ## opacos do atlas ativo; nunca passa um material novo aos nós das mãos.
 static func _sample(image: Image, tile: int, parts: Array) -> Dictionary:
-    var origin := Vector2i((tile & 15) * Atlas.TILE_SIZE, (tile >> 4) * Atlas.TILE_SIZE)
+    var pixels := image.get_width() >> 4
+    var origin := Vector2i((tile & 15) * pixels, (tile >> 4) * pixels)
     var scores: Dictionary = {}
     var uv: Dictionary = {}
     for part in parts:
         scores[part[2]] = INF
-    for y in range(Atlas.TILE_SIZE):
-        for x in range(Atlas.TILE_SIZE):
+    for y in range(pixels):
+        for x in range(pixels):
             var pixel := origin + Vector2i(x, y)
             var ink := image.get_pixelv(pixel)
             if ink.a < .96:

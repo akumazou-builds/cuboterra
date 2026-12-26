@@ -42,6 +42,16 @@ func run() -> void:
                 occupied += 1
                 if base.detect_alpha()==Image.ALPHA_NONE:
                     check(cell.detect_alpha()==Image.ALPHA_NONE,"opacidade %d" % tile)
+        check(occupied==358,"duas páginas completas")
+        var seams := {}
+        for tile in [10,11,12,13,14,41,42]:
+            var face := displayed.get_region(Atlas._region(tile))
+            var signature := face.get_data().hex_encode()
+            check(not seams.has(signature), "veio repetido %d" % tile)
+            seams[signature] = true
+        for tile in [61,64,67,70,191,205,206,321,322,323,324,357]:
+            var art := displayed.get_region(Atlas._region(tile))
+            check(art.detect_alpha()!=Image.ALPHA_NONE and art.get_used_rect().size.y >= size/2,"silhueta %d" % tile)
         print(size," px, ",occupied," células ocupadas")
     Atlas.select_size(48)
     check(Atlas.display_size==32,"valor inválido")

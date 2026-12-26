@@ -100,7 +100,7 @@ func _reset_arrays() -> void:
 
 ## Retorna uma lista de {"sy": int, "o": [v, uv, cor, idx] | null, "t": [...] | null}.
 func mesh_chunk(pad: PackedByteArray, hard: PackedByteArray, soft: PackedByteArray, biomes: PackedByteArray, torches: PackedInt32Array, ox: int, oz: int, mask: int, ymax: int, use_ao: bool, surface_only: bool = false, section_order: Array[int] = [], surface_floor := PackedByteArray()) -> Array:
-    _torches = torches
+    _torches = PackedInt32Array()
     var min_y: int = 0
     if surface_only:
         if surface_floor.is_empty():
@@ -116,6 +116,13 @@ func mesh_chunk(pad: PackedByteArray, hard: PackedByteArray, soft: PackedByteArr
         if sy * 16 > ymax or sy * 16 + 15 < min_y:
             out.append({"sy": sy, "o": null, "t": null})
             continue
+        # A luz de um fungo subterrâneo nunca alcança uma seção distante.
+        _torches.clear()
+        for i in range(0,torches.size(),3):
+            if torches[i+1] >= sy*16-11 and torches[i+1] <= sy*16+26:
+                _torches.append(torches[i])
+                _torches.append(torches[i+1])
+                _torches.append(torches[i+2])
         _reset_arrays()
         _mesh_section(sy, pad, hard, soft, biomes, ox, oz, use_ao, surface_floor, min_y, ymax)
         var o = null

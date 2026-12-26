@@ -199,36 +199,83 @@ static func _cut(blocks: PackedByteArray, col: int, y: int, roof: int, ore: int)
         blocks[i + 256] = ore
 
 
+# Células globais evitam recortes nas fronteiras. Faixa central livre para a
+# espiral e o trajeto até a jazida. Copas contíguas, um único foco por árvore.
+static func _grove(blocks: PackedByteArray, col: int, u: int, v: int, level: int, y: int, roof: int, h: int, vein: int, hub: bool) -> void:
+    var i := (y - MIN_Y) * 256 + col
+    var cell := _hash(u >> 3, v >> 3, h)
+    var dx := (u & 7) - 3 - ((cell >> 3) & 1)
+    var dz := (v & 7) - 3 - ((cell >> 4) & 1)
+    var r := dx*dx + dz*dz
+    var stem := level + 5 + (cell % 3) - y
+    # O centro de cada copa precisa pertencer à mata. Aplicar a mesma
+    # decisão a todas as colunas, inclusive na passagem para outro chunk.
+    var center := u-dx
+    var across := v-dz
+    var radius := 18.0 if hub else float(13 + ((h >> 16) % 7))
+    var extent := _sq((center+6.0) / (23.0 if hub else 18.0)) + _sq((across+1.7*sin(center*.19+(h&255))) / radius)
+    var tree := (cell & 7) > 1 and extent < .51 and (not hub or center <= -10)
+    var oak := ((cell >> 7) % 5) < 2
+    var trunk := Ids.LOG_OAK if oak else Ids.MUSHROOM_STEM
+    var crown := Ids.LEAVES if oak else Ids.MUSHROOM_CAP
+    if blocks[i] == Ids.STONE:
+        blocks[i] = Ids.MYCELIUM
+    if stem >= 2 and roof-y >= stem+2 and tree and r <= 5:
+        if r == 0:
+            for k in range(1,stem+1):
+                blocks[i+256*k] = trunk
+        if r <= 2 or oak:
+            blocks[i+256*(stem+1)] = crown
+        if oak and r <= 2:
+            blocks[i+256*(stem+2)] = crown
+        if r >= 1:
+            blocks[i+256*stem] = crown
+        if r >= 4 and oak and (dx+dz)%2 == 0:
+            blocks[i+256*(stem-1)] = crown
+    if r == 0 and not tree:
+        blocks[i+256] = Ids.MUSHROOM_RED
+    elif dx == 1 and dz == 0 and tree:
+        blocks[i+256] = Ids.MUSHROOM_RED
+    elif r > 0 and vein % 5 == 0:
+        blocks[i+256] = Ids.TALL_GRASS if (vein & 24) else Ids.MUSHROOM_BROWN
+    if roof-y > 10 and vein % 14 == 0:
+        for k in range(1 + ((vein >> 12) % 3)):
+            blocks[(roof-k-MIN_Y)*256+col] = Ids.LEAVES_PINE
+
+
 static func _galleries(blocks: PackedByteArray, col: int, x: int, z: int, seed: int, ground: int, west: int, north: int, fields: Array[PackedFloat64Array]) -> void:
-    # Deslocamento de até 8 blocos, raio máximo de 16.
-    if absi(posmod(x + 98, 96) - 48) > 24 and absi(posmod(z + 60, 96) - 48) > 24:
+    var a := posmod(x + 98, 96) - 48
+    var b := posmod(z + 60, 96) - 48
+    if absi(a) > 43 or absi(b) > 32:
         return
-    var landing := clampf((-west - 4) / 12.0, 0.0, 1.0) * clampf((55 + west) / 16.0, 0.0, 1.0) * clampf((40 - absi(north)) / 13.0, 0.0, 1.0)
+    var hub := west == a - 29 and north == b
+    var landing := clampf((55 + west) / 16.0, 0.0, 1.0) * clampf((-west - 4) / 12.0, 0.0, 1.0) if hub else 0.0
     var step := 32 - floori((PI + atan2(north, -west)) * 64.0 / TAU) if landing else 0
     for level in range(31, MIN_Y, -64):
-        var phase := level * 0.13 + (seed & 255)
-        var dx := x + 50 + 8.0 * sin((z + 12) * 0.061 + phase)
-        var dz := z + 12 + 8.0 * sin((x + 50) * 0.052 - phase)
-        dx = absf(dx - 96 * floori(dx / 96.0 + 0.5))
-        dz = absf(dz - 96 * floori(dz / 96.0 + 0.5))
-        var small := minf(dx, dz)
-        if small > 16.0:
-            continue
-        var bulge := sin(x * 0.13 + z * 0.09 + phase)
-        var distance := small / (4.5 + bulge * 1.7)
-        var tube := 1.0 - distance * distance
-        dx /= 19.0
-        dz /= 15.0
-        var chamber := 1.0 - dx * dx - dz * dz
-        if tube <= 0.0 and chamber <= 0.0:
-            continue
+        var h := _hash(x-a,z-b,seed+level)
+        var u := a if hub else a + (h % 13) - 6
+        var v := b if hub else b + ((h >> 7) % 19) - 9
         var n := fields[(31 - level) >> 6][col]
-        var y := level + floori(lerpf(n * 1.4 + bulge, step, landing) + 0.5)
-        var span := maxf(6.0 * sqrt(maxf(0.0, tube)), 14.0 * sqrt(maxf(0.0, chamber)))
-        var roof := mini(ground - 5, y + floori(span + n * 2.0 + 0.5))
-        if roof > y:
-            var vein := _hash(x >> 1, z >> 1, seed - level)
-            _cut(blocks, col, y, roof, _mineral(y, vein >> 8) if vein % 9 == 0 else 0)
+        var wave := sin(u*.19+(h & 255))
+        var branch := absf(v - wave*4.0) / (2.7 + .7*n)
+        var spur := 1.0 - branch*branch - _sq(u / 36.0)
+        var radius := 13 + ((h >> 16) % 7)
+        var room := 1.0 - _sq((u + 6.0) / (23.0 if hub else 18.0)) - _sq((v + 1.7*wave) / (18.0 if hub else float(radius))) + n*.11
+        if room <= 0 and spur <= 0:
+            continue
+        var y := level + floori(lerpf(n*1.25+wave*.5,step,landing)+.5)
+        var span := maxf(5.0*sqrt(maxf(0,spur)),15.0*sqrt(maxf(0,room)))
+        var roof := mini(ground-5,y+floori(span+n*1.7+.5))
+        if roof <= y:
+            continue
+        var vein := _hash(x >> 1,z >> 1,seed-level)
+        var end := absi(u) >= 28
+        var ore := _mineral(y,vein >> 8) if vein % 12 == 0 or (end and vein % 3 != 0) else 0
+        _cut(blocks,col,y,roof,ore)
+        if room > .13 and roof-y >= 5 and absi(v)>1 and (not hub or u <= -10) and (hub or h%3 != 0):
+            _grove(blocks,col,u,v,level,y,roof,h,_hash(x,z,seed-level),hub)
+        elif room > .2 and roof-y >= 4 and not ore and (u & 7)==3 and (v & 7)==3 and (not hub or u>6):
+            blocks[(y+1-MIN_Y)*256+col] = Ids.MUSHROOM_RED
 
 
 static func _descent(blocks: PackedByteArray, col: int, x: int, z: int, seed: int, ground: int, dx: int, dz: int) -> int:

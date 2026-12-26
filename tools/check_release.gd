@@ -136,6 +136,24 @@ func _audit_palette(catalog: Array) -> void:
             check(node.stack != null and node.stack.id == id and node.stack.count == Items.max_stack(id) and node.visible,"Slot inválido %d" % id)
             slots.append(id)
     slots.sort()
+    ui._choose_catalog(8)
+    var creatures := 0
+    for slot in ui._catalog_grid.get_children():
+        if slot.visible:
+            creatures += 1
+            check(ui.catalog_of(slot.stack.id) == 8,"Categoria de criaturas")
+    check(creatures == 20,"13 ovos regulares e 7 chefes")
+    ui._choose_catalog(0)
+    ui._query.text = str(Ids.MILK)
+    ui._filter_catalog()
+    var matches := 0
+    for slot in ui._catalog_grid.get_children():
+        if slot.visible:
+            matches += 1
+            check(slot.stack.id == Ids.MILK,"Busca por ID exato")
+    check(matches == 1 and Items.icon_tile(Ids.MILK) != Items.icon_tile(Ids.BROCACO_SEAL),"Frasco de leite separado do selo")
+    ui._query.clear()
+    ui._filter_catalog()
     check(slots == expected and catalog == expected,"IDs ausentes, internos ou duplicados na paleta")
     check(slots.count(Ids.BROTA_SEAL) == 1 and catalog.count(Ids.BROTA_SEAL) == 1
         and Items.max_stack(Ids.BROTA_SEAL) == 1 and not Items.is_block(Ids.BROTA_SEAL),

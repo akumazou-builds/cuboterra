@@ -8,7 +8,12 @@ Uso: python3 tools/gen_assets.py
 O áudio gravado é carregado à parte de assets/audio/."""
 import base64, io, math, os, random
 import numpy as np
-from materials import draw_atlas
+from materials import master_atlas, reduce_art
+from workshop import style
+from pantry import polish
+from familiars import egg, SHELLS
+from PIL import Image
+import subprocess, tempfile
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1418,12 +1423,41 @@ def build_sfx():
 def write_gd(path, text):
     with open(path, 'w', encoding='utf-8') as f: f.write(text)
 
+def complete_atlas():
+    # Reutiliza os mesmos moldes do suporte a pacotes externos em vez de duplicar receitas.
+    base = master_atlas(build_atlas())
+    with tempfile.TemporaryDirectory() as root:
+        src, dst = (os.path.join(root,p) for p in ('base.png','extras.png'))
+        reduce_art(base,32).save(src)
+        subprocess.run([os.environ.get('GODOT','godot'),'--headless','--audio-driver','Dummy',
+                        '--path',ROOT,'--script','res://tools/bake_details.gd','--',src,dst],
+                       check=True,timeout=80,env=dict(os.environ,APPDATA=root,LOCALAPPDATA=root,
+                       XDG_DATA_HOME=root), creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        with Image.open(dst) as img:
+            molds = np.asarray(img.convert('RGBA'),dtype=np.float32)/255
+    master = np.zeros((32*64,16*64,4),np.float32)
+    for t in range(512):
+        y,x = divmod(t,16)
+        detail = molds[y*32:y*32+32,x*32:x*32+32]
+        if not detail[...,3].any():
+            continue
+        hi = base[y*64:y*64+64,x*64:x*64+64]
+        if not hi.size or not hi[...,3].any() or 173<=t<=182:
+            hi = detail.repeat(2,0).repeat(2,1)
+        master[y*64:y*64+64,x*64:x*64+64] = egg(t) if t in SHELLS else polish(t,style(t,hi))
+    # Uma única quantização de origem para permitir reproduzir qualquer redução.
+    return np.rint(master*255)/255
+
+
 def main():
-    base = build_atlas()
+    master = complete_atlas()
     os.makedirs(os.path.join(ROOT, 'assets', 'textures'), exist_ok=True)
     data = 'extends RefCounted\n## Gerado por tools/gen_assets.py. Grade 16 × 16, três densidades.\n'
-    for size, key in [(32,'PNG_B64'),(16,'PNG_16'),(64,'PNG_64')]:
-        img = draw_atlas(base, size)
+    for size, key in [(64,'PNG_64'),(32,'PNG_B64'),(16,'PNG_16')]:
+        img = reduce_art(master[:1024], size)
+        strip = io.BytesIO()
+        reduce_art(master[1024:],size).save(strip,'PNG',optimize=True)
+        data += 'const EXTRA_%d := "%s"\n' % (size,base64.b64encode(strip.getvalue()).decode('ascii'))
         buf = io.BytesIO()
         img.save(buf, 'PNG', optimize=True)
         if size == 32:

@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## Bosques e Forja · 26/12/2026
+
+A nova geologia pode mudar o entorno de edições antigas. Os testes usaram mundos descartáveis e preservaram os IDs. O terreno foi comparado entre os motores, mas a web continua com inventário e modelos próprios. A medição curta na mina não cobre exploração prolongada nem FPS mínimo. [Escopo e resultados](REGRESSAO_0.1.4_BOSQUES.md).
+
 ## Enseada · 26/12/2026
 
 Os cenários e medições estão no [relatório da Enseada](REGRESSAO_0.1.4_ENSEADA.md). O ensaio inicial passou nos três monitores após a correção. O Windows expôs um monitor na última exportação. Falta repetir a troca de densidade nos três simultaneamente, conferir DPI misto e desconexão física. O teste do monitor ausente usa uma origem salva inválida.

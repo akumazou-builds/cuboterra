@@ -140,30 +140,57 @@ function cut(blocks, col, y, roof, ore) {
     if (ore && blocks[i + 256] === STONE) blocks[i + 256] = ore;
 }
 
-// Galerias de duas direções e salões nas interseções. O custo depende do
-// número de níveis, sem amostrar ruído 3D nos 196.608 voxels da coluna.
+const MYCELIUM = 48, RED_CAP = 49, BROWN_CAP = 50, STEM = 51, CAP = 52;
+
+function grove(blocks, col, u, v, level, y, roof, h, vein, hub) {
+    const i = (y-MIN_Y)*256+col, cell = hash(u>>3,v>>3,h);
+    const dx = (u&7)-3-((cell>>>3)&1), dz = (v&7)-3-((cell>>>4)&1);
+    const r=dx*dx+dz*dz, stem=level+5+cell%3-y, oak=(cell>>>7)%5<2;
+    const center=u-dx, across=v-dz, radius=hub?18:13+(h>>>16)%7;
+    const extent=square((center+6)/(hub?23:18))+square((across+1.7*Math.sin(center*.19+(h&255)))/radius);
+    const tree=(cell&7)>1 && extent<.51 && (!hub||center<=-10);
+    const crown=oak?LEAVES:CAP;
+    if(blocks[i]===STONE) blocks[i]=MYCELIUM;
+    if(stem>=2 && roof-y>=stem+2 && tree && r<=5) {
+        if(!r) for(let k=1;k<=stem;k++) blocks[i+256*k]=oak?OAK:STEM;
+        if(r<=2 || oak) blocks[i+256*(stem+1)]=crown;
+        if(oak && r<=2) blocks[i+256*(stem+2)]=crown;
+        if(r>=1) blocks[i+256*stem]=crown;
+        if(r>=4 && oak && (dx+dz)%2===0) blocks[i+256*(stem-1)]=crown;
+    }
+    if((!r&&!tree)||(dx===1&&!dz&&tree)) blocks[i+256]=RED_CAP;
+    else if(r>0 && vein%5===0) blocks[i+256]=(vein&24)?TALL_GRASS:BROWN_CAP;
+    if(roof-y>10 && vein%14===0) for(let k=0;k<1+(vein>>>12)%3;k++) blocks[(roof-k-MIN_Y)*256+col]=NEEDLES;
+}
+
 function galleries(blocks, col, x, z, seed, ground) {
-    // Alinhar o piso ao lance da espiral evita desníveis na entrada dos salões.
-    const west = wrap(x + 21, 192), north = wrap(z + 12, 192);
-    const landing = clamp((-west - 4) / 12) * clamp((55 + west) / 16) * clamp((40 - Math.abs(north)) / 13);
-    const step = landing ? 32 - Math.floor((Math.PI + Math.atan2(north, -west)) * 64 / TAU) : 0;
-    for (let level = 31; level > MIN_Y; level -= 64) {
-        const phase = level * 0.13 + (seed & 255);
-        const dx = Math.abs(wrap(x + 50 + 8 * Math.sin((z + 12) * 0.061 + phase), 96));
-        const dz = Math.abs(wrap(z + 12 + 8 * Math.sin((x + 50) * 0.052 - phase), 96));
-        const small = Math.min(dx, dz);
-        if (small > 16) continue;
-        const bulge = Math.sin(x * 0.13 + z * 0.09 + phase);
-        const tube = 1 - square(small / (4.5 + bulge * 1.7));
-        const chamber = 1 - square(dx / 19) - square(dz / 15);
-        if (tube <= 0 && chamber <= 0) continue;
-        const n = noise(x, z, 6, seed + level);
-        const y = level + Math.round(mix(n * 1.4 + bulge, step, landing));
-        const span = Math.max(6 * Math.sqrt(Math.max(0, tube)), 14 * Math.sqrt(Math.max(0, chamber)));
-        const roof = Math.min(ground - 5, y + Math.round(span + n * 2));
-        if (roof <= y) continue;
-        const vein = hash(x >> 1, z >> 1, seed - level);
-        cut(blocks, col, y, roof, vein % 9 === 0 ? mineral(y, vein >>> 8) : 0);
+    const a=wrap(x+50,96),b=wrap(z+12,96);
+    if(Math.abs(a)>43 || Math.abs(b)>32) return;
+    const west=wrap(x+21,192),north=wrap(z+12,192);
+    const hub=west===a-29 && north===b;
+    const landing=hub ? clamp((55+west)/16)*clamp((-west-4)/12) : 0;
+    const step=landing ? 32-Math.floor((Math.PI+Math.atan2(north,-west))*64/TAU) : 0;
+    for(let level=31;level>MIN_Y;level-=64) {
+        const h=hash(x-a,z-b,seed+level);
+        const u=hub?a:a+h%13-6,v=hub?b:b+(h>>>7)%19-9;
+        const n=noise(x,z,6,seed+level),wave=Math.sin(u*.19+(h&255));
+        const branch=Math.abs(v-wave*4)/(2.7+.7*n);
+        const spur=1-branch*branch-square(u/36);
+        const radius=13+(h>>>16)%7;
+        const room=1-square((u+6)/(hub?23:18))-square((v+1.7*wave)/(hub?18:radius))+n*.11;
+        if(room<=0 && spur<=0) continue;
+        const y=level+Math.round(mix(n*1.25+wave*.5,step,landing));
+        const span=Math.max(5*Math.sqrt(Math.max(0,spur)),15*Math.sqrt(Math.max(0,room)));
+        const roof=Math.min(ground-5,y+Math.round(span+n*1.7));
+        if(roof<=y) continue;
+        const vein=hash(x>>1,z>>1,seed-level);
+        const end=Math.abs(u)>=28;
+        const ore=vein%12===0 || (end && vein%3!==0) ? mineral(y,vein>>>8) : 0;
+        cut(blocks,col,y,roof,ore);
+        if(room>.13 && roof-y>=5 && Math.abs(v)>1 && (!hub||u<=-10) && (hub||h%3!==0))
+            grove(blocks,col,u,v,level,y,roof,h,hash(x,z,seed-level),hub);
+        else if(room>.2 && roof-y>=4 && !ore && (u&7)===3 && (v&7)===3 && (!hub||u>6))
+            blocks[(y+1-MIN_Y)*256+col]=RED_CAP;
     }
 }
 

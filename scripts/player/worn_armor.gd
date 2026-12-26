@@ -6,13 +6,13 @@ const Ids = preload("res://scripts/core/ids.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const PX := 32
 const PALETTES := [
-    ["272633", "4b4859", "67677c", "a3a4b9", "967782"],
-    ["303d47", "758d96", "afc5ca", "e2efed", "9ea587"],
-    ["5f3c27", "b88338", "e3b45c", "ffe2a0", "95673b"],
-    ["194352", "399187", "61cabb", "c9eee1", "4679a0"],
-    ["201b2d", "352941", "5e4875", "ad83c0", "8d59ab"],
-    ["4a333e", "976966", "c69584", "efc4a8", "789896"],
-    ["272b3d", "565672", "7a819d", "c4c2e0", "a781b9"],
+    ["241e30", "42395c", "756c87", "b2afc4", "c36432"],
+    ["2c364c", "65728d", "a6b6ce", "e2edef", "cb984d"],
+    ["783929", "b27128", "e5ad3c", "ffe389", "9059a1"],
+    ["1a465c", "25899c", "48c5bf", "a7f1df", "bc863e"],
+    ["3b2253", "713795", "a46dcc", "dbaff4", "68d2ba"],
+    ["643941", "a65e61", "e2917b", "f7ceb2", "5ba982"],
+    ["2b203f", "54326e", "8861ad", "d5b1ef", "e2a944"],
 ]
 static var _meshes: Dictionary = {}
 static var _materials: Dictionary = {}
@@ -65,6 +65,10 @@ static func material_for(id: int) -> StandardMaterial3D:
         for color: Color in colors:
             p.append(color.darkened(1.0 - shade))
         _plate(cel, p, piece, f, family)
+        # Rebites de latão na borda comum.
+        for corner in [3,26]:
+            _rect(cel,corner,3,3,2,Color("72452a"))
+            _rect(cel,corner,3,2,1,Color("e3ae60"))
         image.blit_rect(cel, Rect2i(0, 0, PX, PX), Vector2i(f * PX, 0))
     var material := StandardMaterial3D.new()
     # A prévia possui seu próprio viewport sem luzes e usa a mesma cópia do material.

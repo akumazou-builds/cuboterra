@@ -248,10 +248,18 @@ void main(){
         float sky=brightness;
         vec3 lit=mix(vec3(.27,.36,.58),vec3(1.09,1.025,.96),day)*sky;
         float fill=demoFill ? (1.-smoothstep(1.,14.,dist))*(.36+.64*max(depth,1.-day)) : 0.;
-        lit=max(lit,vec3(.12,.13,.18)+vec3(.89,.66,.41)*fill);
+        lit=max(lit,vec3(.12,.13,.18)+vec3(.076,.09,.11)*depth+vec3(.89,.66,.41)*fill);
         lit+=vec3(1.,.54,.19)*max(glow,held)*mix(.96,.41,day*(1.-depth));
         col=pow(max(vec3(0.),col*lit),vec3(.93));
         if(tile==28.) col=max(col,tex.rgb);
+        if((tile>=10. && tile<=14.) || tile==41. || tile==42.) {
+            float peak=max(max(tex.r,tex.g),tex.b);
+            float facet=max(smoothstep(.59,.89,peak),smoothstep(.115,.32,peak-min(tex.r,min(tex.g,tex.b))));
+            col=max(col,tex.rgb*(.18+.41*facet));
+        } else if(tile>=43. && tile<=47.) {
+            float cap=(tile==47. || tile==44.) ? smoothstep(.46,.80,tex.g) : 0.;
+            col=max(col,tex.rgb*(.36+.56*cap));
+        }
     #endif
     float fog=smoothstep(48.,248.,dist);
     fog=mix(fog,smoothstep(10.,83.,dist),depth);

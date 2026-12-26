@@ -1,5 +1,11 @@
 # Verificações da build
 
+## Bosques e Forja · 26/12/2026
+
+- [x] Gerar o atlas, verificar as reduções e conferir os 340 slots em galeria, com teste da busca do leite e da categoria de ovos.
+- [x] Verificar pacote Windows e HTML independente. Comparar 23 amostras do mundo, a luz e os formatos das ferramentas.
+- [ ] Repetir [rota prolongada e multiplayer](REGRESSAO_0.1.4_BOSQUES.md) em dois PCs.
+
 ## Enseada · 26/12/2026
 
 - [x] Executar `check_input_014.gd`, `check_texture_sizes.gd`, `check_release.gd`, `check_market.gd` e `check_lantern_trail.gd` no pacote Windows em perfis descartáveis.

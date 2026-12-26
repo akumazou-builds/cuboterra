@@ -187,24 +187,42 @@ static func _tool_mesh(id: int) -> ArrayMesh:
         var handle_y: float = 0.0 if kind == BlockDB.TOOL_SWORD else 0.11
         parts.append([Vector3(0.066, handle_height, 0.062), Vector3(0, handle_y, 0), Atlas.OAK_LOG_SIDE])
         parts.append([Vector3(0.076, 0.075, 0.069), Vector3(0, -0.10, 0), Atlas.WOOD_BLOCK])
+        var collar := 212 if sword_style >= 2 else 216
+        if kind != BlockDB.TOOL_SWORD:
+            parts.append([Vector3(.078,.041,.075),Vector3(0,.193,0),collar])
         match kind:
             BlockDB.TOOL_AXE:
-                parts.append([Vector3(0.17, 0.115, 0.085), Vector3(-0.052, 0.26, 0), head_tile])
-                parts.append([Vector3(0.095, 0.195, 0.052), Vector3(-0.156, 0.245, 0), head_tile])
-                parts.append([Vector3(0.035, 0.16, 0.044), Vector3(-0.216, 0.25, 0), head_tile, Vector2(1,1), true])
+                # Um pescoço estreito separa o cabo da barba de corte alargada.
+                parts.append([Vector3(.086,.092,.09),Vector3(.003,.285,0),head_tile])
+                parts.append([Vector3(.097,.064,.064),Vector3(-.079,.29,0),head_tile])
+                parts.append([Vector3(.068,.097,.066),Vector3(-.13,.281,0),head_tile])
+                parts.append([Vector3(.059,.165,.063),Vector3(-.167,.266,0),head_tile])
+                parts.append([Vector3(.041,.229,.054),Vector3(-.201,.251,0),head_tile])
+                parts.append([Vector3(.046,.156,.048),Vector3(-.235,.254,0),head_tile,Vector2(.96,1),true])
+                parts.append([Vector3(.048,.055,.046),Vector3(-.193,.133,0),head_tile,Vector2(1.15,1),true])
+                parts.append([Vector3(.029,.046,.039),Vector3(-.157,.113,0),head_tile,Vector2(.81,1),true])
+                parts.append([Vector3(.034,.037,.096),Vector3(0,.283,0),collar])
             BlockDB.TOOL_PICKAXE:
-                parts.append([Vector3(0.32, 0.065, 0.077), Vector3(0, 0.285, 0), head_tile])
-                for side in [-1.0, 1.0]:
-                    parts.append([Vector3(0.092, 0.077, 0.060), Vector3(side * 0.158, 0.252, 0), head_tile])
-                    parts.append([Vector3(0.055, 0.065, 0.045), Vector3(side * 0.212, 0.215, 0), head_tile])
+                parts.append([Vector3(.265,.065,.072),Vector3(0,.295,0),head_tile])
+                parts.append([Vector3(.089,.104,.084),Vector3(0,.289,0),collar])
+                parts.append([Vector3(.041,.047,.093),Vector3(0,.288,0),head_tile])
+                for side in [-1.0,1.0]:
+                    parts.append([Vector3(.079,.064,.061),Vector3(side*.157,.273,0),head_tile])
+                    parts.append([Vector3(.055,.060,.048),Vector3(side*.205,.233,0),head_tile])
+                    parts.append([Vector3(.014,.069,.014),Vector3(side*.221,.176,0),head_tile,Vector2(3.1,2.8)])
             BlockDB.TOOL_SHOVEL:
-                parts.append([Vector3(0.15, 0.205, 0.050), Vector3(0, 0.365, 0), head_tile])
-                parts.append([Vector3(0.096, 0.052, 0.041), Vector3(0, 0.481, 0), head_tile, Vector2(.24,.60)])
+                parts.append([Vector3(.198,.142,.073),Vector3(0,.342,0),head_tile,Vector2(.91,.86)])
+                parts.append([Vector3(.042,.142,.084),Vector3(0,.313,0),head_tile])
+                parts.append([Vector3(.18,.087,.059),Vector3(0,.452,0),head_tile,Vector2(.23,.57)])
+                for side in [-1.0,1.0]:
+                    parts.append([Vector3(.028,.095,.045),Vector3(side*.069,-.151,0),collar])
+                parts.append([Vector3(.168,.036,.048),Vector3(0,-.195,0),216])
+                parts.append([Vector3(.16,.027,.048),Vector3(0,-.111,0),collar])
             BlockDB.TOOL_SWORD:
                 var width: float = [0.10, 0.14, 0.09, 0.12, 0.10, 0.135, 0.16][sword_style]
                 var blade: float = [0.30, 0.32, 0.46, 0.38, 0.49, 0.43, 0.48][sword_style]
                 var guard: float = [0.16, 0.19, 0.23, 0.25, 0.22, 0.27, 0.29][sword_style]
-                parts.append([Vector3(guard, 0.046, 0.088), Vector3(0, 0.126, 0), 216])
+                parts.append([Vector3(guard, 0.046, 0.088), Vector3(0, 0.126, 0), collar])
                 # Perfil da lâmina em cinco segmentos: sabre curvo, folha de diamante e gumes de deborita.
                 const WIDTHS := [[1,.96,.89,.75,.47], [1,1,.98,.80,.56], [.95,.90,.85,.76,.48],
                     [.80,.86,1.05,1.15,.64], [.70,.91,1.16,.88,.48], [1.16,1,.80,.67,.51], [1.16,.78,1.03,.72,.49]]

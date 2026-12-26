@@ -124,7 +124,7 @@ func scan_torches() -> void:
     torches.clear()
     var data: PackedByteArray = living.blocks if living != null else blocks
     var start_y := -256 if living != null else 0
-    for light_id in [Ids.TORCH, Ids.LANTERN, Ids.ENERGY_LIT]:
+    for light_id in [Ids.TORCH, Ids.LANTERN, Ids.ENERGY_LIT, Ids.MUSHROOM_RED]:
         var i: int = data.find(light_id)
         while i >= 0:
             torches.append(Vector3i(cx * 16 + (i & 15), start_y + (i >> 8), cz * 16 + ((i >> 4) & 15)))

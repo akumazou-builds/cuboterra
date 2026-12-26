@@ -123,7 +123,7 @@ static func _build_items() -> Dictionary:
         d[Ids.DYE+i] = _mat("Pigmento " + Ids.COLORS[i],286+i)
     for i in range(4):
         d[Ids.BOATS+i] = _mat("Barco de " + Ids.WOODS[i],308+i)
-    d[Ids.MILK] = _food("Frasco de leite",312,4.0)
+    d[Ids.MILK] = _food("Frasco de leite",Atlas.MILK,4.0)
     d[Ids.MILK].stack = 16
     d[Ids.WOOL] = _mat("Lã", Atlas.WOOL)
     d[Ids.DIAMOND] = _mat("Diamante", Atlas.DIAMOND)

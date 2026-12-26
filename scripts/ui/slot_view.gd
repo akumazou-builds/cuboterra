@@ -107,6 +107,13 @@ func _draw() -> void:
             draw_line(Vector2(size.x * 0.36, 3.0), Vector2(size.x * 0.64, 3.0), UI.AMBER, 2.0)
         return
     var hover := mouse_filter!=MOUSE_FILTER_IGNORE and r.has_point(get_local_mouse_position())
+    if has_meta("palette_id"):
+        var frame := r.grow(-1.0)
+        draw_rect(frame, Color("#624a2e") if hover else Color("#3b2d22"))
+        draw_rect(frame, UI.AMBER if hover else Color("#755438"),false,2.0 if hover else 1.0)
+        draw_line(Vector2(4,3),Vector2(size.x-4,3),Color("#976e47"),1.0)
+        draw_line(Vector2(4,size.y-4),Vector2(size.x-4,size.y-4),Color("#221910"),2.0)
+        return
     draw_rect(r,Color("#5a482a") if hover else Color("#34281e"))
     draw_rect(Rect2(2,2,size.x-4,3),Color("#211911"))
     draw_rect(Rect2(2,size.y-5,size.x-4,3),Color("#63482e"))
@@ -160,7 +167,7 @@ func set_stack(s) -> void:
         var painted = preload("res://scripts/player/shield_art.gd").texture(art)
         if painted!=null:
             _icon.texture = painted
-    _count.text = str(s.count) if s.count > 1 else ""
+    _count.text = str(s.count) if s.count > 1 and not has_meta("palette_id") else ""
     _refresh_tooltip()
     var md: int = ItemDB.max_durability(s.id)
     if md > 0 and s.durability < md:

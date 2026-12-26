@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Depois de Bosques e Forja
+
+- Avaliar reconhecimento dos sete minérios sem rótulos e conforto da descida com jogadores.
+- Repetir o percurso com 16 chunks, frametimes e duas máquinas em rede. Conferir a transição de áreas editadas em cópias antigas.
+- Acompanhar a equivalência do catálogo e da apresentação dos itens na mão na versão WebGL.
+
 ## Depois da Enseada
 
 1. Repetir troca de 16, 32 e 64 px entre três monitores, com escalas de DPI diferentes e retirada física do monitor salvo.

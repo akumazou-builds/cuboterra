@@ -107,7 +107,7 @@ static func _build_defs() -> Dictionary:
     d[Ids.DEBORITE_ORE] = _d("Minério de deborita", Atlas.DEBORITE_ORE, Atlas.DEBORITE_ORE, Atlas.DEBORITE_ORE, 3.6, TOOL_PICKAXE, 3, Ids.DEBORITE, "stone")
     d[Ids.PLATINUM_ORE] = _d("Minério de platina", Atlas.PLATINUM_ORE, Atlas.PLATINUM_ORE, Atlas.PLATINUM_ORE, 3.3, TOOL_PICKAXE, 3, -1, "stone")
     d[Ids.MYCELIUM] = _d("Micélio", Atlas.MYCELIUM, Atlas.DIRT, Atlas.MYCELIUM, 0.65, TOOL_SHOVEL, 0, -1, "dirt")
-    d[Ids.MUSHROOM_RED] = _d("Cogumelo vermelho", Atlas.MUSHROOM_RED, Atlas.MUSHROOM_RED, Atlas.MUSHROOM_RED, 0.0, TOOL_NONE, 0, -1, "grass", {"shape": SHAPE_CROSS})
+    d[Ids.MUSHROOM_RED] = _d("Cogumelo vermelho", Atlas.MUSHROOM_RED, Atlas.MUSHROOM_RED, Atlas.MUSHROOM_RED, 0.0, TOOL_NONE, 0, -1, "grass", {"shape": SHAPE_CROSS, "emit": 12})
     d[Ids.MUSHROOM_BROWN] = _d("Cogumelo castanho", Atlas.MUSHROOM_BROWN, Atlas.MUSHROOM_BROWN, Atlas.MUSHROOM_BROWN, 0.0, TOOL_NONE, 0, -1, "grass", {"shape": SHAPE_CROSS})
     d[Ids.MUSHROOM_STEM] = _d("Haste de fungo gigante", Atlas.MUSHROOM_STEM, Atlas.MUSHROOM_STEM, Atlas.MUSHROOM_STEM, 0.7, TOOL_AXE, 0, -1, "wood")
     d[Ids.MUSHROOM_CAP] = _d("Chapéu de fungo gigante", Atlas.MUSHROOM_CAP, Atlas.MUSHROOM_STEM, Atlas.MUSHROOM_CAP, 0.45, TOOL_AXE, 0, -1, "grass")

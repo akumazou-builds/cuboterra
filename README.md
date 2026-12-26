@@ -1,5 +1,9 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+## Bosques e Forja
+
+Crie um mundo com seed **121126**. No Criativo, use **Alt+G**, vire à esquerda e siga para oeste perto de **Z −12**. Há fungos luminosos, árvores e ramais com minério. Na web use **G**. Na mochila do Criativo, as dez figuras no alto do catálogo filtram as categorias. Passe o ponteiro para ver o nome e o ID. [Guia e testes](REGRESSAO_0.1.4_BOSQUES.md).
+
 ## Enseada das Tartarugas
 
 No Criativo, vá ao píer com **Alt+P**. Na web use **P**. Mire em cada uma das três tartarugas e veja o progresso em **J**. Volte ao anoitecer com **Alt+N** ou **N** na web para ver as lanternas. A enseada tem progresso próprio e preserva a recompensa da Rota das Lanternas.

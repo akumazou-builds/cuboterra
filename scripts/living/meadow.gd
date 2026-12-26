@@ -110,9 +110,14 @@ func _bird(i: int, eye: Vector3) -> void:
     _box(Vector3(0,.345-.172*peck,.154),Vector3(.23,.22,.23),coat)
     _box(Vector3(0,.317-.235*peck,.3),Vector3(.103,.066,.11),Color("#ffb642"))
     _box(Vector3(0,.226,-.236),Vector3(.14,.062,.19),coat)
+    _box(Vector3(0,.269,-.29),Vector3(.126,.029,.087),coat.lightened(.28))
+    _box(Vector3(0,.435-.172*peck,.13),Vector3(.19,.056,.21),coat.darkened(.33))
     for s in [-1,1]:
         _box(Vector3(.079*s,.369-.174*peck,.27),Vector3(.035,.04,.018),Color("#191c2b"))
         _box(Vector3(s*(.25 if flying else .14),.231+wing*.091,0),Vector3(.286 if flying else .067,.073,.29),Color("#24475f"),s*wing)
+        _box(Vector3(.114*s,.342-.174*peck,.17),Vector3(.024,.049,.11),Color("#ffe2af"))
+        _box(Vector3(.121*s,.373-.174*peck,.215),Vector3(.024,.046,.044),Color("#221924"))
+        _box(Vector3(s*(.267 if flying else .151),.258+wing*.091,-.041),Vector3(.135 if flying else .062,.041,.14),coat.lightened(.39),s*wing)
         _box(Vector3(.064*s,.056,0),Vector3(.037,.104,.053),Color("#e3924c"))
 
 

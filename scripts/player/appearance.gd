@@ -95,6 +95,13 @@ static func compose(p: Dictionary) -> Image:
         if i in [2,3,5,7]:
             img.fill_rect(Rect2i(x,26,32,5),c[5].darkened(.22))
             img.fill_rect(Rect2i(x,27,32,1),c[6])
+            for stitch in range(2,31,5):
+                img.fill_rect(Rect2i(x+stitch,29,2,1),c[6].darkened(.18))
+        if i in [2,3]:
+            for side in [3,27]:
+                img.fill_rect(Rect2i(x+side,0,2,26),base.darkened(.24))
+                for stitch in range(1,26,4):
+                    img.fill_rect(Rect2i(x+side,stitch,1,2),base.lightened(.27))
     var ink := c[1].darkened(.55)
     for x in [6,21]:
         img.fill_rect(Rect2i(x-1,11,7,2),c[1])

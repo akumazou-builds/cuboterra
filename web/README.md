@@ -1,5 +1,7 @@
 # Cuboterra 0.1.4 · Mundo Vivo no navegador
 
+**G** leva à mina. Siga para oeste perto de Z −12 para encontrar os bosques de fungos e carvalhos. O atlas-base usa a mesma arte em 64, 32 e 16 px do aplicativo Windows. A mochila do navegador mantém seu próprio catálogo. [Testes da edição Bosques e Forja](../REGRESSAO_0.1.4_BOSQUES.md).
+
 **P** leva ao píer. Observe as três tartarugas, pressione **J** para acompanhar o diário e **N** para ver a enseada à noite. Em **Esc → Opções**, selecione 16, 32 ou 64 px. O navegador guarda a escolha.
 
 Com o baú aberto, use Shift + clique para transferir nos dois sentidos. Na fornalha, envie minério e carvão, clique na receita e retire a saída. Shift + clique na receita processa lotes completos e tenta transferir o resultado. Se os três espaços estiverem vazios, a receita pode consumir os ingredientes da mochila diretamente. Esvazie o recipiente para quebrá-lo. [Resultados da rodada](../REGRESSAO_0.1.4_ENSEADA.md).

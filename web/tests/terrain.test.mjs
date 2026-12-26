@@ -5,12 +5,12 @@ import { generate, height, MAX_Y, MIN_Y, SEA } from '../src/terrain.js';
 const SEED = 121126;
 const index = (x, y, z) => (y - MIN_Y) * 256 + (z & 15) * 16 + (x & 15);
 
-function world() {
+function world(seed=SEED) {
     const chunks = new Map();
     return (x, y, z) => {
         const cx = x >> 4, cz = z >> 4;
         const key = cx + ',' + cz;
-        if (!chunks.has(key)) chunks.set(key, generate(cx, cz, SEED));
+        if (!chunks.has(key)) chunks.set(key, generate(cx, cz, seed));
         return chunks.get(key).blocks[index(x, y, z)];
     };
 }
@@ -171,4 +171,34 @@ test('os salões expõem os sete minérios e reservam os mais raros para o fundo
         }
     }
     assert.deepEqual(exposed, new Set([8, 9, 10, 11, 12, 46, 47]));
+});
+
+test('os bosques têm luz, vegetação, passagem livre e rocha entre câmaras', () => {
+    for(const seed of [121126,42,90817]) {
+        const block=world(seed);
+        let bulbs=0, stems=0, roots=0, stone=0;
+        for(let level=31;level>=-225;level-=64) {
+            let previous=level;
+            for(let x=-50;x>=-70;x--) {
+                const y=[previous,previous+1,previous-1].find(y=>
+                    block(x,y,-12) && !block(x,y+1,-12) && !block(x,y+2,-12));
+                assert.notEqual(y,undefined,`seed ${seed}, nível ${level}, caminho interrompido em ${x}`);
+                previous=y;
+            }
+            for(let x=-76;x<=-60;x++) for(let z=-28;z<=4;z++) {
+                for(let y=level-3;y<level+14;y++) {
+                    const id=block(x,y,z);
+                    if(id===49) bulbs++;
+                    if(id===51) stems++;
+                    if(id===13) roots++;
+                }
+            }
+            for(let z=-50;z<21;z++) {
+                const id=block(-98,level+2,z);
+                if(id===3 || id>=8 && id<=12 || id===46 || id===47) stone++;
+            }
+        }
+        assert.ok(stone===355,'o túnel atravessa duas salas adjacentes');
+        assert.ok(bulbs>=8 && stems>0 && roots>0,`bioma incompleto ${seed}: ${bulbs} ${stems} ${roots}`);
+    }
 });

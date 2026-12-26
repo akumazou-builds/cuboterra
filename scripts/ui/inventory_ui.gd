@@ -1017,13 +1017,31 @@ func refresh_furnace() -> void:
 
 # ------------------------------------------------------------------ paleta criativa
 
+const CatalogArt = preload("res://scripts/voxel/texture_atlas.gd")
+const QUICK_TILES := {0:33,1:238,2:79,3:185,4:51,5:61,6:132,7:55,8:179,9:241}
+var _catalog_shortcuts: Dictionary = {}
+var _catalog_caption: Label
+var _catalog_tabs: Array[Button] = []
+
+
 func _build_creative_tabs() -> void:
     var tabs := HBoxContainer.new()
     _right.add_child(tabs)
-    var crafting: Button = UI.button("Fabricação", 120.0, 32.0)
-    var items: Button = UI.button("Itens criativos", 140.0, 32.0)
-    tabs.add_child(crafting)
-    tabs.add_child(items)
+    _catalog_tabs.clear()
+    var group := ButtonGroup.new()
+    for tab: Array in [["Itens criativos",33],["Fabricação",29]]:
+        var button := UI.button(tab[0],150,38)
+        button.icon = CatalogArt.icon(tab[1])
+        button.add_theme_constant_override("icon_max_width",25)
+        button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+        button.toggle_mode = true
+        button.button_group = group
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        button.pressed.connect(_show_craft_tab.bind(tab[1]==29))
+        button.add_theme_color_override("font_pressed_color",UI.AMBER)
+        button.add_theme_stylebox_override("pressed",UI.box(Color("#544022"),UI.COPPER,2,5))
+        tabs.add_child(button)
+        _catalog_tabs.append(button)
     _craft_group = VBoxContainer.new()
     if _palette_cache == null:
         _palette_cache = VBoxContainer.new()
@@ -1034,14 +1052,22 @@ func _build_creative_tabs() -> void:
     _right.add_child(_craft_group)
     _right.add_child(_palette_group)
     _build_craft_grid(2, _craft_group)
-    crafting.pressed.connect(_show_craft_tab.bind(true))
-    items.pressed.connect(_show_craft_tab.bind(false))
     _show_craft_tab(false)
 
 
 func _show_craft_tab(show_crafting: bool) -> void:
+    _catalog_tabs[int(show_crafting)].set_pressed_no_signal(true)
     _craft_group.visible = show_crafting
     _palette_group.visible = not show_crafting
+
+
+func _choose_catalog(category: int) -> void:
+    _category.select(category)
+    _filter_catalog()
+
+
+func _describe_catalog_item(id: int) -> void:
+    _catalog_caption.text = ItemDB.item_name(id) + "   ·   #" + str(id) if id else tr(CATALOGS[_category.selected])
 
 
 const CATALOGS := ["Todos", "Construção", "Mobiliário", "Natureza", "Recursos", "Ferramentas", "Combate", "Alimentos", "Criaturas", "Utilidades", "Cores e tintas", "Madeiras", "Vidros", "Lãs", "Escadas e lajes", "Pisos e pilares"]
@@ -1134,9 +1160,33 @@ func _filter_catalog() -> void:
         count += int(slot.visible)
     _catalog_count.text = tr("Nenhum resultado") if count == 0 else tr("%d item" if count == 1 else "%d itens") % count
     _catalog_scroll.scroll_vertical = 0
+    _describe_catalog_item(0)
+    for k: int in _catalog_shortcuts:
+        var shortcut: Button = _catalog_shortcuts[k]
+        shortcut.tooltip_text = tr(CATALOGS[k])
+        shortcut.set_pressed_no_signal(k == _category.selected)
 
 
 func _build_palette(parent: VBoxContainer) -> void:
+    parent.add_theme_constant_override("separation",7)
+    var shortcuts := HBoxContainer.new()
+    shortcuts.add_theme_constant_override("separation",4)
+    parent.add_child(shortcuts)
+    for k: int in QUICK_TILES:
+        var shortcut := UI.button("",41,39)
+        shortcut.icon = CatalogArt.icon(QUICK_TILES[k])
+        shortcut.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        shortcut.add_theme_constant_override("icon_max_width",28)
+        shortcut.toggle_mode = true
+        shortcut.expand_icon = true
+        shortcut.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+        shortcut.add_theme_stylebox_override("normal",UI.box(Color("#382a20"),Color("#745339"),1,4))
+        shortcut.add_theme_stylebox_override("pressed",UI.box(Color("#425030"),UI.MOSS,2,4))
+        shortcut.add_theme_stylebox_override("hover",UI.box(Color("#634321"),UI.AMBER,1,4))
+        shortcut.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        shortcut.pressed.connect(_choose_catalog.bind(k))
+        shortcuts.add_child(shortcut)
+        _catalog_shortcuts[k] = shortcut
     var bar := HBoxContainer.new()
     parent.add_child(bar)
     _category = OptionButton.new()
@@ -1153,16 +1203,23 @@ func _build_palette(parent: VBoxContainer) -> void:
     _query.text_changed.connect(func(_t): _filter_catalog())
     _query.text_submitted.connect(func(_t): _query.release_focus())
     _catalog_count = UI.label("",14,UI.AMBER)
-    parent.add_child(_catalog_count)
+    var info := HBoxContainer.new()
+    _catalog_caption = UI.label("",16,UI.CREAM)
+    _catalog_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _catalog_caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    info.add_child(_catalog_caption)
+    info.add_child(_catalog_count)
+    parent.add_child(info)
     var hint: Label = UI.label("Clique para adicionar uma pilha ao inventário. Clique direito para uma unidade. Use 1 a 9 para enviar à barra.", 14, UI.MUTED)
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     hint.custom_minimum_size.x = 420.0
-    parent.add_child(hint)
+    hint.add_theme_font_size_override("font_size",13)
     var sc := ScrollContainer.new()
     _catalog_scroll = sc
-    sc.custom_minimum_size = Vector2(430.0, 268.0)
+    sc.custom_minimum_size = Vector2(450.0, 270.0)
     sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     parent.add_child(sc)
+    parent.add_child(hint)
     var grid := GridContainer.new()
     grid.columns = 8
     grid.add_theme_constant_override("h_separation", 3)
@@ -1171,12 +1228,14 @@ func _build_palette(parent: VBoxContainer) -> void:
     _catalog_grid = grid
     for id in ItemDB.creative_list():
         var item_id: int = id
-        var sv = SlotView.new(46.0)
+        var sv = SlotView.new(51.0)
         sv.set_meta("palette_id", item_id)
         sv.set_meta("category", catalog_of(item_id))
         sv.set_meta("search", _catalog_search_text(item_id))
         sv.output_only = true
         sv.set_stack(Stack.new(item_id, ItemDB.max_stack(item_id)))
+        sv.mouse_entered.connect(_describe_catalog_item.bind(item_id))
+        sv.mouse_exited.connect(_describe_catalog_item.bind(0))
         sv.slot_pressed.connect(_on_palette_pressed.bind(item_id))
         grid.add_child(sv)
     _catalog_locale = TranslationServer.get_locale()

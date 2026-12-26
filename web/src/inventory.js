@@ -6,7 +6,7 @@ export const extras={
     267:['Picareta de madeira',59,60],268:['Picareta de pedra',60,132],269:['Picareta de ferro',61,250],
     276:['Espada de madeira',68,60],277:['Espada de pedra',69,132],278:['Espada de ferro',70,250],
     287:['Capacete de ferro',132,100],288:['Peitoral de ferro',133,140],289:['Calças de ferro',134,120],290:['Botas de ferro',135,90],
-    361:['Arco',60,180],362:['Flecha',48],371:['Escudo',50,160]
+    361:['Arco',205,180],362:['Flecha',206],371:['Escudo',191,160]
 };
 for(const [key,[name,tile]] of Object.entries(extras)){names[key]=name;tiles[key]=tile}
 export const recipes=[

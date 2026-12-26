@@ -374,6 +374,20 @@ func sync_art(right: String, left: String) -> void:
         Art.apply_view(_left_view_item,left)
 
 
+var _hand_atlas: Image
+
+
+func refresh_hand_atlas() -> void:
+    var current := Atlas.display_image()
+    if current == _hand_atlas or _held_first_person == null:
+        return
+    _hand_atlas = current
+    if _held_item_id != Ids.AIR:
+        _pose_item(_held_item_id, _held_first_person, _held_world, 1.0)
+    if _left_id != Ids.AIR:
+        _pose_item(_left_id, _left_view_item, _left_world_item, -1.0)
+
+
 func set_held_item(id: int) -> void:
     if id == _held_item_id:
         return
@@ -443,7 +457,8 @@ func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float
         held.transform = Bow.third_person_pose(side)
     elif ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH]:
         view.position = Vector3(0.018 * side, 0.012, -0.02)
-        view.rotation = Vector3(0.12, 0.58 * side, -0.22 * side)
+        # Dar a face larga à câmera. De perfil o machado ocultava o próprio gume.
+        view.rotation = Vector3(-0.11, -0.36 * side, -0.13 * side)
         held.position = Vector3(0, 0.02, -0.07)
         held.rotation = Vector3(-0.38, 0.40 * side, -0.11 * side)
     elif ItemDB.is_block(id) and BlockDB.shape_of(id) != BlockDB.SHAPE_CROSS:
