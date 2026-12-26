@@ -1,12 +1,14 @@
 # Limitações e riscos
 
+Para conferir a Rota das Lanternas, use um mundo novo. Chunks já gravados podem manter o terreno anterior. O diário é uma atividade solo, indisponível no Espectador e nas salas LAN. As pás e os cristais são decorativos. Para removê-los, quebre o eixo de madeira ou o bloco de cobre correspondente. [O que foi validado nesta rodada](REGRESSAO_0.1.4.md).
+
 Um aviso sobre a ausência de IPv4 local 26.x ocorre antes da conexão ao anfitrião. A lista de endereços do Windows no computador visitante precisa conter um IPv4 26.x utilizável. A validação da sala entre dois computadores ainda está pendente.
 
 A web usa saves locais separados do Godot e tem menos itens, receitas e comportamentos. Mudar de perfil ou apagar os dados do navegador pode remover os mundos. As notas antigas sobre estoque temporário e postos fixos descrevem a versão anterior.
 
 ## 0.1.4 · Godot
 
-A nova feira fica na Vila das Flores junto à clareira. As aldeias do gerador anterior mantêm o comércio antigo. Os três moradores novos usam materiais já cadastrados no jogo. O navegador mantém os comerciantes junto aos postos e usa animações mais simples. O estoque e os itens da mochila web se perdem ao recarregar a página.
+A nova feira fica na Vila das Flores junto à clareira. As aldeias do gerador anterior mantêm o comércio antigo. Os três moradores novos usam materiais já cadastrados no jogo. O navegador mantém os comerciantes junto aos postos e usa animações mais simples. O estoque e a mochila web dependem do armazenamento local do navegador.
 
 A revisão de idiomas cobriu os nomes de itens e blocos, as falas da feira, o HUD e os fluxos dos testes de localização. Mensagens de modos especiais e diálogos fora dos fluxos exercitados ainda precisam de revisão em contexto.
 
@@ -16,7 +18,7 @@ O formato da nova coluna é local. LAN e Hunger Games mantêm a topologia anteri
 
 ## 0.1.4 · navegador
 
-O protótipo requer WebGL 2 e teclado com mouse. As edições de blocos são temporárias. Não há importação dos mundos nativos, inventário completo, combate, áudio ou rede. O recorte vertical das galerias e a troca de regiões ainda precisam de testes extensos em voo. Os [testes curtos no Edge](web/README.md) medem o cenário carregado. Não garantem 200 FPS em partida ou em monitores de outra frequência.
+O protótipo requer WebGL 2 e teclado com mouse. As edições ficam no armazenamento local. A importação de mundos nativos, o catálogo completo de itens, o áudio e a rede seguem pendentes. O recorte vertical das galerias e a troca de regiões ainda precisam de testes extensos em voo. Os [testes curtos no Edge](web/README.md) medem o cenário carregado. Não garantem 200 FPS em partida ou em monitores de outra frequência.
 
 ## Polimento da 0.1.3.9
 

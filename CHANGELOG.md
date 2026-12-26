@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.4 · Rota das Lanternas · 26/12/2026
+
+- Novo percurso solo com moinho de pás móveis, ponte iluminada, farol, cerejeira e câmara de cristais sobre cobre. As pás param com o efeito de partículas ambientais.
+- O diário registra três visitas em qualquer ordem. A praça concede uma recompensa por mundo, inclusive quando o resgate fica para outra sessão.
+- Iara, Bento e Luma comentam as descobertas. As falas e o diário estão em português, inglês, espanhol e chinês simplificado.
+- A geração consulta apenas as caixas que tocam o chunk atual. Ao remover o bloco mais alto, uma construção atualiza a altura da coluna. O teste da produção antiga volta a usar o gerador da vila correspondente.
+
 A 0.1.4 ganhou uma verificação alternativa do adaptador do Radmin no Windows, tratamento de IPv4 mapeado e um aviso que diferencia ausência de endereço local de falha de conexão.
 
 Removida a luz permanente da câmera. A demo permite ativá-la só na semente 121126. Adicionados reflexos na água, sombras Vulkan mais suaves e inventário persistente na edição Three.js.

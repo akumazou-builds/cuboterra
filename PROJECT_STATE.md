@@ -1,10 +1,12 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+A [Rota das Lanternas](REGRESSAO_0.1.4.md) compartilha as paradas e o prêmio em `assets/living/trail.json`. Gere as caixas e modelos com `node web/build-trail.mjs`. O gerador preserva os IDs e mantém os minérios raros em profundidade. A chave opcional `lanterns` usa os bits 1, 2 e 4 para as visitas e 8 para o resgate. No Godot, a rota vale nos mundos solo com `living_layout=1`. No navegador, cada slot tem progresso próprio.
+
 A verificação do Radmin em scripts/network/lan_session.gd consulta os IPv4 locais e as interfaces. No Windows, se o endereço não aparecer, a verificação consulta ipconfig e valida a associação local sem transmitir pacotes.
 
 O HTML independente mantém inventário, edições, progresso da feira e posição em localStorage. A versão web tem combate e rotinas próprios em JavaScript. A descrição anterior da sessão temporária está superada.
 
-A Vila das Flores usa a planta de `assets/living/square.json` e as falas e ofertas de `assets/living/village.json` nos dois motores. O Godot grava estoque e confiança por pessoa nos metadados do mundo. A edição de navegador mantém os dois na sessão. O HTML incorpora o catálogo necessário de `assets/i18n/front_end.tsv` e os dados da vila na compilação. O contrato de compra cobre custo, quantidade entregue, espaço disponível, estoque, desbloqueio e reposição.
+A Vila das Flores usa a planta de `assets/living/square.json` e as falas e ofertas de `assets/living/village.json` nos dois motores. O Godot grava estoque e confiança por pessoa nos metadados do mundo. A edição de navegador grava os dois com os demais dados do slot. O HTML incorpora o catálogo necessário de `assets/i18n/front_end.tsv` e os dados da vila na compilação. O contrato de compra cobre custo, quantidade entregue, espaço disponível, estoque, desbloqueio e reposição.
 
 A versão de navegador fica na branch local `web/mundo-vivo-0.1.4`. Para comparar os dois motores use a semente `121126` em um mundo novo. A comparação de terreno inclui a praça, as construções e as três posições de atendimento no nível 65.
 

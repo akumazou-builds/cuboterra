@@ -1,6 +1,6 @@
 # Cuboterra 0.1.4 · Mundo Vivo no navegador
 
-E abre o inventário. K troca o item da mão esquerda. Q negocia. Clique em uma pilha e no destino para movê-la. O botão direito no destino separa parte da pilha. A pausa permite salvar em três mundos locais. Use ?demo=1 para habilitar a luz de apoio na seed 121126. A seção abaixo registra os controles do protótipo anterior.
+E abre o inventário. K troca o item da mão esquerda. Q negocia. Clique em uma pilha e no destino para movê-la. O botão direito no destino separa parte da pilha. A pausa permite salvar em três mundos locais. Use ?demo=1 para habilitar a luz de apoio na seed 121126. Use **J** para consultar a Rota das Lanternas e receber o prêmio na praça.
 
 A versão experimental usa Three.js r180 e WebGL 2. O arquivo `dist/index.html` contém jogo, texturas, biblioteca e gerador. Abra no navegador de um computador com mouse e teclado ou sirva o arquivo por HTTP. Funciona offline. O aplicativo do Godot e os mundos do jogador continuam separados.
 
@@ -8,9 +8,9 @@ O mundo tem 768 blocos de altura, de Y = −256 até 511. A clareira liga o chal
 
 ## Vila das Flores
 
-Use **H** e ande até um morador. Mire nele e use **E** ou o botão direito. Cada pessoa oferece cinco trocas, com quatro unidades de cada por dia. Você começa com dois minérios de cobre. A segunda troca com a mesma pessoa libera a oferta especial. A primeira luz do dia repõe o estoque.
+Use **H** e ande até um morador. Mire nele e use **Q** ou o botão direito. Cada pessoa oferece cinco trocas, com quatro unidades de cada por dia. Você começa com dois minérios de cobre. A segunda troca com a mesma pessoa libera a oferta especial. A primeira luz do dia repõe o estoque.
 
-As ofertas, a planta da vila e as falas vêm de `assets/living` no repositório. A pausa permite escolher português, inglês, espanhol ou chinês simplificado e ajustar os efeitos de animais e pólen. Os moradores da web permanecem nos pontos de venda. A mochila e as trocas duram até recarregar a página.
+As ofertas, a planta da vila e as falas vêm de `assets/living` no repositório. A pausa permite escolher português, inglês, espanhol ou chinês simplificado e ajustar os efeitos de animais e pólen. Os moradores da web permanecem nos pontos de venda. A mochila, o progresso e as trocas ficam no slot do navegador.
 
 ## Como jogar
 
@@ -20,15 +20,17 @@ As ofertas, a planta da vila e as falas vêm de `assets/living` no repositório.
 | WASD, mouse ou setas | Andar e olhar |
 | Espaço e Shift | Pular e correr, ou subir e descer em voo |
 | F | Alternar voo |
-| Botão esquerdo ou E longe dos moradores | Minerar |
-| H, depois E ou botão direito perto de um morador | Visitar a vila e abrir as ofertas |
-| B ou 8 | Percorrer ou selecionar o material da mochila e gastar uma unidade por bloco colocado |
-| 1–7 ou roda, depois botão direito ou Q | Selecionar uma ferramenta ou bloco e construir |
+| Botão esquerdo | Minerar ou atacar |
+| H, depois Q ou botão direito perto de um morador | Visitar a vila e abrir as ofertas |
+| E ou B, K | Abrir a mochila, trocar de mão |
+| M, L, C, H | Ir para o moinho, o farol, o jardim e a vila |
+| J | Abrir ou fechar o diário |
+| 1–9 ou roda, depois botão direito ou Q | Selecionar uma ferramenta ou bloco e construir |
 | R, I, G, V | Ir para clareira, mirante, mina ou vista aérea |
 | N | Alternar dia e noite |
 | Esc, F3 | Pausa e opções, dados de desempenho |
 
-As opções de recorte de folhas, insetos e pétalas, ondas e vento ficam no navegador se o armazenamento local estiver disponível. As edições de blocos duram apenas nesta sessão, mesmo ao viajar e voltar. A barra tem recursos de construção livres. A contagem coletada é informativa. Ainda faltam inventário de sobrevivência, receitas, combate com arco, fauna completa, áudio, rede e leitura dos saves do Godot. A navegação por toque e uma partida longa ainda precisam de validação.
+As opções de recorte de folhas, insetos e pétalas, ondas e vento ficam no navegador se o armazenamento local estiver disponível. Os mundos incluem blocos editados, mochila, posição, feira e descobertas. O combate e as receitas têm escopo menor que no Godot. Ainda faltam fauna completa, áudio, rede e leitura dos saves nativos. A navegação por toque e uma partida longa precisam de validação.
 
 ## O que a comparação mostrou
 
@@ -94,6 +96,6 @@ node bench/live.cjs --normal
 node bench/check.cjs
 ```
 
-Os 14 testes de dados validam geração, limites, caminho até Y = −225, minérios, acesso ao abrigo, ilhas, copas, água, lotes e trocas. O teste automatizado no Edge cobre as quatro vistas, dia e noite, voo, movimento, mouse capturado, quebra e colocação de bloco, pausa, efeitos, F3 e redimensionamento. A verificação da vila incluiu a troca para espanhol, duas compras com a Luma e a seleção do material com B. As capturas foram inspecionadas. Ainda falta avaliação humana da experiência.
+Os 17 testes de dados validam geração, limites, caminho até Y = −225, minérios, acesso ao abrigo, ilhas, copas, água, lotes e trocas. O teste automatizado no Edge cobre as quatro vistas, dia e noite, voo, movimento, mouse capturado, quebra e colocação de bloco, pausa, efeitos, F3 e redimensionamento. A verificação da vila incluiu a troca para espanhol, duas compras com a Luma e a abertura da mochila com B. As capturas foram inspecionadas. Ainda falta avaliação humana da experiência.
 
 Para distribuir apenas o jogo, copie `dist/index.html`. Não publique a pasta de testes, os perfis temporários ou a cena bruta.

@@ -1,5 +1,12 @@
 # Verificações da build
 
+## Rota das Lanternas · 26/12/2026
+
+- [x] Revisar [cenários e resultados](REGRESSAO_0.1.4.md) com mundos temporários. Comparar 23 amostras do gerador nos dois motores.
+- [x] Executar `tools/check_lantern_trail.gd` com o pacote Windows. Verificar diário, cancelamento de consumo e persistência da recompensa após duas reaberturas.
+- [x] Abrir o HTML independente no Edge, percorrer as três paradas, resgatar, recarregar e conferir os quatro idiomas.
+- [ ] Testar Radmin entre PCs e executar a comparação prolongada com 16 chunks.
+
 O teste tools/check_radmin_detection.gd com -- --require-adapter passou no Windows com um adaptador 26.x ativo. Para um computador sem Radmin, omita o argumento. A verificação não entra em uma sala.
 
 Verificado no Edge o inventário de 41 espaços, a troca da tocha e a recarga da mina. No Windows, a luz portátil foi conferida com mão vazia, minério e tocha. Faltam testes longos de combate e de trajetória na feira.
@@ -18,7 +25,7 @@ Verificado no Edge o inventário de 41 espaços, a troca da tocha e a recarga da
 
 ## 0.1.4 · protótipo web
 
-- [x] Executar os 14 testes de terreno, malhas e comércio e gerar o HTML com os recursos locais.
+- [x] Executar os 17 testes de terreno, malhas, comércio e exploração e gerar o HTML com os recursos locais.
 - [x] Abrir o HTML offline no Edge, mudar para espanhol, visitar a vila, comprar duas vezes, conferir o saldo e selecionar o material com B.
 - [x] Testar em arquivo local e por HTTP no Edge com perfil descartável, verificar controles e inspecionar as capturas.
 - [x] Conferir geometria e contagens por quadro no [teste comparativo](web/README.md). Medir o mundo novo separadamente.

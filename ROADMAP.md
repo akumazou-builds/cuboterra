@@ -1,5 +1,7 @@
 # Próximos passos
 
+A primeira rota de exploração está jogável. Antes de fechar a 0.1.4, seguir o [roteiro de regressão](REGRESSAO_0.1.4.md), medir FPS e tempo de quadro com 16 chunks e repetir a sessão de rede em duas máquinas. Conferir especialmente o caminho a pé desde a mina em Sobrevivência e as falas em partida longa.
+
 Validar a entrada por convite individual entre dois PCs com Radmin VPN, incluindo uma reconexão do adaptador após iniciar o jogo.
 
 Comparar receitas, armaduras, navegação dos moradores e combates longos entre a edição Three.js e o executável.
