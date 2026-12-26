@@ -1,5 +1,13 @@
 # Histórico do Cuboterra
 
+## 0.1.4 · Mundo Vivo · Enseada · 26/12/2026
+
+- A enseada da ponte ganhou tartarugas observáveis, peixes e lanternas ao anoitecer. O diário e as estatísticas acompanham o progresso. Os efeitos têm chaves independentes.
+- Menus de nogueira, cobre e musgo. Mochila e receitas adaptáveis. Monitor explícito, dimensões limitadas à área útil e opções comuns sem redefinir a janela.
+- Atlas original com três resoluções, folhagens e flores redesenhadas, novos padrões de tronco, solo e minérios e ícones revisados. A seleção permanece depois de fechar o jogo.
+- Compras por lingotes de cobre e fundição nos dois motores. Transferências com Shift, divisão e distribuição com o botão direito. A fornalha web mantém entrada, combustível e saída no mundo.
+- Corrida só com direção. O Godot oferece a opção de continuar até parar. O histórico recupera o rascunho e Tab percorre as sugestões permitidas.
+
 ## 0.1.4 · Rota das Lanternas · 26/12/2026
 
 - Novo percurso solo com moinho de pás móveis, ponte iluminada, farol, cerejeira e câmara de cristais sobre cobre. As pás param com o efeito de partículas ambientais.

@@ -1,5 +1,7 @@
 # Cuboterra 0.1.4 · Mundo Vivo · 26/12/2026
 
+Consulte primeiro o [suplemento da Enseada](REGRESSAO_0.1.4_ENSEADA.md) para a revisão mais recente dos controles, das trocas, dos monitores e das texturas.
+
 **Ordem para a próxima rodada** — comece com R01, J01, M01 e M02 em cópias. Siga para D01 se o computador estiver estável. Compare D02 e D03. Termine com J02, J05, M03 e os idiomas. Interrompa a sessão diante de corrupção, encerramento inesperado ou instabilidade da máquina. Guarde o último save íntegro.
 
 ## Versões e escopo

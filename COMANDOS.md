@@ -2,7 +2,7 @@
 
 Open local chat with **T** or **/**. Use **/help** for available commands,
 **/help <command>** for usage, **Tab** to complete a permitted command name (including the `minecraft:` prefix), and the
-up/down arrows for history. The chat and its responses follow the selected
+up/down arrows for history. After the list appears, use Tab and Shift+Tab to cycle through matches. Down restores your draft at the end of history. The chat and its responses follow the selected
 game language. Command keywords stay the same across languages.
 
 | Command | Supported in Cuboterra |

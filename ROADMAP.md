@@ -1,5 +1,12 @@
 # Próximos passos
 
+## Depois da Enseada
+
+1. Repetir troca de 16, 32 e 64 px entre três monitores, com escalas de DPI diferentes e retirada física do monitor salvo.
+2. Comparar a rota da seed 121126 com 16 chunks em voo e na costa. Registrar tempo de quadro e memória por densidade.
+3. Validar convidado e anfitrião em PCs diferentes. Acompanhar a [regressão](REGRESSAO_0.1.4_ENSEADA.md) e a persistência de inventário.
+4. Aproximar o tempo de fundição e a grade de fabricação na web dos controles do Godot.
+
 A primeira rota de exploração está jogável. Antes de fechar a 0.1.4, seguir o [roteiro de regressão](REGRESSAO_0.1.4.md), medir FPS e tempo de quadro com 16 chunks e repetir a sessão de rede em duas máquinas. Conferir especialmente o caminho a pé desde a mina em Sobrevivência e as falas em partida longa.
 
 Validar a entrada por convite individual entre dois PCs com Radmin VPN, incluindo uma reconexão do adaptador após iniciar o jogo.

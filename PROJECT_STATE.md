@@ -1,5 +1,11 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+## Enseada · 26/12/2026
+
+Base local `4ca3b77` com as texturas, a janela, a vila e a enseada. Controles e inventário em `3aff467`. Consulte [resultados](REGRESSAO_0.1.4_ENSEADA.md) antes de exportar. A versão WebGL usa o mesmo catálogo, terreno, plano da rota e atlas básico. A física, a fabricação e os saves são próprios de cada motor.
+
+O gerador `tools/gen_assets.py --atlas-only` incorpora as três densidades desenhadas por `tools/materials.py`. O Godot mantém a grade lógica de 32 px para as máscaras da mão e muda o recurso de exibição já vinculado aos materiais. Os ícones em cache acompanham a seleção. Somente monitor, modo e resolução de janela provocam reposicionamento.
+
 A [Rota das Lanternas](REGRESSAO_0.1.4.md) compartilha as paradas e o prêmio em `assets/living/trail.json`. Gere as caixas e modelos com `node web/build-trail.mjs`. O gerador preserva os IDs e mantém os minérios raros em profundidade. A chave opcional `lanterns` usa os bits 1, 2 e 4 para as visitas e 8 para o resgate. No Godot, a rota vale nos mundos solo com `living_layout=1`. No navegador, cada slot tem progresso próprio.
 
 A verificação do Radmin em scripts/network/lan_session.gd consulta os IPv4 locais e as interfaces. No Windows, se o endereço não aparecer, a verificação consulta ipconfig e valida a associação local sem transmitir pacotes.

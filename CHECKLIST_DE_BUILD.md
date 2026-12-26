@@ -1,5 +1,13 @@
 # Verificações da build
 
+## Enseada · 26/12/2026
+
+- [x] Executar `check_input_014.gd`, `check_texture_sizes.gd`, `check_release.gd`, `check_market.gd` e `check_lantern_trail.gd` no pacote Windows em perfis descartáveis.
+- [x] Conferir monitor, arraste manual, tela cheia, resolução e opções comuns. Trocar 16, 32 e 64 px e confirmar restauração.
+- [x] Abrir a compilação independente do Edge. Dividir uma pilha, arrastar, transferir, fundir, reabrir baú e fornalha e conferir três observações.
+- [x] Repetir a LAN local com reinício e convidado novo.
+- [ ] Repetir a troca de texturas com os três monitores ativos ao mesmo tempo na build final. Testar DPI misto, Radmin em dois PCs e desempenho prolongado conforme o [roteiro](REGRESSAO_0.1.4_ENSEADA.md).
+
 ## Rota das Lanternas · 26/12/2026
 
 - [x] Revisar [cenários e resultados](REGRESSAO_0.1.4.md) com mundos temporários. Comparar 23 amostras do gerador nos dois motores.
@@ -25,7 +33,7 @@ Verificado no Edge o inventário de 41 espaços, a troca da tocha e a recarga da
 
 ## 0.1.4 · protótipo web
 
-- [x] Executar os 17 testes de terreno, malhas, comércio e exploração e gerar o HTML com os recursos locais.
+- [x] Executar os 23 testes de terreno, malhas, comércio, exploração e inventário e gerar o HTML com os recursos locais.
 - [x] Abrir o HTML offline no Edge, mudar para espanhol, visitar a vila, comprar duas vezes, conferir o saldo e selecionar o material com B.
 - [x] Testar em arquivo local e por HTTP no Edge com perfil descartável, verificar controles e inspecionar as capturas.
 - [x] Conferir geometria e contagens por quadro no [teste comparativo](web/README.md). Medir o mundo novo separadamente.

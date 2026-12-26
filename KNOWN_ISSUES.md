@@ -1,5 +1,13 @@
 # Limitações e riscos
 
+## Enseada · 26/12/2026
+
+Os cenários e medições estão no [relatório da Enseada](REGRESSAO_0.1.4_ENSEADA.md). O ensaio inicial passou nos três monitores após a correção. O Windows expôs um monitor na última exportação. Falta repetir a troca de densidade nos três simultaneamente, conferir DPI misto e desconexão física. O teste do monitor ausente usa uma origem salva inválida.
+
+O pacote PNG pessoal do Godot ainda usa entrada de 512 × 512. A densidade escolhida redimensiona esse conteúdo e a arte complementar gerada pelo jogo. O editor de personagem mantém a grade de pintura de 32 px. Os materiais de cor sólida não usam o atlas. Em 64 px, a textura ocupa quatro vezes a memória de pixels da opção de 32 px.
+
+Na web, a fundição ocorre pelo botão da receita. No Godot a fornalha avança com o tempo. A versão web mantém Shift para correr e receitas em lista. O teste LAN na mesma máquina deixa pendente uma partida Radmin entre dois PCs. A meta de 200 FPS em vista aérea segue sem aferição nesta rodada.
+
 Para conferir a Rota das Lanternas, use um mundo novo. Chunks já gravados podem manter o terreno anterior. O diário é uma atividade solo, indisponível no Espectador e nas salas LAN. As pás e os cristais são decorativos. Para removê-los, quebre o eixo de madeira ou o bloco de cobre correspondente. [O que foi validado nesta rodada](REGRESSAO_0.1.4.md).
 
 Um aviso sobre a ausência de IPv4 local 26.x ocorre antes da conexão ao anfitrião. A lista de endereços do Windows no computador visitante precisa conter um IPv4 26.x utilizável. A validação da sala entre dois computadores ainda está pendente.

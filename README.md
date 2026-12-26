@@ -1,5 +1,16 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+## Enseada das Tartarugas
+
+No Criativo, vá ao píer com **Alt+P**. Na web use **P**. Mire em cada uma das três tartarugas e veja o progresso em **J**. Volte ao anoitecer com **Alt+N** ou **N** na web para ver as lanternas. A enseada tem progresso próprio e preserva a recompensa da Rota das Lanternas.
+
+- Em **Configurações → Gráficos**, selecione o monitor e escolha texturas de **16 × 16**, **32 × 32** ou **64 × 64**. A troca é imediata. O padrão é 32. Em **Efeitos**, controle peixes e tartarugas, lanternas, pás do moinho e animações de animais.
+- No Godot, segure **Ctrl** com uma direção para correr. Em **Controles**, ative **Manter corrida até parar** para soltar Ctrl durante a corrida. Parar ou abrir um painel interrompe a corrida. No navegador, use **Shift** a pé.
+- **Shift + clique** transfere entre inventário e recipiente. Na fabricação, devolve o ingrediente ou retira lotes completos do resultado. Clique direito em uma pilha para pegar a metade maior. Com itens na mão, clique direito para depositar um ou arraste para distribuir um por espaço.
+- Negocie com **lingotes de cobre**. Funda o minério com carvão. No Godot, também é possível usar dois minérios em coluna na grade.
+
+[Ensaios, controles e verificações pendentes](REGRESSAO_0.1.4_ENSEADA.md)
+
 **Rota das Lanternas** · Crie um mundo solo com a semente `121126` e pressione **J**. Visite o Moinho das Flores, atravesse a ponte até o Farol da Sakura e siga as tochas da galeria de cobre até o Jardim de Cristais. Volte à praça da Vila das Flores e abra o diário para receber 12 lingotes de ferro. O prêmio fica guardado se faltar espaço.
 
 No Criativo, **Alt+M**, **Alt+L**, **Alt+C** e **Alt+H** levam às três paradas e à praça. Na web use **M**, **L**, **C** e **H**. [Resultados e retestes](REGRESSAO_0.1.4.md).
@@ -8,7 +19,7 @@ Na sala pelo Radmin VPN, o anfitrião informa o próprio IPv4 26.x em Criar. O v
 
 A web usa apenas Three.js. E abre a mochila, K troca a mão e Q interage. A pausa oferece três mundos locais. A luz de apoio só aparece na seed 121126 com --demo depois de -- no Godot ou ?demo=1 no HTML.
 
-Para conhecer a **Vila das Flores**, crie um mundo no Criativo, use **Alt+H** e caminhe até um dos moradores. Mire nele e use o botão direito. Iara, Bento e Luma têm cinco ofertas cada. Você começa com dois minérios de cobre. Duas trocas com a mesma pessoa liberam a oferta especial dela. Cada oferta volta a ter quatro unidades ao amanhecer.
+Para conhecer a **Vila das Flores**, crie um mundo no Criativo, use **Alt+H** e caminhe até um dos moradores. Mire nele e use o botão direito. Iara, Bento e Luma têm cinco ofertas cada. Você começa com dois lingotes de cobre. Duas trocas com a mesma pessoa liberam a oferta especial dela. Cada oferta volta a ter quatro unidades ao amanhecer.
 
 Pássaros pousam, bicam o chão e levantam voo quando você se aproxima. Coelhos circulam pela clareira. Em **Configurações → Efeitos** você pode desligar pássaros e pólen. Na [edição para navegador](web/README.md), tecle **H** para visitar a vila, **Q** para negociar e **E** para abrir a mochila.
 
@@ -229,11 +240,11 @@ Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos.
 
 | Ação | Tecla ou gesto |
 |---|---|
-| Andar, correr até parar, agachar | WASD, Ctrl, Shift |
+| Andar, correr, agachar | WASD, segurar Ctrl com direção, Shift |
 | Pular, nadar, sair pela margem de um bloco | Espaço, mantendo avanço na água |
 | Voar no Criativo, descer | Espaço duas vezes, Shift |
 | Acelerar o voo | Segurar Ctrl durante o movimento |
-| Fazer braçadas submerso | Segurar Ctrl com a cabeça debaixo d’água |
+| Fazer braçadas submerso | Segurar Ctrl e avançar com a cabeça debaixo d’água |
 | Quebrar ou atacar, usar ou colocar | Botão esquerdo, direito |
 | Abrir ou fechar inventário, alternar mão | E, K |
 | Alternar a mão sem mover itens | Shift + K |

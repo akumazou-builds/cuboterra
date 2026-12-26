@@ -1,6 +1,10 @@
 # Cuboterra 0.1.4 · Mundo Vivo no navegador
 
-E abre o inventário. K troca o item da mão esquerda. Q negocia. Clique em uma pilha e no destino para movê-la. O botão direito no destino separa parte da pilha. A pausa permite salvar em três mundos locais. Use ?demo=1 para habilitar a luz de apoio na seed 121126. Use **J** para consultar a Rota das Lanternas e receber o prêmio na praça.
+**P** leva ao píer. Observe as três tartarugas, pressione **J** para acompanhar o diário e **N** para ver a enseada à noite. Em **Esc → Opções**, selecione 16, 32 ou 64 px. O navegador guarda a escolha.
+
+Com o baú aberto, use Shift + clique para transferir nos dois sentidos. Na fornalha, envie minério e carvão, clique na receita e retire a saída. Shift + clique na receita processa lotes completos e tenta transferir o resultado. Se os três espaços estiverem vazios, a receita pode consumir os ingredientes da mochila diretamente. Esvazie o recipiente para quebrá-lo. [Resultados da rodada](../REGRESSAO_0.1.4_ENSEADA.md).
+
+E abre o inventário. K troca o item da mão esquerda. Q negocia. Clique em uma pilha e no destino para movê-la. O botão direito pega a metade maior da pilha ou deposita uma unidade. Arraste com ele para distribuir. A pausa permite salvar em três mundos locais. Use ?demo=1 para habilitar a luz de apoio na seed 121126. Use **J** para consultar a Rota das Lanternas e receber o prêmio na praça.
 
 A versão experimental usa Three.js r180 e WebGL 2. O arquivo `dist/index.html` contém jogo, texturas, biblioteca e gerador. Abra no navegador de um computador com mouse e teclado ou sirva o arquivo por HTTP. Funciona offline. O aplicativo do Godot e os mundos do jogador continuam separados.
 
@@ -8,7 +12,7 @@ O mundo tem 768 blocos de altura, de Y = −256 até 511. A clareira liga o chal
 
 ## Vila das Flores
 
-Use **H** e ande até um morador. Mire nele e use **Q** ou o botão direito. Cada pessoa oferece cinco trocas, com quatro unidades de cada por dia. Você começa com dois minérios de cobre. A segunda troca com a mesma pessoa libera a oferta especial. A primeira luz do dia repõe o estoque.
+Use **H** e ande até um morador. Mire nele e use **Q** ou o botão direito. Cada pessoa oferece cinco trocas, com quatro unidades de cada por dia. Você começa com dois lingotes de cobre. A segunda troca com a mesma pessoa libera a oferta especial. A primeira luz do dia repõe o estoque.
 
 As ofertas, a planta da vila e as falas vêm de `assets/living` no repositório. A pausa permite escolher português, inglês, espanhol ou chinês simplificado e ajustar os efeitos de animais e pólen. Os moradores da web permanecem nos pontos de venda. A mochila, o progresso e as trocas ficam no slot do navegador.
 
@@ -96,6 +100,6 @@ node bench/live.cjs --normal
 node bench/check.cjs
 ```
 
-Os 17 testes de dados validam geração, limites, caminho até Y = −225, minérios, acesso ao abrigo, ilhas, copas, água, lotes e trocas. O teste automatizado no Edge cobre as quatro vistas, dia e noite, voo, movimento, mouse capturado, quebra e colocação de bloco, pausa, efeitos, F3 e redimensionamento. A verificação da vila incluiu a troca para espanhol, duas compras com a Luma e a abertura da mochila com B. As capturas foram inspecionadas. Ainda falta avaliação humana da experiência.
+Os 23 testes de dados e inventário validam geração, limites, caminho até Y = −225, minérios, acesso ao abrigo, ilhas, copas, água, lotes e trocas. O teste automatizado no Edge cobre as quatro vistas, dia e noite, voo, movimento, mouse capturado, quebra e colocação de bloco, pausa, efeitos, F3 e redimensionamento. A verificação da vila incluiu a troca para espanhol, duas compras com a Luma e a abertura da mochila com B. As capturas foram inspecionadas. Ainda falta avaliação humana da experiência.
 
 Para distribuir apenas o jogo, copie `dist/index.html`. Não publique a pasta de testes, os perfis temporários ou a cena bruta.
