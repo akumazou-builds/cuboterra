@@ -26,6 +26,31 @@ func run() -> void:
     var id: String = saves.create_world("Teste da rota",121126,Ids.MODE_CREATIVE,0,6)
     var game = await load_game(id)
     var trail = game.lantern_trail
+    check(game.inventory.count_of(Ids.COPPER_INGOT)==2 and game.inventory.count_of(Ids.COPPER_ORE)==0,"boas-vindas com lingotes")
+    var settings = root.get_node("Settings")
+    settings.animate_animals = false
+    settings.coast_animals = false
+    game._visit_landmark(KEY_P)
+    await create_timer(.6).timeout
+    var cove = trail.get_child(0)
+    check(not cove.visible and game.meta.get("turtles",0)==0,"fauna desligada não concede avistamento")
+    settings.coast_animals = true
+    for i in 3:
+        var animal: Array = cove.DATA.turtles[i]
+        var t := i*2.1
+        var p := Vector3(animal[1]+cos(t)*.94,57.24,animal[2]+sin(t)*1.16)
+        var dir: Vector3 = (p-game.player.camera.global_position).normalized()
+        game.player.rotation.y = atan2(-dir.x,-dir.z)
+        game.player.head.rotation.x = asin(dir.y)
+        await create_timer(.4).timeout
+        check((int(game.meta.get("turtles",0))&(1<<i))!=0,"casco %d" % i)
+    game._visit_landmark(KEY_N)
+    await create_timer(.3).timeout
+    check(cove.multimesh.visible_instance_count>60,"lanternas após a terceira descoberta")
+    settings.sky_lanterns = false
+    await create_timer(.3).timeout
+    check(cove.multimesh.visible_instance_count==51,"remover só as lanternas")
+    game._visit_landmark(KEY_N)
     var mask := 0
     for code: int in [KEY_C,KEY_M,KEY_L]:
         game._visit_landmark(code)
@@ -75,6 +100,7 @@ func run() -> void:
     check(not paused and game.player.input_enabled,"fechar devolve o controle")
     check(trail.claim() and not trail.claim(),"entrega única")
     game = await load_game(id)
+    check(int(game.meta.get("turtles",0))==7,"observação persiste ao reabrir")
     check(game.inventory.count_of(Ids.IRON_INGOT)==12 and not game.lantern_trail.claim(),"12 lingotes ao reabrir, sem duplicação")
     game.queue_free()
     await process_frame

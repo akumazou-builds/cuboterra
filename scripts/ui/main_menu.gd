@@ -131,7 +131,7 @@ func _build_ui() -> void:
     _root.set_anchors_preset(Control.PRESET_FULL_RECT)
     layer.add_child(_root)
     var grad := Gradient.new()
-    grad.colors = PackedColorArray([Color(0.02, 0.05, 0.07, 0.9), Color(0.02, 0.05, 0.07, 0.0)])
+    grad.colors = PackedColorArray([Color(0.095, 0.056, 0.035, 0.9), Color(0.095, 0.056, 0.035, 0.0)])
     grad.offsets = PackedFloat32Array([0.0, 1.0])
     var gt := GradientTexture2D.new()
     gt.gradient = grad
@@ -155,6 +155,8 @@ func _build_ui() -> void:
     _screens["settings"] = _build_settings()
     for k in _screens:
         _root.add_child(_screens[k])
+    _root.resized.connect(_fit_screens)
+    _fit_screens.call_deferred()
     _version_label = UI.outlined(UI.label("",13,UI.TEXT_DIM),4)
     UI.place(_version_label,0.0,1.0,16.0,-30.0,400.0,-8.0)
     _root.add_child(_version_label)
@@ -219,6 +221,15 @@ func _refresh_locale() -> void:
         _refresh_worlds()
 
 
+func _fit_screens() -> void:
+    for key in ["main","worlds","create"]:
+        var panel: Control = _screens[key]
+        var room := _root.size-Vector2(50,60)
+        var fit := minf(1.0,minf(room.x/panel.size.x,room.y/panel.size.y))
+        panel.scale = Vector2.ONE*fit
+        panel.position = Vector2(minf(90,(_root.size.x-panel.size.x*fit)*.5),(_root.size.y-panel.size.y*fit)*.5).round()
+
+
 func _show_screen(screen_name: String) -> void:
     if screen_name != "create":
         _restore_create_draft()
@@ -226,6 +237,7 @@ func _show_screen(screen_name: String) -> void:
         _screens[k].visible = (k == screen_name)
     if screen_name == "worlds":
         _refresh_worlds()
+    _fit_screens.call_deferred()
 
 
 func _toast_msg(text: String) -> void:
@@ -237,6 +249,14 @@ func _toast_msg(text: String) -> void:
 func _menu_button(text: String, cb: Callable) -> Button:
     var b: Button = UI.button(text, 340.0, 50.0)
     b.add_theme_font_size_override("font_size", 20)
+    b.focus_mode = Control.FOCUS_ALL
+    b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+    var glyphs := {"Jogar":0,"Multiplayer local":55,"Personalizar personagem":128,"Configurações":52,"Sair":33}
+    b.icon = preload("res://scripts/voxel/texture_atlas.gd").icon(glyphs.get(text,0))
+    b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    b.add_theme_constant_override("h_separation",16)
+    if text=="Jogar":
+        UI.primary(b)
     b.pressed.connect(cb)
     b.pressed.connect(func() -> void: Sfx.play("click", -4.0))
     return b
@@ -302,7 +322,7 @@ func _build_create() -> Control:
     var box := VBoxContainer.new()
     box.add_theme_constant_override("separation", 12)
     panel.add_child(box)
-    box.add_child(UI.label("Criar mundo", 30, UI.AMBER))
+    UI.banner(box,"Criar mundo",0)
     _name_edit = LineEdit.new()
     _name_edit.placeholder_text = "Novo mundo"
     _name_edit.max_length = 32
@@ -354,6 +374,7 @@ func _build_create() -> Control:
     var btns := HBoxContainer.new()
     btns.add_theme_constant_override("separation", 14)
     var ok: Button = UI.button("Criar mundo", 220.0, 46.0)
+    UI.primary(ok)
     ok.pressed.connect(_on_create_confirm)
     btns.add_child(ok)
     var back: Button = UI.button("Voltar", 160.0, 46.0)
@@ -401,9 +422,9 @@ func _build_worlds() -> Control:
     var header := HBoxContainer.new()
     box.add_child(header)
     var title := UI.label("Jogar", 30, UI.AMBER)
-    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    header.add_child(title)
+    UI.heading(header,title,0)
     var create := UI.button("Criar mundo", 200.0, 44.0)
+    UI.primary(create)
     create.pressed.connect(func(): _show_screen("create"))
     header.add_child(create)
     box.add_child(UI.label("Mundos salvos", 17, UI.TEXT_DIM))
@@ -570,7 +591,8 @@ func _restore_create_draft() -> void:
 
 func _build_settings() -> Control:
     var sp: PanelContainer = SettingsPanel.new()
-    UI.place(sp, 0.0, 0.5, 90.0, -270.0, 800.0, 270.0)
+    sp.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    sp.grow_vertical = Control.GROW_DIRECTION_BOTH
     sp.closed.connect(func() -> void: _show_screen("main"))
     return sp
 

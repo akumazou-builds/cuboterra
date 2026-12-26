@@ -70,14 +70,16 @@ func _init(px: float = 44.0, hotkey: int = 0) -> void:
     _bar_fill.size = Vector2(px - 12.0, 2.0)
     _bar_fill.visible = false
     add_child(_bar_fill)
+    mouse_entered.connect(queue_redraw)
+    mouse_exited.connect(queue_redraw)
     if hotkey > 0:
         _setup_quick_slot(hotkey)
 
 
 func _setup_quick_slot(hotkey: int) -> void:
-    _quick_normal = UI.box(Color("#1c292c"), Color("#425654"), 1)
+    _quick_normal = UI.box(Color("#38291d"), Color("#86603f"), 1)
     _quick_normal.set_corner_radius_all(6)
-    _quick_selected = UI.box(Color("#3d4435"), UI.AMBER, 2)
+    _quick_selected = UI.box(Color("#665128"), UI.AMBER, 2)
     _quick_selected.set_corner_radius_all(6)
     _hotkey = UI.outlined(UI.label(str(hotkey), 10, UI.TEXT_DIM), 2)
     _hotkey.position = Vector2(6, 3)
@@ -100,11 +102,14 @@ func _draw() -> void:
         if selected:
             draw_line(Vector2(size.x * 0.36, 3.0), Vector2(size.x * 0.64, 3.0), UI.AMBER, 2.0)
         return
-    draw_rect(r, Color(0.04, 0.07, 0.09, 0.88))
-    if selected:
+    var hover := mouse_filter!=MOUSE_FILTER_IGNORE and r.has_point(get_local_mouse_position())
+    draw_rect(r,Color("#5a482a") if hover else Color("#34281e"))
+    draw_rect(Rect2(2,2,size.x-4,3),Color("#211911"))
+    draw_rect(Rect2(2,size.y-5,size.x-4,3),Color("#63482e"))
+    if selected or hover:
         draw_rect(r.grow(-1.0), UI.AMBER, false, 3.0)
     else:
-        draw_rect(r.grow(-1.0), Color(0.28, 0.40, 0.36), false, 2.0)
+        draw_rect(r.grow(-1.0), Color("#7b5938"), false, 2.0)
 
 
 func set_selected(v: bool) -> void:

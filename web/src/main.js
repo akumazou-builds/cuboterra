@@ -8,12 +8,24 @@ import { createStage } from './render.js';
 import { createWorld } from './world.js';
 import { createPlayer, locations } from './player.js';
 import { addLife } from './life.js';
+import {addCove,watchCount} from './cove.js';
 import { addTrail } from './trail.js';
 import { names, tiles, solid } from './blocks.js';
 
 const $=id=>document.getElementById(id);
 const canvas=document.querySelector('canvas');
-const settings=['wave','life','cutout','wind','animals','reflect'];
+const atlases=ATLASES;
+const textureKey='cuboterra.web.textureSize';
+async function decodeAtlas(size) {
+    const image=new Image();
+    image.src=atlases[size];
+    await image.decode();
+    return image;
+}
+function paintIcons(size) {
+    document.documentElement.style.setProperty('--atlas','url("'+atlases[size]+'")');
+}
+const settings=['wave','life','cutout','wind','animals','reflect','coast','skyLamps','motion','sails'];
 let stopped=false;
 function fail(message) {
     stopped=true;
@@ -25,7 +37,7 @@ function icon(tile,side=tile,flat=false) {
     const element=document.createElement('span');
     element.className=flat?'tool':'cube';
     function paint(node,n) {
-        node.style.backgroundImage='url("'+ATLAS+'")';
+        node.style.backgroundImage='var(--atlas)';
         node.style.backgroundSize='1600% 1600%';
         node.style.backgroundPosition=(n%16)*100/15+'% '+Math.floor(n/16)*100/15+'%';
     }
@@ -38,10 +50,30 @@ function icon(tile,side=tile,flat=false) {
     return element;
 }
 async function boot() {
-    const image=new Image();
-    image.src=ATLAS;
-    await image.decode();
-    const stage=createStage(canvas,image);
+    const picker=$('textureSize');
+    let textureSize=32, request=0;
+    try {
+        const stored=Number(localStorage.getItem(textureKey));
+        if(Object.hasOwn(atlases,stored)) textureSize=stored;
+    } catch {}
+    picker.value=String(textureSize);
+    const stage=createStage(canvas,await decodeAtlas(textureSize));
+    paintIcons(textureSize);
+    picker.onchange=async()=>{
+        const current=++request, size=Number(picker.value);
+        if(size===textureSize) return;
+        try {
+            const image=await decodeAtlas(size);
+            if(current!==request) return;
+            stage.setAtlas(image);
+            textureSize=size;
+            paintIcons(size);
+            try { localStorage.setItem(textureKey,String(size)); } catch {}
+        } catch(error) {
+            if(current===request) picker.value=String(textureSize);
+            console.error(error);
+        }
+    };
     const {camera,scene,renderer,uniforms}=stage;
     renderer.debug.onShaderError=(gl,program,v,f)=>fail(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f));
     canvas.addEventListener('webglcontextlost',()=>fail(tr('A conexão com a GPU foi perdida. Recarregue a página.')));
@@ -56,9 +88,9 @@ async function boot() {
     const life=addLife(stage,world);
     const p=camera.position;
     const inv=inventory(saved?.slots),slots=inv.slots;
-    if(!saved)[[12,2],[276,1],[267,1],[24,8],[15,12],[263,4],[361,1],[362,12],[371,1]].forEach(([id,n],i)=>slots[i]=stack(id,n));
+    if(!saved)[[260,2],[276,1],[267,1],[24,8],[15,12],[263,4],[361,1],[362,12],[371,1]].forEach(([id,n],i)=>slots[i]=stack(id,n));
     let selected=0,notice,paused=false,playing=false,day=true,activeLife=true,location='inicio';
-    let collecting=0,placed=0;
+    let collecting=saved?.collected??0,placed=saved?.placed??0;
     const actors=addActors(stage,world,people);
     const market=createMarket(people,inv,saved);
     const game=adventure(stage,world,inv,saved,icon,say),state=game.state;
@@ -68,7 +100,7 @@ async function boot() {
         if(!playing)return;
         try{
             if(readonly)throw Error();
-            writeSave(key,{...state,seed:121126,version:1,slots,selected,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
+            writeSave(key,{...state,collected:collecting,placed,seed:121126,version:1,slots,selected,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
                 location,flying:player.flying,free:[...market.creative],edits:[...world.edits],stalls:market.stalls,
                 villagers:actors.residents.map(v=>v.toArray()),enemies:game.enemies()});
             if(manual)$('save').textContent=tr('Jogo salvo.');
@@ -86,6 +118,8 @@ async function boot() {
     }
     $('closeBag').onclick=()=>bag(false);
     state.lanterns=saved?.lanterns??0;
+    state.turtles=saved?.turtles??0;
+    const cove=addCove(stage,world,state,{say,tr,commit:save});
     const trail=addTrail(stage,world,state,inv,{say,tr,commit(){refreshBag();save()},pause(open){
         paused=open;
         player.keys.clear();
@@ -142,7 +176,18 @@ async function boot() {
         canvas.focus();
         try { canvas.requestPointerLock()?.catch(()=>say(tr('Use as setas para olhar ao redor'))); } catch {}
     }
+    function records(){
+        const total=watchCount;
+        const stats=[['Itens recolhidos',collecting],['Blocos colocados',placed],
+            ['Rota das Lanternas',total(state.lanterns)+' / 3'],['Enseada das Tartarugas',total(state.turtles)+' / 3']];
+        $('records').replaceChildren(...stats.map(([label,value])=>{
+            const row=document.createElement('div'),num=document.createElement('b');
+            row.className='record';row.textContent=tr(label);num.textContent=value;
+            row.append(num);return row;
+        }));
+    }
     function pause(value) {
+        if(value)records();
         paused=value;
         $('pause').hidden=!paused;
         player.keys.clear();
@@ -218,7 +263,7 @@ async function boot() {
         player.keys.add(k);
         if(e.repeat) return;
         if(k==='KeyJ'){trail.open();return}
-        const place={KeyI:'ilha',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila',KeyM:'moinho',KeyL:'farol',KeyC:'jardim'}[k];
+        const place={KeyI:'ilha',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila',KeyM:'moinho',KeyL:'farol',KeyC:'jardim',KeyP:'enseada'}[k];
         if (place) go(place);
         if (k==='KeyN') {day=!day;state.hour=day?9:21;if(day)market.dawn();say(tr(day?'Amanhecer':'Anoitecer'))}
         if (k==='KeyF') say(tr(player.toggle()?'Voo · Espaço para subir, Shift para descer':'A pé'));
@@ -230,6 +275,7 @@ async function boot() {
     });
     window.addEventListener('keyup',e=>player.keys.delete(e.code));
     translateUI(()=>{
+        records();
         $('place').textContent=tr(locations[location][6]);
         refreshBag();
         if(playing) select(selected);
@@ -246,9 +292,9 @@ async function boot() {
     let last=performance.now(),stamp=last,frames=0,fps=0;
     function report() {
         const {calls,triangles}=renderer.info.render;
-        return {location,x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
+        return {textureSize,location,x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
-            demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[12]};
+            demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};
     }
     window.cuboterra={report};
     function tick(now) {
@@ -281,11 +327,12 @@ async function boot() {
         uniforms.waterline.value=Number(world.block(Math.floor(p.x),Math.floor(p.y),Math.floor(p.z))===23);
         uniforms.depth.value=Math.min(1,Math.max(0,(61-p.y)/16));
         life(uniforms.clock.value,activeLife,$('animals').checked);
-        trail.tick(dt,activeLife);
-        actors.update(uniforms.clock.value,$('animals').checked,state.hour);
+        trail.tick(dt,$('sails').checked);
+        cove(dt,$('coast').checked,$('motion').checked,$('skyLamps').checked,day);
+        actors.update(uniforms.clock.value,$('animals').checked,state.hour,$('motion').checked);
         const target=actors.focus();
         const tip=target>=0?'Q · '+tr('Falar com')+' '+people[target].name:tr(names[slots[selected]?.id]??'Mão');
-        if($('tip').textContent!==tip && (document.pointerLockElement===canvas || target>=0 || $('tip').textContent.startsWith('E · '))) $('tip').textContent=tip;
+        if($('tip').textContent!==tip && (document.pointerLockElement===canvas || target>=0 || $('tip').textContent.startsWith('Q · '))) $('tip').textContent=tip;
         stage.reflect($('reflect').checked);
         renderer.render(scene,camera);
         frames++;

@@ -87,7 +87,9 @@ void fragment() {
     vec2 world_uv = !flower && UV.x > 1.5 ? world_position.xz
         : (UV.x < 0.5 ? vec2(world_position.z, -world_position.y) : vec2(world_position.x, -world_position.y));
     // Derivar antes de fract e do descarte evita faixas nas bordas dos blocos.
-    float lod = tile_lod(world_uv * 31.0);
+    float width_px = float(textureSize(atlas,0).x);
+    float span = width_px/16.0 - 1.0;
+    float lod = tile_lod(world_uv * span);
 #ifndef OUTSIDE_MASK
     vec2 owner = world_position.xz;
     if (UV.x < 0.5) {
@@ -105,7 +107,7 @@ void fragment() {
     vec2 projected = fract(world_uv);
     int tile = int(COLOR.a * 255.0 + 0.5) + (UV.y >= 31.5 ? 256 : 0);
     vec2 atlas_offset = vec2(float(tile % 16), float(tile / 16)) / 16.0;
-    vec2 sample_uv = atlas_offset + (vec2(0.5) + projected * 31.0) / 512.0;
+    vec2 sample_uv = atlas_offset + (vec2(0.5) + projected * span) / width_px;
     float dist = length(VERTEX);
     float detail = 1.0 - smoothstep(208.0, 768.0, dist);
     vec4 sample_color = vec4(1.0);

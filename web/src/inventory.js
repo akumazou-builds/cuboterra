@@ -2,7 +2,7 @@ import {names,tiles} from './blocks.js';
 
 export const extras={
     25:['Bancada',29],26:['Fornalha',31],27:['Baú',33],
-    256:['Graveto',48],258:['Lingote de ferro',50],263:['Maçã',55],264:['Carne crua',56],265:['Carne assada',57],
+    256:['Graveto',48],258:['Lingote de ferro',50],260:['Lingote de cobre',52],263:['Maçã',55],264:['Carne crua',56],265:['Carne assada',57],
     267:['Picareta de madeira',59,60],268:['Picareta de pedra',60,132],269:['Picareta de ferro',61,250],
     276:['Espada de madeira',68,60],277:['Espada de pedra',69,132],278:['Espada de ferro',70,250],
     287:['Capacete de ferro',132,100],288:['Peitoral de ferro',133,140],289:['Calças de ferro',134,120],290:['Botas de ferro',135,90],
@@ -17,7 +17,7 @@ export const recipes=[
     [361,1,[[256,3],[16,3]]],[362,6,[[256,2],[5,1]]],[371,1,[[15,6],[258,1]]],
     ...[5,8,7,4].map((n,i)=>[287+i,1,[[258,n]]])
 ];
-export const smelting=[[258,1,[[9,1],[8,1]]],[265,1,[[264,1],[8,1]]],[20,2,[[4,2],[8,1]]]];
+export const smelting=[[260,1,[[12,1],[8,1]]],[258,1,[[9,1],[8,1]]],[265,1,[[264,1],[8,1]]],[20,2,[[4,2],[8,1]]]];
 export const limit=id=>extras[id]?.[2]?1:64;
 export const stack=(id,n=1)=>({id,n,hp:extras[id]?.[2]||0});
 export const fits=(i,id)=>i<37 || i-37===id-287;

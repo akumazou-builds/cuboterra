@@ -75,6 +75,33 @@ for(let x=24;x<=73;x++){
         }
     }
 }
+// Abertura do guarda-corpo ao norte da ponte e descida para o píer.
+box(0,54,62,31,56,64,31);
+for(let z=30;z>=23;z--){
+    const y=57+Math.floor((z-23)/2);
+    box(15,54,y,z,56,y,z);
+    for(const x of [53,57]){
+        box(64,x,y,z,x,y+1,z);
+        if(z%3===0)box(14,x,44,z,x,y-1,z);
+    }
+}
+box(15,51,57,20,59,57,23);
+for(const x of [51,59]){
+    for(const z of [20,23]){
+        box(14,x,44,z,x,58,z);
+        box(24,x,59,z);
+    }
+    box(64,x,58,21,x,58,22);
+}
+for(const x of [52,58]){
+    box(64,x,58,23,x,61,23);
+    box(24,x,62,23);
+}
+box(64,53,61,23,57,61,23);
+box(66,52,62,24,58,62,24);
+box(66,52,62,22,58,62,22);
+box(66,51,63,23,59,63,23);
+
 // Farol, balcão envidraçado e cerejeira inclinada sobre a enseada.
 oct(0,78,62,35,9,30);
 oct(65,78,47,35,7,14);

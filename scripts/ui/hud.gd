@@ -125,7 +125,7 @@ func _build() -> void:
     backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
     backing.position = Vector2(-8, -8)
     backing.size = Vector2(total_w + 16, SLOT_PX + 16)
-    var frame: StyleBoxFlat = UI.box(Color(0.07, 0.105, 0.12, 0.94), Color("#65776d"), 1)
+    var frame: StyleBoxFlat = UI.box(Color("#231b14ed"), Color("#ad7949"), 2)
     frame.set_corner_radius_all(11)
     frame.shadow_color = Color(0.0, 0.0, 0.0, 0.40)
     frame.shadow_size = 5
@@ -211,7 +211,7 @@ func _build_experience() -> void:
     _xp_bar.name = "ExperienceProgress"
     _xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _xp_bar.show_percentage = false
-    _xp_bar.add_theme_stylebox_override("background", UI.box(Color("#18252a"), Color("#10181d"), 1, 1))
+    _xp_bar.add_theme_stylebox_override("background", UI.box(Color("#30271d"), Color("#181109"), 1, 1))
     _xp_bar.add_theme_stylebox_override("fill", UI.box(Color("#9bd366"), Color("#5b8a4a"), 1, 1))
     UI.place(_xp_bar, 0.5, 1.0, -54.0, -82.0, 54.0, -76.0)
     add_child(_xp_bar)

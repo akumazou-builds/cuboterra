@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cuboterra · Mundo Vivo</title>
 <style>
-:root{--ink:#17292b;--cream:#fff6d8;--gold:#ffe39b;--mint:#c0f496;--s:clamp(34px,5.6vw,59px)}
+:root{--ink:#2b231b;--cream:#fff6d8;--gold:#ffc575;--mint:#c4da89;--s:clamp(34px,5.6vw,59px)}
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;user-select:none;font:600 14px 'Segoe UI',sans-serif;color:var(--cream);background:#243e45}
 canvas,#screen,#loading,#pause{position:fixed;inset:0;width:100%;height:100%}
@@ -15,12 +15,12 @@ canvas{outline:0;cursor:crosshair}
 #brand strong{font:900 22px/1.05 'Arial Black','Segoe UI',sans-serif;letter-spacing:.065em;color:#fffae8;text-shadow:0 3px 0 #213a42,2px 2px 0 #213a42,-1px -1px #213a42}
 #brand small{display:block;margin-top:5px;letter-spacing:.17em;font:bold 11px monospace;color:#fff0c0}
 #status{position:absolute;right:24px;top:24px;display:flex;align-items:center;gap:10px}
-#stats,#gear,#help{background:#13252cca;border:2px solid #ffffff4d;box-shadow:0 3px 0 #12242cc7;padding:8px 12px;border-radius:5px;color:#fffce6}
+#stats,#gear,#help{background:#24190fe0;border:2px solid #ffffff4d;box-shadow:0 3px 0 #12242cc7;padding:8px 12px;border-radius:5px;color:#fffce6}
 #stats{font:bold 14px monospace}
 button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}
 #gear,#help{height:37px;min-width:38px;padding:4px 8px;font-size:19px}
 #help{position:absolute;right:25px;bottom:30px}
-#gear:hover,#help:hover{background:#365653}
+#gear:hover,#help:hover{background:#77512e}
 #debug{position:absolute;top:78px;right:24px;text-align:right;font:14px/1.65 Consolas,monospace;background:#10232ddb;padding:10px 14px}
 #aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 1px #13252c)}
 #aim:before,#aim:after{content:'';background:white;position:absolute;left:-8px;top:-1px;width:16px;height:2px}
@@ -28,10 +28,10 @@ button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}
 #location{position:absolute;left:26px;bottom:29px;font:bold 13px/1.65 Consolas,monospace}
 #location strong{display:block;font-size:16px;font-family:'Segoe UI',sans-serif}
 #tools{position:absolute;left:50%;bottom:23px;transform:translateX(-50%);text-align:center}
-#tip,#notice{white-space:nowrap;display:inline-block;margin-bottom:11px;padding:6px 12px;background:#0c2129b8;border-radius:4px;font-size:13px}
+#tip,#notice{white-space:nowrap;display:inline-block;margin-bottom:11px;padding:6px 12px;background:#302013db;border-radius:4px;font-size:13px}
 #notice{position:absolute;top:17%;left:50%;transform:translateX(-50%);font-size:17px}
-#bar{display:flex;gap:3px;padding:5px;background:#17212bdd;box-shadow:0 4px #131927;border-radius:5px}
-.slot{width:var(--s);height:var(--s);position:relative;background:linear-gradient(#6c6556cc,#494b42cc);border:2px solid #958c78;border-bottom:4px solid #302f2c;box-shadow:inset 0 2px #ffffff24;display:grid;place-items:center}
+#bar{display:flex;gap:3px;padding:5px;background:#261b10eb;box-shadow:0 4px #130f0b;border-radius:5px}
+.slot{width:var(--s);height:var(--s);position:relative;background:linear-gradient(#463423,#31251c);border:2px solid #795637;border-bottom:4px solid #201810;box-shadow:inset 0 2px #ffffff24;display:grid;place-items:center}
 .slot.active{border-color:#fff3ae;outline:2px solid #ffcb6b;background:#947646;z-index:2;transform:translateY(-4px)}
 .slot label{position:absolute;top:0;left:3px;font:bold 11px monospace;color:#fff5cf}
 .cube,.tool{width:calc(var(--s)*.55);height:calc(var(--s)*.55);position:relative;display:block;filter:drop-shadow(0 3px 1px #14191166)}
@@ -41,28 +41,28 @@ button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}
 .cube i:nth-child(2){top:26%;left:-2%;transform:matrix(.52,.26,0,.63,0,0);filter:brightness(.86)}
 .cube i:nth-child(3){top:52%;transform:matrix(.52,-.26,0,.63,0,0);filter:brightness(.65)}
 #brand .cube{width:39px;height:39px}
-#pause,#loading{display:grid;place-items:center;background:#1025308c;backdrop-filter:blur(6px);z-index:3}
+#pause,#loading{display:grid;place-items:center;background:#190e07a6;backdrop-filter:blur(6px);z-index:3}
 [hidden]{display:none!important}
-article{width:min(450px,95vw);background:var(--ink);padding:23px 26px;box-shadow:0 6px #0c161b;border:3px solid #758477;border-radius:7px;max-height:95vh;overflow:auto}
+article{width:min(450px,95vw);background:var(--ink);padding:23px 26px;box-shadow:0 6px #160e07;border:3px solid #a46f42;border-radius:7px;max-height:95vh;overflow:auto}
 h1{font-size:25px;letter-spacing:.02em;margin:0 0 8px}
 article small{color:var(--mint);font:bold 12px monospace;letter-spacing:.09em}
-article p{line-height:1.55;color:#dbdfdb}
+article p{line-height:1.55;color:#e3d1b2}
 article label{display:flex;justify-content:space-between;border-top:1px solid #ffffff26;padding:7px 0}
 input{accent-color:var(--mint);width:17px;height:17px}
 nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
-article button{padding:9px;background:#39534e;border:1px solid #6d887e;border-bottom:3px solid #0b1b1c;border-radius:4px}
+article button{padding:9px;background:#483629;border:1px solid #926943;border-bottom:3px solid #21180f;border-radius:4px}
 article button:hover{filter:brightness(1.2)}
-#resume{background:var(--mint);color:#142c28;width:100%;margin-top:9px}
-#progress{height:7px;background:#10212a;margin:14px auto;width:100%}
+#resume{background:var(--mint);color:#282014;min-width:135px;float:right}
+#progress{height:7px;background:#1c150e;margin:14px auto;width:100%}
 #progress i{display:block;background:var(--mint);height:7px;width:0}
 @media(max-width:900px){#location{top:80px;bottom:auto}#brand{left:16px}#help{bottom:108px;right:18px}#tip{font-size:11px}#status{right:15px}}
 @media(max-width:540px){#brand strong{font-size:15px}#brand small{font-size:8px}#brand .cube{display:none}#location{display:none}#tip{white-space:normal}#debug{font-size:11px}#bar{gap:1px}}
-#journal,#market{position:fixed;inset:0;background:#0b1826a6;display:grid;place-items:center;z-index:4}
+#journal,#market{position:fixed;inset:0;background:#1b1109ad;display:grid;place-items:center;z-index:4}
 #journal article{width:min(570px,96vw)}
 #trailTitle{font-size:22px;white-space:pre-wrap;color:var(--gold)}
-#journal section{display:grid;gap:6px;background:#203739;padding:12px 14px;margin-bottom:8px;border-left:3px solid var(--gold);font-size:15px}
+#journal section{display:grid;gap:6px;background:#3e3023;padding:12px 14px;margin-bottom:8px;border-left:3px solid var(--gold);font-size:15px}
 #journal strong{color:var(--gold);white-space:pre-wrap}
-#journal section.found{background:#254142;border-color:var(--mint)}
+#journal section.found{background:#4a3a28;border-color:var(--mint)}
 #journal .found strong,#trailNote{color:var(--mint)}
 #journal footer{display:flex;gap:10px}
 #journal button{flex:1}
@@ -74,25 +74,52 @@ article button:hover{filter:brightness(1.2)}
 #market h1{color:var(--gold);margin:0}
 #market #rank{color:var(--mint)}
 #market #line{min-height:2em;line-height:1.5}
-#market .deal{padding:10px 12px;margin-bottom:6px;background:#254142;display:grid;align-items:center;gap:8px;grid-template-columns:1fr 20px 1fr 38px 166px}
-#market .deal:nth-child(even){background:#203739}
+#market .deal{padding:10px 12px;margin-bottom:6px;background:#4a3a28;display:grid;align-items:center;gap:8px;grid-template-columns:1fr 20px 1fr 38px 166px}
+#market .deal:nth-child(even){background:#3e3023}
 #market .deal button:not(:disabled){background:var(--mint);color:var(--ink)}
-#market .deal button:disabled{cursor:default;color:#a6bdb8}
-#market small{display:block;font-size:12px;color:#b8ceca;letter-spacing:0}
+#market .deal button:disabled{cursor:default;color:#c7b392}
+#market small{display:block;font-size:12px;color:#e4d1ac;letter-spacing:0}
 #market .item{display:flex;align-items:center;gap:10px}
 #market .item span{flex:none}
 #market footer{margin-top:14px}
 #market footer small{margin-right:auto}
-#lang{background:#264144;color:white;border:1px solid #9fbea4;padding:6px}
+#lang{background:#32271b;color:white;border:1px solid #977246;padding:6px}
 @media(max-width:660px){#market .deal{font-size:12px;grid-template-columns:1fr 1fr;gap:4px}
 #market .deal b{display:none}#market article{padding:12px;--s:36px}}
-#inventory{position:fixed;inset:0;background:#04141daa;display:grid;place-items:center;z-index:5}
+#inventory{position:fixed;inset:0;background:#180f09b3;display:grid;place-items:center;z-index:5}
 #inventory article{width:min(920px,98vw);--s:clamp(25px,5vw,50px)}
 #pack{display:flex;gap:18px;flex-wrap:wrap}#grid{display:grid;grid-template-columns:repeat(9,var(--s));gap:3px}
 #grid strong{grid-column:1/-1;padding:7px;color:var(--gold)}
 .slot small{position:absolute;bottom:1px;right:2px;color:white;text-shadow:1px 1px black}
 #recipes{flex:1;min-width:200px;display:grid;gap:4px;overflow:auto;max-height:390px}#recipes button{text-align:left;font-size:13px}#recipes button:disabled{opacity:.52}
-#vitals{margin:6px auto;color:#ffdeb1;text-shadow:1px 1px #222}#closeBag{float:right}#worldSlot{background:#274448;color:white}
+#vitals{margin:6px auto;color:#ffdeb1;text-shadow:1px 1px #222}#closeBag{float:right}#worldSlot{background:#433120;color:white}
+#pause article{width:min(920px,96vw);scrollbar-color:#ab7746 var(--ink)}
+#pause h1,#inventory h1{color:var(--cream);margin:6px 0 15px}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.columns h2,#recipes h2{font-size:16px;letter-spacing:.04em;margin:0 0 10px;color:var(--gold)}
+.columns p{font-size:13px;margin:6px 0 12px}
+.columns label,.record{background:#382d21;padding:9px 12px;gap:12px;align-items:center;margin-bottom:3px;border:0;font-size:14px}
+.columns label:nth-child(odd),.record:nth-child(even){background:#433326}
+.record{display:flex;justify-content:space-between}.record b{color:var(--mint)}
+#pause nav{margin:10px 0 18px;gap:6px}
+#pause nav button{text-align:left;font-size:13px;padding:8px 11px}
+#pause nav button:last-child{grid-column:1/-1}
+#save{margin:6px 0;width:100%}
+@media(min-width:741px) and (max-height:800px){#pause article{padding:14px 20px}.columns label,.record{padding:5px 10px}.columns p{margin:5px 0}#pause nav{gap:4px;margin-bottom:10px}#pause nav button{padding:7px 9px}}
+#resume{padding:12px;font-weight:bold}
+#grid .slot{border-radius:3px;padding:0;box-shadow:inset 0 3px #211911}
+#grid .slot.active{outline:2px solid var(--gold);background:#796036}
+#grid .slot:hover{border-color:var(--gold)}
+#recipes{grid-auto-rows:min-content;scrollbar-color:#ab7746 var(--ink)}
+#recipes button{display:flex;align-items:center;gap:12px;min-height:45px}
+#recipes button span{flex:none;--s:29px}#recipes h2{position:sticky;top:0;padding:8px;background:var(--ink);z-index:1}
+#pause input{appearance:none;cursor:pointer;width:38px;height:22px;border:1px solid #a37d53;border-radius:4px;background:#201810;flex-shrink:0;margin:0}
+#pause input:before{content:"";display:block;width:14px;height:14px;margin:3px;background:#a4967f;border-radius:2px}
+#pause input:checked{background:#54633c;border-color:var(--mint)}
+#pause input:checked:before{background:#fff2cc;transform:translateX(16px)}
+article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:740px){.columns{grid-template-columns:1fr;gap:12px}article{padding:14px}#inventory article{--s:clamp(24px,9vw,47px)}#recipes{max-height:260px}}
+@media(max-width:580px){#trailKey{position:fixed;top:70px;right:14px}#inventory article{--s:calc((96vw - 56px)/9)}}
 </style>
 </head>
 <body>
@@ -114,19 +141,25 @@ article button:hover{filter:brightness(1.2)}
 <div id="deals"></div><footer><small>Estoque renovado ao amanhecer.</small><button id="chat">Conversar</button><button id="back">Voltar</button></footer>
 </article></div>
 <div id="pause" hidden><article>
-<small>CUBOTERRA &nbsp; / &nbsp; MUNDO VIVO</small><h1>Pausa</h1>
+<button id="resume">Continuar</button><small>CUBOTERRA &nbsp; / &nbsp; MUNDO VIVO</small><h1>Pausa</h1>
+<div class="columns"><section><h2>Controles</h2>
 <p>WASD para andar, Espaço para pular, Shift para correr. F ativa o voo. Suba com Espaço e desça com Shift.</p>
 <p>E · Inventário   /   K · Mão esquerda   /   Q · Usar</p>
-<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button></nav>
+<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button><button data-go="enseada">P · Enseada das Tartarugas</button></nav>
+<h2>Estatísticas</h2><div id="records"></div></section><section><h2>Opções</h2>
 <label>Idioma<select id="lang"><option value="pt_BR">Português</option><option value="en">English</option><option value="es">Español</option><option value="zh_CN">简体中文</option></select></label>
+<label>Resolução das texturas<select id="textureSize"><option value="16">16 × 16</option><option value="32" selected>32 × 32</option><option value="64">64 × 64</option></select></label>
 <label>Folhas com transparência<input type="checkbox" id="cutout" checked></label>
 <label>Borboletas, pétalas e vaga-lumes<input type="checkbox" id="life" checked></label>
 <label>Animais e pólen<input type="checkbox" id="animals" checked></label>
+<label>Tartarugas e peixes<input id="coast" type="checkbox" checked></label>
+<label>Movimento dos animais<input id="motion" type="checkbox" checked></label>
+<label>Lanternas da enseada<input id="skyLamps" type="checkbox" checked></label>
+<label>Pás do moinho<input id="sails" type="checkbox" checked></label>
 <label>Movimento da água<input type="checkbox" id="wave" checked></label>
 <label>Reflexos na água<input type="checkbox" id="reflect" checked></label>
 <label>Vento e movimento das nuvens<input type="checkbox" id="wind" checked></label>
-<label>121126<select id="worldSlot"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label><button id="save">Salvar</button>
-<button id="resume">Continuar</button>
+<label>121126<select id="worldSlot"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label><button id="save">Salvar</button></section></div>
 </article></div>
 <div id="loading"><article><small>CUBOTERRA &nbsp; / &nbsp; WEBGL 2</small><h1>Mundo Vivo</h1><div id="progress"><i></i></div><span id="loadText">Preparando as ilhas…</span></article></div>
 <!--bundle-->

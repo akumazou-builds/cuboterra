@@ -186,6 +186,7 @@ var lantern_trail: Node3D
 const LANDMARKS := {
     KEY_H: [Vector3(8.5,65.001,25.5),PI,0.0],
     KEY_M: [Vector3(3.5,65.001,25.5),PI/2,.43],
+    KEY_P: [Vector3(55.5,58.001,20.5),0.0,-.36],
     KEY_L: [Vector3(56.5,62.001,33.5),-PI/2,.42],
     KEY_C: [Vector3(-46.5,32.001,-16.5),-.48,.04],
     KEY_R: [Vector3(8.5,65.001,11.5),-.095,.10],
@@ -871,7 +872,7 @@ func _build_player() -> void:
                     stats.restore_command_effects(pdata.get("command_effects"))
             player.flying = spectator or (bool(pdata.get("flying", false)) and creative)
     if world.living and not solo_spectator and not meta.get("market_welcome",false):
-        inventory.add_item(Ids.COPPER_ORE,2)
+        inventory.add_item(Ids.COPPER_INGOT,2)
         meta["market_welcome"] = true
     if _needs_ground:
         _select_command_spawn(bool(pdata.get("dead", false)) if pdata is Dictionary else false)
@@ -1035,7 +1036,7 @@ func _build_loading() -> void:
     _loading = Control.new()
     _loading.theme = UI.get_theme()
     _loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    _loading.add_child(_full_rect_color(Color(0.03, 0.05, 0.07, 1.0)))
+    _loading.add_child(_full_rect_color(Color("#201912")))
     var box := VBoxContainer.new()
     box.add_theme_constant_override("separation", 14)
     UI.place(box, 0.5, 0.5, -240.0, -70.0, 240.0, 70.0)
@@ -1777,28 +1778,54 @@ func award_experience(points: int) -> void:
 
 func _open_statistics() -> void:
     var popup := AcceptDialog.new()
+    popup.name = "WorldStatistics"
     popup.theme = UI.get_theme()
     popup.title = tr("Estatísticas")
+    popup.ok_button_text = tr("Voltar")
+    var column := VBoxContainer.new()
+    popup.add_child(column)
+    UI.banner(column,"Estatísticas",53)
+    column.add_child(UI.label(tr("Tempo de jogo: %s") % UI.format_duration(int(play_time)),17,UI.MOSS))
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.follow_focus = true
+    column.add_child(scroll)
     var rows := VBoxContainer.new()
-    popup.add_child(rows)
-    rows.add_child(UI.label(tr("Tempo de jogo: ") + UI.format_duration(int(play_time)), 18, UI.TEXT))
-    for name in ["Blocos quebrados","Blocos colocados","Itens recolhidos","Itens fabricados","Criaturas abatidas","Saltos","Mortes"]:
-        rows.add_child(UI.label("%s  %d" % [tr(name),int(action_stats.get(name,0))],16,UI.TEXT))
+    rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(rows)
+    var counters := {"Blocos quebrados":61,"Blocos colocados":19,"Itens recolhidos":33,
+        "Itens fabricados":29,"Criaturas abatidas":70,"Saltos":135,"Mortes":82}
+    for caption: String in counters:
+        UI.stat(rows,tr(caption),str(int(action_stats.get(caption,0))),counters[caption])
+    if world.living and not solo_spectator:
+        var cove = preload("res://scripts/living/cove.gd")
+        UI.stat(rows,tr("Rota das Lanternas"),"%d / 3" % cove.count(int(meta.get("lanterns",0))),28,UI.MOSS)
+        UI.stat(rows,tr("Enseada das Tartarugas"),"%d / 3" % cove.count(int(meta.get("turtles",0))),27,UI.MOSS)
     if not _lan_mode and not hunger_games and (not solo_spectator or command_spectator):
         var advancements := CommandAdvancement.read(meta)
-        rows.add_child(UI.label(tr("Avanços") + "  %d/%d" % [advancements.size(), CommandAdvancement.NAMES.size()], 16, UI.TEXT))
+        UI.stat(rows,tr("Avanços"),"%d / %d" % [advancements.size(),CommandAdvancement.NAMES.size()],51,UI.AMBER)
         for id: String in CommandAdvancement.NAMES:
-            var status := tr("Concluído") if advancements.has(id) else tr("Pendente")
-            rows.add_child(UI.label("%s · %s" % [tr(CommandAdvancement.NAMES[id]), status], 15, UI.TEXT_DIM))
-    var extras: Button = UI.button("Detalhes",160,34)
+            var done := advancements.has(id)
+            UI.stat(rows,tr(CommandAdvancement.NAMES[id]),tr("Concluído") if done else tr("Pendente"),-1,UI.MOSS if done else UI.TEXT_DIM)
+    var extras := UI.button("Detalhes",160,34)
+    extras.toggle_mode = true
+    extras.focus_mode = Control.FOCUS_ALL
     rows.add_child(extras)
-    var extra_rows := VBoxContainer.new()
-    rows.add_child(extra_rows)
-    extra_rows.hide()
-    for name in ["Fornalhas abertas","Itens fundidos","Baús abertos","Filhotes nascidos"]:
-        extra_rows.add_child(UI.label("%s  %d" % [tr(name),int(action_stats.get(name,0))],15,UI.TEXT_DIM))
-    extras.pressed.connect(func(): extra_rows.visible = not extra_rows.visible)
-    _open_popup(popup)
+    var details := VBoxContainer.new()
+    rows.add_child(details)
+    details.hide()
+    for caption in ["Fornalhas abertas","Itens fundidos","Baús abertos","Filhotes nascidos"]:
+        UI.stat(details,tr(caption),str(int(action_stats.get(caption,0))))
+    extras.toggled.connect(func(on: bool):
+        details.visible = on
+        if on:
+            scroll.set_deferred("scroll_vertical",10000))
+    popup.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(popup)
+    popup.confirmed.connect(popup.queue_free)
+    popup.canceled.connect(popup.queue_free)
+    popup.popup_centered_clamped(Vector2i(550,650),.90)
 
 
 func _open_popup(popup: AcceptDialog) -> void:

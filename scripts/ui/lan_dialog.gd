@@ -87,7 +87,7 @@ func _build() -> void:
     _root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
     var shade := ColorRect.new()
-    shade.color = Color(0.013, 0.026, 0.034, 0.87)
+    shade.color = Color("#180f0ade")
     shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _root.add_child(shade)
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -110,7 +110,7 @@ func _build() -> void:
     body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     body.add_theme_constant_override("separation", 10)
     scroll.add_child(body)
-    body.add_child(UI.label("Jogar em LAN", 30, UI.AMBER))
+    UI.banner(body,"Jogar em LAN",55)
     body.add_child(_wrapped_label(
         "Jogue em LAN ou numa rede privada Radmin VPN. Mundos LAN ficam separados dos mundos solo.",
         16, UI.TEXT_DIM

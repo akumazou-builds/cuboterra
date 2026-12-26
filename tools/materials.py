@@ -1,0 +1,247 @@
+"""Arte procedural original do Cuboterra. Coordenadas periódicas por face, em blocos."""
+import numpy as np
+from PIL import Image
+
+# Cada rampa combina sombra fria, cor local e luz quente.
+CANOPY = {
+    20: "244734 325936 40733d 508b42 68a34b 8db957 afd06b",
+    21: "153937 1e4942 275947 326e51 45815d 61976a 84b77f",
+    74: "773626 9b4826 c15a27 da782e f39941 ffb64e ffda75",
+    75: "682336 8a2934 a73530 c64232 df5533 f37647 f8a35a",
+    185: "823e5a a5506b c66380 df7798 f592ac ffb2c1 ffd2d0",
+}
+ORE = {
+    10: "343038 16151e 282532 413c4b 68606b",
+    11: "69453e a5684a c58c69 eeb28a ffe2b4",
+    12: "744632 bd6b24 f3a22d ffce48 fff4a2",
+    13: "27546a 238592 32ccc5 84f4de deffff",
+    14: "643d39 9b4e32 cf6a3a f29556 ffd097",
+    41: "573369 7f47a7 a56bdd d5a0f7 f7d7ff",
+    42: "3a555f 5b8291 97b9bf c5e3df f3fffd",
+}
+BARK = {
+    15: "39261f 523324 693e28 7b4c30 8d5a36 9e7046 b58858",
+    17: "2d2123 402724 523225 63402d 784e34 885d41 a5754d",
+    184: "341f2c 492435 602f3e 763a42 904d4d a96159 c27c68",
+}
+
+
+def palette(text):
+    return np.array([list(bytes.fromhex(word)) for word in text.split()], np.float32) / 255
+
+
+def bands(x, y):
+    """Formas amplas compatíveis entre as quatro bordas, sem grão aleatório por pixel."""
+    u, v = x*np.pi/32, y*np.pi/32
+    return np.sin(3*u+1.4*np.cos(2*v)) + .65*np.cos(4*v+np.sin(u)) + .41*np.sin(8*u+5*v)
+
+
+def stamp(surface, pattern, colors, px, py, mirror=False):
+    n = len(surface)
+    for y, row in enumerate(pattern):
+        for x, tone in enumerate(row[::-1] if mirror else row):
+            if tone != '.':
+                surface[(py+y)%n, (px+x)%n] = colors[int(tone)]
+
+
+def foliage(tile, n, field, rng):
+    colors = palette(CANOPY[tile])
+    image = colors[np.clip(np.floor(2.7 + field).astype(int), 0, 5)]
+    # Raminhos em camadas. A luz bate no topo de cada folha.
+    broad = ("..54.", ".6543", "54321", ".321.", "..1..")
+    needles = ("..5..", ".452.", "45342", ".431.", "32132", "..1..")
+    sakura = ("..65..", ".6554.", "654543", ".4423.", ".3211.")
+    for j in range(n*n//14):
+        x, y = rng.integers(0, n, 2)
+        shape = needles if tile == 21 else sakura if tile == 185 else broad
+        offset = int(np.round(field[y,x]*.8)) - 1
+        stamp(image, shape, colors[np.clip(np.arange(7)+offset, 0, 6)], x, y, j%2)
+    if tile == 185:
+        bloom = palette("ab4b6d ed7293 fba1af ffc9c8 ffe3d9 ffd378")
+        flower = ("..43..", ".4333.", "332223", ".3253.", ".23220", "..110.")
+        for x, y in [(6,4),(12,33),(32,14),(24,48),(46,34),(53,53),(52,6)][:max(1, n//8)]:
+            stamp(image, flower if n >= 32 else (".4.","353",".2."), bloom, x*n//64, y*n//64)
+    return image
+
+
+def ground(tile, n, x, y, f, rng):
+    colors = palette("604331 754c35 86583c 966545 a4734e b68358 c9996a")
+    # Misturar áreas largas e manchas quebradas evita o tabuleiro em encostas.
+    variation = rng.random((n//2,n//2)).repeat(2,0).repeat(2,1)-.5
+    earth = colors[np.clip((3+f*.44+variation*1.48+rng.normal(0,.37,f.shape)).astype(int), 0, 6)]
+    for i in range(n*n//49):
+        stamp(earth, ("54","21") if i%3 else (".55.","4332",".11."), colors,
+              *rng.integers(0,n,2))
+    if tile == 2:
+        return earth
+    snow = tile in (6,7)
+    colors = palette("9fb5c9 b8cbda cddde5 e1ebee edf5f4 fbfcf6 fffffc" if snow else
+                     "486837 567b3d 608a3e 6d9944 7ca74a 8ab451 a8cb64")
+    grass = colors[np.clip((3.55+f*.36+variation*1.23+rng.normal(0,.24,f.shape)).astype(int), 1, 5)]
+    for i in range(n*n//(91 if snow else 30)):
+        pattern = (".6.","564",".4.") if snow else (("5..4",".53.",".21.") if i%2 else ("..6","45.",".3."))
+        stamp(grass, pattern, colors, *rng.integers(0,n,2), i%3==0)
+    if tile in (0,6):
+        return grass
+    # Bordas irregulares e raízes em degraus. O topo é contínuo com a face superior.
+    edge = (9 if snow else 14) + (2 if snow else 4)*np.sin(x*np.pi/16) + 2*np.cos(x*np.pi/4)
+    edge += rng.integers(-2,4,n)
+    grass[y < edge-4] *= .94
+    grass[(y >= edge-4) & (y < edge)] *= .77
+    earth[y < edge+3] *= .75
+    return np.where((y<edge)[...,None], grass, earth)
+
+
+def rock(tile, n, x, y, f, rng):
+    # Plaquetas de basalto e rocha natural com bolsões de minério facetado.
+    colors = palette("45414a 57535a 66636a 737176 817e80 908c89 a29b91 b2aaa0")
+    level = (4.35 + f*.71 + .52*np.sin(y*.56+np.sin(x*.31)) + rng.normal(0,.24,f.shape)).astype(int)
+    stone = colors[np.clip(level, 1, 7)]
+    if tile == 35:
+        stone *= .55
+    if tile not in ORE:
+        return stone
+    gem = palette(ORE[tile])
+    for px,py,rad in [(9,12,6),(16,19,3),(39,6,3),(47,24,5),(54,18,2.7),
+                      (23,42,6),(12,50,3.4),(45,53,4),(32,35,2.3)]:
+        dx,dy = x-px,y-py
+        distance = np.maximum(abs(dx)+.36*abs(dy), abs(dy)+.34*abs(dx))
+        tone = np.select([distance>rad,dy < -rad*.41,dx+dy>rad*.36,dx<0],[0,4,1,3],2)
+        stone[distance<=rad+1.5] = gem[tone[distance<=rad+1.5]]
+    return stone
+
+
+def wood(tile, n, x, y, f, rng):
+    if tile in (16,18):
+        ramp = palette("673d29 895432 a57146 ba8553 d49e66 deb47b f0c58c")
+        radius = np.hypot(x-31, y-33) + .83*f
+        rings = (radius+1.2*np.sin(np.arctan2(y-33,x-31)*3))%7
+        level = np.select([np.maximum(abs(x-32),abs(y-32))>28, radius<3,
+                           rings<1.8, rings<3, rings<5],[0,1,2,5,4],3)
+        return ramp[level] * (.84 if tile==18 else 1.)
+    planks = tile in (19,25)
+    colors = palette("593525 784b2c 945e37 ab7342 c18b50 d69f60 e3b879" if planks else BARK[tile])
+    u,v = (y,x) if planks else (x,y)
+    curve = u+1.3*np.sin(np.pi*v/16+np.sin(u*.68))+.6*f
+    level = 3.4+1.05*np.sin(curve*.7854)+.78*np.cos(curve*1.57)+.43*f
+    # Um nó desvia os veios. Não marcar uma moldura na junção entre dois blocos.
+    for px,py in [(10,17),(41,45)]:
+        d = np.hypot(u-px,(v-py)*.56)
+        level = np.where(d<6, np.where(d<2,1.,3.1+1.2*np.sin(d*2)),level)
+    if planks:
+        level = np.where(u%16<2, .85, np.where(u%16<4,5.3,level+.6))
+    else:
+        level -= (np.sin(curve*.49+f*.22)<-.8)*1.3
+    result = colors[np.clip(level.astype(int),0,6)]
+    if tile == 184:
+        for _ in range(n//2):
+            stamp(result, ("..55..","210012"), colors, *rng.integers(0,n,2))
+    return result
+
+
+def surface(tile, n):
+    rng = np.random.default_rng(3721+tile)
+    y,x = (np.indices((n,n))+.5)*(64/n)
+    field = bands(x,y)
+    if tile in CANOPY:
+        return foliage(tile,n,field,rng)
+    if tile in (0,1,2,6,7):
+        return ground(tile,n,x,y,field,rng)
+    if tile in ORE or tile in (3,35):
+        return rock(tile,n,x,y,field,rng)
+    if tile in BARK or tile in (16,18,19,25):
+        return wood(tile,n,x,y,field,rng)
+    if tile in (4,8,9,26):
+        colors = palette("bb8858 c99d65 d9ae77 e5bf85 edcf96 f3dda7 f9e6b4")
+        level = 4.4 + .58*field + .49*np.sin(y*.589+np.sin(x*.196)*1.7)
+        if tile==9:
+            level -= (y%16<2)*1.8
+        return colors[np.clip((level+rng.normal(0,.36,x.shape)).astype(int),0,6)]
+    if tile==27:
+        colors = palette("24648e 287baa 358ab7 439bc7 61b4d0 91d4de")
+        waves = np.sin(y*np.pi/4+.91*np.sin(x*np.pi/8))
+        light = np.where((waves>.78)&(field>.24),1.6,0)
+        return colors[np.clip((2.34 + field*.45 + .32*waves + light).astype(int),0,5)]
+    return None
+
+
+def meadow(tile, n):
+    """Flores e touceiras recortadas, com um caule visível mesmo a 16 px."""
+    y,x = (np.indices((n,n))+.5)*(64/n)
+    out = np.zeros((n,n,4))
+    leaves = palette("304e32 40672c 558934 78aa3c 96c64c c5d860")
+    def paint(mask, ink):
+        out[mask,:3] = ink[mask] if ink.ndim==3 else ink
+        out[mask,3] = 1.
+    if tile==38:
+        for i,(base,height,lean) in enumerate([(9,25,-6),(18,42,-9),(27,35,8),(50,40,10),
+                                               (43,52,-6),(15,32,6),(29,51,-5),(48,29,-8),(36,27,9)]):
+            t = (64-y)/height
+            d = x-(base + lean*t*t)
+            edge = 3.8-t*2.45
+            paint((t<1)&(abs(d)<edge), leaves[np.clip((t*3+(d<0)+(i%2)).astype(int),0,5)])
+        return out
+    red = tile==36
+    mid = 31 - 3*np.sin((y-18)*.095)
+    paint((y>=19)&(abs(x-mid)<2.6), leaves[np.where(x<mid,3,1)])
+    for side,level in [(-1,39),(1,50)]:
+        t = (x-mid)*side/17
+        line = y-level + 12*t
+        paint((t>=0)&(t<1)&(abs(line)<6*np.sin(t*np.pi)+1.5),
+              leaves[np.where(line<0,4,np.where(line<2,2,1))])
+    petals = palette("872039 ae243e d72e45 f64343 ff6c56 ffa06e" if red else
+                     "b05c20 d88926 f5af27 ffd84d fff386 fff6c1")
+    for i in range(5 if red else 8):
+        a = i*np.pi*2/(5 if red else 8) + .36
+        dx,dy = x-33,y-19
+        u,v = dx*np.cos(a)+dy*np.sin(a),dy*np.cos(a)-dx*np.sin(a)
+        oval = ((u-8)/8)**2+(v/(7.5 if red else 4.5))**2
+        tone = 2 + (u>8).astype(int) + (dy<0) + (v<-1) - (oval>.77) - (dy>8)
+        paint(oval<=1, petals[np.clip(tone,0,5)])
+    core = np.hypot(x-33,y-19)
+    paint(core<=5.8,palette("713039 984820")[int(not red)])
+    paint(core<=3.5,palette("ffdf72 ffa82e")[int(not red)])
+    return out
+
+
+def finish(tile, source, n):
+    # Em 16 px, o peso da cobertura preserva contornos finos e evita halos pretos.
+    if n==16:
+        groups = source.reshape(16,2,16,2,4)
+        weights = groups[...,3:4]
+        rgb = (groups[...,:3]*weights).sum((1,3))/np.maximum(weights.sum((1,3)),.001)
+        alpha = weights.mean((1,3))
+        if np.all((weights==0)|(weights==1)):
+            alpha = (alpha>=.25).astype(float)
+        return np.concatenate([rgb,alpha],axis=2)
+    if n==32:
+        return source.copy()
+    result = source.repeat(2,0).repeat(2,1)
+    rgb = result[...,:3]
+    value = rgb @ [.26,.60,.14]
+    # Filetes de luz em recortes de metal, costuras, alvenaria e ferramentas.
+    upper = np.roll(value,1,axis=0)
+    lower = np.roll(value,-1,axis=0)
+    raised = np.where(value>upper+.09,.09,np.where(value>lower+.08,-.085,0.))
+    y,x = np.indices(value.shape)
+    if 192<=tile<=201 or 219<=tile<=224 or tile in (73,97,98,99,101,114,115,116):
+        raised += .057*np.sign(np.sin(x*1.57 + .9*np.sin(y*.47+x*.25)))
+    elif tile in (23,29,30,32,33,34,235,236,237,238,239,240,243,253):
+        raised += .032*np.sign(bands(x,y))
+    rgb *= 1 + raised[...,None]
+    return result
+
+
+def draw_atlas(base, n):
+    result = np.zeros((16*n,16*n,4),np.float32)
+    for tile in range(256):
+        j,i = divmod(tile,16)
+        original = base[j*32:j*32+32,i*32:i*32+32]
+        if not original[...,3].any():
+            continue
+        cell = meadow(tile,n) if tile in (36,37,38) else finish(tile,original,n)
+        material = surface(tile,n)
+        if material is not None:
+            cell[...,:3] = material
+        result[j*n:j*n+n,i*n:i*n+n] = cell
+    return Image.fromarray((np.clip(result,0,1)*255+.5).astype(np.uint8))

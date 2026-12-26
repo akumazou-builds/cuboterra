@@ -30,14 +30,22 @@ if (process.argv.includes('--bench')) {
     await page('comparar.html','bench/index.html',await bundle('bench/browser.js',{SCENE:config}),
         '<script type="application/octet-stream" id="geometry">'+packed+'</script>');
 } else {
-    const atlas = (await read('../scripts/voxel/atlas_data.gd')).match(/PNG_B64 := "([^"]+)"/)[1];
+    const data = await read('../scripts/voxel/atlas_data.gd');
+    const atlases = Object.fromEntries([16,32,64].map(size=>{
+        const name = size===32 ? 'PNG_B64' : 'PNG_'+size;
+        const encoded = data.match(new RegExp('const '+name+' := "([^"]+)"'))?.[1];
+        if(!encoded) throw new Error('Atlas ausente '+size);
+        const png = Buffer.from(encoded,'base64');
+        if(png.readUInt32BE(16)!==size*16 || png.readUInt32BE(20)!==size*16) throw new Error('Grade inválida '+size);
+        return [size,'data:image/png;base64,'+encoded];
+    }));
     const translations=Object.fromEntries((await read('../assets/i18n/front_end.tsv')).trimEnd()
         .split(/\r?\n/).slice(1).map(line=>line.split('\t')).map(([pt,...text])=>[pt,text]));
     const sources=await Promise.all(['src/index.html','src/main.js','src/market-ui.js','src/blocks.js',
         'src/inventory.js','src/adventure.js','src/player.js','../assets/living/village.json',
-        'src/trail.js','../assets/living/trail.json'].map(read));
+        'src/trail.js','../assets/living/trail.json','src/cove.js','../assets/living/cove.json'].map(read));
     const catalog=Object.fromEntries(Object.entries(translations).filter(([pt])=>sources.some(s=>s.includes(pt))));
     await page('index.html','src/index.html',await bundle('src/main.js',{CATALOG:catalog,
-        WORKER_SOURCE:await bundle('src/worker.js'), ATLAS:'data:image/png;base64,'+atlas
+        WORKER_SOURCE:await bundle('src/worker.js'), ATLASES:atlases
     }));
 }

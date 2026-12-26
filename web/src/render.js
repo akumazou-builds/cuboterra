@@ -120,7 +120,13 @@ export function createStage(canvas,atlasImage) {
         renderer.setRenderTarget(null);
         water.visible=true;shared.mirrorPass.value=false;
     }
-    return {renderer,scene,camera,add,remove,uniforms:shared,reflect};
+    function setAtlas(image) {
+        // O WebGL precisa de uma nova alocação quando a dimensão muda.
+        atlas.dispose();
+        atlas.image=image;
+        atlas.needsUpdate=true;
+    }
+    return {renderer,scene,camera,add,remove,uniforms:shared,reflect,setAtlas};
 }
 
 const SKY=/* glsl */`
@@ -222,8 +228,10 @@ void main(){
             col=mix(col,texture2D(mirrorMap,st).rgb,(.12+.56*fresnel)*smoothstep(.0,.07,edge));
         }
     #else
-        vec2 uv=(vec2(mod(tile,16.),floor(tile/16.))*32.+.5+31.*tileUV)/512.;
-        float lod=clamp(log2(max(length(dFdx(tileUV)),length(dFdy(tileUV)))*31.)-.2,0.,5.);
+        float widthPx=float(textureSize(atlas,0).x);
+        float cell=widthPx/16.;
+        vec2 uv=(vec2(mod(tile,16.),floor(tile/16.))*cell+.5+(cell-1.)*tileUV)/widthPx;
+        float lod=clamp(log2(max(length(dFdx(tileUV)),length(dFdy(tileUV)))*(cell-1.))-.2,0.,log2(cell));
         vec4 tex=textureLod(atlas,uv,lod);
         #ifdef FLORA
         if (tex.a<.38) discard;

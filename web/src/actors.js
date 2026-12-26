@@ -187,12 +187,13 @@ export function addActors({scene,camera,uniforms},world,people) {
         }
         return target;
     }
-    let last=-1;
+    let last=-1,animalTime=0;
     const jobs=residents.map(v=>v.clone());
     const homes=[[.5,32.5],[16.5,32.5],[8.5,40.5]];
-    function update(t,enabled,hour=9) {
+    function update(t,enabled,hour=9,motion=true) {
         if(t-last<1/30) return;
         const step=Math.min(.12,t-last)*1.45;
+        if(motion)animalTime+=step/1.45;
         last=t;
         batch.count=0;
         for(let i=0;i<residents.length;i++) {
@@ -215,7 +216,7 @@ export function addActors({scene,camera,uniforms},world,people) {
         if(enabled && uniforms.day.value>.5) for(const a of animals) {
             if(a.home.distanceToSquared(camera.position)>26**2) continue;
             if(!a.pos) a.pos=landing(world,a.home.x,a.home.z);
-            if(a.pos) animal(a,t);
+            if(a.pos) animal(a,animalTime);
         }
         batch.visible=!!batch.count;
         if(!batch.visible) return;

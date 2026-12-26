@@ -197,7 +197,7 @@ func setup(game_world: Node) -> void:
         CommandBossbar.restore(game)
     _command_rng.randomize()
     theme = UI.get_theme()
-    var panel: StyleBoxFlat = UI.box(Color(0.06, 0.10, 0.12, 0.97), Color("#65776d"), 1, 12)
+    var panel: StyleBoxFlat = UI.box(UI.BG_DARK,UI.BORDER,1,12)
     panel.set_corner_radius_all(8)
     add_theme_stylebox_override("panel", panel)
     var content := VBoxContainer.new()

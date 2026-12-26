@@ -6,6 +6,7 @@ const COMPLETE := 7
 const CLAIMED := 15
 static var DATA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/trail.json"))
 static var MODELS: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/trail_models.json"))
+const Cove = preload("res://scripts/living/cove.gd")
 var game: Node
 var _rotor: MultiMeshInstance3D
 var _gems: Array[MultiMeshInstance3D] = []
@@ -31,6 +32,9 @@ static func visits(mask: int, feet: Vector3) -> int:
 
 func setup(session: Node) -> void:
     game = session
+    var cove := Cove.new()
+    add_child(cove)
+    cove.setup(game)
     _rotor = _model(MODELS.rotor,false)
     _rotor.position = _point(DATA.hub) + Vector3(1.26,.5,.5)
     _rotor.rotation.x = .46
@@ -72,7 +76,7 @@ func _attached(at: Array, id: int, p: Vector3, reach: float) -> bool:
 func _process(delta: float) -> void:
     if not game.started:
         return
-    if _rotor.visible and Settings.living_particles:
+    if _rotor.visible and Settings.mill_sails:
         _rotor.rotation.x += delta * .38
     _next_check -= delta
     if _next_check > 0:
@@ -149,6 +153,12 @@ func open() -> void:
         card.add_child(lines)
         lines.add_child(UI.label(("✓   " if found else "0%d   " % (i+1)) + tr(site.name),17,UI.ACCENT if found else UI.AMBER))
         lines.add_child(UI.label(tr(site.hint),15,UI.TEXT_DIM))
+    var seen := Cove.count(int(game.meta.get("turtles",0)))
+    rows.add_child(UI.label(tr("Enseada das Tartarugas")+"     %d / 3" % seen,17,UI.AMBER))
+    var tip := "Volte à enseada à noite para ver as lanternas." if seen==3 else "No píer da ponte, mire nas três tartarugas."
+    if not Settings.coast_animals and seen<3:
+        tip = "Ative Tartarugas e peixes em Efeitos."
+    rows.add_child(UI.label(tr(tip),14,UI.TEXT_DIM))
     var ready := mask == COMPLETE and _near(game.player.global_position,DATA.home)
     var message := UI.label(tr("Recompensa entregue." if mask == CLAIMED else "Volte à praça da vila com as três descobertas."),15,UI.ACCENT)
     rows.add_child(message)
@@ -170,7 +180,7 @@ func open() -> void:
     foot.add_child(back)
     game.set_gameplay(false)
     get_tree().paused = true
-    _journal.popup_centered(Vector2i(590,412))
+    _journal.popup_centered(Vector2i(590,474))
 
 
 func _close() -> void:

@@ -1,8 +1,12 @@
 extends RefCounted
-## Atlas de texturas 512x512 (tiles de 32x32) decodificado do PNG embutido em atlas_data.gd.
+## A grade lógica de 32 px sustenta a geometria e as máscaras de recorte.
+## O atlas de exibição pode trocar de densidade com o mundo aberto.
 
 const Ids = preload("res://scripts/core/ids.gd")
 const TILE_SIZE := 32
+const SIZES := [16, 32, 64]
+static var display_size := TILE_SIZE
+static var _display: Image
 const BROCACO_SEAL := 312
 const BROTA_SEAL := 313
 const VITRAL_SEAL := 314
@@ -645,9 +649,59 @@ static func _filtered(image: Image) -> Image:
     return image
 
 
+static func _region(tile: int) -> Rect2i:
+    return Rect2i((tile & 15)*display_size, (tile >> 4)*display_size, display_size, display_size)
+
+
+static func _display_image() -> Image:
+    var base := get_image()
+    if display_size == TILE_SIZE:
+        return _filtered(base)
+    # Peças geradas no jogo e pacotes pessoais conservam a arte de origem.
+    var result := base.get_region(Rect2i(Vector2i.ZERO,base.get_size()))
+    var width := 16 * display_size
+    result.resize(width,width*2,Image.INTERPOLATE_NEAREST if display_size > TILE_SIZE else Image.INTERPOLATE_BILINEAR)
+    if base == _original:
+        var art := Image.new()
+        var data: String = AtlasData.PNG_64 if display_size == 64 else AtlasData.PNG_16
+        if art.load_png_from_buffer(Marshalls.base64_to_raw(data)) == OK and art.get_size() == Vector2i(width,width):
+            # Ovos e células vazias recebem desenhos próprios em _icons_013.
+            for tile in 256:
+                if tile >= 173 and tile <= 182:
+                    continue
+                var rect := _region(tile)
+                if art.get_region(rect).get_used_rect().has_area():
+                    result.blit_rect(art,rect,rect.position)
+        else:
+            push_error("Atlas de %d px inválido" % display_size)
+    return _filtered(result)
+
+
+static func _refresh_texture() -> void:
+    _display = _display_image()
+    if _texture == null:
+        _texture = ImageTexture.create_from_image(_display)
+    else:
+        # As malhas já carregadas e os painéis abertos mantêm a mesma referência.
+        _texture.set_image(_display)
+        for tile: int in _icons:
+            _icons[tile].region = _region(tile)
+        for index: int in _pieces:
+            _pieces[index].set_image(_piece_image(index,_piece_tiles[index]))
+
+
+static func select_size(pixels: int) -> void:
+    var requested: int = pixels if pixels in SIZES else TILE_SIZE
+    if display_size == requested:
+        return
+    display_size = requested
+    if _texture != null:
+        _refresh_texture()
+
+
 static func get_texture() -> ImageTexture:
     if _texture == null:
-        _texture = ImageTexture.create_from_image(_filtered(get_image()))
+        _refresh_texture()
     return _texture
 
 
@@ -670,35 +724,36 @@ static func import_pack(path: String) -> bool:
     candidate.convert(Image.FORMAT_RGBA8)
     if candidate.save_png(CUSTOM_ATLAS) != OK:
         return false
-    var atlas: ImageTexture = get_texture()
+    get_image()
     _icons_013(candidate)
     _image = _expanded(candidate)
-    atlas.update(_filtered(_image))
+    _refresh_texture()
     return true
 
 
 static func reset_pack() -> void:
-    var atlas: ImageTexture = get_texture()
     if FileAccess.file_exists(CUSTOM_ATLAS):
         DirAccess.remove_absolute(CUSTOM_ATLAS)
     _image = _original
-    atlas.update(_filtered(_original))
+    _refresh_texture()
 
 
 # Silhuetas recortadas da textura do material, compartilhadas entre os slots.
 static var _pieces := {}
-static var _piece_source: Image
+static var _piece_tiles := {}
 
 
 static func piece_icon(index: int, tile: int) -> Texture2D:
-    var source := get_image()
-    if source != _piece_source:
-        _pieces.clear()
-        _piece_source = source
-    if _pieces.has(index):
-        return _pieces[index]
-    var image := Image.create(32,32,false,Image.FORMAT_RGBA8)
-    var origin := Vector2i((tile & 15)*32,(tile >> 4)*32)
+    if not _pieces.has(index):
+        get_texture()
+        _piece_tiles[index] = tile
+        _pieces[index] = ImageTexture.create_from_image(_piece_image(index,tile))
+    return _pieces[index]
+
+
+static func _piece_image(index: int, tile: int) -> Image:
+    var image := Image.create(display_size,display_size,false,Image.FORMAT_RGBA8)
+    var origin := _region(tile).position
     var shapes := [
         [Rect2i(1,10,30,15)],
         [Rect2i(1,15,30,14),Rect2i(1,2,15,13)],
@@ -707,9 +762,10 @@ static func piece_icon(index: int, tile: int) -> Texture2D:
         [Rect2i(1,17,30,6),Rect2i(4,14,27,3),Rect2i(7,11,24,3)]
     ]
     for rect: Rect2i in shapes[index >> 3]:
-        image.blit_rect(source,Rect2i(origin+rect.position,rect.size),rect.position)
-    _pieces[index] = ImageTexture.create_from_image(image)
-    return _pieces[index]
+        var start := rect.position * display_size / TILE_SIZE
+        var end := rect.end * display_size / TILE_SIZE
+        image.blit_rect(_display,Rect2i(origin+start,end-start),start)
+    return image
 
 
 ## Retorna a textura de um tile (para ícones de interface).
@@ -718,6 +774,6 @@ static func icon(tile: int) -> AtlasTexture:
         return _icons[tile]
     var a := AtlasTexture.new()
     a.atlas = get_texture()
-    a.region = Rect2(float((tile & 15) * TILE_SIZE), float((tile >> 4) * TILE_SIZE), TILE_SIZE, TILE_SIZE)
+    a.region = _region(tile)
     _icons[tile] = a
     return a

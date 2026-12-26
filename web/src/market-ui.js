@@ -56,7 +56,7 @@ export function merchantPanel(market,icon,state,setOpen) {
                     small.textContent=tr('Na mochila  %d').replace('%d',market.bag[id]??0);
                     title.append(small);
                 }
-                box.append(icon(tiles[id],tiles[id],[24,29,30].includes(id)),title);
+                box.append(icon(tiles[id],tiles[id],id>=256||[24,29,30].includes(id)),title);
                 return box;
             }
             const stock=document.createElement('small'),arrow=document.createElement('b'),action=document.createElement('button');

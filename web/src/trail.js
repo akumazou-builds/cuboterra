@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {watchCount} from './cove.js';
 import trail from '../../assets/living/trail.json' with {type:'json'};
 import models from '../../assets/living/trail_models.json' with {type:'json'};
 
@@ -82,7 +83,15 @@ export function addTrail(stage,world,state,inv,ui){
             row.append(heading,hint);
             return row;
         });
-        $('trailSites').replaceChildren(...cards);
+        const coast=document.createElement('section');
+        const title=document.createElement('strong');
+        title.textContent=tr('Enseada das Tartarugas')+'   '+watchCount(state.turtles)+' / 3';
+        const tip=document.createElement('span');
+        tip.textContent=tr(state.turtles===7?'Volte à enseada à noite para ver as lanternas.':
+            $('coast').checked?'No píer da ponte, mire nas três tartarugas.':'Ative Tartarugas e peixes nas opções.');
+        coast.classList.toggle('found',state.turtles===7);
+        coast.append(title,tip);
+        $('trailSites').replaceChildren(...cards,coast);
         $('trailTitle').textContent=tr('Rota das Lanternas')+'    '+count+' / 3';
         $('trailNote').textContent=tr(state.lanterns===15?'Recompensa entregue.':'Volte à praça da vila com as três descobertas.');
         $('claim').disabled=!ready(state,feet());

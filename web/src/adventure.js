@@ -98,11 +98,13 @@ export function adventure(stage,world,inv,saved,icon,say){
         title('Barra rápida');for(let i=0;i<9;i++)slot(i);
         title('Mão esquerda');for(let i=36;i<41;i++)slot(i);
         if(station===27){title('Baú');for(let i=41;i<68;i++)slot(i)}
-        const list=$('recipes');list.replaceChildren();
+        const list=$('recipes'),header=document.createElement('h2');
+        header.textContent=tr(station===26?'Fornalha':'Receitas');list.replaceChildren(header);
         for(const [id,n,cost] of station===26?smelting:recipes){
             const b=document.createElement('button');
             b.disabled=!inv.exchange(cost,id,n,false);
             b.textContent=n+' × '+tr(names[id])+'  ←  '+cost.map(([a,q])=>q+' '+tr(names[a])).join(' + ');
+            b.prepend(icon(tiles[id],tiles[id],id>=256||id===24));
             b.onclick=()=>{inv.exchange(cost,id,n);choice=-1;draw()};list.append(b);
         }
     }

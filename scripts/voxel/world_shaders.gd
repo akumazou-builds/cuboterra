@@ -45,7 +45,8 @@ float tile_lod(vec2 pixel_uv) {
     vec2 dx = dFdx(pixel_uv);
     vec2 dy = dFdy(pixel_uv);
     float footprint = max(dot(dx, dx), dot(dy, dy));
-    return clamp(0.5 * log2(max(1.0, footprint)) - 0.20, 0.0, 5.0);
+    float cell_px = float(textureSize(atlas, 0).x) / 16.0;
+    return clamp(0.5 * log2(max(1.0, footprint)) - 0.20, 0.0, log2(cell_px));
 }
 """
 
@@ -237,10 +238,11 @@ uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
 void fragment() {
     // U negativo identifica um retângulo de água. Calcular as derivadas
     // antes de repetir o tile para não criar emendas nos mipmaps.
-    vec2 size_px = vec2(512.0,1024.0);
+    vec2 size_px = vec2(textureSize(atlas,0));
+    float cell = size_px.x / 16.0;
     vec2 face_uv = vec2(-UV.x-1.0,UV.y);
-    vec2 pixels = UV.x < 0.0 ? face_uv * 31.0 : UV * size_px;
-    vec2 sample_uv = UV.x < 0.0 ? (vec2(352.5,32.5) + fract(face_uv)*31.0) / size_px : UV;
+    vec2 pixels = UV.x < 0.0 ? face_uv * (cell - 1.0) : UV * size_px;
+    vec2 sample_uv = UV.x < 0.0 ? (vec2(11.0,1.0)*cell + vec2(0.5) + fract(face_uv)*(cell-1.0)) / size_px : UV;
     vec4 tex = textureLod(atlas, sample_uv, tile_lod(pixels));
     vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
     float lamp = COLOR.g;

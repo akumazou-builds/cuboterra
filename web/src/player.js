@@ -3,6 +3,7 @@ import { MIN_Y, MAX_Y } from './terrain.js';
 import { solid } from './blocks.js';
 
 export const locations={
+    enseada:[55.5,58.001,20.5,0,-.36,false,'Enseada das Tartarugas'],
     moinho:[3.5,65.001,25.5,Math.PI/2,.43,false,'Moinho das Flores'],
     farol:[56.5,62.001,33.5,-Math.PI/2,.42,false,'Farol da Sakura'],
     jardim:[-46.5,32.001,-16.5,-.48,.04,false,'Jardim de Cristais'],

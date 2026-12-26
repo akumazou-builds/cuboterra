@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {inventory,smelting} from '../src/inventory.js';
 import {createMarket} from '../src/market.js';
 import village from '../../assets/living/village.json' with {type:'json'};
 import {generate,MIN_Y} from '../src/terrain.js';
@@ -30,9 +31,9 @@ test('a oferta final exige duas trocas, os estoques só voltam de manhã',()=>{
     assert.equal(market.trade(0,0),false);
     for(let n=0;n<2;n++)assert.equal(market.trade(0,1),true);
     assert.equal(market.bag[15],24);
-    assert.equal(market.bag[12],0);
+    assert.equal(market.bag[260],0);
     assert.equal(market.trade(0,1),false);
-    market.bag[12]=9;
+    market.bag[260]=9;
     assert.equal(market.trade(0,4),true);
     assert.equal(market.trade(0,1),true);
     assert.equal(market.trade(0,1),true);
@@ -50,4 +51,20 @@ test('um bloco gratuito recolhido não vira crédito para o mercado',()=>{
     assert.equal(market.mine(cell,65),0);
     assert.equal(market.bag[65],undefined);
     assert.equal(market.mine([4,64,33],65),1);
+});
+
+test('cada profissão negocia lingotes e exige fundição do cobre bruto',()=>{
+    for(let i=0;i<village.people.length;i++){
+        const inv=inventory(),market=createMarket(village.people,inv);
+        inv.add(12,3);inv.add(8);
+        assert.equal(market.trade(i,1),false);
+        const [id,n,cost]=smelting.find(([item])=>item===260);
+        assert.ok(inv.exchange(cost,id,n));
+        assert.ok(market.trade(i,1));
+        assert.equal(inv.count(12),2);
+        const [input,amount]=village.people[i].offers[0];
+        inv.add(input,amount);
+        assert.ok(market.trade(i,0));
+        assert.equal(inv.count(260),1);
+    }
 });

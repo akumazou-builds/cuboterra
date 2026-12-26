@@ -1,7 +1,7 @@
 // Estoque da sessão. Blocos gratuitos da barra não viram moeda quando
 // quebrados, inclusive depois de descarregar e gerar o chunk novamente.
 export function createMarket(people,inv,saved) {
-    const bag=inv?new Proxy({},{get:(_,id)=>inv.count(Number(id))}):{12:2};
+    const bag=inv?new Proxy({},{get:(_,id)=>inv.count(Number(id))}):{260:2};
     const creative=new Set(saved?.free);
     const stalls=people.map(p=>({stock:p.offers.map(()=>4),trades:0,line:0}));
     if(saved) saved.stalls.forEach((s,i)=>Object.assign(stalls[i],s));

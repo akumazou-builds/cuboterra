@@ -5,6 +5,8 @@ import {solid} from '../src/blocks.js';
 import {inventory} from '../src/inventory.js';
 import {locations} from '../src/player.js';
 import {claim,visits} from '../src/trail.js';
+import {watchCount} from '../src/cove.js';
+import cove from '../../assets/living/cove.json' with {type:'json'};
 import trail from '../../assets/living/trail.json' with {type:'json'};
 
 test('visitas em qualquer ordem, inclusive após recarregar, sem crédito na praça',()=>{
@@ -64,4 +66,25 @@ test('ponte, jardim e moinho são acessíveis a pé, com cristais sobre cobre',(
         // Visada da câmera até o eixo das pás, livre da copa da cerejeira.
         assert.equal(block(3-i,Math.floor(66.62+.65*i),25),0);
     }
+});
+
+test('o píer desce da ponte sem barreiras e os cascos nadam sobre água',()=>{
+    const chunks=[generate(3,0),generate(3,1)];
+    const cell=(x,y,z)=>chunks[z>>4].blocks[(y-MIN_Y)*256+(x&15)+(z&15)*16];
+    for(let z=31;z>=20;z--){
+        const y=z===31?61:57+Math.max(0,Math.floor((z-23)/2));
+        for(let x=54;x<=56;x++){
+            assert.ok(solid(cell(x,y,z)));
+            assert.equal(cell(x,y+1,z),0);
+            assert.equal(cell(x,y+2,z),0);
+        }
+    }
+    for(const [,cx,cz] of cove.turtles){
+        for(let k=0;k<32;k++){
+            const x=Math.floor(cx+.94*Math.cos(k*.2)),z=Math.floor(cz+1.16*Math.sin(k*.2));
+            assert.equal(cell(x,56,z),23);
+            assert.equal(cell(x,57,z),0);
+        }
+    }
+    assert.deepEqual([0,1,2,3,4,5,6,7,15].map(watchCount),[0,1,1,2,1,2,2,3,3]);
 });

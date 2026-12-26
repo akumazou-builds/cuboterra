@@ -75,24 +75,23 @@ func setup(g: Node) -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     visible = false
     _dim = ColorRect.new()
-    _dim.color = Color(0.0, 0.0, 0.0, 0.55)
+    _dim.color = Color("#130e09a3")
     _dim.gui_input.connect(_on_dim_input)
     add_child(_dim)
     _dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    var center := CenterContainer.new()
-    center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    add_child(center)
-    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     var panel := PanelContainer.new()
-    center.add_child(panel)
+    add_child(panel)
+    panel.minimum_size_changed.connect(panel.reset_size,CONNECT_DEFERRED)
+    panel.resized.connect(_fit_bag.bind(panel))
+    resized.connect(_fit_bag.bind(panel))
+    visibility_changed.connect(_fit_bag.bind(panel))
     var col := VBoxContainer.new()
     col.add_theme_constant_override("separation", 10)
     panel.add_child(col)
     _title = UI.label("Inventário", 26, UI.AMBER)
     var header := HBoxContainer.new()
     col.add_child(header)
-    _title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    header.add_child(_title)
+    UI.heading(header,_title,33)
     _shelf_button=UI.button("Receitas",126,38)
     _shelf_button.icon=preload("res://scripts/voxel/texture_atlas.gd").icon(226)
     _shelf_button.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -118,7 +117,7 @@ func setup(g: Node) -> void:
     content.add_child(_book)
     var book_header := HBoxContainer.new()
     _book.add_child(book_header)
-    _book_heading = UI.label("Receitas disponíveis",19,UI.TEXT_DIM)
+    _book_heading = UI.label("Receitas disponíveis",19,UI.MUTED)
     _book_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     book_header.add_child(_book_heading)
     _book_marks = UI.button("Marcadas por /recipe",160,34)
@@ -130,7 +129,7 @@ func setup(g: Node) -> void:
     _book_previous = UI.button("‹",38,30)
     _book_previous.pressed.connect(_move_book_page.bind(-1))
     _book_pages.add_child(_book_previous)
-    _book_page_label = UI.label("",14,UI.TEXT_DIM)
+    _book_page_label = UI.label("",14,UI.MUTED)
     _book_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _book_page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _book_pages.add_child(_book_page_label)
@@ -145,7 +144,7 @@ func setup(g: Node) -> void:
     _book_list=VBoxContainer.new()
     sc.add_child(_book_list)
     _book.hide()
-    var hint: Label = UI.label("Esquerdo para mover · Direito para dividir · 1 a 9 sobre o item para enviar à barra", 13, UI.TEXT_DIM)
+    var hint: Label = UI.label("Esquerdo para mover · Direito para dividir · 1 a 9 sobre o item para enviar à barra", 13, UI.MUTED)
     col.add_child(hint)
     _build_player_grid()
     _cursor_view = SlotView.new(44.0)
@@ -234,11 +233,11 @@ func _refresh_book() -> void:
         _book_list.remove_child(child)
         child.queue_free()
     if locked_stone:
-        _book_list.add_child(UI.label(PHILOSOPHER_STONE_LOCK, 14, UI.TEXT_DIM))
+        _book_list.add_child(UI.label(PHILOSOPHER_STONE_LOCK, 14, UI.MUTED))
     elif recipes.is_empty():
         var empty_text := "Nenhuma receita marcada. Use /recipe give @s <id>." if only_marked \
             else "A mochila ainda não tem ingredientes para uma receita."
-        var empty_label := UI.label(empty_text, 14, UI.TEXT_DIM)
+        var empty_label := UI.label(empty_text, 14, UI.MUTED)
         empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         _book_list.add_child(empty_label)
     for r: Dictionary in recipes:
@@ -258,7 +257,7 @@ func _refresh_book() -> void:
             for id: int in row:
                 var cell:=ColorRect.new()
                 cell.custom_minimum_size=Vector2(16,16)
-                cell.color=Color("#263334")
+                cell.color=Color("#433526")
                 grid.add_child(cell)
                 if id!=0:
                     var icon:=TextureRect.new()
@@ -285,7 +284,7 @@ func _refresh_book() -> void:
         info.add_child(UI.label(label,15,UI.TEXT))
         var feather := SlotView.feather_falling_label(int(r.get("feather_falling", 0)))
         if not feather.is_empty():
-            info.add_child(UI.label(feather, 12, UI.TEXT_DIM))
+            info.add_child(UI.label(feather, 12, UI.MUTED))
         var station := "Mochila 2 × 2"
         var transmutation := bool(r.get("transmutation", false))
         if transmutation:
@@ -294,9 +293,9 @@ func _refresh_book() -> void:
             station="Bancada 3 × 3"
         elif r.has("unordered"):
             station="Mochila · qualquer ordem"
-        info.add_child(UI.label(station,12,UI.TEXT_DIM))
+        info.add_child(UI.label(station,12,UI.MUTED))
         if transmutation:
-            info.add_child(UI.label("A Pedra Filosofal não é consumida.", 12, UI.TEXT_DIM))
+            info.add_child(UI.label("A Pedra Filosofal não é consumida.", 12, UI.MUTED))
 
 
 func _make_slot(arr: Array, i: int) -> Control:
@@ -307,13 +306,23 @@ func _make_slot(arr: Array, i: int) -> Control:
     return sv
 
 
+func _fit_bag(panel: Control) -> void:
+    if panel.size.x<=0 or panel.size.y<=0 or not is_visible_in_tree():
+        return
+    var available := size-Vector2(20,20)
+    var ratio := minf(1.0,minf(available.x/panel.size.x,available.y/panel.size.y))
+    panel.position = ((size-panel.size)*.5).round()
+    panel.pivot_offset = panel.size*.5
+    panel.scale = Vector2.ONE*maxf(.25,ratio)
+
+
 func _build_player_grid() -> void:
     var profile := HBoxContainer.new()
     _player_profile = profile
     profile.add_theme_constant_override("separation", 16)
     _left.add_child(profile)
     var portrait := PanelContainer.new()
-    portrait.add_theme_stylebox_override("panel", UI.box(UI.BG_DARK, UI.BORDER, 2, 4))
+    portrait.add_theme_stylebox_override("panel", UI.box(Color("#363823"), Color("#937347"), 2, 4))
     portrait.add_child(_preview)
     profile.add_child(portrait)
     var gear := VBoxContainer.new()
@@ -322,7 +331,7 @@ func _build_player_grid() -> void:
     profile.add_child(gear)
     _active_label = UI.label("", 16, UI.AMBER)
     gear.add_child(_active_label)
-    _left.add_child(UI.label("Mochila", 16, UI.TEXT_DIM))
+    _left.add_child(UI.label("Mochila", 17, UI.MOSS))
     var grid := GridContainer.new()
     grid.columns = 9
     grid.add_theme_constant_override("h_separation", 3)
@@ -333,7 +342,7 @@ func _build_player_grid() -> void:
         grid.add_child(sv)
         _views.append(sv)
     _left.add_child(UI.spacer(6.0))
-    _left.add_child(UI.label("Barra rápida", 16, UI.TEXT_DIM))
+    _left.add_child(UI.label("Barra rápida", 17, UI.MOSS))
     var hot := GridContainer.new()
     hot.columns = 9
     hot.add_theme_constant_override("h_separation", 3)
@@ -346,7 +355,7 @@ func _build_player_grid() -> void:
     for i in range(labels.size()):
         var column := VBoxContainer.new()
         equipment.add_child(column)
-        column.add_child(UI.label(labels[i], 13, UI.TEXT_DIM))
+        column.add_child(UI.label(labels[i], 13, UI.MUTED))
         var slot: Control = _make_slot(game.inventory.slots, game.inventory.OFF_HAND + i)
         column.add_child(slot)
         _views.append(slot)
@@ -409,7 +418,7 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
         _build_storage(mount.cargo, "Alforjes do pônei" if mount.dwarf else "Alforjes do cavalo")
         _right.add_child(UI.label("Sela equipada", 16, UI.AMBER))
         _right.add_child(UI.label(tr("Vida %.0f   •   Velocidade %.1f   •   Salto %.1f") % [
-            mount.hp, 16.5 if mount.dwarf else mount.run_speed, 2.2 if mount.dwarf else mount.jump_height], 15, UI.TEXT_DIM))
+            mount.hp, 16.5 if mount.dwarf else mount.run_speed, 2.2 if mount.dwarf else mount.jump_height], 15, UI.MUTED))
         mount.died.connect(_mount_lost, CONNECT_ONE_SHOT)
     else:
         _title.text = "Inventário"
@@ -794,12 +803,12 @@ func _build_dispenser(slots: Array) -> void:
         var view := _make_slot(slots, i)
         grid.add_child(view)
         _extra_views.append(view)
-    _dispenser_panel.add_child(UI.label("Agache e clique no bloco para configurar a direção.", 13, UI.TEXT_DIM))
+    _dispenser_panel.add_child(UI.label("Agache e clique no bloco para configurar a direção.", 13, UI.MUTED))
 
 
 func _build_storage(slots: Array, heading: String) -> void:
     _chest_slots = slots
-    _right.add_child(UI.label(heading, 16, UI.TEXT_DIM))
+    _right.add_child(UI.label(heading, 16, UI.MUTED))
     var grid := GridContainer.new()
     grid.columns = 9
     grid.add_theme_constant_override("h_separation", 3)
@@ -863,7 +872,7 @@ func _build_craft_grid(width: int, parent: VBoxContainer) -> void:
     var result := VBoxContainer.new()
     result.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     row.add_child(result)
-    result.add_child(UI.label("Resultado", 13, UI.TEXT_DIM))
+    result.add_child(UI.label("Resultado", 13, UI.MUTED))
     _craft_output = SlotView.new(52.0)
     _craft_output.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
     _craft_output.output_only = true
@@ -873,11 +882,11 @@ func _build_craft_grid(width: int, parent: VBoxContainer) -> void:
     _craft_lock_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _craft_lock_hint.hide()
     parent.add_child(_craft_lock_hint)
-    var hint: Label = UI.label("Arraste os ingredientes até a grade e retire o resultado. Use o botão direito para colocar uma unidade por vez.", 14, UI.TEXT_DIM)
+    var hint: Label = UI.label("Arraste os ingredientes até a grade e retire o resultado. Use o botão direito para colocar uma unidade por vez.", 14, UI.MUTED)
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     parent.add_child(hint)
     var example: String = "3 materiais em cima e 2 gravetos no centro formam uma picareta." if width == 3 else "1 tronco rende 4 tábuas. 2 tábuas em coluna rendem gravetos."
-    var example_label: Label = UI.label(example, 14, UI.TEXT_DIM)
+    var example_label: Label = UI.label(example, 14, UI.MUTED)
     example_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     parent.add_child(example_label)
 
@@ -907,12 +916,12 @@ func _build_furnace(pos: Vector3i) -> void:
     _right.add_child(row)
     var source := VBoxContainer.new()
     row.add_child(source)
-    source.add_child(UI.label("Entrada", 14, UI.TEXT_DIM))
+    source.add_child(UI.label("Entrada", 14, UI.MUTED))
     var input_slot: Control = _make_slot(_furnace.slots, 0)
     source.add_child(input_slot)
     _extra_views.append(input_slot)
     _fuel_progress = _furnace_bar(source, 60.0, "Combustível restante")
-    source.add_child(UI.label("Combustível", 14, UI.TEXT_DIM))
+    source.add_child(UI.label("Combustível", 14, UI.MUTED))
     var fuel_slot: Control = _make_slot(_furnace.slots, 1)
     source.add_child(fuel_slot)
     _extra_views.append(fuel_slot)
@@ -924,12 +933,12 @@ func _build_furnace(pos: Vector3i) -> void:
     var result := VBoxContainer.new()
     result.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     row.add_child(result)
-    result.add_child(UI.label("Saída", 14, UI.TEXT_DIM))
+    result.add_child(UI.label("Saída", 14, UI.MUTED))
     var output_slot = _make_slot(_furnace.slots, 2)
     output_slot.output_only = true
     result.add_child(output_slot)
     _extra_views.append(output_slot)
-    var hint: Label = UI.label("A fornalha continua trabalhando com o painel fechado enquanto o chunk estiver carregado.", 14, UI.TEXT_DIM)
+    var hint: Label = UI.label("A fornalha continua trabalhando com o painel fechado enquanto o chunk estiver carregado.", 14, UI.MUTED)
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _right.add_child(hint)
     refresh_furnace()
@@ -1093,7 +1102,7 @@ func _build_palette(parent: VBoxContainer) -> void:
     _query.text_submitted.connect(func(_t): _query.release_focus())
     _catalog_count = UI.label("",14,UI.AMBER)
     parent.add_child(_catalog_count)
-    var hint: Label = UI.label("Clique para adicionar uma pilha ao inventário. Clique direito para uma unidade. Use 1 a 9 para enviar à barra.", 14, UI.TEXT_DIM)
+    var hint: Label = UI.label("Clique para adicionar uma pilha ao inventário. Clique direito para uma unidade. Use 1 a 9 para enviar à barra.", 14, UI.MUTED)
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     hint.custom_minimum_size.x = 420.0
     parent.add_child(hint)

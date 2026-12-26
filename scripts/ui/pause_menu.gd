@@ -26,7 +26,7 @@ func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     visible = false
     var dim := ColorRect.new()
-    dim.color = Color(0.0, 0.0, 0.0, 0.6)
+    dim.color = Color("#160e08a8")
     dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(dim)
     var center := CenterContainer.new()
@@ -38,9 +38,7 @@ func _ready() -> void:
     var box := VBoxContainer.new()
     box.add_theme_constant_override("separation", 10)
     _menu.add_child(box)
-    var title: Label = UI.label("Menu do jogo", 30, UI.AMBER)
-    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    box.add_child(title)
+    UI.banner(box,"Menu do jogo",0)
     if lan_explore:
         var session_note: Label = UI.label(tr(lan_session_hint), 16, UI.TEXT_DIM)
         session_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -60,6 +58,7 @@ func _ready() -> void:
             box.add_child(invite_button)
     box.add_child(UI.spacer(6.0))
     var b_resume: Button = UI.button("Continuar", 320.0, 44.0)
+    UI.primary(b_resume)
     b_resume.pressed.connect(func() -> void: resume_requested.emit())
     box.add_child(b_resume)
     var row := HBoxContainer.new()
@@ -88,6 +87,16 @@ func _ready() -> void:
     var b_quit: Button = UI.button("Sair do jogo" if lan_explore else "Salvar e sair do jogo", 320.0, 44.0)
     b_quit.pressed.connect(func() -> void: save_quit_requested.emit())
     box.add_child(b_quit)
+    var actions := [b_resume,appearance,b_set,b_stats,b_menu,b_quit]
+    var icons := [1,128,52,53,33,28]
+    for i in actions.size():
+        var button: Button = actions[i]
+        button.focus_mode = Control.FOCUS_ALL
+        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+        button.icon = preload("res://scripts/voxel/texture_atlas.gd").icon(icons[i])
+        button.add_theme_constant_override("h_separation",14)
+    b_quit.add_theme_color_override("font_color",Color("#ffc199"))
     _settings = SettingsPanel.new()
     _settings.visible = false
     _settings.closed.connect(_show_menu)

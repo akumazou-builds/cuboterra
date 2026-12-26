@@ -5,6 +5,9 @@ extends Node
 signal changed
 signal language_changed
 
+const Layout = preload("res://scripts/core/window_layout.gd")
+var _screen_origin: Variant = null
+
 const Localization = preload("res://scripts/core/localization.gd")
 
 var locale: String = Localization.DEFAULT_LOCALE
@@ -26,9 +29,14 @@ const ACTION_LABELS: Dictionary = {
 }
 
 var preferred_hand: int = 0
+const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
+var texture_size := Atlas.TILE_SIZE
 var shader_quality: int = 1
 var ray_tracing := false
 const EFFECT_DEFAULTS := {
+    "coast_animals": true,
+    "sky_lanterns": true,
+    "mill_sails": true,
     "transparent_leaves": false,
     "birds_pollen": true,
     "living_particles": true,
@@ -42,6 +50,9 @@ const EFFECT_DEFAULTS := {
     "animate_drops": true,
 }
 ## Perfis novos começam com todos os detalhes. Padrão fecha o recorte das folhas.
+var coast_animals: bool = EFFECT_DEFAULTS.coast_animals
+var sky_lanterns: bool = EFFECT_DEFAULTS.sky_lanterns
+var mill_sails: bool = EFFECT_DEFAULTS.mill_sails
 var transparent_leaves := true
 var birds_pollen: bool = EFFECT_DEFAULTS.birds_pollen
 var living_particles: bool = EFFECT_DEFAULTS.living_particles
@@ -88,6 +99,9 @@ func _ready() -> void:
     load_settings()
     TranslationServer.set_locale(locale)
     register_inputs()
+    if DisplayServer.get_name()!="headless":
+        Layout.place(Layout.remembered(_screen_origin),resolution,fullscreen,borderless)
+        _screen_origin = DisplayServer.screen_get_position(Layout.current())
     apply_video()
     changed.emit()
 
@@ -99,6 +113,8 @@ func load_settings() -> void:
     locale = Localization.normalize_locale(cf.get_value("interface", "locale", Localization.DEFAULT_LOCALE)) if err == OK else Localization.DEFAULT_LOCALE
     if err != OK:
         return
+    var pixels: Variant = cf.get_value("visual","texture_size",Atlas.TILE_SIZE)
+    texture_size = pixels if pixels is int and pixels in Atlas.SIZES else Atlas.TILE_SIZE
     shader_quality = clampi(int(cf.get_value("visual", "shader", 1)),0,2)
     ray_tracing = cf.get_value("visual","ray_tracing",false) == true
     for effect in EFFECT_DEFAULTS:
@@ -106,6 +122,7 @@ func load_settings() -> void:
         set(effect, value if value is bool else EFFECT_DEFAULTS[effect])
     preferred_hand = clampi(int(cf.get_value("interface", "preferred_hand", 0)), 0, 1)
     resolution = Vector2i(int(cf.get_value("video", "res_x", 1280)), int(cf.get_value("video", "res_y", 720)))
+    _screen_origin = cf.get_value("video","screen_origin") if cf.has_section_key("video","screen_origin") else null
     fullscreen = bool(cf.get_value("video", "fullscreen", false))
     borderless = bool(cf.get_value("video", "borderless", false))
     vsync = bool(cf.get_value("video", "vsync", true))
@@ -151,10 +168,15 @@ func save_settings() -> void:
     var cf := ConfigFile.new()
     cf.set_value("interface", "preferred_hand", preferred_hand)
     cf.set_value("interface", "locale", locale)
+    cf.set_value("visual","texture_size",texture_size)
     cf.set_value("visual", "shader", shader_quality)
     cf.set_value("visual","ray_tracing",ray_tracing)
     for effect in EFFECT_DEFAULTS:
         cf.set_value("visual", effect, get(effect))
+    if DisplayServer.get_name()!="headless" and DisplayServer.window_get_mode()!=DisplayServer.WINDOW_MODE_MINIMIZED:
+        _screen_origin = DisplayServer.screen_get_position(Layout.current())
+    if _screen_origin is Vector2i:
+        cf.set_value("video","screen_origin",_screen_origin)
     cf.set_value("video", "res_x", resolution.x)
     cf.set_value("video", "res_y", resolution.y)
     cf.set_value("video", "fullscreen", fullscreen)
@@ -267,24 +289,28 @@ func _apply_fps_limit() -> void:
     Engine.max_fps = cap
 
 
+func _exit_tree() -> void:
+    if DisplayServer.get_name()!="headless" and DisplayServer.window_get_mode()!=DisplayServer.WINDOW_MODE_MINIMIZED \
+            and DisplayServer.screen_get_position(Layout.current())!=_screen_origin:
+        save_settings()
+
+
+func apply_window(screen: int) -> void:
+    Layout.place(screen,resolution,fullscreen,borderless)
+    save_settings()
+    changed.emit()
+
+
 func apply_video() -> void:
+    Atlas.select_size(texture_size)
     _apply_fps_limit()
     if DisplayServer.get_name() == "headless":
         return
-    DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
-    if fullscreen:
-        DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-    else:
-        if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
-            DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-        DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, borderless)
-        var screen: Vector2i = DisplayServer.screen_get_size()
-        var res := Vector2i(mini(resolution.x, screen.x), mini(resolution.y, screen.y))
-        if DisplayServer.window_get_size() != res:
-            DisplayServer.window_set_size(res)
-            @warning_ignore("integer_division")
-            DisplayServer.window_set_position((screen - res) / 2)
-    get_window().content_scale_factor = ui_scale
+    var sync := DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED
+    if DisplayServer.window_get_vsync_mode()!=sync:
+        DisplayServer.window_set_vsync_mode(sync)
+    if not is_equal_approx(get_window().content_scale_factor,ui_scale):
+        get_window().content_scale_factor = ui_scale
     var vp: Viewport = get_viewport()
     if quality == 0:
         vp.msaa_3d = Viewport.MSAA_DISABLED

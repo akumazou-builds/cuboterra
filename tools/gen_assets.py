@@ -8,8 +8,8 @@ Uso: python3 tools/gen_assets.py
 O áudio gravado é carregado à parte de assets/audio/."""
 import base64, io, math, os, random
 import numpy as np
-from PIL import Image
-from scipy.signal import butter, lfilter
+from materials import draw_atlas
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -1050,6 +1050,85 @@ def village_tiles(put):
     tile(77,c,.018)
 
 
+def inventory_art(atlas, put):
+    """Miniaturas originais com luz à esquerda, borda recortada e metais chanfrados."""
+    for index, palette in {
+        50: ('525064','9197a9','cddbe1','f9ffff'),
+        51: ('98512a','d88a23','ffd652','fff5ad'),
+        52: ('743231','b65737','ef9158','ffdaa0'),
+        72: ('48636c','81a4aa','b6ded6','edfffc'),
+    }.items():
+        dark, mid, light, glint = [np.array(list(bytes.fromhex(s)))/255 for s in palette]
+        c = C()
+        c.poly([(1,8),(6,4),(14,4),(15,9),(10,13),(2,13)],dark)
+        c.poly([(2,8),(6,4),(14,4),(10,8)],light)
+        c.poly([(2,8),(10,8),(10,12),(2,12)],mid)
+        c.poly([(10,8),(14,4),(14,8),(10,12)],dark)
+        c.line(2,8,9,8,glint)
+        c.line(10,7,13,4,mid)
+        c.line(3,7,6,4,glint)
+        c.line(6,7,9,4,glint)
+        c.line(7,7,10,4,glint)
+        c.line(3,9,3,10,light)
+        c.line(8,9,8,11,light)
+        c.line(11,10,13,8,mid)
+        put(index,c.a)
+    c = C()
+    c.poly([(1,6),(4,3),(12,3),(15,6),(8,15)],(.04,.39,.48))
+    c.poly([(1,6),(4,3),(12,3),(15,6)],(.43,.93,.91))
+    c.poly([(1,6),(6,6),(8,14)],(.14,.71,.77))
+    c.poly([(6,6),(10,6),(8,14)],(.38,.91,.89))
+    c.poly([(10,6),(15,6),(8,14)],(.09,.55,.68))
+    c.line(2,6,13,6,(.78,1,1))
+    c.line(5,3,4,6,(1,1,1))
+    c.line(3,4,6,4,(1,1,1))
+    put(53,c.a)
+    c = C()
+    c.poly([(2,6),(5,4),(8,5),(11,4),(14,6),(14,10),(11,14),(5,14),(2,10)],(.60,.12,.13))
+    c.disc(6,8,4,(.91,.20,.16))
+    c.disc(10,7,3,(.84,.13,.11))
+    c.line(8,5,7,2,(.37,.21,.1))
+    c.rect(9,2,12,3,(.38,.65,.21))
+    c.rect(10,1,12,1,(.70,.85,.29))
+    c.rect(4,6,5,7,(1,.79,.6))
+    c.line(3,8,3,9,(1,.42,.22))
+    c.set(11,6,(1,.51,.25))
+    put(55,c.a)
+    for index in [*range(48,73),*range(128,168)]:
+        y,x=divmod(index,16)
+        tile=atlas[y*32:y*32+32,x*32:x*32+32]
+        solid=tile[:,:,3]>.5
+        # Arestas de um pixel, sem interpolação entre as células do atlas.
+        pad=np.pad(solid,1)
+        up,left,down,right=pad[:-2,1:-1],pad[1:-1,:-2],pad[2:,1:-1],pad[1:-1,2:]
+        tile[solid & ~up,:3]=tile[solid & ~up,:3]*1.08+.075
+        tile[solid & ~down,:3]*=.79
+        tile[~solid & (up|left|down|right)]=[.145,.093,.084,1]
+
+
+def coat_detail(index,tile,x,y):
+    """Mechas agrupadas, lã curta, pintas do cervo e faixas de mel."""
+    rgb=tile[:,:,:3]
+    wave=(x//3+(y//4)%2)*7+(y//4)*11+index
+    strands=(x+((y//3)*2))%6
+    rgb[:]*=np.where((strands<3)&(wave%4==0),1.10,
+                     np.where((strands==4)&(wave%5==1),.86,1.0))[:,:,None]
+    if index in (192,198,223):
+        wool=(x+(y//5%2)*3)%7
+        row=y%5
+        rgb[(row==1)&(wool>=2)&(wool<5)]*=1.09
+        rgb[(row==3)&(wool>=4)]*=.9
+    elif index==199:
+        for cx,cy in [(3,5),(10,8),(17,4),(24,8),(29,5),(6,13),(14,16),(23,14),(28,18)]:
+            rgb[cy:cy+3,cx-1:cx+2]=[.86,.66,.44]
+            rgb[cy:cy+2,cx:cx+2]=[1,.91,.70]
+    elif index==200:
+        band=(x+(y//6)%2)%16
+        rgb[band==1]=[1,.81,.32]
+        rgb[band==7]=[.57,.27,.08]
+        rgb[band==13]=[.36,.23,.15]
+
+
 def build_atlas():
     atlas = np.zeros((ATLAS_SIZE, ATLAS_SIZE, 4), np.float32)
     for name, index in T.items():
@@ -1250,9 +1329,11 @@ def build_atlas():
     c.poly([(9,3),(14,1),(13,5),(12,6)],linen)
     c.rect(12,1,14,3,(.62,.16,.12))
     put(204,c.a)
-    atlas = grade_atlas(atlas)
-    img = (np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8)
-    return Image.fromarray(img, 'RGBA')
+    inventory_art(atlas,put)
+    for index in [*range(192,202),*range(219,225)]:
+        row,col=divmod(index,16)
+        coat_detail(index,atlas[row*32:row*32+32,col*32:col*32+32],x,y)
+    return grade_atlas(atlas)
 
 # ---------------------------------------------------------------- áudio
 SR = 16000
@@ -1260,6 +1341,7 @@ SR = 16000
 def _t(n): return np.arange(n) / SR
 def _noise(n, seed): return np.random.default_rng(seed).uniform(-1, 1, n)
 def _filt(x, kind, fc):
+    from scipy.signal import butter, lfilter
     b, a = butter(2, np.array(fc) / (SR / 2), kind)
     return lfilter(b, a, x)
 def _env(n, attack, decay):
@@ -1337,13 +1419,22 @@ def write_gd(path, text):
     with open(path, 'w', encoding='utf-8') as f: f.write(text)
 
 def main():
-    img = build_atlas()
+    base = build_atlas()
     os.makedirs(os.path.join(ROOT, 'assets', 'textures'), exist_ok=True)
-    img.save(os.path.join(ROOT, 'assets', 'textures', 'atlas.png'), optimize=True)
-    buf = io.BytesIO(); img.save(buf, 'PNG', optimize=True)
-    b64 = base64.b64encode(buf.getvalue()).decode('ascii')
-    write_gd(os.path.join(ROOT, 'scripts', 'voxel', 'atlas_data.gd'),
-        'extends RefCounted\n## Atlas de texturas 512x512 (tiles de 32x32), gerado por tools/gen_assets.py.\n## PNG embutido em base64: nao depende do importador de recursos da Godot.\n\nconst PNG_B64 := "%s"\n' % b64)
+    data = 'extends RefCounted\n## Gerado por tools/gen_assets.py. Grade 16 × 16, três densidades.\n'
+    for size, key in [(32,'PNG_B64'),(16,'PNG_16'),(64,'PNG_64')]:
+        img = draw_atlas(base, size)
+        buf = io.BytesIO()
+        img.save(buf, 'PNG', optimize=True)
+        if size == 32:
+            with open(os.path.join(ROOT, 'assets', 'textures', 'atlas.png'), 'wb') as f:
+                f.write(buf.getvalue())
+        b64 = base64.b64encode(buf.getvalue()).decode('ascii')
+        data += 'const %s := "%s"\n' % (key, b64)
+        print(size, 'px:',len(buf.getvalue()), 'bytes PNG')
+    write_gd(os.path.join(ROOT, 'scripts', 'voxel', 'atlas_data.gd'),data)
+    if '--atlas-only' in sys.argv:
+        return
     clips = build_sfx()
     lines = ['extends RefCounted', '## Efeitos sonoros sintetizados por tools/gen_assets.py (PCM 8 bits com sinal, mono).', '',
              'const MIX_RATE := %d' % SR, '', 'const CLIPS := {']
@@ -1353,7 +1444,7 @@ def main():
         lines.append('    "%s": "%s",' % (name, base64.b64encode(pcm).decode('ascii')))
     lines.append('}')
     write_gd(os.path.join(ROOT, 'scripts', 'audio', 'sfx_data.gd'), '\n'.join(lines) + '\n')
-    print('atlas ok:', len(b64), 'bytes b64;', len(clips), 'sons;', total, 'bytes PCM')
+    print(len(clips), 'sons;', total, 'bytes PCM')
 
 if __name__ == '__main__':
     main()
