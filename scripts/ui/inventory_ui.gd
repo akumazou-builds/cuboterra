@@ -64,6 +64,7 @@ var _palette_cache: VBoxContainer
 var _palette_group: VBoxContainer
 var _drag_from: Control
 var _drag_start := Vector2.ZERO
+var _painted := {}
 var _chest_slots: Array = []
 var _storage_origin := -1
 var _heading_item_id := 0
@@ -144,10 +145,11 @@ func setup(g: Node) -> void:
     _book_list=VBoxContainer.new()
     sc.add_child(_book_list)
     _book.hide()
-    var hint: Label = UI.label("Esquerdo para mover · Direito para dividir · 1 a 9 sobre o item para enviar à barra", 13, UI.MUTED)
+    var hint: Label = UI.label("Shift + clique para transferir · Direito para dividir ou distribuir · 1 a 9 para a barra", 13, UI.MUTED)
     col.add_child(hint)
     _build_player_grid()
     _cursor_view = SlotView.new(44.0)
+    _cursor_view.floating = true
     _cursor_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _cursor_view.visible = false
     add_child(_cursor_view)
@@ -451,6 +453,7 @@ func close() -> void:
         _chest_slots[restore.index] = restore.stack
     cursor = null
     _drag_from = null
+    _painted.clear()
     visible = false
     _preview.reset_pose()
     if is_instance_valid(_preview.viewport):
@@ -547,78 +550,68 @@ func _clear_right() -> void:
 
 # ------------------------------------------------------------------ interação com espaços
 
-func _shift_stack(index: int) -> bool:
-    var inv = game.inventory
-    if index < 0 or index >= inv.SIZE or inv.slots[index] == null:
+# Completa pilhas existentes antes de usar espaços vazios.
+# Uma transferência parcial deixa o restante no mesmo espaço.
+func _move_stack(source: Array, index: int, target: Array, indices: Array) -> bool:
+    var stack = source[index]
+    if stack == null:
         return false
-    var stack = inv.slots[index]
-    var targets := range(inv.HOTBAR, inv.SIZE) if index < inv.HOTBAR else range(inv.HOTBAR)
+    var before: int = stack.count
     var empty := -1
-    var original: int = stack.count
-    var limit: int = ItemDB.max_stack(stack.id)
-    for i in targets:
-        var other = inv.slots[i]
+    for i: int in indices:
+        var other = target[i]
         if other == null:
             if empty < 0:
                 empty = i
-        elif other.id == stack.id and other.durability == stack.durability and other.protection == stack.protection:
-            var amount := mini(stack.count, maxi(0, limit - other.count))
-            other.count += amount
-            stack.count -= amount
+        elif stack.can_merge(other):
+            var moved := mini(stack.count,maxi(0,other.max_count()-other.count))
+            other.count += moved
+            stack.count -= moved
             if stack.count == 0:
-                inv.slots[index] = null
-                return true
-    if empty >= 0:
-        inv.slots[empty] = stack
-        inv.slots[index] = null
-        return true
-    return stack.count != original
-
-
-func _shift_dispenser(view) -> bool:
-    var inv = game.inventory
-    var source: Array = view.container
-    var from_dispenser := is_same(source, _chest_slots)
-    if not from_dispenser and (not is_same(source, inv.slots) or view.index >= inv.SIZE):
-        return false
-    var stack = source[view.index]
-    if stack == null:
-        return false
-    var target: Array = inv.slots if from_dispenser else _chest_slots
-    var last: int = inv.SIZE if from_dispenser else target.size()
-    var empty := -1
-    var before: int = stack.count
-    for index in last:
-        var other = target[index]
-        if other == null:
-            if empty < 0:
-                empty = index
-        elif (other.id == stack.id and other.durability == stack.durability
-                and other.protection == stack.protection and other.art == stack.art):
-            var move: int = mini(stack.count, maxi(0, stack.max_count() - other.count))
-            other.count += move
-            stack.count -= move
-            if stack.count == 0:
-                source[view.index] = null
+                source[index] = null
                 return true
     if empty >= 0:
         target[empty] = stack
-        source[view.index] = null
+        source[index] = null
         return true
-    return stack.count != before
+    return stack.count < before
+
+
+func _shift_stack(index: int) -> bool:
+    var inv = game.inventory
+    if index < 0 or index >= inv.SIZE:
+        return false
+    var targets := range(inv.HOTBAR,inv.SIZE) if index < inv.HOTBAR else range(inv.HOTBAR)
+    return _move_stack(inv.slots,index,inv.slots,targets)
+
+
+func _shift_slot(view) -> bool:
+    var inv = game.inventory
+    var source: Array = view.container
+    var i: int = view.index
+    if i < 0 or i >= source.size() or source[i] == null:
+        return false
+    if not is_same(source,inv.slots) or i >= inv.SIZE:
+        return _move_stack(source,i,inv.slots,range(inv.SIZE))
+    if mode in [MODE_CHEST,MODE_MOUNT,MODE_DISPENSER]:
+        return _move_stack(source,i,_chest_slots,range(_chest_slots.size()))
+    if _furnace != null:
+        var targets := []
+        if Crafting.smelt_result(source[i].id) > 0:
+            targets.append(0)
+        if ItemDB.fuel_value(source[i].id) > 0:
+            targets.append(1)
+        return _move_stack(source,i,_furnace.slots,targets)
+    return _shift_stack(i)
 
 
 func _on_slot_pressed(view, button: int) -> void:
     if not SlotView.is_item_click(button):
         return
-    if button == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_SHIFT) and cursor == null and mode == MODE_DISPENSER:
-        _drag_from = null
-        if _shift_dispenser(view):
-            game.inventory.changed.emit()
-        return
-    if button == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_SHIFT) and cursor == null and is_same(view.container, game.inventory.slots) and view.index < game.inventory.SIZE:
-        _drag_from = null
-        if _shift_stack(view.index):
+    _drag_from = null
+    _painted.clear()
+    if button == MOUSE_BUTTON_LEFT and cursor == null and (view.shift_click or Input.is_key_pressed(KEY_SHIFT)):
+        if _shift_slot(view):
             game.inventory.changed.emit()
         return
     var starting_drag: bool = button == MOUSE_BUTTON_LEFT and cursor == null
@@ -626,14 +619,31 @@ func _on_slot_pressed(view, button: int) -> void:
     if starting_drag and cursor != null:
         _drag_from = view
         _drag_start = get_global_mouse_position()
+    elif button == MOUSE_BUTTON_RIGHT and cursor != null:
+        _painted[view] = true
     game.inventory.changed.emit()
+
+
+func _paint_slot(point: Vector2) -> void:
+    for view in _views + _extra_views:
+        if not view.is_visible_in_tree() or not view.get_global_rect().has_point(point):
+            continue
+        if not view.output_only and not _painted.has(view):
+            _painted[view] = true
+            _click(view.container,view.index,MOUSE_BUTTON_RIGHT)
+            game.inventory.changed.emit()
+        return
 
 
 func _input(event: InputEvent) -> void:
     if visible and event is InputEventMouseMotion and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
         _preview.follow(event.position)
     if visible and cursor != null and event is InputEventMouseMotion:
-        _cursor_view.position = event.position - Vector2(22, 22)
+        _cursor_view.position = event.position + Vector2(4,4)
+        if event.button_mask & MOUSE_BUTTON_MASK_RIGHT and not _painted.is_empty():
+            _paint_slot(event.position)
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
+        _painted.clear()
     if visible and event is InputEventKey and searching():
         if event.is_action_pressed("pause"):
             _query.release_focus()
@@ -712,7 +722,7 @@ func _click(arr: Array, i: int, button: int) -> void:
         return
     if _furnace != null and is_same(arr, _furnace.slots) and cursor != null:
         if i == 2:
-            if s != null and s.id == cursor.id:
+            if cursor.can_merge(s):
                 var take: int = mini(s.count, ItemDB.max_stack(s.id) - cursor.count)
                 if button == MOUSE_BUTTON_RIGHT:
                     take = mini(1, take)
@@ -734,7 +744,7 @@ func _click(arr: Array, i: int, button: int) -> void:
         elif s == null:
             arr[i] = cursor
             cursor = null
-        elif s.id == cursor.id and ItemDB.max_stack(s.id) > 1:
+        elif cursor.can_merge(s):
             var n: int = mini(ItemDB.max_stack(s.id) - s.count, cursor.count)
             s.count += n
             cursor.count -= n
@@ -747,15 +757,17 @@ func _click(arr: Array, i: int, button: int) -> void:
         if cursor == null:
             if s != null:
                 var take: int = (s.count + 1) >> 1
-                cursor = Stack.new(s.id, take, s.durability, s.protection, s.art, s.sharpness, s.feather_falling)
+                cursor = s.clone()
+                cursor.count = take
                 s.count -= take
                 if s.count <= 0:
                     arr[i] = null
         else:
             if s == null:
-                arr[i] = Stack.new(cursor.id, 1, cursor.durability, cursor.protection, cursor.art, cursor.sharpness, cursor.feather_falling)
+                arr[i] = cursor.clone()
+                arr[i].count = 1
                 cursor.count -= 1
-            elif s.id == cursor.id and s.count < ItemDB.max_stack(s.id):
+            elif cursor.can_merge(s) and s.count < s.max_count():
                 s.count += 1
                 cursor.count -= 1
             if cursor != null and cursor.count <= 0:
@@ -777,7 +789,7 @@ func refresh() -> void:
         v2.set_stack(v2.container[v2.index])
     _cursor_view.visible = cursor != null
     if cursor != null:
-        _cursor_view.position = get_local_mouse_position() - Vector2(22, 22)
+        _cursor_view.position = get_local_mouse_position() + Vector2(4,4)
     _cursor_view.set_stack(cursor)
     if _furnace != null:
         game.wake_furnace(_furnace_pos)
@@ -891,10 +903,50 @@ func _build_craft_grid(width: int, parent: VBoxContainer) -> void:
     parent.add_child(example_label)
 
 
-func _on_craft_output(_view, button: int) -> void:
+func _craft_to_bag() -> void:
+    var inv = game.inventory
+    var made := 0
+    var recipe: Dictionary = Crafting.match_grid(_craft_slots,_craft_width)
+    if recipe.is_empty() or not _craft_recipe_allowed(recipe):
+        return
+    var product: int = recipe.id
+    # Um lote completo precisa caber antes de consumir qualquer ingrediente.
+    for batch in 64:
+        if recipe.get("id",-1) != product:
+            break
+        var sample := Stack.new(product,recipe.n,recipe.get("durability",-1),recipe.get("protection",0),
+            "",0,recipe.get("feather_falling",0))
+        var room := 0
+        for i in inv.SIZE:
+            var item = inv.slots[i]
+            if item == null:
+                room += sample.max_count()
+            elif sample.can_merge(item):
+                room += item.max_count()-item.count
+            if room >= sample.count:
+                break
+        if room < sample.count:
+            break
+        var result = Crafting.take_grid(_craft_slots,_craft_width,null)
+        if result == null:
+            break
+        _move_stack([result],0,inv.slots,range(inv.SIZE))
+        made += 1
+        recipe = Crafting.match_grid(_craft_slots,_craft_width)
+    if made > 0:
+        game.count_event("Itens fabricados",made)
+        Sfx.play("craft",-4.0)
+        inv.changed.emit()
+
+
+func _on_craft_output(view, button: int) -> void:
     if button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT:
         return
     var was_empty: bool = cursor == null
+    if was_empty and button == MOUSE_BUTTON_LEFT and (view.shift_click or Input.is_key_pressed(KEY_SHIFT)):
+        _drag_from = null
+        _craft_to_bag()
+        return
     var taken = _take_craft_result(cursor)
     if taken == null:
         return

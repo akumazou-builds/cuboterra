@@ -1339,7 +1339,7 @@ func _input(event: InputEvent) -> void:
         if not slash and not event.is_action_pressed("command_chat"):
             return
     if key and key.pressed and not key.echo and key.keycode == KEY_J and not key.alt_pressed \
-            and lantern_trail and player.input_enabled and not inv_ui.visible and not spectator:
+            and not Settings.bindings.values().has(KEY_J) and lantern_trail and player.input_enabled and not inv_ui.visible and not spectator:
         get_viewport().set_input_as_handled()
         lantern_trail.open()
         return

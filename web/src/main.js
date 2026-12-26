@@ -220,7 +220,7 @@ async function boot() {
         if(actor>=0) return panel.open(actor);
         const hit=player.target(),id=slots[selected]?.id;
         if(!place&&game.attack(id,selected,hit)){refreshBag();return}
-        if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft'))return bag(true,hit.id,hit.cells.join(','));
+        if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft')&&!player.keys.has('ShiftRight'))return bag(true,hit.id,hit.cells.join(','));
         if(place&&[263,265].includes(id)){state.food=Math.min(20,state.food+5);state.hp=Math.min(20,state.hp+3);inv.use(selected);refreshBag();return}
         if(place&&id===361){game.attack(id,selected,hit);refreshBag();return}
         if(!hit)return;
@@ -230,10 +230,11 @@ async function boot() {
         }else{
             const k=hit.cells.join(',');
             if(hit.id===28)return;
-            if(state.boxes[k]?.some(Boolean))return say(tr('Libere espaço na mochila.'));
+            if(state.boxes[k]?.some(Boolean)||state.furnaces[k]?.some(Boolean))return say(tr('Esvazie o recipiente antes de quebrá-lo.'));
             if(!inv.exchange([],hit.id,1,false))return say(tr('Libere espaço na mochila.'));
             if(!world.edit(...hit.cells,0))return;
             delete state.boxes[k];
+            delete state.furnaces[k];
             if([267,268,269].includes(id))inv.use(selected,true);
             market.mine(hit.cells,hit.id);collecting++;say('+1 '+tr(names[hit.id]));
         }
@@ -249,7 +250,7 @@ async function boot() {
     window.addEventListener('mouseup',()=>game.guard(false));
     canvas.onwheel=e=>{if(!paused) select(selected+Math.sign(e.deltaY))};
     window.addEventListener('keydown',e=>{
-        if (!playing || e.altKey || e.metaKey || (e.ctrlKey && e.code!=='ControlLeft')) return;
+        if (!playing || e.altKey || e.metaKey || (e.ctrlKey && !e.code.startsWith('Control'))) return;
         const k=e.code;
         if(!$('inventory').hidden){if(!e.repeat&&['KeyE','KeyB','Escape'].includes(k))bag(false);return}
         if(panel.isOpen()){if(k==='Escape') panel.close();return}
@@ -260,8 +261,8 @@ async function boot() {
         }
         if (paused) return;
         if (k==='Space' || k==='F3' || k.startsWith('Arrow')) e.preventDefault();
-        player.keys.add(k);
         if(e.repeat) return;
+        player.keys.add(k);
         if(k==='KeyJ'){trail.open();return}
         const place={KeyI:'ilha',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila',KeyM:'moinho',KeyL:'farol',KeyC:'jardim',KeyP:'enseada'}[k];
         if (place) go(place);

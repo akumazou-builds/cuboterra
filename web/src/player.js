@@ -71,7 +71,9 @@ export function createPlayer(stage,world) {
         const shift=pressed('ShiftLeft')||pressed('ShiftRight');
         look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*1.8,(pressed('ArrowDown')-pressed('ArrowUp'))*dt*1.8);
         const yaw=camera.rotation.y;
-        const speed=(flying ? (pressed('ControlLeft')?30:13) : shift?7.6:4.8)*dt/Math.max(1,Math.hypot(f,r));
+        const boost=pressed('ControlLeft')||pressed('ControlRight');
+        const running=shift && (f!==0||r!==0);
+        const speed=(flying ? (boost?30:13) : running?7.6:4.8)*dt/Math.max(1,Math.hypot(f,r));
         if (f || r) world.update(p,yaw+Math.atan2(-r,f));
         else world.update(p,yaw);
         if (!world.chunkAt(Math.floor(p.x),Math.floor(p.z))?.blocks) return;

@@ -33,7 +33,8 @@ func _swim(player: Node3D, pitch: float, sprint_key: Key, frames: int, forward :
 
 func _run() -> void:
     var path := OS.get_environment("XDG_DATA_HOME").simplify_path()
-    if not path.begins_with("/tmp/") or not ProjectSettings.globalize_path("user://").begins_with(path + "/"):
+    var temporary := path.begins_with("/tmp/") or ("/qa/c-" in path and path.get_file().begins_with("c-"))
+    if not temporary or not ProjectSettings.globalize_path("user://").simplify_path().begins_with(path + "/"):
         quit(2)
         return
     var save := root.get_node("SaveManager")
@@ -52,6 +53,14 @@ func _run() -> void:
         return
     var game: Node = current_scene
     var p: Node3D = game.player
+    # O subsolo da seed mudou. Monte uma piscina fechada, com superfície em Y 40.
+    print("Terreno antes da piscina ",game.world.get_block(35,38,16)," ",game.world.get_block(36,38,16))
+    for x in range(33,47):
+        for z in range(14,19):
+            for y in range(33,45):
+                var wall := x in [33,46] or z in [14,18] or y == 33
+                game.world.set_block(x,y,z,Ids.STONE if wall else (Ids.WATER if y<=40 else Ids.AIR))
+    _check(game.world.water_contains(ORIGIN) and game.world.water_contains(ORIGIN+Vector3.UP*1.6),"piscina submersa")
     var up := await _swim(p, 0.63, KEY_CTRL, 70)
     _check(up.y > ORIGIN.y + 1.1 and up.x > ORIGIN.x + 1.5, "Ctrl+W olhando para cima avança e sobe: %s" % str(up))
     var down := await _swim(p, -0.63, KEY_CTRL, 55)

@@ -90,6 +90,8 @@ article button:hover{filter:brightness(1.2)}
 #inventory article{width:min(920px,98vw);--s:clamp(25px,5vw,50px)}
 #pack{display:flex;gap:18px;flex-wrap:wrap}#grid{display:grid;grid-template-columns:repeat(9,var(--s));gap:3px}
 #grid strong{grid-column:1/-1;padding:7px;color:var(--gold)}
+.furnace{grid-column:1/-1;display:flex;align-items:end;justify-content:space-around;padding:9px 0;background:#372a1d;font-size:13px;color:var(--gold)}
+.furnace>div{display:grid;justify-items:center;gap:6px}
 .slot small{position:absolute;bottom:1px;right:2px;color:white;text-shadow:1px 1px black}
 #recipes{flex:1;min-width:200px;display:grid;gap:4px;overflow:auto;max-height:390px}#recipes button{text-align:left;font-size:13px}#recipes button:disabled{opacity:.52}
 #vitals{margin:6px auto;color:#ffdeb1;text-shadow:1px 1px #222}#closeBag{float:right}#worldSlot{background:#433120;color:white}
@@ -110,6 +112,8 @@ article button:hover{filter:brightness(1.2)}
 #grid .slot{border-radius:3px;padding:0;box-shadow:inset 0 3px #211911}
 #grid .slot.active{outline:2px solid var(--gold);background:#796036}
 #grid .slot:hover{border-color:var(--gold)}
+#held{--s:42px;pointer-events:none;position:fixed;z-index:12;border:0;background:none;box-shadow:none;filter:drop-shadow(1px 2px 2px #24170f)}
+#inventory p{font-size:13px;line-height:1.4;color:var(--gold);margin:4px 0 10px}
 #recipes{grid-auto-rows:min-content;scrollbar-color:#ab7746 var(--ink)}
 #recipes button{display:flex;align-items:center;gap:12px;min-height:45px}
 #recipes button span{flex:none;--s:29px}#recipes h2{position:sticky;top:0;padding:8px;background:var(--ink);z-index:1}
@@ -132,7 +136,9 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="vitals"></div><div id="bar"></div></div>
 <button id="help" aria-label="Ajuda" title="Controles">?</button>
 </div>
-<div id="inventory" hidden><article><button id="closeBag">Voltar</button><h1>Inventário</h1><div id="pack"><div id="grid"></div><div id="recipes"></div></div></article></div>
+<div id="inventory" hidden><article><button id="closeBag">Voltar</button><h1>Inventário</h1>
+<p>Shift + clique para transferir · Direito para dividir ou distribuir</p>
+<div id="pack"><div id="grid"></div><div id="recipes"></div></div></article><div id="held" class="slot" hidden></div></div>
 <div id="journal" hidden><article role="dialog" aria-modal="true" aria-labelledby="trailTitle">
 <h1 id="trailTitle"></h1><div id="trailSites"></div><p id="trailNote" aria-live="polite"></p>
 <footer><button id="claim"></button><button id="trailBack"></button></footer></article></div>

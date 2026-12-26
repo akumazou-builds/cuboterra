@@ -29,5 +29,11 @@ func clone():
     return get_script().new(id, count, durability, protection, art, sharpness, feather_falling)
 
 
+func can_merge(other) -> bool:
+    return other != null and id == other.id and max_count() > 1 and durability == other.durability \
+        and protection == other.protection and sharpness == other.sharpness \
+        and feather_falling == other.feather_falling and art == other.art
+
+
 func max_count() -> int:
     return ItemDB.max_stack(id)

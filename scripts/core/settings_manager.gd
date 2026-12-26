@@ -85,6 +85,7 @@ var view_motion: float = 70.0
 var fov: float = 75.0
 var invert_y: bool = false
 var auto_jump: bool = true
+var keep_sprint := false
 var output_device: String = "Default"
 var master_volume: float = 0.8
 var music_volume: float = 0.5
@@ -143,6 +144,7 @@ func load_settings() -> void:
     fov = clampf(float(cf.get_value("controls", "fov", 75.0)), 50.0, 110.0)
     invert_y = bool(cf.get_value("controls", "invert_y", false))
     auto_jump = bool(cf.get_value("controls", "auto_jump", true))
+    keep_sprint = cf.get_value("controls","keep_sprint",false) == true
     output_device = str(cf.get_value("audio", "device", "Default"))
     master_volume = clampf(float(cf.get_value("audio", "master", 0.8)), 0.0, 1.0)
     music_volume = clampf(float(cf.get_value("audio", "music", 0.5)), 0.0, 1.0)
@@ -195,6 +197,7 @@ func save_settings() -> void:
     cf.set_value("controls", "fov", fov)
     cf.set_value("controls", "invert_y", invert_y)
     cf.set_value("controls", "auto_jump", auto_jump)
+    cf.set_value("controls","keep_sprint",keep_sprint)
     cf.set_value("controls", "binding_version", 1)
     cf.set_value("controls", "bindings", bindings)
     cf.set_value("audio", "device", output_device)

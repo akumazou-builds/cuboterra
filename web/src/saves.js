@@ -1,4 +1,4 @@
-import {validItem,fits} from './inventory.js';
+import {validItem,fits,furnaceFits} from './inventory.js';
 import {names} from './blocks.js';
 
 const PREFIX='cuboterra.014.world.';
@@ -19,6 +19,9 @@ export function validate(s) {
     verify(Array.isArray(s.free)&&s.free.every(xyz));
     verify(Array.isArray(s.stalls)&&s.stalls.length===3&&s.stalls.every(t=>Number.isSafeInteger(t.trades)&&t.trades>=0&&Number.isSafeInteger(t.line)&&t.line>=0&&Array.isArray(t.stock)&&t.stock.length===5&&t.stock.every(n=>Number.isInteger(n)&&n>=0&&n<=4)));
     verify(s.boxes&&Object.entries(s.boxes).every(([k,v])=>xyz(k)&&Array.isArray(v)&&v.length===27&&v.every(validItem)));
+    if(s.furnaces!==undefined)verify(s.furnaces && typeof s.furnaces==='object' && !Array.isArray(s.furnaces)
+        &&Object.entries(s.furnaces).every(([k,v])=>xyz(k)&&Array.isArray(v)&&v.length===3
+            &&v.every((item,i)=>validItem(item)&&(!item||furnaceFits(i,item.id)))));
     verify(Array.isArray(s.villagers)&&s.villagers.length===3&&s.villagers.every(pos=>pos.length===3&&pos.every(n=>Number.isFinite(n)&&Math.abs(n)<500)));
     verify(s.enemies.length<=8&&s.enemies.every(m=>Array.isArray(m)&&m.length===4&&m.every(Number.isFinite)&&m[3]>0&&m[3]<=20));
     return s;

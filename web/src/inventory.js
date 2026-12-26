@@ -19,6 +19,20 @@ export const recipes=[
 ];
 export const smelting=[[260,1,[[12,1],[8,1]]],[258,1,[[9,1],[8,1]]],[265,1,[[264,1],[8,1]]],[20,2,[[4,2],[8,1]]]];
 export const limit=id=>extras[id]?.[2]?1:64;
+export function furnaceFits(i,id) {
+    return i===0 ? smelting.some(([, ,cost])=>cost[0][0]===id)
+        : i===1 ? id===8 : i===2 && smelting.some(([out])=>out===id);
+}
+export function smelt(oven,[id,n,cost],apply=true) {
+    const [input,fuel,output]=oven;
+    if(input?.id!==cost[0][0] || input.n<cost[0][1] || fuel?.id!==8 || fuel.n<cost[1][1])return false;
+    if(output && (output.id!==id || output.n+n>limit(id)))return false;
+    if(apply){
+        for(let i=0;i<2;i++)if((oven[i].n-=cost[i][1])===0)oven[i]=null;
+        oven[2]=stack(id,(output?.n||0)+n);
+    }
+    return true;
+}
 export const stack=(id,n=1)=>({id,n,hp:extras[id]?.[2]||0});
 export const fits=(i,id)=>i<37 || i-37===id-287;
 export function validItem(item){
@@ -59,19 +73,61 @@ export function inventory(saved){
         else if(--s.n===0)slots[i]=null;
         return true;
     }
-    function transfer(from,to,split=false,box=[]) {
+    // A pilha em movimento continua no slot de origem até o depósito.
+    // Fechar a tela ou salvar durante a divisão nunca remove itens.
+    function transfer(from,to,amount=Infinity,box=[],swap=true) {
         const a=from<41?slots:box,b=to<41?slots:box;
         const x=from<41?from:from-41,y=to<41?to:to-41;
         const one=a[x],two=b[y];
-        if(!one||from===to||to<41&&!fits(to,one.id))return;
-        if(two?.id===one.id&&limit(one.id)>1){
-            const n=Math.min(split?1:one.n,limit(one.id)-two.n);
-            two.n+=n;one.n-=n;if(!one.n)a[x]=null;
-        }else if(split&&!two&&one.n>1){
-            const n=Math.ceil(one.n/2);b[y]={...one,n};one.n-=n;
-        }else if(!two||from>=41||fits(from,two.id)){
-            a[x]=two||null;b[y]=one;
+        if(!one||from===to||x<0||y<0||y>=b.length||to<41&&!fits(to,one.id))return 0;
+        if(box.length===3 && to>=41 && (y===2||!furnaceFits(y,one.id)))return 0;
+        if(!two || two.id===one.id && one.hp===two.hp && limit(one.id)>1){
+            const moved=Math.min(amount,one.n,limit(one.id)-(two?.n||0));
+            if(moved<=0)return 0;
+            if(two)two.n+=moved;
+            else b[y]={...one,n:moved};
+            one.n-=moved;
+            if(!one.n)a[x]=null;
+            return moved;
         }
+        if(box.length===3 && from>=41 && (x===2||!furnaceFits(x,two.id)))return 0;
+        if(swap && amount>=one.n && (from>=41||fits(from,two.id))){
+            a[x]=two;b[y]=one;
+            return one.n;
+        }
+        return 0;
     }
-    return {slots,count,exchange,transfer,use,add:(id,n=1)=>exchange([],id,n),take:(id,n=1)=>exchange([[id,n]],0,0)};
+    function hand(box=[]) {
+        let from=-1,n=0;
+        const at=i=>i<41?slots[i]:box[i-41];
+        const cancel=()=>{from=-1;n=0};
+        function quick(i){
+            const [start,end]=i>=36?[0,36]:box.length?[41,41+box.length]:i<9?[9,36]:[0,9];
+            for(const empty of [false,true]){
+                for(let j=start;j<end&&at(i);j++){
+                    if((at(j)==null)===empty)transfer(i,j,Infinity,box,false);
+                }
+            }
+        }
+        function click(i,right=false,shift=false){
+            const target=at(i);
+            if(!n){
+                if(!target)return;
+                if(shift&&!right)return quick(i);
+                from=i;
+                n=right?Math.ceil(target.n/2):target.n;
+            }else{
+                if(from===i)n=right?n-1:0;
+                else n-=transfer(from,i,right?1:n,box,!right);
+                if(!n)cancel();
+            }
+        }
+        function visible(i){
+            const stack=at(i);
+            if(i!==from)return stack;
+            return stack.n>n?{...stack,n:stack.n-n}:null;
+        }
+        return {click,visible,cancel,get from(){return from},get held(){return n?{...at(from),n}:null}};
+    }
+    return {slots,count,exchange,transfer,hand,use,add:(id,n=1)=>exchange([],id,n),take:(id,n=1)=>exchange([[id,n]],0,0)};
 }

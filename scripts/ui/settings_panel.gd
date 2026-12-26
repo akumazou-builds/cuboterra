@@ -417,6 +417,7 @@ func _build_controls(box: VBoxContainer) -> void:
     _row(box, "Sensibilidade do mouse", _slider("mouse_sens", 0.02, 0.5, 0.01, "%.2f"))
     _row(box, "Inverter eixo vertical do mouse", _check("invert_y"))
     _row(box, "Pulo automático em degraus", _check("auto_jump"))
+    _row(box, "Manter corrida até parar", _check("keep_sprint"))
     box.add_child(UI.label("Teclas (clique e pressione a nova tecla; Esc cancela)", 16, UI.AMBER))
     for action in Settings.DEFAULT_KEYS:
         var act: String = action

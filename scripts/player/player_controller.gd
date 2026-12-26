@@ -101,7 +101,12 @@ var flying: bool = false
 ## Congelado até o terreno ao redor ficar pronto.
 var frozen: bool = true
 ## Falso quando algum menu/inventário está aberto.
-var input_enabled: bool = false
+var input_enabled: bool = false:
+    set(value):
+        input_enabled = value
+        if not value:
+            sprinting = false
+            _swim_stroke = false
 var _water_exit: bool = false
 var in_water: bool = false
 var head_in_water: bool = false
@@ -115,9 +120,7 @@ var _swim_weight: float = 0.0
 var _swim_phase: float = 0.0
 var sneaking: bool = false
 var sprinting: bool = false
-var _sprint_hold: bool = false
-var _sprint_armed: bool = false
-var _sprint_moved: bool = false
+
 var _launch_speed: float = 0.0
 var fall_peak: float = 0.0
 
@@ -240,8 +243,6 @@ func teleport(p: Vector3) -> void:
     body.pos = p
     global_position = p
     velocity = Vector3.ZERO
-    _sprint_armed = false
-    _sprint_moved = false
     _critical_jump = false
     _launch_speed = 0.0
     sprinting = false
@@ -1162,9 +1163,13 @@ func _update_sneak(want: bool) -> void:
 
 func _physics_process(delta: float) -> void:
     if world == null or frozen or seated or _command_camera_following:
+        sprinting = false
+        _swim_stroke = false
         return
     delta = minf(delta, 0.05)
     if is_instance_valid(mount):
+        sprinting = false
+        _swim_stroke = false
         _critical_jump = false
         mount.ride_step(self, delta)
         return
@@ -1184,10 +1189,9 @@ func _physics_process(delta: float) -> void:
     _jump_held = want_jump
     _update_sneak(want_sneak and not flying)
     var food_ok: bool = stats == null or not stats.enabled or stats.hunger > 6.0
-    if want_sprint and not _sprint_hold and not flying and not in_water:
-        _sprint_armed = true
-    _sprint_hold = want_sprint
-    sprinting = _sprint_armed and not flying and not in_water and not sneaking and food_ok
+    # A tecla sozinha nunca prepara uma corrida futura.
+    var running := want_sprint or (Settings.keep_sprint and sprinting)
+    sprinting = running and not dir_in.is_zero_approx() and not flying and not in_water and not sneaking and food_ok and guard_slot < 0
     var speed: float = WALK_SPEED
     if flying:
         speed = FLY_SPRINT if flight_boost else FLY_SPEED
@@ -1289,12 +1293,10 @@ func _physics_process(delta: float) -> void:
         if not body.overlaps(world, body.pos + Vector3(0.0, 1.02, 0.0)) and not body.overlaps(world, body.pos + Vector3(ahead.x, 1.02, ahead.z)):
             _launch_jump(horizontal)
     var stopped: bool = Vector2(velocity.x, velocity.z).is_zero_approx()
-    if not stopped and _sprint_armed:
-        _sprint_moved = true
-    if _sprint_armed and ((body.on_floor and stopped and _sprint_moved) or flying or in_water):
-        _sprint_armed = false
-        _sprint_moved = false
+    if stopped:
         sprinting = false
+        if is_zero_approx(velocity.y):
+            flight_boost = false
     global_position = body.pos
     if transport_push.is_valid() and input_enabled and not spectator and not flying and not dir_in.is_zero_approx():
         var push := Vector3(displacement.x, 0.0, displacement.z)
@@ -1309,7 +1311,7 @@ func _physics_process(delta: float) -> void:
         if cell != _reported_cell:
             _reported_cell = cell
             moved_cell.emit(body.pos)
-    _swim_stroke = want_sprint and not flying and in_water and head_in_water
+    _swim_stroke = steer_swim and head_in_water and (not stopped or not is_zero_approx(swim_vertical))
     _after_move(delta, was_floor, flight_boost)
     if body.on_floor or in_water or flying or spectator:
         _critical_jump = false

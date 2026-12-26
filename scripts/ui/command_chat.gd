@@ -184,6 +184,9 @@ var _styled_entries := 0
 var _reply_style: Dictionary = {}
 var _history: Array[String] = []
 var _history_index: int = 0
+var _draft := ""
+var _suggestions := PackedStringArray()
+var _completion_index := -1
 var _literal_reply := false
 var _profile_lookup: Node
 var _command_rng := RandomNumberGenerator.new()
@@ -214,6 +217,9 @@ func setup(game_world: Node) -> void:
     input.placeholder_text = tr("Mensagem ou /help")
     input.max_length = 180
     input.text_submitted.connect(_submit)
+    input.text_changed.connect(func(_value: String):
+        _suggestions.clear()
+        _completion_index = -1)
     content.add_child(input)
     visible = false
     _record(tr("Use /help para listar os comandos."))
@@ -222,13 +228,21 @@ func setup(game_world: Node) -> void:
 func open(initial: String = "") -> void:
     show()
     input.placeholder_text = tr("Chat LAN: /help") if game._lan_mode else tr("Mensagem ou /help")
+    _reset_edit()
     input.text = initial
     _history_index = _history.size()
     input.grab_focus()
     input.caret_column = input.text.length()
 
 
+func _reset_edit() -> void:
+    _draft = ""
+    _suggestions.clear()
+    _completion_index = -1
+
+
 func close() -> void:
+    _reset_edit()
     if is_instance_valid(_profile_lookup):
         _profile_lookup.cancel()
     input.release_focus()
@@ -244,23 +258,38 @@ func handle_key(event: InputEvent) -> bool:
     if key == null or not key.pressed or key.echo:
         return false
     var physical: Key = key.physical_keycode if key.physical_keycode != 0 else key.keycode
-    if physical == KEY_TAB and input.text.begins_with("/") and not " " in input.text:
-        _complete_command()
+    if physical == KEY_TAB and input.text.begins_with("/"):
+        if not _suggestions.is_empty() and (_completion_index < 0 or input.text == _suggestions[_completion_index]+" "):
+            var step := -1 if key.shift_pressed else 1
+            if _completion_index < 0 and key.shift_pressed:
+                _completion_index = 0
+            _completion_index = posmod(_completion_index+step,_suggestions.size())
+            input.text = _suggestions[_completion_index]+" "
+            input.caret_column = input.text.length()
+        elif not " " in input.text:
+            _complete_command()
         return true
+    _suggestions.clear()
+    _completion_index = -1
     if _history.is_empty():
         return false
     if physical == KEY_UP:
+        if _history_index == _history.size():
+            _draft = input.text
         _history_index = maxi(0, _history_index - 1)
     elif physical == KEY_DOWN:
+        if _history_index == _history.size():
+            return true
         _history_index = mini(_history.size(), _history_index + 1)
     else:
         return false
-    input.text = _history[_history_index] if _history_index < _history.size() else ""
+    input.text = _history[_history_index] if _history_index < _history.size() else _draft
     input.caret_column = input.text.length()
     return true
 
 
 func _submit(raw: String) -> void:
+    _reset_edit()
     var text: String = raw.strip_edges()
     input.clear()
     if text.is_empty():
@@ -368,6 +397,8 @@ func _canonical(raw: String) -> String:
 
 
 func _complete_command() -> void:
+    _suggestions.clear()
+    _completion_index = -1
     if game.hunger_games and not game.spectator:
         return
     var query := input.text.substr(1).to_lower()
@@ -408,6 +439,7 @@ func _complete_command() -> void:
         input.caret_column = input.text.length()
     elif not matches.is_empty():
         matches.sort()
+        _suggestions = matches
         _record(tr("Comandos: %s") % " · ".join(matches))
 
 

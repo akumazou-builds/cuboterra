@@ -6,7 +6,7 @@ let locale='pt_BR';
 export const tr=pt=>CATALOG[pt]?.[['en','es','zh_CN'].indexOf(locale)]??pt;
 export function translateUI(changed) {
     const labels=[];
-    const roots=['screen','pause','market','loading'];
+    const roots=['screen','pause','market','loading','inventory'];
     for(const id of roots) {
         const w=document.createTreeWalker($(id),NodeFilter.SHOW_TEXT);
         while(w.nextNode()){

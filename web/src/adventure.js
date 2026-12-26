@@ -1,12 +1,14 @@
 import * as T from 'three';
 import {names,tiles,solid} from './blocks.js';
-import {recipes,smelting,extras,stack} from './inventory.js';
+import {recipes,smelting,smelt,extras,stack} from './inventory.js';
 import {tr} from './market-ui.js';
 const $=id=>document.getElementById(id);
 export function adventure(stage,world,inv,saved,icon,say){
     const {camera,scene}=stage,p=camera.position;
     const state={hp:saved?.hp??20,food:saved?.food??20,hour:saved?.hour??9,boxes:saved?.boxes??{},creative:saved?.creative??false};
-    let choice=-1,box=[],station=0,charge=0,wait=0,age=0,shield=false;
+    state.furnaces=saved?.furnaces??{};
+    let hand=inv.hand(),oven=null,station=0,charge=0,wait=0,age=0,shield=false;
+    const painted=new Set();
     const enemies=[],dir=new T.Vector3();
     function spawn(x,y,z,hp=12){
         const body=new T.Group();
@@ -83,16 +85,55 @@ export function adventure(stage,world,inv,saved,icon,say){
         const hud='♥ '+state.hp+'/20    ◆ '+state.food+'/20    '+String(Math.floor(state.hour)).padStart(2,'0')+':'+String(Math.floor(state.hour%1*60)).padStart(2,'0');
         if($('vitals').textContent!==hud)$('vitals').textContent=hud;
     }
+    function drawItem(b,s){
+        if(!s)return;
+        b.append(icon(tiles[s.id],tiles[s.id],s.id>=256||s.id===24));
+        b.title=tr(names[s.id]);
+        const q=document.createElement('small');
+        q.textContent=s.hp||s.n;
+        b.append(q);
+    }
+    function moveHand(e){
+        const cursor=$('held');
+        cursor.style.left=Math.min(e.clientX+6,window.innerWidth-48)+'px';
+        cursor.style.top=Math.min(e.clientY+6,window.innerHeight-48)+'px';
+    }
+    $('inventory').onpointermove=e=>{
+        if(!hand.held)return;
+        moveHand(e);
+        if(!(e.buttons&2))return;
+        const button=e.target.closest('#grid [data-slot]');
+        if(!button)return;
+        const i=Number(button.dataset.slot);
+        if(painted.has(i))return;
+        painted.add(i);
+        hand.click(i,true);
+        draw();
+    };
+    $('grid').oncontextmenu=e=>e.preventDefault();
     function draw(){
+        const cursor=$('held');
+        cursor.replaceChildren();
+        cursor.hidden=!hand.held;
+        drawItem(cursor,hand.held);
         const root=$('grid');root.replaceChildren();
         const title=text=>{const h=document.createElement('strong');h.textContent=tr(text);root.append(h)};
-        function slot(i){
-            const s=i<41?inv.slots[i]:box[i-41],b=document.createElement('button');
-            b.className='slot'+(i===choice?' active':'');
-            if(s){b.append(icon(tiles[s.id],tiles[s.id],s.id>=256||s.id===24));b.title=tr(names[s.id]);const q=document.createElement('small');q.textContent=s.hp||s.n;b.append(q)}
-            b.onclick=()=>{if(choice<0){if(s)choice=i}else{inv.transfer(choice,i,false,box);choice=-1}draw()};
-            b.oncontextmenu=e=>{e.preventDefault();if(choice>=0){inv.transfer(choice,i,true,box);choice=-1;draw()}};
-            root.append(b)
+        function slot(i,parent=root){
+            const b=document.createElement('button');
+            b.className='slot'+(i===hand.from?' active':'');
+            b.dataset.slot=i;
+            drawItem(b,hand.visible(i));
+            b.onclick=e=>{moveHand(e);hand.click(i,false,e.shiftKey);draw()};
+            b.onmousedown=e=>{
+                if(e.button!==2)return;
+                e.preventDefault();
+                moveHand(e);
+                painted.clear();
+                painted.add(i);
+                hand.click(i,true);
+                draw();
+            };
+            parent.append(b)
         }
         title('Mochila');for(let i=9;i<36;i++)slot(i);
         title('Barra rápida');for(let i=0;i<9;i++)slot(i);
@@ -100,14 +141,40 @@ export function adventure(stage,world,inv,saved,icon,say){
         if(station===27){title('Baú');for(let i=41;i<68;i++)slot(i)}
         const list=$('recipes'),header=document.createElement('h2');
         header.textContent=tr(station===26?'Fornalha':'Receitas');list.replaceChildren(header);
-        for(const [id,n,cost] of station===26?smelting:recipes){
+        if(oven){
+            const row=document.createElement('div');
+            row.className='furnace';
+            for(const [i,label] of ['Entrada','Combustível','Saída'].entries()){
+                const item=document.createElement('div');
+                item.append(tr(label));
+                slot(41+i,item);
+                row.append(item);
+            }
+            root.append(row);
+        }
+        for(const recipe of oven?smelting:recipes){
+            const [id,n,cost]=recipe;
+            const staged=oven?.some(Boolean);
+            const make=apply=>staged?smelt(oven,recipe,apply):inv.exchange(cost,id,n,apply);
             const b=document.createElement('button');
-            b.disabled=!inv.exchange(cost,id,n,false);
+            b.disabled=!make(false);
             b.textContent=n+' × '+tr(names[id])+'  ←  '+cost.map(([a,q])=>q+' '+tr(names[a])).join(' + ');
             b.prepend(icon(tiles[id],tiles[id],id>=256||id===24));
-            b.onclick=()=>{inv.exchange(cost,id,n);choice=-1;draw()};list.append(b);
+            b.onclick=e=>{
+                hand.cancel();
+                for(let j=0;j<(e.shiftKey?64:1);j++)if(!make(true))break;
+                if(staged&&e.shiftKey)hand.click(43,false,true);
+                draw();
+            };
+            list.append(b);
         }
     }
     return {state,draw,attack,tick,guard:v=>shield=v,enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
-        open(id,key){station=id;choice=-1;box=id===27?(state.boxes[key]??=Array(27).fill(null)):[];draw()}};
+        open(id,key){
+            station=id;
+            oven=id===26?(state.furnaces[key]??=[null,null,null]):null;
+            hand=inv.hand(id===27?(state.boxes[key]??=Array(27).fill(null)):oven??[]);
+            painted.clear();
+            draw();
+        }};
 }

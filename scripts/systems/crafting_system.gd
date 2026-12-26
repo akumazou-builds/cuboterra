@@ -372,7 +372,7 @@ static func _match_transmutation(slots: Array) -> Dictionary:
 
 static func _build_smelt() -> Dictionary:
     var results := {
-        Ids.IRON_ORE: Ids.IRON_INGOT, Ids.GOLD_ORE: Ids.GOLD_INGOT,
+        Ids.IRON_ORE: Ids.IRON_INGOT, Ids.GOLD_ORE: Ids.GOLD_INGOT, Ids.COPPER_ORE: Ids.COPPER_INGOT,
         Ids.SAND: Ids.GLASS, Ids.DIRT: Ids.BRICK, Ids.RAW_MEAT: Ids.COOKED_MEAT,
         Ids.LOG_OAK: Ids.COAL, Ids.LOG_PINE: Ids.COAL,
     }

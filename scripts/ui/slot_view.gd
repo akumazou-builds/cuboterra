@@ -15,6 +15,8 @@ var index: int = 0
 var selected: bool = false
 ## Espaços só de saída (não aceitam itens colocados).
 var output_only: bool = false
+var shift_click := false
+var floating := false
 var stack = null
 var _art := ""
 var _sharpness := 0
@@ -96,6 +98,8 @@ func _setup_quick_slot(hotkey: int) -> void:
 
 
 func _draw() -> void:
+    if floating:
+        return
     var r := Rect2(Vector2.ZERO, size)
     if _hotkey != null:
         draw_style_box(_quick_selected if selected else _quick_normal, r)
@@ -200,5 +204,7 @@ func _gui_input(event: InputEvent) -> void:
     var mb := event as InputEventMouseButton
     # A roda continua subindo até o ScrollContainer da lista.
     if mb != null and mb.pressed and is_item_click(mb.button_index):
+        shift_click = mb.shift_pressed
         slot_pressed.emit(self, mb.button_index)
+        shift_click = false
         accept_event()
