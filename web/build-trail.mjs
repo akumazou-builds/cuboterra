@@ -1,0 +1,176 @@
+// node web/build-trail.mjs. Inclusive voxel boxes read by both engines.
+import {writeFile} from 'node:fs/promises';
+import trail from '../assets/living/trail.json' with {type:'json'};
+import {names} from './src/blocks.js';
+
+const plan=[];
+function box(id,x,y,z,X=x,Y=y,Z=z){
+    if(x>X||y>Y||z>Z||id&&!names[id]) throw Error([id,x,y,z,X,Y,Z].join());
+    plan.push([x,y,z,X,Y,Z,id]);
+}
+function oct(id,x,y,z,r,h=1){
+    const bevel=Math.ceil(r*.5);
+    for(let dz=-r;dz<=r;dz++){
+        const w=Math.min(r,2*r-bevel-Math.abs(dz));
+        box(id,x-w,y,z+dz,x+w,y+h-1,z+dz);
+    }
+}
+function lantern(x,y,z){
+    box(64,x,y,z,x,y+1,z);
+    box(24,x,y+2,z);
+}
+// Moinho. Vigas aparentes, sótão, alpendre e bordas de flores.
+box(0,-20,65,18,-6,92,32);
+oct(2,-13,54,25,8,10);
+oct(1,-13,64,25,8);
+for(const z of [22,23,27,28]){
+    for(let x=-9;x<=1;x++) box((x+z)%3?29:30,x,65,z);
+}
+box(5,-11,64,24,5,64,26);
+oct(65,-13,64,25,4,2);
+oct(62,-13,66,25,4,4);
+oct(64,-13,69,25,4);
+oct(62,-13,70,25,3,5);
+oct(64,-13,74,25,3);
+for(let i=0;i<4;i++){
+    oct(66,-13,75+i,25,4-i);
+}
+box(64,-13,79,25,-13,80,25);
+for(const sign of [-1,1]){
+    for(const k of [-2,2]){
+        box(64,-13+sign*4,65,25+k,-13+sign*4,69,25+k);
+        box(64,-13+k,65,25+sign*4,-13+k,69,25+sign*4);
+        box(64,-13+sign*3,70,25+k,-13+sign*3,74,25+k);
+    }
+    box(20,-13,66,25+sign*4,-13,67,25+sign*4);
+    box(20,-13,71,25+sign*3,-13,72,25+sign*3);
+    lantern(-6,65,25+sign*3);
+}
+oct(0,-13,65,25,3,4);
+box(0,-11,65,24,-9,67,26);
+box(15,-16,65,24,-16,65,26);
+box(24,-16,66,25);
+box(66,-9,68,23,-8,68,27);
+box(64,-10,73,25,...trail.hub);
+
+// Caminho em degraus e ponte de madeira com três vãos.
+for(let x=24;x<=73;x++){
+    const height=x<42?64-Math.floor((x-24)/3):x>67?61:58+Math.min(3,Math.floor((x-41)/3));
+    const bridge=x>=42&&x<=71;
+    box(0,x,height+1,31,x,88,35);
+    if(!bridge){
+        box(2,x,49,31,x,height-1,35);
+        box(1,x,height,31,x,height,35);
+    }
+    box(bridge?15:5,x,height,32,x,height,34);
+    for(const z of [31,35]){
+        if(bridge){
+            const d=Math.min((x-42)%10,10-(x-42)%10);
+            box(64,x,height-1-Math.max(0,3-d),z,x,height,z);
+            box(66,x,height+1,z);
+        }
+        if((x-42)%10===0){
+            box(65,x,43,z,x,height,z);
+            lantern(x,height+1,z);
+        }
+    }
+}
+// Farol, balcão envidraçado e cerejeira inclinada sobre a enseada.
+oct(0,78,62,35,9,30);
+oct(65,78,47,35,7,14);
+oct(1,78,61,35,7);
+box(5,72,61,33,77,61,35);
+oct(65,78,61,35,5,2);
+for(let k=0;k<6;k++) oct(k%2?66:62,78,63+k*3,35,4-Math.floor(k/2),3);
+oct(0,78,62,35,3,5);
+box(0,73,62,34,76,65,36);
+box(24,80,62,35);
+for(const a of [-1,1]){
+    box(64,74,62,35+2*a,74,65,35+2*a);
+    box(66,73,66,35+2*a,74,66,35+2*a);
+    for(const j of [-1,1]) box(24,78+3*a,82,35+2*j);
+}
+box(66,73,66,33,73,66,37);
+box(15,78,62,37,80,62,37);
+box(20,78,64,39,79,65,39);
+for(const z of [32,38]) lantern(73,62,z);
+for(let k=0;k<3;k++) box(20,74+k,67+k*6,35,74+k,68+k*6,35);
+oct(64,78,81,35,4);
+oct(20,78,82,35,3,3);
+oct(0,78,82,35,2,3);
+for(const i of [-1,1])for(const j of [-1,1]){
+    box(64,78+i*2,82,35+j*2,78+i*2,84,35+j*2);
+    box(24,78+i,82,35+j);
+}
+for(let k=0;k<4;k++)oct(66,78,85+k,35,4-k);
+box(64,78,89,35,78,90,35);
+box(66,79,90,35,81,90,35);
+box(66,79,89,35,80,89,35);
+box(55,75,62,40,75,65,40);
+for(const [x,y,z,r] of [[74,66,40,3],[77,67,41,3],[76,69,40,2],[72,65,42,2]]){
+    box(55,Math.min(75,x),65,40,Math.max(75,x),y, z);
+    oct(56,x,y,z,r,2);
+    oct(56,x,y+2,z,r-1);
+}
+
+// Jardim. Entrada ao nível do piso da galeria, sem degrau no túnel.
+for(let dz=-6;dz<=6;dz++){
+    const w=Math.round(Math.sqrt(43-dz*dz));
+    const z=-21+dz;
+    box(3,-43-w,30,z,-43+w,31,z);
+    box(0,-43-w,32,z,-43+w,35+w,z);
+}
+box(5,-48,31,-19,-46,31,-10);
+box(0,-48,32,-19,-46,35,-10);
+for(const z of [-13,-17]){
+    for(const x of [-48,-45]){
+        box(14,x,31,z,x,35,z);
+        if(x===-45) box(24,-46,32,z);
+    }
+    box(64,-48,35,z,-45,35,z);
+}
+// Cornijas e pilares quebram a silhueta da câmara. A raridade do minério
+// continua vinculada à profundidade, inclusive sob os cristais decorativos.
+for(const [x,z,h] of [[-45,-26,2],[-41,-26,4],[-38,-23,3],[-48,-23,3],[-39,-17,2],[-43,-26,1]]){
+    box(3,x-1,31,z-1,x+1,32,z+1);
+    box(3,x,32,z,x,32+h,z);
+    box(9,x,32+h,z);
+    box(3,x,39-h,z,x,41,z);
+    box(8,x,39-h,z);
+    box(24,x,33+h,z);
+}
+for(const [x,y,z] of trail.crystals){
+    box(12,x,31,z,x,y,z);
+    box(9,x-1,y,z);
+    if(y>32) box(3,x-1,32,z,x-1,y-1,z);
+    box(0,x,y+1,z,x,y+2,z);
+    box(24,x-1,y+1,z);
+}
+box(9,-43,31,-23);
+box(12,-43,31,-22,-41,31,-22);
+// Cada peça decorativa usa centro, dimensões, rotação em X e cor.
+const rotor=[],geode=[];
+for(let i=0;i<4;i++){
+    const a=i*Math.PI/2;
+    function sail(y,z,w,h,d,color){
+        rotor.push([0,y*Math.cos(a)-z*Math.sin(a),z*Math.cos(a)+y*Math.sin(a),w,h,d,a,color]);
+    }
+    sail(3,0,.32,6,.23,'#62372a');
+    sail(3.75,.76,.14,4.35,1.3,'#ffe9b4');
+    sail(5.55,.76,.16,.42,1.3,'#c44132');
+    sail(2.02,.76,.16,.24,1.3,'#c44132');
+    for(const n of [1.55,3.5,5.98])sail(n,.75,.24,.12,1.64,'#8a4a31');
+    sail(3.75,1.44,.21,4.56,.12,'#8a4a31');
+}
+rotor.push([.06,0,0,.75,.92,.92,0,'#bf6a32'],[.46,0,0,.14,.46,.46,0,'#ffd575']);
+for(const [x,z,tilt,len,c,t] of [
+    [0,0,.075,1.64,'#8e6be2','#dabaff'],[.19,.18,.52,.89,'#1dc3b8','#a4fffa'],
+    [-.14,-.12,-.44,1.1,'#4275da','#8ae9ff'],[.26,-.12,-.32,.62,'#b649be','#ffc1f4']
+]){
+    for(const [offset,h,w,color] of [[.46,.96,.31,c],[.98,.14,.235,t],[1.08,.10,.12,t]]){
+        geode.push([x,offset*len*Math.cos(tilt),z+offset*len*Math.sin(tilt),w,h*len,w,tilt,color]);
+    }
+}
+for(const [file,data] of [['trail_plan',plan],['trail_models',{rotor,geode}]]){
+    await writeFile(new URL('../assets/living/'+file+'.json',import.meta.url),JSON.stringify(data)+'\n');
+}

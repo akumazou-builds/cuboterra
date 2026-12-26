@@ -19,10 +19,14 @@ func check(ok: bool, title: String) -> void:
 func run() -> void:
     change_scene_to_file("res://scenes/main_menu.tscn")
     await scene_changed
-    current_scene._seed_random.button_pressed = false
-    current_scene._seed_edit.text = "1"
-    current_scene._rd_slider.value = 6
-    current_scene._on_create_confirm()
+    # A vila de produção usa o gerador anterior. A feira do Mundo Vivo tem testes próprios.
+    var saves = root.get_node("SaveManager")
+    var legacy: String = saves.create_world("Ofícios",1,Ids.MODE_SURVIVAL,1,6)
+    var original: Dictionary = saves.load_meta(legacy)
+    original.erase("living_layout")
+    original.erase("spawn")
+    saves.save_meta(legacy,original)
+    root.get_node("Game").start_world(legacy)
     await scene_changed
     var game = current_scene
     while not game.started:

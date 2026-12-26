@@ -1,0 +1,182 @@
+extends Node3D
+## Progresso do mundo. Os três bits baixos registram as visitas, o quarto o resgate.
+const UI = preload("res://scripts/ui/ui_theme.gd")
+const Ids = preload("res://scripts/core/ids.gd")
+const COMPLETE := 7
+const CLAIMED := 15
+static var DATA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/trail.json"))
+static var MODELS: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/trail_models.json"))
+var game: Node
+var _rotor: MultiMeshInstance3D
+var _gems: Array[MultiMeshInstance3D] = []
+var _next_check := 0.0
+var _welcome := true
+var _journal: Window
+
+
+static func _point(a: Array) -> Vector3:
+    return Vector3(a[0],a[1],a[2])
+
+
+static func _near(p: Vector3, site: Dictionary) -> bool:
+    return p.distance_squared_to(_point(site.at)) <= site.radius * site.radius
+
+
+static func visits(mask: int, feet: Vector3) -> int:
+    for i in DATA.sites.size():
+        if _near(feet,DATA.sites[i]):
+            mask |= 1 << i
+    return mask
+
+
+func setup(session: Node) -> void:
+    game = session
+    _rotor = _model(MODELS.rotor,false)
+    _rotor.position = _point(DATA.hub) + Vector3(1.26,.5,.5)
+    _rotor.rotation.x = .46
+    for at: Array in DATA.crystals:
+        var gem := _model(MODELS.geode,true)
+        gem.position = _point(at) + Vector3(.5,1,.5)
+        _gems.append(gem)
+
+
+func _model(parts: Array, luminous: bool) -> MultiMeshInstance3D:
+    var inst := MultiMeshInstance3D.new()
+    var mesh := MultiMesh.new()
+    mesh.transform_format = MultiMesh.TRANSFORM_3D
+    mesh.use_colors = true
+    mesh.mesh = BoxMesh.new()
+    mesh.instance_count = parts.size()
+    for i in parts.size():
+        var part: Array = parts[i]
+        var basis := Basis.from_scale(Vector3(part[3],part[4],part[5])).rotated(Vector3.RIGHT,part[6])
+        mesh.set_instance_transform(i,Transform3D(basis,_point(part)))
+        mesh.set_instance_color(i,Color(part[7]))
+    var material := StandardMaterial3D.new()
+    material.vertex_color_use_as_albedo = true
+    material.vertex_color_is_srgb = true
+    if luminous:
+        material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    inst.material_override = material
+    inst.multimesh = mesh
+    inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    inst.visible = false
+    add_child(inst)
+    return inst
+
+
+func _attached(at: Array, id: int, p: Vector3, reach: float) -> bool:
+    return p.distance_squared_to(_point(at)) < reach * reach and game.world.get_block(at[0],at[1],at[2]) == id
+
+
+func _process(delta: float) -> void:
+    if not game.started:
+        return
+    if _rotor.visible and Settings.living_particles:
+        _rotor.rotation.x += delta * .38
+    _next_check -= delta
+    if _next_check > 0:
+        return
+    _next_check = .2
+    var p: Vector3 = game.player.global_position
+    _rotor.visible = _attached(DATA.hub,Ids.TIMBER,p,100)
+    for i in _gems.size():
+        var a: Array = DATA.crystals[i]
+        _gems[i].visible = _attached(a,Ids.COPPER_ORE,p,32) and game.world.get_block(a[0],a[1]+1,a[2]) == Ids.AIR
+    if game.spectator or not game.player.input_enabled:
+        return
+    var old := int(game.meta.get("lanterns",0))
+    var mask := visits(old,p)
+    if mask != old:
+        game.meta["lanterns"] = mask
+        for i in DATA.sites.size():
+            if (old ^ mask) & (1 << i):
+                game.hud.add_message(tr(DATA.sites[i].name) + "   ·   J",true)
+        Sfx.play("open",-8.0)
+    elif _welcome and mask != CLAIMED:
+        game.hud.add_message("J   ·   " + tr("Rota das Lanternas"),true)
+    _welcome = false
+
+
+func claim() -> bool:
+    if game.spectator or int(game.meta.get("lanterns",0)) != COMPLETE or not _near(game.player.global_position,DATA.home):
+        return false
+    var id := int(DATA.reward[0])
+    var amount := int(DATA.reward[1])
+    if not game.inventory.can_add(id,amount):
+        return false
+    game.meta["lanterns"] = CLAIMED
+    game.inventory.add_item(id,amount)
+    if not game.save_game():
+        game.hud.add_message(tr("Não foi possível salvar tudo. O jogo vai tentar novamente."),true)
+    return true
+
+
+func open() -> void:
+    if is_instance_valid(_journal) or game.spectator:
+        return
+    var mask := int(game.meta.get("lanterns",0))
+    _journal = Window.new()
+    add_child(_journal)
+    _journal.title = tr("Rota das Lanternas")
+    _journal.theme = UI.get_theme()
+    _journal.process_mode = Node.PROCESS_MODE_ALWAYS
+    _journal.transient = true
+    _journal.exclusive = true
+    _journal.unresizable = true
+    _journal.close_requested.connect(_close)
+    _journal.window_input.connect(func(event: InputEvent):
+        if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_J):
+            _close())
+    var frame := PanelContainer.new()
+    frame.add_theme_stylebox_override("panel",UI.box(UI.BG_DARK,UI.BORDER,2,16))
+    _journal.add_child(frame)
+    frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var rows := VBoxContainer.new()
+    rows.add_theme_constant_override("separation",8)
+    frame.add_child(rows)
+    var count := 0
+    for i in DATA.sites.size():
+        count += (mask >> i) & 1
+    rows.add_child(UI.label(tr("Rota das Lanternas") + "     %d / 3" % count,22,UI.AMBER))
+    for i in DATA.sites.size():
+        var site: Dictionary = DATA.sites[i]
+        var found := bool(mask & (1 << i))
+        var card := PanelContainer.new()
+        card.add_theme_stylebox_override("panel",UI.box(UI.PANEL_LIGHT if found else UI.PANEL,UI.BORDER,0,9))
+        rows.add_child(card)
+        var lines := VBoxContainer.new()
+        card.add_child(lines)
+        lines.add_child(UI.label(("✓   " if found else "0%d   " % (i+1)) + tr(site.name),17,UI.ACCENT if found else UI.AMBER))
+        lines.add_child(UI.label(tr(site.hint),15,UI.TEXT_DIM))
+    var ready := mask == COMPLETE and _near(game.player.global_position,DATA.home)
+    var message := UI.label(tr("Recompensa entregue." if mask == CLAIMED else "Volte à praça da vila com as três descobertas."),15,UI.ACCENT)
+    rows.add_child(message)
+    var foot := HBoxContainer.new()
+    rows.add_child(foot)
+    var take := UI.button(tr("Receber 12 lingotes de ferro"),325,40)
+    take.disabled = not ready
+    take.pressed.connect(func():
+        if claim():
+            take.disabled = true
+            message.text = tr("Recompensa entregue.")
+            Sfx.play("open",-6.0)
+        else:
+            message.text = tr("Libere espaço na mochila."))
+    foot.add_child(take)
+    var back := UI.button(tr("Voltar"),130,40)
+    back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    back.pressed.connect(_close)
+    foot.add_child(back)
+    game.set_gameplay(false)
+    get_tree().paused = true
+    _journal.popup_centered(Vector2i(590,412))
+
+
+func _close() -> void:
+    if not is_instance_valid(_journal) or _journal.is_queued_for_deletion():
+        return
+    _journal.hide()
+    _journal.queue_free()
+    get_tree().paused = false
+    game.set_gameplay(true)

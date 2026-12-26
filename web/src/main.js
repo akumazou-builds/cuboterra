@@ -8,6 +8,7 @@ import { createStage } from './render.js';
 import { createWorld } from './world.js';
 import { createPlayer, locations } from './player.js';
 import { addLife } from './life.js';
+import { addTrail } from './trail.js';
 import { names, tiles, solid } from './blocks.js';
 
 const $=id=>document.getElementById(id);
@@ -84,7 +85,15 @@ async function boot() {
         else {refreshBag();save();lock()}
     }
     $('closeBag').onclick=()=>bag(false);
-    const panel=merchantPanel(market,icon,open=>{
+    state.lanterns=saved?.lanterns??0;
+    const trail=addTrail(stage,world,state,inv,{say,tr,commit(){refreshBag();save()},pause(open){
+        paused=open;
+        player.keys.clear();
+        if(open&&document.pointerLockElement) document.exitPointerLock();
+        if(!open)lock();
+    }});
+    $('trailKey').onclick=()=>{if(playing&&!paused)trail.open()};
+    const panel=merchantPanel(market,icon,state,open=>{
         paused=open;
         player.keys.clear();
         if(open && document.pointerLockElement) document.exitPointerLock();
@@ -199,6 +208,7 @@ async function boot() {
         const k=e.code;
         if(!$('inventory').hidden){if(!e.repeat&&['KeyE','KeyB','Escape'].includes(k))bag(false);return}
         if(panel.isOpen()){if(k==='Escape') panel.close();return}
+        if(trail.isOpen()){if(!e.repeat&&['KeyJ','Escape'].includes(k))trail.close();return}
         if (k==='Escape') {
             if (!e.repeat && !document.pointerLockElement) pause(!paused);
             return;
@@ -207,7 +217,8 @@ async function boot() {
         if (k==='Space' || k==='F3' || k.startsWith('Arrow')) e.preventDefault();
         player.keys.add(k);
         if(e.repeat) return;
-        const place={KeyI:'ilha',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila'}[k];
+        if(k==='KeyJ'){trail.open();return}
+        const place={KeyI:'ilha',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila',KeyM:'moinho',KeyL:'farol',KeyC:'jardim'}[k];
         if (place) go(place);
         if (k==='KeyN') {day=!day;state.hour=day?9:21;if(day)market.dawn();say(tr(day?'Amanhecer':'Anoitecer'))}
         if (k==='KeyF') say(tr(player.toggle()?'Voo · Espaço para subir, Shift para descer':'A pé'));
@@ -270,6 +281,7 @@ async function boot() {
         uniforms.waterline.value=Number(world.block(Math.floor(p.x),Math.floor(p.y),Math.floor(p.z))===23);
         uniforms.depth.value=Math.min(1,Math.max(0,(61-p.y)/16));
         life(uniforms.clock.value,activeLife,$('animals').checked);
+        trail.tick(dt,activeLife);
         actors.update(uniforms.clock.value,$('animals').checked,state.hour);
         const target=actors.focus();
         const tip=target>=0?'Q · '+tr('Falar com')+' '+people[target].name:tr(names[slots[selected]?.id]??'Mão');

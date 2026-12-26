@@ -1,6 +1,15 @@
 // A ordem dos bytes acompanha scripts/core/ids.gd. Cada plano horizontal
 // ocupa 256 bytes. O Y do mundo pode ser negativo, o índice já é relativo.
 import squarePlan from '../../assets/living/square.json' with { type: 'json' };
+import trailPlan from '../../assets/living/trail_plan.json' with { type: 'json' };
+const plans = new Map();
+for(const r of [...squarePlan,...trailPlan]){
+    for(let x=r[0]>>4;x<=r[3]>>4;x++) for(let z=r[2]>>4;z<=r[5]>>4;z++){
+        const key=x+','+z;
+        if(!plans.has(key)) plans.set(key,[]);
+        plans.get(key).push(r);
+    }
+}
 const inSquare = (x,z,pad) => Math.abs(x-8)<=16+pad && Math.abs(z-35)<=13+pad;
 export const MIN_Y = -256, MAX_Y = 511, SEA = 56;
 const DEFAULT_SEED = 121126;
@@ -403,13 +412,15 @@ export function generate(cx, cz, seed = DEFAULT_SEED) {
     veins(blocks, x0, z0, seed, high);
     forest(blocks, top, x0, z0, seed);
     structures(blocks, top, x0, z0);
-    if (x0>=-16 && x0<=16 && z0>=16 && z0<=48) {
-        for (const [ax,ay,az,bx,by,bz,id] of squarePlan) {
+    const plan=plans.get(cx+','+cz);
+    if (plan) {
+        for (const [ax,ay,az,bx,by,bz,id] of plan) {
             for(let x=Math.max(x0,ax); x<=Math.min(x0+15,bx); x++) {
                 for(let z=Math.max(z0,az); z<=Math.min(z0+15,bz); z++) {
                     const col = (x-x0) + 16*(z-z0);
                     for(let y=ay;y<=by;y++) blocks[(y-MIN_Y)*256+col] = id;
                     if(id) top[col] = Math.max(top[col],by);
+                    else while(!blocks[(top[col]-MIN_Y)*256+col]) top[col]--;
                 }
             }
         }

@@ -519,10 +519,16 @@ func generate(cx: int, cz: int, seed: int = DEFAULT_SEED) -> Dictionary:
     var detail := Decoration.new(x0, z0, blocks, top)
     _forest(detail, seed)
     _structures(detail)
-    if x0 >= -16 and x0 <= 16 and z0 >= 16 and z0 <= 48:
-        for r: Array in Village.SQUARE:
-            for x in range(maxi(x0,int(r[0])),mini(x0+16,int(r[3])+1)):
-                for z in range(maxi(z0,int(r[2])),mini(z0+16,int(r[5])+1)):
-                    for y in range(int(r[1]),int(r[4])+1):
-                        detail.put(x,y,z,int(r[6]))
+    for r: Array in Village.PLANS.get(Vector2i(cx,cz),[]):
+        for x in range(maxi(x0,int(r[0])),mini(x0+16,int(r[3])+1)):
+            for z in range(maxi(z0,int(r[2])),mini(z0+16,int(r[5])+1)):
+                var col := (x-x0) + 16*(z-z0)
+                var id := int(r[6])
+                for y in range(int(r[1]),int(r[4])+1):
+                    blocks[(y-MIN_Y)*256+col] = id
+                if id:
+                    top[col] = maxi(top[col],int(r[4]))
+                else:
+                    while not blocks[(top[col]-MIN_Y)*256+col]:
+                        top[col] -= 1
     return {"blocks": blocks, "top": top, "ground": ground, "floor": lower}

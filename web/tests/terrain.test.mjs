@@ -71,7 +71,10 @@ test('o mirante vê um canal de mar aberto e a cerejeira da ilhota fica cercada 
             assert.equal(block(74 + d, SEA, 34 + edge), 23);
         }
     }
-    assert.equal(block(74, height(74, 34) + 1, 34), 55);
+    // A entrada do farol ocupa o antigo tronco. A cerejeira agora fica na enseada.
+    assert.equal(block(75,62,40),55);
+    assert.equal(block(76,71,40),56);
+    assert.equal(block(74,62,34),0);
     assert.equal(block(39, 75, -1), 56);
     assert.equal(block(39, 70, 3), 55);
     for (let x = 36; x <= 39; x++) assert.equal(block(x, 73, 3), 55);

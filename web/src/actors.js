@@ -65,7 +65,7 @@ export function addActors({scene,camera,uniforms},world,people) {
     scene.add(batch);
     const root=new T.Object3D(),part=new T.Object3D(),matrix=new T.Matrix4(),ink=new T.Color();
     const residents=people.map(person=>new T.Vector3(...person.at).add(new T.Vector3(.5,0,.5)));
-    const animals=[[5,4],[11,3],[10,26],[5,30],[35,12],[74,33],[3,5],[14,4],[12,27],[6,34],[32,10]]
+    const animals=[[5,4],[11,3],[10,26],[5,30],[35,12],[75,39],[3,5],[14,4],[12,27],[6,34],[32,10]]
         .map(([x,z],i)=>({bird:i<6,home:new T.Vector3(x+.5,height(x,z)+1,z+.5),pos:null,
             next:i*.8,alert:0,phase:i*2.7,yaw:i*2.33,move:null}));
     function origin(pos,yaw) {

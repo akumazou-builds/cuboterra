@@ -1,6 +1,18 @@
 extends RefCounted
 ## Planta e economia compartilhadas com a edição WebGL.
-static var SQUARE: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/square.json"))
+static var PLANS := _index_plans()
+
+
+static func _index_plans() -> Dictionary:
+    var plans := {}
+    for path in ["res://assets/living/square.json","res://assets/living/trail_plan.json"]:
+        var boxes: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
+        for r: Array in boxes:
+            for cx in range(int(r[0]) >> 4,(int(r[3]) >> 4) + 1):
+                for cz in range(int(r[2]) >> 4,(int(r[5]) >> 4) + 1):
+                    plans.get_or_add(Vector2i(cx,cz),[]).append(r)
+    return plans
+
 static var DATA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/village.json"))
 const HOMES := [Vector3i(0,65,32),Vector3i(16,65,32),Vector3i(8,65,40)]
 const MARKET := Vector3i(8,65,29)

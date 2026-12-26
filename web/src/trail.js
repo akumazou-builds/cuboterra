@@ -1,0 +1,99 @@
+import * as T from 'three';
+import trail from '../../assets/living/trail.json' with {type:'json'};
+import models from '../../assets/living/trail_models.json' with {type:'json'};
+
+const {sites,home,reward,hub,crystals}=trail;
+const near=([x,y,z],{at:[a,b,c],radius})=>(a-x)**2+(b-y)**2+(c-z)**2<=radius**2;
+export const visits=(mask,feet)=>sites.reduce((m,s,i)=>near(feet,s)?m|(1<<i):m,mask);
+const ready=(state,feet)=>state.lanterns===7&&near(feet,home);
+
+export function claim(state,feet,inv){
+    if(!ready(state,feet)||!inv.exchange([],...reward)) return false;
+    state.lanterns=15;
+    return true;
+}
+
+export function addTrail(stage,world,state,inv,ui){
+    const $=id=>document.getElementById(id);
+    const {say,tr,commit,pause}=ui;
+    const cube=new T.BoxGeometry();
+    const material=new T.MeshBasicMaterial();
+    function model(parts,x,y,z){
+        const mesh=new T.InstancedMesh(cube,material,parts.length);
+        const part=new T.Object3D();
+        parts.forEach(([a,b,c,w,h,d,tilt,color],i)=>{
+            part.position.set(a,b,c);
+            part.rotation.x=tilt;
+            part.scale.set(w,h,d);
+            part.updateMatrix();
+            mesh.setMatrixAt(i,part.matrix);
+            mesh.setColorAt(i,new T.Color(color));
+        });
+        mesh.position.set(x,y,z);
+        mesh.visible=false;
+        stage.scene.add(mesh);
+        return mesh;
+    }
+    const rotor=model(models.rotor,hub[0]+1.26,hub[1]+.5,hub[2]+.5);
+    rotor.rotation.x=.46;
+    const gems=crystals.map(([x,y,z])=>model(models.geode,x+.5,y+1,z+.5));
+    const p=stage.camera.position;
+    const feet=()=>[p.x,p.y-1.62,p.z];
+    let next=0;
+    function tick(dt,animate){
+        if(rotor.visible&&animate)rotor.rotation.x+=dt*.38;
+        if((next-=dt)>0)return;
+        next=.2;
+        rotor.visible=p.distanceToSquared(rotor.position)<10000&&world.block(...hub)===64;
+        gems.forEach((g,i)=>{
+            const [x,y,z]=crystals[i];
+            g.visible=p.distanceToSquared(g.position)<1024&&world.block(x,y,z)===12&&!world.block(x,y+1,z);
+        });
+        const before=state.lanterns;
+        state.lanterns=visits(before,feet());
+        if(before!==state.lanterns){
+            const found=sites.find((s,i)=>(before^state.lanterns)&(1<<i));
+            say(tr(found.name)+'   ·   J');
+            commit();
+        }
+    }
+    const dialog=$('journal');
+    const close=()=>{dialog.hidden=true;pause(false)};
+    $('trailBack').onclick=close;
+    $('claim').onclick=()=>{
+        if(!claim(state,feet(),inv)){
+            $('trailNote').textContent=tr('Libere espaço na mochila.');
+            return;
+        }
+        commit();
+        draw();
+    };
+    function draw(){
+        let count=0;
+        const cards=sites.map((s,i)=>{
+            const found=!!(state.lanterns&(1<<i));
+            count+=Number(found);
+            const row=document.createElement('section');
+            const heading=document.createElement('strong');
+            const hint=document.createElement('span');
+            row.classList.toggle('found',found);
+            heading.textContent=(found?'✓  ':'0'+(i+1)+'   ')+tr(s.name);
+            hint.textContent=tr(s.hint);
+            row.append(heading,hint);
+            return row;
+        });
+        $('trailSites').replaceChildren(...cards);
+        $('trailTitle').textContent=tr('Rota das Lanternas')+'    '+count+' / 3';
+        $('trailNote').textContent=tr(state.lanterns===15?'Recompensa entregue.':'Volte à praça da vila com as três descobertas.');
+        $('claim').disabled=!ready(state,feet());
+        $('claim').textContent=tr('Receber 12 lingotes de ferro');
+        $('trailBack').textContent=tr('Voltar');
+    }
+    function open(){
+        draw();
+        dialog.hidden=false;
+        pause(true);
+        $('trailBack').focus();
+    }
+    return {tick,open,close,isOpen:()=>!dialog.hidden};
+}

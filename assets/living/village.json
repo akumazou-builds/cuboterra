@@ -8,6 +8,7 @@
         65,
         32
       ],
+      "route": {"bit":2,"before":"Da ponte dá pra ver a bandeira do farol. Costurei aquele pano.","after":"Você viu a bandeira! Era a vela do barco do meu pai."},
       "lines": [
         "Trouxe carvalho? Estou refazendo a ponte da mina.",
         "A madeira da cerejeira fica linda na luz da tarde.",
@@ -56,6 +57,7 @@
         65,
         32
       ],
+      "route": {"bit":4,"before":"Siga as tochas na galeria. O cobre ali floresce.","after":"Achou o jardim? Nunca vi dois cristais da mesma cor."},
       "lines": [
         "Um veio de cobre passa sob a primeira galeria.",
         "Leve tochas. Eu marco a volta pela parede direita.",
@@ -104,6 +106,7 @@
         65,
         37
       ],
+      "route": {"bit":1,"before":"Plantei uma trilha de papoulas até o moinho.","after":"O vento das pás espalhou minhas sementes pela praça!"},
       "lines": [
         "A praça se enche de luz quando os vaga-lumes chegam.",
         "As borboletas sempre encontram minhas flores.",

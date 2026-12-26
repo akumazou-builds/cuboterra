@@ -1,0 +1,11 @@
+{
+    "sites": [
+        {"name":"Moinho das Flores","hint":"Siga as papoulas a oeste da praça.","at":[-10,65,25],"radius":14},
+        {"name":"Farol da Sakura","hint":"Atravesse a ponte a leste da vila.","at":[75,62,34],"radius":19},
+        {"name":"Jardim de Cristais","hint":"Na galeria do cobre, siga as tochas ao norte.","at":[-43,32,-21],"radius":8}
+    ],
+    "home":{"at":[8,65,29],"radius":9},
+    "reward":[258,12],
+    "hub":[-8,73,25],
+    "crystals":[[-42,32,-23],[-46,31,-24],[-39,31,-20],[-44,31,-17],[-48,31,-21],[-40,32,-24],[-45,35,-26],[-41,37,-26],[-38,35,-23],[-48,35,-23]]
+}

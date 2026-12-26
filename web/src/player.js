@@ -3,6 +3,9 @@ import { MIN_Y, MAX_Y } from './terrain.js';
 import { solid } from './blocks.js';
 
 export const locations={
+    moinho:[3.5,65.001,25.5,Math.PI/2,.43,false,'Moinho das Flores'],
+    farol:[56.5,62.001,33.5,-Math.PI/2,.42,false,'Farol da Sakura'],
+    jardim:[-46.5,32.001,-16.5,-.48,.04,false,'Jardim de Cristais'],
     vila:[8.5,65.001,25.5,Math.PI,0,false,'Vila das Flores'],
     ilha:[37.5,74,10.5,-1.45,-.16,false,'Mirante das cerejeiras'],
     inicio:[8.5,65,11.5,-.095,.10,false,'Clareira da mina'],

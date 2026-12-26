@@ -179,11 +179,15 @@ var odran_ritual: Node3D
 var odran_encounter: Node3D
 var petals
 var residents
+var lantern_trail: Node3D
 
 
 # Os atalhos de visita usam Alt para manter a troca de mão e a câmera.
 const LANDMARKS := {
     KEY_H: [Vector3(8.5,65.001,25.5),PI,0.0],
+    KEY_M: [Vector3(3.5,65.001,25.5),PI/2,.43],
+    KEY_L: [Vector3(56.5,62.001,33.5),-PI/2,.42],
+    KEY_C: [Vector3(-46.5,32.001,-16.5),-.48,.04],
     KEY_R: [Vector3(8.5,65.001,11.5),-.095,.10],
     KEY_I: [Vector3(37.5,74.001,10.5),-1.45,-.16],
     KEY_G: [Vector3(-48.5,32.001,-10.5),.278,.228],
@@ -962,6 +966,10 @@ func _build_ui() -> void:
     hud = HudScript.new()
     _ui_root.add_child(hud)
     hud.setup(self)
+    if world.living:
+        lantern_trail = preload("res://scripts/living/lantern_trail.gd").new()
+        add_child(lantern_trail)
+        lantern_trail.setup(self)
     if _lan_mode:
         hud.refresh_mode()
     world.storage_warning.connect(hud.add_message)
@@ -1329,6 +1337,11 @@ func _input(event: InputEvent) -> void:
             return
         if not slash and not event.is_action_pressed("command_chat"):
             return
+    if key and key.pressed and not key.echo and key.keycode == KEY_J and not key.alt_pressed \
+            and lantern_trail and player.input_enabled and not inv_ui.visible and not spectator:
+        get_viewport().set_input_as_handled()
+        lantern_trail.open()
+        return
     if key and key.pressed and not key.echo and key.alt_pressed and not inv_ui.visible \
             and world.living and (creative or solo_spectator) and _visit_landmark(key.keycode):
         get_viewport().set_input_as_handled()

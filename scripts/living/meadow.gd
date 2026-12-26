@@ -1,6 +1,6 @@
 extends MultiMeshInstance3D
 ## Pequena fauna ambiente. Um único lote de cubos a 30 Hz.
-const Perch := [Vector2i(5,4),Vector2i(11,3),Vector2i(10,26),Vector2i(5,30),Vector2i(35,12),Vector2i(74,33)]
+const Perch := [Vector2i(5,4),Vector2i(11,3),Vector2i(10,26),Vector2i(5,30),Vector2i(35,12),Vector2i(75,39)]
 const Rabbit := [Vector2i(3,5),Vector2i(14,4),Vector2i(12,27),Vector2i(6,34),Vector2i(32,10)]
 const Animal = preload("res://scripts/systems/animal.gd")
 const Ids = preload("res://scripts/core/ids.gd")

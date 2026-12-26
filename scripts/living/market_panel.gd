@@ -110,7 +110,12 @@ func _item(row: HBoxContainer, id: int, count: int, payment: bool) -> void:
 
 
 func _speak() -> void:
-    _message.text = tr(person.lines[_line%person.lines.size()])
+    var n: int = _line % (person.lines.size()+1)
+    if n == 0:
+        var visited := int(game.meta.get("lanterns",0)) & int(person.route.bit)
+        _message.text = tr(person.route.after if visited else person.route.before)
+    else:
+        _message.text = tr(person.lines[n-1])
     _line += 1
     actor._line = _line
     actor.manager.speak(actor)

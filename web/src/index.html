@@ -57,7 +57,18 @@ article button:hover{filter:brightness(1.2)}
 #progress i{display:block;background:var(--mint);height:7px;width:0}
 @media(max-width:900px){#location{top:80px;bottom:auto}#brand{left:16px}#help{bottom:108px;right:18px}#tip{font-size:11px}#status{right:15px}}
 @media(max-width:540px){#brand strong{font-size:15px}#brand small{font-size:8px}#brand .cube{display:none}#location{display:none}#tip{white-space:normal}#debug{font-size:11px}#bar{gap:1px}}
-#market{position:fixed;inset:0;background:#0b1826a6;display:grid;place-items:center;z-index:4}
+#journal,#market{position:fixed;inset:0;background:#0b1826a6;display:grid;place-items:center;z-index:4}
+#journal article{width:min(570px,96vw)}
+#trailTitle{font-size:22px;white-space:pre-wrap;color:var(--gold)}
+#journal section{display:grid;gap:6px;background:#203739;padding:12px 14px;margin-bottom:8px;border-left:3px solid var(--gold);font-size:15px}
+#journal strong{color:var(--gold);white-space:pre-wrap}
+#journal section.found{background:#254142;border-color:var(--mint)}
+#journal .found strong,#trailNote{color:var(--mint)}
+#journal footer{display:flex;gap:10px}
+#journal button{flex:1}
+#claim:not(:disabled){background:var(--mint);color:var(--ink)}
+#claim:disabled{opacity:.55;cursor:default}
+#trailKey{color:var(--gold);pointer-events:auto;background:var(--ink);padding:8px;font-weight:bold}
 #market article{width:min(800px,96vw);--s:51px}
 #market header,#market footer{display:flex;align-items:center;gap:12px;justify-content:space-between}
 #market h1{color:var(--gold);margin:0}
@@ -88,13 +99,16 @@ article button:hover{filter:brightness(1.2)}
 <canvas tabindex="0" aria-label="Mundo de Cuboterra"></canvas>
 <div id="screen">
 <div id="brand"><div><strong>CUBOTERRA</strong><small>MUNDO VIVO · 0.1.4</small></div></div>
-<div id="status"><span id="stats">… FPS</span><button id="gear" aria-label="Opções" title="Opções (Esc)">⚙</button></div>
+<div id="status"><button id="trailKey">J · Rota das Lanternas</button><span id="stats">… FPS</span><button id="gear" aria-label="Opções" title="Opções (Esc)">⚙</button></div>
 <div id="aim"></div><div id="notice" hidden></div><pre id="debug" hidden></pre>
 <div id="location"><strong id="place"></strong><span id="coords"></span></div>
 <div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="vitals"></div><div id="bar"></div></div>
 <button id="help" aria-label="Ajuda" title="Controles">?</button>
 </div>
 <div id="inventory" hidden><article><button id="closeBag">Voltar</button><h1>Inventário</h1><div id="pack"><div id="grid"></div><div id="recipes"></div></div></article></div>
+<div id="journal" hidden><article role="dialog" aria-modal="true" aria-labelledby="trailTitle">
+<h1 id="trailTitle"></h1><div id="trailSites"></div><p id="trailNote" aria-live="polite"></p>
+<footer><button id="claim"></button><button id="trailBack"></button></footer></article></div>
 <div id="market" hidden><article role="dialog" aria-labelledby="merchant">
 <header><h1 id="merchant"></h1><span id="rank"></span></header><p id="line" aria-live="polite"></p>
 <div id="deals"></div><footer><small>Estoque renovado ao amanhecer.</small><button id="chat">Conversar</button><button id="back">Voltar</button></footer>
@@ -103,7 +117,7 @@ article button:hover{filter:brightness(1.2)}
 <small>CUBOTERRA &nbsp; / &nbsp; MUNDO VIVO</small><h1>Pausa</h1>
 <p>WASD para andar, Espaço para pular, Shift para correr. F ativa o voo. Suba com Espaço e desça com Shift.</p>
 <p>E · Inventário   /   K · Mão esquerda   /   Q · Usar</p>
-<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button></nav>
+<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button></nav>
 <label>Idioma<select id="lang"><option value="pt_BR">Português</option><option value="en">English</option><option value="es">Español</option><option value="zh_CN">简体中文</option></select></label>
 <label>Folhas com transparência<input type="checkbox" id="cutout" checked></label>
 <label>Borboletas, pétalas e vaga-lumes<input type="checkbox" id="life" checked></label>

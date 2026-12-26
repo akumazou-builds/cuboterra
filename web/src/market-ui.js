@@ -36,7 +36,7 @@ export function translateUI(changed) {
     apply();
 }
 
-export function merchantPanel(market,icon,setOpen) {
+export function merchantPanel(market,icon,state,setOpen) {
     let id=-1;
     const status={ready:'Trocar',empty:'Volte ao amanhecer',short:'Faltam itens',locked:'Faça duas trocas',full:'Libere espaço na mochila.'};
     function draw() {
@@ -75,8 +75,9 @@ export function merchantPanel(market,icon,setOpen) {
         });
     }
     function chat(){
-        const lines=people[id].lines;
-        $('line').textContent=tr(lines[market.stalls[id].line++%lines.length]);
+        const {lines,route}=people[id];
+        const n=market.stalls[id].line++%(lines.length+1);
+        $('line').textContent=tr(n?lines[n-1]:(state.lanterns&route.bit?route.after:route.before));
     }
     function close(){
         $('market').hidden=true;
