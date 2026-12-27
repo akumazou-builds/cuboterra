@@ -14,6 +14,7 @@ var chunk_id: int = 0
 var surface_only: bool = false
 ## Cópias (snapshots) [centro, -X, +X, -Z, +Z]
 var blocks_n: Array = []
+var diagonals: Array[PackedByteArray] = []
 var hard_n: Array = []
 var soft_n: Array = []
 var biomes: PackedByteArray = PackedByteArray()
@@ -51,6 +52,7 @@ func run() -> void:
         first = maxi(first, lowest)
     var pad := Mesher.build_padded(blocks_n[0], blocks_n[1], blocks_n[2], blocks_n[3], blocks_n[4],
         maxi(0,first-1), mini(127,mini(last,ymax)+1))
+    _fill_corners(pad,maxi(0,first-1),mini(127,mini(last,ymax)+1),0)
     var mesher = Mesher.new()
     mesher.occluder_tiles = occluder_tiles
     mesher.transparent_leaves = transparent_leaves
@@ -66,6 +68,17 @@ func _publish(sections: Array) -> void:
 # O mesher opera sobre oito seções locais por vez. Os planos de borda leem
 # o volume completo, inclusive em Y = -128, 0 e 128. A superfície distante
 # fica sempre presente e os andares profundos acompanham o jogador.
+func _fill_corners(pad: PackedByteArray, first: int, last: int, offset: int) -> void:
+    for i in diagonals.size():
+        var column := diagonals[i]
+        if column.is_empty():
+            continue
+        var edge: int = [0,17,306,323][i]
+        var col: int = [255,240,15,0][i]
+        for j in range(first,last+1):
+            pad[(j+1)*324+edge] = column[(j+offset)*256+col]
+
+
 func _living_sections(hard: PackedByteArray, soft: PackedByteArray) -> void:
     var output := []
     var high := Volume.max_column(tops[0])
@@ -112,10 +125,12 @@ func _living_sections(hard: PackedByteArray, soft: PackedByteArray) -> void:
         var start := maxi(-1 if offset>0 else 0,lowest-1)
         var last := mini(128 if y<384 else 127,roof+1)
         var pad := Mesher.build_padded(blocks_n[0],blocks_n[1],blocks_n[2],blocks_n[3],blocks_n[4],start,last,offset)
+        _fill_corners(pad,start,last,offset)
         var lamps := torches.duplicate()
         for i in range(1,lamps.size(),3):
             lamps[i] -= y
         var mesher := Mesher.new()
+        mesher.underground = y < 0
         mesher.transparent_leaves = transparent_leaves
         mesher.occluder_tiles = occluder_tiles
         var sections := mesher.mesh_chunk(pad,h,light,biomes,lamps,key.x*16,key.y*16,bits,roof,use_ao,

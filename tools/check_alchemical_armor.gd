@@ -83,9 +83,10 @@ func _balance() -> bool:
         return false
     var transmuted_base := _entire_reduction(TRANSMUTED_FIRST, 0)
     var transmuted_iv := _entire_reduction(TRANSMUTED_FIRST, 4)
-    if not _check(transmuted_base > _entire_reduction(DEBORITE_FIRST, 0)
-            and transmuted_base < transmuted_iv and transmuted_iv < 1.0,
-            "transmutada vence a deborita sem encantamentos e não anula dano com Proteção IV"):
+    if not _check(transmuted_base < _entire_reduction(DEBORITE_FIRST, 0)
+            and transmuted_base < transmuted_iv and transmuted_iv < _entire_reduction(DEBORITE_FIRST, 4)
+            and _entire_reduction(DEBORITE_FIRST,4) < 1.0,
+            "deborita vence a transmutada sem e com Proteção IV, sem anular o dano"):
         return false
     var only := _single_reduction(_with_protection(TRANSMUTED_FIRST + 1, 4), 1)
     return _check(only > 0.0 and only < transmuted_iv and is_zero_approx(

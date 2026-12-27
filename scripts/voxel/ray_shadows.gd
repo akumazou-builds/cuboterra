@@ -1,5 +1,5 @@
 extends CompositorEffect
-## Consultas de raio em hardware para o sol. O renderizador Compatibility
+## Consultas de raio em hardware para o sol, fontes e água. O renderizador Compatibility
 ## nunca instancia o efeito nem aloca estruturas de aceleração.
 
 const COMPUTE := """
@@ -9,6 +9,8 @@ layout(local_size_x=8,local_size_y=8) in;
 layout(set=0,binding=0,rgba16f) uniform image2D result;
 layout(set=0,binding=1) uniform sampler2D depth_tex;
 layout(set=0,binding=2) uniform accelerationStructureEXT scene;
+layout(set=0,binding=3,rgba16f) uniform image2D opaque;
+layout(set=0,binding=4,std430) readonly buffer Sources { vec4 lights[8]; };
 layout(push_constant,std430) uniform View {
     vec4 eye_near;
     vec4 right_far;
@@ -22,62 +24,115 @@ float view_z(ivec2 pixel) {
     return n*f/(n+depth*(f-n));
 }
 
-float blocked(vec3 origin,vec3 dir) {
+// Máscara 1 para terreno e 2 só para as superfícies de água.
+// A sombra só considera obstáculos antes da fonte.
+float trace_scene(vec3 origin, vec3 dir, float limit, uint mask, bool any_hit) {
     rayQueryEXT q;
-    rayQueryInitializeEXT(q,scene,gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT,
-        255,origin,.005,normalize(dir),22.0);
+    uint flags=gl_RayFlagsOpaqueEXT;
+    if(any_hit) flags |= gl_RayFlagsTerminateOnFirstHitEXT;
+    rayQueryInitializeEXT(q,scene,flags,mask,origin,.009,dir,limit);
     while(rayQueryProceedEXT(q)) {}
-    return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT ? 0.0 : 1.0;
+    return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT ?
+        -1. : rayQueryGetIntersectionTEXT(q,true);
+}
+
+float blocked(vec3 origin,vec3 dir,float limit) {
+    return trace_scene(origin,normalize(dir),limit,1u,true)>0. ? 1. : 0.;
+}
+
+vec3 shadows(ivec2 p,ivec2 size,vec3 look,float z,vec3 color) {
+    vec3 delta=z*look;
+    float dist=length(delta);
+    if(z<.42 || dist>=48.)return color;
+    ivec2 x=ivec2(1,0), y=x.yx;
+    float l=view_z(max(p-x,ivec2(0))), r=view_z(min(p+x,size-1));
+    float u=view_z(max(p-y,ivec2(0))), b=view_z(min(p+y,size-1));
+    vec3 dx=look*(abs(r-z)<abs(l-z)?r-z:z-l)+2.*z*pc.right_far.xyz/float(size.x);
+    vec3 dy=look*(abs(b-z)<abs(u-z)?b-z:z-u)-2.*z*pc.up.xyz/float(size.y);
+    vec3 normal=normalize(cross(dy,dx));
+    vec3 hit=pc.eye_near.xyz+delta+normal*(.009+.00022*z);
+    vec3 sun=pc.sun.xyz;
+    float facing=dot(sun,normal);
+    float shade=0.;
+    if(pc.sun.w>.001 && facing>.015) {
+        if(dist<24.) {
+            vec3 axis=normalize(cross(sun,abs(sun.x)<.9?vec3(1,0,0):vec3(0,0,1)));
+            vec3 offset=(axis*.010+cross(sun,axis)*.007)*(1.-smoothstep(16.,24.,dist));
+            shade=.5*(blocked(hit,sun+offset,52.)+blocked(hit,sun-offset,52.));
+        } else shade=blocked(hit,sun,52.);
+        shade*=pc.sun.w*(1.-smoothstep(31.,48.,dist))*smoothstep(.015,.22,facing);
+        shade*=smoothstep(.012,.115,dot(color,vec3(.23,.66,.11)));
+    }
+    float direct=0.,potential=0.;
+    for(int i=0;i<8;i++) {
+        vec4 s=lights[i];
+        if(s.w<=0.)break;
+        vec3 d=s.xyz-hit;
+        float r2=dot(d,d);
+        if(r2>=s.w*s.w || r2<.06)continue;
+        float radius=sqrt(r2);
+        vec3 dir=d/radius;
+        float energy=1.-smoothstep(.15,s.w,radius);
+        potential=max(potential,energy);
+        float incident=dot(normal,dir);
+        if(incident<=.001 || energy<=direct)continue;
+        float visible=1.-blocked(hit,dir,max(.025,radius-.14));
+        direct=max(direct,visible*energy*smoothstep(.0,.24,incident));
+    }
+    // Não apagar iluminação indireta, sobretudo nas entradas de cavernas.
+    float local=max(0.,potential-direct)*(1.-pc.sun.w*.76);
+    color*=mix(vec3(1.),vec3(.49,.60,.76),shade*(1.-direct));
+    color*=mix(vec3(1.),vec3(.43,.53,.69),local);
+    return color*(1.+vec3(.25,.135,.04)*direct);
+}
+
+vec3 water(ivec2 p,ivec2 size,vec3 look,float z,vec3 color) {
+    vec3 dir=normalize(look);
+    if(dir.y>=-.002)return color;
+    float d=trace_scene(pc.eye_near.xyz,dir,min(z*length(look),80.),2u,false);
+    if(d<=0.)return color;
+    vec3 surface=pc.eye_near.xyz+dir*d;
+    float t=pc.forward.w;
+    vec2 drift=.009*vec2(sin(surface.x*1.6+t),cos(surface.z*2.1-t*.84));
+    vec3 mirror=reflect(dir,normalize(vec3(drift.x,1.,drift.y)));
+    if(mirror.y<=.001)return color;
+    vec3 start=surface+vec3(0,.018,0);
+    float at=trace_scene(start,mirror,64.,1u,false);
+    float fresnel=pow(1.+dir.y,3.);
+    float amount=(.18+.56*fresnel)*(1.-smoothstep(48.,80.,d));
+    vec3 reflected=mix(vec3(.013,.025,.059),vec3(.39,.64,.89),pc.sun.w);
+    if(at>0.) {
+        // Só transferir a cor se a profundidade da tela for a da interseção
+        // geométrica. Animais e objetos na frente da câmera não são o alvo.
+        vec3 v=start+mirror*at-pc.eye_near.xyz;
+        float depth=dot(pc.forward.xyz,v);
+        vec2 ndc=vec2(dot(pc.right_far.xyz,v)/dot(pc.right_far.xyz,pc.right_far.xyz),
+            -dot(pc.up.xyz,v)/dot(pc.up.xyz,pc.up.xyz))/max(.01,depth);
+        ivec2 xy=ivec2((ndc*.5+.5)*vec2(size));
+        if(depth>.1 && all(greaterThanEqual(xy,ivec2(0))) && all(lessThan(xy,size)) &&
+            abs(view_z(xy)-depth)<.045+depth*.004)
+            reflected=imageLoad(opaque,xy).rgb;
+        else reflected*=.27;
+    }
+    return mix(color,reflected,amount);
 }
 
 void main() {
     ivec2 p=ivec2(gl_GlobalInvocationID.xy);
     ivec2 size=imageSize(result);
-    if(any(greaterThanEqual(p,size))) return;
+    if(any(greaterThanEqual(p,size)))return;
+    vec2 uv=(vec2(p)+.5)/vec2(size)*2.-1.;
+    vec3 look=pc.forward.xyz+uv.x*pc.right_far.xyz-uv.y*pc.up.xyz;
     float z=view_z(p);
-    if(z<0.55 || z>48.0) return;
-    vec2 uv=(vec2(p)+0.5)/vec2(size)*2.0-1.0;
-    vec3 delta=z*(pc.forward.xyz+uv.x*pc.right_far.xyz-uv.y*pc.up.xyz);
-    float distance_to_eye=length(delta);
-    if(distance_to_eye>=48.0) return;
-    vec3 look=delta/z;
-    // Usa a amostra da mesma face nas descontinuidades do mapa de profundidade.
-    ivec2 x=ivec2(1,0), y=x.yx;
-    float l=view_z(max(p-x,ivec2(0))), r=view_z(min(p+x,size-1));
-    float u=view_z(max(p-y,ivec2(0))), b=view_z(min(p+y,size-1));
-    vec3 dx=look*(abs(r-z)<abs(l-z)?r-z:z-l)+2.0*z*pc.right_far.xyz/float(size.x);
-    vec3 dy=look*(abs(b-z)<abs(u-z)?b-z:z-u)-2.0*z*pc.up.xyz/float(size.y);
-    vec3 normal=normalize(cross(dy,dx));
-    vec3 sun=normalize(pc.sun.xyz);
-    float facing=dot(sun,normal);
-    if(facing<=.015) return;
-    vec3 hit=pc.eye_near.xyz+delta+normal*(.007+.00022*z);
-    float shade;
-    // Um disco solar estável evita ruído temporal ao mover a câmera.
-    if(distance_to_eye<26.0) {
-        vec3 axis=normalize(cross(sun,abs(sun.x)<.9?vec3(1,0,0):vec3(0,0,1)));
-        vec3 side=cross(sun,axis);
-        vec3 offset=(axis*.012+side*.008)*(1.-smoothstep(17.,26.,distance_to_eye));
-        float a=blocked(hit,sun+offset), b=blocked(hit,sun-offset);
-        shade=a;
-        if(a!=b) {
-            vec3 perp=cross(sun,offset);
-            shade=.25*(a+b+blocked(hit,sun+perp)+blocked(hit,sun-perp));
-        }
-    } else {
-        shade=blocked(hit,sun);
-    }
-    if(shade>0.0) {
-        float k=shade*pc.sun.w*(1.0-smoothstep(31.0,48.0,distance_to_eye))*smoothstep(.015,.22,facing);
-        vec4 c=imageLoad(result,p);
-        // Preserva a luz ambiente e a cor das faces já escuras.
-        k*=smoothstep(.012,.115,dot(c.rgb,vec3(.23,.66,.11)));
-        // A profundidade é opaca. Atenua a sombra do leito no espelho da água.
-        if (pc.eye_near.y>57. && hit.y<57.) {
-            k*=1.-.9*smoothstep(.02,.13,min(c.g,c.b)-c.r);
-        }
-        c.rgb*=mix(vec3(1.0),vec3(.52,.63,.77),k);
+    if(pc.up.w>1.5) {
+        vec4 c=imageLoad(opaque,p);
+        c.rgb=water(p,size,look,z,c.rgb);
         imageStore(result,p,c);
+    } else {
+        vec4 c=imageLoad(result,p);
+        c.rgb=shadows(p,size,look,z,c.rgb);
+        if(pc.up.w>.5) imageStore(opaque,p,c);
+        else imageStore(result,p,c);
     }
 }
 """
@@ -87,6 +142,16 @@ var _pipeline := RID()
 var _shader := RID()
 var _sampler := RID()
 var _tlas := RID()
+var _color_copy := RID()
+var _copy_size := Vector2i.ZERO
+var _light_buffer := RID()
+var _light_data := PackedFloat32Array()
+var _last_data := PackedFloat32Array()
+var _lights: Array[Vector3] = []
+var _lamp_cell := Vector3.INF
+var _reflections := false
+var _ripples := false
+var _has_water := false
 var _built := {}
 var _next := {}
 var _queue := []
@@ -121,7 +186,41 @@ func sync(world, camera: Camera3D, sunlight: Vector4) -> void:
     var key := Vector2i(floori(pos.x)>>4,floori(pos.z)>>4)
     var height := floori(pos.y)>>3
     var lens := Vector3(camera.near,camera.far,tan(deg_to_rad(camera.fov)*.5))
-    RenderingServer.call_on_render_thread(_view.bind(sunlight,lens))
+    # Atualizar a lista estática só quando a câmera trocar de célula ou a
+    # geometria mudar. A fonte na mão é independente e acompanha a câmera.
+    if pos.floor() != _lamp_cell or _revision != world.geometry_revision:
+        _lamp_cell = pos.floor()
+        _lights.clear()
+        for dz in range(-2,3):
+            for dx in range(-2,3):
+                var near_chunk = world.chunks.get(key+Vector2i(dx,dz))
+                if near_chunk == null or near_chunk.state != 1:
+                    continue
+                for point: Vector3i in near_chunk.torches:
+                    var lamp := Vector3(point)+Vector3(.5,.68,.5)
+                    if lamp.distance_squared_to(pos) < 32.*32.:
+                        _lights.append(lamp)
+        _lights.sort_custom(func(a,b): return pos.distance_squared_to(a)<pos.distance_squared_to(b))
+    var lights := PackedFloat32Array()
+    lights.resize(32)
+    var slot := 0
+    if world.portable_light.is_finite():
+        var held: Vector3 = world.portable_light
+        lights[0] = held.x
+        lights[1] = held.y
+        lights[2] = held.z
+        lights[3] = 7.4
+        slot = 4
+    for point in _lights:
+        if slot >= 32:
+            break
+        lights[slot] = point.x
+        lights[slot+1] = point.y
+        lights[slot+2] = point.z
+        lights[slot+3] = 7.4
+        slot += 4
+    var water: bool = world.living and Settings.water_reflections and Settings.shader_quality > 0
+    RenderingServer.call_on_render_thread(_view.bind(sunlight,lens,lights,water,Settings.animate_water))
     if key == _key and height == _height and _revision == world.geometry_revision:
         return
     _revision = world.geometry_revision
@@ -134,15 +233,23 @@ func sync(world, camera: Camera3D, sunlight: Vector4) -> void:
             if chunk == null or not chunk.surface_ready or not chunk.root.visible:
                 continue
             for section in chunk.section_nodes:
-                if section == null or section.shadow_data.is_empty():
+                if section == null:
                     continue
                 if absf(section.position.y+8-pos.y)>83.0:
                     continue
-                meshes[section.mesh.get_instance_id()] = [section.shadow_data,chunk.root.position+section.position]
+                var off: Vector3 = chunk.root.position+section.position
+                var uid: int = section.mesh.get_instance_id()
+                if not section.shadow_data.is_empty():
+                    meshes[uid] = [section.shadow_data,off,1]
+                if not section.water_data.is_empty():
+                    meshes[~uid] = [section.water_data,off,2]
     RenderingServer.call_on_render_thread(_replace.bind(meshes))
 
 
-func _view(sunlight: Vector4, lens: Vector3) -> void:
+func _view(sunlight: Vector4, lens: Vector3, lights: PackedFloat32Array, water: bool, ripples: bool) -> void:
+    _reflections = water
+    _ripples = ripples
+    _light_data = lights
     _sun = sunlight
     _lens = lens
 
@@ -153,6 +260,7 @@ func _replace(meshes: Dictionary) -> void:
     if _next.size()==meshes.size() and _next.has_all(meshes.keys()):
         return
     _next = meshes
+    _has_water = meshes.values().any(func(m): return m[2] == 2)
     _queue.clear()
     for id in meshes:
         if not _built.has(id):
@@ -172,6 +280,7 @@ func _initialize_gpu() -> bool:
     if not _shader.is_valid():
         return false
     _pipeline = _rd.compute_pipeline_create(_shader)
+    _light_buffer = _rd.storage_buffer_create(128)
     _sampler = _rd.sampler_create(RDSamplerState.new())
     return _pipeline.is_valid() and _sampler.is_valid()
 
@@ -219,7 +328,7 @@ func _update_structures() -> bool:
     for id in _built:
         var inst := RDAccelerationStructureInstance.new()
         inst.blas = _built[id][0]
-        inst.mask = 255
+        inst.mask = _next[id][2]
         # RayQuery não usa shaders de hit. O TLAS do Godot 4.8 ainda
         # exige uma faixa não vazia (quantidade 1, deslocamento 0).
         inst.hit_sbt_range = 1 << 32
@@ -238,7 +347,7 @@ static func _uniform(kind: int, slot: int, ids: Array) -> RDUniform:
 
 
 func _render_callback(_type: int, render_data: RenderData) -> void:
-    if _closed or _failed or _sun.w<.001 or _lens.x<=0.0:
+    if _closed or _failed or _lens.x<=0.0:
         return
     if _rd == null and not _initialize_gpu():
         _failed = true
@@ -252,6 +361,20 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
         return
     var buffers: RenderSceneBuffersRD = render_data.get_render_scene_buffers()
     var size := buffers.get_internal_size()
+    var reflect_now := _reflections and _has_water
+    var desired := size if reflect_now else Vector2i.ONE
+    if _copy_size != desired:
+        _release([_color_copy])
+        var spec := RDTextureFormat.new()
+        spec.width = desired.x
+        spec.height = desired.y
+        spec.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+        spec.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
+        _color_copy = _rd.texture_create(spec,RDTextureView.new())
+        _copy_size = desired
+    if _light_data != _last_data:
+        _rd.buffer_update(_light_buffer,0,128,_light_data.to_byte_array())
+        _last_data = _light_data
     var pose: Transform3D = render_data.get_render_scene_data().get_cam_transform()
     var params := PackedFloat32Array()
     var right := pose.basis.x*_lens.z*float(size.x)/size.y
@@ -259,10 +382,14 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
             Vector4(right.x,right.y,right.z,_lens.y),Vector4(pose.basis.y.x,pose.basis.y.y,pose.basis.y.z,0.0)*_lens.z,
             Vector4(-pose.basis.z.x,-pose.basis.z.y,-pose.basis.z.z,0.0),_sun]:
         params.append_array(PackedFloat32Array([value.x,value.y,value.z,value.w]))
+    params[11] = 1. if reflect_now else 0.
+    params[15] = float(Time.get_ticks_msec()%3600000)/1000. if _ripples else 0.
     var uniforms: Array[RDUniform] = [
         _uniform(RenderingDevice.UNIFORM_TYPE_IMAGE,0,[buffers.get_color_layer(0)]),
         _uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE,1,[_sampler,buffers.get_depth_layer(0)]),
-        _uniform(RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE,2,[_tlas])]
+        _uniform(RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE,2,[_tlas]),
+        _uniform(RenderingDevice.UNIFORM_TYPE_IMAGE,3,[_color_copy]),
+        _uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER,4,[_light_buffer])]
     var bindings := UniformSetCacheRD.get_cache(_shader,0,uniforms)
     if not bindings.is_valid():
         _failed = true
@@ -272,9 +399,14 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
     _rd.compute_list_bind_uniform_set(list,bindings,0)
     _rd.compute_list_set_push_constant(list,params.to_byte_array(),params.size()*4)
     _rd.compute_list_dispatch(list,(size.x+7)>>3,(size.y+7)>>3,1)
+    if reflect_now:
+        _rd.compute_list_add_barrier(list)
+        params[11] = 2.
+        _rd.compute_list_set_push_constant(list,params.to_byte_array(),params.size()*4)
+        _rd.compute_list_dispatch(list,(size.x+7)>>3,(size.y+7)>>3,1)
     _rd.compute_list_end()
     if not _reported and _queue.is_empty():
-        print("[Cuboterra] Ray query Vulkan ativo · ", _built.size()," malhas · ",size)
+        print("[Cuboterra] Ray query Vulkan ativo · sol, luzes locais e água · ", _built.size()," malhas · ",size)
         _reported = true
 
 
@@ -296,5 +428,5 @@ func _dispose() -> void:
     for item in _built.values():
         _release(item)
     _built.clear()
-    _release([_pipeline,_shader,_sampler])
+    _release([_pipeline,_shader,_sampler,_light_buffer,_color_copy])
     _rd = null

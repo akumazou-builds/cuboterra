@@ -6,8 +6,8 @@ from geodes import VEINS, seam, treasure
 
 # Cada rampa combina sombra fria, cor local e luz quente.
 CANOPY = {
-    20: "244734 325936 40733d 508b42 68a34b 8db957 afd06b",
-    21: "153937 1e4942 275947 326e51 45815d 61976a 84b77f",
+    20: "193f32 235935 34763b 489341 67aa47 8bc654 bfdd74",
+    21: "123a38 164d42 22604a 307653 419161 62ad6a 8dca7c",
     74: "773626 9b4826 c15a27 da782e f39941 ffb64e ffda75",
     75: "682336 8a2934 a73530 c64232 df5533 f37647 f8a35a",
     185: "823e5a a5506b c66380 df7798 f592ac ffb2c1 ffd2d0",
@@ -38,6 +38,23 @@ def stamp(surface, pattern, colors, px, py, mirror=False):
                 surface[(py+y)%n, (px+x)%n] = colors[int(tone)]
 
 
+def canopy_mask():
+    """Cada canal acompanha um tipo de ramo. A mesma pintura guia os dois motores."""
+    # A parte escura é o vão. As pontas se fecham antes do miolo à distância.
+    broad = ("..54..", ".4321.", "42123.", "321.45", ".43...", ".5....")
+    needle = ("..5..", "..3..", ".42..", ".31.5", "42.43", "3.32.", "..3..", "..5..")
+    blossom = ("..43..", ".3214.", "431235", ".412..", "..35..")
+    slots = [(1,1),(11,0),(21,3),(27,9),(5,10),(15,8),(10,16),
+             (21,16),(0,20),(5,26),(16,24),(25,25)]
+    layers = []
+    for k,shape in enumerate((broad,needle,blossom)):
+        grid = np.full((32,32),255,np.uint8)
+        for i,(x,y) in enumerate(slots):
+            stamp(grid,shape,[0,25,60,103,147,193],x+3*k,y+5*k,(i+k)%2)
+        layers.append(grid.repeat(2,0).repeat(2,1))
+    return np.stack(layers,axis=-1)
+
+
 def foliage(tile, n, field, rng):
     colors = palette(CANOPY[tile])
     image = colors[np.clip(np.floor(2.7 + field).astype(int), 0, 5)]
@@ -55,32 +72,47 @@ def foliage(tile, n, field, rng):
         flower = ("..43..", ".4333.", "332223", ".3253.", ".23220", "..110.")
         for x, y in [(6,4),(12,33),(32,14),(24,48),(46,34),(53,53),(52,6)][:max(1, n//8)]:
             stamp(image, flower if n >= 32 else (".4.","353",".2."), bloom, x*n//64, y*n//64)
+    gap = canopy_mask()[...,{21:1,185:2}.get(tile,0)]
+    # Escavar a sombra entre pares de folhas e iluminar a borda superior.
+    # A copa permanece completa em ícones e com a transparência desligada.
+    rim = (gap == 255) & (np.roll(gap,-1,axis=0) < 194)
+    image[rim] = image[rim]*.56 + colors[5]*.44
+    image[gap<194] = image[gap<194]*.29 + colors[0]*.71
     return image
 
 
 def ground(tile, n, x, y, f, rng):
-    colors = palette("604331 754c35 86583c 966545 a4734e b68358 c9996a")
+    colors = palette("633327 814125 99502d ad6235 c87f42 d69754 eaae6d")
     # Misturar áreas largas e manchas quebradas evita o tabuleiro em encostas.
     variation = rng.random((n//2,n//2)).repeat(2,0).repeat(2,1)-.5
     earth = colors[np.clip((3+f*.44+variation*1.48+rng.normal(0,.37,f.shape)).astype(int), 0, 6)]
     for i in range(n*n//49):
         stamp(earth, ("54","21") if i%3 else (".55.","4332",".11."), colors,
               *rng.integers(0,n,2))
+    # Pequenas lascas de argila em meio a grumos maiores de terra.
+    for j in range(12):
+        stamp(earth, ("..44.",".5321","321..") if j%3 else (".54.","4332",".21."),
+              colors,*rng.integers(0,n,2), j%2)
     if tile == 2:
         return earth
     snow = tile in (6,7)
     colors = palette("9fb5c9 b8cbda cddde5 e1ebee edf5f4 fbfcf6 fffffc" if snow else
-                     "486837 567b3d 608a3e 6d9944 7ca74a 8ab451 a8cb64")
+                     "326332 417f34 51973b 62ab3c 7cbc43 9bd155 bce770")
     grass = colors[np.clip((3.55+f*.36+variation*1.23+rng.normal(0,.24,f.shape)).astype(int), 1, 5)]
     for i in range(n*n//(91 if snow else 30)):
         pattern = (".6.","564",".4.") if snow else (("5..4",".53.",".21.") if i%2 else ("..6","45.",".3."))
         stamp(grass, pattern, colors, *rng.integers(0,n,2), i%3==0)
+    if not snow:
+        for j in range(18):
+            stamp(grass, ("...5.",".4.4.","..324","..12."),colors,*rng.integers(0,n,2),j%2)
     if tile in (0,6):
         return grass
     # Bordas irregulares e raízes em degraus. O topo é contínuo com a face superior.
     edge = (9 if snow else 14) + (2 if snow else 4)*np.sin(x*np.pi/16) + 2*np.cos(x*np.pi/4)
     edge += rng.integers(-2,4,n)
-    grass[y < edge-4] *= .94
+    if not snow:
+        edge += np.where((x%13<3)&(np.sin(x*.8)>0),4.,0.)
+    grass[y < edge-4] *= .99
     grass[(y >= edge-4) & (y < edge)] *= .77
     earth[y < edge+3] *= .75
     return np.where((y<edge)[...,None], grass, earth)
@@ -176,7 +208,7 @@ def meadow(tile, n):
     """Flores e touceiras recortadas, com um caule visível mesmo a 16 px."""
     y,x = (np.indices((n,n))+.5)*(64/n)
     out = np.zeros((n,n,4))
-    leaves = palette("304e32 40672c 558934 78aa3c 96c64c c5d860")
+    leaves = palette("205034 327535 459333 6fba36 9bce48 c6e664")
     def paint(mask, ink):
         out[mask,:3] = ink[mask] if ink.ndim==3 else ink
         out[mask,3] = 1.

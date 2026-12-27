@@ -81,21 +81,7 @@ func _swim(eye: Vector3, motion: bool, scan: bool) -> void:
             var r: Array = DATA.parts[j]
             var roll: float = wave*r[7] if r.size()>7 else 0.0
             _box(Vector3(r[0],r[1]+absf(roll)*.19,r[2]),Vector3(r[3],r[4],r[5]),_colors[i][j],roll)
-    # Os peixes saltam em arcos curtos, em momentos diferentes.
-    if motion:
-        for i in 6:
-            var f := fposmod(_clock*.24+i*.39,1.0)
-            if f>.28:
-                continue
-            var u := f/.28
-            var p := Vector3(49.0+i*1.85+u*3,56.8+4.8*u*(1.0-u),11.8+sin(i*7.1)*1.1)
-            if game.world.get_block(floori(p.x),56,floori(p.z))!=Ids.WATER:
-                continue
-            _root = Transform3D(Basis(Vector3.BACK,atan2(4.8*(1-2*u),3.0)),p)
-            _box(Vector3.ZERO,Vector3(.58,.24,.21),Color("#fb883b"))
-            _box(Vector3(-.32,0,0),Vector3(.13,.35,.1),Color("#ffd673"))
-            _box(Vector3(-.06,0,0),Vector3(.16,.25,.22),Color("#fff2ce"))
-            _box(Vector3(.18,.04,.11),Vector3.ONE*.054,Color("#211822"))
+    # Peixes e filhotes compartilham o lote AquaticLife no mundo inteiro.
 
 
 func _lanterns() -> void:
@@ -117,7 +103,7 @@ func _process(delta: float) -> void:
     var dt := _elapsed
     _elapsed = 0.0
     var eye: Vector3 = game.player.camera.global_position
-    if eye.distance_squared_to(PIER)>46*46:
+    if eye.distance_squared_to(PIER)>112*112:
         if visible:
             hide()
         return

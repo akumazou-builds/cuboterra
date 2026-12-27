@@ -900,6 +900,11 @@ func _build_systems() -> void:
         var meadow := preload("res://scripts/living/meadow.gd").new()
         add_child(meadow)
         meadow.setup(self)
+    if not _lan_mode and not hunger_games:
+        var aquatic := preload("res://scripts/living/aquatic_life.gd").new()
+        aquatic.name = "AquaticLife"
+        add_child(aquatic)
+        aquatic.setup(self)
     weather = WeatherScript.new()
     weather.name = "Weather"
     if _lan_mode:
@@ -2202,6 +2207,7 @@ func _restore_world_entities() -> void:
         industry.name = "IndustrialWorkshop"
         add_child(industry)
         industry.setup(self, world, energy, saved_workshop if saved_workshop is Dictionary else {})
+        world.water_wash_wire = _water_wash_wire
         industry.menu_closed.connect(_on_brewing_menu_closed)
         interaction.industrial_enabled = true
         player.report_moved_cell = true
@@ -2233,6 +2239,15 @@ func _restore_world_entities() -> void:
             for i in range(mini(27, src.size())):
                 arr[i] = inventory.unpack_slot(src[i])
             chests[str(key)] = arr
+
+
+## Consulta no passo da água. A troca do voxel emite block_changed, que
+## remove o registro do condutor, inclusive da próxima gravação das entidades.
+func _water_wash_wire(cell: Vector3i, id: int) -> bool:
+    var row: Dictionary = industry.get_row(cell)
+    if id == Ids.SLAB:
+        return row.get("kind", "") == "cable"
+    return id == Ids.ENERGY_MODULE and row.is_empty() and energy.role_at(cell) == EnergyWorldScript.Grid.WIRE
 
 
 ## A interação de uso já limita a ação à mira e à mão ativa.

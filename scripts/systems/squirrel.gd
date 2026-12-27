@@ -1,10 +1,17 @@
 extends "res://scripts/systems/animal.gd"
-## A toca ocupa a face do tronco. A única noz usa o byte da célula sob a copa.
+## Busca local por evento. O chão guarda a noz até o animal chegar até ela.
+const FORAGE_RADIUS := 7
+const TREES := [Ids.LOG_OAK, Ids.WALNUT]
+const BRANCHES := [Vector3i(2,0,0), Vector3i(0,0,-2), Vector3i(-2,0,0), Vector3i(0,0,2),
+    Vector3i(1,0,1), Vector3i(-1,0,1), Vector3i(-1,0,-1), Vector3i(1,0,-1)]
 var oak := Vector3i.ZERO
 var door := Vector3i.ZERO
 var nut := Vector3i.ZERO
-var homeless := false
+var homeless := true
 var inside := false
+var stored_nuts := 0
+var _round := 0
+var _falling := false
 var _held_nut: Node3D
 var carrying := false:
     set(value):
@@ -18,23 +25,42 @@ var _hole := Node3D.new()
 
 func setup(owner_node: Node3D, animal_kind: Kind, data: Dictionary = {}) -> void:
     super.setup(owner_node, animal_kind, data)
-    homeless = data.get("homeless", false)
-    if homeless:
-        _hole.free()
-        _timer.free()
-        return
-    oak = data.get("root", Vector3i(position.floor()) - Vector3i.RIGHT)
-    door = oak + Vector3i.RIGHT
-    nut = door + Vector3i.RIGHT
+    carrying = bool(data.get("carrying", false))
+    stored_nuts = maxi(0, int(data.get("stored_nuts", 0)))
+    _round = maxi(0, int(data.get("harvest_round", 0)))
     _hole.top_level = true
+    _hole.hide()
     add_child(_hole)
-    _hole.global_position = Vector3(door) + Vector3(.015,.29,.5)
-    _box(_hole, Vector3(.04,.56,.46), Vector3.ZERO, Color("#63371e"))
-    _box(_hole, Vector3(.05,.40,.34), Vector3(.025,-.01,0), Color("#231815"))
     add_child(_timer)
     _timer.one_shot = true
     _timer.timeout.connect(_visit)
-    _timer.start(1.0 if _block(nut) == Ids.FALLEN_NUT else randf_range(4.0,12.0))
+    var root: Variant = data.get("root")
+    if root is Array and root.size() == 3:
+        root = Vector3i(int(root[0]), int(root[1]), int(root[2]))
+    if not data.get("homeless", false) and root is Vector3i:
+        _adopt(root)
+    _timer.start(randf_range(1.0, 2.0) if homeless or carrying or _block(nut) == Ids.FALLEN_NUT else randf_range(4.0, 12.0))
+
+
+func _adopt(root: Vector3i) -> bool:
+    var entry := root + Vector3i.RIGHT
+    if manager.dens.has(root) or not world.is_simulation_active(root.x, root.z) or not world.is_simulation_active(entry.x, entry.z):
+        return false
+    if _block(root) not in TREES or _block(entry) != Ids.AIR or not world.is_solid(entry.x, entry.y-1, entry.z):
+        return false
+    if manager.cell_blocked(entry, self):
+        return false
+    oak = root
+    door = entry
+    nut = door + Vector3i.RIGHT
+    homeless = false
+    manager.dens[oak] = self
+    if not _hole.get_child_count():
+        _box(_hole, Vector3(.04,.56,.46), Vector3.ZERO, Color("#63371e"))
+        _box(_hole, Vector3(.05,.40,.34), Vector3(.025,-.01,0), Color("#231815"))
+    _hole.global_position = Vector3(door) + Vector3(.015,.29,.5)
+    _hole.show()
+    return true
 
 
 func _animal_model() -> void:
@@ -80,16 +106,71 @@ func _goal(p: Vector3i) -> void:
     _trail.clear()
     _reroute = true
     _seeking = true
-    _timer.start(9.0)
+    _timer.start(12.0)
+
+
+# No máximo quatro recortes de cinco planos, somente em chunks simulados.
+# Inclui árvores plantadas pelo jogador depois do índice de população inicial.
+func _forage(center: Vector3i, trees: Array[Vector3i], fallen: Array[Vector3i]) -> void:
+    var low := maxi(center.y - 2, 1)
+    var high := mini(center.y + 2, 126)
+    if low > high:
+        return
+    for cx in range((center.x - FORAGE_RADIUS) >> 4, ((center.x + FORAGE_RADIUS) >> 4) + 1):
+        for cz in range((center.z - FORAGE_RADIUS) >> 4, ((center.z + FORAGE_RADIUS) >> 4) + 1):
+            if not world.is_simulation_active(cx * 16, cz * 16):
+                continue
+            var chunk = world.chunks[Vector2i(cx, cz)]
+            var band: PackedByteArray = chunk.blocks.slice(low << 8, (high + 1) << 8)
+            for id in [Ids.FALLEN_NUT, Ids.LOG_OAK, Ids.WALNUT]:
+                var index := band.find(id)
+                while index >= 0:
+                    var p: Vector3i = chunk.world_cell(index + (low << 8))
+                    index = band.find(id, index + 1)
+                    if center.distance_squared_to(p) > FORAGE_RADIUS * FORAGE_RADIUS:
+                        continue
+                    if id == Ids.FALLEN_NUT:
+                        if world.supports(id, p):
+                            fallen.append(p)
+                    elif _block(p + Vector3i.DOWN) not in TREES and _block(p + Vector3i.UP) == id:
+                        trees.append(p)
+
+
+func _drop_from(tree: Vector3i) -> bool:
+    for n in BRANCHES.size():
+        var spot: Vector3i = tree + BRANCHES[(_round + n) % BRANCHES.size()]
+        if not world.is_simulation_active(spot.x, spot.z) or _block(spot) != Ids.AIR or not world.supports(Ids.FALLEN_NUT, spot):
+            continue
+        for h in range(1, 9):
+            var leaf := spot + Vector3i.UP * h
+            var tile := _block(leaf)
+            if tile == Ids.AIR:
+                continue
+            if tile != Ids.LEAVES:
+                break
+            nut = spot
+            _falling = true
+            var falling := Node3D.new()
+            falling.top_level = true
+            add_child(falling)
+            var finish := Vector3(spot) + Vector3(.5,.09,.5)
+            falling.global_position = finish + Vector3.UP * (h-.2)
+            _box(falling,Vector3(.18,.18,.18),Vector3.ZERO,Color("#af7136"))
+            var tween := falling.create_tween()
+            tween.tween_property(falling,"global_position",finish,.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+            tween.tween_callback(_land.bind(leaf))
+            tween.tween_callback(falling.queue_free)
+            return true
+    return false
 
 
 func _visit() -> void:
-    if homeless or hp <= 0 or is_queued_for_deletion():
+    if hp <= 0 or is_queued_for_deletion() or _falling:
         return
-    if not world.is_simulation_active(oak.x, oak.z):
+    if not homeless and not world.is_simulation_active(oak.x, oak.z):
         _timer.start(6.0)
         return
-    if _block(oak) != Ids.LOG_OAK:
+    if not homeless and _block(oak) not in TREES:
         _leave_den()
         return
     if inside:
@@ -101,41 +182,46 @@ func _visit() -> void:
         _sync_position()
         _visual.show()
         set_physics_process(true)
-        _timer.start(35.0)
+        _timer.start(randf_range(5.0, 9.0))
         return
     if _flee_time > 0.0:
         _timer.start(4.0)
-    elif carrying:
-        _goal(door)
-    elif _block(nut) == Ids.FALLEN_NUT:
+        return
+    var trees: Array[Vector3i] = []
+    var fallen: Array[Vector3i] = []
+    if homeless or not carrying:
+        _forage(Vector3i(body.pos.floor()) if homeless else door, trees, fallen)
+    if homeless:
+        for tree in trees:
+            if _adopt(tree):
+                break
+    _seeking = false
+    _timer.start(randf_range(5.0, 9.0))
+    if carrying:
+        if not homeless and _block(door) == Ids.AIR:
+            _goal(door)
+        return
+    if not fallen.is_empty():
+        nut = fallen[_round % fallen.size()]
         _goal(nut)
-    else:
-        _seeking = false
-        _timer.start(30.0)
-        if _block(nut) != Ids.AIR or not world.is_solid(nut.x,nut.y-1,nut.z):
-            return
-        for h in range(1,8):
-            var tile := _block(nut + Vector3i.UP*h)
-            if tile == Ids.LEAVES:
-                var falling := Node3D.new()
-                falling.top_level = true
-                add_child(falling)
-                var finish := Vector3(nut) + Vector3(.5,.09,.5)
-                falling.global_position = finish + Vector3.UP * (h-.2)
-                _box(falling,Vector3(.18,.18,.18),Vector3.ZERO,Color("#af7136"))
-                var tween := falling.create_tween()
-                tween.tween_property(falling,"global_position",finish,.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-                tween.tween_callback(_land)
-                tween.tween_callback(falling.queue_free)
-                break
-            if tile != Ids.AIR:
-                break
+        return
+    if not homeless:
+        trees.erase(oak)
+        trees.push_front(oak)
+    for i in trees.size():
+        if _drop_from(trees[(_round + i) % trees.size()]):
+            break
 
 
-func _land() -> void:
-    if not homeless and hp > 0 and world.is_simulation_active(oak.x, oak.z) and _block(oak) == Ids.LOG_OAK and _block(nut) == Ids.AIR and world.is_solid(nut.x,nut.y-1,nut.z):
-        world.set_block(nut.x,nut.y,nut.z,Ids.FALLEN_NUT)
-        _timer.start(3.0)
+func _land(leaf := Vector3i.ZERO) -> void:
+    if not _falling:
+        return
+    _falling = false
+    if hp <= 0 or carrying or is_queued_for_deletion() or not world.is_simulation_active(nut.x,nut.z):
+        return
+    if _block(leaf) == Ids.LEAVES and _block(nut) == Ids.AIR and world.supports(Ids.FALLEN_NUT, nut):
+        if world.set_block(nut.x, nut.y, nut.z, Ids.FALLEN_NUT):
+            _timer.start(1.0)
 
 
 func _graze(delta: float) -> void:
@@ -147,16 +233,22 @@ func _graze(delta: float) -> void:
             _seeking = false
             _trail.clear()
             _direction = Vector3.ZERO
-            if carrying and _land_goal == door and _block(door) == Ids.AIR:
+            if carrying and not homeless and _land_goal == door and _block(door) == Ids.AIR and _block(oak) in TREES:
                 carrying = false
+                stored_nuts += 1
                 inside = true
                 _visual.hide()
                 _velocity = Vector3.ZERO
                 set_physics_process(false)
                 _timer.start(12.0)
-            elif _land_goal == nut and _block(nut) == Ids.FALLEN_NUT:
+            elif not carrying and _land_goal == nut and _block(nut) == Ids.FALLEN_NUT:
                 carrying = world.set_block(nut.x,nut.y,nut.z,Ids.AIR)
-                _goal(door)
+                if carrying:
+                    _round += 1
+                if carrying and not homeless:
+                    _goal(door)
+                else:
+                    _timer.start(2.0)
             return
     elif _flee_time > 0.0:
         _seeking = false
@@ -166,9 +258,10 @@ func _graze(delta: float) -> void:
 func _leave_den() -> void:
     homeless = true
     persistent = true
-    _timer.stop()
+    _timer.start(2.0)
     _hole.hide()
-    manager.dens.erase(oak)
+    if manager.dens.get(oak) == self:
+        manager.dens.erase(oak)
     _seeking = false
     _trail.clear()
     _wander_time = 0.0
@@ -181,9 +274,13 @@ func _leave_den() -> void:
 
 
 func _terrain_changed(p: Vector3i, old: int, new_id: int) -> void:
-    if not homeless:
-        if p == nut and new_id == Ids.FALLEN_NUT and not inside and not carrying:
+    if not homeless and p == oak and new_id not in TREES:
+        _leave_den()
+    if new_id == Ids.FALLEN_NUT and not inside and not carrying and not _seeking:
+        if Vector3i(body.pos.floor()).distance_squared_to(p) <= FORAGE_RADIUS * FORAGE_RADIUS:
             _timer.start(1.0)
-        if p == oak and new_id != Ids.LOG_OAK:
-            _leave_den()
+    elif p == nut and old == Ids.FALLEN_NUT and _seeking and not carrying:
+        _seeking = false
+        _trail.clear()
+        _timer.start(1.0)
     super._terrain_changed(p,old,new_id)

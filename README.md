@@ -1,5 +1,17 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+## Brisa · 27/12/2026
+
+Na seed **121126**, abra o Criativo e use **Alt+P** para ir à enseada. Use **P** no navegador. Entre as três tartarugas do diário há seis filhotes, doze carpas, quatro peixes-palhaço, quatro bettas e dois salmões. Acompanhe um deles depois do salto. Para povoar um lago, escolha o ovo no inventário e clique com o botão direito na água.
+
+- **E** abre o inventário. No Criativo, **Limpar** pede confirmação e esvazia os espaços pessoais, incluindo o equipamento. Baús e fornalhas ficam intactos.
+- **Balão a gás** é o item 438. No Godot use lã em cima e dos lados de um frasco de vidro, com uma tocha entre duas linhas na fileira inferior. A receita dá dois balões. Use ao ar livre. Espaço acelera a subida, Shift desce e após 14 segundos de sustentação começa a descida automática.
+- Bovinos adultos fornecem couro. A deborita tem a maior proteção base do conjunto, **72%**, e amplifica o efeito de Proteção em **50%**. A redução total tem teto de 98%.
+- Na mina há bosques, arcos, caldeiras com lava, fendas e salões com pilares. A partir de **Alt+G**, procure a caldeira perto de **X −63, Y −98, Z −19**. A lava traz dano de contato e a água que a alcança vira pedregulho no Godot.
+- Em **Efeitos**, controle folhagem, vento, luz filtrada, reflexos, gestos e fauna costeira. No Windows, a opção de ray tracing requer Vulkan e hardware com ray query. Reabra o jogo ao mudar de renderizador.
+
+O HTML roda em WebGL com Three.js. Veja os sistemas disponíveis e os resultados da [regressão da Brisa](REGRESSAO_0.1.4_BRISA.md). Use um mundo novo para ver toda a geração.
+
 ## Bosques e Forja
 
 Crie um mundo com seed **121126**. No Criativo, use **Alt+G**, vire à esquerda e siga para oeste perto de **Z −12**. Há fungos luminosos, árvores e ramais com minério. Na web use **G**. Na mochila do Criativo, as dez figuras no alto do catálogo filtram as categorias. Passe o ponteiro para ver o nome e o ID. [Guia e testes](REGRESSAO_0.1.4_BOSQUES.md).
@@ -9,7 +21,7 @@ Crie um mundo com seed **121126**. No Criativo, use **Alt+G**, vire à esquerda 
 No Criativo, vá ao píer com **Alt+P**. Na web use **P**. Mire em cada uma das três tartarugas e veja o progresso em **J**. Volte ao anoitecer com **Alt+N** ou **N** na web para ver as lanternas. A enseada tem progresso próprio e preserva a recompensa da Rota das Lanternas.
 
 - Em **Configurações → Gráficos**, selecione o monitor e escolha texturas de **16 × 16**, **32 × 32** ou **64 × 64**. A troca é imediata. O padrão é 32. Em **Efeitos**, controle peixes e tartarugas, lanternas, pás do moinho e animações de animais.
-- No Godot, segure **Ctrl** com uma direção para correr. Em **Controles**, ative **Manter corrida até parar** para soltar Ctrl durante a corrida. Parar ou abrir um painel interrompe a corrida. No navegador, use **Shift** a pé.
+- Em movimento, toque em **Ctrl** para correr até parar. No Godot, a opção **Manter corrida até parar** vem ativada em Controles. Para correr apenas enquanto segura Ctrl, desative-a.
 - **Shift + clique** transfere entre inventário e recipiente. Na fabricação, devolve o ingrediente ou retira lotes completos do resultado. Clique direito em uma pilha para pegar a metade maior. Com itens na mão, clique direito para depositar um ou arraste para distribuir um por espaço.
 - Negocie com **lingotes de cobre**. Funda o minério com carvão. No Godot, também é possível usar dois minérios em coluna na grade.
 
@@ -244,7 +256,7 @@ Faça backup de %APPDATA%\Cuboterra\worlds antes de experimentar mundos antigos.
 
 | Ação | Tecla ou gesto |
 |---|---|
-| Andar, correr, agachar | WASD, segurar Ctrl com direção, Shift |
+| Andar, correr, agachar | WASD, tocar em Ctrl com direção, Shift |
 | Pular, nadar, sair pela margem de um bloco | Espaço, mantendo avanço na água |
 | Voar no Criativo, descer | Espaço duas vezes, Shift |
 | Acelerar o voo | Segurar Ctrl durante o movimento |

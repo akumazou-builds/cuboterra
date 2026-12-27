@@ -31,6 +31,7 @@ class TerrainSection extends MeshInstance3D:
     var blocker: OccluderInstance3D
     var opaque: Array
     var shadow_data: Array
+    var water_data: Array
     var mesh_bytes := 0
 
     func update_occlusion(opaque, indices: PackedInt32Array) -> void:
@@ -107,6 +108,7 @@ var _falling_elapsed: float = 0.0
 var _resume_jobs: Array = []
 var _water_pending: Dictionary = {}
 var _water_elapsed: float = 0.0
+var water_wash_wire := Callable()
 var _solid_tbl: PackedByteArray = PackedByteArray()
 var _pending_gen: Array = []
 var chunk_priority := ChunkPriority.new()
@@ -239,12 +241,17 @@ func set_visual_options() -> void:
     mat_opaque.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_skin.set_shader_parameter("visual_style",Settings.shader_quality)
     var reflect_water: bool = living and Settings.water_reflections and Settings.shader_quality > 0
+    # A composição Vulkan consulta a geometria. Não sobrepor o espelho em tela.
+    if Settings.ray_tracing and preload("res://scripts/voxel/ray_shadows.gd").supported():
+        reflect_water = false
     if reflect_water != _reflecting_water:
         _reflecting_water = reflect_water
         # A variante econômica dispensa as cópias de cor e de profundidade.
         mat_trans.shader.code = Shaders.water_shader(reflect_water)
     mat_trans.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_trans.set_shader_parameter("animate_water", Settings.animate_water)
+    mat_opaque.set_shader_parameter("leaf_wind", Settings.leaf_wind)
+    mat_opaque.set_shader_parameter("canopy_light", Settings.canopy_light)
     if _transparent_leaves == Settings.transparent_leaves:
         return
     _transparent_leaves = Settings.transparent_leaves
@@ -423,7 +430,7 @@ func _update_chunk_set() -> void:
         var data = _parked_chunk_data[key]
         _parked_chunk_data.erase(key)
         # Fresh live instance: stale mesh results still refer to the old one.
-        _publish_chunk_data(key, chunks[key], data, true)
+        _publish_chunk_data(key, chunks[key], data)
     var ur: int = gen_r + 2
     var ur2: int = ur * ur
     var to_remove: Array = []
@@ -775,6 +782,17 @@ func _start_mesh_job(key: Vector2i) -> void:
             job.blocks_n.append(n2.blocks.duplicate())
         job.hard_n.append(n2.top_hard.duplicate())
         job.soft_n.append(n2.top_soft.duplicate())
+    if not job.surface_only:
+        # As quatro colunas diagonais fecham os cantos de rios entre chunks.
+        for d in [Vector2i(-1,-1),Vector2i(1,-1),Vector2i(-1,1),Vector2i(1,1)]:
+            var diag = chunks.get(key+d)
+            if diag == null or diag.state != 1:
+                job.diagonals.append(PackedByteArray())
+            elif living:
+                diag.living.shared = true
+                job.diagonals.append(diag.living.blocks)
+            else:
+                job.diagonals.append(diag.blocks)
     job.biomes = ch.biomes.duplicate()
     job.biome_revision = ch.biome_revision
     if not job.surface_only:
@@ -836,7 +854,7 @@ func _apply_gen(r: Dictionary) -> void:
     _publish_chunk_data(key, ch, r["chunk"])
 
 
-func _publish_chunk_data(key: Vector2i, ch, data, from_pin: bool = false) -> void:
+func _publish_chunk_data(key: Vector2i, ch, data) -> void:
     ch.storage_error = data.storage_error
     if ch.storage_error != OK:
         storage_warning.emit(tr("Trecho %s ilegível. Terreno provisório protegido contra edição.") % key)
@@ -861,8 +879,7 @@ func _publish_chunk_data(key: Vector2i, ch, data, from_pin: bool = false) -> voi
     ch.unstable = data.unstable
     ch.flowing = data.flowing
     ch.wet_edges = data.wet_edges
-    if from_pin:
-        ch.open_sources = data.open_sources
+    ch.open_sources = data.open_sources
     if _lan_overlay_enabled:
         _replay_lan_chunk(key, ch)
     ch.state = 1
@@ -1051,6 +1068,20 @@ func _apply_section(ch, sec: Dictionary) -> void:
         ch.section_nodes[sy] = mi
     mi.mesh = mesh
     mi.shadow_data = [o[0],o[3]] if _keep_casters and o != null else []
+    mi.water_data = []
+    if _keep_casters and t != null:
+        # Somente a lâmina superior participa de reflexos. Sem vidro ou
+        # paredes laterais. Reutiliza posições dos quads já mesclados.
+        var surfaces := PackedInt32Array()
+        for start in range(0,t[0].size(),4):
+            if t[2][start].a >= .7:
+                continue
+            var edge_a: Vector3 = t[0][start+1]-t[0][start]
+            var edge_b: Vector3 = t[0][start+2]-t[0][start]
+            if edge_a.cross(edge_b).y < -.5:
+                surfaces.append_array(PackedInt32Array([start,start+1,start+2,start,start+2,start+3]))
+        if not surfaces.is_empty():
+            mi.water_data = [t[0],surfaces]
     if ch.surface_only and o != null and t == null:
         mi.opaque = o
         mi.mesh_bytes = o[0].size()*36 + o[3].size()*4
@@ -1435,6 +1466,8 @@ func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Call
                 if Ids.is_water(get_block(wx+d.x,wy+d.y,wz+d.z)):
                     id = Ids.CONCRETE
                     break
+    elif Ids.is_water(id) and Ids.is_lava(old,wy):
+        id = Ids.COBBLE
     elif Ids.is_water(id) and old == Ids.CEMENT:
         id = Ids.CONCRETE
     if old == id or (before_write.is_valid() and not before_write.call()):
@@ -1447,14 +1480,19 @@ func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Call
             _modified_chunks[key] = true
             _mark_edit(ch,lx,wy,lz)
             var pos := Vector3i(wx,wy,wz)
-            if BlockDB.EMIT[old] > 0 or BlockDB.EMIT[id] > 0:
+            var hot := Ids.lava_emitter(pos)
+            if BlockDB.EMIT[old] > 0 or BlockDB.EMIT[id] > 0 or (hot and (old == Ids.DEEP_LAVA or id == Ids.DEEP_LAVA)):
                 ch.torches.erase(pos)
-                if BlockDB.EMIT[id] > 0:
+                if BlockDB.EMIT[id] > 0 or (hot and id == Ids.DEEP_LAVA):
                     ch.torches.append(pos)
                 _mark_light_region(wx,wy,wz)
+            ch.index_water(i, id)
+            if old == Ids.WATER or id == Ids.WATER:
+                ch.index_source(i)
             _queue_water_edit(pos,old,id)
             _queue_falling(pos)
             _queue_falling(pos+Vector3i.UP)
+            _update_grass_pair(pos, old)
             block_changed.emit(pos,old,id)
             return true
     ch.blocks[i] = id
@@ -1488,12 +1526,7 @@ func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Call
         _queue_water_edit(wpos, old, id)
         _queue_falling(wpos)
         _queue_falling(wpos + Vector3i.UP)
-    if old == Ids.LONG_GRASS and get_block(wx, wy + 1, wz) == Ids.LONG_GRASS_TOP:
-        set_block(wx, wy + 1, wz, Ids.AIR)
-    elif old == Ids.LONG_GRASS_TOP and get_block(wx, wy - 1, wz) == Ids.LONG_GRASS:
-        set_block(wx, wy - 1, wz, Ids.AIR)
-    elif not supports(Ids.LONG_GRASS, wpos + Vector3i.UP) and get_block(wx, wy + 1, wz) == Ids.LONG_GRASS:
-        set_block(wx, wy + 1, wz, Ids.AIR)
+    _update_grass_pair(wpos, old)
     if Ids.is_water(id):
         for d: Vector3i in DIRS6:
             var n := wpos + d
@@ -1501,6 +1534,16 @@ func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Call
                 set_block(n.x,n.y,n.z,Ids.CONCRETE)
     block_changed.emit(wpos, old, id)
     return true
+
+
+func _update_grass_pair(p: Vector3i, old: int) -> void:
+    if old == Ids.LONG_GRASS_TOP and get_block(p.x, p.y - 1, p.z) == Ids.LONG_GRASS:
+        set_block(p.x, p.y - 1, p.z, Ids.AIR)
+        return
+    var above := get_block(p.x, p.y + 1, p.z)
+    if (old == Ids.LONG_GRASS and above == Ids.LONG_GRASS_TOP) \
+            or (above == Ids.LONG_GRASS and not supports(Ids.LONG_GRASS, p + Vector3i.UP)):
+        set_block(p.x, p.y + 1, p.z, Ids.AIR)
 
 
 func place_long_grass(pos: Vector3i) -> bool:
@@ -1592,7 +1635,8 @@ func _queue_water_area(pos: Vector3i) -> void:
 
 func _queue_water_cell(pos: Vector3i) -> void:
     var id: int = _water_block(pos)
-    if pos.y > (Volume.LOW if living else 0) and pos.y <= (Volume.HIGH if living else 127) and (id == Ids.AIR or Ids.is_flowing_water(id) or Ids.is_layer(id)):
+    if pos.y > (Volume.LOW if living else 0) and pos.y <= (Volume.HIGH if living else 127) \
+            and (Ids.is_flowing_water(id) or Chunk.water_open(id)):
         _water_pending[pos] = true
 
 
@@ -1602,7 +1646,7 @@ func _queue_water_edit(pos: Vector3i, old: int, id: int) -> void:
     for direction: Vector3i in DIRS6:
         var neighbor: Vector3i = pos + direction
         var adjacent := _water_block(neighbor)
-        if adjacent == Ids.WATER and direction != Vector3i.DOWN and neighbor.y >= 0 and neighbor.y < 128:
+        if adjacent == Ids.WATER and direction != Vector3i.DOWN:
             var ch = chunks[Vector2i(neighbor.x >> 4, neighbor.z >> 4)]
             ch.index_source((neighbor.x & 15) + ((neighbor.z & 15) << 4) + (neighbor.y << 8))
         if Ids.is_water(adjacent):
@@ -1634,12 +1678,14 @@ func _resume_simulation() -> void:
             continue
         var i: int = job.cells[job.i]
         job.i += 1
-        if not Ids.is_water(ch.blocks[i]):
-            continue
         var p: Vector3i = ch.world_cell(i)
+        if not Ids.is_water(_water_block(p)):
+            continue
         if not job.edge:
             _queue_water_area(p)
             continue
+        # Um fluxo mantido na borda por falta do vizinho pode agora drenar.
+        _queue_water_cell(p)
         # Só testa o voxel do outro lado da fronteira, nunca a coluna toda.
         for d: Vector2i in DIRS4:
             if job.toward != Vector2i.ZERO and d != job.toward:
@@ -1707,7 +1753,10 @@ func _update_water_cell(pos: Vector3i) -> void:
     if pos.y <= (Volume.LOW if living else 0) or pos.y > (Volume.HIGH if living else 127) or not is_simulation_active(pos.x, pos.z):
         return
     var current: int = _water_block(pos)
-    if current != Ids.AIR and not Ids.is_flowing_water(current) and not Ids.is_layer(current):
+    if not Ids.is_flowing_water(current) and not Chunk.water_open(current):
+        return
+    if (current == Ids.SLAB or current == Ids.ENERGY_MODULE) \
+            and (not water_wash_wire.is_valid() or not water_wash_wire.call(pos, current)):
         return
     if Ids.is_water(_water_block(pos + Vector3i.UP)):
         set_block(pos.x, pos.y, pos.z, Ids.FLOW_FALLING)
@@ -1759,6 +1808,8 @@ func _mark_range(key: Vector2i, s0: int, s1: int) -> void:
 func _mark_columns(ch, lx: int, lz: int, s0: int, s1: int) -> void:
     var key := Vector2i(ch.cx, ch.cz)
     _mark_range(key, s0, s1)
+    if (lx == 0 or lx == 15) and (lz == 0 or lz == 15):
+        _mark_range(key+Vector2i(signi(lx-8),signi(lz-8)),s0,s1)
     if lx == 0:
         _mark_range(key + Vector2i(-1, 0), s0, s1)
     if lx == 15:
@@ -1824,7 +1875,7 @@ func raycast(origin: Vector3, dir: Vector3, max_dist: float, combat: bool = fals
             return {}
         if collect_source and id == Ids.WATER:
             return {"pos":Vector3i(x,y,z),"normal":nrm,"id":id,"dist":t}
-        if id != Ids.AIR and not Ids.is_water(id) and (not combat or BlockDB.SHAPE[id] != BlockDB.SHAPE_CROSS) and (not first or BlockDB.TOGGLE.has(id)):
+        if id != Ids.AIR and not Ids.is_water(id) and not Ids.is_lava(id,y) and (not combat or BlockDB.SHAPE[id] != BlockDB.SHAPE_CROSS) and (not first or BlockDB.TOGGLE.has(id)):
             var cell := Vector3i(x, y, z)
             if not Ids.is_layer(id) and not Ids.is_grass_plant(id) and BlockDB.SHAPE[id] != BlockDB.SHAPE_DETAIL:
                 return {"pos": cell, "normal": nrm, "id": id, "dist": t}

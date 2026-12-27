@@ -261,18 +261,55 @@ static func _galleries(blocks: PackedByteArray, col: int, x: int, z: int, seed: 
         var spur := 1.0 - branch*branch - _sq(u / 36.0)
         var radius := 13 + ((h >> 16) % 7)
         var room := 1.0 - _sq((u + 6.0) / (23.0 if hub else 18.0)) - _sq((v + 1.7*wave) / (18.0 if hub else float(radius))) + n*.11
+        # Variedade por bacia. Mantenha a rampa no eixo e o primeiro bosque
+        # da clareira. As outras minas têm planta, teto e desníveis próprios.
+        var kind := ((31-level)>>6) if hub else ((h>>13)%5)
+        if level > 0 and kind == 2:
+            kind = 3
+        var side := float(absi(v))
+        var clear := clampf((side-2.)*.25,0.,1.)
+        var ceiling := 15.0
+        var relief := 0.
+        if kind == 1: # Dois arcos de pedra com uma ilha entre os canais.
+            var ring := absf(sqrt(_sq((u+5.)/16.)+_sq(v/12.))-.87)
+            room = lerpf(room,1.-_sq(ring/.39)+n*.29,clear)
+            ceiling = 8.
+            relief = clear*2.*cos(u*.21)
+        elif kind == 2: # Caldeira e margens de minério no lado oeste.
+            room = 1.-_sq((u+6.)/23.)-_sq((v+wave*2.)/16.)+n*.21
+            ceiling = 19.
+            relief = clear*maxf(0.,1.-room)*3.
+        elif kind == 3: # Fenda alta, sinuosa e estreita.
+            var fissure := v-sin(u*.14)*7.
+            room = lerpf(room,1.-_sq(u/28.)-_sq(fissure/6.)+n*.24,clear)
+            ceiling = 24.
+            relief = clear*(-4.+absf(fissure)*.74)
+        elif kind == 4: # Salões geminados com raízes e um pilar central.
+            var twins := 1.-_sq((u+4.)/18.)-_sq((side-8.)/9.)+n*.18
+            room = lerpf(room,twins,clear)
+            if _sq(u+6.)+_sq(v-8.) < 7.+n*3.:
+                room = -1.
+                spur = -1.
+            ceiling = 13.
         if room <= 0 and spur <= 0:
             continue
-        var y := level + floori(lerpf(n*1.25+wave*.5,step,landing)+.5)
-        var span := maxf(5.0*sqrt(maxf(0,spur)),15.0*sqrt(maxf(0,room)))
+        var y := level + floori(lerpf(n*1.25+wave*.5,step,landing)+relief+.5)
+        var span := maxf(5.0*sqrt(maxf(0,spur)),ceiling*sqrt(maxf(0,room)))
         var roof := mini(ground-5,y+floori(span+n*1.7+.5))
         if roof <= y:
             continue
         var vein := _hash(x >> 1,z >> 1,seed-level)
         var end := absi(u) >= 28
         var ore := _mineral(y,vein >> 8) if vein % 12 == 0 or (end and vein % 3 != 0) else 0
+        var pool := kind == 2 and u < -4 and side > 3 and room > .22 and _sq((u+13.)/8.) + _sq((side-7.)/4.) < .91+n*.42
+        if pool:
+            y = level-2
         _cut(blocks,col,y,roof,ore)
-        if room > .13 and roof-y >= 5 and absi(v)>1 and (not hub or u <= -10) and (hub or h%3 != 0):
+        if pool:
+            blocks[(y+1-MIN_Y)*256+col] = Ids.DEEP_LAVA
+        elif kind == 2 and room > .1 and roof-y >= 5 and side > 3 and vein%8 == 1:
+            blocks[(roof-MIN_Y)*256+col] = _mineral(level,vein>>10)
+        elif kind in [0,4] and room > .13 and roof-y >= 5 and absi(v)>1 and (not hub or u <= -10) and (hub or h%3 != 0):
             _grove(blocks,col,u,v,level,y,roof,h,_hash(x,z,seed-level),hub)
         elif room > .2 and roof-y >= 4 and not ore and (u & 7)==3 and (v & 7)==3 and (not hub or u>6):
             blocks[(y+1-MIN_Y)*256+col] = Ids.MUSHROOM_RED

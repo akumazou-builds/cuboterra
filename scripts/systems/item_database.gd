@@ -10,12 +10,12 @@ const KIND_TOOL := 1
 const KIND_FOOD := 2
 const KIND_ARMOR := 3
 const ARMOR_NAMES := ["Capacete", "Peitoral", "Calças", "Botas"]
-const ARMOR_SUFFIXES := ["de carvão", "de ferro", "de ouro", "de diamante", "de deborita", "de tulameenita", "de tulameenita transmutada"]
+const ARMOR_SUFFIXES := ["de couro", "de ferro", "de ouro", "de diamante", "de deborita", "de tulameenita", "de tulameenita transmutada"]
 const TRANSMUTED_MATERIAL := 6
-const ARMOR_PROTECTION := [0.12, 0.32, 0.25, 0.48, 0.63, 0.45, 0.65]
+const ARMOR_PROTECTION := [0.12, 0.32, 0.25, 0.48, 0.72, 0.45, 0.65]
 const ARMOR_WEIGHTS := [0.20, 0.35, 0.30, 0.15]
-const ARMOR_DURABILITY := [62, 180, 103, 440, 730, 570, 980]
-const ARMOR_COLORS: Array[Color] = [Color("#443e48"), Color("#adb9bc"), Color("#d7a747"), Color("#6acfc8"), Color("#75559f"), Color("#ad827d"), Color("#60596f")]
+const ARMOR_DURABILITY := [62, 180, 103, 440, 1120, 570, 980]
+const ARMOR_COLORS: Array[Color] = [Color("#98552c"), Color("#adb9bc"), Color("#d7a747"), Color("#6acfc8"), Color("#75559f"), Color("#ad827d"), Color("#60596f")]
 
 static var ITEMS: Dictionary = _build_items()
 
@@ -125,6 +125,11 @@ static func _build_items() -> Dictionary:
         d[Ids.BOATS+i] = _mat("Barco de " + Ids.WOODS[i],308+i)
     d[Ids.MILK] = _food("Frasco de leite",Atlas.MILK,4.0)
     d[Ids.MILK].stack = 16
+    d[Ids.LEATHER] = _mat("Couro",358)
+    for i in Ids.WATER_SPECIES.size():
+        d[Ids.WATER_EGG_FIRST+i] = _mat("Ovo de " + Ids.WATER_SPECIES[i],359+i)
+    d[Ids.GAS_BALLOON] = _mat("Balão a gás",364)
+    d[Ids.GAS_BALLOON].stack = 8
     d[Ids.WOOL] = _mat("Lã", Atlas.WOOL)
     d[Ids.DIAMOND] = _mat("Diamante", Atlas.DIAMOND)
     d[Ids.BRICK] = _mat("Tijolo", Atlas.BRICK)
@@ -224,6 +229,8 @@ static func armor_protection(id: int) -> float:
 
 
 static func enchantability(id: int) -> float:
+    if id >= Ids.ARMOR_FIRST + 4*Ids.ARMOR_PIECES and id < Ids.TULAMEENITE_ARMOR_FIRST:
+        return 1.50
     return 1.30 if transmuted_armor_result(id) >= 0 or _is_transmuted_armor(id) else 1.0
 
 

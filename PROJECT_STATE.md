@@ -1,5 +1,11 @@
 # Cuboterra 0.1.4 · Mundo Vivo
 
+## Brisa · 27/12/2026
+
+A partir de `b9e6610`, a versão Windows tem 347 itens no Criativo, 230 receitas estáticas e 366 células de atlas com matriz de 64 px. IDs 432 a 438 e texturas 358 a 364 correspondem a couro, ovos de tartaruga, peixe-palhaço, salmão, carpa, betta e balão. A textura 365 é de lava. Os IDs 283 a 286 preservam as peças de entrada, agora de couro. A lava ocupa a camada interna de meio bloco 45 somente abaixo de Y 0 no volume estendido. A neve continua na faixa da superfície. Não tornar 45 um item avulso.
+
+As duas versões leem o mesmo catálogo de formas e pontos do píer em `assets/living/cove.json`. Ovos persistem no campo opcional `aquatic_homes`. O limite de 24 solturas por mundo é independente do grupo fixo do píer e dos animais naturais. Consulte a [regressão da Brisa](REGRESSAO_0.1.4_BRISA.md) antes de mudar os limites ou a geometria.
+
 ## Bosques e Forja · 26/12/2026
 
 A partir de `8cecec9`, a 0.1.4 usa um atlas de duas páginas com 358 células e três densidades derivadas da mesma matriz. Os moldes de pacotes personalizados continuam no Godot. A web lê a primeira página. O terreno é reproduzido nos dois motores. A [rodada local](REGRESSAO_0.1.4_BOSQUES.md) inclui equipamentos, interface, terreno, WebGL e pacote Windows.

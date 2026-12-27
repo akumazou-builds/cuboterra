@@ -124,6 +124,13 @@ func scan_torches() -> void:
     torches.clear()
     var data: PackedByteArray = living.blocks if living != null else blocks
     var start_y := -256 if living != null else 0
+    if living != null:
+        var hot := data.find(Ids.DEEP_LAVA)
+        while hot >= 0 and hot < 65536:
+            var p := Vector3i(cx * 16 + (hot & 15), start_y + (hot >> 8), cz * 16 + ((hot >> 4) & 15))
+            if Ids.lava_emitter(p):
+                torches.append(p)
+            hot = data.find(Ids.DEEP_LAVA,hot+1)
     for light_id in [Ids.TORCH, Ids.LANTERN, Ids.ENERGY_LIT, Ids.MUSHROOM_RED]:
         var i: int = data.find(light_id)
         while i >= 0:
@@ -186,38 +193,49 @@ static func falls(id: int) -> bool:
     return id in [Ids.SAND, Ids.GRAVEL, Ids.SAND_BLOCK, Ids.CEMENT]
 
 func index_cell(i: int) -> void:
-    if i < 256 or i >= VOLUME:
+    if i < 0 or i >= VOLUME:
         return
     var id: int = blocks[i]
     unstable.erase(i)
+    if i >= 256 and falls(id) and BlockDB.is_replaceable(blocks[i-256]):
+        unstable[i] = true
+    index_water(i, id)
+
+
+# Mesmo índice relativo a y=0 na faixa padrão e nas extensões do Mundo Vivo.
+func index_water(i: int, id: int) -> void:
     flowing.erase(i)
     wet_edges.erase(i)
-    if falls(id) and BlockDB.is_replaceable(blocks[i-256]):
-        unstable[i] = true
     if Ids.is_flowing_water(id):
         flowing[i] = true
     if Ids.is_water(id) and ((i & 15) in [0,15] or ((i >> 4) & 15) in [0,15]):
         wet_edges[i] = true
 
+# Apenas candidatos. O worker não consulta a rede elétrica nem a oficina.
+# A confirmação do tipo de fio ocorre no mundo, no passo que troca o bloco.
+static func water_open(id: int) -> bool:
+    return id == Ids.AIR or Ids.is_layer(id) or id == Ids.ENERGY_MODULE or id == Ids.SLAB \
+        or (id != Ids.TORCH and BlockDB.shape_of(id) == BlockDB.SHAPE_CROSS)
+
+
 # A borda externa é tratada por wet_edges quando o vizinho entra na simulação.
 func index_source(i: int) -> void:
     open_sources.erase(i)
-    if i < 256 or blocks[i] != Ids.WATER:
+    var data: PackedByteArray = living.blocks if living != null else blocks
+    var p: int = i + (living.OFFSET if living != null else 0)
+    if p < 256 or p >= data.size() or data[p] != Ids.WATER:
         return
-    var below: int = blocks[i - 256]
-    if i >= 512 and (below == Ids.AIR or Ids.is_layer(below)):
+    var below: int = data[p - 256]
+    if p >= 512 and water_open(below):
         open_sources[i] = true
         return
     if not BlockDB.is_solid_block(below):
         return
     var x := i & 15
     var z := (i >> 4) & 15
-    if (x > 0 and _open(i - 1)) or (x < 15 and _open(i + 1)) or (z > 0 and _open(i - 16)) or (z < 15 and _open(i + 16)):
+    if (x > 0 and water_open(data[p - 1])) or (x < 15 and water_open(data[p + 1])) \
+            or (z > 0 and water_open(data[p - 16])) or (z < 15 and water_open(data[p + 16])):
         open_sources[i] = true
-
-
-func _open(i: int) -> bool:
-    return blocks[i] == Ids.AIR or Ids.is_layer(blocks[i])
 
 
 func build_simulation_index(from_disk: bool = false) -> void:
@@ -227,15 +245,24 @@ func build_simulation_index(from_disk: bool = false) -> void:
         while i>=0:
             index_habitat(i)
             i=blocks.find(id,i+1)
-    for id in [Ids.SAND, Ids.GRAVEL, Ids.SAND_BLOCK, Ids.CEMENT, Ids.WATER,
-            Ids.FLOW_FIRST, Ids.FLOW_FIRST+1, Ids.FLOW_FIRST+2, Ids.FLOW_FIRST+3,
-            Ids.FLOW_FIRST+4, Ids.FLOW_FIRST+5, Ids.FLOW_LAST, Ids.FLOW_FALLING]:
+    for id in [Ids.SAND, Ids.GRAVEL, Ids.SAND_BLOCK, Ids.CEMENT]:
         var i: int = blocks.find(id,256)
         while i >= 0:
             index_cell(i)
-            if from_disk and id == Ids.WATER:
-                index_source(i)
             i = blocks.find(id,i+1)
+    # Só uma coluna reaberta pode ter água editada fora da faixa 0..127.
+    var extended := from_disk and living != null
+    var data: PackedByteArray = living.blocks if extended else blocks
+    var offset: int = living.OFFSET if extended else 0
+    for id in [Ids.WATER,
+            Ids.FLOW_FIRST, Ids.FLOW_FIRST+1, Ids.FLOW_FIRST+2, Ids.FLOW_FIRST+3,
+            Ids.FLOW_FIRST+4, Ids.FLOW_FIRST+5, Ids.FLOW_LAST, Ids.FLOW_FALLING]:
+        var p: int = data.find(id,256)
+        while p >= 0:
+            index_water(p - offset, id)
+            if from_disk and id == Ids.WATER:
+                index_source(p - offset)
+            p = data.find(id,p+1)
 
 func world_cell(i: int) -> Vector3i:
     return Vector3i(cx*16+(i&15),i>>8,cz*16+((i>>4)&15))

@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.4 · Mundo Vivo · Brisa · 27/12/2026
+
+- O píer ganhou 28 animais além das três tartarugas do diário. Nado e salto contínuos, ovos aquáticos, filhotes visíveis de longe e famílias naturais fora da enseada.
+- A água acompanha a altura dos cantos e remove plantas, fios e cabos de sinal. Reflexos de água e sombras com consultas de raio no Vulkan, filtragem de primeiro plano no modo de compatibilidade e espelho planar separado das partículas na Web.
+- Bosques, arcos, caldeiras de lava, fendas e salões subterrâneos. Grama e terra mais coloridas, vento e frestas nas folhas, com controle de luz filtrada.
+- Inventário criativo com limpeza confirmada, balão a gás, esquilos com busca de alimento, corrida contínua, arco articulado e texturas de equipamento. Couro substitui a armadura de carvão e deborita passa a liderar em proteção e durabilidade.
+
 ## 0.1.4 · Mundo Vivo · Bosques e Forja · 26/12/2026
 
 - Redesenhamos ferramentas, armas, armaduras, ovos, alimentos, frascos, livros e medidores. Materiais de terreno, telhados, bancadas, animais e muitas outras peças receberam acabamentos em 64 px, com opções de 32 e 16.

@@ -8,7 +8,7 @@ Uso: python3 tools/gen_assets.py
 O áudio gravado é carregado à parte de assets/audio/."""
 import base64, io, math, os, random
 import numpy as np
-from materials import master_atlas, reduce_art
+from materials import canopy_mask, master_atlas, reduce_art
 from workshop import style
 from pantry import polish
 from familiars import egg, SHELLS
@@ -1423,6 +1423,43 @@ def build_sfx():
 def write_gd(path, text):
     with open(path, 'w', encoding='utf-8') as f: f.write(text)
 
+def frontier(t):
+    from medieval import Panel, temper
+    if t in SHELLS:
+        return egg(t)
+    if t == 365:
+        # Rios de rocha quente. Domínio periódico em ambas as direções.
+        z,x = np.indices((64,64))
+        x,z = x//2*np.pi/16, z//2*np.pi/16
+        ridge = np.abs(np.sin(x+np.cos(z*2)*.7)+np.sin(z*2+np.sin(x*3)*.31)*.6)
+        heat = np.abs(np.sin(2*z+x)+.65*np.cos(3*x-2*z))
+        q = np.minimum(ridge,heat*.84)
+        pal = np.array([[255,230,108,255],[255,163,30,255],[244,84,15,255],
+                        [196,45,17,255],[121,33,28,255],[68,26,32,255]],np.float32)/255
+        return pal[np.digitize(q,[.065,.155,.25,.39,.58])]
+    a = Panel()
+    p,l = a.p,a.l
+    if t == 358:
+        p('733921',7,15,19,5,28,12,38,12,46,5,58,15,51,26,54,39,59,47,48,57,37,52,29,59,22,54,10,55,5,45,13,36,15,24)
+        p('b06435',7,15,19,5,28,12,38,12,46,5,56,15,47,24,50,39,54,46,45,50,34,46,28,54,19,48,9,50,15,39,19,24)
+        l('edaa5d',4,9,15,19,8,27,15,39,15,45,10)
+        for x,y in ((19,28),(17,36),(24,43),(31,42),(39,37),(43,30)):
+            l('773622',3,x,y,x+4,y+2)
+    else:
+        l('aa7446',3,15,34,24,52,40,52,49,34)
+        p('852033',9,15,18,6,31,3,47,7,55,16,54,30,43,43,20,43,9,30)
+        p('d34a32',10,15,20,6,31,3,42,10,44,27,38,40,21,39,10,28)
+        p('ffca64',17,11,26,5,21,20,24,38,19,35,15,22)
+        p('ffbd51',32,5,38,8,44,18,42,30,37,39,38,19)
+        l('ffeaaa',4,25,11,30,8)
+        l('733224',5,12,29,22,35,32,29,42,35,52,29)
+        l('ffda76',3,12,27,22,33,32,27,42,33,52,27)
+        p('8f442a',22,49,42,49,39,60,25,60)
+        l('ecac57',4,22,51,42,51)
+        l('ffcc62',4,32,44,32,47)
+    return temper(a.result())
+
+
 def complete_atlas():
     # Reutiliza os mesmos moldes do suporte a pacotes externos em vez de duplicar receitas.
     base = master_atlas(build_atlas())
@@ -1439,6 +1476,9 @@ def complete_atlas():
     for t in range(512):
         y,x = divmod(t,16)
         detail = molds[y*32:y*32+32,x*32:x*32+32]
+        if 358 <= t <= 365:
+            master[y*64:y*64+64,x*64:x*64+64] = frontier(t)
+            continue
         if not detail[...,3].any():
             continue
         hi = base[y*64:y*64+64,x*64:x*64+64]
@@ -1453,10 +1493,18 @@ def main():
     master = complete_atlas()
     os.makedirs(os.path.join(ROOT, 'assets', 'textures'), exist_ok=True)
     data = 'extends RefCounted\n## Gerado por tools/gen_assets.py. Grade 16 × 16, três densidades.\n'
+    mask = io.BytesIO()
+    Image.fromarray(canopy_mask()).save(mask,'PNG',optimize=True)
+    data += 'const CANOPY_MASK := "%s"\n' % base64.b64encode(mask.getvalue()).decode('ascii')
     for size, key in [(64,'PNG_64'),(32,'PNG_B64'),(16,'PNG_16')]:
         img = reduce_art(master[:1024], size)
         strip = io.BytesIO()
-        reduce_art(master[1024:],size).save(strip,'PNG',optimize=True)
+        extras = reduce_art(master[1024:],size)
+        extras.save(strip,'PNG',optimize=True)
+        # Faixa 358..365 independente para o compacto WebGL.
+        living = io.BytesIO()
+        extras.crop((6*size,6*size,14*size,7*size)).save(living,'PNG',optimize=True)
+        data += 'const BRISA_%d := "%s"\n' % (size,base64.b64encode(living.getvalue()).decode('ascii'))
         data += 'const EXTRA_%d := "%s"\n' % (size,base64.b64encode(strip.getvalue()).decode('ascii'))
         buf = io.BytesIO()
         img.save(buf, 'PNG', optimize=True)

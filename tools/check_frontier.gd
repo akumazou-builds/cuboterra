@@ -411,7 +411,16 @@ func run() -> void:
     check(current_scene._screens.worlds.visible, "Jogar abre lista sem iniciar save")
     current_scene._seed_random.button_pressed = false
     current_scene._seed_edit.text = "121126"
-    current_scene._on_create_confirm()
+    # Este roteiro abre especificamente a vila CBT1 e valida bytes de 32 KiB.
+    # O menu atual cria colunas de 768 blocos, cobertas por check_brisa.
+    var archive = root.get_node("SaveManager")
+    var legacy_id: String = archive.create_world("Vila CBT1",121126,Ids.MODE_SURVIVAL,1,6)
+    var legacy: Dictionary = archive.load_meta(legacy_id)
+    legacy.erase("living_layout")
+    legacy.erase("spawn")
+    if not archive.save_meta(legacy_id,legacy) or not root.get_node("Game").start_world(legacy_id):
+        quit(2)
+        return
     await scene_changed
     g = current_scene
     while not g.started:
@@ -441,8 +450,12 @@ func run() -> void:
     check(frame_materials(art.frames[frame_key]), "quadro restaurado mantém textura e materiais")
     check(art.frames[frame_key].image.get_pixel(64,64).to_html(false) == "342622", "pigmento salvo")
     art.take(g.interaction,target)
+    # As duas frases verificadas aqui descrevem a interface em português.
+    var locale := TranslationServer.get_locale()
+    TranslationServer.set_locale("pt_BR")
     check(g.world.tracked_bytes() > 0 and g.distant_surface.memory_label(0).contains("parcial"), "memória parcial sem contador do motor")
     check(g.debug_text().contains("meta 4096 MiB"), "F3 mantém a meta de memória")
+    TranslationServer.set_locale(locale)
     var generator := Terrain.new(121126, 1.0, false)
     var spacing := true
     var trees := {}

@@ -73,7 +73,7 @@ func movement() -> void:
     check(p.sprinting and -p.velocity.z>4.85,"Ctrl com direção corre")
     Input.action_release("sprint")
     await tick(4)
-    check(not p.sprinting,"soltar Ctrl encerra a corrida")
+    check(p.sprinting,"soltar Ctrl em movimento mantém a corrida por padrão")
     Input.action_press("sprint")
     Input.action_press("move_back")
     await tick(2)

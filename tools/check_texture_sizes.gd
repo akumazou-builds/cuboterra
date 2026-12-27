@@ -42,7 +42,7 @@ func run() -> void:
                 occupied += 1
                 if base.detect_alpha()==Image.ALPHA_NONE:
                     check(cell.detect_alpha()==Image.ALPHA_NONE,"opacidade %d" % tile)
-        check(occupied==358,"duas páginas completas")
+        check(occupied==366,"duas páginas completas")
         var seams := {}
         for tile in [10,11,12,13,14,41,42]:
             var face := displayed.get_region(Atlas._region(tile))

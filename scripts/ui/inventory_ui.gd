@@ -1042,6 +1042,10 @@ func _build_creative_tabs() -> void:
         button.add_theme_stylebox_override("pressed",UI.box(Color("#544022"),UI.COPPER,2,5))
         tabs.add_child(button)
         _catalog_tabs.append(button)
+    var clear := UI.button("Limpar",88,38)
+    clear.tooltip_text = "Limpar mochila, equipamento e fabricação"
+    clear.pressed.connect(_clear_creative.bind(clear))
+    tabs.add_child(clear)
     _craft_group = VBoxContainer.new()
     if _palette_cache == null:
         _palette_cache = VBoxContainer.new()
@@ -1053,6 +1057,26 @@ func _build_creative_tabs() -> void:
     _right.add_child(_palette_group)
     _build_craft_grid(2, _craft_group)
     _show_craft_tab(false)
+
+
+func _clear_creative(button: Button) -> void:
+    if not visible or mode != MODE_INVENTORY or not game.creative:
+        return
+    var now := Time.get_ticks_msec()
+    if int(button.get_meta("until",0)) < now:
+        button.set_meta("until",now+3000)
+        button.text = "Confirmar"
+        get_tree().create_timer(3.0).timeout.connect(func():
+            if is_instance_valid(button) and int(button.get_meta("until",0)) <= Time.get_ticks_msec():
+                button.text = "Limpar")
+        return
+    button.set_meta("until",0)
+    button.text = "Limpar"
+    cursor = null
+    _craft_slots.fill(null)
+    game.inventory.slots.fill(null)
+    game.inventory.changed.emit()
+    refresh()
 
 
 func _show_craft_tab(show_crafting: bool) -> void:
@@ -1106,7 +1130,7 @@ static func catalog_of(id: int) -> int:
         if id in [Ids.STONE,Ids.PLANKS,Ids.POLISHED_STONE,Ids.BRICKS,Ids.GLASS,Ids.WOOD_BLOCK,Ids.SAND_BLOCK] or (id >= Ids.CEMENT and id <= Ids.BENCH) or id >= Ids.SLABS:
             return 1
         return 3
-    if (id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST+Ids.EGG_COUNT) or Ids.boss_egg(id) or id in [Ids.ZOMBIE_EGG,Ids.SKELETON_EGG,Ids.SQUIRREL_EGG]:
+    if (id >= Ids.EGG_FIRST and id < Ids.EGG_FIRST+Ids.EGG_COUNT) or Ids.boss_egg(id) or (id >= Ids.WATER_EGG_FIRST and id < Ids.GAS_BALLOON) or id in [Ids.ZOMBIE_EGG,Ids.SKELETON_EGG,Ids.SQUIRREL_EGG]:
         return 8
     if ItemDB.food_value(id) > 0:
         return 7

@@ -1,0 +1,137 @@
+extends SceneTree
+## Partida descartável em perfil isolado. Testa o catálogo e a simulação.
+const Ids = preload("res://scripts/core/ids.gd")
+const Stack = preload("res://scripts/player/item_stack.gd")
+const Items = preload("res://scripts/systems/item_database.gd")
+var checks := 0
+var failures := 0
+
+
+func _initialize() -> void:
+    _run.call_deferred()
+
+
+func check(ok: bool, label: String) -> void:
+    checks += 1
+    if not ok:
+        failures += 1
+        printerr("FAIL ",label)
+
+
+func _run() -> void:
+    var saves = root.get_node("SaveManager")
+    var key: String = saves.create_world("Teste do cardume",121126,Ids.MODE_CREATIVE,0,6)
+    if key.is_empty() or not root.get_node("Game").start_world(key):
+        quit(2)
+        return
+    await scene_changed
+    var game = current_scene
+    while not game.started:
+        await physics_frame
+    var aqua = game.get_node("AquaticLife")
+    var p = game.player
+    var inv = game.inventory
+    var act = game.interaction
+    var settings = root.get_node("Settings")
+    settings.coast_animals = true
+    settings.animate_animals = true
+    check(Ids.ARMOR_MATERIALS[0] == Ids.LEATHER,"couro")
+    for i in 4:
+        var id := Ids.ARMOR_FIRST+16+i
+        check(is_equal_approx(Items.enchantability(id),1.5),"encantabilidade")
+        for other in [id-16,id-12,id-8,id-4,id+4,Ids.TULAMEENITE_TRANSMUTED_FIRST+i]:
+            check(Items.armor_protection(id)>Items.armor_protection(other) and
+                Items.max_durability(id)>Items.max_durability(other),"deborita mais forte")
+        inv.slots[inv.ARMOR_START+i] = Stack.new(id,1,-1,4)
+    check(is_equal_approx(inv.armor_reduction(),.98),"sem invulnerabilidade")
+    var ui = game.inv_ui
+    game.set_gameplay(false)
+    ui.open(ui.MODE_INVENTORY)
+    ui.cursor = Stack.new(Ids.GAS_BALLOON)
+    ui._craft_slots[0] = Stack.new(Ids.LEATHER)
+    var button := Button.new()
+    ui.add_child(button)
+    ui._clear_creative(button)
+    check(ui.cursor != null and inv.slots[inv.ARMOR_START]!=null,"confirmar antes de limpar")
+    ui._clear_creative(button)
+    check(ui.cursor==null and ui._craft_slots[0]==null and inv.slots.count(null)==inv.slots.size(),"limpeza completa")
+    ui.close()
+    p.flying = false
+    var base := Vector3(8.5,103.001,11.5)
+    game.world.set_block(8,102,11,Ids.STONE)
+    p.teleport(base)
+    for i in 5:
+        await physics_frame
+    var slot: int = act.active_slot()
+    inv.slots[slot] = Stack.new(Ids.GAS_BALLOON,2)
+    act.creative = false
+    act._use_pending = true
+    act._handle_use(.016)
+    check(p._balloon!=null and inv.slots[slot].count==1,"inflar e consumir uma unidade")
+    for i in 40:
+        await physics_frame
+    check(p.position.y>base.y+.6 and not p.inflate_balloon(),"subida sem acúmulo")
+    p._lift_time = .01
+    for i in 150:
+        await physics_frame
+    check(p._balloon==null and p.body.on_floor,"pouso automático")
+    act.creative = true
+    p.flying = true
+    p.teleport(base)
+    p.rotation.y = 0
+    p.head.rotation.x = 0
+    act.target = {}
+    var pos := Vector3i((p.eye_position()-p.head.global_basis.z*2.).floor())
+    check(game.world.set_block(pos.x,pos.y,pos.z,Ids.WATER),"aquário")
+    for i in Ids.WATER_SPECIES.size():
+        inv.slots[slot] = Stack.new(Ids.WATER_EGG_FIRST+i)
+        check(act._use_vehicle_or_animal(inv.slots[slot]) and aqua._homes.size()==i+1 and
+            aqua._homes.back()[0]==i and inv.slots[slot]!=null,"ovo %d" % i)
+    check(game.save_game() and saves.load_meta(key).get("aquatic_homes",[]).size()==5,"ovos persistem")
+    game._visit_landmark(KEY_P)
+    for i in 180:
+        if game.world.get_block(61,56,15)==Ids.WATER:
+            break
+        await physics_frame
+    var pier := Vector3(55.5,58,20.5)
+    for dist in [0.,34.,51.,70.]:
+        aqua._refresh(pier+Vector3.RIGHT*dist)
+        var babies := 0
+        var carps := 0
+        for home in aqua._nearby:
+            if home.center.distance_squared_to(pier)>16*16:
+                continue
+            babies += int(home.juvenile)
+            carps += int(home.kind==3)
+        check(babies>=6 and carps>=12,"píer a %d m, %d filhotes e %d carpas" % [dist,babies,carps])
+    for kind in range(1,5):
+        var candidates = aqua._nearby.filter(func(h): return h.kind==kind and h.jump)
+        if candidates.is_empty():
+            check(false,"sem peixe %d" % kind)
+            continue
+        var home = candidates.front()
+        var lowest := INF
+        var highest := -INF
+        var continuous := true
+        for k in 241:
+            aqua._clock = k*.05
+            aqua._count = 0
+            var center: Vector3 = aqua._draw_animal(home,true)
+            if aqua._count==0 or not center.is_finite():
+                continuous = false
+                continue
+            var y: float = center.y
+            highest = maxf(y,highest)
+            lowest = minf(y,lowest)
+        check(continuous and highest>56.94 and lowest<56.85,"nado e salto %d de %.2f a %.2f" % [kind,lowest,highest])
+    var w = game.world
+    check(w.set_block(55,-24,20,Ids.DEEP_LAVA) and w.set_block(55,-24,20,Ids.WATER)
+        and w.get_block(55,-24,20)==Ids.COBBLE,"água esfria lava")
+    check(not Ids.is_lava(Ids.SNOW_LAYER_LAST,60),"neve na superfície")
+    game.queue_free()
+    await process_frame
+    await process_frame
+    saves.delete_world(key)
+    root.get_node("Sfx").stop_playback()
+    print("BRISA ",checks," checks, ",failures," failures")
+    quit(int(failures>0))

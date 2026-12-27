@@ -175,19 +175,48 @@ function galleries(blocks, col, x, z, seed, ground) {
         const u=hub?a:a+h%13-6,v=hub?b:b+(h>>>7)%19-9;
         const n=noise(x,z,6,seed+level),wave=Math.sin(u*.19+(h&255));
         const branch=Math.abs(v-wave*4)/(2.7+.7*n);
-        const spur=1-branch*branch-square(u/36);
+        let spur=1-branch*branch-square(u/36);
         const radius=13+(h>>>16)%7;
-        const room=1-square((u+6)/(hub?23:18))-square((v+1.7*wave)/(hub?18:radius))+n*.11;
+        let room=1-square((u+6)/(hub?23:18))-square((v+1.7*wave)/(hub?18:radius))+n*.11;
+        let kind=hub?(31-level)>>6:(h>>>13)%5;
+        if(level>0 && kind===2)kind=3;
+        const side=Math.abs(v),clear=clamp((side-2)*.25);
+        let ceiling=15,relief=0;
+        if(kind===1) {
+            const ring=Math.abs(Math.sqrt(square((u+5)/16)+square(v/12))-.87);
+            room=mix(room,1-square(ring/.39)+n*.29,clear);
+            ceiling=8;
+            relief=clear*2*Math.cos(u*.21);
+        } else if(kind===2) {
+            room=1-square((u+6)/23)-square((v+wave*2)/16)+n*.21;
+            ceiling=19;
+            relief=clear*Math.max(0,1-room)*3;
+        } else if(kind===3) {
+            const fissure=v-Math.sin(u*.14)*7;
+            room=mix(room,1-square(u/28)-square(fissure/6)+n*.24,clear);
+            ceiling=24;
+            relief=clear*(-4+Math.abs(fissure)*.74);
+        } else if(kind===4) {
+            const twins=1-square((u+4)/18)-square((side-8)/9)+n*.18;
+            room=mix(room,twins,clear);
+            if(square(u+6)+square(v-8)<7+n*3)room=spur=-1;
+            ceiling=13;
+        }
         if(room<=0 && spur<=0) continue;
-        const y=level+Math.round(mix(n*1.25+wave*.5,step,landing));
-        const span=Math.max(5*Math.sqrt(Math.max(0,spur)),15*Math.sqrt(Math.max(0,room)));
+        let y=level+Math.round(mix(n*1.25+wave*.5,step,landing)+relief);
+        const span=Math.max(5*Math.sqrt(Math.max(0,spur)),ceiling*Math.sqrt(Math.max(0,room)));
         const roof=Math.min(ground-5,y+Math.round(span+n*1.7));
         if(roof<=y) continue;
         const vein=hash(x>>1,z>>1,seed-level);
         const end=Math.abs(u)>=28;
         const ore=vein%12===0 || (end && vein%3!==0) ? mineral(y,vein>>>8) : 0;
+        const pool=kind===2 && u < -4 && side>3 && room>.22 && square((u+13)/8)+square((side-7)/4)<.91+n*.42;
+        if(pool)y=level-2;
         cut(blocks,col,y,roof,ore);
-        if(room>.13 && roof-y>=5 && Math.abs(v)>1 && (!hub||u<=-10) && (hub||h%3!==0))
+        if(pool)blocks[(y+1-MIN_Y)*256+col]=45;
+        else if(kind===2 && room>.1 && roof-y>=5 && side>3 && vein%8===1)
+            blocks[(roof-MIN_Y)*256+col]=mineral(level,vein>>>10);
+        else if((kind===0||kind===4)&&room>.13 && roof-y>=5 && Math.abs(v)>1 && (!hub||u<=-10) && (hub||h%3!==0))
             grove(blocks,col,u,v,level,y,roof,h,hash(x,z,seed-level),hub);
         else if(room>.2 && roof-y>=4 && !ore && (u&7)===3 && (v&7)===3 && (!hub||u>6))
             blocks[(y+1-MIN_Y)*256+col]=RED_CAP;

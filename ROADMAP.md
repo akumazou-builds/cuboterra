@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Depois da Brisa
+
+A fase 0.1.5 começa pela [regressão da Brisa](REGRESSAO_0.1.4_BRISA.md). Medir a enseada com e sem ray tracing, avaliar a diferença de tempo de quadro na paisagem aberta e conferir persistência em dois PCs. Definir com o jogador o próximo tema antes de expandir o catálogo.
+
 ## Depois de Bosques e Forja
 
 - Avaliar reconhecimento dos sete minérios sem rótulos e conforto da descida com jogadores.

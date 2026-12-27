@@ -120,10 +120,12 @@ Mais detalhes	More detail	Más detalles	更多细节
 Escolha um perfil ou ajuste cada efeito. A resolução, a distância ativa e o limite de FPS ficam como estão.	Choose a preset or adjust each effect. Resolution, active distance and the FPS limit stay the same.	Elige un perfil o ajusta cada efecto. Se mantienen la resolución, la distancia activa y el límite de FPS.	选择预设或单独调整特效。分辨率、活动距离和帧率上限保持不变。
 Paisagem	Scenery	Paisaje	景观
 Borboletas e vaga-lumes	Butterflies and fireflies	Mariposas y luciérnagas	飞行动物与萤火
-Ray tracing solar · Vulkan	Sun ray tracing · Vulkan	Trazado de rayos solar · Vulkan	日光追踪 · Vulkan
+Ray tracing · Sol, luzes e água	Ray tracing · Sun, lights and water	Trazado de rayos · Sol, luces y agua	光线追踪 · 阳光、光源和水面
 Ray tracing requer Vulkan. Após ativar, feche e abra o jogo para aplicar.	Ray tracing requires Vulkan. Restart the game after enabling it.	El trazado de rayos requiere Vulkan. Reinicia el juego después de activarlo.	光线追踪需要 Vulkan。启用后请重新启动游戏。
 Ray tracing indisponível nesta placa ou driver.	Ray tracing is unavailable with this GPU or driver.	El trazado de rayos no está disponible con esta tarjeta o controlador.	当前设备不支持光线追踪。
 Folhas com transparência	See-through leaves	Hojas con transparencia	透明树叶
+Luz entre as folhas	Dappled sunlight	Luz entre las hojas	树叶间的阳光
+Vento nas copas	Wind in the treetops	Viento en las copas	树冠随风摆动
 Horizonte detalhado	Detailed horizon	Horizonte detallado	精细远景
 Nuvens	Clouds	Nubes	云朵
 Partículas de chuva e neve	Rain and snow particles	Partículas de lluvia y nieve	雨雪粒子
@@ -539,7 +541,7 @@ Baú	Chest	Cofre	箱子
 Bloco de areia	Sand Block	Bloque de arena	沙块
 Bloco de madeira	Wood Block	Bloque de madera	木块
 Bloco de tijolos	Brick Block	Bloque de ladrillos	砖块
-Botas de carvão	Coal Boots	Botas de carbón	煤炭靴子
+Botas de couro	Leather Boots	Botas de cuero	皮革靴子
 Botas de deborita	Deborite Boots	Botas de deborita	德博石靴子
 Botas de diamante	Diamond Boots	Botas de diamante	钻石靴子
 Botas de ferro	Iron Boots	Botas de hierro	铁靴子
@@ -549,7 +551,7 @@ Botas de tulameenita transmutada	Transmuted Tulameenite Boots	Botas de tulameeni
 Botão	Button	Botón	按钮
 Cadeira	Chair	Silla	椅子
 Caixote	Crate	Caja de madera	木箱
-Calças de carvão	Coal Leggings	Grebas de carbón	煤炭护腿
+Calças de couro	Leather Leggings	Grebas de cuero	皮革护腿
 Calças de deborita	Deborite Leggings	Grebas de deborita	德博石护腿
 Calças de diamante	Diamond Leggings	Grebas de diamante	钻石护腿
 Calças de ferro	Iron Leggings	Grebas de hierro	铁护腿
@@ -558,7 +560,7 @@ Calças de tulameenita	Tulameenite Leggings	Grebas de tulameenita	图拉明矿�
 Calças de tulameenita transmutada	Transmuted Tulameenite Leggings	Grebas de tulameenita transmutada	转化图拉明矿护腿
 Cama	Bed	Cama	床
 Camada de neve	Snow Layer	Capa de nieve	雪层
-Capacete de carvão	Coal Helmet	Casco de carbón	煤炭头盔
+Capacete de couro	Leather Helmet	Casco de cuero	皮革头盔
 Capacete de deborita	Deborite Helmet	Casco de deborita	德博石头盔
 Capacete de diamante	Diamond Helmet	Casco de diamante	钻石头盔
 Capacete de ferro	Iron Helmet	Casco de hierro	铁头盔
@@ -725,6 +727,20 @@ Ovo de boi	Ox Spawn Egg	Huevo de buey	公牛刷怪蛋
 Ovo de cavalo	Horse Spawn Egg	Huevo de caballo	马刷怪蛋
 Ovo de coelho	Rabbit Spawn Egg	Huevo de conejo	兔子刷怪蛋
 Ovo de esqueleto	Skeleton Spawn Egg	Huevo de esqueleto	骷髅刷怪蛋
+Limpar	Clear	Vaciar	清空
+Confirmar	Confirm	Confirmar	确认
+Mire na água para usar este ovo.	Aim at water to use this egg.	Apunta al agua para usar este huevo.	瞄准水面使用这个蛋。
+Limite de animais aquáticos atingido.	Aquatic animal limit reached.	Límite de animales acuáticos alcanzado.	水生动物数量已达上限。
+Couro	Leather	Cuero	皮革
+Balão a gás · Espaço sobe, Shift desce. Pouso automático.	Gas balloon · Space to rise, Shift to descend. Automatic landing.	Globo de gas · Espacio sube, Mayús baja. Aterrizaje automático.	气球 · 空格上升，Shift 下降。自动着陆。
+Use o balão em solo, ao ar livre e com espaço acima.	Use the balloon outdoors in solo play with clear space above.	Usa el globo en solitario al aire libre con espacio arriba.	请在单人模式的开阔地带使用气球。
+Balão a gás	Gas balloon	Globo de gas	气球
+Ovo de tartaruga	Turtle Spawn Egg	Huevo de tortuga	海龟刷怪蛋
+Ovo de peixe-palhaço	Clownfish Spawn Egg	Huevo de pez payaso	小丑鱼刷怪蛋
+Ovo de salmão	Salmon Spawn Egg	Huevo de salmón	鲑鱼刷怪蛋
+Ovo de carpa	Carp Spawn Egg	Huevo de carpa	鲤鱼刷怪蛋
+Ovo de betta	Betta Spawn Egg	Huevo de pez betta	斗鱼刷怪蛋
+Limpar mochila, equipamento e fabricação	Clear bag, equipment and crafting grid	Vaciar mochila, equipo y fabricación	清空背包、装备和合成栏
 Ovo de esquilo	Squirrel Spawn Egg	Huevo de ardilla	松鼠刷怪蛋
 Ovo de guardião de neve	Snow Guardian Spawn Egg	Huevo de guardián de nieve	雪地守护者刷怪蛋
 Ovo de ovelha	Sheep Spawn Egg	Huevo de oveja	绵羊刷怪蛋
@@ -736,7 +752,7 @@ Pedra	Stone	Piedra	石头
 Pedra Filosofal	Philosopher’s Stone	Piedra filosofal	贤者之石
 Pedra lisa	Smooth Stone	Piedra lisa	平滑石头
 Pedra rústica	Cobblestone	Adoquín	圆石
-Peitoral de carvão	Coal Chestplate	Peto de carbón	煤炭胸甲
+Peitoral de couro	Leather Chestplate	Peto de cuero	皮革胸甲
 Peitoral de deborita	Deborite Chestplate	Peto de deborita	德博石胸甲
 Peitoral de diamante	Diamond Chestplate	Peto de diamante	钻石胸甲
 Peitoral de ferro	Iron Chestplate	Peto de hierro	铁胸甲
@@ -1815,7 +1831,7 @@ Movimento da água	Water motion	Movimiento del agua	水面波动
 Vento e movimento das nuvens	Wind and cloud movement	Viento y movimiento de nubes	风与云的移动
 Preparando as ilhas…	Preparing the islands…	Preparando las islas…	正在准备岛屿…
 Preparando a clareira	Preparing the clearing	Preparando el claro	正在准备空地
-WASD para andar, Espaço para pular, Shift para correr. F ativa o voo. Suba com Espaço e desça com Shift.	WASD to move, Space to jump, Shift to run. F toggles flight. Rise with Space and descend with Shift.	WASD para caminar, Espacio para saltar, Mayús para correr. F activa el vuelo. Sube con Espacio y baja con Mayús.	WASD 移动，空格跳跃，Shift 奔跑。F 切换飞行，空格上升，Shift 下降。
+WASD para andar, Espaço para pular, Ctrl para correr até parar. F ativa o voo. Suba com Espaço e desça com Shift.	WASD to move, Space to jump, Ctrl to sprint until you stop. F toggles flight. Rise with Space and descend with Shift.	WASD para caminar, Espacio para saltar, Ctrl para correr hasta detenerte. F activa el vuelo. Sube con Espacio y baja con Mayús.	WASD 移动，空格跳跃，Ctrl 持续奔跑直到停下。F 切换飞行，空格上升，Shift 下降。
 Mire num morador e use E ou o botão direito para trocar. Use o botão esquerdo para minerar, o direito para construir e 1–7 para selecionar. N alterna dia e noite.	Aim at a resident and press E or right-click to trade. Left-click to mine, right-click to build and use 1–7 to select. N switches day and night.	Apunta a un habitante y pulsa E o el botón derecho para comerciar. Pulsa el izquierdo para minar, el derecho para construir y 1–7 para elegir. N alterna día y noche.	瞄准村民后按 E 或右键交易。左键开采，右键建造，1–7 选择。N 切换昼夜。
 Seed 121126 · O progresso desta sessão se perde ao recarregar.	Seed 121126 · Reloading clears session progress.	Semilla 121126 · Al recargar se pierde el progreso de esta sesión.	种子 121126 · 刷新后会清空本次进度。
 Falar com	Talk to	Hablar con	交谈

@@ -88,6 +88,14 @@ article button:hover{filter:brightness(1.2)}
 #market .deal b{display:none}#market article{padding:12px;--s:36px}}
 #inventory{position:fixed;inset:0;background:#180f09b3;display:grid;place-items:center;z-index:5}
 #inventory article{width:min(920px,98vw);--s:clamp(25px,5vw,50px)}
+#creativeItems,#waterEggs,#clearPrompt{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#creativeItems{padding:9px;border:1px solid #765437;background:#34281e;margin-bottom:10px;color:var(--gold);font-size:13px;gap:12px}
+#creativeItems button{font-size:13px}
+#waterEggs .slot{--s:38px;padding:0}
+#clearBag{margin-left:auto;color:#ffbf98}
+#clearPrompt{flex:1;justify-content:flex-end}
+#clearPrompt span{max-width:200px}
+#confirmClear{background:#833d2b;border-color:#bc7751}
 #pack{display:flex;gap:18px;flex-wrap:wrap}#grid{display:grid;grid-template-columns:repeat(9,var(--s));gap:3px}
 #grid strong{grid-column:1/-1;padding:7px;color:var(--gold)}
 .furnace{grid-column:1/-1;display:flex;align-items:end;justify-content:space-around;padding:9px 0;background:#372a1d;font-size:13px;color:var(--gold)}
@@ -138,6 +146,10 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </div>
 <div id="inventory" hidden><article><button id="closeBag">Voltar</button><h1>Inventário</h1>
 <p>Shift + clique para transferir · Direito para dividir ou distribuir</p>
+<div id="creativeItems" hidden><strong>Itens criativos</strong><div id="waterEggs"></div>
+<button id="clearBag">Limpar</button><div id="clearPrompt" hidden role="group" aria-labelledby="clearText">
+<span id="clearText">Limpar mochila, equipamento e fabricação</span><button id="cancelClear">Cancelar</button>
+<button id="confirmClear">Confirmar</button></div></div>
 <div id="pack"><div id="grid"></div><div id="recipes"></div></div></article><div id="held" class="slot" hidden></div></div>
 <div id="journal" hidden><article role="dialog" aria-modal="true" aria-labelledby="trailTitle">
 <h1 id="trailTitle"></h1><div id="trailSites"></div><p id="trailNote" aria-live="polite"></p>
@@ -149,13 +161,16 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <div id="pause" hidden><article>
 <button id="resume">Continuar</button><small>CUBOTERRA &nbsp; / &nbsp; MUNDO VIVO</small><h1>Pausa</h1>
 <div class="columns"><section><h2>Controles</h2>
-<p>WASD para andar, Espaço para pular, Shift para correr. F ativa o voo. Suba com Espaço e desça com Shift.</p>
+<p>WASD para andar, Espaço para pular, Ctrl para correr até parar. F ativa o voo. Suba com Espaço e desça com Shift.</p>
 <p>E · Inventário   /   K · Mão esquerda   /   Q · Usar</p>
 <nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button><button data-go="enseada">P · Enseada das Tartarugas</button></nav>
 <h2>Estatísticas</h2><div id="records"></div></section><section><h2>Opções</h2>
+<label>Criativo<input id="creativeMode" type="checkbox"></label>
 <label>Idioma<select id="lang"><option value="pt_BR">Português</option><option value="en">English</option><option value="es">Español</option><option value="zh_CN">简体中文</option></select></label>
 <label>Resolução das texturas<select id="textureSize"><option value="16">16 × 16</option><option value="32" selected>32 × 32</option><option value="64">64 × 64</option></select></label>
 <label>Folhas com transparência<input type="checkbox" id="cutout" checked></label>
+<label>Luz entre as folhas<input type="checkbox" id="canopy_light" checked></label>
+<label>Vento nas copas<input type="checkbox" id="leaf_wind" checked></label>
 <label>Borboletas, pétalas e vaga-lumes<input type="checkbox" id="life" checked></label>
 <label>Animais e pólen<input type="checkbox" id="animals" checked></label>
 <label>Tartarugas e peixes<input id="coast" type="checkbox" checked></label>

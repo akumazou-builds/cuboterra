@@ -175,15 +175,96 @@ def temper(cell):
     return cell
 
 
+def _leather(piece):
+    """Couro fervido com costuras de linho, abas dobradas e fivelas no lugar das joias."""
+    a = Panel()
+    p,l = a.p,a.l
+    d,s,m,h,t = "381f23 653323 995029 cc7839 f1ac59".split()
+    _,b,y,w = BRASS
+
+    def buckle(x,z,r=5):
+        a.d.rectangle((x-r-2,z-r-1,x+r+2,z+r+1),"#"+d)
+        l(y,3,x-r,z-r+1,x+r,z-r+1,x+r,z+r-1,x-r,z+r-1,x-r,z-r+1)
+        l(w,2,x-r,z+1,x-r,z-r+1,x+1,z-r+1)
+        l(w,2,x+1,z,x+r,z)
+
+    if piece == 0:
+        # Coifa, presilhas abaixo das orelhas e pena de caçador.
+        p("374136",30,20,19,17,5,4,17,5,27,10)
+        l("8da34b",4,25,15,16,9,7,6)
+        l("dbbf69",2,13,8,25,15)
+        p(d,9,50,9,26,13,17,22,11,38,10,48,16,54,26,53,51,42,57,39,38,24,37,21,58)
+        p(m,10,29,15,18,24,12,37,11,47,16,53,29,32,33)
+        p(s,35,12,46,17,52,28,42,28)
+        l(h,5,13,25,19,17,28,13)
+        l(t,2,15,23,20,17,25,15)
+        l(s,6,32,11,32,28)
+        for x in (28,36):
+            for z in range(14,28,5):
+                l(t,1,x,z,x,z+2)
+        p(m,10,33,21,35,20,54,10,49)
+        p(s,43,35,53,33,52,50,44,54)
+        l(h,3,11,35,11,47,18,52)
+        l(d,8,10,28,31,32,53,28)
+        l(h,2,10,25,31,29,53,25)
+        buckle(31,31)
+        for x in (14,47):
+            l(y,3,x,43,x+2,43)
+    elif piece == 1:
+        p(d,13,15,21,6,43,6,52,15,49,55,31,59,13,55)
+        p(m,12,20,20,11,31,22,44,11,51,22,47,47,16,47)
+        p(s,31,21,44,10,51,22,48,44,31,51)
+        p(h,13,22,24,16,31,24,20,32,13,30)
+        l(t,3,20,11,31,22,44,11)
+        for x in (3,38):
+            p(s,x,20,x+5,10,x+15,6,x+22,15,x+18,27,x+3,28)
+            p(m,x,18,x+7,9,x+15,7,x+21,16,x+12,22,x+1,23)
+            l(h,4,x+2,17,x+8,10,x+14,8)
+            for k in range(4):
+                l(t,2,x+3+k*4,24-k,x+5+k*4,24-k)
+        l(d,9,16,42,45,16)
+        l(h,2,14,39,42,14)
+        buckle(32,28)
+        l(d,9,14,49,31,52,49,49)
+        l(h,2,15,45,31,48,48,45)
+        buckle(31,52)
+    elif piece == 2:
+        p(d,12,7,51,7,54,28,51,56,35,56,32,30,28,56,11,56,9,27)
+        l(m,6,12,10,51,10)
+        l(h,2,12,7,51,7)
+        buckle(31,10)
+        for x in (11,35):
+            p(m,x,17,x+17,17,x+14,54,x+2,54)
+            p(s,x+10,17,x+17,17,x+14,54,x+9,54)
+            l(h,3,x+2,18,x+4,51)
+            p(d,x,30,x+17,30,x+16,41,x+8,46,x,41)
+            p(h,x+1,32,x+14,32,x+13,39,x+8,43,x+2,40)
+            p(m,x+5,33,x+13,33,x+12,39,x+8,42)
+            for z in (20,25,49):
+                l(t,2,x+4,z,x+4,z+2)
+    else:
+        for x,z in ((30,49),(3,56)):
+            p(d,x,z,x,z-10,x+11,z-17,x+8,z-39,x+26,z-39,x+26,z)
+            p(m,x+2,z-11,x+12,z-16,x+11,z-36,x+24,z-36,x+22,z-9,x+18,z-5,x+3,z-5)
+            l(h,4,x+2,z-10,x+9,z-13,x+16,z-10)
+            p(s,x+7,z-41,x+28,z-41,x+26,z-30,x+8,z-27)
+            l(h,4,x+8,z-40,x+28,z-40)
+            l(t,2,x+8,z-41,x+18,z-41)
+            l(d,6,x+10,z-17,x+25,z-20)
+            buckle(x+17,z-18,4)
+            l(b,2,x+1,z-3,x+25,z-3)
+    return temper(a.result())
+
+
 def armor(piece, metal):
+    if metal == 0:
+        return _leather(piece)
     a = Panel()
     p,l = a.p,a.l
     d,s,m,h,f = METALS[metal]
     g,b,y,w = BRASS
     # A pluma e as incrustações acompanham a gema do próprio conjunto.
-    gem = {0:METALS[8], 2:METALS[4], 4:METALS[3], 5:METALS[9], 10:METALS[2]}.get(metal,RUBY)
-    if metal == 0:
-        d,s,m,h,f = "161629 303049 525879 96a6c5 d8edf5".split()
+    gem = {2:METALS[4], 4:METALS[3], 5:METALS[9], 10:METALS[2]}.get(metal,RUBY)
     if metal == 10:
         d,s,m,h,f = "201228 40234e 73349c c87cea ffe1ff".split()
     if piece == 0:
@@ -246,7 +327,7 @@ def armor(piece, metal):
                 p(s,x,row,x+17,row,x+16,row+7,x+8,row+9,x,row+6)
                 p(m,x,row,x+11,row,x+8,row+8,x+1,row+5)
                 l(h,2,x+1,row+1,x+9,row+1)
-            a.jewel(x+8,36,6,gem if metal in (0,10) else [d,m,h,f])
+            a.jewel(x+8,36,6,gem if metal == 10 else [d,m,h,f])
             l(y,3,x+1,53,x+15,53)
     else:
         for x,base in [(30,49),(3,56)]:
@@ -256,7 +337,7 @@ def armor(piece, metal):
             l(y,5,x+7,base-39,x+28,base-39)
             l(w,2,x+8,base-41,x+19,base-41)
             l(HIDE[1],5,x+10,base-17,x+26,base-20)
-            a.jewel(x+17,base-18,4,gem if metal == 0 else BRASS)
+            a.jewel(x+17,base-18,4,BRASS)
             p(m,x+1,base-10,x+9,base-14,x+17,base-6,x+24,base-6,x+24,base-4,x+1,base-4)
             l(h,3,x+2,base-9,x+8,base-12,x+13,base-8)
             l(b,2,x,base-2,x+25,base-2)
@@ -289,15 +370,16 @@ def equipment(tile):
         a.jewel(31,29,8,METALS[3])
     if tile == 205:
         l("fff2c4",3,5,13,51,59)
-        for c,width in [(HIDE[1],9),(HIDE[3],4)]:
-            l(c,width,6,12,18,8,29,10,47,27,54,39,52,56)
-        l("ffde69",4,26,7,22,14)
-        l("ffde69",4,48,26,42,31)
-        l(HIDE[0],8,30,12,43,25)
-        for i in range(3):
-            l(HIDE[2],3,30+4*i,8+4*i,27+4*i,15+4*i)
-        l("ffdc63",5,4,13,9,11)
-        l("ffdc63",5,51,58,52,53)
+        for c,width in ((HIDE[0],10),(HIDE[2],7),(HIDE[3],3)):
+            l(c,width,7,12,14,9,24,9,32,13,50,31,54,39,54,49,51,56)
+        l(HIDE[0],10,31,12,51,32)
+        for i in range(4):
+            l(HIDE[2],3,34+5*i,10+5*i,29+5*i,16+5*i)
+        for x,z in ((29,11),(51,33)):
+            l(BRASS[1],6,x+4,z-4,x-4,z+4)
+            l(BRASS[3],3,x+2,z-5,x-5,z+2)
+        l(BRASS[2],5,5,13,10,10)
+        l(BRASS[2],5,51,58,54,53)
     if tile == 206:
         l(HIDE[2],5,7,56,47,16)
         p("d3302f",4,56,4,45,15,34,15,48,29,48,18,59,6,59)

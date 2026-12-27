@@ -46,6 +46,9 @@ void fragment() {
     bool edge = p.x == 0.0 || p.y == 5.0 || p.x == 5.0 || p.y == 0.0;
     vec3 color = edge ? mix(tint, vec3(0.16, 0.09, 0.13), 0.86) : tint;
     ALBEDO = p.x == 4.0 && p.y == 4.0 ? vec3(1.0) : color;
+    // Desenhar as asas no passe de transparências, fora da captura opaca
+    // que o reflexo de compatibilidade usa para reconstruir a paisagem.
+    ALPHA = 1.0;
 }
 """
 
@@ -91,6 +94,7 @@ func setup(world: Node3D, camera: Camera3D, sky: Node3D) -> void:
     _sky = sky
     _wings.shader = Shader.new()
     _wings.shader.code = WINGS
+    _wings.render_priority = 2
     _glow.shader = Shader.new()
     _glow.shader.code = GLOW
     _batch.transform_format = MultiMesh.TRANSFORM_3D

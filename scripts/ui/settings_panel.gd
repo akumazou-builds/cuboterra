@@ -209,6 +209,7 @@ func _build_effects(box: VBoxContainer) -> void:
     var groups := box
     _effect_group(groups, "Paisagem", {
         "transparent_leaves": "Folhas com transparência",
+        "canopy_light": "Luz entre as folhas",
         "detailed_horizon": "Horizonte detalhado",
         "show_clouds": "Nuvens",
         "water_reflections": "Reflexos na água",
@@ -218,6 +219,7 @@ func _build_effects(box: VBoxContainer) -> void:
         "sky_lanterns": "Lanternas da enseada",
     })
     _effect_group(groups, "Animações", {
+        "leaf_wind": "Vento nas copas",
         "animate_water": "Ondas na água",
         "animate_hands": "Mãos em primeira pessoa",
         "animate_animals": "Gestos dos animais",
@@ -228,7 +230,7 @@ func _build_effects(box: VBoxContainer) -> void:
     # RT é opt-in, independente dos perfis de animação.
     var ray := _check("ray_tracing")
     ray.name = "RayTracing"
-    _row(box,"Ray tracing solar · Vulkan",ray)
+    _row(box,"Ray tracing · Sol, luzes e água",ray)
     if RenderingServer.get_current_rendering_driver_name() != "vulkan":
         _note(box,"Ray tracing requer Vulkan. Após ativar, feche e abra o jogo para aplicar.")
     elif not preload("res://scripts/voxel/ray_shadows.gd").supported():

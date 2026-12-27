@@ -820,6 +820,14 @@ func _handle_use(delta: float) -> void:
             return
     if pressed and _harvest_hive(s):
         return
+    if pressed and s != null and s.id == Ids.GAS_BALLOON:
+        if not Game.lan_active() and player.inflate_balloon():
+            if not creative:
+                inventory.consume_from_slot(active_slot(),1)
+            message.emit(tr("Balão a gás · Espaço sobe, Shift desce. Pouso automático."))
+        else:
+            message.emit(tr("Use o balão em solo, ao ar livre e com espaço acima."))
+        return
     if pressed and _use_vehicle_or_animal(s):
         return
     # O botão pode ficar pressionado por vários passos de física. Só o primeiro
@@ -877,18 +885,21 @@ func _use_wildlife(id: int) -> bool:
     var cell: Vector3i = target.pos + target.normal
     if id == Ids.SQUIRREL_EGG:
         var oak: Vector3i = target.pos
-        if target.id != Ids.LOG_OAK:
+        var state := {"persistent": true, "homeless": true}
+        if target.id in [Ids.LOG_OAK, Ids.WALNUT]:
+            for h in range(10):
+                if world.get_block(oak.x,oak.y-1,oak.z) != target.id:
+                    break
+                oak.y -= 1
+            if mobs.dens.has(oak):
+                return false
+            cell = oak + Vector3i.RIGHT
+            state = {"persistent": true, "root": oak}
+        if not world.is_simulation_active(cell.x, cell.z) or mobs.cell_blocked(cell) or player.body.intersects_cell(cell.x, cell.y, cell.z):
             return false
-        for h in range(10):
-            if world.get_block(oak.x,oak.y-1,oak.z) != Ids.LOG_OAK:
-                break
-            oak.y -= 1
-        var door := oak + Vector3i.RIGHT
-        if mobs.dens.has(oak) or not world.is_simulation_active(door.x,door.z) or mobs.cell_blocked(door):
+        if world.get_block(cell.x, cell.y, cell.z) != Ids.AIR or not world.supports(Ids.FALLEN_NUT, cell):
             return false
-        if world.get_block(door.x,door.y,door.z) != Ids.AIR or not world.is_solid(door.x,door.y-1,door.z) or player.body.intersects_cell(door.x,door.y,door.z):
-            return false
-        return mobs.spawn_animal(11,Vector3(door)+Vector3(.5,.002,.5),{"root":oak}) != null
+        return mobs.spawn_animal(mobs.Animal.Kind.SQUIRREL, Vector3(cell) + Vector3(.5, .002, .5), state) != null
     if Ids.is_grass_plant(target.id):
         cell = target.pos
     if id == Ids.NUT:
@@ -948,6 +959,17 @@ func _use_vehicle_or_animal(stack) -> bool:
     var origin: Vector3 = player.eye_position()
     var facing: Vector3 = -player.head.global_basis.z
     var sight: float = minf(REACH, float(target["dist"])) if not target.is_empty() else REACH
+    if id >= Ids.WATER_EGG_FIRST and id < Ids.WATER_EGG_FIRST + Ids.WATER_SPECIES.size():
+        var aquatic := game.get_node_or_null("AquaticLife")
+        if aquatic != null:
+            var warning: String = aquatic.release(id - Ids.WATER_EGG_FIRST, origin, facing, sight)
+            if warning.is_empty():
+                if not creative:
+                    inventory.consume_from_slot(active_slot(), 1)
+                player.swing_arm(1)
+            else:
+                message.emit(warning)
+        return true
     var hit: Dictionary = mobs.raycast_mob(origin,facing,sight)
     if hit.get("human",false) and not player.sneaking and not hit.mob.sleeping:
         mobs.village.production.offer(hit.mob)

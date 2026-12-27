@@ -976,7 +976,9 @@ func hurt(amount: float, from_position: Vector3, player_hit: bool = false) -> vo
         if cut >= 0:
             var amount_dropped: int = 1 if juvenile else [1,2,2,2,1,1,1,4][cut]
             manager.drops.spawn(global_position + Vector3.UP * 0.4, Ids.CUT_FIRST + cut, amount_dropped)
-            if kind == Kind.SHEEP:
+            if kind in [Kind.COW, Kind.OX] and not juvenile:
+                manager.drops.spawn(global_position + Vector3.UP * 0.5, Ids.LEATHER, 2)
+            elif kind == Kind.SHEEP:
                 manager.drops.spawn(global_position + Vector3.UP * 0.5, Ids.WOOL, 1)
         died.emit(self)
         Feedback.fall(self, body.half_w)

@@ -107,7 +107,7 @@ func _check_horizon() -> void:
 # Contrato de IDs públicos, independente das tabelas que geram a paleta.
 # Novos itens entram aqui junto da definição. Estados de mundo ficam fora.
 func _audit_palette(catalog: Array) -> void:
-    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,432)
+    var expected := range(1,34) + range(42,54) + range(55,61) + range(62,86) + [91] + range(107,149) + range(176,214) + [214,222,224,232,234,242,244,252,254] + range(256,439)
     expected.erase(Ids.PROTECTION_RUNE)
     check([Ids.WATER, Ids.FLOW_FIRST, Ids.FLOW_LAST, Ids.FLOW_FALLING] == [23, 34, 40, 41], "IDs da fonte ou dos fluxos alterados")
     check([Ids.CABINET,Ids.BOOKCASE,Ids.BUCKET,Ids.WATER_BUCKET] == [107,108,372,373], "IDs novos alterados")
@@ -142,7 +142,7 @@ func _audit_palette(catalog: Array) -> void:
         if slot.visible:
             creatures += 1
             check(ui.catalog_of(slot.stack.id) == 8,"Categoria de criaturas")
-    check(creatures == 20,"13 ovos regulares e 7 chefes")
+    check(creatures == 25,"18 ovos regulares e 7 chefes")
     ui._choose_catalog(0)
     ui._query.text = str(Ids.MILK)
     ui._filter_catalog()
@@ -170,8 +170,8 @@ func _audit_palette(catalog: Array) -> void:
     check(slots.count(Ids.ARDELUME_SEAL) == 1 and catalog.count(Ids.ARDELUME_SEAL) == 1
         and Items.max_stack(Ids.ARDELUME_SEAL) == 1 and not Items.is_block(Ids.ARDELUME_SEAL),
         "Selo da Brasa precisa de exatamente um slot Criativo e não pode virar bloco")
-    check(catalog.size() == 340 and Ids.POWERED_TRACK == 431 and 431 in catalog and not Items.is_valid(432) and Items.is_valid(Ids.PROTECTION_RUNE)
-        and Ids.PROTECTION_RUNE not in catalog, "340 itens; runa só carrega saves antigos")
+    check(catalog.size() == 347 and Ids.POWERED_TRACK == 431 and 431 in catalog and 438 in catalog and not Items.is_valid(439) and Items.is_valid(Ids.PROTECTION_RUNE)
+        and Ids.PROTECTION_RUNE not in catalog, "347 itens; runa só carrega saves antigos")
     for index in Ids.BOSS_EGG_NAMES.size():
         var id := Ids.BOSS_EGG_FIRST + index
         check(Ids.boss_egg(id) and Items.raw_item_name(id) == "Ovo de " + Ids.BOSS_EGG_NAMES[index]
@@ -375,8 +375,8 @@ func _check_release() -> void:
     check(ferrum_recipes == 0, "Selo da Magnetita não pode ter receita ou fundição")
     check(brasa_recipes == 0 and brasa_ingredients == 0 and Craft.smelt_result(Ids.ARDELUME_SEAL) == 0
         and Items.fuel_value(Ids.ARDELUME_SEAL) == 0.0, "Selo da Brasa sem receita ou fundição")
-    check(energy_recipes == 1 and alchemy_recipes == 1 and brewing_recipes == 1 and Craft.RECIPES.size() == 229,
-        "229 receitas estáticas; grimórios não são fabricados")
+    check(energy_recipes == 1 and alchemy_recipes == 1 and brewing_recipes == 1 and Craft.RECIPES.size() == 230,
+        "230 receitas estáticas; grimórios não são fabricados")
     var brota_icon := Items.icon_tile(Ids.BROTA_SEAL)
     var brocaco_icon := Items.icon_tile(Ids.BROCACO_SEAL)
     var brota_rect := Rect2i((brota_icon & 15) * 32, (brota_icon >> 4) * 32, 32, 32)

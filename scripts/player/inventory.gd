@@ -222,7 +222,8 @@ func armor_reduction() -> float:
         var stack = slots[i]
         if stack != null and stack.durability > 0:
             reduction += ItemDB.armor_protection(stack.id) + 0.015 * stack.protection * ItemDB.enchantability(stack.id)
-    return reduction
+    # Proteção IV nas quatro peças de deborita ainda deixa passar dano.
+    return minf(reduction,.98)
 
 
 func fall_damage_multiplier() -> float:

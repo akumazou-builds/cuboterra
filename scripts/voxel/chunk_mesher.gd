@@ -32,6 +32,7 @@ var occluder_tiles := PackedByteArray()
 var transparent_leaves := false
 var _occluder_indices := PackedInt32Array()
 var _water_only := true
+var underground := false
 var _tv := PackedVector3Array()
 var _tuv := PackedVector2Array()
 var _tc := PackedColorArray()
@@ -258,11 +259,7 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                         if not transparent_leaves or hard_tbl[nb] == 1 or (opaque_tbl[b] == 1 and hard_tbl[b] == 0):
                             continue
                     if is_liquid and Ids.is_water(nb):
-                        if f == 2 or f == 3:
-                            continue
-                        ybottom = _water_top(pad, idx + off)
-                        if ybottom >= ytop:
-                            continue
+                        continue
                     elif is_layer and Ids.is_layer(nb) and f != 2 and f != 3:
                         ybottom = Ids.layer_height(nb)
                         if ybottom >= ytop:
@@ -285,29 +282,40 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                         tile = tiles[b * 3 + 1]
                     if b == Ids.LEAVES and biomes[x + (z << 4)] == Ids.BIOME_AUTUMN:
                         tile = BiomeAtlas.MAPLE_AMBER if (((ox+x) >> 2) + ((oz+z) >> 2)) % 2 == 0 else BiomeAtlas.MAPLE_SCARLET
+                    if underground and b == Ids.DEEP_LAVA:
+                        tile = 365
+                    # Meio passo no canal de bioma marca apenas solo sob folhas.
+                    # A água e os tetos opacos não devem receber manchas solares.
+                    var face_tint := tint
+                    if f == 2 and b == Ids.GRASS and hard[ci] == y and soft[ci] > y+1:
+                        var top_id := pad[idx+(soft[ci]-y)*PLANE]
+                        if top_id in BlockDB.FOLIAGE:
+                            face_tint += 1.0/32.0
                     var rect: Rect2 = rects[tile]
                     # As copas têm frestas menores do que a grade de oclusão.
                     var occludes := not occluder_tiles.is_empty() and hard_tbl[b] != 0 and occluder_tiles[tile] != 0
                     if trans:
-                        var alpha: float = 0.62 if is_liquid else 1.0
+                        var alpha: float = (.62 if b == Ids.WATER else .56) if is_liquid else 1.0
                         var ct := Color(sky, blk, shade, alpha)
                         if _water_only and (b != Ids.WATER or f != 2 or (not _tv.is_empty()
                                 and (_tc[0] != ct or not is_equal_approx(_tv[0].y, ly+ytop)))):
                             _water_only = false
                         _emit_face(true, f, x, ly, z, rect, ct, ct, ct, ct, ytop, false, ybottom)
+                        if is_liquid and b != Ids.WATER and f != 3:
+                            _slope(pad,idx,x,ly,z)
                     elif use_ao:
                         var k0: int = f * 4
                         var a0: int = _ao(pad, idx, k0, opaque_tbl, ao_s1, ao_s2, ao_c)
                         var a1: int = _ao(pad, idx, k0 + 1, opaque_tbl, ao_s1, ao_s2, ao_c)
                         var a2: int = _ao(pad, idx, k0 + 2, opaque_tbl, ao_s1, ao_s2, ao_c)
                         var a3: int = _ao(pad, idx, k0 + 3, opaque_tbl, ao_s1, ao_s2, ao_c)
-                        var c0 := Color(sky, blk, shade * float(AO_LEVELS[a0]), tint)
-                        var c1 := Color(sky, blk, shade * float(AO_LEVELS[a1]), tint)
-                        var c2 := Color(sky, blk, shade * float(AO_LEVELS[a2]), tint)
-                        var c3 := Color(sky, blk, shade * float(AO_LEVELS[a3]), tint)
+                        var c0 := Color(sky, blk, shade * float(AO_LEVELS[a0]), face_tint)
+                        var c1 := Color(sky, blk, shade * float(AO_LEVELS[a1]), face_tint)
+                        var c2 := Color(sky, blk, shade * float(AO_LEVELS[a2]), face_tint)
+                        var c3 := Color(sky, blk, shade * float(AO_LEVELS[a3]), face_tint)
                         _emit_face(false, f, x, ly, z, rect, c0, c1, c2, c3, ytop, (a1 + a3) > (a0 + a2), ybottom, occludes)
                     else:
-                        var cn := Color(sky, blk, shade, tint)
+                        var cn := Color(sky, blk, shade, face_tint)
                         _emit_face(false, f, x, ly, z, rect, cn, cn, cn, cn, ytop, false, ybottom, occludes)
 
 
@@ -378,6 +386,33 @@ func _merge_water() -> void:
 
 func _water_top(pad: PackedByteArray, index: int) -> float:
     return 1.0 if Ids.is_water(pad[index + PLANE]) else Ids.water_height(pad[index])
+
+
+# Mesma altura em todos os vértices que compartilham o canto. A fonte
+# permanece plana e mesclável. As faces laterais seguem a mesma borda.
+func _slope(pad: PackedByteArray, idx: int, x: int, y: int, z: int) -> void:
+    for j in range(_tv.size()-4,_tv.size()):
+        var p := _tv[j]
+        if p.y <= y:
+            continue
+        var corner := idx + int(p.x)-x-1 + (int(p.z)-z-1)*ROW
+        var total := 0.0
+        var count := 0
+        var fixed := 0.0
+        for d: int in [0,1,ROW,ROW+1]:
+            var id := pad[corner+d]
+            if not Ids.is_water(id):
+                continue
+            var height := _water_top(pad,corner+d)
+            if id == Ids.WATER:
+                fixed = height
+                break
+            if height >= 1.:
+                fixed = 1.
+            total += height
+            count += 1
+        p.y = y + (fixed if fixed > 0 else total/maxi(1,count))
+        _tv[j] = p
 
 
 func _emit_face(trans: bool, f: int, x: int, y: int, z: int, rect: Rect2, c0: Color, c1: Color, c2: Color, c3: Color, ytop: float, flip: bool, ybottom: float, occludes := false) -> void:

@@ -77,20 +77,49 @@ bool leaf_tile(int tile) {
     return tile == %d || tile == %d || tile == %d || tile == %d || tile == %d;
 }
 
-// Grupos de 2 x 2 texels presos à face. Fechar o recorte antes do relevo
-// simplificado evita cintilação e mantém a silhueta das copas distantes.
-float leaf_pattern(vec2 local_uv) {
-    vec2 p = floor(local_uv * 16.0);
-    return fract(dot(p, vec2(0.347, 0.573)) + 0.119 * p.x * p.y);
+uniform sampler2D canopy_map : filter_nearest, repeat_enable;
+uniform bool leaf_wind = false;
+uniform bool canopy_light = false;
+"""
+# O mesmo código entra nos dois renderizadores. As faces compartilham os
+# deslocamentos nos vértices e o mapa é desenhado junto da folhagem.
+const CANOPY_CODE := """
+vec2 branch_wind(vec3 p, float time_s, float dist) {
+    float gust = sin(p.x*.32+p.z*.22+time_s*1.48);
+    float bend = sin(p.z*.58+p.y*.41-time_s*.87);
+    return vec2(gust*.042+bend*.015,bend*.032)*(1.-smoothstep(20.,44.,dist));
+}
+
+float leaf_opening(vec3 mask, int tile) {
+    return tile == 185 ? mask.b : (tile == 21 ? mask.g : mask.r);
+}
+
+vec3 filtered_sun(vec3 p, vec3 sun_dir, float t, float dist, float day) {
+    vec2 loc = (p.xz+sun_dir.xz*3.0+branch_wind(p,t,dist)*1.8)*.38;
+    vec3 openings = textureLod(canopy_map,loc,0.).rgb;
+    float spots = 1.-smoothstep(.21,.79,openings.r*.65+openings.g*.35);
+    return vec3(.26,.23,.11)*spots*day*(1.-smoothstep(20.,36.,dist));
 }
 """
 const LEAF_TILES := [Atlas.LEAVES, Atlas.LEAVES_PINE, Atlas.MAPLE_AMBER, Atlas.MAPLE_SCARLET, Atlas.CHERRY_LEAVES]
-const OPAQUE_CODE := OPAQUE_HEADER + (LEAF_CODE % LEAF_TILES) + """
+const OPAQUE_CODE := OPAQUE_HEADER + (LEAF_CODE % LEAF_TILES) + CANOPY_CODE + """
 uniform vec4 portable = vec4(0.0);
 uniform float daylight = 1.0;
 uniform float ambient_min = 0.22;
 uniform int visual_style = 1;
 uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
+
+void vertex() {
+    if (leaf_wind) {
+        vec2 tiles = UV * vec2(16.,32.);
+        if (leaf_tile(int(tiles.y)*16+int(tiles.x))) {
+            vec3 p = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+            vec3 delta = p-CAMERA_POSITION_WORLD;
+            float d2 = dot(delta,delta);
+            if (d2 < 1936.) VERTEX.xz += branch_wind(p,TIME,sqrt(d2));
+        }
+    }
+}
 
 void fragment() {
     vec4 tex = textureLod(atlas, UV, tile_lod(UV * vec2(textureSize(atlas, 0))));
@@ -98,19 +127,14 @@ void fragment() {
         discard;
     }
     float distance_to_eye = length(VERTEX);
-    if (transparent_leaves && distance_to_eye < 28.0) {
-        vec2 tiles = UV * vec2(16.0, 32.0);
-        int tile = int(tiles.y) * 16 + int(tiles.x);
-        if (leaf_tile(tile)) {
-            float weight = 1.0 - smoothstep(12.0, 28.0, distance_to_eye);
-            float pattern = living_world ? hash2(floor(fract(tiles)*16.)) : leaf_pattern(fract(tiles));
-            if (pattern < (living_world ? .095 : .19) * weight) {
-                discard;
-            }
-            tex.rgb *= mix(vec3(1.0), vec3(1.10, 1.08, 0.98), weight * step(0.80, pattern));
-        }
+    vec2 tiles = UV * vec2(16.,32.);
+    int tile = int(tiles.y)*16+int(tiles.x);
+    if (transparent_leaves && distance_to_eye < 32. && leaf_tile(tile)) {
+        float pattern = leaf_opening(textureLod(canopy_map,fract(tiles),0.).rgb,tile);
+        if (pattern < .65*(1.-smoothstep(14.,32.,distance_to_eye))) discard;
     }
-    int tid = int(COLOR.a * 16.0 + 0.5);
+    int biome = int(COLOR.a * 32.0 + 0.5);
+    int tid = biome >> 1;
     vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
     float lamp = COLOR.g;
     if (portable.w > 0.0) {
@@ -131,12 +155,10 @@ void fragment() {
         vec3 ray = mat3(INV_VIEW_MATRIX)*VERTEX;
         vec3 wp = CAMERA_POSITION_WORLD+ray;
         float depth = 1.-smoothstep(38.,60.,CAMERA_POSITION_WORLD.y);
-        vec2 tiles = floor(UV*vec2(16.,32.));
-        int tile = int(tiles.y)*16+int(tiles.x);
         vec3 base = display_color(tex.rgb);
         if (leaf_tile(tile) || tile == 0) {
             float variation = sin(wp.x*.36+wp.z*.23)*.05+cos(wp.z*.4-wp.x*.29)*.04;
-            base *= vec3(1.08+variation,1.08+variation,.91);
+            base *= (tile == 0 ? vec3(.99,1.07,.98) : vec3(1.06,1.08,.94))+vec3(variation,variation,0.);
             if (tile == 185) {
                 base = mix(base,vec3(1.,.68,.79),.19)+vec3(.13,.07,.095)+variation*.55;
             }
@@ -148,8 +170,15 @@ void fragment() {
         light = max(light,vec3(.12,.13,.18)+vec3(.076,.09,.11)*depth+vec3(.89,.66,.41)*fill);
         float glow = 1.-smoothstep(0.,55.,100.*(1.-lamp)*(1.-lamp));
         light += vec3(1.,.54,.19)*glow*mix(.96,.41,day*(1.-depth));
+        if (canopy_light && tile == 0 && (biome & 1) == 1 && distance_to_eye < 36.) {
+            light += filtered_sun(wp,living_sun,leaf_wind ? TIME : 0.,distance_to_eye,day);
+        }
         col = pow(max(vec3(0.),base*light*mix(.36,1.,COLOR.b)),vec3(.93));
         if (tile == 28) { col = max(col,base); }
+        if (tile == 365) {
+            float pulse = sin(TIME*1.7+wp.x*2.1+wp.z*.86);
+            col = base*vec3(1.2,1.04+.16*pulse,.83)+vec3(.16,.038,.006);
+        }
         if ((tile >= 10 && tile <= 14) || tile == 41 || tile == 42) {
             float peak = max(max(base.r,base.g),base.b);
             float facet = max(smoothstep(.59,.89,peak),smoothstep(.115,.32,peak-min(base.r,min(base.g,base.b))));
@@ -212,6 +241,9 @@ vec3 water_trace(vec3 start, vec3 rd, mat4 proj, mat4 inv_proj, vec3 sky_color, 
         float ndc = mix(far_limit,1.,d);
         float view_z = inv_proj[3].z/(inv_proj[2].w*ndc+inv_proj[3].w);
         float gap = view_z-pos.z;
+        // Uma descontinuidade em primeiro plano não é uma interseção.
+        // Não refinar atrás de um animal, uma planta ou uma ferramenta.
+        if (d>.000001 && gap>0. && !crossing && gap>min(.45,stride*abs(rd.z)+.035)) break;
         if (d>.000001 && gap>0.) {
             crossing = true;
             limit = step_at;
@@ -226,7 +258,9 @@ vec3 water_trace(vec3 start, vec3 rd, mat4 proj, mat4 inv_proj, vec3 sky_color, 
         }
         if (crossing && ++refine>=5) {
             float edge = min(min(point.x,1.-point.x),min(point.y,1.-point.y));
-            float weight = smoothstep(.0,.065,edge)*(1.-smoothstep(.28,1.1+.04*limit,behind));
+            float weight = smoothstep(.0,.065,edge)*(1.-smoothstep(.022,.072+.001*limit,behind));
+            float scene_z = -(start.z+rd.z*limit)-behind;
+            weight *= smoothstep(1.5,3.5,scene_z)*smoothstep(.18,.65,limit);
             weight *= 1.-smoothstep(40.,72.,limit);
             return mix(sky_color,display_color(textureLod(water_screen,point,0.).rgb),weight);
         }
@@ -295,7 +329,7 @@ void fragment() {
             vec3 mirror = reflect(direction,normal);
             vec3 horizon = reflected_sky(mirror.y,day);
             vec3 reflected = horizon;
-            if (dist<100. && mirror.y>.001) {
+            if (COLOR.a>.59 && dist<100. && mirror.y>.001) {
                 vec3 reflected_view = mat3(VIEW_MATRIX)*mirror;
                 vec3 hit = water_trace(VERTEX,reflected_view,PROJECTION_MATRIX,INV_PROJECTION_MATRIX,horizon,CLIP_SPACE_FAR);
                 reflected = mix(hit,horizon,smoothstep(68.,100.,dist));
@@ -306,7 +340,7 @@ void fragment() {
         }
 #endif
         ALBEDO = living_air(col,ray,0.,day);
-        ALPHA = .78+.14*fresnel;
+        ALPHA = mix(.61,.90,fresnel);
     }
 }
 """
@@ -322,4 +356,8 @@ static func make_material(transparent: bool, atlas: Texture2D) -> ShaderMaterial
     var m := ShaderMaterial.new()
     m.shader = sh
     m.set_shader_parameter("atlas", atlas)
+    if not transparent:
+        var img := Image.new()
+        img.load_png_from_buffer(Marshalls.base64_to_raw(preload("res://scripts/voxel/atlas_data.gd").CANOPY_MASK))
+        m.set_shader_parameter("canopy_map", ImageTexture.create_from_image(img))
     return m

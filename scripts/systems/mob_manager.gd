@@ -403,10 +403,10 @@ func spawn_animal(species: int, point: Vector3, data: Dictionary = {}):
         instance.actor_displaced.connect(transport_displaced)
     if species == Animal.Kind.BOAT:
         _restore_passenger(instance, data.get("passenger"))
-    if species == Animal.Kind.SQUIRREL and not instance.homeless:
-        var root: Vector3i = instance.oak
-        dens[root] = instance
+    if species == Animal.Kind.SQUIRREL:
+        # A toca pode mudar depois do nascimento ou da perda da árvore.
         instance.tree_exiting.connect(func():
+            var root: Vector3i = instance.oak
             if dens.get(root) == instance:
                 dens.erase(root), CONNECT_ONE_SHOT)
     if species == Animal.Kind.SNOW_GUARDIAN:
@@ -494,6 +494,11 @@ func _guard_state(animal: Node3D) -> Dictionary:
                 state["passenger"] = {"hostile": true, "skeleton": passenger.skeleton, "hp": passenger.hp}
     if animal is Squirrel:
         state["homeless"] = animal.homeless
+        if not animal.homeless:
+            state["root"] = [animal.oak.x, animal.oak.y, animal.oak.z]
+        state["carrying"] = animal.carrying
+        state["stored_nuts"] = animal.stored_nuts
+        state["harvest_round"] = animal._round
     if animal.saddle:
         var packed: Array = []
         for stack in animal.cargo:
@@ -796,7 +801,7 @@ func cell_blocked(pos: Vector3i, ignored_actor: Node3D = null) -> bool:
     if village != null and village.cell_blocked(pos):
         return true
     for m in mobs + animals:
-        if is_instance_valid(m) and not (m is Squirrel and m.inside) and m.body.intersects_cell(pos.x, pos.y, pos.z):
+        if m != ignored_actor and is_instance_valid(m) and not (m is Squirrel and m.inside) and m.body.intersects_cell(pos.x, pos.y, pos.z):
             return true
     return false
 

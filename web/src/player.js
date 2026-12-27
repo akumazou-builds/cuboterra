@@ -3,7 +3,7 @@ import { MIN_Y, MAX_Y } from './terrain.js';
 import { solid } from './blocks.js';
 
 export const locations={
-    enseada:[55.5,58.001,20.5,0,-.36,false,'Enseada das Tartarugas'],
+    enseada:[55.5,58.001,20.5,0,-.45,false,'Enseada das Tartarugas'],
     moinho:[3.5,65.001,25.5,Math.PI/2,.43,false,'Moinho das Flores'],
     farol:[56.5,62.001,33.5,-Math.PI/2,.42,false,'Farol da Sakura'],
     jardim:[-46.5,32.001,-16.5,-.48,.04,false,'Jardim de Cristais'],
@@ -22,12 +22,49 @@ export function createPlayer(stage,world) {
         new T.LineBasicMaterial({color:0xfff5bc,transparent:true,opacity:.86}));
     cursor.visible=false;
     scene.add(cursor);
-    let flying=false,vy=0,onGround=false,waiting=true;
+    let running=false,flying=false,vy=0,onGround=false,waiting=true;
+    let balloon,lift=0;
+    function canRise(){
+        if(p.y>MAX_Y-5)return false;
+        for(let dy=2;dy<=6;dy++)
+            if(solid(world.block(Math.floor(p.x),Math.floor(p.y-1.62)+dy,Math.floor(p.z))))return false;
+        return true;
+    }
+    function inflate(){
+        if(balloon?.visible||flying||!canRise()||world.block(Math.floor(p.x),Math.floor(p.y-1.2),Math.floor(p.z))===23)return false;
+        if(!balloon){
+            balloon=new T.Group();
+            const geo=new T.CylinderGeometry(.88,1.12,1.42,12,1,false);
+            const gold=new T.MeshBasicMaterial({color:0xffbf54});
+            const red=new T.MeshBasicMaterial({color:0xcd4029});
+            const silk=new T.Mesh(geo,red);
+            silk.position.y=2.56;
+            balloon.add(silk);
+            for(const [top,bottom,y,h,mat] of [[1.12,.24,1.52,.66,red],[.90,1.13,1.89,.14,gold],[.22,.88,3.51,.48,gold]]){
+                const m=new T.Mesh(new T.CylinderGeometry(top,bottom,h,12),mat);
+                m.position.y=y;
+                balloon.add(m);
+            }
+            const rope=new T.BoxGeometry(.035,2.16,.035);
+            for(const x of [-.38,.38])for(const z of [-.38,.38]){
+                const cord=new T.Mesh(rope,gold);
+                cord.position.set(x,.24,z);
+                balloon.add(cord);
+            }
+            scene.add(balloon);
+        }
+        balloon.position.copy(p);
+        balloon.visible=true;
+        lift=14;
+        return true;
+    }
     function visit(name) {
+        if(balloon)balloon.visible=false;
         const [x,y,z,yaw,pitch,fly]=locations[name];
         p.set(x,y+1.62,z);
         camera.rotation.set(pitch,yaw,0,'YXZ');
         flying=fly;vy=0;waiting=true;onGround=false;
+        running=false;
         keys.clear();
         world.update(p,yaw);
     }
@@ -72,7 +109,7 @@ export function createPlayer(stage,world) {
         look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*1.8,(pressed('ArrowDown')-pressed('ArrowUp'))*dt*1.8);
         const yaw=camera.rotation.y;
         const boost=pressed('ControlLeft')||pressed('ControlRight');
-        const running=shift && (f!==0||r!==0);
+        running=!flying && (boost||running) && (f!==0||r!==0);
         const speed=(flying ? (boost?30:13) : running?7.6:4.8)*dt/Math.max(1,Math.hypot(f,r));
         if (f || r) world.update(p,yaw+Math.atan2(-r,f));
         else world.update(p,yaw);
@@ -82,7 +119,13 @@ export function createPlayer(stage,world) {
             while(blocked() && p.y<MAX_Y) p.y++;
         }
         const swim=world.block(Math.floor(p.x),Math.floor(p.y-1.2),Math.floor(p.z))===23;
+        if (balloon?.visible && (swim||flying))balloon.visible=false;
         if (flying) vy=12*(pressed('Space')-shift);
+        else if(balloon?.visible){
+            lift-=dt;
+            const desired=shift?-3.5:lift<=0?-1.75:!canRise()?0:pressed('Space')?6:2.3;
+            vy+=T.MathUtils.clamp(desired-vy,-18*dt,18*dt);
+        }
         else if(swim) vy=pressed('Space')?4:-2.4;
         else if(pressed('Space') && onGround) vy=8.6;
         else vy=Math.max(-38,vy-25*dt);
@@ -94,12 +137,17 @@ export function createPlayer(stage,world) {
             move('y',vy*dt/n);
             p.y=T.MathUtils.clamp(p.y,MIN_Y+2.62,MAX_Y+2);
         }
+        if(balloon?.visible){
+            balloon.position.copy(p);
+            if(onGround)balloon.visible=false;
+        }
     }
     // Percurso exato de células até a primeira face atingida.
-    function target() {
+    function target(includeWater=false) {
         cursor.visible=false;
         camera.getWorldDirection(direction);
         const cells=[Math.floor(p.x),Math.floor(p.y),Math.floor(p.z)];
+        if(includeWater && world.block(...cells)===23)return {cells,id:23};
         const sign=[],next=[],stride=[];
         for(let i=0;i<3;i++) {
             const d=direction.getComponent(i);
@@ -114,13 +162,13 @@ export function createPlayer(stage,world) {
             cells[axis]+=sign[axis];
             next[axis]+=stride[axis];
             const id=world.block(...cells);
-            if (id && id!==23) {
+            if (id && (id!==23 || includeWater)) {
                 cursor.position.set(cells[0]+.5,cells[1]+.5,cells[2]+.5);
                 cursor.visible=true;
                 return {cells,previous,id};
             }
         }
     }
-    return {keys,visit,look,step,target,overlaps,get flying(){return flying},
+    return {keys,visit,look,step,target,overlaps,inflate,get flying(){return flying},
         toggle(){flying=!flying;vy=0;return flying}};
 }

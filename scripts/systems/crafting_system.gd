@@ -37,6 +37,7 @@ static func _build_recipes() -> Array:
         _r(stick, 4, [[plank], [plank]]),
         _r(Ids.WORKBENCH, 1, [[plank, plank], [plank, plank]]),
         _r(Ids.GLASS_BOTTLE,3,[[Ids.GLASS,0,Ids.GLASS],[0,Ids.GLASS,0]],true),
+        _r(Ids.GAS_BALLOON, 2, [[0,Ids.WOOL,0],[Ids.WOOL,Ids.GLASS_BOTTLE,Ids.WOOL],[Ids.THREAD,Ids.TORCH,Ids.THREAD]], true),
         _r(Ids.SHEARS,1,[[0,Ids.IRON_INGOT],[Ids.IRON_INGOT,0]]),
         _r(Ids.HIVE,1,[[plank,plank,plank],[Ids.HONEYCOMB,Ids.HONEYCOMB,Ids.HONEYCOMB],[plank,plank,plank]],true),
         _r(Ids.TORCH, 4, [[Ids.COAL], [stick]]),

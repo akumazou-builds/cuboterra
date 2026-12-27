@@ -48,7 +48,14 @@ export function adventure(stage,world,inv,saved,icon,say){
         else say('♥ '+target.hp);
         return true;
     }
+    let heat=0;
     function tick(dt,death){
+        heat-=dt;
+        if(!state.creative && p.y<2 && heat<=0 && world.block(Math.floor(p.x),Math.floor(p.y-1.61),Math.floor(p.z))===45){
+            heat=.65;
+            state.hp=Math.max(0,state.hp-4);
+            if(!state.hp){state.hp=state.food=20;death();return}
+        }
         age+=dt;charge-=dt;wait-=dt;
         const night=state.hour<5||state.hour>=19;
         if(!night&&p.y>50)while(enemies.length)clear(enemies[0]);

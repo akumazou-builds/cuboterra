@@ -142,6 +142,17 @@ const FLOW_LAST := 40
 const FLOW_FALLING := 41
 const SNOW_LAYER_FIRST := 42
 const SNOW_LAYER_LAST := 45
+# O byte das quatro camadas (meio bloco) é livre no volume profundo.
+# Neve só se deposita em Y 1..127. CBT1 e CBT2 não têm subsolo negativo.
+const DEEP_LAVA := SNOW_LAYER_LAST
+
+
+static func is_lava(id: int, y: int) -> bool:
+    return id == DEEP_LAVA and y < 0
+
+
+static func lava_emitter(pos: Vector3i) -> bool:
+    return pos.y < 0 and (pos.x & 3) == 1 and (pos.z & 3) == 1
 
 
 static func is_grass_plant(id: int) -> bool:
@@ -255,6 +266,10 @@ const INDUSTRIAL_HOIST := 421
 const MINE_TRACK := 429
 const MINECART := 430
 const POWERED_TRACK := 431
+const LEATHER := 432
+const WATER_EGG_FIRST := 433
+const WATER_SPECIES := ["tartaruga","peixe-palhaço","salmão","carpa","betta"]
+const GAS_BALLOON := 438
 const BOSS_EGG_FIRST := 422
 const BOSS_EGG_NAMES := ["Brocaço", "Dona Brota", "Vitral", "Barão das Comportas", "Ferrúm", "Ardelume", "Odran"]
 
@@ -360,7 +375,7 @@ const BOAT := 326
 const HG_BOOK := 327
 const EGG_FIRST := 328
 const EGG_COUNT := 10
-const ARMOR_MATERIALS: Array[int] = [COAL, IRON_INGOT, GOLD_INGOT, DIAMOND, DEBORITE_INGOT, TULAMEENITE_INGOT]
+const ARMOR_MATERIALS: Array[int] = [LEATHER, IRON_INGOT, GOLD_INGOT, DIAMOND, DEBORITE_INGOT, TULAMEENITE_INGOT]
 const ARMOR_PIECES: int = 4
 const TULAMEENITE_ARMOR_FIRST := ARMOR_FIRST + 5 * ARMOR_PIECES
 

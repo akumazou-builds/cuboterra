@@ -235,7 +235,42 @@ func stand_up() -> void:
     _animate_player(0)
 
 
+var _balloon: Node3D
+var _lift_time := 0.
+var _heat_delay := 0.
+
+
+func _fold_balloon() -> void:
+    if is_instance_valid(_balloon):
+        _balloon.queue_free()
+        _balloon = null
+    _lift_time = 0.
+
+
+func inflate_balloon() -> bool:
+    if _balloon != null or flying or spectator or in_water or seated or is_instance_valid(mount):
+        return false
+    if not _can_rise():
+        return false
+    _balloon = preload("res://scripts/player/gas_balloon.gd").new()
+    add_child(_balloon)
+    _lift_time = 14.
+    _critical_jump = false
+    return true
+
+
+func _can_rise() -> bool:
+    var p := Vector3i(global_position.floor())
+    if not world.build_height(p.y+6):
+        return false
+    for dy in range(2,7):
+        if world.is_solid(p.x,p.y+dy,p.z):
+            return false
+    return true
+
+
 func teleport(p: Vector3) -> void:
+    _fold_balloon()
     stop_command_spectating()
     stand_up()
     dismount()
@@ -501,7 +536,7 @@ func refresh_armor() -> void:
 
 func _armor_box(piece: int, parent: Node3D, dimensions: Vector3, offset: Vector3) -> void:
     var part := _item_mount(parent, offset, Vector3.ZERO)
-    part.mesh = WornArmor.mesh_for(dimensions)
+    part.mesh = WornArmor.mesh_for(dimensions, WornArmor.SHOULDER if piece == 1 and parent != _avatar else piece)
     part.hide()
     _armor[piece].append(part)
 
@@ -1177,6 +1212,8 @@ func _update_sneak(want: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+    if _balloon != null and (flying or spectator or seated or is_instance_valid(mount) or in_water):
+        _fold_balloon()
     if world == null or frozen or seated or _command_camera_following:
         sprinting = false
         _swim_stroke = false
@@ -1190,6 +1227,12 @@ func _physics_process(delta: float) -> void:
         return
     body.pos = global_position
     _update_water()
+    _heat_delay = maxf(0.,_heat_delay-delta)
+    if not creative and not spectator and body.pos.y < 0. and _heat_delay <= 0.:
+        var feet := Vector3i((body.pos-Vector3.UP*.025).floor())
+        if Ids.is_lava(world.get_block(feet.x,feet.y,feet.z),feet.y) and body.pos.y-feet.y <= .56:
+            take_damage(4.)
+            _heat_delay = .65
     var dir_in := Vector2.ZERO
     var want_jump: bool = false
     var want_sneak: bool = false
@@ -1277,9 +1320,18 @@ func _physics_process(delta: float) -> void:
         else:
             velocity.y = move_toward(velocity.y, -1.4, 12.0 * delta)
     else:
-        if body.on_floor and jump_pressed:
-            _launch_jump(horizontal)
-        vertical_step = _gravity_displacement(delta)
+        if _balloon != null:
+            _lift_time = maxf(0.,_lift_time-delta)
+            var lift := -3.5 if want_sneak else -1.75 if _lift_time <= 0. else 6.0 if want_jump else 2.3
+            if lift > 0. and not _can_rise():
+                lift = 0.
+            velocity.y = move_toward(velocity.y,lift,18.*delta)
+            vertical_step = velocity.y*delta
+            fall_peak = body.pos.y
+        else:
+            if body.on_floor and jump_pressed:
+                _launch_jump(horizontal)
+            vertical_step = _gravity_displacement(delta)
 
     var was_floor: bool = body.on_floor
     var current: Vector3 = Vector3.ZERO
@@ -1381,6 +1433,8 @@ func _gravity_displacement(delta: float) -> float:
 func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
     # queda
     var landed_now: bool = body.on_floor and not was_floor
+    if _balloon != null and body.on_floor and (landed_now or _lift_time <= 0.):
+        _fold_balloon()
     if stats != null and stats.has_slow_falling() and velocity.y <= 0.0 and not flying and not in_water:
         # On expiry a new fall begins here, rather than counting distance already protected.
         fall_peak = body.pos.y

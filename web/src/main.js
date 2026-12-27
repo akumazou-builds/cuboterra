@@ -19,13 +19,22 @@ const textureKey='cuboterra.web.textureSize';
 async function decodeAtlas(size) {
     const image=new Image();
     image.src=atlases[size];
-    await image.decode();
-    return image;
+    const strip=new Image();
+    strip.src=EXTRA_STRIP[size];
+    await Promise.all([image.decode(),strip.decode()]);
+    // A cena usa a página compacta. A última célula está livre no WebGL.
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=size*16;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0);
+    ctx.drawImage(strip,size*7,0,size,size,size*15,size*15,size,size);
+    return canvas;
 }
 function paintIcons(size) {
     document.documentElement.style.setProperty('--atlas','url("'+atlases[size]+'")');
+    document.documentElement.style.setProperty('--extra','url("'+EXTRA_STRIP[size]+'")');
 }
-const settings=['wave','life','cutout','wind','animals','reflect','coast','skyLamps','motion','sails'];
+const settings=['wave','life','cutout','canopy_light','leaf_wind','wind','animals','reflect','coast','skyLamps','motion','sails'];
 let stopped=false;
 function fail(message) {
     stopped=true;
@@ -37,6 +46,12 @@ function icon(tile,side=tile,flat=false) {
     const element=document.createElement('span');
     element.className=flat?'tool':'cube';
     function paint(node,n) {
+        if(n>=358&&n<=365) {
+            node.style.backgroundImage='var(--extra)';
+            node.style.backgroundSize='800% 100%';
+            node.style.backgroundPosition=(n-358)*100/7+'% 0%';
+            return;
+        }
         node.style.backgroundImage='var(--atlas)';
         node.style.backgroundSize='1600% 1600%';
         node.style.backgroundPosition=(n%16)*100/15+'% '+Math.floor(n/16)*100/15+'%';
@@ -57,7 +72,10 @@ async function boot() {
         if(Object.hasOwn(atlases,stored)) textureSize=stored;
     } catch {}
     picker.value=String(textureSize);
-    const stage=createStage(canvas,await decodeAtlas(textureSize));
+    const mask=new Image();
+    mask.src=CANOPY_MASK;
+    const [art]=await Promise.all([decodeAtlas(textureSize),mask.decode()]);
+    const stage=createStage(canvas,art,mask);
     paintIcons(textureSize);
     picker.onchange=async()=>{
         const current=++request, size=Number(picker.value);
@@ -94,6 +112,7 @@ async function boot() {
     const actors=addActors(stage,world,people);
     const market=createMarket(people,inv,saved);
     const game=adventure(stage,world,inv,saved,icon,say),state=game.state;
+    state.aquatic_homes=saved?.aquatic_homes??[];
     saved?.villagers.forEach((a,i)=>actors.residents[i].fromArray(a));
     selected=saved?.selected??0;
     function save(manual=false){
@@ -113,10 +132,53 @@ async function boot() {
     $('worldSlot').onchange=()=>{save();query.set('slot',$('worldSlot').value);window.location.search=query.toString()};
     function bag(open,id=0,pos=''){
         paused=open;player.keys.clear();$('inventory').hidden=!open;
+        $('creativeItems').hidden=!open||!state.creative||id!==0;
+        $('clearPrompt').hidden=true;
+        $('clearBag').hidden=false;
         if(open){game.open(id,pos);if(document.pointerLockElement)document.exitPointerLock()}
         else {refreshBag();save();lock()}
     }
     $('closeBag').onclick=()=>bag(false);
+    $('creativeMode').checked=state.creative;
+    $('creativeMode').onchange=()=>{state.creative=$('creativeMode').checked;save()};
+    function creativeBag(){return state.creative&&!$('creativeItems').hidden&&!$('inventory').hidden}
+    $('clearBag').onclick=()=>{
+        if(!creativeBag())return;
+        $('clearBag').hidden=true;
+        $('clearPrompt').hidden=false;
+        $('cancelClear').focus();
+    };
+    $('cancelClear').onclick=()=>{
+        $('clearPrompt').hidden=true;
+        $('clearBag').hidden=false;
+        $('clearBag').focus();
+    };
+    $('confirmClear').onclick=()=>{
+        if(!creativeBag()||$('clearPrompt').hidden)return;
+        slots.fill(null);
+        game.open(0,'');
+        $('cancelClear').click();
+        refreshBag();
+        save();
+    };
+    function eggPalette(){
+        $('waterEggs').replaceChildren();
+        for(let id=433;id<=438;id++){
+            const b=document.createElement('button');
+            b.className='slot';
+            b.title=tr(names[id]);
+            b.setAttribute('aria-label',b.title);
+            b.append(icon(tiles[id],tiles[id],true));
+            b.onclick=()=>{
+                if(!creativeBag())return;
+                if(!inv.count(id)&&!inv.add(id))return say(tr('Libere espaço na mochila.'));
+                game.open(0,'');
+                refreshBag();
+                save();
+            };
+            $('waterEggs').append(b);
+        }
+    }
     state.lanterns=saved?.lanterns??0;
     state.turtles=saved?.turtles??0;
     const cove=addCove(stage,world,state,{say,tr,commit:save});
@@ -218,7 +280,26 @@ async function boot() {
     function interact(place,talk=place) {
         const actor=talk?actors.focus():-1;
         if(actor>=0) return panel.open(actor);
-        const hit=player.target(),id=slots[selected]?.id;
+        const id=slots[selected]?.id;
+        if(place&&id===438){
+            if(!player.inflate())return say(tr('Use o balão em solo, ao ar livre e com espaço acima.'));
+            if(!state.creative)inv.use(selected);
+            say(tr('Balão a gás · Espaço sobe, Shift desce. Pouso automático.'));
+            refreshBag();
+            return;
+        }
+        const waterEgg=place&&id>=433&&id<=437;
+        const hit=player.target(waterEgg);
+        if(waterEgg){
+            if(!$('coast').checked)return say(tr('Ative Tartarugas e peixes em Efeitos.'));
+            if(!hit||hit.id!==23)return say(tr('Mire na água para usar este ovo.'));
+            if(state.aquatic_homes.length>=24)return say(tr('Limite de animais aquáticos atingido.'));
+            state.aquatic_homes.push([id-433,...hit.cells]);
+            if(!state.creative)inv.use(selected);
+            refreshBag();
+            save();
+            return;
+        }
         if(!place&&game.attack(id,selected,hit)){refreshBag();return}
         if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft')&&!player.keys.has('ShiftRight'))return bag(true,hit.id,hit.cells.join(','));
         if(place&&[263,265].includes(id)){state.food=Math.min(20,state.food+5);state.hp=Math.min(20,state.hp+3);inv.use(selected);refreshBag();return}
@@ -229,7 +310,7 @@ async function boot() {
             if(world.edit(...hit.previous,id)){placed++;inv.use(selected)}
         }else{
             const k=hit.cells.join(',');
-            if(hit.id===28)return;
+            if(hit.id===28||hit.id===45)return;
             if(state.boxes[k]?.some(Boolean)||state.furnaces[k]?.some(Boolean))return say(tr('Esvazie o recipiente antes de quebrá-lo.'));
             if(!inv.exchange([],hit.id,1,false))return say(tr('Libere espaço na mochila.'));
             if(!world.edit(...hit.cells,0))return;
@@ -250,7 +331,11 @@ async function boot() {
     window.addEventListener('mouseup',()=>game.guard(false));
     canvas.onwheel=e=>{if(!paused) select(selected+Math.sign(e.deltaY))};
     window.addEventListener('keydown',e=>{
-        if (!playing || e.altKey || e.metaKey || (e.ctrlKey && !e.code.startsWith('Control'))) return;
+        if (!playing || e.altKey || e.metaKey) return;
+        if(e.ctrlKey && !e.code.startsWith('Control')){
+            if(!['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code) || paused || !document.pointerLockElement)return;
+            e.preventDefault();
+        }
         const k=e.code;
         if(!$('inventory').hidden){if(!e.repeat&&['KeyE','KeyB','Escape'].includes(k))bag(false);return}
         if(panel.isOpen()){if(k==='Escape') panel.close();return}
@@ -276,6 +361,7 @@ async function boot() {
     });
     window.addEventListener('keyup',e=>player.keys.delete(e.code));
     translateUI(()=>{
+        eggPalette();
         records();
         $('place').textContent=tr(locations[location][6]);
         refreshBag();

@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## Brisa · 27/12/2026
+
+- A aceleração Vulkan usa a geometria próxima de blocos e lâminas de água. A cor do reflexo só é recuperada se a profundidade coincidir com a da cena. Fora da tela, a aproximação de céu pode escurecer. Sem TLAS de animais, personagens ou partículas. A sombra local usa até oito fontes próximas, incluindo luz de mão. O caminho OpenGL usa profundidade em tela e céu para fluxos. Em WebGL há um espelho planar no nível do mar.
+- Lava em poças naturais de meio bloco, sem propagação ou balde próprio. A geração nova aparece em colunas ainda não gravadas. A simulação de fios, baldes, armaduras, esquilos e máquinas é mais completa no Windows. O HTML tem um catálogo menor. Saves e servidores são independentes.
+- Balões e ovos aquáticos destinam-se ao modo solo. A física do balão verifica espaço sobre o centro do jogador. O envelope visual pode tocar blocos nas laterais.
+- Validação humana de partida longa, troca de monitor, áudio e sessão com dois PCs continua pendente. Ver [regressão da Brisa](REGRESSAO_0.1.4_BRISA.md).
+
 ## Bosques e Forja · 26/12/2026
 
 A nova geologia pode mudar o entorno de edições antigas. Os testes usaram mundos descartáveis e preservaram os IDs. O terreno foi comparado entre os motores, mas a web continua com inventário e modelos próprios. A medição curta na mina não cobre exploração prolongada nem FPS mínimo. [Escopo e resultados](REGRESSAO_0.1.4_BOSQUES.md).

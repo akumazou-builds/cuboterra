@@ -2,7 +2,7 @@ import * as T from 'three';
 
 const shared = {
     mirrorPass:{value:false},
-    clock:{value:0},day:{value:1},cutout:{value:true},wave:{value:true},heldTorch:{value:false},
+    leaf_wind:{value:true},canopy_light:{value:true},clock:{value:0},day:{value:1},cutout:{value:true},wave:{value:true},heldTorch:{value:false},
     depth:{value:0},waterline:{value:0},wind:{value:true},cloudTime:{value:0},demoFill:{value:false},
     lamps:{value:Array.from({length:6},()=>new T.Vector3())},count:{value:0}
 };
@@ -17,7 +17,13 @@ vec3 haze(vec3 dir) {\n\
 }\n\
 float hash2(vec2 v){vec3 p=fract(v.xyx*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}\n';
 
-export function createStage(canvas,atlasImage) {
+export function createStage(canvas,atlasImage,mask) {
+    const canopy=new T.Texture(mask);
+    canopy.flipY=canopy.generateMipmaps=false;
+    canopy.magFilter=canopy.minFilter=T.NearestFilter;
+    canopy.wrapS=canopy.wrapT=T.RepeatWrapping;
+    canopy.needsUpdate=true;
+    shared.canopy_map={value:canopy};
     const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
     const scene=new T.Scene();
     // O terreno é estático. Evitar propagar uma transformação da raiz
@@ -25,6 +31,7 @@ export function createStage(canvas,atlasImage) {
     scene.matrixAutoUpdate=false;
     const camera=new T.PerspectiveCamera(74,1,.045,410);
     camera.rotation.order='YXZ';
+    camera.layers.enable(1);
     function resize() {
         const scale=Math.min(devicePixelRatio,2);
         renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false);
@@ -111,7 +118,7 @@ export function createStage(canvas,atlasImage) {
         water.uniforms.reflectWater.value=active;
         if(!active||shared.clock.value-last<.08)return;
         last=shared.clock.value;
-        mirror.copy(camera);mirror.position.y=113.75-p.y;mirror.rotation.x=-camera.rotation.x;
+        mirror.copy(camera);mirror.layers.set(0);mirror.position.y=113.75-p.y;mirror.rotation.x=-camera.rotation.x;
         mirror.updateMatrixWorld();
         view.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
         water.visible=false;shared.mirrorPass.value=true;
@@ -167,12 +174,21 @@ varying vec3 wp;
 varying vec2 tileUV;
 varying float brightness;
 flat varying float tile;
+flat varying float covered;
+uniform sampler2D canopy_map;
+uniform bool leaf_wind,canopy_light;
+${CANOPY_CODE}
 void main(){
     int c=gl_VertexID%4;
     tileUV=vec2(c==1||c==2?1.:0.,c<2?1.:0.);
     tile=mod(meta,256.);
     brightness=mod(floor(meta/256.),256.)/255.;
     wp=(modelMatrix*vec4(position,1.)).xyz;
+    covered=mod(floor(meta/256.),2.);
+    #ifdef LAND
+    if(leaf_wind && (tile==20.||tile==21.||tile==185.||tile==74.||tile==75.))
+        wp.xz+=branch_wind(wp,clock,distance(wp,cameraPosition));
+    #endif
     glow=0.;
     #ifndef DISTANT
     if (distance(wp,cameraPosition)<44.) {
@@ -202,8 +218,12 @@ varying vec3 wp;
 varying vec2 tileUV;
 varying float brightness;
 flat varying float tile;
+flat varying float covered;
+uniform sampler2D canopy_map;
+uniform bool leaf_wind,canopy_light;
+${CANOPY_CODE}
 void main(){
-    if(mirrorPass && wp.y<56.87) discard;
+    if(mirrorPass && (wp.y<56.87 || tile==28.)) discard;
     vec3 ray=wp-cameraPosition;
     float dist=length(ray);
     vec3 direction=ray/max(.01,dist);
@@ -219,7 +239,7 @@ void main(){
         col=mix(vec3(.04,.72,.69),vec3(.06,.41,.69),.5+.34*sin(wp.z*.11+wp.x*.04)+.14*cos(wp.x*.14-wp.z*.09));
         col=mix(col,haze(direction),.09+.45*fresnel)+ripple*.024+waves*.023;
         col+=vec3(1.,.97,.85)*smoothstep(.92-.23*flash,1.,waves)*smoothstep(.32,.89,ripple)*(.39+flash);
-        alpha=.78+.14*fresnel;
+        alpha=mix(.61,.90,fresnel);
         col*=mix(vec3(.18,.29,.47),vec3(1.),day);
         if(reflectWater && abs(wp.y-56.875)<.01){
             vec4 clip=mirrorView*vec4(wp,1.);
@@ -237,21 +257,23 @@ void main(){
         if (tex.a<.38) discard;
         #endif
         col=tex.rgb;
-        bool leaf=tile==20.||tile==21.||tile==185.;
+        bool leaf=tile==20.||tile==21.||tile==185.||tile==74.||tile==75.;
         #ifndef DISTANT
-        if(leaf && cutout && dist<32. && hash2(floor(tileUV*16.))<.095*(1.-smoothstep(15.,32.,dist))) discard;
+        if(leaf && cutout && dist<32. && leaf_opening(textureLod(canopy_map,fract(uv*16.),0.).rgb,int(tile))<.65*(1.-smoothstep(14.,32.,dist))) discard;
         #endif
         float variation=sin(wp.x*.36+wp.z*.23)*.05+cos(wp.z*.4-wp.x*.29)*.04;
-        if(leaf || tile==0.) col*=vec3(1.08+variation,1.08+variation,.91);
+        if(leaf || tile==0.) col*=(tile==0.?vec3(.99,1.07,.98):vec3(1.06,1.08,.94))+vec3(variation,variation,0.);
         if(tile==185.) col=mix(col,vec3(1.,.68,.79),.19)+vec3(.13,.07,.095)+variation*.55;
         float held=heldTorch ? 1.-smoothstep(0.,55.,dist*dist) : 0.;
         float sky=brightness;
         vec3 lit=mix(vec3(.27,.36,.58),vec3(1.09,1.025,.96),day)*sky;
         float fill=demoFill ? (1.-smoothstep(1.,14.,dist))*(.36+.64*max(depth,1.-day)) : 0.;
         lit=max(lit,vec3(.12,.13,.18)+vec3(.076,.09,.11)*depth+vec3(.89,.66,.41)*fill);
+        if(canopy_light && tile==0. && covered>.5 && dist<36.) lit+=filtered_sun(wp,sun,leaf_wind?clock:0.,dist,day);
         lit+=vec3(1.,.54,.19)*max(glow,held)*mix(.96,.41,day*(1.-depth));
         col=pow(max(vec3(0.),col*lit),vec3(.93));
         if(tile==28.) col=max(col,tex.rgb);
+        if(tile==255.) col=tex.rgb*vec3(1.2,1.04+.16*sin(clock*1.7+wp.x*2.1+wp.z*.86),.83)+vec3(.16,.038,.006);
         if((tile>=10. && tile<=14.) || tile==41. || tile==42.) {
             float peak=max(max(tex.r,tex.g),tex.b);
             float facet=max(smoothstep(.59,.89,peak),smoothstep(.115,.32,peak-min(tex.r,min(tex.g,tex.b))));

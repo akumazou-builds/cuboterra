@@ -10,6 +10,8 @@ const _FACES := [[1, 3, 7, 5], [0, 4, 6, 2], [4, 5, 7, 6],
     [0, 2, 3, 1], [2, 6, 7, 3], [0, 1, 5, 4]]
 const _SHADE := [0.78, 0.78, 1.0, 0.55, 0.88, 0.88]
 const _UV := [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)]
+const _BRASS := 212
+const _LEATHER := 216
 # Centro X/Y e espessuras X/Z no espaço da malha. +X aponta para a corda.
 const _LIMB := [
     Vector4(0.000, 0.055, 0.058, 0.064),
@@ -62,16 +64,22 @@ static func _build(pull: float) -> ArrayMesh:
             var from := _center(a, side, pull)
             var to := _center(b, side, pull)
             var at_tip := i == _LIMB.size() - 1
-            shape.segment(from, to, Vector2(a.z, a.w), Vector2(b.z, b.w), Atlas.PLANKS, false, at_tip)
+            var width_a := Vector2(a.z, a.w)
+            var width_b := Vector2(b.z, b.w)
+            shape.segment(from, to, width_a, width_b, Atlas.OAK_LOG_SIDE, false, at_tip)
+            # As virolas acompanham a inclinação do freixo em cada uma das seis
+            # poses. A largura interpolada evita cantos soltos no arco tensionado.
+            if i == 1 or at_tip:
+                var lo := .42 if at_tip else .56
+                var hi := .95 if at_tip else .87
+                var thickness := Vector2(.011, .010)
+                shape.segment(from.lerp(to, lo), from.lerp(to, hi),
+                    width_a.lerp(width_b, lo) + thickness, width_a.lerp(width_b, hi) + thickness,
+                    _BRASS, true, true)
             if at_tip:
                 tip = to
-                # A madeira continua através da faixa; o ponto da corda coincide
-                # com a extremidade e não flutua depois de dobrar o perfil.
-                var wrap_at := from.lerp(to, 0.64)
-                shape.segment(wrap_at - Vector3.UP * 0.009, wrap_at + Vector3.UP * 0.009,
-                    Vector2(0.029, 0.033), Vector2(0.029, 0.033), Atlas.PINE_LOG_SIDE, true, true)
     shape.segment(Vector3.DOWN * 0.080, Vector3.UP * 0.080,
-        Vector2(0.065, 0.068), Vector2(0.065, 0.068), Atlas.PINE_LOG_SIDE, true, true)
+        Vector2(0.065, 0.068), Vector2(0.065, 0.068), _LEATHER, true, true)
     for y in [-0.066, -0.029, 0.029, 0.066]:
         var center := Vector3(0, y, 0)
         shape.segment(center - Vector3.UP * 0.007, center + Vector3.UP * 0.007,

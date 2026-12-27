@@ -31,6 +31,9 @@ if (process.argv.includes('--bench')) {
         '<script type="application/octet-stream" id="geometry">'+packed+'</script>');
 } else {
     const data = await read('../scripts/voxel/atlas_data.gd');
+    const canopy = (await read('../scripts/voxel/world_shaders.gd')).match(/const CANOPY_CODE := """([\s\S]*?)"""/)[1];
+    const extra=Object.fromEntries([16,32,64].map(size=>[size,'data:image/png;base64,'+
+        data.match(new RegExp('const BRISA_'+size+' := "([^"]+)"'))[1]]));
     const atlases = Object.fromEntries([16,32,64].map(size=>{
         const name = size===32 ? 'PNG_B64' : 'PNG_'+size;
         const encoded = data.match(new RegExp('const '+name+' := "([^"]+)"'))?.[1];
@@ -46,6 +49,7 @@ if (process.argv.includes('--bench')) {
         'src/trail.js','../assets/living/trail.json','src/cove.js','../assets/living/cove.json'].map(read));
     const catalog=Object.fromEntries(Object.entries(translations).filter(([pt])=>sources.some(s=>s.includes(pt))));
     await page('index.html','src/index.html',await bundle('src/main.js',{CATALOG:catalog,
+        EXTRA_STRIP:extra,CANOPY_CODE:canopy,CANOPY_MASK:'data:image/png;base64,'+data.match(/const CANOPY_MASK := "([^"]+)"/)[1],
         WORKER_SOURCE:await bundle('src/worker.js'), ATLASES:atlases
     }));
 }

@@ -1,5 +1,13 @@
 # Verificações da build
 
+## Brisa · 27/12/2026
+
+- [x] Recriar o atlas e verificar as reduções de 64 para 32 e 16, as 347 entradas e o contrato de IDs.
+- [x] Exercitar uso dos ovos, persistência, nado, filhotes, voo e pouso, proteção, roupa, corrente, fios e esquilos em perfis de teste.
+- [x] Conferir o gerador com 23 amostras pareadas, o HTML em Edge e o pacote Windows com Godot 4.8.
+- [x] Medir as três vistas OpenGL com 16 chunks e conferir a consulta de raios Vulkan na RX 7600.
+- [ ] Retestar a captura original do jogador no mesmo save, uma sessão longa, monitores e dois PCs. Ver [regressão da Brisa](REGRESSAO_0.1.4_BRISA.md).
+
 ## Bosques e Forja · 26/12/2026
 
 - [x] Gerar o atlas, verificar as reduções e conferir os 340 slots em galeria, com teste da busca do leite e da categoria de ovos.

@@ -62,6 +62,7 @@ export function addActors({scene,camera,uniforms},world,people) {
     batch.count=0;
     batch.frustumCulled=false;
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    batch.layers.set(1);
     scene.add(batch);
     const root=new T.Object3D(),part=new T.Object3D(),matrix=new T.Matrix4(),ink=new T.Color();
     const residents=people.map(person=>new T.Vector3(...person.at).add(new T.Vector3(.5,0,.5)));

@@ -1,22 +1,25 @@
 import * as T from 'three';
 import cove from '../../assets/living/cove.json' with {type:'json'};
 import {solid} from './blocks.js';
+import {addAquatic} from './life.js';
 
 export const watchCount=mask=>(mask&1)+((mask>>1)&1)+((mask>>2)&1);
 
 export function addCove({scene,camera},world,state,{say,tr,commit}){
-    const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),128);
+    const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),128+(24+32+20+cove.shoal.length)*cove.parts.length);
+    const aquatic=addAquatic(world,cove,origin,box,state.aquatic_homes);
     const pivot=new T.Object3D(),piece=new T.Object3D(),matrix=new T.Matrix4(),ink=new T.Color();
     const pier=new T.Vector3(55.5,58,20.5),p=camera.position;
     const ray=new T.Vector3(),look=new T.Vector3(),cell=new T.Vector3();
     batch.frustumCulled=false;
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
     batch.visible=false;
+    batch.layers.set(1);
     scene.add(batch);
     let elapsed=0,clock=0,warm=0,hint=false,watch=0;
     function origin(x,y,z,yaw=0,pitch=0){
         pivot.position.set(x,y,z);
-        pivot.rotation.set(0,yaw,pitch);
+        pivot.rotation.set(pitch,yaw,0,'YXZ');
         pivot.updateMatrix();
     }
     function box(x,y,z,w,h,d,color,roll=0){
@@ -55,18 +58,6 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
             }
         });
         if(watch<=0)watch=.15;
-        if(!motion)return;
-        for(let i=0;i<6;i++){
-            const f=(clock*.24+i*.39)%1;
-            if(f>.28)continue;
-            const u=f/.28,x=49+i*1.85+u*3,z=11.8+Math.sin(i*7.1)*1.1;
-            if(world.block(Math.floor(x),56,Math.floor(z))!==23)continue;
-            origin(x,56.8+4.8*u*(1-u),z,0,Math.atan2(4.8*(1-2*u),3));
-            box(0,0,0,.58,.24,.21,0xfb883b);
-            box(-.32,0,0,.13,.35,.1,0xffd673);
-            box(-.06,0,0,.16,.25,.22,0xfff2ce);
-            box(.18,.04,.11,.054,.054,.054,0x211822);
-        }
     }
     return function tick(dt,animals,motion,lamps,day){
         elapsed+=dt;
@@ -74,7 +65,7 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
         const step=elapsed;
         elapsed=0;
         batch.visible=false;
-        if(p.distanceToSquared(pier)>46**2)return;
+        const nearPier=p.distanceToSquared(pier)<=112**2;
         batch.count=0;
         if(animals){
             if(!hint&&p.distanceToSquared(pier)<20&&state.turtles!==7){
@@ -82,10 +73,13 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
                 hint=true;
             }
             if(motion)clock+=step;
-            watch-=step;
-            swim(motion);
+            aquatic(p,step,clock,motion);
+            if(nearPier) {
+                watch-=step;
+                swim(motion);
+            }
         }
-        if(lamps&&!day&&state.turtles===7){
+        if(nearPier&&lamps&&!day&&state.turtles===7){
             warm+=step;
             for(let i=0;i<16;i++){
                 const f=(i*.618+warm*.032)%1;
