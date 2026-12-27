@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cuboterra · Mundo Vivo</title>
+<title>Cuboterra · O que espreita abaixo de nós?</title>
 <style>
 :root{--ink:#2b231b;--cream:#fff6d8;--gold:#ffc575;--mint:#c4da89;--s:clamp(34px,5.6vw,59px)}
 *{box-sizing:border-box}
@@ -137,7 +137,7 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <body>
 <canvas tabindex="0" aria-label="Mundo de Cuboterra"></canvas>
 <div id="screen">
-<div id="brand"><div><strong>CUBOTERRA</strong><small>MUNDO VIVO · 0.1.4</small></div></div>
+<div id="brand"><div><strong>CUBOTERRA</strong><small>O que espreita abaixo de nós?</small></div></div>
 <div id="status"><button id="trailKey">J · Rota das Lanternas</button><span id="stats">… FPS</span><button id="gear" aria-label="Opções" title="Opções (Esc)">⚙</button></div>
 <div id="aim"></div><div id="notice" hidden></div><pre id="debug" hidden></pre>
 <div id="location"><strong id="place"></strong><span id="coords"></span></div>
@@ -159,12 +159,13 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <div id="deals"></div><footer><small>Estoque renovado ao amanhecer.</small><button id="chat">Conversar</button><button id="back">Voltar</button></footer>
 </article></div>
 <div id="pause" hidden><article>
-<button id="resume">Continuar</button><small>CUBOTERRA &nbsp; / &nbsp; MUNDO VIVO</small><h1>Pausa</h1>
+<button id="resume">Continuar</button><small>CUBOTERRA &nbsp; / &nbsp; 0.1.5 · A GALERIA PERDIDA</small><h1>Pausa</h1>
 <div class="columns"><section><h2>Controles</h2>
 <p>WASD para andar, Espaço para pular, Ctrl para correr até parar. F ativa o voo. Suba com Espaço e desça com Shift.</p>
 <p>E · Inventário   /   K · Mão esquerda   /   Q · Usar</p>
-<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Mina</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button><button data-go="enseada">P · Enseada das Tartarugas</button></nav>
+<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Galeria Perdida</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button><button data-go="enseada">P · Enseada das Tartarugas</button></nav>
 <h2>Estatísticas</h2><div id="records"></div></section><section><h2>Opções</h2>
+<label>Sons da natureza<input id="sounds" type="checkbox" checked></label>
 <label>Criativo<input id="creativeMode" type="checkbox"></label>
 <label>Idioma<select id="lang"><option value="pt_BR">Português</option><option value="en">English</option><option value="es">Español</option><option value="zh_CN">简体中文</option></select></label>
 <label>Resolução das texturas<select id="textureSize"><option value="16">16 × 16</option><option value="32" selected>32 × 32</option><option value="64">64 × 64</option></select></label>
@@ -182,7 +183,7 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <label>Vento e movimento das nuvens<input type="checkbox" id="wind" checked></label>
 <label>121126<select id="worldSlot"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label><button id="save">Salvar</button></section></div>
 </article></div>
-<div id="loading"><article><small>CUBOTERRA &nbsp; / &nbsp; WEBGL 2</small><h1>Mundo Vivo</h1><div id="progress"><i></i></div><span id="loadText">Preparando as ilhas…</span></article></div>
+<div id="loading"><article><small>CUBOTERRA &nbsp; / &nbsp; WEBGL 2</small><h1>O que espreita abaixo de nós?</h1><div id="progress"><i></i></div><span id="loadText">Preparando as ilhas…</span></article></div>
 <!--bundle-->
 </body>
 </html>

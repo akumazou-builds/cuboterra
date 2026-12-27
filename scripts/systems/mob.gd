@@ -1,6 +1,6 @@
 extends Node3D
 const Feedback = preload("res://scripts/systems/mob_feedback.gd")
-## Inimigo noturno básico ("Sombra"): persegue o jogador, ataca corpo a corpo, recebe dano e morre.
+## Mineiro e arqueiro usam as mesmas peças, pivôs e cores da Web.
 ## Modelo voxel texturizado; movimento e colisão pela mesma física de voxels do jogador.
 
 signal died(mob)
@@ -41,7 +41,12 @@ void fragment() {
 """
 
 static var _shared_shader: Shader
-static var _mesh_by_tiles: Dictionary = {}
+const Parts = preload("res://scripts/systems/fauna_appearance.gd")
+const Bow = preload("res://scripts/voxel/bow_mesh.gd")
+static var MODELS: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/lost.json"))
+var _coat: StandardMaterial3D
+var _windup := 0.0
+var _breath := 0.0
 
 var world: Node3D = null
 var player: CharacterBody3D = null
@@ -117,71 +122,34 @@ func setup(p_manager: Node, p_world: Node3D, p_player: CharacterBody3D, p_damage
     _build_model()
 
 
-func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, tile: int, front: int = -1) -> void:
-    var instance := MeshInstance3D.new()
-    var key := Vector2i(tile, front)
-    if not _mesh_by_tiles.has(key):
-        _mesh_by_tiles[key] = Geo.cube_mesh(tile, tile, tile, 1.0, 0.0, front)
-    instance.mesh = _mesh_by_tiles[key]
-    instance.material_override = _material
-    instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    instance.position = offset
-    instance.scale = dimensions
-    parent.add_child(instance)
-
-
-func _limb(at: Vector3) -> Node3D:
-    var pivot := Node3D.new()
-    pivot.position = at
-    add_child(pivot)
-    return pivot
-
-
 func _build_model() -> void:
-    if _shared_shader == null:
-        _shared_shader = Shader.new()
-        _shared_shader.code = MOB_SHADER
-    _material = ShaderMaterial.new()
-    _material.shader = _shared_shader
-    _material.set_shader_parameter("atlas", Atlas.get_texture())
+    _coat = StandardMaterial3D.new()
+    _coat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    _coat.vertex_color_use_as_albedo = true
+    _coat.vertex_color_is_srgb = true
+    var model: Dictionary = MODELS.archer if skeleton else MODELS.miner
+    var builder := Parts.new()
+    for joint: String in model:
+        var pivot := Node3D.new()
+        var at: Array = model[joint][0]
+        pivot.position = Vector3(at[0],at[1],at[2])*.05
+        add_child(pivot)
+        _parts[joint] = pivot
+        for box: Array in model[joint][1]:
+            builder.add(pivot,Vector3(box[3],box[4],box[5])*.05,Vector3(box[0],box[1],box[2])*.05,Color(box[6]),-1)
+    builder.assemble(null,null,_coat)
     if skeleton:
-        _skeleton_model()
-        return
-    _box(self, Vector3(0.52, 0.63, 0.30), Vector3(0, 1.09, 0), Atlas.MOB_COAT, Atlas.MOB_COAT_FRONT)
-    _box(self, Vector3(0.45, 0.45, 0.42), Vector3(0, 1.65, -0.025), Atlas.MOB_SKIN, Atlas.MOB_FACE)
-    for side in [-1.0, 1.0]:
-        var suffix: String = "_l" if side < 0.0 else "_r"
-        var arm: Node3D = _limb(Vector3(side * 0.36, 1.39, 0))
-        _box(arm, Vector3(0.19, 0.44, 0.22), Vector3(0, -0.22, 0), Atlas.MOB_COAT)
-        _box(arm, Vector3(0.18, 0.23, 0.20), Vector3(0, -0.55, 0), Atlas.MOB_SKIN)
-        _parts["arm" + suffix] = arm
-        var leg: Node3D = _limb(Vector3(side * 0.135, 0.78, 0))
-        _box(leg, Vector3(0.25, 0.58, 0.25), Vector3(0, -0.29, 0), Atlas.MOB_CLOTH)
-        _box(leg, Vector3(0.24, 0.19, 0.32), Vector3(0, -0.68, -0.041), Atlas.MOB_BOOT)
-        _parts["leg" + suffix] = leg
-
-
-func _skeleton_model() -> void:
-    _box(self, Vector3(.43,.40,.40), Vector3(0,1.63,0), Atlas.SNOW)
-    _box(self, Vector3(.26,.09,.24), Vector3(0,1.41,-.07), Atlas.SAND)
-    _box(self, Vector3(.10,.63,.09), Vector3(0,1.09,.05), Atlas.SNOW)
-    for y in [.83, 1.04, 1.17, 1.30]:
-        _box(self, Vector3(.44,.076,.23),Vector3(0,y,0), Atlas.SNOW)
-    for side in [-1,1]:
-        var suffix := "_l" if side < 0 else "_r"
-        _box(self,Vector3(.103,.104,.025),Vector3(side*.10,1.63,-.203),Atlas.MOB_BOOT)
-        var arm := _limb(Vector3(side*.29,1.31,0))
-        var leg := _limb(Vector3(side*.13,.79,0))
-        _box(arm,Vector3(.10,.62,.11),Vector3(0,-.31,0),Atlas.SNOW)
-        _box(leg,Vector3(.11,.77,.12),Vector3(0,-.39,0),Atlas.SNOW)
-        _parts["arm"+suffix] = arm
-        _parts["leg"+suffix] = leg
-    _bow = MeshInstance3D.new()
-    _bow.mesh = Geo.item_mesh(Ids.BOW)
-    _bow.material_override = _material
-    _bow.scale = Vector3.ONE * 1.65
-    add_child(_bow)
-    _hold_bow(false,0.0)
+        if _shared_shader == null:
+            _shared_shader = Shader.new()
+            _shared_shader.code = MOB_SHADER
+        _material = ShaderMaterial.new()
+        _material.shader = _shared_shader
+        _material.set_shader_parameter("atlas", Atlas.get_texture())
+        _bow = MeshInstance3D.new()
+        _bow.material_override = _material
+        _bow.scale = Vector3.ONE * 1.65
+        add_child(_bow)
+        _hold_bow(false,0.0)
 
 
 func _hold_bow(aim: bool, swing: float) -> void:
@@ -190,6 +158,7 @@ func _hold_bow(aim: bool, swing: float) -> void:
     var kick := maxf(0.0,1.0-(BOW_INTERVAL-_attack_cd)/.24)
     hand.rotation = Vector3(1.53-kick*.13 if aim else .75+swing*.23,.35 if aim else .0,0)
     draw.rotation = Vector3(1.40 if aim else .38-swing*.45,-.92+kick*.27 if aim else .0,0)
+    _bow.mesh = Bow.mesh(_windup)
     _bow.position = hand.transform * Vector3(0,-.58,0)
     _bow.rotation = Vector3(0,-PI*.5,.08+kick*.11 if aim else -.38)
 
@@ -221,7 +190,9 @@ func _apply_tint() -> void:
     var color := Color(_light, _light, _light)
     if _hurt_t > 0.0:
         color = color.lerp(Color(1.0, 0.25, 0.2), 0.57)
-    _material.set_shader_parameter("tint", color)
+    _coat.albedo_color = color
+    if _material:
+        _material.set_shader_parameter("tint", color)
 
 
 func hurt(amount: float, from_pos: Vector3, impulse: float = 1.0) -> void:
@@ -229,6 +200,7 @@ func hurt(amount: float, from_pos: Vector3, impulse: float = 1.0) -> void:
         return
     hp -= amount
     _dirty_route = true
+    _windup = 0.0
     _hurt_t = 0.25
     var away: Vector3 = body.pos - from_pos
     away.y = 0.0
@@ -292,6 +264,7 @@ func _physics_process(delta: float) -> void:
     var target_position: Vector3 = prey.global_position if can_target else body.pos
     var target_id := prey.get_instance_id() if can_target else 0
     if target_id != _last_target_id:
+        _windup = 0.0
         _last_target_id=target_id
         _sense_from.y=-1024
         _aware_time=0.0
@@ -324,16 +297,24 @@ func _physics_process(delta: float) -> void:
         _strike_revision = world.terrain_revision
         _strike_clear = world.raycast(eyes, strike, strike.length(),true).is_empty()
     var can_strike := in_range and _strike_clear
+    if can_strike and _attack_cd <= 0.0:
+        _windup = minf(1.0,_windup+delta/(.8 if skeleton else .45)) if world.living else 1.0
+    else:
+        _windup = 0.0
     if chasing:
-        if not can_strike or dist > (9.0 if skeleton else reach_limit * .8):
+        if _windup > 0.0:
+            move_dir = Vector3.ZERO
+        elif not can_strike or dist > (9.0 if skeleton else reach_limit * .8):
             move_dir = _pursuit(delta, _last_seen)
         elif skeleton and (dist < 4.5 or _attack_cd > .32):
             move_dir = _reposition(flat,Vector3i(target_position.floor()))
-        if can_strike and _attack_cd <= 0.0:
+        if _windup >= 1.0:
+            _windup = 0.0
             _attack_cd = BOW_INTERVAL if skeleton else ATTACK_INTERVAL
             if skeleton:
                 _side = -_side
                 _move_cell.y = -1024
+                Sfx.ambient("bone",eyes,get_instance_id(),-5.0,650)
                 manager.trace_shot(eyes, eyes + strike)
             if prey == player:
                 player.take_damage(damage_amount,body.pos,3.2 if skeleton else 5.0)
@@ -383,7 +364,10 @@ func _physics_process(delta: float) -> void:
     if facing.length() > 0.05:
         yaw = lerp_angle(yaw, atan2(-facing.x, -facing.z), minf(1.0, 8.0 * delta))
         rotation.y = yaw
-    # animação simples dos membros
+    _breath += delta * 2.4
+    _parts.head.rotation.z = (.025 if skeleton else .12) + sin(_breath)*.035
+    _parts.jaw.position.y = 1.41 - absf(sin(_breath))*.013 - _windup*.053
+    _parts.head.rotation.x = -.16*_windup + .4*_hurt_t
     var traveled: Vector3 = body.pos - previous_position
     var spd: float = Vector2(traveled.x, traveled.z).length() / maxf(delta, 0.001)
     _walk_phase += spd * delta * 3.2
@@ -394,9 +378,9 @@ func _physics_process(delta: float) -> void:
     _parts["leg_l"].rotation.x = swing
     _parts["leg_r"].rotation.x = -swing
     _parts["arm_l"].rotation.x = reach - swing * 0.6
-    _parts["arm_r"].rotation.x = reach + swing * 0.6
+    _parts["arm_r"].rotation.x = reach*.78 + swing * 0.45 + 1.55*_windup
     if skeleton:
-        _hold_bow(can_strike,swing)
+        _hold_bow(_windup > 0.0 or _attack_cd > BOW_INTERVAL-.23,swing)
     _update_air(delta)
     if _dead:
         return

@@ -191,7 +191,7 @@ const LANDMARKS := {
     KEY_C: [Vector3(-46.5,32.001,-16.5),-.48,.04],
     KEY_R: [Vector3(8.5,65.001,11.5),-.095,.10],
     KEY_I: [Vector3(37.5,74.001,10.5),-1.45,-.16],
-    KEY_G: [Vector3(-48.5,32.001,-10.5),.278,.228],
+    KEY_G: [Vector3(-52.5,32.001,-11.5),PI/2,-.065],
     KEY_V: [Vector3(8.5,128,8.5),-1.31,-.46],
 }
 
@@ -211,6 +211,12 @@ func _visit_landmark(code: int) -> bool:
     if not LANDMARKS.has(code):
         return false
     var view: Array = LANDMARKS[code]
+    if code == KEY_G:
+        var floor_id: int = world.get_block(-53,31,-12)
+        if floor_id >= 0 and (floor_id != Ids.STONE or world.get_block(-53,32,-12) != Ids.AIR or world.get_block(-53,33,-12) != Ids.AIR or world.get_block(-57,32,-13) != Ids.TIMBER):
+            view = [Vector3(-48.5,32.001,-10.5),.278,.228]
+        else:
+            hud.add_message(tr("A Galeria Perdida • Siga os dormentes até o veio de ouro."),true)
     player.teleport(view[0])
     player.flying = spectator or code == KEY_V
     player.rotation.y = view[1]
@@ -897,6 +903,10 @@ func _build_systems() -> void:
         var life := preload("res://scripts/living/life.gd").new()
         add_child(life)
         life.setup(world, player.camera, sky)
+        var water_sound := preload("res://scripts/living/water_sound.gd").new()
+        water_sound.name = "WaterSound"
+        add_child(water_sound)
+        water_sound.setup(self)
         var meadow := preload("res://scripts/living/meadow.gd").new()
         add_child(meadow)
         meadow.setup(self)

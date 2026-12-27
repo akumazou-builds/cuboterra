@@ -14,7 +14,7 @@ func add(pivot: Node3D, size: Vector3, pos: Vector3, color: Color, tile: int) ->
     groups[pivot][int(tile >= 0)].append([size, pos, color if tile < 0 else Color.WHITE, tile])
 
 
-func assemble(atlas: Material, pivot_offset: Node3D = null) -> void:
+func assemble(atlas: Material, pivot_offset: Node3D = null, solid: Material = null) -> void:
     if not _solid:
         _solid = StandardMaterial3D.new()
         _solid.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -31,7 +31,7 @@ func assemble(atlas: Material, pivot_offset: Node3D = null) -> void:
                 _meshes[boxes] = _build(boxes, mode == 1)
             var part := MeshInstance3D.new()
             part.mesh = _meshes[boxes]
-            part.material_override = atlas if mode == 1 else _solid
+            part.material_override = atlas if mode == 1 else (solid if solid else _solid)
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             if pivot == pivot_offset:
                 part.position = -pivot.position

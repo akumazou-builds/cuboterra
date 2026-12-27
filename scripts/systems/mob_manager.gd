@@ -11,6 +11,9 @@ var dens := {}
 const MAX_MOBS := 8
 const SPAWN_DELAY := [0.0,12.0,8.0,5.5,3.5]
 const SPAWN_LIMIT := [0,4,6,7,MAX_MOBS]
+const SURFACE_ONLY := -1024
+const GALLERY := [Vector3i(-57,32,-10), Vector3i(-61,33,-12)]
+var _gallery_seen := 0
 var _spawn_timer := Timer.new()
 var natural_spawning := true
 var natural_monsters := true
@@ -64,6 +67,10 @@ func setup(p_world: Node3D, p_player: CharacterBody3D, p_drops: Node3D, p_sky: N
     _population_timer.one_shot = true
     add_child(_population_timer)
     _population_timer.timeout.connect(_refresh_population)
+    if world.living:
+        player.teleported.connect(_gallery_approach)
+        player.moved_cell.connect(_gallery_approach)
+        player.report_moved_cell = true
     world.surface_window_changed.connect(request_population)
     world.simulation_activated.connect(_active_chunk_added)
     world.simulation_deactivated.connect(_active_chunk_removed)
@@ -287,7 +294,7 @@ func _spawn_tick() -> void:
         return
     for attempt in range(3):
         var before := mobs.size()
-        _try_spawn(at.y if underground else -1)
+        _try_spawn(at.y if underground else SURFACE_ONLY)
         if mobs.size()>before:
             break
     _schedule_spawn()
@@ -305,6 +312,8 @@ func _refresh_population() -> void:
             mobs.remove_at(i)
         i -= 1
     _update_animals()
+    if world.living:
+        _gallery_approach(player.global_position)
     _schedule_spawn()
 
 
@@ -621,7 +630,30 @@ func try_lake_monster(point: Vector3, played: float) -> bool:
     return spawn_animal(Animal.Kind.NESS,point+Vector3.DOWN*1.5,{"persistent":true}) != null
 
 
-func _try_spawn(cave_y: int = -1) -> void:
+# Encontro local em colunas novas. Não repõe baixas ao cruzar a sala.
+func _gallery_approach(at: Vector3) -> void:
+    if _gallery_seen == 3 or player.frozen or player.spectator or not natural_spawning or not natural_monsters or difficulty == 0:
+        return
+    if at.distance_squared_to(Vector3(-58,32,-12)) > 12*12:
+        return
+    if world.get_block(-61,32,-14) != Ids.PLANKS or world.get_block(-57,32,-13) != Ids.TIMBER:
+        return
+    for i in GALLERY.size():
+        var cell: Vector3i = GALLERY[i]
+        if _gallery_seen & (1<<i) or mobs.size() >= SPAWN_LIMIT[difficulty]:
+            continue
+        if at.distance_squared_to(Vector3(cell)) < 4 or not world.is_simulation_active(cell.x,cell.z):
+            continue
+        if not world.is_solid(cell.x,cell.y-1,cell.z) or world.get_block(cell.x,cell.y,cell.z) != 0 or world.get_block(cell.x,cell.y+1,cell.z) != 0:
+            continue
+        if _place_hostile(cell,i == 1):
+            _gallery_seen |= 1<<i
+            mobs.back().rotation.y = -PI/2
+            mobs.back().yaw = -PI/2
+            mobs.back()._wander_t = 6.0
+
+
+func _try_spawn(cave_y: int = SURFACE_ONLY) -> void:
     if not natural_spawning or not natural_monsters or difficulty == 0 or player.frozen:
         return
     if mobs.size() >= SPAWN_LIMIT[difficulty]:
@@ -638,11 +670,11 @@ func _try_spawn(cave_y: int = -1) -> void:
             var chunk = world.chunks.get(Vector2i(cx,cz))
             if chunk==null or chunk.state!=1:
                 return
-    if cave_y >= 0:
+    if cave_y != SURFACE_ONLY:
         # No máximo 13 alturas próximas por tentativa, sem percorrer a coluna.
         for offset in [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6]:
             var cell := Vector3i(wx, cave_y + offset, wz)
-            if world.hostile_floor(wx, cell.y - 1, wz) and world.sky_light(cell) == 1 and world.allows_hostile_light(cell):
+            if world.hostile_floor(wx, cell.y - 1, wz) and world.allows_hostile_light(cell,1):
                 _place_hostile(cell, randf() < .3)
                 return
     if _night:

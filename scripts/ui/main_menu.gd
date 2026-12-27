@@ -12,7 +12,7 @@ const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
 const BIOME_SIZES := ["Normal · ~32 chunks", "Expandido · ~64 chunks"]
 const MENU_SEED := 121126
-const GAME_VERSION := "0.1.4"
+const GAME_VERSION := "0.1.5"
 var _version_label: Label
 
 var _world: Node3D = null
@@ -200,7 +200,7 @@ func _build_ui() -> void:
 
 
 func _refresh_locale() -> void:
-    _version_label.text = "Cuboterra %s · %s" % [GAME_VERSION,tr("Mundo Vivo")]
+    _version_label.text = "Cuboterra %s · %s" % [GAME_VERSION,"A Galeria Perdida"]
     for index in Ids.MODE_NAMES.size():
         _mode_opt.set_item_text(index, tr(Ids.MODE_NAMES[index]))
     for index in Ids.DIFFICULTY_NAMES.size():
@@ -267,7 +267,7 @@ func _build_main() -> Control:
     box.add_theme_constant_override("separation", 12)
     UI.place(box, 0.0, 0.5, 90.0, -235.0, 600.0, 235.0)
     box.add_child(TitleLogo.new())
-    var sub: Label = UI.label("Sobrevivência e construção em um mundo infinito de blocos", 17, UI.TEXT_DIM)
+    var sub: Label = UI.outlined(UI.label("O que espreita abaixo de nós?", 23, UI.AMBER), 4)
     box.add_child(sub)
     box.add_child(UI.spacer(22.0))
     box.add_child(_menu_button("Jogar", _on_play))

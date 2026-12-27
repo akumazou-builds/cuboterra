@@ -46,13 +46,19 @@ func _spot(i: int, p: Vector3, eye: Vector3) -> void:
     Sfx.play("open",-8.0)
 
 
-func _swim(eye: Vector3, motion: bool, scan: bool) -> void:
+static func wave_crossed(t: float, dt: float) -> bool:
+    return fposmod(t*5.,TAU) < dt*2.45
+
+
+func _swim(eye: Vector3, motion: bool, scan: bool, dt: float) -> void:
     for i: int in DATA.turtles.size():
         var a: Array = DATA.turtles[i]
         var t := _clock*.49+i*2.1
         var p := Vector3(a[1]+cos(t)*.94,56.99+sin(t*3)*.055,a[2]+sin(t)*1.16)
         if game.world.get_block(floori(p.x),56,floori(p.z))!=Ids.WATER or game.world.get_block(floori(p.x),57,floori(p.z))!=0:
             continue
+        if motion and wave_crossed(t,dt):
+            Sfx.ambient("turtle",p,get_instance_id(),-5.0,4000,.9+i*.07)
         if scan:
             _spot(i,p+Vector3.UP*.25,eye)
         _root = Transform3D(Basis(Vector3.UP,-t),p)
@@ -95,7 +101,7 @@ func _process(delta: float) -> void:
         if not _hint and eye.distance_squared_to(PIER)<20 and int(game.meta.get("turtles",0))!=7:
             game.hud.add_message(tr("No píer da ponte, mire nas três tartarugas."),true)
             _hint = true
-        _swim(eye,Settings.animate_animals,_watch<=0)
+        _swim(eye,Settings.animate_animals,_watch<=0,dt)
         if _watch<=0:
             _watch = .15
     if Settings.sky_lanterns and int(game.meta.get("turtles",0))==7 and game.sky.is_night():

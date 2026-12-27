@@ -50,7 +50,7 @@ function startMove(a,p,world,t,flee) {
 
 // Blocos coloridos de todas as figuras compartilham geometria, material
 // e uma única chamada de desenho. A pose é atualizada a 30 Hz.
-export function addActors({scene,camera,uniforms},world,people) {
+export function addActors({scene,camera,uniforms,cue},world,people) {
     const geo=new T.BoxGeometry();
     const tones=[];
     for(let i=0;i<geo.attributes.normal.count;i++) {
@@ -133,7 +133,9 @@ export function addActors({scene,camera,uniforms},world,people) {
             const f=Math.min(1,(t-start)/duration);
             a.pos.lerpVectors(from,end,f);
             a.pos.y+=arc*4*f*(1-f);
-            if(f>=1) {a.move=null;a.next=t+(a.bird?9:3)+a.phase%3;a.alert=t+.4}
+            if(f>=1) {
+                if(a.bird)cue?.('bird',a.pos.x,a.pos.y,a.pos.z,.91+(a.phase%5)*.04);
+                a.move=null;a.next=t+(a.bird?9:3)+a.phase%3;a.alert=t+.4}
         }
         const time=t+a.phase;
         origin(a.pos,a.yaw);

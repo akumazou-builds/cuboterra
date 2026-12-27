@@ -13,12 +13,16 @@ static func _solid(world: Node3D, p: Vector3i) -> bool:
 
 
 static func _clear(world: Node3D, p: Vector3i) -> bool:
-    return p.y > 0 and p.y < 128 and not _solid(world, p) and not _solid(world, p + Vector3i.UP)
+    if p.y <= 0 or p.y >= 128:
+        if not world.get("living") or not world.build_height(p.y) or not world.build_height(p.y+1):
+            return false
+    return not _solid(world, p) and not _solid(world, p + Vector3i.UP)
 
 
 static func _supported(world: Node3D, p: Vector3i) -> bool:
     var ground: int = world.get_block(p.x,p.y-1,p.z)
-    return preload("res://scripts/voxel/block_database.gd").is_solid_block(ground) and not Ids.is_water(world.get_block(p.x,p.y,p.z))
+    var feet: int = world.get_block(p.x,p.y,p.z)
+    return not Ids.is_lava(feet,p.y) and not Ids.is_lava(ground,p.y-1) and not Ids.is_water(feet) and preload("res://scripts/voxel/block_database.gd").is_solid_block(ground)
 
 static func stance(world: Node3D, body, at: Vector3) -> bool:
     var foot := Vector3i(at.floor())

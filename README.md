@@ -1,4 +1,12 @@
-# Cuboterra 0.1.4 · Mundo Vivo
+# Cuboterra 0.1.5 · O que espreita abaixo de nós?
+
+## Prévia 1 · A Galeria Perdida
+
+Crie um mundo **novo** na seed **121126**, no Criativo com monstros ligados e dificuldade Normal. Com **Alt+G**, siga as travessas de madeira. O mineiro está à esquerda, de capacete, e o arqueiro vigia a passagem sobre as tábuas. Equipe-se antes de usar `/gamemode survival`. Tente colocar a viga entre você e o arco enquanto o mineiro se aproxima. Atrás do ouro há mais minério.
+
+Use **Alt+P** e escute os peixes voltando à água. Mergulhe para ouvir a margem se afastar. Os novos sons usam o volume de efeitos. Na Web, use **G** e **P**. A primeira tecla ou clique libera o áudio. **Esc** abre a opção **Sons da natureza**.
+
+[Revisão do código](AUDITORIA_0.1.5.md) · [Testes, limites e desempenho](REGRESSAO_0.1.5.md)
 
 ## Brisa · 27/12/2026
 

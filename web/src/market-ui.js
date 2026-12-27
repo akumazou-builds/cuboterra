@@ -21,9 +21,9 @@ export function translateUI(changed) {
     function apply(){
         locale=$('lang').value;
         document.documentElement.lang=locale.replace('_','-');
-        document.title='Cuboterra · '+tr('Mundo Vivo');
-        $('brand').querySelector('small').textContent=tr('Mundo Vivo').toUpperCase()+' · 0.1.4';
-        $('pause').querySelector('small').textContent='CUBOTERRA  /  '+tr('Mundo Vivo').toUpperCase();
+        const subtitle=tr('O que espreita abaixo de nós?');
+        document.title='Cuboterra · '+subtitle;
+        $('pause').querySelector('small').textContent='CUBOTERRA  /  0.1.5 · '+tr('A Galeria Perdida').toUpperCase();
         for(const [node,prefix,word] of labels) node.textContent=prefix+tr(word);
         for(const [id,key] of [['gear','Opções'],['help','Ajuda']]) {
             $(id).title=tr(key);

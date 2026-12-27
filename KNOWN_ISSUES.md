@@ -1,5 +1,11 @@
 # Limitações e riscos
 
+## 0.1.5 · O que espreita abaixo de nós? · Prévia 1 · 27/12/2026
+
+- A galeria ocupa duas colunas da mina. Colunas já gravadas no Windows conservam os blocos, portanto um mundo antigo pode mostrar só parte da estrutura. No navegador a base se regenera sob as edições. Comece o teste em um mundo novo.
+- A dupla é controlada por sessão no Godot e por visita salva no HTML. A IA Web usa deslocamento simplificado, e sair da área pode remover os guardas. A edição Web não tem a simulação de esquilos.
+- Picos acima de 16,667 ms persistem no Godot. A mediana do píer Vulkan foi 211,3 FPS e uma série marcou 191,5. Testes curtos não medem estabilidade em sessão longa. A sonoridade nas caixas e em fones e as partidas em dois computadores precisam de teste humano. [Detalhes](REGRESSAO_0.1.5.md).
+
 ## Brisa · 27/12/2026
 
 - A aceleração Vulkan usa a geometria próxima de blocos e lâminas de água. A cor do reflexo só é recuperada se a profundidade coincidir com a da cena. Fora da tela, a aproximação de céu pode escurecer. Sem TLAS de animais, personagens ou partículas. A sombra local usa até oito fontes próximas, incluindo luz de mão. O caminho OpenGL usa profundidade em tela e céu para fluxos. Em WebGL há um espelho planar no nível do mar.

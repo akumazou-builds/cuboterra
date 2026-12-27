@@ -5,7 +5,7 @@ static var PLANS := _index_plans()
 
 static func _index_plans() -> Dictionary:
     var plans := {}
-    for path in ["res://assets/living/square.json","res://assets/living/trail_plan.json"]:
+    for path in ["res://assets/living/square.json","res://assets/living/trail_plan.json","res://assets/living/gallery_plan.json"]:
         var boxes: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
         for r: Array in boxes:
             for cx in range(int(r[0]) >> 4,(int(r[3]) >> 4) + 1):

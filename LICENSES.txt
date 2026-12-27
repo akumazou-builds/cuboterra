@@ -9,6 +9,10 @@ Os efeitos mob_groan, mob_groan_short, mob_die, mob_hurt e ness_call são adapta
 com filtros, alterações de duração e mixagem. Essas adaptações também são CC BY-SA 3.0.
 O zumbido vem de Mobs Animal. Os avisos originais e as fontes ficam em assets/audio/.
 
+Os sete efeitos de assets/audio/brisa/ foram gerados para o Cuboterra com o Sound da OpenAI.
+Água da margem, mergulho, peixe, tartaruga, ave, esquilo e ossos do arqueiro foram
+editados para uso no jogo em mono a 24 kHz. A versão Web usa seis deles, sem o esquilo.
+
 2) Godot Engine (incluída no executável exportado)
 Este jogo usa a Godot Engine, disponível sob a licença MIT:
 

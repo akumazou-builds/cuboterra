@@ -176,6 +176,9 @@ func _draw_animal(home: Dictionary, motion: bool) -> Vector3:
     if home.jump and motion:
         var jump: Dictionary = spec.jump
         var u := fposmod(_clock+home.phase*1.71,jump.cycle)/float(jump.duration)
+        if u >= 1.0 and home.get("airborne",false):
+            Sfx.ambient("fish",p,get_instance_id(),-7.0,800,[1.,1.24,.95,.82,1.38][kind])
+        home.airborne = u < 1.0
         if u < 1.:
             p.y += jump.height*4.*u*(1.-u)
             pitch = -.86*(1.-2.*u)*smoothstep(0.,.11,minf(u,1.-u))

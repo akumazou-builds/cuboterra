@@ -10,6 +10,7 @@ const ANIMAL_FILES := {
     "horse":["horse_select1","horse_idle2"], "sheep":["sheep_11","sheep_10"],
     "cow":["cattle_01","cattle_06"], "ox":["cattle_06","cattle_01"],
     "bee":["bee"], "ness":["ness_call"]}
+var _next_ambient := {}
 var _recordings: Dictionary = {}
 var _streams: Dictionary = {}
 var _players: Array = []
@@ -85,6 +86,8 @@ func _load_clips() -> void:
         _streams["hurt_" + species] = load("res://assets/audio/hurt_" + species + ".ogg")
     for name in ["mob_groan","mob_groan_short","mob_die","mob_hurt"]:
         _streams[name] = load("res://assets/audio/"+name+".ogg")
+    for cue in ["fish","turtle","squirrel","bird","dive","bone"]:
+        _streams[cue] = load("res://assets/audio/brisa/" + cue + ".wav")
     for clip_name in SfxData.CLIPS:
         var s := AudioStreamWAV.new()
         s.format = AudioStreamWAV.FORMAT_8_BITS
@@ -186,6 +189,18 @@ func _voice_for(source_id: int, reaction: bool) -> AudioStreamPlayer3D:
     if free_voice != null:
         return free_voice
     return oldest_idle if oldest_idle != null else oldest_hit
+
+
+# Nunca disputar o canal de uma reação a dano. Um intervalo por tipo de som.
+func ambient(clip: String, at: Vector3, source_id: int, db: float, interval_ms: int, pitch := 1.0) -> void:
+    var now := Time.get_ticks_msec()
+    if _playback_stopped or now < _next_ambient.get(clip,0):
+        return
+    var camera := get_viewport().get_camera_3d()
+    if not camera or camera.global_position.distance_squared_to(at) >= 225:
+        return
+    _next_ambient[clip] = now + interval_ms
+    _play_spatial(_streams[clip],at,source_id,false,db,pitch,15.0)
 
 
 func play_animal(clip: String, at: Vector3, reaction: bool = false, source_id: int = 0, scale: float = 1.0) -> void:

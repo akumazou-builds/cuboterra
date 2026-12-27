@@ -47,9 +47,12 @@ if (process.argv.includes('--bench')) {
     const sources=await Promise.all(['src/index.html','src/main.js','src/market-ui.js','src/blocks.js',
         'src/inventory.js','src/adventure.js','src/player.js','../assets/living/village.json',
         'src/trail.js','../assets/living/trail.json','src/cove.js','../assets/living/cove.json'].map(read));
+    const nature={};
+    for(const key of ['water','fish','turtle','bird','dive','bone'])
+        nature[key]=(await readFile('../assets/audio/brisa/'+key+'.wav')).toString('base64');
     const catalog=Object.fromEntries(Object.entries(translations).filter(([pt])=>sources.some(s=>s.includes(pt))));
     await page('index.html','src/index.html',await bundle('src/main.js',{CATALOG:catalog,
-        EXTRA_STRIP:extra,CANOPY_CODE:canopy,CANOPY_MASK:'data:image/png;base64,'+data.match(/const CANOPY_MASK := "([^"]+)"/)[1],
+        NATURE_AUDIO:nature,EXTRA_STRIP:extra,CANOPY_CODE:canopy,CANOPY_MASK:'data:image/png;base64,'+data.match(/const CANOPY_MASK := "([^"]+)"/)[1],
         WORKER_SOURCE:await bundle('src/worker.js'), ATLASES:atlases
     }));
 }

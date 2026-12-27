@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 // A fauna usa o lote da enseada. A semente da edição WebGL atual é 121126.
-export function addAquatic(world,cove,origin,box,released=[],inView=null) {
+export function addAquatic(world,cove,origin,box,released=[],inView=null,cue=null) {
     const homes=[];
     let scan=0,lastCount=-1;
     function openPool(index,x,y,z) {
@@ -84,6 +84,8 @@ export function addAquatic(world,cove,origin,box,released=[],inView=null) {
             if(home.jump&&motion){
                 const jump=cove.aquatic[index].jump;
                 const u=((clock+phase*1.71)%jump.cycle)/jump.duration;
+                if(u>=1&&home.airborne)cue?.('fish',x,height,z,[1,1.24,.95,.82,1.38][index]);
+                home.airborne=u<1;
                 if(u<1){
                     height+=jump.height*4*u*(1-u);
                     pitch=-.86*(1-2*u)*T.MathUtils.smoothstep(Math.min(u,1-u),0,.11);

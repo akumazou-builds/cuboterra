@@ -245,6 +245,7 @@ func _graze(delta: float) -> void:
                 carrying = world.set_block(nut.x,nut.y,nut.z,Ids.AIR)
                 if carrying:
                     _round += 1
+                    Sfx.ambient("squirrel",body.pos,get_instance_id(),-6.0,3000)
                 if carrying and not homeless:
                     _goal(door)
                 else:

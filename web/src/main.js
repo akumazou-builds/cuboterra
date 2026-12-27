@@ -1,3 +1,4 @@
+import {nature} from './nature.js';
 import {inventory,stack} from './inventory.js';
 import {readSave,writeSave,saveKey,demoLight} from './saves.js';
 import {adventure} from './adventure.js';
@@ -102,6 +103,9 @@ async function boot() {
     let saved,readonly=false;
     try{saved=readSave(key)}catch{readonly=true}
     const world=createWorld(stage,fail,saved?.edits);
+    const sounds=nature(camera,world,$('sounds'));
+    stage.cue=sounds.cue;
+    document.addEventListener('visibilitychange',()=>sounds.pause(paused));
     const player=createPlayer(stage,world);
     const life=addLife(stage,world);
     const p=camera.position;
@@ -121,7 +125,7 @@ async function boot() {
             if(readonly)throw Error();
             writeSave(key,{...state,collected:collecting,placed,seed:121126,version:1,slots,selected,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
                 location,flying:player.flying,free:[...market.creative],edits:[...world.edits],stalls:market.stalls,
-                villagers:actors.residents.map(v=>v.toArray()),enemies:game.enemies()});
+                villagers:actors.residents.map(v=>v.toArray()),enemies:game.enemies(),archers:game.archers()});
             if(manual)$('save').textContent=tr('Jogo salvo.');
         }catch{$('save').textContent=tr('Não foi possível salvar tudo. O jogo vai tentar novamente.')}
     }
@@ -131,7 +135,7 @@ async function boot() {
     $('worldSlot').value=query.get('slot')||'1';
     $('worldSlot').onchange=()=>{save();query.set('slot',$('worldSlot').value);window.location.search=query.toString()};
     function bag(open,id=0,pos=''){
-        paused=open;player.keys.clear();$('inventory').hidden=!open;
+        paused=open;sounds.pause(paused);player.keys.clear();$('inventory').hidden=!open;
         $('creativeItems').hidden=!open||!state.creative||id!==0;
         $('clearPrompt').hidden=true;
         $('clearBag').hidden=false;
@@ -183,14 +187,14 @@ async function boot() {
     state.turtles=saved?.turtles??0;
     const cove=addCove(stage,world,state,{say,tr,commit:save});
     const trail=addTrail(stage,world,state,inv,{say,tr,commit(){refreshBag();save()},pause(open){
-        paused=open;
+        paused=open;sounds.pause(paused);
         player.keys.clear();
         if(open&&document.pointerLockElement) document.exitPointerLock();
         if(!open)lock();
     }});
     $('trailKey').onclick=()=>{if(playing&&!paused)trail.open()};
     const panel=merchantPanel(market,icon,state,open=>{
-        paused=open;
+        paused=open;sounds.pause(paused);
         player.keys.clear();
         if(open && document.pointerLockElement) document.exitPointerLock();
         if(!open){refreshBag();select(selected);lock()}
@@ -250,7 +254,7 @@ async function boot() {
     }
     function pause(value) {
         if(value)records();
-        paused=value;
+        paused=value;sounds.pause(paused);
         $('pause').hidden=!paused;
         player.keys.clear();
         if (paused && document.pointerLockElement) document.exitPointerLock();
@@ -412,6 +416,7 @@ async function boot() {
         if(uniforms.wind.value) uniforms.cloudTime.value+=dt;
         uniforms.day.value+=(Number(day)-uniforms.day.value)*Math.min(1,dt*4);
         uniforms.waterline.value=Number(world.block(Math.floor(p.x),Math.floor(p.y),Math.floor(p.z))===23);
+        sounds.update(!!uniforms.waterline.value);
         uniforms.depth.value=Math.min(1,Math.max(0,(61-p.y)/16));
         life(uniforms.clock.value,activeLife,$('animals').checked);
         trail.tick(dt,$('sails').checked);

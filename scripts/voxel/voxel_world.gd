@@ -1260,8 +1260,8 @@ func sky_light(cell: Vector3i) -> int:
 
 # O luar e a borda iluminada por uma tocha podem marcar 2 no F3.
 # A tocha continua protegendo a célula mesmo quando o céu tem o mesmo nível.
-func allows_hostile_light(cell: Vector3i) -> bool:
-    return light_level >= 0.0 and sky_light(cell) <= 2 and emitter_light(cell) == 1
+func allows_hostile_light(cell: Vector3i, ceiling := 2) -> bool:
+    return light_level >= 0.0 and sky_light(cell) <= ceiling and emitter_light(cell) == 1
 
 
 func emitter_light(cell: Vector3i) -> int:
@@ -1288,7 +1288,7 @@ func hostile_spawn_y(wx: int, wz: int) -> int:
 
 
 func hostile_floor(wx: int, y: int, wz: int) -> bool:
-    if y < 2 or y > 125:
+    if y < (Volume.LOW + 2 if living else 2) or y > (Volume.HIGH - 2 if living else 125):
         return false
     var floor_id: int = get_block(wx, y, wz)
     if floor_id not in [Ids.GRASS, Ids.DIRT, Ids.STONE, Ids.GRAVEL, Ids.SAND, Ids.SANDSTONE, Ids.SNOW, Ids.MYCELIUM]:

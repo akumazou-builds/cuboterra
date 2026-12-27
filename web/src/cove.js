@@ -5,7 +5,7 @@ import {addAquatic} from './life.js';
 
 export const watchCount=mask=>(mask&1)+((mask>>1)&1)+((mask>>2)&1);
 
-export function addCove({scene,camera},world,state,{say,tr,commit}){
+export function addCove({scene,camera,cue},world,state,{say,tr,commit}){
     const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),128+(24+32+20+cove.shoal.length)*cove.parts.length);
     const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere();
     // Apenas o lote visual usa a câmera. A simulação dos ovos e o diário continuam ativos.
@@ -14,7 +14,7 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
         bounds.radius=4;
         return frustum.intersectsSphere(bounds);
     }
-    const aquatic=addAquatic(world,cove,origin,box,state.aquatic_homes,inView);
+    const aquatic=addAquatic(world,cove,origin,box,state.aquatic_homes,inView,cue);
     const pivot=new T.Object3D(),piece=new T.Object3D(),matrix=new T.Matrix4();
     const pier=new T.Vector3(55.5,58,20.5),p=camera.position;
     const ray=new T.Vector3(),look=new T.Vector3(),cell=new T.Vector3();
@@ -55,11 +55,12 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
             tr(cove.turtles[i][0])+'   ·   '+watchCount(state.turtles)+' / 3');
         commit();
     }
-    function swim(motion){
+    function swim(motion,step){
         cove.turtles.forEach(([,cx,cz,shell,light],i)=>{
             const t=clock*.49+i*2.1,x=cx+Math.cos(t)*.94,z=cz+Math.sin(t)*1.16;
             if(world.block(Math.floor(x),56,Math.floor(z))!==23||world.block(Math.floor(x),57,Math.floor(z)))return;
             origin(x,56.99+Math.sin(t*3)*.055,z,-t);
+            if(motion&&(t*5)%(Math.PI*2)<step*2.45)cue?.('turtle',x,57,z,.9+i*.07);
             if(watch<=0)spot(i);
             const wave=motion?Math.sin(t*5)*.5:0;
             for(const [a,b,c,w,h,d,tint,side=0] of cove.parts){
@@ -88,7 +89,7 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
             aquatic(p,step,clock,motion);
             if(nearPier) {
                 watch-=step;
-                swim(motion);
+                swim(motion,step);
             }
         }
         if(nearPier&&lamps&&!day&&state.turtles===7){

@@ -1,5 +1,12 @@
 # Verificações da build
 
+## 0.1.5 · O que espreita abaixo de nós? · Prévia 1 · 27/12/2026
+
+- [x] Conferir 24 amostras de terreno nos dois motores, 347 entradas, 230 receitas e as 366 células do atlas em 64, 32 e 16 px.
+- [x] Exercitar mundos temporários, inventário, combate, ovos, fauna, áudio por evento, gravação e recarga. Testar HTML independente e pacote Windows.
+- [x] Medir a rota da Brisa em OpenGL, Vulkan com ray query e Edge. Registrar memória, P95 e picos. Testar dois processos em 127.0.0.1.
+- [ ] Validar som em caixas e fones, jogo prolongado e LAN em dois PCs. [Evidências](REGRESSAO_0.1.5.md).
+
 ## Brisa · 27/12/2026
 
 - [x] Recriar o atlas e verificar as reduções de 64 para 32 e 16, as 347 entradas e o contrato de IDs.

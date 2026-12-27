@@ -15,3 +15,31 @@ export const solid = id => !!id && id!==23 && id!==45 && !plant(id);
 export const leaf = id => id===16 || id===17 || id===56;
 export const key = (x,z) => x+','+z;
 export const blockIndex = (x,y,z,min) => (y-min)*256+(z&15)*16+(x&15);
+
+// Primeiro bloco aceito ao longo do raio. Um segmento usa direção = fim - início e limite 1.
+export function firstBlock(world,start,direction,limit,accept,includeOrigin=false) {
+    const cells=[Math.floor(start.x),Math.floor(start.y),Math.floor(start.z)];
+    if(includeOrigin){
+        const id=world.block(...cells);
+        if(accept(id))return {cells,id};
+    }
+    const sign=[],next=[],stride=[];
+    for(let i=0;i<3;i++){
+        const d=direction.getComponent(i);
+        sign[i]=Math.sign(d);
+        stride[i]=1/Math.abs(d);
+        next[i]=d?(cells[i]+Number(d>0)-start.getComponent(i))/d:Infinity;
+    }
+    for(;;){
+        const axis=next[0]<next[1]?(next[0]<next[2]?0:2):(next[1]<next[2]?1:2);
+        if(next[axis]>limit)return;
+        cells[axis]+=sign[axis];
+        next[axis]+=stride[axis];
+        const id=world.block(...cells);
+        if(accept(id)){
+            const previous=cells.slice();
+            previous[axis]-=sign[axis];
+            return {cells,previous,id};
+        }
+    }
+}

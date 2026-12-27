@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · O que espreita abaixo de nós? · Prévia 1 · 27/12/2026
+
+- A Galeria Perdida acrescenta travessas, vigas para proteção e um veio de ouro atrás de um zumbi mineiro e de um esqueleto arqueiro. O braço erguido e o arco em posição avisam antes do dano.
+- A água se aproxima da margem e fica abafada no mergulho. Peixes, tartarugas, pássaros, esquilos e o arqueiro ganharam som nos eventos de animação ou ação.
+- Recarga de colunas gravadas, montagem de duelos, grupos de fauna e iluminação revisados antes da expansão. [Medições da limpeza](AUDITORIA_0.1.5.md) e [comparação com a Brisa](REGRESSAO_0.1.5.md).
+
 ## 0.1.4 · Mundo Vivo · Brisa · 27/12/2026
 
 - O píer ganhou 28 animais além das três tartarugas do diário. Nado e salto contínuos, ovos aquáticos, filhotes visíveis de longe e famílias naturais fora da enseada.

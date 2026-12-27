@@ -1,4 +1,10 @@
-# Cuboterra 0.1.4 · Mundo Vivo
+# Cuboterra 0.1.5 · O que espreita abaixo de nós?
+
+## Prévia 1 · A Galeria Perdida · 27/12/2026
+
+A branch local dev/0.1.5 parte da Brisa ff37123. [A auditoria](AUDITORIA_0.1.5.md) foi separada no commit 4550b00. A galeria usa a lista de caixas em assets/living/gallery_plan.json na geração de colunas e o arquivo lost.json para as peças dos dois inimigos em ambos os motores. O ponto de referência é fixo, na mina do Mundo Vivo. Nenhum ID acrescentado. Aparecimento natural e navegação do Godot agora incluem alturas negativas. O encontro segue a dificuldade e a opção de monstros.
+
+Há sete WAV em assets/audio/brisa. A água é uma camada local por mundo. As outras seis amostras usam o gerenciador de efeitos. O HTML incorpora seis sons, sem o esquilo. A Web admite os campos opcionais archers e galleryVisited no mesmo formato de save v1. Consulte [regressão e paridade](REGRESSAO_0.1.5.md).
 
 ## Brisa · 27/12/2026
 

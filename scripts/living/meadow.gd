@@ -72,6 +72,7 @@ func _bird(i: int, eye: Vector3) -> void:
         var f := minf((_clock-b.start)/1.65,1.0)
         b.pos = _arc(b.from,b.end,f)
         if f>=1:
+            Sfx.ambient("bird",b.pos,get_instance_id(),-17.0,6000,.91+i*.04)
             b.end = Vector3.INF
             b.alert = _clock+.4
     elif _clock>=b.alert:

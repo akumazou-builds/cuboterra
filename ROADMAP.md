@@ -1,8 +1,13 @@
 # Próximos passos
 
-## Depois da Brisa
+## 0.1.5 · Depois da Galeria Perdida
 
-A fase 0.1.5 começa pela [regressão da Brisa](REGRESSAO_0.1.4_BRISA.md). Medir a enseada com e sem ray tracing, avaliar a diferença de tempo de quadro na paisagem aberta e conferir persistência em dois PCs. Definir com o jogador o próximo tema antes de expandir o catálogo.
+A primeira prévia já tem uma sala com duas ameaças, cobertura, minério e novos sons. [Resultados](REGRESSAO_0.1.5.md).
+
+1. Conferir a leitura da puxada do arco e a mistura de sons num combate real. Ajustar a frequência dos respingos com todo o cardume na tela. Fechar diferenças de retorno à galeria entre os motores.
+2. Medir os picos do Campo com marcadores de CPU, envio de malhas e luz. Repetir o píer com e sem ray tracing e rever o céu usado em reflexos fora da tela.
+3. Validar a colisão lateral do balão em vãos estreitos. Antes de permitir transportar ou espalhar lava, testar a interação com água, o limite de atualizações e a persistência dos dois lados de uma borda de chunk.
+4. Conferir persistência em dois PCs e o comportamento de colunas antigas ao lado de trechos novos. Só então ampliar a frequência dos encontros ou o catálogo.
 
 ## Depois de Bosques e Forja
 

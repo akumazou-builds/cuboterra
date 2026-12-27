@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { MIN_Y, MAX_Y } from './terrain.js';
-import { solid } from './blocks.js';
+import { solid,firstBlock } from './blocks.js';
 
 export const locations={
     enseada:[55.5,58.001,20.5,0,-.45,false,'Enseada das Tartarugas'],
@@ -10,7 +10,7 @@ export const locations={
     vila:[8.5,65.001,25.5,Math.PI,0,false,'Vila das Flores'],
     ilha:[37.5,74,10.5,-1.45,-.16,false,'Mirante das cerejeiras'],
     inicio:[8.5,65,11.5,-.095,.10,false,'Clareira da mina'],
-    mina:[-48.5,32,-10.5,.278,.228,false,'Galeria do cobre'],
+    mina:[-52.5,32,-11.5,Math.PI/2,-.065,false,'A Galeria Perdida'],
     voo:[8.5,128,8.5,-1.31,-.46,true,'Arquipélago']
 };
 export function createPlayer(stage,world) {
@@ -146,28 +146,13 @@ export function createPlayer(stage,world) {
     function target(includeWater=false) {
         cursor.visible=false;
         camera.getWorldDirection(direction);
-        const cells=[Math.floor(p.x),Math.floor(p.y),Math.floor(p.z)];
-        if(includeWater && world.block(...cells)===23)return {cells,id:23};
-        const sign=[],next=[],stride=[];
-        for(let i=0;i<3;i++) {
-            const d=direction.getComponent(i);
-            sign[i]=Math.sign(d);
-            stride[i]=1/Math.abs(d);
-            next[i]=d ? (cells[i]+(d>0?1:0)-p.getComponent(i))/d : Infinity;
+        const hit=firstBlock(world,p,direction,7,id=>id&&(id!==23||includeWater),includeWater);
+        if(hit?.previous){
+            const [x,y,z]=hit.cells;
+            cursor.position.set(x+.5,y+.5,z+.5);
+            cursor.visible=true;
         }
-        for(;;) {
-            const axis=next[0]<next[1] ? (next[0]<next[2]?0:2) : (next[1]<next[2]?1:2);
-            if(next[axis]>7) return;
-            const previous=cells.slice();
-            cells[axis]+=sign[axis];
-            next[axis]+=stride[axis];
-            const id=world.block(...cells);
-            if (id && (id!==23 || includeWater)) {
-                cursor.position.set(cells[0]+.5,cells[1]+.5,cells[2]+.5);
-                cursor.visible=true;
-                return {cells,previous,id};
-            }
-        }
+        return hit;
     }
     return {keys,visit,look,step,target,overlaps,inflate,get flying(){return flying},
         toggle(){flying=!flying;vy=0;return flying}};
