@@ -16,6 +16,25 @@ var failures := 0
 var game
 var id: String
 
+# As coordenadas das arenas destes ensaios são da geração CBT1.
+func legacy_fixture(save: Node) -> Dictionary:
+    var meta: Dictionary = save.load_meta(id)
+    meta.erase("living_layout")
+    meta.erase("spawn")
+    return meta
+
+
+func isolated_profile() -> bool:
+    var data := OS.get_environment("XDG_DATA_HOME").simplify_path()
+    var config := OS.get_environment("XDG_CONFIG_HOME").simplify_path()
+    var user := ProjectSettings.globalize_path("user://").simplify_path()
+    if not user.begins_with(data.trim_suffix("/") + "/"):
+        return false
+    if OS.get_name() == "Windows":
+        return data == config and data.get_file().begins_with("data-test015-") and data.get_base_dir().ends_with("/qa/perf")
+    return data.begins_with("/tmp/") and config.begins_with("/tmp/")
+
+
 func _initialize() -> void:
     run.call_deferred()
 

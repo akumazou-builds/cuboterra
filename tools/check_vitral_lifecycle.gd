@@ -100,17 +100,13 @@ func finish() -> void:
 
 
 func run() -> void:
-    var data := OS.get_environment("XDG_DATA_HOME").simplify_path()
-    var config := OS.get_environment("XDG_CONFIG_HOME").simplify_path()
-    var user := ProjectSettings.globalize_path("user://").simplify_path()
-    if not data.begins_with("/tmp/") or not config.begins_with("/tmp/") \
-            or not user.begins_with(data.trim_suffix("/") + "/"):
-        push_error("Use perfis XDG descartáveis em /tmp")
+    if not isolated_profile():
+        push_error("Use um perfil descartável isolado para o ensaio.")
         quit(1)
         return
     var save = root.get_node("SaveManager")
     id = save.create_world("Ciclo Vitral QA", SEED, Ids.MODE_SURVIVAL, 0, 5)
-    var meta: Dictionary = save.load_meta(id)
+    var meta := legacy_fixture(save)
     meta["difficulty"] = 0
     meta["difficulty_v2"] = true
     meta["player"] = {"pos":[ARRIVAL.x, ARRIVAL.y, ARRIVAL.z], "flying":false}

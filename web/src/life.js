@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 // A fauna usa o lote da enseada. A semente da edição WebGL atual é 121126.
-export function addAquatic(world,cove,origin,box,released=[]) {
+export function addAquatic(world,cove,origin,box,released=[],inView=null) {
     const homes=[];
     let scan=0,lastCount=-1;
     function openPool(index,x,y,z) {
@@ -71,6 +71,7 @@ export function addAquatic(world,cove,origin,box,released=[]) {
         scan-=dt;
         if(scan<=0||lastCount!==released.length) {refresh(eye);scan=1.2;}
         for(const home of homes) {
+            if(inView&&!inView(home))continue;
             const {index,phase,y}=home;
             const {pace,beat,rise,scale:base,parts}=cove.aquatic[index];
             const scale=base*(home.juvenile?.59:1);
@@ -81,9 +82,10 @@ export function addAquatic(world,cove,origin,box,released=[]) {
                 (!index&&solidAbove(Math.floor(x),y,Math.floor(z)))) continue;
             let height=y+(index?.64:.90)+Math.sin(t*2)*rise,pitch=0;
             if(home.jump&&motion){
-                const u=((clock+phase*1.71)%[0,6.1,7.3,5.75,9.8][index])/[0,.92,1.14,1.28,.66][index];
+                const jump=cove.aquatic[index].jump;
+                const u=((clock+phase*1.71)%jump.cycle)/jump.duration;
                 if(u<1){
-                    height+=[0,.93,1.14,1.29,.46][index]*4*u*(1-u);
+                    height+=jump.height*4*u*(1-u);
                     pitch=-.86*(1-2*u)*T.MathUtils.smoothstep(Math.min(u,1-u),0,.11);
                 }
             }
@@ -205,8 +207,8 @@ export function addLife({scene,camera,uniforms},world) {
             put(particles,day?1:.68,day?.68:.45,day?.8:.59);
         }
         for(const batch of [wings,particles]) {
-            batch.instanceMatrix.needsUpdate=true;
-            if(batch.instanceColor) batch.instanceColor.needsUpdate=true;
+            if(!batch.count)continue;
+            batch.instanceMatrix.needsUpdate=batch.instanceColor.needsUpdate=true;
         }
     };
 }

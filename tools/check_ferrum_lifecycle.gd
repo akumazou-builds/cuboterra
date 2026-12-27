@@ -63,17 +63,13 @@ func _finish() -> void:
 
 
 func run() -> void:
-    var data := OS.get_environment("XDG_DATA_HOME").simplify_path()
-    var config := OS.get_environment("XDG_CONFIG_HOME").simplify_path()
-    var user := ProjectSettings.globalize_path("user://").simplify_path()
-    if not data.begins_with("/tmp/") or not config.begins_with("/tmp/") \
-            or not user.begins_with(data.trim_suffix("/") + "/"):
-        verify(false, "use diretórios XDG descartáveis em /tmp")
+    if not isolated_profile():
+        push_error("Use um perfil descartável isolado para o ensaio.")
         quit(1)
         return
     var save = root.get_node("SaveManager")
     id = save.create_world("Ciclo Ferrúm QA", SEED, Ids.MODE_SURVIVAL, 0, 5)
-    var meta: Dictionary = save.load_meta(id)
+    var meta := legacy_fixture(save)
     var pre_lakes := "--pre-lakes" in OS.get_cmdline_user_args()
     if pre_lakes:
         meta.erase("silent_lakes_layout")

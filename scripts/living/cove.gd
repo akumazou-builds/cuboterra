@@ -1,4 +1,4 @@
-extends MultiMeshInstance3D
+extends "res://scripts/living/fauna_batch.gd"
 ## Fauna costeira de observação. Um lote local, sem corpos físicos extras.
 const Ids = preload("res://scripts/core/ids.gd")
 static var DATA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/cove.json"))
@@ -8,26 +8,13 @@ var _elapsed := 0.0
 var _clock := 0.0
 var _watch := 0.0
 var _warm := 0.0
-var _count := 0
-var _root := Transform3D.IDENTITY
 var _colors: Array[Array] = []
 var _hint := false
 
 
 func setup(session: Node) -> void:
     game = session
-    multimesh = MultiMesh.new()
-    multimesh.transform_format = MultiMesh.TRANSFORM_3D
-    multimesh.use_colors = true
-    multimesh.mesh = BoxMesh.new()
-    multimesh.instance_count = 128
-    multimesh.visible_instance_count = 0
-    cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    var mat := StandardMaterial3D.new()
-    mat.vertex_color_use_as_albedo = true
-    mat.vertex_color_is_srgb = true
-    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    material_override = mat
+    _setup_batch(128, true)
     for animal: Array in DATA.turtles:
         var palette := []
         for part: Array in DATA.parts:
@@ -37,13 +24,6 @@ func setup(session: Node) -> void:
 
 static func count(mask: int) -> int:
     return (mask&1)+((mask>>1)&1)+((mask>>2)&1)
-
-
-func _box(p: Vector3, size: Vector3, tint: Color, roll := 0.0) -> void:
-    var basis := Basis(Vector3.BACK,roll)*Basis.from_scale(size)
-    multimesh.set_instance_transform(_count,_root*Transform3D(basis,p))
-    multimesh.set_instance_color(_count,tint)
-    _count += 1
 
 
 func _spot(i: int, p: Vector3, eye: Vector3) -> void:

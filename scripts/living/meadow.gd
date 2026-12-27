@@ -1,4 +1,4 @@
-extends MultiMeshInstance3D
+extends "res://scripts/living/fauna_batch.gd"
 ## Pequena fauna ambiente. Um único lote de cubos a 30 Hz.
 const Perch := [Vector2i(5,4),Vector2i(11,3),Vector2i(10,26),Vector2i(5,30),Vector2i(35,12),Vector2i(75,39)]
 const Rabbit := [Vector2i(3,5),Vector2i(14,4),Vector2i(12,27),Vector2i(6,34),Vector2i(32,10)]
@@ -8,24 +8,12 @@ var game: Node
 var birds: Array[Dictionary] = []
 var _clock := 0.0
 var _elapsed := 0.0
-var _count := 0
-var _root := Transform3D.IDENTITY
 var _next_rabbit := 0.0
 
 
 func setup(session: Node) -> void:
     game = session
-    multimesh = MultiMesh.new()
-    multimesh.transform_format = MultiMesh.TRANSFORM_3D
-    multimesh.use_colors = true
-    multimesh.mesh = BoxMesh.new()
-    multimesh.instance_count = 128
-    multimesh.visible_instance_count = 0
-    cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    var mat := StandardMaterial3D.new()
-    mat.vertex_color_use_as_albedo = true
-    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    material_override = mat
+    _setup_batch(128, false)
     for i in Perch.size():
         birds.append({"pos":Vector3.INF,"end":Vector3.INF,"from":Vector3.INF,
             "yaw":i*2.33,"next":i*.8,"start":-2.0,"alert":0.0})
@@ -68,13 +56,6 @@ func _fly(b: Dictionary, home: Vector2i, eye: Vector3, flee: bool) -> void:
 
 static func _arc(a: Vector3,b: Vector3,t: float) -> Vector3:
     return a.lerp(b,t)+Vector3.UP*(9.2*t*(1.0-t))
-
-
-func _box(p: Vector3, size: Vector3, color: Color, roll := 0.0) -> void:
-    var basis := Basis(Vector3.BACK,roll)*Basis.from_scale(size)
-    multimesh.set_instance_transform(_count,_root*Transform3D(basis,p))
-    multimesh.set_instance_color(_count,color)
-    _count += 1
 
 
 func _bird(i: int, eye: Vector3) -> void:

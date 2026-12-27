@@ -9,17 +9,15 @@ const RewardSite = preload("res://scripts/voxel/ferrum_reward_site.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 
 
+const LABEL_COLOR := Color("#f4cf9e")
+
+
 func setup(owner_game: Node3D) -> void:
     game = owner_game
     world = game.world
     game.root_grotto.rust_entered.connect(_on_enter)
     game.root_grotto.rust_exited.connect(_on_leave)
-    world.simulation_activated.connect(_on_chunk)
-    world.simulation_deactivated.connect(_on_chunk_off)
-    world.block_changed.connect(_on_block)
-    game.player.moved_cell.connect(_update_duel)
-    game.player.teleported.connect(_update_duel)
-    game.stats.died.connect(_on_player_died)
+    _connect_duel()
 
 
 func _terrain_changed(cell: Vector3i) -> void:
@@ -61,7 +59,7 @@ func _make_pedestal() -> void:
     knob.position.y = 0.22
     knob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     pedestal.add_child(knob)
-    pedestal.add_child(_label(tr("Ferrúm\nBotão direito para desafiar"), 0.84, 36))
+    pedestal.add_child(_label(tr("Ferrúm\nBotão direito para desafiar"), 0.84, 36, LABEL_COLOR))
     add_child(pedestal)
 
 
@@ -88,12 +86,8 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
 
 
 func _summon() -> void:
-    _remove_pedestal()
     var actor := Boss.new()
-    actor.creative_practice = creative_practice
-    boss = actor
-    actor.position = arena.boss
-    add_child(actor)
+    _place_boss(actor)
     var facing: Vector3 = arena.pedestal - arena.boss
     facing.y = 0.0
     if not facing.is_zero_approx():
@@ -104,49 +98,8 @@ func _summon() -> void:
     actor.telegraph.connect(_on_telegraph.bind(actor))
     actor.impact_at.connect(_on_impact.bind(actor))
     actor.cleared.connect(_clear_pattern.bind(actor))
-    if not creative_practice:
-        actor.defeated.connect(_on_victory.bind(actor, current_region))
-    var label := _label("Ferrúm  %d/%d" % [ceili(actor.hp), Boss.MAX_HP], 2.48, 38)
-    actor.add_child(label)
-    actor.damaged.connect(func(_amount: float) -> void:
-        if boss == actor:
-            label.text = ("Ferrúm  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
-                if actor.hp > 0.0 else tr("Ferrúm derrotado")))
-    if not creative_practice:
-        game.mobs.encounter_actor = actor
-    _awake = false
-    _update_duel(game.player.global_position)
+    _start_duel(actor, _label("", 2.48, 38, LABEL_COLOR), "Ferrúm", int(Boss.MAX_HP), "Ferrúm derrotado")
     game.hud.add_message("Ferrúm despertou. Saia das placas numeradas e ataque depois do terceiro impacto!")
-
-
-func _label(text: String, height: float, size: int) -> Label3D:
-    var label := Label3D.new()
-    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
-    label.position.y = height
-    label.text = text
-    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    label.font_size = size
-    label.pixel_size = 0.008
-    label.modulate = Color("#f4cf9e")
-    return label
-
-
-func _update_duel(pos: Vector3) -> void:
-    if not is_instance_valid(boss) or boss.hp <= 0.0:
-        return
-    var wake := duel_bounds.has_point(pos)
-    if wake == _awake and wake == boss.is_physics_processing():
-        return
-    var actor := boss
-    _awake = wake
-    actor.set_active(wake)
-    if not wake and not _awake:
-        _clear_pattern(actor)
-
-
-func _pattern_owner(actor: Node3D, phase: StringName) -> bool:
-    return (is_instance_valid(actor) and boss == actor and _awake
-        and not actor.is_queued_for_deletion() and actor.hp > 0.0 and actor.phase == phase)
 
 
 func _on_telegraph(points: PackedVector3Array, radius: float, duration: float,
@@ -174,12 +127,6 @@ func _on_impact(index: int, point: Vector3, radius: float, actor: Node3D) -> voi
 func _clear_pattern(actor: Node3D) -> void:
     if boss == actor and is_instance_valid(warning):
         warning.clear()
-
-
-func _on_player_died() -> void:
-    if is_instance_valid(boss) and boss.hp > 0.0:
-        _clear_arena()
-        _refresh()
 
 
 func _on_victory(actor: Node3D, original_region: Vector2i) -> void:

@@ -50,6 +50,31 @@ float tile_lod(vec2 pixel_uv) {
 }
 """
 
+const LIGHT_CODE := """
+uniform vec4 portable = vec4(0.0);
+uniform float daylight = 1.0;
+uniform float ambient_min = 0.22;
+uniform int visual_style = 1;
+uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
+
+vec3 classic_light(vec3 texel, vec3 tint, vec3 light_data, float lamp, float wave) {
+    float sky = light_data.r * daylight;
+    if (visual_style == 0) {
+        return texel * mix(vec3(0.42),vec3(1.0),clamp(sky + lamp,0.0,1.0));
+    }
+    vec3 blk = vec3(lamp) * vec3(1.0, 0.80, 0.55);
+    vec3 lit = max(max(vec3(sky) * sky_tint, blk), vec3(ambient_min));
+    vec3 col = texel * tint * lit * mix(0.20, 1.0, light_data.b) * wave;
+    if (visual_style == 2) {
+        vec3 warm = vec3(1.08,1.02,0.92);
+        vec3 cool = vec3(0.84,0.93,1.10);
+        col = pow(max(col,vec3(0.0)),vec3(0.91)) * mix(cool,warm,clamp(sky,0.0,1.0));
+    }
+    return col;
+}
+
+"""
+
 const BIOME_CODE := """
 vec3 biome_tint(int id) {
     if (id == 1) { return vec3(0.80, 0.95, 0.72); }
@@ -102,13 +127,7 @@ vec3 filtered_sun(vec3 p, vec3 sun_dir, float t, float dist, float day) {
 }
 """
 const LEAF_TILES := [Atlas.LEAVES, Atlas.LEAVES_PINE, Atlas.MAPLE_AMBER, Atlas.MAPLE_SCARLET, Atlas.CHERRY_LEAVES]
-const OPAQUE_CODE := OPAQUE_HEADER + (LEAF_CODE % LEAF_TILES) + CANOPY_CODE + """
-uniform vec4 portable = vec4(0.0);
-uniform float daylight = 1.0;
-uniform float ambient_min = 0.22;
-uniform int visual_style = 1;
-uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
-
+const OPAQUE_CODE := OPAQUE_HEADER + LIGHT_CODE + (LEAF_CODE % LEAF_TILES) + CANOPY_CODE + """
 void vertex() {
     if (leaf_wind) {
         vec2 tiles = UV * vec2(16.,32.);
@@ -135,21 +154,10 @@ void fragment() {
     }
     int biome = int(COLOR.a * 32.0 + 0.5);
     int tid = biome >> 1;
-    vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
     float lamp = COLOR.g;
     if (portable.w > 0.0) {
         vec3 torch_offset = (INV_VIEW_MATRIX * vec4(VERTEX,1.0)).xyz - portable.xyz;
         lamp = max(lamp, 1.0 - length(torch_offset)*0.1);
-    }
-    vec3 blk = vec3(lamp) * vec3(1.0, 0.80, 0.55);
-    vec3 lit = max(max(sky, blk), vec3(ambient_min));
-    vec3 col = tex.rgb * biome_tint(tid) * lit * mix(0.20, 1.0, COLOR.b);
-    if (visual_style == 0) {
-        col = tex.rgb * mix(vec3(0.42),vec3(1.0),clamp(COLOR.r * daylight + lamp,0.0,1.0));
-    } else if (visual_style == 2) {
-        vec3 warm = vec3(1.08,1.02,0.92);
-        vec3 cool = vec3(0.84,0.93,1.10);
-        col = pow(max(col,vec3(0.0)),vec3(0.91)) * mix(cool,warm,clamp(COLOR.r * daylight,0.0,1.0));
     }
     if (living_world && visual_style > 0) {
         vec3 ray = mat3(INV_VIEW_MATRIX)*VERTEX;
@@ -173,7 +181,7 @@ void fragment() {
         if (canopy_light && tile == 0 && (biome & 1) == 1 && distance_to_eye < 36.) {
             light += filtered_sun(wp,living_sun,leaf_wind ? TIME : 0.,distance_to_eye,day);
         }
-        col = pow(max(vec3(0.),base*light*mix(.36,1.,COLOR.b)),vec3(.93));
+        vec3 col = pow(max(vec3(0.),base*light*mix(.36,1.,COLOR.b)),vec3(.93));
         if (tile == 28) { col = max(col,base); }
         if (tile == 365) {
             float pulse = sin(TIME*1.7+wp.x*2.1+wp.z*.86);
@@ -189,6 +197,7 @@ void fragment() {
         }
         ALBEDO = living_air(col,ray,depth,day);
     } else {
+        vec3 col = classic_light(tex.rgb, biome_tint(tid), COLOR.rgb, lamp, 1.0);
         ALBEDO = aerial(col, distance_to_eye);
     }
 }
@@ -270,13 +279,7 @@ vec3 water_trace(vec3 start, vec3 rd, mat4 proj, mat4 inv_proj, vec3 sky_color, 
 #endif
 """
 
-const TRANS_CODE := TRANS_HEADER + SAMPLE_CODE + LAKE_LIGHT + REFLECT_CODE + """
-uniform vec4 portable = vec4(0.0);
-uniform float daylight = 1.0;
-uniform float ambient_min = 0.22;
-uniform int visual_style = 1;
-uniform vec3 sky_tint = vec3(1.0, 1.0, 1.0);
-
+const TRANS_CODE := TRANS_HEADER + SAMPLE_CODE + LIGHT_CODE + LAKE_LIGHT + REFLECT_CODE + """
 void fragment() {
     // U negativo identifica um retângulo de água. Calcular as derivadas
     // antes de repetir o tile para não criar emendas nos mipmaps.
@@ -285,30 +288,7 @@ void fragment() {
     vec2 face_uv = vec2(-UV.x-1.0,UV.y);
     vec2 pixels = UV.x < 0.0 ? face_uv * (cell - 1.0) : UV * size_px;
     vec2 sample_uv = UV.x < 0.0 ? (vec2(11.0,1.0)*cell + vec2(0.5) + fract(face_uv)*(cell-1.0)) / size_px : UV;
-    vec4 tex = textureLod(atlas, sample_uv, tile_lod(pixels));
-    vec3 sky = vec3(COLOR.r * daylight) * sky_tint;
-    float lamp = COLOR.g;
-    if (portable.w > 0.0) {
-        vec3 torch_offset = (INV_VIEW_MATRIX * vec4(VERTEX,1.0)).xyz - portable.xyz;
-        lamp = max(lamp, 1.0 - length(torch_offset)*0.1);
-    }
-    vec3 blk = vec3(lamp) * vec3(1.0, 0.80, 0.55);
-    vec3 lit = max(max(sky, blk), vec3(ambient_min));
-    vec3 col = tex.rgb * lit * mix(0.20, 1.0, COLOR.b);
-    if (!living_world && animate_water && visual_style > 0 && COLOR.a < 0.7) {
-        vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-        float w = 0.5 + 0.5 * sin(TIME * 1.6 + wp.x * 1.7 + wp.z * 1.3);
-        col *= 0.88 + 0.22 * w;
-    }
-    if (visual_style == 0) {
-        col = tex.rgb * mix(vec3(0.42),vec3(1.0),clamp(COLOR.r * daylight + lamp,0.0,1.0));
-    } else if (visual_style == 2) {
-        vec3 warm = vec3(1.08,1.02,0.92);
-        vec3 cool = vec3(0.84,0.93,1.10);
-        col = pow(max(col,vec3(0.0)),vec3(0.91)) * mix(cool,warm,clamp(COLOR.r * daylight,0.0,1.0));
-    }
-    ALBEDO = aerial(col, length(VERTEX));
-    ALPHA = tex.a * COLOR.a;
+    float lod = tile_lod(pixels);
     if (living_world && visual_style > 0 && COLOR.a < .7) {
         vec3 ray = mat3(INV_VIEW_MATRIX)*VERTEX;
         vec3 direction = normalize(ray);
@@ -318,7 +298,7 @@ void fragment() {
         float ripple;
         float fresnel = pow(1.-abs(direction.y),3.);
         float day = clamp((daylight-.14)/.86,0.,1.);
-        col = lake_surface(wp,direction,px,t,day,fresnel,ripple);
+        vec3 col = lake_surface(wp,direction,px,t,day,fresnel,ripple);
 #ifdef WATER_REFLECTIONS
         vec3 face = cross(dFdx(wp),dFdy(wp));
         if (direction.y<-.001 && abs(face.y)>abs(face.x)+abs(face.z)) {
@@ -341,6 +321,22 @@ void fragment() {
 #endif
         ALBEDO = living_air(col,ray,0.,day);
         ALPHA = mix(.61,.90,fresnel);
+    } else {
+        vec4 tex = textureLod(atlas, sample_uv, lod);
+        float lamp = COLOR.g;
+        if (portable.w > 0.0) {
+            vec3 torch_offset = (INV_VIEW_MATRIX * vec4(VERTEX,1.0)).xyz - portable.xyz;
+            lamp = max(lamp, 1.0 - length(torch_offset)*0.1);
+        }
+        float wave = 1.0;
+        if (!living_world && animate_water && visual_style > 0 && COLOR.a < 0.7) {
+            vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+            float w = 0.5 + 0.5 * sin(TIME * 1.6 + wp.x * 1.7 + wp.z * 1.3);
+            wave = 0.88 + 0.22 * w;
+        }
+        vec3 col = classic_light(tex.rgb, vec3(1.0), COLOR.rgb, lamp, wave);
+        ALBEDO = aerial(col, length(VERTEX));
+        ALPHA = tex.a * COLOR.a;
     }
 }
 """

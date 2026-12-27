@@ -7,8 +7,15 @@ export const watchCount=mask=>(mask&1)+((mask>>1)&1)+((mask>>2)&1);
 
 export function addCove({scene,camera},world,state,{say,tr,commit}){
     const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),128+(24+32+20+cove.shoal.length)*cove.parts.length);
-    const aquatic=addAquatic(world,cove,origin,box,state.aquatic_homes);
-    const pivot=new T.Object3D(),piece=new T.Object3D(),matrix=new T.Matrix4(),ink=new T.Color();
+    const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere();
+    // Apenas o lote visual usa a câmera. A simulação dos ovos e o diário continuam ativos.
+    function inView(home){
+        bounds.center.set(home.x,home.y+1,home.z);
+        bounds.radius=4;
+        return frustum.intersectsSphere(bounds);
+    }
+    const aquatic=addAquatic(world,cove,origin,box,state.aquatic_homes,inView);
+    const pivot=new T.Object3D(),piece=new T.Object3D(),matrix=new T.Matrix4();
     const pier=new T.Vector3(55.5,58,20.5),p=camera.position;
     const ray=new T.Vector3(),look=new T.Vector3(),cell=new T.Vector3();
     batch.frustumCulled=false;
@@ -16,6 +23,7 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
     batch.visible=false;
     batch.layers.set(1);
     scene.add(batch);
+    const palette=new Map();
     let elapsed=0,clock=0,warm=0,hint=false,watch=0;
     function origin(x,y,z,yaw=0,pitch=0){
         pivot.position.set(x,y,z);
@@ -28,7 +36,8 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
         piece.rotation.z=roll;
         piece.updateMatrix();
         batch.setMatrixAt(batch.count,matrix.multiplyMatrices(pivot.matrix,piece.matrix));
-        batch.setColorAt(batch.count++,ink.set(color));
+        if(!palette.has(color)) palette.set(color,new T.Color(color));
+        batch.setColorAt(batch.count++,palette.get(color));
     }
     function spot(i){
         if(state.turtles&(1<<i))return;
@@ -52,8 +61,9 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
             if(world.block(Math.floor(x),56,Math.floor(z))!==23||world.block(Math.floor(x),57,Math.floor(z)))return;
             origin(x,56.99+Math.sin(t*3)*.055,z,-t);
             if(watch<=0)spot(i);
+            const wave=motion?Math.sin(t*5)*.5:0;
             for(const [a,b,c,w,h,d,tint,side=0] of cove.parts){
-                const roll=motion?side*Math.sin(t*5)*.5:0;
+                const roll=side*wave;
                 box(a,b+Math.abs(roll)*.19,c,w,h,d,tint==='shell'?shell:tint==='light'?light:tint,roll);
             }
         });
@@ -73,6 +83,8 @@ export function addCove({scene,camera},world,state,{say,tr,commit}){
                 hint=true;
             }
             if(motion)clock+=step;
+            camera.updateMatrixWorld();
+            frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
             aquatic(p,step,clock,motion);
             if(nearPier) {
                 watch-=step;

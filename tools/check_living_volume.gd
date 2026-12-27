@@ -50,6 +50,12 @@ func _run() -> void:
     var read := Chunk.new(0,0)
     read.living = Volume.new()
     check(read.living.load_column(read,121126,dir),"Reabrir")
+    check(read.living.floor_y == ch.living.floor_y,"Piso após recarga")
+    var terrain := preload("res://scripts/living/terrain.gd").new()
+    for pair in [Vector2i(0,-1),Vector2i(0,-2),Vector2i(-1,-3),Vector2i(-4,-1),Vector2i(5,2)]:
+        for seed_value in [121126, 0, -135]:
+            var generated := terrain.generate(pair.x,pair.y,seed_value)
+            check(terrain.saved_floors(pair.x,pair.y,seed_value) == generated.floor,"Piso de %s" % pair)
     read.scan_torches()
     check(Vector3i(1,-128,0) in read.torches,"Luz após recarga")
     check(read.living.blocks == ch.living.blocks and read.living.top == ch.living.top,"Conteúdo da coluna")

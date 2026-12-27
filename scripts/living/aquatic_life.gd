@@ -1,4 +1,4 @@
-extends MultiMeshInstance3D
+extends "res://scripts/living/fauna_batch.gd"
 ## Um lote para os moradores da água. Os ovos persistem pelo ponto de
 ## soltura, os naturais são reconstituídos da semente ao visitar a margem.
 const Ids = preload("res://scripts/core/ids.gd")
@@ -16,7 +16,6 @@ var _models: Array[Array] = []
 var _clock := 0.0
 var _elapsed := 0.0
 var _scan := 0.0
-var _count := 0
 
 
 func setup(session: Node) -> void:
@@ -42,18 +41,7 @@ func setup(session: Node) -> void:
             model.append([Vector3(r[0],r[1],r[2]),Basis.from_scale(Vector3(r[3],r[4],r[5])),Color(tint),tail,fin])
         largest = maxi(largest, model.size())
         _models.append(model)
-    multimesh = MultiMesh.new()
-    multimesh.transform_format = MultiMesh.TRANSFORM_3D
-    multimesh.use_colors = true
-    multimesh.mesh = BoxMesh.new()
-    multimesh.instance_count = (LIMIT + WILD_LIMIT + FAMILY_LIMIT + Cove.DATA.shoal.size()) * largest
-    multimesh.visible_instance_count = 0
-    cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    var mat := StandardMaterial3D.new()
-    mat.vertex_color_use_as_albedo = true
-    mat.vertex_color_is_srgb = true
-    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    material_override = mat
+    _setup_batch((LIMIT + WILD_LIMIT + FAMILY_LIMIT + Cove.DATA.shoal.size()) * largest, true)
     hide()
 
 
@@ -122,7 +110,8 @@ func _refresh(eye: Vector3) -> void:
             continue
         if not _wet(cell,row[0] == 0):
             # Uma região descarregada nunca desfaz a soltura.
-            if game.world.get_block(cell.x,cell.y,cell.z) >= 0 and not Ids.is_water(game.world.get_block(cell.x,cell.y,cell.z)):
+            var block: int = game.world.get_block(cell.x,cell.y,cell.z)
+            if block >= 0 and not Ids.is_water(block):
                 _homes.remove_at(i)
             continue
         _add(row[0],cell,i*2.39996,false)
@@ -185,12 +174,10 @@ func _draw_animal(home: Dictionary, motion: bool) -> Vector3:
     # direção da velocidade vertical e volta ao mesmo trajeto sem sumir.
     var pitch := 0.
     if home.jump and motion:
-        var duration: float = [0.,.92,1.14,1.28,.66][kind]
-        var height: float = [0.,.93,1.14,1.29,.46][kind]
-        var cycle: float = [0.,6.1,7.3,5.75,9.8][kind]
-        var u := fposmod(_clock+home.phase*1.71,cycle)/duration
+        var jump: Dictionary = spec.jump
+        var u := fposmod(_clock+home.phase*1.71,jump.cycle)/float(jump.duration)
         if u < 1.:
-            p.y += height*4.*u*(1.-u)
+            p.y += jump.height*4.*u*(1.-u)
             pitch = -.86*(1.-2.*u)*smoothstep(0.,.11,minf(u,1.-u))
     var size: float = spec.scale*(.59 if home.juvenile else 1.)
     var facing := Basis(Vector3.UP,-t)*Basis(Vector3.RIGHT,pitch)

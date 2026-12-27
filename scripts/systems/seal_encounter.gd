@@ -32,6 +32,72 @@ var _awake := false
 @abstract func _on_save_failed() -> void
 
 
+@abstract func _on_victory(actor: Node3D, original_region: Vector2i) -> void
+
+
+func _connect_duel() -> void:
+    world.simulation_activated.connect(_on_chunk)
+    world.simulation_deactivated.connect(_on_chunk_off)
+    world.block_changed.connect(_on_block)
+    game.player.moved_cell.connect(_update_duel)
+    game.player.teleported.connect(_update_duel)
+    game.stats.died.connect(_on_player_died)
+
+
+func _place_boss(actor: Node3D) -> void:
+    _remove_pedestal()
+    actor.creative_practice = creative_practice
+    boss = actor
+    actor.position = arena.boss
+    add_child(actor)
+
+
+func _label(text: String, height: float, size: int, tint: Color, pixel_size := 0.008) -> Label3D:
+    var label := Label3D.new()
+    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
+    label.position.y = height
+    label.text = text
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.font_size = size
+    label.pixel_size = pixel_size
+    label.modulate = tint
+    return label
+
+
+func _start_duel(actor: Node3D, label: Label3D, title: String, max_hp: int, defeat: String) -> void:
+    if not creative_practice:
+        actor.defeated.connect(_on_victory.bind(actor, current_region))
+    var format := title + "  %d/%d"
+    label.text = format % [ceili(actor.hp), max_hp]
+    actor.add_child(label)
+    actor.damaged.connect(func(_amount: float) -> void:
+        if boss == actor:
+            label.text = format % [ceili(actor.hp), max_hp] if actor.hp > 0.0 else tr(defeat))
+    if not creative_practice:
+        game.mobs.encounter_actor = actor
+    _awake = false
+    _update_duel(game.player.global_position)
+
+
+func _update_duel(pos: Vector3) -> void:
+    if not is_instance_valid(boss) or boss.hp <= 0.0:
+        return
+    var wake := duel_bounds.has_point(pos)
+    if wake == _awake and wake == boss.is_physics_processing():
+        return
+    var actor := boss
+    _awake = wake
+    actor.set_active(wake)
+    # Um sinal síncrono pode trocar o chefe ou reativar o duelo.
+    if not wake and not _awake and boss == actor and is_instance_valid(warning):
+        _reset_pattern(warning)
+
+
+func _pattern_owner(actor: Node3D, phase: StringName) -> bool:
+    return (is_instance_valid(actor) and boss == actor and _awake
+        and not actor.is_queued_for_deletion() and actor.hp > 0.0 and actor.phase == phase)
+
+
 func _room_center() -> Vector3i:
     return _room.center
 

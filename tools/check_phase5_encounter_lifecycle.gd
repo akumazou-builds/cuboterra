@@ -168,12 +168,8 @@ func finish() -> void:
 
 
 func run() -> void:
-    var data := OS.get_environment("XDG_DATA_HOME").simplify_path()
-    var config := OS.get_environment("XDG_CONFIG_HOME").simplify_path()
-    var user := ProjectSettings.globalize_path("user://").simplify_path()
-    if not data.begins_with("/tmp/") or not config.begins_with("/tmp/") \
-            or not user.begins_with(data.trim_suffix("/") + "/"):
-        push_error("Use XDG_DATA_HOME e XDG_CONFIG_HOME novos sob /tmp.")
+    if not isolated_profile():
+        push_error("Use um perfil descartável isolado para o ensaio.")
         quit(1)
         return
 
@@ -185,7 +181,7 @@ func run() -> void:
     var map := Plan.generate(SEED, REGION)
     var entry: Vector3i = layout.entry
     var initial := feet(entry)
-    var meta: Dictionary = save.load_meta(id)
+    var meta := legacy_fixture(save)
     meta["player"] = {"pos": [initial.x, initial.y, initial.z], "flying": false}
     if not tested(not id.is_empty() and save.save_meta(id, meta) and await open_world() and check_mode(),
             "mundo único descartável em sobrevivência CBT1, sem voo"):

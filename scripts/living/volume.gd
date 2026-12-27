@@ -27,16 +27,18 @@ func load_column(ch, seed_value: int, dir: String) -> bool:
             loaded = blocks.size()==Terrain.VOLUME
         if not loaded:
             ch.storage_error = ERR_FILE_CORRUPT
-    var terrain := Terrain.new().generate(ch.cx,ch.cz,seed_value)
-    floor_y = terrain.floor
-    top = terrain.top
     if loaded:
+        floor_y = Terrain.new().saved_floors(ch.cx,ch.cz,seed_value)
+        top.resize(256)
         for col in 256:
             var y := HIGH
             while y>LOW and not blocks[OFFSET+col+(y<<8)]:
                 y -= 1
             top[col] = y
     else:
+        var terrain := Terrain.new().generate(ch.cx,ch.cz,seed_value)
+        floor_y = terrain.floor
+        top = terrain.top
         blocks = terrain.blocks
     highest = max_column(top)
     ch.allocate()

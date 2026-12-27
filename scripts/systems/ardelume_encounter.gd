@@ -9,17 +9,15 @@ const RewardSite = preload("res://scripts/voxel/ardelume_reward_site.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 
 
+const LABEL_COLOR := Color("#ffd19a")
+
+
 func setup(owner_game: Node3D) -> void:
     game = owner_game
     world = game.world
     game.root_grotto.furnace_entered.connect(_on_enter)
     game.root_grotto.furnace_exited.connect(_on_leave)
-    world.simulation_activated.connect(_on_chunk)
-    world.simulation_deactivated.connect(_on_chunk_off)
-    world.block_changed.connect(_on_block)
-    game.player.moved_cell.connect(_update_duel)
-    game.player.teleported.connect(_update_duel)
-    game.stats.died.connect(_on_player_died)
+    _connect_duel()
 
 
 func _terrain_changed(cell: Vector3i) -> void:
@@ -61,7 +59,7 @@ func _make_pedestal() -> void:
     knob.position.y = 0.22
     knob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     pedestal.add_child(knob)
-    pedestal.add_child(_label(tr("Ardelume\nBotão direito para desafiar"), 0.84, 36))
+    pedestal.add_child(_label(tr("Ardelume\nBotão direito para desafiar"), 0.84, 36, LABEL_COLOR))
     add_child(pedestal)
 
 
@@ -88,12 +86,8 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
 
 
 func _summon() -> void:
-    _remove_pedestal()
     var actor := Boss.new()
-    actor.creative_practice = creative_practice
-    boss = actor
-    actor.position = arena.boss
-    add_child(actor)
+    _place_boss(actor)
     var facing: Vector3 = arena.fan_axis
     facing.y = 0.0
     if not facing.is_zero_approx():
@@ -104,54 +98,13 @@ func _summon() -> void:
     actor.telegraph.connect(_on_telegraph.bind(actor))
     actor.sweep_advanced.connect(_on_sweep.bind(actor))
     actor.cleared.connect(_clear_fan.bind(actor))
-    if not creative_practice:
-        actor.defeated.connect(_on_victory.bind(actor, current_region))
-    var label := _label("Ardelume  %d/%d" % [ceili(actor.hp), Boss.MAX_HP], 1.98, 38)
-    actor.add_child(label)
-    actor.damaged.connect(func(_amount: float) -> void:
-        if boss == actor:
-            label.text = ("Ardelume  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
-                if actor.hp > 0.0 else tr("Ardelume derrotado")))
-    if not creative_practice:
-        game.mobs.encounter_actor = actor
-    _awake = false
-    _update_duel(game.player.global_position)
+    _start_duel(actor, _label("", 1.98, 38, LABEL_COLOR), "Ardelume", int(Boss.MAX_HP), "Ardelume derrotado")
     game.hud.add_message("Ardelume despertou. Saia do leque marcado e ataque quando a guarda abrir!")
-
-
-func _label(text: String, height: float, size: int) -> Label3D:
-    var label := Label3D.new()
-    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
-    label.position.y = height
-    label.text = text
-    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    label.font_size = size
-    label.pixel_size = 0.008
-    label.modulate = Color("#ffd19a")
-    return label
-
-
-func _update_duel(pos: Vector3) -> void:
-    if not is_instance_valid(boss) or boss.hp <= 0.0:
-        return
-    var wake := duel_bounds.has_point(pos)
-    if wake == _awake and wake == boss.is_physics_processing():
-        return
-    var actor := boss
-    _awake = wake
-    actor.set_active(wake)
-    if not wake and not _awake:
-        _clear_fan(actor)
-
-
-func _fan_owner(actor: Node3D, phase: StringName) -> bool:
-    return (is_instance_valid(actor) and boss == actor and _awake
-        and not actor.is_queued_for_deletion() and actor.hp > 0.0 and actor.phase == phase)
 
 
 func _on_telegraph(origin: Vector3, axis: Vector3, reach: float, half_angle: float,
         duration: float, actor: Node3D) -> void:
-    if not _fan_owner(actor, &"windup"):
+    if not _pattern_owner(actor, &"windup"):
         return
     var cue := warning
     if not is_instance_valid(cue) or cue.is_queued_for_deletion():
@@ -160,14 +113,14 @@ func _on_telegraph(origin: Vector3, axis: Vector3, reach: float, half_angle: flo
         warning = cue
         add_child(cue)
     # Entrar na árvore pode retirar ou suspender o duelo por um sinal síncrono.
-    if (_fan_owner(actor, &"windup") and warning == cue
+    if (_pattern_owner(actor, &"windup") and warning == cue
             and is_instance_valid(cue) and not cue.is_queued_for_deletion()):
         cue.set_warning(origin, axis, reach, half_angle, duration)
 
 
 func _on_sweep(origin: Vector3, axis: Vector3, inner: float, outer: float, half_angle: float,
         progress: float, actor: Node3D) -> void:
-    if (_fan_owner(actor, &"sweep") and is_instance_valid(warning)
+    if (_pattern_owner(actor, &"sweep") and is_instance_valid(warning)
             and not warning.is_queued_for_deletion()):
         warning.set_sweep(origin, axis, inner, outer, half_angle, progress)
 
@@ -175,12 +128,6 @@ func _on_sweep(origin: Vector3, axis: Vector3, inner: float, outer: float, half_
 func _clear_fan(actor: Node3D) -> void:
     if boss == actor and is_instance_valid(warning):
         warning.clear()
-
-
-func _on_player_died() -> void:
-    if is_instance_valid(boss) and boss.hp > 0.0:
-        _clear_arena()
-        _refresh()
 
 
 func _on_victory(actor: Node3D, original_region: Vector2i) -> void:

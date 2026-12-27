@@ -339,9 +339,30 @@ static func _descent(blocks: PackedByteArray, col: int, x: int, z: int, seed: in
             lower = mini(lower, y - 1)
         else:
             roof = mini(roof, ground - 5)
-        if roof > y:
+        if roof > y and not blocks.is_empty():
             var vein := _hash(x >> 1, z >> 1, seed + y)
             _cut(blocks, col, y, roof, _mineral(y, vein >> 8) if vein % 7 == 0 else 0)
+    return lower
+
+
+static func _at_portal(x: int, z: int) -> bool:
+    return z >= -11 and z <= 0 and absi(x - 8) <= 5.25 + (z + 12) / 9.0
+
+
+# Uma coluna gravada já traz os blocos. A malha de superfície só precisa
+# do piso original, que muda junto ao portal e à primeira volta da rampa.
+func saved_floors(cx: int, cz: int, seed: int) -> PackedInt32Array:
+    var lower := ground_map(cx, cz, seed)
+    var empty := PackedByteArray()
+    for col in 256:
+        var x := cx * 16 + (col & 15)
+        var z := cz * 16 + (col >> 4)
+        if _at_portal(x,z):
+            lower[col] = 61
+        elif x > -24 and x < 24 and z > -55 and z <= -12:
+            lower[col] = _descent(empty,col,x,z,seed,lower[col],x+21,z+12)
+        else:
+            lower[col] -= 6
     return lower
 
 
@@ -582,7 +603,7 @@ func generate(cx: int, cz: int, seed: int = DEFAULT_SEED) -> Dictionary:
         var dz := posmod(z + 12 + 96, 192) - 96
         _galleries(blocks, c, x, z, seed, y, dx, dz, fields)
         lower[c] = _descent(blocks, c, x, z, seed, y, dx, dz)
-        if z >= -11 and z <= 0 and absi(x - 8) <= 5.25 + (z + 12) / 9.0:
+        if _at_portal(x,z):
             _portal(blocks, c, x, z, y)
             lower[c] = 61
         top[c] = maxi(y, SEA)

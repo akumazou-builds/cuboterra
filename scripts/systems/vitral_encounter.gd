@@ -11,17 +11,15 @@ const Ids = preload("res://scripts/core/ids.gd")
 var _pending_terrain_repair := false
 
 
+const LABEL_COLOR := Color("#e5d5fc")
+
+
 func setup(owner_game: Node3D) -> void:
     game = owner_game
     world = game.world
     game.root_grotto.cathedral_entered.connect(_on_enter)
     game.root_grotto.cathedral_exited.connect(_on_leave)
-    world.simulation_activated.connect(_on_chunk)
-    world.simulation_deactivated.connect(_on_chunk_off)
-    world.block_changed.connect(_on_block)
-    game.player.moved_cell.connect(_update_duel)
-    game.player.teleported.connect(_update_duel)
-    game.stats.died.connect(_on_player_died)
+    _connect_duel()
 
 
 func _on_leave() -> void:
@@ -84,7 +82,7 @@ func _make_pedestal() -> void:
     gem.position.y = 0.29
     gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     pedestal.add_child(gem)
-    var label := _make_label(tr("Vitral\nBotão direito para desafiar"), 0.83, 36)
+    var label := _label(tr("Vitral\nBotão direito para desafiar"), 0.83, 36, LABEL_COLOR, 0.009)
     pedestal.add_child(label)
     add_child(pedestal)
 
@@ -112,12 +110,8 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
 
 
 func _summon() -> void:
-    _remove_pedestal()
     var actor := Boss.new()
-    actor.creative_practice = creative_practice
-    boss = actor
-    actor.position = arena.boss
-    add_child(actor)
+    _place_boss(actor)
     var model := Visual.new()
     actor.configure(world, duel_bounds, game.player, model, float(arena.radius))
     model.fall_finished.connect(_on_fall_finished.bind(actor), CONNECT_ONE_SHOT)
@@ -125,44 +119,8 @@ func _summon() -> void:
     actor.refraction_at.connect(_show_refraction.bind(actor))
     actor.telegraph_cleared.connect(_clear_cross.bind(actor))
     actor.phase_changed.connect(_on_phase_changed.bind(actor))
-    if not creative_practice:
-        actor.defeated.connect(_on_victory.bind(actor, current_region))
-    var label := _make_label("Vitral  %d/%d" % [ceili(actor.hp), Boss.MAX_HP], 2.48, 40)
-    actor.add_child(label)
-    actor.damaged.connect(func(_amount: float) -> void:
-        if boss == actor:
-            label.text = ("Vitral  %d/%d" % [ceili(actor.hp), Boss.MAX_HP]
-                if actor.hp > 0.0 else tr("Vitral derrotado")))
-    if not creative_practice:
-        game.mobs.encounter_actor = actor
-    _awake = false
-    _update_duel(game.player.global_position)
+    _start_duel(actor, _label("", 2.48, 40, LABEL_COLOR, 0.009), "Vitral", int(Boss.MAX_HP), "Vitral derrotado")
     game.hud.add_message("Vitral despertou. Saia das faixas e ataque quando o brilho baixar!")
-
-
-func _make_label(value: String, height: float, size: int) -> Label3D:
-    var label := Label3D.new()
-    label.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
-    label.position.y = height
-    label.text = value
-    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    label.font_size = size
-    label.pixel_size = 0.009
-    label.modulate = Color("#e5d5fc")
-    return label
-
-
-func _update_duel(pos: Vector3) -> void:
-    if not is_instance_valid(boss) or boss.hp <= 0.0:
-        return
-    var should_wake := duel_bounds.has_point(pos)
-    if should_wake == _awake and should_wake == boss.is_physics_processing():
-        return
-    var actor := boss
-    _awake = should_wake
-    actor.set_active(_awake)
-    if not should_wake and boss == actor:
-        _clear_cross(actor)
 
 
 func _show_cross(point: Vector3, length: float, width: float, seconds: float, phase: StringName, actor: Node3D) -> void:
@@ -195,12 +153,6 @@ func _clear_cross(actor: Node3D) -> void:
 
 func _reset_pattern(cue: Node3D) -> void:
     cue.clear_cross()
-
-
-func _on_player_died() -> void:
-    if is_instance_valid(boss) and boss.hp > 0.0:
-        _clear_arena()
-        _refresh()
 
 
 func _on_victory(actor: Node3D, original_region: Vector2i) -> void:
