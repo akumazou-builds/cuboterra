@@ -14,7 +14,7 @@ export const locations={
     mina:[-52.5,32,-11.5,Math.PI/2,-.065,false,'A Galeria Perdida'],
     voo:[8.5,128,8.5,-1.31,-.46,true,'Arquipélago']
 };
-export function createPlayer(stage,world) {
+export function createPlayer(stage,world,burnCoal) {
     const {camera,scene}=stage;
     const keys=new Set();
     const p=camera.position;
@@ -24,15 +24,21 @@ export function createPlayer(stage,world) {
     cursor.visible=false;
     scene.add(cursor);
     let running=false,flying=false,vy=0,onGround=false,waiting=true;
-    let balloon,lift=0;
+    let balloon,lift=0,stunTime=0;
     function canRise(){
         if(p.y>MAX_Y-5)return false;
         for(let dy=2;dy<=6;dy++)
             if(solid(world.block(Math.floor(p.x),Math.floor(p.y-1.62)+dy,Math.floor(p.z))))return false;
         return true;
     }
+    function refuel(){
+        if(!balloon?.visible||lift>30||!burnCoal())return false;
+        lift+=30;
+        return true;
+    }
     function inflate(){
         if(balloon?.visible||flying||!canRise()||world.block(Math.floor(p.x),Math.floor(p.y-1.2),Math.floor(p.z))===23)return false;
+        if(!burnCoal())return false;
         if(!balloon){
             balloon=new T.Group();
             const geo=new T.CylinderGeometry(.88,1.12,1.42,12,1,false);
@@ -56,10 +62,11 @@ export function createPlayer(stage,world) {
         }
         balloon.position.copy(p);
         balloon.visible=true;
-        lift=14;
+        lift=30;
         return true;
     }
     function visit(name) {
+        stunTime=0;
         if(balloon)balloon.visible=false;
         const [x,y,z,yaw,pitch,fly]=locations[name];
         p.set(x,y+1.62,z);
@@ -104,14 +111,15 @@ export function createPlayer(stage,world) {
         }
     }
     function step(dt) {
-        const pressed=k=>keys.has(k)?1:0;
+        stunTime=Math.max(0,stunTime-dt);
+        const pressed=k=>!stunTime&&keys.has(k)?1:0;
         const f=pressed('KeyW')-pressed('KeyS'),r=pressed('KeyD')-pressed('KeyA');
         const shift=pressed('ShiftLeft')||pressed('ShiftRight');
         look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*1.8,(pressed('ArrowDown')-pressed('ArrowUp'))*dt*1.8);
         const yaw=camera.rotation.y;
         const boost=pressed('ControlLeft')||pressed('ControlRight');
-        running=!flying && (boost||running) && (f!==0||r!==0);
-        const speed=(flying ? (boost?30:13) : running?7.6:4.8)*dt/Math.max(1,Math.hypot(f,r));
+        running=(boost||running) && (f!==0||r!==0||(flying&&pressed('Space')!==shift));
+        const speed=(flying ? (running?30:13) : running?7.6:4.8)*dt/Math.max(1,Math.hypot(f,r));
         if (f || r) world.update(p,yaw+Math.atan2(-r,f));
         else world.update(p,yaw);
         if (!world.chunkAt(Math.floor(p.x),Math.floor(p.z))?.blocks) return;
@@ -121,15 +129,19 @@ export function createPlayer(stage,world) {
         }
         const swim=world.block(Math.floor(p.x),Math.floor(p.y-1.2),Math.floor(p.z))===23;
         if (balloon?.visible && (swim||flying))balloon.visible=false;
-        if (flying) vy=12*(pressed('Space')-shift);
+        if (flying) vy=(running?24:12)*(pressed('Space')-shift);
         else if(balloon?.visible){
-            lift-=dt;
+            if(lift>0){
+                lift=Math.max(0,lift-dt);
+                if(!lift)refuel();
+            }
             const desired=shift?-3.5:lift<=0?-1.75:!canRise()?0:pressed('Space')?6:2.3;
             vy+=T.MathUtils.clamp(desired-vy,-18*dt,18*dt);
         }
         else if(swim) vy=pressed('Space')?4:-2.4;
         else if(pressed('Space') && onGround) vy=8.6;
         else vy=Math.max(-38,vy-25*dt);
+        const x0=p.x,y0=p.y,z0=p.z;
         const n=Math.max(1,Math.ceil(Math.max(Math.abs(vy*dt),speed)/.24));
         for(let i=0;i<n;i++) {
             move('x',speed*(r*Math.cos(yaw)-f*Math.sin(yaw))/n);
@@ -138,6 +150,7 @@ export function createPlayer(stage,world) {
             move('y',vy*dt/n);
             p.y=T.MathUtils.clamp(p.y,MIN_Y+2.62,MAX_Y+2);
         }
+        if(flying&&x0===p.x&&y0===p.y&&z0===p.z)running=false;
         if(balloon?.visible){
             balloon.position.copy(p);
             if(onGround)balloon.visible=false;
@@ -156,5 +169,8 @@ export function createPlayer(stage,world) {
         return hit;
     }
     return {keys,visit,look,step,target,overlaps,inflate,get flying(){return flying},
-        toggle(){flying=!flying;vy=0;return flying}};
+        stun(){stunTime=.72;running=false},get stunned(){return stunTime>0},
+        pull(dx,dz){if(!flying){move('x',dx);move('z',dz)}},
+        refuel,get fuel(){return balloon?.visible?Math.ceil(lift):null},
+        toggle(){running=false;flying=!flying;vy=0;return flying}};
 }

@@ -120,7 +120,7 @@ func _summon() -> void:
     actor.telegraph_cleared.connect(_clear_cross.bind(actor))
     actor.phase_changed.connect(_on_phase_changed.bind(actor))
     _start_duel(actor, _label("", 2.48, 40, LABEL_COLOR, 0.009), "Vitral", int(Boss.MAX_HP), "Vitral derrotado")
-    game.hud.add_message("Vitral despertou. Saia das faixas e ataque quando o brilho baixar!")
+    preload("res://scripts/entities/duel_arts.gd").attach(actor,game,1)
 
 
 func _show_cross(point: Vector3, length: float, width: float, seconds: float, phase: StringName, actor: Node3D) -> void:

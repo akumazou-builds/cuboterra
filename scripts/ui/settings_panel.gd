@@ -230,12 +230,14 @@ func _build_effects(box: VBoxContainer) -> void:
     # RT é opt-in, independente dos perfis de animação.
     var ray := _check("ray_tracing")
     ray.name = "RayTracing"
-    _row(box,"Ray tracing · Sol, luzes e água",ray)
+    _row(box,"Ray tracing na GPU · Vulkan",ray)
     if RenderingServer.get_current_rendering_driver_name() != "vulkan":
-        _note(box,"Ray tracing requer Vulkan. Após ativar, feche e abra o jogo para aplicar.")
+        _note(box,"Vulkan indisponível. Sem RT. Desative para usar reflexos comuns." if "--rt-attempt" in OS.get_cmdline_user_args() else "RT inativo no OpenGL. Ative e reabra o jogo para iniciar em Vulkan.")
     elif not preload("res://scripts/voxel/ray_shadows.gd").supported():
-        ray.disabled = true
-        _note(box,"Ray tracing indisponível nesta placa ou driver.")
+        ray.disabled = not Settings.ray_tracing
+        _note(box,"Ray tracing indisponível nesta placa ou driver. Desative para usar os reflexos comuns.")
+    else:
+        _note(box,"Vulkan · %s · Sombras e reflexos do terreno na água por raios. Sem reflexos de tela." % RenderingServer.get_video_adapter_name())
     _note(box, "Escolha um perfil ou ajuste cada efeito. A resolução, a distância ativa e o limite de FPS ficam como estão.")
     _note(box, "Os avisos de ataque continuam visíveis. As folhas e o horizonte podem levar alguns segundos para atualizar.")
     _highlight_preset()

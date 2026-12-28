@@ -8,7 +8,7 @@ signal refraction_at(center: Vector3, half_length: float, half_width: float)
 
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
 
-const MAX_HP := 42.0
+const MAX_HP := 78.0
 const BODY_RADIUS := 0.71
 const BODY_HEIGHT := 1.95
 # Silhueta local medida nas poses, inclusive recuo. A copa estreita e as
@@ -18,7 +18,7 @@ const HIT_PANES := AABB(Vector3(-1.08, 0.67, -0.62), Vector3(2.19, 1.31, 1.08))
 const HIT_VOLUMES := [HIT_CORE, HIT_PANES]
 const WINDUP_TIME := 1.24
 const REFRACTION_TIME := 0.28
-const EXPOSED_TIME := 2.65
+const EXPOSED_TIME := 1.15
 const CROSS_HALF_LENGTH := 4.0
 const CROSS_HALF_WIDTH := 0.72
 const REFRACTION_HEIGHT := 0.82

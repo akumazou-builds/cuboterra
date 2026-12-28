@@ -174,98 +174,11 @@ static func _part(parent: Node3D, label: StringName, at: Vector3, index: int) ->
 
 
 static func _build() -> void:
-    var mat := StandardMaterial3D.new()
-    mat.resource_name = "Ardelume | carvão e placas rubras"
-    mat.vertex_color_use_as_albedo = true
-    mat.vertex_color_is_srgb = true
-    mat.roughness = 0.96
-    mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-    var s := BossSurface.triangles(mat)
-    _box(s, Vector3(0.0, 0.095, 0.0), Vector3(0.31, 0.19, 0.44), SOOT)
-    _box(s, Vector3(0.0, 0.25, 0.04), Vector3(0.27, 0.30, 0.31), COAL_LIGHT)
-    _box(s, Vector3(0.0, 0.38, 0.045), Vector3(0.30, 0.12, 0.28), CLAY)
-    for toe in [-1, 1]:
-        _box(s, Vector3(toe * 0.076, 0.072, -0.211 + toe * 0.012), Vector3(0.067, 0.086, 0.119), GLAZE)
-    _cache(s)
-
-    s = BossSurface.triangles(mat)
-    _box(s, Vector3(0.0, 0.10, 0.008), Vector3(0.91, 0.42, 1.02), SOOT)
-    _box(s, Vector3(0.0, 0.255, 0.08), Vector3(0.94, 0.34, 0.88), COAL)
-    _box(s, Vector3(0.0, 0.14, -0.405), Vector3(0.72, 0.31, 0.36), COAL_LIGHT)
-    _box(s, Vector3(0.0, 0.34, -0.026), Vector3(0.59, 0.19, 0.63), CLAY)
-    _box(s, Vector3(0.0, 0.433, -0.026), Vector3(0.37, 0.075, 0.48), AMBER)
-    _box(s, Vector3(0.0, 0.468, -0.025), Vector3(0.19, 0.022, 0.30), AMBER_EDGE)
-    # Escama tostada na base da crista, sem fechar o núcleo âmbar quando exposto.
-    _box(s, Vector3(0.041, 0.392, 0.39), Vector3(0.42, 0.093, 0.238), CINDER)
-    for side in [-1, 1]:
-        _box(s, Vector3(side * 0.46, 0.236, 0.286), Vector3(0.15, 0.224, 0.305), GLAZE)
-        _box(s, Vector3(side * 0.464, 0.179, -0.329), Vector3(0.152, 0.178, 0.258), RUBY)
-    _cache(s)
-
-    s = BossSurface.triangles(mat)
-    _box(s, Vector3(0.0, 0.09, -0.10), Vector3(0.66, 0.35, 0.42), COAL)
-    _box(s, Vector3(0.0, 0.034, -0.36), Vector3(0.60, 0.212, 0.29), SOOT)
-    _box(s, Vector3(0.0, 0.17, -0.18), Vector3(0.55, 0.15, 0.38), RUBY)
-    _box(s, Vector3(-0.023, 0.255, -0.107), Vector3(0.31, 0.101, 0.23), GLAZE)
-    for side in [-1, 1]:
-        _box(s, Vector3(side * 0.29, 0.136, -0.27), Vector3(0.115, 0.111, 0.18), RUBY_LIGHT)
-        _box(s, Vector3(side * 0.322, 0.125, -0.32), Vector3(0.055, 0.053, 0.094), AMBER_EDGE)
-        _box(s, Vector3(side * 0.17, 0.090, -0.492), Vector3(0.07, 0.054, 0.048), COAL_LIGHT)
-    _cache(s)
-
-    s = BossSurface.triangles(mat)
-    _box(s, Vector3(0.0, -0.048, -0.195), Vector3(0.543, 0.135, 0.42), COAL_LIGHT)
-    _box(s, Vector3(0.0, 0.018, -0.202), Vector3(0.40, 0.04, 0.34), AMBER)
-    _box(s, Vector3(0.0, 0.032, -0.285), Vector3(0.257, 0.022, 0.17), AMBER_EDGE)
-    for side in [-1, 1]:
-        _box(s, Vector3(side * 0.218, 0.012, -0.35), Vector3(0.060, 0.075, 0.075), GLAZE)
-    _cache(s)
-
-    s = BossSurface.triangles(mat)
-    _box(s, Vector3(0.0, 0.025, 0.16), Vector3(0.50, 0.31, 0.34), COAL)
-    _box(s, Vector3(0.0, 0.015, 0.42), Vector3(0.366, 0.24, 0.37), COAL_LIGHT)
-    _box(s, Vector3(-0.023, 0.155, 0.16), Vector3(0.31, 0.14, 0.22), RUBY)
-    _box(s, Vector3(0.035, 0.11, 0.44), Vector3(0.25, 0.09, 0.205), GLAZE)
-    _cache(s)
-
-    s = BossSurface.triangles(mat)
-    _box(s, Vector3(0.0, 0.0, 0.16), Vector3(0.29, 0.20, 0.33), COAL)
-    _box(s, Vector3(0.0, 0.01, 0.43), Vector3(0.221, 0.14, 0.27), RUBY)
-    _box(s, Vector3(0.0, 0.055, 0.555), Vector3(0.14, 0.11, 0.18), RUBY_LIGHT)
-    _box(s, Vector3(-0.017, 0.095, 0.16), Vector3(0.199, 0.087, 0.22), CINDER)
-    _cache(s)
-
-    s = BossSurface.triangles(mat)
-    # Arestas em escada nas duas metades da crista. Os lados abrem juntos.
-    _box(s, Vector3(0.14, 0.013, 0.012), Vector3(0.30, 0.108, 0.72), CINDER)
-    _box(s, Vector3(0.159, 0.056, -0.189), Vector3(0.312, 0.114, 0.24), GLAZE)
-    _box(s, Vector3(0.162, 0.113, -0.191), Vector3(0.23, 0.116, 0.17), RUBY_LIGHT)
-    _box(s, Vector3(0.150, 0.077, 0.056), Vector3(0.303, 0.118, 0.21), RUBY)
-    _box(s, Vector3(0.146, 0.125, 0.060), Vector3(0.20, 0.091, 0.137), RUBY_LIGHT)
-    _box(s, Vector3(0.112, 0.064, 0.278), Vector3(0.236, 0.105, 0.18), CLAY)
-    _cache(s)
+    var sculpt := preload("res://scripts/entities/cave_sculpt.gd").new()
+    sculpt.ardelume()
+    _parts = sculpt.parts
 
 
-static func _cache(s: SurfaceTool) -> void:
-    s.index()
-    _parts.append(s.commit())
-
-
-static func _box(s: SurfaceTool, center: Vector3, size: Vector3, tint: Color) -> void:
-    var primitive := BoxMesh.new()
-    primitive.size = size
-    var array := primitive.get_mesh_arrays()
-    var verts: PackedVector3Array = array[Mesh.ARRAY_VERTEX]
-    var normals: PackedVector3Array = array[Mesh.ARRAY_NORMAL]
-    var indices: PackedInt32Array = array[Mesh.ARRAY_INDEX]
-    s.set_color(tint)
-    for idx in indices:
-        s.set_normal(normals[idx])
-        s.add_vertex(center + verts[idx])
-
-
-## Dois lotes unitários imutáveis: contorno/hachura de cinza e crista facetada.
-## O sinal define a geometria. O relógio da preparação só pigmenta o interior.
 class FanVisual extends AttackWarning:
     const FLOOR_GAP := 0.030
     const STEPS := 32

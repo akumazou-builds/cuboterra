@@ -152,7 +152,7 @@ func use_in_view(origin: Vector3, direction: Vector3, reach: float, target: Dict
         for i in SEAL_NAMES.size():
             if (current_mask & (1 << i)) == 0:
                 missing.append(tr(SEAL_NAMES[i]))
-        if (current_mask & TIDE_BIT) == 0 and world.generator.silent_lakes_layout != 1:
+        if (current_mask & TIDE_BIT) == 0 and not world.living and world.generator.silent_lakes_layout != 1:
             game.hud.add_message("Falta o Selo da Maré. Este mundo foi criado sem os Lagos; a jornada completa requer um mundo novo.")
         else:
             game.hud.add_message(tr("Selos ainda não registrados: %s.") % ", ".join(missing))

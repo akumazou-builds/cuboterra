@@ -183,74 +183,9 @@ static func _model_material() -> StandardMaterial3D:
 
 
 static func _make() -> void:
-    var s := BossSurface.triangles(_model_material())
-    for side in [-1, 1]:
-        _box(s, Vector3(side * 0.37, 0.10, -0.066), Vector3(0.45, 0.20, 0.63), SHADE)
-        _box(s, Vector3(side * 0.37, 0.28, 0.032), Vector3(0.36, 0.24, 0.41), ROCK)
-        _box(s, Vector3(side * 0.37, 0.12, -0.36), Vector3(0.31, 0.095, 0.09), BRASS)
-    _box(s, Vector3(0.0, 0.40, 0.02), Vector3(1.06, 0.21, 0.47), SASH)
-    _parts.append(_finish(s))
-
-    s = BossSurface.triangles(_material)
-    _box(s, Vector3(0.0, 0.58, 0.052), Vector3(1.09, 1.06, 0.60), ROCK)
-    _box(s, Vector3(0.0, 0.27, 0.03), Vector3(1.16, 0.33, 0.66), SASH)
-    _box(s, Vector3(0.0, 0.99, 0.04), Vector3(1.25, 0.27, 0.59), JADE)
-    _box(s, Vector3(0.0, 1.20, 0.02), Vector3(0.58, 0.26, 0.43), SHADE)
-    _box(s, Vector3(0.0, 0.37, -0.308), Vector3(0.97, 0.075, 0.096), BRASS)
-    for side in [-1, 1]:
-        _box(s, Vector3(side * 0.51, 0.97, -0.284), Vector3(0.22, 0.20, 0.19), GOLD)
-        _box(s, Vector3(side * 0.37, 0.63, 0.328), Vector3(0.12, 0.88, 0.083), JADE)
-    # Filetes incrustados na pedra, sem emissão e sem ampliar o contorno.
-    for side in [-1, 1]:
-        _box(s, Vector3(side * 0.435, 0.69, -0.249), Vector3(0.052, 0.38, 0.021), PALE)
-        _box(s, Vector3(side * 0.382, 0.84, -0.251), Vector3(0.082, 0.042, 0.021), GOLD)
-        _box(s, Vector3(side * 0.326, 0.49, -0.251), Vector3(0.129, 0.042, 0.021), BRASS)
-    _parts.append(_finish(s))
-
-    s = BossSurface.triangles(_material)
-    # Elmo estreito, coroa irregular com dente quebrado: não é um capacete simétrico.
-    _box(s, Vector3(0.0, 0.19, 0.007), Vector3(0.67, 0.43, 0.55), JADE)
-    _box(s, Vector3(0.0, 0.245, -0.271), Vector3(0.60, 0.13, 0.074), SHADE)
-    _box(s, Vector3(0.0, 0.116, -0.293), Vector3(0.38, 0.15, 0.10), PALE)
-    for side in [-1, 1]:
-        _box(s, Vector3(side * 0.177, 0.246, -0.308), Vector3(0.15, 0.046, 0.047), CREST)
-    _box(s, Vector3(0.0, 0.415, 0.004), Vector3(0.75, 0.134, 0.59), BRASS)
-    _box(s, Vector3(-0.27, 0.545, -0.025), Vector3(0.139, 0.19, 0.48), GOLD)
-    _box(s, Vector3(-0.02, 0.574, -0.233), Vector3(0.15, 0.23, 0.095), GOLD)
-    _box(s, Vector3(0.238, 0.495, -0.219), Vector3(0.124, 0.11, 0.14), BRASS)
-    _box(s, Vector3(0.278, 0.456, 0.142), Vector3(0.113, 0.091, 0.20), PALE)
-    # Fissura em degraus: deixa o encaixe da mandíbula e os olhos livres.
-    _box(s, Vector3(0.225, 0.181, -0.271), Vector3(0.104, 0.018, 0.017), SHADE)
-    _box(s, Vector3(0.266, 0.157, -0.271), Vector3(0.020, 0.051, 0.017), SHADE)
-    _box(s, Vector3(-0.19, 0.437, -0.298), Vector3(0.083, 0.055, 0.015), CREST)
-    _parts.append(_finish(s))
-
-    s = BossSurface.triangles(_material)
-    _box(s, Vector3.ZERO, Vector3(0.66, 0.48, 0.11), SHADE)
-    _box(s, Vector3(0.0, 0.0, -0.055), Vector3(0.54, 0.39, 0.055), BRASS)
-    _box(s, Vector3(0.0, 0.0, -0.085), Vector3(0.47, 0.33, 0.033), ROCK)
-    for i in MARKS.size():
-        var at := Vector3(float(i % 3 - 1) * 0.148, 0.083 if i < 3 else -0.081, -0.114)
-        _box(s, at, Vector3(0.092, 0.094, 0.034), MARKS[i])
-        _box(s, at + Vector3(-0.012, 0.017, -0.018), Vector3(0.039, 0.023, 0.007),
-            MARKS[i].lerp(CREST, 0.44))
-    _parts.append(_finish(s))
-
-    s = BossSurface.triangles(_material)
-    _box(s, Vector3(0.0, 0.061, 0.005), Vector3(0.39, 0.25, 0.56), JADE)
-    _box(s, Vector3(0.0, -0.207, -0.087), Vector3(0.42, 0.45, 0.42), ROCK)
-    _box(s, Vector3(0.0, -0.387, -0.129), Vector3(0.407, 0.16, 0.43), BRASS)
-    _box(s, Vector3(0.0, -0.512, -0.16), Vector3(0.31, 0.19, 0.34), PALE)
-    _box(s, Vector3(0.0, 0.048, -0.277), Vector3(0.28, 0.094, 0.058), GOLD)
-    _box(s, Vector3(0.0, -0.197, -0.301), Vector3(0.19, 0.105, 0.018), JADE)
-    _box(s, Vector3(0.0, -0.197, -0.311), Vector3(0.073, 0.069, 0.012), PALE)
-    _parts.append(_finish(s))
-
-    s = BossSurface.triangles(_material)
-    _box(s, Vector3(0.19, 0.189, 0.013), Vector3(0.39, 0.54, 0.13), JADE)
-    _box(s, Vector3(0.17, 0.074, -0.054), Vector3(0.25, 0.18, 0.042), BRASS)
-    _box(s, Vector3(0.148, 0.320, -0.053), Vector3(0.22, 0.154, 0.049), SASH)
-    _parts.append(_finish(s))
+    var sculpt := preload("res://scripts/entities/cave_sculpt.gd").new()
+    sculpt.odran()
+    _parts = sculpt.parts
 
 
 static func _finish(s: SurfaceTool) -> ArrayMesh:

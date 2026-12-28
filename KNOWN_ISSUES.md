@@ -1,11 +1,19 @@
 # Limitações e riscos
 
-## 0.1.5 · Mina do Sino Partido · Fase 2
+## Prévia da fase 3
 
-- As edições de colunas antigas continuam valendo. Uma mina parcialmente gerada pode não ter entrada ou pedestal. No navegador o terreno de base é recalculado sob os blocos editados. Use um mundo novo para conhecer a sala inteira.
-- Só o Brocaço foi integrado ao Mundo Vivo. A campanha completa requer a geração clássica no Godot. Os encontros são locais. O teste em 127.0.0.1 não valida combate cooperativo nem dois computadores.
-- O sino é um adereço, sem colisão própria. Evite destruir o pedestal antes de recolher o selo. No HTML, a mira, a animação das patas e as colisões são simplificadas e a investida não aplica o recuo físico do Godot.
-- A meta de 200 FPS sustentados segue aberta. Houve uma série de 194,1 no Campo e um quadro de 108,75 ms na Clareira. [Medições e limites](REGRESSAO_0.1.5_FASE_2.md).
+- A remodelação dos itens começou pelas espadas equipadas no Godot. Os demais itens, as armaduras, o personagem e as espadas do jogador Web continuam com os modelos anteriores.
+- A clareira chegou a 98,338 ms em um quadro. O píer com Vulkan marcou mediana de 197,1 FPS. A campanha completa, o equilíbrio e a escuta dos efeitos ainda precisam de partida humana.
+- O teste de rede usou dois processos no mesmo PC. A lava continua em poças estáticas.
+
+## 0.1.5 · Fase 2 integrada
+
+- Os salões ficam em coordenadas fixas. Chunks já gravados podem interromper o trajeto em saves antigos. Os testes usaram mundos novos descartáveis.
+- Combate e troféus são locais. A Web simplifica os golpes, os movimentos e as janelas de dano. As criaturas de ambientação de cada salão ainda têm cobertura maior no Godot.
+- O RT usa o terreno opaco próximo, numa janela máxima de 9 × 9 chunks. Reflexos secundários vão até 64 blocos, com um salto. A água distante fica sem espelho no modo RT. Animais, jogador, monstros, vidro e partículas não integram o TLAS. O céu é amostrado quando o raio escapa. OpenGL e WebGL mantêm seus reflexos comuns.
+- No balão, o uso automático pode gastar o último carvão da mochila. O combustível restante se perde ao recolher. A verificação de teto usa o centro.
+- A meta sustentada de 200 FPS permanece aberta. [Medições](REGRESSAO_0.1.5_INTEGRADA.md).
+
 
 ## 0.1.5 · O que espreita abaixo de nós? · Prévia 1 · 27/12/2026
 
@@ -15,7 +23,6 @@
 
 ## Brisa · 27/12/2026
 
-- A aceleração Vulkan usa a geometria próxima de blocos e lâminas de água. A cor do reflexo só é recuperada se a profundidade coincidir com a da cena. Fora da tela, a aproximação de céu pode escurecer. Sem TLAS de animais, personagens ou partículas. A sombra local usa até oito fontes próximas, incluindo luz de mão. O caminho OpenGL usa profundidade em tela e céu para fluxos. Em WebGL há um espelho planar no nível do mar.
 - Lava em poças naturais de meio bloco, sem propagação ou balde próprio. A geração nova aparece em colunas ainda não gravadas. A simulação de fios, baldes, armaduras, esquilos e máquinas é mais completa no Windows. O HTML tem um catálogo menor. Saves e servidores são independentes.
 - Balões e ovos aquáticos destinam-se ao modo solo. A física do balão verifica espaço sobre o centro do jogador. O envelope visual pode tocar blocos nas laterais.
 - Validação humana de partida longa, troca de monitor, áudio e sessão com dois PCs continua pendente. Ver [regressão da Brisa](REGRESSAO_0.1.4_BRISA.md).

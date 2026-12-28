@@ -70,4 +70,10 @@ func run() -> void:
     await stand(feet(rooms.arena))
     verify(not is_instance_valid(game.mine_encounter.boss),"Sem segundo Brocaço")
     print("BELL failures=",failures)
+    if not failures:
+        await after_bell()
     await finish()
+
+
+func after_bell() -> void:
+    pass

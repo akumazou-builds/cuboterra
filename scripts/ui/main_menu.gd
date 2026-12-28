@@ -37,7 +37,6 @@ var _seed_random: CheckBox = null
 var _mode_opt: OptionButton = null
 var _diff_opt: OptionButton = null
 var _biomes: OptionButton
-var _realm: OptionButton
 var _rd_slider: HSlider = null
 var _rd_label: Label = null
 var _world_list: VBoxContainer = null
@@ -201,9 +200,7 @@ func _build_ui() -> void:
 
 
 func _refresh_locale() -> void:
-    _version_label.text = "Cuboterra %s · %s" % [GAME_VERSION,tr("Mina do Sino Partido")]
-    _realm.set_item_text(0,tr("Mundo Vivo"))
-    _realm.set_item_text(1,tr("Os Reinos Sob a Terra"))
+    _version_label.text = "Cuboterra %s · %s" % [GAME_VERSION,tr("Os Reinos Sob a Terra")]
     for index in Ids.MODE_NAMES.size():
         _mode_opt.set_item_text(index, tr(Ids.MODE_NAMES[index]))
     for index in Ids.DIFFICULTY_NAMES.size():
@@ -345,11 +342,6 @@ func _build_create() -> Control:
         _mode_opt.add_item(Ids.MODE_NAMES[i], i)
     _mode_opt.focus_mode = Control.FOCUS_NONE
     _row(box, "Modo de jogo", _mode_opt)
-    _realm = OptionButton.new()
-    _realm.add_item(tr("Mundo Vivo"))
-    _realm.add_item(tr("Os Reinos Sob a Terra"))
-    _realm.focus_mode = Control.FOCUS_NONE
-    _row(box, "Geração", _realm)
     _biomes = OptionButton.new()
     for label in BIOME_SIZES:
         _biomes.add_item(label)
@@ -394,7 +386,6 @@ func _build_create() -> Control:
 
 func _refresh_biome_option(mode: int) -> void:
     _biomes.get_parent().visible = mode == Ids.MODE_HG
-    _realm.get_parent().visible = mode != Ids.MODE_HG
 
 
 func _on_create_confirm() -> void:
@@ -413,8 +404,7 @@ func _on_create_confirm() -> void:
         seed_value = int(_seed_template.seed)
     else:
         seed_value = absi(seed_value) % 2147483647
-    var id: String = SaveManager.create_world(wname, seed_value, _mode_opt.selected, _diff_opt.selected, int(_rd_slider.value), 2.0 if _mode_opt.selected == Ids.MODE_HG and _biomes.selected == 1 else 1.0,
-        _mode_opt.selected != Ids.MODE_HG and _realm.selected == 1)
+    var id: String = SaveManager.create_world(wname, seed_value, _mode_opt.selected, _diff_opt.selected, int(_rd_slider.value), 2.0 if _mode_opt.selected == Ids.MODE_HG and _biomes.selected == 1 else 1.0)
     if id == "":
         _toast_msg("Não foi possível criar o mundo (verifique o espaço em disco).")
         return
@@ -576,8 +566,7 @@ func _prepare_world_from_seed(action: StringName) -> void:
         _refresh_worlds()
         return
     _seed_template = {"seed": int(saved["seed"]), "original_text": _seed_edit.text,
-        "random": _seed_random.button_pressed, "mode": _mode_opt.selected, "biomes": _biomes.selected, "realm": _realm.selected}
-    _realm.select(0 if int(saved.get("living_layout",0)) == 1 else 1)
+        "random": _seed_random.button_pressed, "mode": _mode_opt.selected, "biomes": _biomes.selected}
     _seed_random.button_pressed = false
     _seed_edit.text = str(_seed_template.seed)
     _mode_opt.select(suggested)
@@ -595,7 +584,6 @@ func _restore_create_draft() -> void:
     _mode_opt.select(_seed_template.mode)
     _refresh_biome_option(_seed_template.mode)
     _biomes.select(_seed_template.biomes)
-    _realm.select(_seed_template.realm)
     _seed_template.clear()
 
 

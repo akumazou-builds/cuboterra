@@ -6,7 +6,7 @@ signal ring_advanced(origin: Vector3, gap_axis: Vector3, inner: float, outer: fl
 
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
 
-const MAX_HP := 64.0
+const MAX_HP := 124.0
 const BODY_RADIUS := 0.76
 const BODY_HEIGHT := 2.05
 # Tronco/coroa e mangas medidos nos dois estágios e no recuo.
@@ -15,7 +15,7 @@ const HIT_CORE := AABB(Vector3(-0.75, 0.0, -0.64), Vector3(1.50, 2.57, 1.36))
 const HIT_ARMS := AABB(Vector3(-1.07, 0.38, -0.53), Vector3(2.14, 1.34, 1.20))
 const HIT_VOLUMES := [HIT_CORE, HIT_ARMS]
 const WINDUP_TIME := 1.48
-const EXPOSED_TIME := 2.75
+const EXPOSED_TIME := 0.98
 const FRONT_SPEED := 3.65
 const FRONT_WIDTH := 0.54
 const MIN_RANGE := 2.20

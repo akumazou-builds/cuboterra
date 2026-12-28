@@ -6,7 +6,7 @@ signal sweep_advanced(origin: Vector3, axis: Vector3, inner: float, outer: float
 
 const Anchor = preload("res://scripts/voxel/earth_furnace_anchor.gd")
 
-const MAX_HP := 50.0
+const MAX_HP := 88.0
 const BODY_RADIUS := 0.69
 const BODY_HEIGHT := 1.45
 # Caixas locais medidas em preparo, varredura, abertura e recuo. A ponta
@@ -16,8 +16,8 @@ const HIT_HEAD := AABB(Vector3(-0.37, 0.16, -1.08), Vector3(0.74, 0.88, 0.86))
 const HIT_FEET := AABB(Vector3(-0.61, 0.0, -0.72), Vector3(1.22, 0.46, 1.40))
 const HIT_TAIL_BASE := AABB(Vector3(-0.32, 0.25, 0.40), Vector3(0.77, 0.73, 0.90))
 const HIT_VOLUMES := [HIT_TORSO, HIT_HEAD, HIT_FEET, HIT_TAIL_BASE]
-const WINDUP_TIME := 1.28
-const EXPOSED_TIME := 2.70
+const WINDUP_TIME := 1.65
+const EXPOSED_TIME := 1.12
 const FRONT_SPEED := 4.45
 const FRONT_WIDTH := 0.58
 const MIN_RANGE := 2.0

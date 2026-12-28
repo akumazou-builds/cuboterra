@@ -208,12 +208,16 @@ const TRANS_HEADER := "shader_type spatial;\nrender_mode unshaded, blend_mix, de
 # de onda e cintilação. O horizonte não lê texturas da própria tela.
 const LAKE_LIGHT := """
 uniform bool animate_water = true;
+uniform bool hardware_reflections = false;
 
 vec3 lake_surface(vec3 wp, vec3 direction, vec2 px, float t, float day, float fresnel, out float ripple) {
     ripple = sin(px.x*1.26+t*1.2+sin(px.y*.9))*sin(px.y*3.3-t*.87);
     float waves = hash2(floor(vec2(px.x*1.6,px.y*4.)+ripple*.32));
-    float flash = pow(max(0.,dot(reflect(direction,vec3(0.,1.,0.)),living_sun)),18.);
     vec3 col = mix(vec3(.04,.72,.69),vec3(.06,.41,.69),.5+.34*sin(wp.z*.11+wp.x*.04)+.14*cos(wp.x*.14-wp.z*.09));
+    if (hardware_reflections) {
+        return (col+ripple*.024+waves*.023)*mix(vec3(.18,.29,.47),vec3(1.),day);
+    }
+    float flash = pow(max(0.,dot(reflect(direction,vec3(0.,1.,0.)),living_sun)),18.);
     col = mix(col,haze_color,.09+.45*fresnel)+ripple*.024+waves*.023;
     col += vec3(1.,.97,.85)*smoothstep(.92-.23*flash,1.,waves)*smoothstep(.32,.89,ripple)*(.39+flash);
     return col*mix(vec3(.18,.29,.47),vec3(1.),day);

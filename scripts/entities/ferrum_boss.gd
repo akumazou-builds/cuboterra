@@ -8,7 +8,7 @@ signal cleared
 
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
 
-const MAX_HP := 48.0
+const MAX_HP := 92.0
 const BODY_RADIUS := 0.72
 const BODY_HEIGHT := 1.95
 # Medidos no modelo em preparação, pulsos, exposição e recuos. Os martelos
@@ -20,7 +20,7 @@ const PULSE_COUNT := 3
 const WINDUP_TIME := 1.10
 const PULSE_SPACING := 0.56
 const LAST_PULSE_TAIL := 0.24
-const EXPOSED_TIME := 2.65
+const EXPOSED_TIME := 2.35
 const MAX_PULSE_RADIUS := 1.15
 const PULSE_HEIGHT := 0.82
 const PULSE_DAMAGE := 5.0

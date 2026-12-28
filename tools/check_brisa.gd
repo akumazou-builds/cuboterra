@@ -33,6 +33,18 @@ func _run() -> void:
     var inv = game.inventory
     var act = game.interaction
     var settings = root.get_node("Settings")
+    var geometry = preload("res://scripts/voxel/voxel_geometry.gd")
+    for weapon in [276,277,278,310,314,318,322]:
+        var blade: ArrayMesh = geometry.hand_mesh(weapon)
+        var arrays := blade.surface_get_arrays(0)
+        check(blade == geometry.hand_mesh(weapon) and blade != geometry.item_mesh(weapon)
+            and blade.get_surface_count()==1 and blade.get_aabb().size.y>.6
+            and arrays[Mesh.ARRAY_TEX_UV].size() == arrays[Mesh.ARRAY_VERTEX].size(),
+            "Espada 3D em cache "+str(weapon))
+    p.stun(.72)
+    check(p.stun_time>0.7,"Atordoamento de investida")
+    p.teleport(p.global_position)
+    check(p.stun_time==0.,"Teleporte remove atordoamento")
     settings.coast_animals = true
     settings.animate_animals = true
     check(Ids.ARMOR_MATERIALS[0] == Ids.LEATHER,"couro")
@@ -65,17 +77,28 @@ func _run() -> void:
     var slot: int = act.active_slot()
     inv.slots[slot] = Stack.new(Ids.GAS_BALLOON,2)
     act.creative = false
+    p.creative = false
+    act._use_pending = true
+    act._handle_use(.016)
+    check(p._balloon==null and inv.slots[slot].count==2,"sem carvão preserva o balão")
+    inv.slots[10] = Stack.new(Ids.COAL,2)
     act._use_pending = true
     act._handle_use(.016)
     check(p._balloon!=null and inv.slots[slot].count==1,"inflar e consumir uma unidade")
     for i in 40:
         await physics_frame
     check(p.position.y>base.y+.6 and not p.inflate_balloon(),"subida sem acúmulo")
+    check(inv.count_of(Ids.COAL)==1,"ignição com uma unidade")
+    p._lift_time = .01
+    for i in 3:
+        await physics_frame
+    check(p._lift_time>29. and inv.count_of(Ids.COAL)==0 and p.velocity.y>0.,"recarga sem perder altura")
     p._lift_time = .01
     for i in 150:
         await physics_frame
     check(p._balloon==null and p.body.on_floor,"pouso automático")
     act.creative = true
+    p.creative = true
     p.flying = true
     p.teleport(base)
     p.rotation.y = 0

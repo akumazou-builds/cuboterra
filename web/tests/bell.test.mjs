@@ -22,6 +22,7 @@ test('O save Web da Brisa aceita progresso opcional e rejeita estados inválidos
         writeSave('world',next,store);
         assert.deepEqual(readSave('world',store),next);
     }
+    for(const realms of [[0],[0,0,0,0,0,1],[3,1,1,1,1,0]])assert.throws(()=>writeSave('world',{...old,bell:3,realms},store));
     for(const bell of [-1,4,1.2,'3',null])assert.throws(()=>writeSave('world',{...old,bell},store));
     assert.deepEqual(readSave('world',store),{...old,bell:3});
 });
@@ -53,12 +54,12 @@ test('Mina do Sino Partido • chave, esquiva, atordoamento, mochila e selo úni
     move(-82.5,-11.5);
     assert.equal(bell.report().phase,'windup');
     bell.target().hurt(4);
-    assert.equal(bell.report().hp,35);
+    assert.equal(bell.report().hp,33);
     move(-82.5,-9.5);
     tick(95);
     assert.equal(bell.report().phase,'stunned');
     assert.equal(health(),20);
-    bell.target().hurt(35);
+    bell.target().hurt(36);
     assert.equal(block(-93,32,-12),0);
     assert.equal(block(-87,32,-21),0);
     assert.deepEqual(sounds,['windup','stun','down']);

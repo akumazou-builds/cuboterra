@@ -99,7 +99,7 @@ func _summon() -> void:
     actor.sweep_advanced.connect(_on_sweep.bind(actor))
     actor.cleared.connect(_clear_fan.bind(actor))
     _start_duel(actor, _label("", 1.98, 38, LABEL_COLOR), "Ardelume", int(Boss.MAX_HP), "Ardelume derrotado")
-    game.hud.add_message("Ardelume despertou. Saia do leque marcado e ataque quando a guarda abrir!")
+    preload("res://scripts/entities/duel_arts.gd").attach(actor,game,4)
 
 
 func _on_telegraph(origin: Vector3, axis: Vector3, reach: float, half_angle: float,

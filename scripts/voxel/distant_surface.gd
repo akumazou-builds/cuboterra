@@ -278,7 +278,8 @@ func _style() -> void:
         material.set_shader_parameter("living_world", world.living)
     for material in [_material, _outside]:
         material.set_shader_parameter("animate_water", Settings.animate_water)
-        material.set_shader_parameter("water_reflections", Settings.water_reflections)
+        material.set_shader_parameter("hardware_reflections", Settings.ray_tracing)
+        material.set_shader_parameter("water_reflections", Settings.water_reflections and not Settings.ray_tracing)
 
 
 func _set_light(level: float, tint: Vector3) -> void:

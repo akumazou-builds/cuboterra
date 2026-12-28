@@ -209,7 +209,7 @@ func _summon() -> void:
         game.mobs.encounter_actor = actor
     _awake = false
     _update_duel(game.player.global_position)
-    game.hud.add_message("Odran despertou. Entre na abertura da coroa e ataque quando a guarda abrir!")
+    preload("res://scripts/entities/duel_arts.gd").attach(actor,game,5)
 
 
 func _label(text: String, height: float, size: int) -> Label3D:

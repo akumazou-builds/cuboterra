@@ -1,5 +1,19 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Prévia da fase 3 · 28/12/2026
+
+- Texturas de metal, pedra, cristal, casca e tecido nos sete guardiões do subsolo. O mesmo atlas atende às opções de 64, 32 e 16 px nos dois motores.
+- A investida do Brocaço atordoa o jogador. Vitral muda o alvo iluminado a cada acerto. Só Ferrúm exige atingir o peito aberto. Raízes, ressaca, sopro e ordens da coroa distinguem as outras quatro lutas.
+- Sete espadas remodeladas na mão em primeira e terceira pessoa no Windows.
+- Mais tempo para a entrada do convidado enquanto os chunks iniciais carregam. O teste local de dois processos passou.
+
+## 0.1.5 · Fase 2 integrada · 28/12/2026
+
+- Sete chefes, seus modelos revisados, galerias e ritual no mesmo mundo. Saíram o seletor de geração e os dados internos de GPU da tela de carregamento.
+- Com RT, o raio refletido busca o triângulo do terreno e o material no atlas da GPU, mesmo fora da câmera. O reflexo comum permanece disponível com RT desativado.
+- Ctrl mantém a velocidade no voo até parar. O balão usa carvão, aceita recarga durante a viagem e mostra a autonomia.
+- A Web reutiliza geometria, poses, sons de aviso e parâmetros de combate exportados do Godot. [Relatório](REGRESSAO_0.1.5_INTEGRADA.md).
+
 ## 0.1.5 · O que espreita abaixo de nós? · Fase 2 · 27/12/2026
 
 - A Galeria Perdida chega à Mina do Sino Partido nos dois motores. Uma chave abre a arena do Brocaço. A vitória libera o atalho e o selo, que aguarda no pedestal mesmo se a mochila estiver cheia.

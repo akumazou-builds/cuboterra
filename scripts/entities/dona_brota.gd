@@ -11,7 +11,7 @@ signal eruption_at(point: Vector3, radius: float)
 const Ids = preload("res://scripts/core/ids.gd")
 const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
 
-const MAX_HP := 32.0
+const MAX_HP := 66.0
 const BODY_RADIUS := 0.75
 const BODY_HEIGHT := 1.95
 const HIT_RADIUS := 0.94
@@ -19,18 +19,18 @@ const HIT_HEIGHT := 2.0
 const CAST_RANGE := 8.0
 const WINDUP_TIME := 1.10
 const ERUPTION_TIME := 0.26
-const EXPOSED_TIME := 2.60
+const EXPOSED_TIME := 1.12
 const ERUPTION_RADIUS := 1.35
 const ERUPTION_HEIGHT := 0.85
 const ERUPTION_DAMAGE := 5.5
 const ERUPTION_KNOCKBACK := 4.5
-const ARMORED_DAMAGE_SCALE := 0.25
 const COVER_RETRY := 0.16
 const OUTSIDE_POSE_SETTLE := 0.18
 const GROUND_SCAN := 3
 const CUE_RADIUS := 20.0
 
 var body := VoxelBody.new()
+var duel
 var hp := MAX_HP
 var phase: StringName = &"idle"
 var attack_point := Vector3.INF
@@ -98,7 +98,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
         return
     if not from_pos.is_finite() or not _duel_bounds.has_point(from_pos):
         return
-    var applied := minf(hp, amount * (1.0 if phase == &"exposed" else ARMORED_DAMAGE_SCALE))
+    var applied := minf(hp, amount)
     hp = maxf(0.0, hp - applied)
     if hp <= 0.0:
         _enter(&"dead")
@@ -224,7 +224,10 @@ func _release() -> void:
         return
     var feet := _target.global_position
     var offset := feet - point
-    if absf(offset.y) > ERUPTION_HEIGHT or Vector2(offset.x, offset.z).length_squared() > ERUPTION_RADIUS * ERUPTION_RADIUS:
+    var caught := absf(offset.y) <= ERUPTION_HEIGHT and Vector2(offset.x,offset.z).length_squared() <= ERUPTION_RADIUS*ERUPTION_RADIUS
+    if duel != null:
+        duel.sprout(point,caught)
+    if not caught or not _active:
         return
     if not _clear_line(point + Vector3.UP * 0.42, feet + Vector3.UP * 0.42):
         return

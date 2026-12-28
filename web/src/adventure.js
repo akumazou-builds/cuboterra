@@ -1,3 +1,4 @@
+import {livingRealms} from './realms.js';
 import {bellMine} from './bell.js';
 import {lostModel} from './lost.js';
 import * as T from 'three';
@@ -5,11 +6,13 @@ import {names,tiles,solid,firstBlock} from './blocks.js';
 import {recipes,smelting,smelt,extras,stack} from './inventory.js';
 import {tr} from './market-ui.js';
 const $=id=>document.getElementById(id);
-export function adventure(stage,world,inv,saved,icon,say,commit){
+export function adventure(stage,world,inv,saved,icon,say,commit,player){
     const {camera,scene}=stage,p=camera.position;
     const state={hp:saved?.hp??20,food:saved?.food??20,hour:saved?.hour??9,boxes:saved?.boxes??{},creative:saved?.creative??false};
     state.bell=saved?.bell??0;
     const bell=bellMine(stage,world,inv,state,say,commit,clearShot);
+    state.realms=saved?.realms??Array(6).fill(0);
+    const realms=livingRealms(stage,world,inv,state,say,commit,player.pull);
     state.furnaces=saved?.furnaces??{};
     let hand=inv.hand(),oven=null,station=0,charge=0,wait=0,age=0,shield=false;
     const painted=new Set();
@@ -44,9 +47,16 @@ export function adventure(stage,world,inv,saved,icon,say,commit){
         camera.getWorldDirection(dir);
         const bow=id===361;
         let best=bow?36:4,target;
-        const boss=bell.target();
+        const boss=bell.target()||realms.target();
         for(const m of boss?[...enemies,boss]:enemies){
+            const point=m.weak?.();
             const v=m.body.position.clone().sub(p);v.y+=1;
+            if(point){
+                const w=point.clone().sub(p),t=dir.dot(w);
+                if(t>0&&t<best&&w.lengthSq()-t*t<.29**2&&clearShot(p,point)){
+                    target=m;best=t;continue;
+                }
+            }
             const d=dir.dot(v);
             if(d<0||d>best||v.lengthSq()-d*d>(m===boss?.86:.47))continue;
             if(clearShot(p,v.add(p))){target=m;best=d}
@@ -76,9 +86,14 @@ export function adventure(stage,world,inv,saved,icon,say,commit){
             state.hp=Math.max(0,state.hp-4);
             if(!state.hp){state.hp=state.food=20;death();return}
         }
-        bell.tick(dt,damage);
+        bell.tick(dt,amount=>{
+            const before=state.hp;
+            damage(amount);
+            if(state.hp>0&&state.hp<before){player.stun();say(tr('Atordoado!'))}
+        });
+        realms.tick(dt,damage);
         if(!state.hp){state.hp=state.food=20;death();return}
-        const hint=bell.hint();
+        const hint=bell.hint()||realms.hint();
         if($('bellHint').textContent!==hint)$('bellHint').textContent=hint;
         age+=dt;charge-=dt;wait-=dt;
         if(flight>0){
@@ -101,7 +116,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit){
         state.galleryVisited=visited;
         const night=state.hour<5||state.hour>=19;
         if(!night&&p.y>50)while(enemies.length)clear(enemies[0]);
-        if((night||p.y<45)&&!(p.x>-103&&p.x<-44&&Math.abs(p.z+12)<13&&Math.abs(p.y-33)<7)&&!state.creative&&enemies.length<3&&wait<=0){
+        if((night||p.y<45)&&!realms.near&&!(p.x>-103&&p.x<-44&&Math.abs(p.z+12)<13&&Math.abs(p.y-33)<7)&&!state.creative&&enemies.length<3&&wait<=0){
             wait=4;
             camera.getWorldDirection(dir);
             const x=Math.floor(p.x+dir.x*7),z=Math.floor(p.z+dir.z*7);
@@ -230,7 +245,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit){
             list.append(b);
         }
     }
-    return {state,bell,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:v=>shield=v,enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
+    return {state,bell,realms,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:v=>shield=v,enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
         open(id,key){
             station=id;
             oven=id===26?(state.furnaces[key]??=[null,null,null]):null;

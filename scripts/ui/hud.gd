@@ -23,6 +23,8 @@ var _xp_level: Label = null
 var _bar_holder: Control = null
 var _bar_fill: ColorRect = null
 var _action_label: Label
+var _fuel_label: Label
+var _fuel_seconds := -1
 var _msg_box: VBoxContainer = null
 var _debug: Label = null
 var _name_label: Label = null
@@ -181,6 +183,11 @@ func _build() -> void:
     UI.place(_mode_label, 1.0, 0.0, -320.0, 10.0, -12.0, 34.0)
     _mode_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(_mode_label)
+    _fuel_label = UI.outlined(UI.label("", 16, UI.TEXT), 4)
+    _fuel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _fuel_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(_fuel_label,.5,0.,-225.,40.,225.,68.)
+    add_child(_fuel_label)
     _team_badge = UI.outlined(UI.label("", 14, UI.TEXT_DIM), 4)
     _team_badge.name = "LocalTeamBadge"
     _team_badge.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -374,6 +381,13 @@ func _process(delta: float) -> void:
         _flash.color.a = _flash_t * 0.9
     var p = game.player
     _water.visible = p.head_in_water
+    var fuel: int = ceili(p._lift_time) if p._balloon != null and not p.creative else -1
+    if p.stun_time>0.:
+        _fuel_seconds = -2
+        _fuel_label.text = tr("Atordoado · %.1f s") % p.stun_time
+    elif _fuel_seconds != fuel:
+        _fuel_seconds = fuel
+        _fuel_label.text = "" if fuel < 0 else (tr("Balão · %d s · Reserva de carvão ×%d") % [fuel,game.inventory.count_of(Ids.COAL)] if fuel else tr("Sem combustível · Use carvão para subir"))
     var st = game.stats
     var bubbles := ceili(st.air) if st.enabled and (p.head_in_water or st.air < 9.9) else -1
     if bubbles != _bubble_count:

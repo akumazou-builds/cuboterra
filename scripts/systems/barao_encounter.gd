@@ -102,7 +102,7 @@ func _summon() -> void:
     actor.crest_advanced.connect(_on_crest.bind(actor))
     actor.cleared.connect(_clear_wave.bind(actor))
     _start_duel(actor, _label("", 2.48, 38, LABEL_COLOR), "Barão", int(Boss.MAX_HP), "Barão derrotado")
-    game.hud.add_message("O Barão despertou. Saia da faixa e ataque quando a comporta abrir!")
+    preload("res://scripts/entities/duel_arts.gd").attach(actor,game,2)
 
 
 func _on_telegraph(start: Vector3, axis: Vector3, length: float, half_width: float,

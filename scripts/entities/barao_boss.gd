@@ -7,7 +7,7 @@ signal crest_advanced(center: Vector3, axis: Vector3, half_width: float, half_de
 signal cleared
 
 
-const MAX_HP := 46.0
+const MAX_HP := 74.0
 const BODY_RADIUS := 0.72
 const BODY_HEIGHT := 1.95
 # Medidos no modelo em 360 poses/recuos. As folhas só prolongam a
@@ -17,7 +17,7 @@ const HIT_GATES := AABB(Vector3(-0.77, 0.50, -0.97), Vector3(1.54, 1.21, 0.42))
 const HIT_VOLUMES := [HIT_CORE, HIT_GATES]
 const AXES := [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]
 const WINDUP_TIME := 1.16
-const EXPOSED_TIME := 2.70
+const EXPOSED_TIME := 0.84
 const WAVE_SPEED := 4.6
 const WAVE_HALF_DEPTH := 0.30
 const HALF_WIDTH_LIMIT := 0.48

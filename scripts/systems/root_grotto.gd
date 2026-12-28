@@ -14,6 +14,7 @@ signal furnace_exited
 signal garden_entered(region: Vector2i, plan: Dictionary)
 signal garden_exited
 
+const Realms = preload("res://scripts/living/realms.gd")
 const Plan = preload("res://scripts/voxel/root_grotto_plan.gd")
 const Anchor = preload("res://scripts/voxel/root_grotto_anchor.gd")
 const Visual = preload("res://scripts/entities/root_grotto_visual.gd")
@@ -38,6 +39,7 @@ const NO_REGION := Vector2i(1073741824, 1073741824)
 
 var game: Node3D
 var world: Node3D
+var _hall := -1
 var region := NO_REGION
 var theme := &""
 var plan := {}
@@ -91,10 +93,21 @@ func _on_player_cell(p: Vector3) -> void:
     if not game.started:
         return
     var next := Vector2i(floori(p.x) >> REGION_SHIFT, floori(p.z) >> REGION_SHIFT)
-    if next != region:
+    if world.living:
+        var chunk := Vector2i(floori(p.x) >> 4,floori(p.z) >> 4)
+        var index: int = Realms.BY_CHUNK.get(chunk,-1)
+        if index != _hall:
+            _leave()
+            _hall = index
+            region = next
+            plan = {} if index < 0 else Realms.plan(index,world.seed_value)
+            theme = &"" if index < 0 else StringName(Realms.DATA.halls[index].theme)
+            _index_candidates()
+    elif next != region:
         _leave()
         region = next
         _select_theme()
+        _index_candidates()
     if plan.is_empty():
         return
     var center: Vector3i = plan.center
@@ -153,6 +166,9 @@ func _select_theme() -> void:
         plan = LumeliaPlan.plan(world.generator, region, true)
         if not plan.is_empty():
             theme = &"lumelia"
+
+
+func _index_candidates() -> void:
     _candidates_by_chunk.clear()
     _candidate_columns.clear()
     _lake_watch.clear()

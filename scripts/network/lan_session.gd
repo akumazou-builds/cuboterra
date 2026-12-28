@@ -1228,6 +1228,19 @@ func _peer_ipv4(id: int) -> String:
     return ""
 
 
+# A carga inicial pode bloquear o bombeamento do ENet por vários segundos.
+# O prazo de apresentação continua separado. Restaure os padrões na primeira pose.
+func _initial_timeout(id: int, loading: bool) -> void:
+    if not _peer is ENetMultiplayerPeer or (_role == Role.GUEST and id != HOST_ID):
+        return
+    var endpoint := (_peer as ENetMultiplayerPeer).get_peer(id)
+    if endpoint != null:
+        if loading:
+            endpoint.set_timeout(32,30000,45000)
+        else:
+            endpoint.set_timeout(0,0,0)
+
+
 func _on_peer_connected(id: int) -> void:
     if _role != Role.HOST or _peer == null:
         return
@@ -1237,6 +1250,7 @@ func _on_peer_connected(id: int) -> void:
             or _address_bans.has(address):
         _peer.disconnect_peer(id)
         return
+    _initial_timeout(id,true)
     var timer := _new_timer()
     _pending[id] = timer
     timer.timeout.connect(_on_pending_deadline.bind(id))
@@ -1285,6 +1299,7 @@ func _drop_member(id: int) -> void:
 
 func _on_connected_to_server() -> void:
     if _role == Role.GUEST:
+        _initial_timeout(HOST_ID,true)
         if _staged_admission and not _is_staged_peer(HOST_ID):
             _fail(tr("O anfitrião não oferece admissão LAN de transferência."))
             return
@@ -1918,6 +1933,8 @@ func _accept_pose(id: int, sequence: int, position: Vector3, yaw: float) -> bool
     var now := Time.get_ticks_usec()
     if now - int(_last_receive_us.get(id, -RECEIVE_INTERVAL_US)) < RECEIVE_INTERVAL_US:
         return false
+    if not _receive_sequence.has(id):
+        _initial_timeout(id,false)
     _receive_sequence[id] = sequence
     _last_receive_us[id] = now
     _peer_positions[id] = position

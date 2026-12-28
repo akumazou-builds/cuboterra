@@ -99,7 +99,7 @@ func _summon() -> void:
     actor.impact_at.connect(_on_impact.bind(actor))
     actor.cleared.connect(_clear_pattern.bind(actor))
     _start_duel(actor, _label("", 2.48, 38, LABEL_COLOR), "Ferrúm", int(Boss.MAX_HP), "Ferrúm derrotado")
-    game.hud.add_message("Ferrúm despertou. Saia das placas numeradas e ataque depois do terceiro impacto!")
+    preload("res://scripts/entities/duel_arts.gd").attach(actor,game,3)
 
 
 func _on_telegraph(points: PackedVector3Array, radius: float, duration: float,

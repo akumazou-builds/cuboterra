@@ -1,11 +1,12 @@
 # Próximos passos
 
-## 0.1.5 · Depois da Mina do Sino Partido
+## 0.1.5 · Fase 3
 
-1. Medir a travada da Clareira e a variação do Campo com e sem a captura entre as séries. Repetir a rota em condições térmicas estáveis.
-2. Conferir o equilíbrio da esquiva e o volume da broca no Normal. Testar a volta à sala com o pedestal destruído e em fronteiras entre colunas novas e antigas.
-3. Para o próximo encontro, avaliar uma ligação à Gruta das Raízes usando a Dona Brota e os avisos de chão da campanha clássica. Manter a geração pareada e a recompensa única.
-4. Antes de liberar os chefes em rede, definir a autoridade sobre a vitória, os portões e o selo. Validar reentrada com dois PCs.
+1. Concluir os demais itens na mão, as armaduras e o personagem. As sete espadas já têm geometria nova no Godot. Avaliar a adaptação à Web. Conferir o encaixe do arco articulado e a leitura das silhuetas em primeira e terceira pessoa.
+2. Medir travadas na Clareira e no Campo. Investigar o custo dos raios de água e a atualização das estruturas dinâmicas com as mesmas configurações.
+3. Ajustar o equilíbrio da descida após partida humana, conferir os avisos sonoros e aproximar as lutas Web das versões do Godot.
+4. Definir autoridade dos encontros e validar a sincronização dos selos entre dois PCs antes de liberar chefes na LAN.
+
 
 ## 0.1.5 · Depois da Galeria Perdida
 

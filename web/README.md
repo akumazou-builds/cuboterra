@@ -1,6 +1,13 @@
-# Cuboterra 0.1.4 · Mundo Vivo no navegador
+# Cuboterra 0.1.5 · O que espreita abaixo de nós?
+
+**Y** leva à chave da mina. Use Q nos altares. Após o primeiro selo, siga para norte, oeste e norte até o Jardim. A campanha compartilha os chunks da vila. [Rota e controles](../README.md).
+
+
+Os sete guardiões usam as texturas da edição Windows. Vitral indica a faceta com uma luz móvel. Ferrúm só recebe dano no núcleo depois do terceiro impacto. A remodelação das espadas equipadas começou no Godot. [Resultados e diferenças](../REGRESSAO_0.1.5_INTEGRADA.md).
 
 **G** leva à mina. Siga para oeste perto de Z −12 para encontrar os bosques de fungos e carvalhos. O atlas-base usa a mesma arte em 64, 32 e 16 px do aplicativo Windows. A mochila do navegador mantém seu próprio catálogo. [Testes da edição Bosques e Forja](../REGRESSAO_0.1.4_BOSQUES.md).
+
+O balão na Web rende duas unidades com três folhas, um vidro, dois gravetos e uma tocha. A receita aproveita os materiais do catálogo Web. Leve carvão na mochila, selecione o balão e pressione Q ao ar livre. Cada carvão sustenta 30 segundos e a reserva é usada automaticamente. Use Q com carvão na mão para adiantar a próxima carga.
 
 **P** leva ao píer. Observe as três tartarugas, pressione **J** para acompanhar o diário e **N** para ver a enseada à noite. Em **Esc → Opções**, selecione 16, 32 ou 64 px. O navegador guarda a escolha.
 

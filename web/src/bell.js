@@ -1,16 +1,33 @@
 import * as T from 'three';
 import room from '../../assets/living/bell_mine.json' with {type:'json'};
 import model from './bell-models.json' with {type:'json'};
+import sheets from '../../assets/living/guardian_textures.json' with {type:'json'};
 import {solid,firstBlock} from './blocks.js';
 import {tr} from './market-ui.js';
 
 const [cx,cy,cz]=room.arena, center=new T.Vector3(cx+.5,cy,cz+.5);
 const KEY=1,PENDING=2,CLAIMED=3;
-const tips={idle:'Desvie da broca e ataque quando ele bater na parede!',windup:'Saia da frente!',
-    charge:'Investida',stunned:'Atordoado • Ataque agora!',recover:'Armadura fechada'};
+const tips={idle:'A investida atordoa! Ataque pelos flancos.',windup:'Saia da frente!',
+    charge:'Investida',stunned:'Atordoado • Ataque agora!',recover:'Retomando o fôlego'};
 
 // Uma geometria por peça. Os quatro apoios e todas as barras reutilizam as malhas.
-function geometry({v,i}){
+const skin=new T.Texture();
+skin.magFilter=skin.minFilter=T.NearestFilter;
+skin.colorSpace=T.SRGBColorSpace;
+skin.generateMipmaps=false;
+skin.flipY=false;
+let version=0;
+export async function guardianTexture(size){
+    const next=++version;
+    const art=new Image();
+    art.src='data:image/png;base64,'+sheets[size];
+    await art.decode();
+    if(next===version){skin.image=art;skin.needsUpdate=true}
+}
+export function guardianMaterial(){
+    return new T.MeshBasicMaterial({map:skin,vertexColors:true,side:T.DoubleSide});
+}
+export function geometry({v,i,uv}){
     const g=new T.BufferGeometry(),points=[],colors=[],c=new T.Color();
     for(let k=0;k<v.length;k+=4){
         points.push(v[k]/1000,v[k+1]/1000,v[k+2]/1000);
@@ -18,17 +35,18 @@ function geometry({v,i}){
     }
     g.setAttribute('position',new T.Float32BufferAttribute(points,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    if(uv?.length)g.setAttribute('uv',new T.Float32BufferAttribute(uv.map(n=>n/4096),2));
     g.setIndex(i);
     return g;
 }
 
 function build(scene){
     const root=new T.Group(),body=new T.Group(),material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
-    const parts={};
+    const painted=guardianMaterial(),parts={};
     for(const [key,value] of Object.entries(model.meshes))parts[key]=geometry(value);
     scene.add(root);root.add(body);
     function mesh(key,parent,x=0,y=0,z=0){
-        const m=new T.Mesh(parts[key],material);
+        const m=new T.Mesh(parts[key],model.meshes[key].uv?.length?painted:material);
         m.position.set(x,y,z);parent.add(m);return m;
     }
     const shell=mesh('body',body,0,.94),face=mesh('face',shell,0,.17,-.49);

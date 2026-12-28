@@ -238,16 +238,19 @@ func set_render_pace(level: int) -> void:
 
 
 func set_visual_options() -> void:
+    if living:
+        preload("res://scripts/entities/cave_sculpt.gd").select_density(Settings.texture_size)
     mat_opaque.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_skin.set_shader_parameter("visual_style",Settings.shader_quality)
     var reflect_water: bool = living and Settings.water_reflections and Settings.shader_quality > 0
     # A composição Vulkan consulta a geometria. Não sobrepor o espelho em tela.
-    if Settings.ray_tracing and preload("res://scripts/voxel/ray_shadows.gd").supported():
+    if Settings.ray_tracing:
         reflect_water = false
     if reflect_water != _reflecting_water:
         _reflecting_water = reflect_water
         # A variante econômica dispensa as cópias de cor e de profundidade.
         mat_trans.shader.code = Shaders.water_shader(reflect_water)
+    mat_trans.set_shader_parameter("hardware_reflections",Settings.ray_tracing)
     mat_trans.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_trans.set_shader_parameter("animate_water", Settings.animate_water)
     mat_opaque.set_shader_parameter("leaf_wind", Settings.leaf_wind)
@@ -1067,7 +1070,7 @@ func _apply_section(ch, sec: Dictionary) -> void:
         ch.root.add_child(mi)
         ch.section_nodes[sy] = mi
     mi.mesh = mesh
-    mi.shadow_data = [o[0],o[3]] if _keep_casters and o != null else []
+    mi.shadow_data = [o[0],o[3],o[1],o[2]] if _keep_casters and o != null else []
     mi.water_data = []
     if _keep_casters and t != null:
         # Somente a lâmina superior participa de reflexos. Sem vidro ou

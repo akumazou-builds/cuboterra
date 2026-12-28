@@ -22,7 +22,7 @@ const CHARGE_KNOCKBACK := 5.5
 const DRILL_REACH := 1.42
 const CHARGE_HIT_HALF_WIDTH := 0.78
 const DRILL_HITBOX := AABB(Vector3(-0.32, 0.49, -1.63), Vector3(0.64, 0.93, 1.06))
-const ARMORED_DAMAGE_SCALE := 0.25
+const ARMORED_DAMAGE_SCALE := 0.75
 const COVER_RETRY := 0.15
 const CUE_RADIUS := 22.0
 
@@ -101,7 +101,7 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
         return
     if not from_pos.is_finite() or not _target_bounds.has_point(from_pos):
         return
-    var applied := minf(hp, amount * (1.0 if phase == &"stunned" else ARMORED_DAMAGE_SCALE))
+    var applied := minf(hp,amount*(1.0 if phase==&"stunned" else ARMORED_DAMAGE_SCALE))
     hp = maxf(0.0, hp - applied)
     if hp == 0.0:
         _enter(&"dead")
@@ -251,7 +251,10 @@ func _advance_charge(delta: float) -> void:
         _enter(&"recover", RECOVER_TIME)
         _play_cue("brocaco_impact", -4.0, 0.57)
         if not creative_practice:
+            var previous := float(_target.stats.health) if _target.has_method("stun") else -1.
             _target.take_damage(CHARGE_DAMAGE, before - _charge_dir * 0.1, CHARGE_KNOCKBACK)
+            if previous>0. and is_instance_valid(_target) and _target.stats.health<previous and _target.stats.health>0.:
+                _target.stun(.72)
     elif body.blocked_x or body.blocked_z or not next.is_equal_approx(before + motion):
         _enter(&"stunned", STUN_TIME)
     elif _phase_time == 0.0:

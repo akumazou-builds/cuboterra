@@ -19,6 +19,7 @@ const FLOOR_BELOW := 0.12
 const CUE_RADIUS := 20.0
 
 var body := Body.new()
+var duel
 var hp: float
 var phase: StringName = &"idle"
 var creative_practice := false
@@ -125,10 +126,10 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
     if not _fighting() or not _target_available() or not is_finite(amount) or amount <= 0.0 \
             or not from_pos.is_finite() or not _bounds.has_point(from_pos):
         return
-    if phase != &"exposed":
-        _deflect_cue()
-        deflected.emit()
-        return
+    if duel != null:
+        amount = duel.strike(amount,from_pos)
+        if not _fighting():
+            return
     var applied := minf(hp, amount)
     hp -= applied
     if hp > 0.0:

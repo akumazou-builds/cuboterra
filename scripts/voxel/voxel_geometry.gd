@@ -10,6 +10,7 @@ const Bow = preload("res://scripts/voxel/bow_mesh.gd")
 const BrewingLook = preload("res://scripts/systems/brewing_look.gd")
 const IndustrialLook = preload("res://scripts/systems/industrial_look.gd")
 const HandToolDetail = preload("res://scripts/voxel/hand_tool_detail.gd")
+const Blade = preload("res://scripts/voxel/forged_blade.gd")
 const HeldIcons = preload("res://scripts/voxel/held_icon_mesh.gd")
 const HeldBlocks = preload("res://scripts/voxel/held_block_parts.gd")
 const ShieldMesh = preload("res://scripts/player/shield_mesh.gd")
@@ -149,6 +150,11 @@ static func item_mesh(id: int) -> ArrayMesh:
 static func hand_mesh(id: int) -> ArrayMesh:
     if _hand_blocks.has(id):
         return _hand_blocks[id]
+    if ItemDB.is_sword(id):
+        var style := _tool_style(id)
+        var sword := item_parts_mesh(Blade.hilt(style,Atlas.OAK_LOG_SIDE),style)
+        _hand_blocks[id] = sword
+        return sword
     if ItemDB.is_block(id):
         var pieces: Array = HeldBlocks.layout(id)
         if not pieces.is_empty():
@@ -167,12 +173,14 @@ static func hand_mesh(id: int) -> ArrayMesh:
     return HeldIcons.mesh(tile,tile_rect(tile))
 
 
+static func _tool_style(id: int) -> int:
+    return 3+((id-Ids.EXTRA_TOOL_FIRST)>>2) if id>=Ids.EXTRA_TOOL_FIRST else clampi(ItemDB.tool_tier(id)-1,0,2)
+
+
 ## Ferramentas centradas na pegada, com cabo longitudinal e lâmina volumétrica.
 static func _tool_mesh(id: int) -> ArrayMesh:
     var kind: int = ItemDB.tool_type(id)
-    var sword_style: int = clampi(ItemDB.tool_tier(id) - 1, 0, 2)
-    if id >= Ids.EXTRA_TOOL_FIRST:
-        sword_style = 3 + ((id - Ids.EXTRA_TOOL_FIRST) >> 2)
+    var sword_style := _tool_style(id)
     var head_tile: int = 209 + sword_style
     var parts: Array = []
     if id == Ids.TORCH:
@@ -242,7 +250,7 @@ static func _tool_mesh(id: int) -> ArrayMesh:
     return item_parts_mesh(parts)
 
 
-static func item_parts_mesh(parts: Array) -> ArrayMesh:
+static func item_parts_mesh(parts: Array, blade_style := -1) -> ArrayMesh:
     var vertices := PackedVector3Array()
     var uvs := PackedVector2Array()
     var colors := PackedColorArray()
@@ -266,6 +274,8 @@ static func item_parts_mesh(parts: Array) -> ArrayMesh:
                 uvs.append(rect.position + uv * rect.size)
                 colors.append(Color(1, 0.25, FACE_SHADE[face] * (float(part[5]) if part.size() > 5 else 1.0), 0))
             indices.append_array(PackedInt32Array([start, start + 1, start + 2, start, start + 2, start + 3]))
+    if blade_style >= 0:
+        Blade.append_blade(blade_style,tile_rect(209+blade_style),vertices,uvs,colors,indices)
     return _finish(vertices, uvs, colors, indices)
 
 

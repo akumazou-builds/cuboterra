@@ -1,5 +1,6 @@
 extends RefCounted
 ## Planta e economia compartilhadas com a edição WebGL.
+const Realms = preload("res://scripts/living/realms.gd")
 static var BELL: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/bell_mine.json"))
 static var PLANS := _index_plans()
 
@@ -26,6 +27,7 @@ static func _index_plans() -> Dictionary:
     for path in ["res://assets/living/square.json","res://assets/living/trail_plan.json","res://assets/living/gallery_plan.json"]:
         sources.append(JSON.parse_string(FileAccess.get_file_as_string(path)))
     sources.append(BELL.boxes)
+    sources.append(Realms.DATA.boxes)
     for boxes: Array in sources:
         for r: Array in boxes:
             for cx in range(int(r[0]) >> 4,(int(r[3]) >> 4) + 1):

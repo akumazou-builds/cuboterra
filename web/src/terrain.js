@@ -2,10 +2,11 @@
 // ocupa 256 bytes. O Y do mundo pode ser negativo, o índice já é relativo.
 import squarePlan from '../../assets/living/square.json' with { type: 'json' };
 import trailPlan from '../../assets/living/trail_plan.json' with { type: 'json' };
+import realms from '../../assets/living/realms.json' with {type:'json'};
 import bell from '../../assets/living/bell_mine.json' with {type:'json'};
 import galleryPlan from '../../assets/living/gallery_plan.json' with { type: 'json' };
 const plans = new Map();
-for(const r of [...squarePlan,...trailPlan,...galleryPlan,...bell.boxes]){
+for(const r of [...squarePlan,...trailPlan,...galleryPlan,...bell.boxes,...realms.boxes]){
     for(let x=r[0]>>4;x<=r[3]>>4;x++) for(let z=r[2]>>4;z<=r[5]>>4;z++){
         const key=x+','+z;
         if(!plans.has(key)) plans.set(key,[]);

@@ -196,12 +196,14 @@ test('os bosques têm luz, vegetação, passagem livre e rocha entre câmaras', 
             for(let z=-50;z<21;z++) {
                 // A sala do selo ocupa x=-98. A parede nova em x=-101 deve permanecer fechada.
                 const id=block(level===31?-101:-98,level+2,z);
-                if(id===3 || id>=8 && id<=12 || id===46 || id===47 || level===31&&id===19&&z>=-14&&z<=-10) stone++;
+                if(level===31&&z>=-28&&z<=-26){
+                    assert.equal(id,z===-26?24:0,'saída iluminada para as Raízes');
+                }else if(id===3 || id>=8 && id<=12 || id===46 || id===47 || level===31&&id===19&&z>=-14&&z<=-10) stone++;
             }
         }
         assert.equal(block(-98,32,-12),65,'pedestal no interior da sala');
         assert.equal(block(-98,33,-12),0,'espaço para o selo');
-        assert.ok(stone===355,'o túnel atravessa duas salas adjacentes');
+        assert.ok(stone===352,'o túnel atravessa duas salas adjacentes');
         assert.ok(bulbs>=8 && stems>0 && roots>0,`bioma incompleto ${seed}: ${bulbs} ${stems} ${roots}`);
     }
 });

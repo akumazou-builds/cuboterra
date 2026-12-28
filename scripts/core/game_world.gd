@@ -312,7 +312,7 @@ func _ready() -> void:
             dona_brota_encounter = preload("res://scripts/systems/dona_brota_encounter.gd").new()
             add_child(dona_brota_encounter)
             dona_brota_encounter.setup(self)
-            if not creative:
+            if not creative or world.living:
                 vitral_encounter = preload("res://scripts/systems/vitral_encounter.gd").new()
                 add_child(vitral_encounter)
                 vitral_encounter.setup(self)
@@ -328,7 +328,7 @@ func _ready() -> void:
                 odran_encounter = preload("res://scripts/systems/odran_encounter.gd").new()
                 add_child(odran_encounter)
                 odran_encounter.setup(self)
-                if world.generator.silent_lakes_layout == 1:
+                if world.living or world.generator.silent_lakes_layout == 1:
                     barao_encounter = preload("res://scripts/systems/barao_encounter.gd").new()
                     add_child(barao_encounter)
                     barao_encounter.setup(self)
@@ -1217,10 +1217,10 @@ func _check_ready() -> void:
         _loading_status.text = world.loading_error
         return
     var prog: float = world.area_progress(_start_pos, 1)
-    _loading_status.text = "%d%% | %s" % [roundi(prog * 100.0), world.debug_counts()]
+    _loading_status.text = tr("%d / %d chunks") % [roundi(prog * 9.0), 9]
     if _loading_log >= 5.0:
         _loading_log = 0.0
-        print("[Cuboterra] Carregamento %.0fs: %s" % [_loading_elapsed, _loading_status.text])
+        print("[Cuboterra] Carregamento %.0fs: %s" % [_loading_elapsed, world.debug_counts()])
     if _loading_elapsed >= 60.0 and prog < 1.0:
         _loading_status.text += "\n" + tr("Demorando mais que o esperado. Consulte a aba Saída.")
     _loading_bar.value = prog * 100.0

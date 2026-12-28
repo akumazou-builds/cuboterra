@@ -1,6 +1,6 @@
 @abstract
 extends Node3D
-## Barão, Ferrúm e Vitral alternam preparação, ataque e guarda aberta.
+## Barão, Ferrúm e Vitral compartilham os tempos de preparação, golpe e recuo.
 ## Uma tentativa sem visada adia o próximo aviso. Só o ator avança a pose.
 
 signal defeated
@@ -15,6 +15,7 @@ const Body = preload("res://scripts/voxel/voxel_body.gd")
 const CUE_RADIUS := 20.0
 
 var body := Body.new()
+var duel
 var hp: float
 var phase: StringName = &"idle"
 var creative_practice := false
@@ -82,10 +83,14 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
         return
     if not from_pos.is_finite() or not _bounds.has_point(from_pos):
         return
-    if phase != &"exposed":
-        _deflect_cue()
-        deflected.emit()
-        return
+    if duel != null:
+        amount = duel.strike(amount,from_pos)
+        if not _fighting():
+            return
+        if amount <= 0.:
+            _deflect_cue()
+            deflected.emit()
+            return
     var applied := minf(hp, amount)
     hp = maxf(0.0, hp - applied)
     if hp <= 0.0:
@@ -103,6 +108,10 @@ func hurt(amount: float, from_pos: Vector3, _impulse: float = 1.0) -> void:
 func raycast_distance(origin: Vector3, direction: Vector3, max_distance: float) -> float:
     if not _fighting() or not _target_available():
         return -1.0
+    if duel != null:
+        var weak: float = duel.weak_distance(origin,direction,max_distance)
+        if weak>=0.:
+            return weak
     return Targeting.raycast_distance(self, _hit_volumes, origin, direction, max_distance)
 
 

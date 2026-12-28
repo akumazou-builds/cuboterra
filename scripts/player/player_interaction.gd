@@ -151,7 +151,7 @@ func cancel_pending_input() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-    if player == null or player.spectator or not player.input_enabled or player.frozen:
+    if player == null or player.spectator or not player.input_enabled or player.frozen or player.stun_time>0.:
         return
     var mb := event as InputEventMouseButton
     if mb != null and mb.pressed:
@@ -204,7 +204,7 @@ func _physics_process(delta: float) -> void:
     player.guard_slot = -1
     _place_cd = maxf(0.0, _place_cd - delta)
     _creative_cd = maxf(0.0, _creative_cd - delta)
-    if not player.input_enabled or player.frozen or player.spectator or player.seated or is_instance_valid(player.mount):
+    if not player.input_enabled or player.frozen or player.stun_time>0. or player.spectator or player.seated or is_instance_valid(player.mount):
         cancel_pending_input()
         _aim_revision = -1
         target = {}
@@ -820,11 +820,17 @@ func _handle_use(delta: float) -> void:
             return
     if pressed and _harvest_hive(s):
         return
+    if pressed and s != null and s.id == Ids.COAL and player._balloon != null:
+        if player.fuel_balloon():
+            message.emit(tr("Carvão no queimador · +30 s"))
+        return
     if pressed and s != null and s.id == Ids.GAS_BALLOON:
         if not Game.lan_active() and player.inflate_balloon():
             if not creative:
                 inventory.consume_from_slot(active_slot(),1)
-            message.emit(tr("Balão a gás · Espaço sobe, Shift desce. Pouso automático."))
+            message.emit(tr("Espaço acelera a subida · Shift desce") if creative else tr("Balão · Usa 1 carvão a cada 30 s · Espaço acelera · Shift desce"))
+        elif not creative and inventory.count_of(Ids.COAL) == 0:
+            message.emit(tr("Leve carvão para acender o balão."))
         else:
             message.emit(tr("Use o balão em solo, ao ar livre e com espaço acima."))
         return

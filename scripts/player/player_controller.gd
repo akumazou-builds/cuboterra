@@ -106,6 +106,7 @@ var input_enabled: bool = false:
         input_enabled = value
         if not value:
             sprinting = false
+            _flight_boost = false
             _swim_stroke = false
 var _water_exit: bool = false
 var in_water: bool = false
@@ -120,6 +121,8 @@ var _swim_weight: float = 0.0
 var _swim_phase: float = 0.0
 var sneaking: bool = false
 var sprinting: bool = false
+var _flight_boost := false
+var stun_time := 0.0
 
 var _launch_speed: float = 0.0
 var fall_peak: float = 0.0
@@ -236,8 +239,15 @@ func stand_up() -> void:
 
 
 var _balloon: Node3D
+const COAL_SECONDS := 30.0
 var _lift_time := 0.
 var _heat_delay := 0.
+
+
+func stun(seconds: float) -> void:
+    stun_time = maxf(stun_time,seconds)
+    sprinting = false
+    _flight_boost = false
 
 
 func _fold_balloon() -> void:
@@ -247,14 +257,25 @@ func _fold_balloon() -> void:
     _lift_time = 0.
 
 
+func fuel_balloon() -> bool:
+    if _balloon == null or creative or _lift_time > COAL_SECONDS:
+        return false
+    if not inventory.remove_item(Ids.COAL,1):
+        return false
+    _lift_time += COAL_SECONDS
+    return true
+
+
 func inflate_balloon() -> bool:
     if _balloon != null or flying or spectator or in_water or seated or is_instance_valid(mount):
         return false
-    if not _can_rise():
+    if not _can_rise() or (not creative and inventory.count_of(Ids.COAL) == 0):
         return false
     _balloon = preload("res://scripts/player/gas_balloon.gd").new()
     add_child(_balloon)
-    _lift_time = 14.
+    if not creative and not fuel_balloon():
+        _fold_balloon()
+        return false
     _critical_jump = false
     return true
 
@@ -270,6 +291,7 @@ func _can_rise() -> bool:
 
 
 func teleport(p: Vector3) -> void:
+    stun_time = 0.
     _fold_balloon()
     stop_command_spectating()
     stand_up()
@@ -281,6 +303,7 @@ func teleport(p: Vector3) -> void:
     _critical_jump = false
     _launch_speed = 0.0
     sprinting = false
+    _flight_boost = false
     fall_peak = p.y
     if not spectator:
         world.contacts.track(body)
@@ -1216,11 +1239,13 @@ func _physics_process(delta: float) -> void:
         _fold_balloon()
     if world == null or frozen or seated or _command_camera_following:
         sprinting = false
+        _flight_boost = false
         _swim_stroke = false
         return
     delta = minf(delta, 0.05)
     if is_instance_valid(mount):
         sprinting = false
+        _flight_boost = false
         _swim_stroke = false
         _critical_jump = false
         mount.ride_step(self, delta)
@@ -1237,12 +1262,14 @@ func _physics_process(delta: float) -> void:
     var want_jump: bool = false
     var want_sneak: bool = false
     var want_sprint: bool = false
-    if input_enabled:
+    stun_time = maxf(0.,stun_time-delta)
+    if input_enabled and stun_time<=0.:
         dir_in = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
         want_jump = Input.is_action_pressed("jump")
         want_sneak = Input.is_action_pressed("crouch")
         want_sprint = Input.is_action_pressed("sprint")
-    var flight_boost: bool = flying and want_sprint and (not dir_in.is_zero_approx() or want_jump != want_sneak)
+    var moving_in_air := not dir_in.is_zero_approx() or want_jump != want_sneak
+    _flight_boost = flying and moving_in_air and (want_sprint or (Settings.keep_sprint and _flight_boost))
     var jump_pressed: bool = want_jump and not _jump_held
     _jump_held = want_jump
     _update_sneak(want_sneak and not flying)
@@ -1252,7 +1279,7 @@ func _physics_process(delta: float) -> void:
     sprinting = running and not dir_in.is_zero_approx() and not flying and not in_water and not sneaking and food_ok and guard_slot < 0
     var speed: float = WALK_SPEED
     if flying:
-        speed = FLY_SPRINT if flight_boost else FLY_SPEED
+        speed = FLY_SPRINT if _flight_boost else FLY_SPEED
     elif sneaking:
         speed = SNEAK_SPEED
     elif in_water:
@@ -1278,7 +1305,7 @@ func _physics_process(delta: float) -> void:
     if on_ground or flying or in_water:
         _water_exit = false
     if on_ground or flying or in_water or _water_exit:
-        var accel: float = (48.0 if flight_boost else 24.0) if flying else (12.0 if in_water else 18.0)
+        var accel: float = (48.0 if _flight_boost else 24.0) if flying else (12.0 if in_water else 18.0)
         if desired.is_zero_approx() and not flying and not in_water:
             accel = 14.0
         horizontal = horizontal.move_toward(desired, accel * delta).limit_length(speed)
@@ -1321,8 +1348,13 @@ func _physics_process(delta: float) -> void:
             velocity.y = move_toward(velocity.y, -1.4, 12.0 * delta)
     else:
         if _balloon != null:
-            _lift_time = maxf(0.,_lift_time-delta)
-            var lift := -3.5 if want_sneak else -1.75 if _lift_time <= 0. else 6.0 if want_jump else 2.3
+            if creative:
+                _lift_time = 0.
+            elif _lift_time > 0.:
+                _lift_time = maxf(0.,_lift_time-delta)
+                if _lift_time <= 0.:
+                    fuel_balloon()
+            var lift := -3.5 if want_sneak else -1.75 if not creative and _lift_time <= 0. else 6.0 if want_jump else 2.3
             if lift > 0. and not _can_rise():
                 lift = 0.
             velocity.y = move_toward(velocity.y,lift,18.*delta)
@@ -1363,7 +1395,7 @@ func _physics_process(delta: float) -> void:
     if stopped:
         sprinting = false
         if is_zero_approx(velocity.y):
-            flight_boost = false
+            _flight_boost = false
     global_position = body.pos
     if transport_push.is_valid() and input_enabled and not spectator and not flying and not dir_in.is_zero_approx():
         var push := Vector3(displacement.x, 0.0, displacement.z)
@@ -1379,7 +1411,7 @@ func _physics_process(delta: float) -> void:
             _reported_cell = cell
             moved_cell.emit(body.pos)
     _swim_stroke = steer_swim and head_in_water and (not stopped or not is_zero_approx(swim_vertical))
-    _after_move(delta, was_floor, flight_boost)
+    _after_move(delta, was_floor, _flight_boost)
     if body.on_floor or in_water or flying or spectator:
         _critical_jump = false
 
@@ -1433,7 +1465,7 @@ func _gravity_displacement(delta: float) -> float:
 func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
     # queda
     var landed_now: bool = body.on_floor and not was_floor
-    if _balloon != null and body.on_floor and (landed_now or _lift_time <= 0.):
+    if _balloon != null and body.on_floor and (landed_now or (not creative and _lift_time <= 0.)):
         _fold_balloon()
     if stats != null and stats.has_slow_falling() and velocity.y <= 0.0 and not flying and not in_water:
         # On expiry a new fall begins here, rather than counting distance already protected.

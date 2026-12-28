@@ -277,7 +277,7 @@ func use_marker(cell: Vector3i) -> bool:
         return true
     if Progress.claim(game.meta, _mine_id(region), game.inventory, Ids.BROCACO_SEAL):
         _refresh(region)
-        _save_event("Selo do Sino Partido recebido.")
+        _save_event("Selo do Sino Partido recebido. Siga as tochas ao norte até as Raízes." if world.living else "Selo do Sino Partido recebido.")
     else:
         game.hud.add_message("Mochila cheia. O selo continua no pedestal.")
     return true
@@ -336,7 +336,7 @@ func summon_at(point: Vector3, region: Vector2i, practice := false) -> void:
             label.text = "Brocaço  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else tr("Brocaço derrotado"))
     if not practice:
         game.mobs.encounter_actor = actor
-    game.hud.add_message(tr("Desvie da broca e ataque quando ele bater na parede!") if world.living else tr("Brocaço acordou!"))
+    game.hud.add_message(tr("A broca atordoa! Saia da linha e ataque pelos flancos.") if world.living else tr("Brocaço acordou!"))
 
 
 func _near_arena(p: Vector3, center: Vector3i) -> bool:

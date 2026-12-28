@@ -96,6 +96,24 @@ func movement() -> void:
     Input.action_release("move_forward")
     await tick(1)
     check(not p.sprinting,"parar cancela a corrida persistente")
+    var takeoff: Vector3 = p.position
+    p.flying = true
+    Input.action_press("move_forward")
+    Input.action_press("sprint")
+    await tick(15)
+    Input.action_release("sprint")
+    await tick(15)
+    check(p._flight_boost and -p.velocity.z>10.0,"Ctrl solto mantém velocidade no voo")
+    Input.action_press("jump")
+    Input.action_release("move_forward")
+    await tick(10)
+    check(p._flight_boost and p.velocity.y>5.,"subida contínua mantém impulso")
+    Input.action_release("jump")
+    await tick(3)
+    check(not p._flight_boost,"parar o voo cancela impulso")
+    p.flying = false
+    p.teleport(takeoff)
+    await tick(4)
     settings.keep_sprint = false
     Input.action_press("sprint")
     Input.action_press("move_forward")

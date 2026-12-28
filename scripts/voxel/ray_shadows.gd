@@ -4,12 +4,20 @@ extends CompositorEffect
 
 const COMPUTE := """
 #version 460
+#extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_ray_query : require
 layout(local_size_x=8,local_size_y=8) in;
 layout(set=0,binding=0,rgba16f) uniform image2D result;
 layout(set=0,binding=1) uniform sampler2D depth_tex;
 layout(set=0,binding=2) uniform accelerationStructureEXT scene;
-layout(set=0,binding=3,rgba16f) uniform image2D opaque;
+// Mesma ordem do TLAS. Posições float3 compactas (stride 12), sem padding de vec3.
+layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer Points {float xyz[];};
+layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer Indices {uint idx[];};
+layout(buffer_reference,std430,buffer_reference_align=8) readonly buffer UVs {vec2 uv[];};
+layout(buffer_reference,std430,buffer_reference_align=16) readonly buffer Colors {vec4 rgba[];};
+struct Mesh {Points vertices; Indices elements; UVs coords; Colors light;};
+layout(set=0,binding=3,std430) readonly buffer Materials {Mesh meshes[];};
+layout(set=0,binding=5) uniform sampler2D atlas;
 layout(set=0,binding=4,std430) readonly buffer Sources { vec4 lights[8]; };
 layout(push_constant,std430) uniform View {
     vec4 eye_near;
@@ -86,7 +94,56 @@ vec3 shadows(ivec2 p,ivec2 size,vec3 look,float z,vec3 color) {
     return color*(1.+vec3(.25,.135,.04)*direct);
 }
 
-vec3 water(ivec2 p,ivec2 size,vec3 look,float z,vec3 color) {
+vec3 point(Points v,uint i) {
+    uint a=i*3u;
+    return vec3(v.xyz[a],v.xyz[a+1u],v.xyz[a+2u]);
+}
+
+// A cor vem exclusivamente do material no triângulo atingido, inclusive atrás da câmera.
+vec3 radiance(vec3 start,vec3 mirror,float traveled) {
+    rayQueryEXT q;
+    rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT,1u,start,.009,mirror,64.);
+    while(rayQueryProceedEXT(q)) {}
+    if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT) {
+        vec3 sky=mix(vec3(.013,.025,.059),vec3(.39,.64,.89),pc.sun.w);
+        float disk=pow(max(0.,dot(mirror,pc.sun.xyz)),450.);
+        return sky*(1.-.54*max(mirror.y,0.))+vec3(2.,1.66,1.2)*disk*pc.sun.w;
+    }
+    float at=rayQueryGetIntersectionTEXT(q,true);
+    vec3 hit=start+at*mirror;
+    Mesh m=meshes[rayQueryGetIntersectionInstanceCustomIndexEXT(q,true)];
+    uint k=3u*rayQueryGetIntersectionPrimitiveIndexEXT(q,true);
+    uint a=m.elements.idx[k], b=m.elements.idx[k+1u], c=m.elements.idx[k+2u];
+    vec2 bc=rayQueryGetIntersectionBarycentricsEXT(q,true);
+    float w=1.-bc.x-bc.y;
+    vec2 uv=m.coords.uv[a]*w+m.coords.uv[b]*bc.x+m.coords.uv[c]*bc.y;
+    vec3 light=(m.light.rgba[a]*w+m.light.rgba[b]*bc.x+m.light.rgba[c]*bc.y).rgb;
+    vec3 v=point(m.vertices,a);
+    vec3 n=normalize(cross(point(m.vertices,b)-v,point(m.vertices,c)-v));
+    if(dot(n,mirror)>0.)n=-n;
+    float cell=float(textureSize(atlas,0).x)/16.;
+    float lod=clamp(log2((traveled+at)*cell*2.*length(pc.up.xyz)/float(imageSize(result).y)),0.,log2(cell)-2.);
+    vec3 base=textureLod(atlas,uv,lod).rgb;
+    hit+=n*.016;
+    float sun=max(0.,dot(n,pc.sun.xyz))*pc.sun.w;
+    if(sun>.001)sun*=1.-blocked(hit,pc.sun.xyz,52.);
+    vec3 lit=vec3(.12,.14,.19)+light.r*mix(vec3(.12,.17,.30),vec3(.52,.54,.55),pc.sun.w);
+    lit+=vec3(.56,.49,.37)*sun;
+    for(int i=0;i<8;i++) {
+        vec4 s=lights[i];
+        if(s.w<=0.)break;
+        vec3 d=s.xyz-hit;
+        float r=length(d);
+        if(r>=s.w || r<.025 || dot(n,d)<=0.)continue;
+        lit+=vec3(1.,.59,.23)*(1.-smoothstep(.15,s.w,r))*(1.-blocked(hit,d,max(.025,r-.14)));
+    }
+    lit*=mix(.36,1.,light.b);
+    int tile=int(uv.y*32.)*16+int(uv.x*16.);
+    if(tile==28 || tile==365)lit=max(lit,vec3(1.));
+    return base*lit*lit;
+}
+
+vec3 water(vec3 look,float z,vec3 color) {
     vec3 dir=normalize(look);
     if(dir.y>=-.002)return color;
     float d=trace_scene(pc.eye_near.xyz,dir,min(z*length(look),80.),2u,false);
@@ -97,23 +154,9 @@ vec3 water(ivec2 p,ivec2 size,vec3 look,float z,vec3 color) {
     vec3 mirror=reflect(dir,normalize(vec3(drift.x,1.,drift.y)));
     if(mirror.y<=.001)return color;
     vec3 start=surface+vec3(0,.018,0);
-    float at=trace_scene(start,mirror,64.,1u,false);
     float fresnel=pow(1.+dir.y,3.);
     float amount=(.18+.56*fresnel)*(1.-smoothstep(48.,80.,d));
-    vec3 reflected=mix(vec3(.013,.025,.059),vec3(.39,.64,.89),pc.sun.w);
-    if(at>0.) {
-        // Só transferir a cor se a profundidade da tela for a da interseção
-        // geométrica. Animais e objetos na frente da câmera não são o alvo.
-        vec3 v=start+mirror*at-pc.eye_near.xyz;
-        float depth=dot(pc.forward.xyz,v);
-        vec2 ndc=vec2(dot(pc.right_far.xyz,v)/dot(pc.right_far.xyz,pc.right_far.xyz),
-            -dot(pc.up.xyz,v)/dot(pc.up.xyz,pc.up.xyz))/max(.01,depth);
-        ivec2 xy=ivec2((ndc*.5+.5)*vec2(size));
-        if(depth>.1 && all(greaterThanEqual(xy,ivec2(0))) && all(lessThan(xy,size)) &&
-            abs(view_z(xy)-depth)<.045+depth*.004)
-            reflected=imageLoad(opaque,xy).rgb;
-        else reflected*=.27;
-    }
+    vec3 reflected=radiance(start,mirror,d);
     return mix(color,reflected,amount);
 }
 
@@ -124,16 +167,10 @@ void main() {
     vec2 uv=(vec2(p)+.5)/vec2(size)*2.-1.;
     vec3 look=pc.forward.xyz+uv.x*pc.right_far.xyz-uv.y*pc.up.xyz;
     float z=view_z(p);
-    if(pc.up.w>1.5) {
-        vec4 c=imageLoad(opaque,p);
-        c.rgb=water(p,size,look,z,c.rgb);
-        imageStore(result,p,c);
-    } else {
-        vec4 c=imageLoad(result,p);
-        c.rgb=shadows(p,size,look,z,c.rgb);
-        if(pc.up.w>.5) imageStore(opaque,p,c);
-        else imageStore(result,p,c);
-    }
+    vec4 c=imageLoad(result,p);
+    c.rgb=shadows(p,size,look,z,c.rgb);
+    if(pc.up.w>.5)c.rgb=water(look,z,c.rgb);
+    imageStore(result,p,c);
 }
 """
 
@@ -142,8 +179,8 @@ var _pipeline := RID()
 var _shader := RID()
 var _sampler := RID()
 var _tlas := RID()
-var _color_copy := RID()
-var _copy_size := Vector2i.ZERO
+var _materials := RID()
+var _atlas := RID()
 var _light_buffer := RID()
 var _light_data := PackedFloat32Array()
 var _last_data := PackedFloat32Array()
@@ -170,7 +207,8 @@ static func supported() -> bool:
     if RenderingServer.get_current_rendering_driver_name() != "vulkan":
         return false
     var device := RenderingServer.get_rendering_device()
-    return device != null and device.has_feature(RenderingDevice.SUPPORTS_RAY_QUERY)
+    return device != null and RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_CPU \
+            and device.has_feature(RenderingDevice.SUPPORTS_RAY_QUERY)
 
 
 func _init() -> void:
@@ -219,8 +257,9 @@ func sync(world, camera: Camera3D, sunlight: Vector4) -> void:
         lights[slot+2] = point.z
         lights[slot+3] = 7.4
         slot += 4
-    var water: bool = world.living and Settings.water_reflections and Settings.shader_quality > 0
-    RenderingServer.call_on_render_thread(_view.bind(sunlight,lens,lights,water,Settings.animate_water))
+    var water: bool = world.living and Settings.water_reflections
+    var atlas := preload("res://scripts/voxel/texture_atlas.gd").get_texture().get_rid()
+    RenderingServer.call_on_render_thread(_view.bind(sunlight,lens,lights,water,Settings.animate_water,atlas))
     if key == _key and height == _height and _revision == world.geometry_revision:
         return
     _revision = world.geometry_revision
@@ -246,7 +285,8 @@ func sync(world, camera: Camera3D, sunlight: Vector4) -> void:
     RenderingServer.call_on_render_thread(_replace.bind(meshes))
 
 
-func _view(sunlight: Vector4, lens: Vector3, lights: PackedFloat32Array, water: bool, ripples: bool) -> void:
+func _view(sunlight: Vector4, lens: Vector3, lights: PackedFloat32Array, water: bool, ripples: bool, atlas: RID) -> void:
+    _atlas = RenderingServer.texture_get_rd_texture(atlas,true)
     _reflections = water
     _ripples = ripples
     _light_data = lights
@@ -304,7 +344,17 @@ func _build_mesh(id: int) -> bool:
     if not blas.is_valid() or _rd.blas_build(blas)!=OK:
         _release([blas,v,i])
         return false
-    _built[id] = [blas,v,i]
+    var buffers := [blas,v,i]
+    if _next[id][2] == 1:
+        # Somente os atributos adicionais. A posição e o índice vêm do próprio BLAS.
+        for values in [data[2],data[3]]:
+            var bytes: PackedByteArray = values.to_byte_array()
+            var buf := _rd.storage_buffer_create(bytes.size(),bytes,0,RenderingDevice.BUFFER_CREATION_DEVICE_ADDRESS_BIT)
+            if not buf.is_valid():
+                _release(buffers)
+                return false
+            buffers.append(buf)
+    _built[id] = buffers
     return true
 
 
@@ -325,16 +375,29 @@ func _update_structures() -> bool:
     if not _tlas.is_valid():
         _tlas = _rd.tlas_create(_next.size(),RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT)
     var instances: Array[RDAccelerationStructureInstance] = []
+    var addresses := PackedInt64Array()
     for id in _built:
         var inst := RDAccelerationStructureInstance.new()
         inst.blas = _built[id][0]
         inst.mask = _next[id][2]
+        inst.id = instances.size()
+        if inst.mask == 1:
+            for index in range(1,5):
+                var address := _rd.buffer_get_device_address(_built[id][index])
+                if address == 0:
+                    push_error("O Vulkan não expôs o endereço do material RT.")
+                    return false
+                addresses.append(address)
+        else:
+            addresses.resize(addresses.size()+4)
         # RayQuery não usa shaders de hit. O TLAS do Godot 4.8 ainda
         # exige uma faixa não vazia (quantidade 1, deslocamento 0).
         inst.hit_sbt_range = 1 << 32
         inst.transform = Transform3D(Basis.IDENTITY, _next[id][1])
         instances.append(inst)
-    return _tlas.is_valid() and _rd.tlas_build(_tlas,instances) == OK
+    _release([_materials])
+    _materials = _rd.storage_buffer_create(addresses.size()*8,addresses.to_byte_array())
+    return _materials.is_valid() and _tlas.is_valid() and _rd.tlas_build(_tlas,instances) == OK
 
 
 static func _uniform(kind: int, slot: int, ids: Array) -> RDUniform:
@@ -362,16 +425,6 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
     var buffers: RenderSceneBuffersRD = render_data.get_render_scene_buffers()
     var size := buffers.get_internal_size()
     var reflect_now := _reflections and _has_water
-    var desired := size if reflect_now else Vector2i.ONE
-    if _copy_size != desired:
-        _release([_color_copy])
-        var spec := RDTextureFormat.new()
-        spec.width = desired.x
-        spec.height = desired.y
-        spec.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
-        spec.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
-        _color_copy = _rd.texture_create(spec,RDTextureView.new())
-        _copy_size = desired
     if _light_data != _last_data:
         _rd.buffer_update(_light_buffer,0,128,_light_data.to_byte_array())
         _last_data = _light_data
@@ -388,8 +441,9 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
         _uniform(RenderingDevice.UNIFORM_TYPE_IMAGE,0,[buffers.get_color_layer(0)]),
         _uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE,1,[_sampler,buffers.get_depth_layer(0)]),
         _uniform(RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE,2,[_tlas]),
-        _uniform(RenderingDevice.UNIFORM_TYPE_IMAGE,3,[_color_copy]),
-        _uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER,4,[_light_buffer])]
+        _uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER,3,[_materials]),
+        _uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER,4,[_light_buffer]),
+        _uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE,5,[_sampler,_atlas])]
     var bindings := UniformSetCacheRD.get_cache(_shader,0,uniforms)
     if not bindings.is_valid():
         _failed = true
@@ -399,14 +453,9 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
     _rd.compute_list_bind_uniform_set(list,bindings,0)
     _rd.compute_list_set_push_constant(list,params.to_byte_array(),params.size()*4)
     _rd.compute_list_dispatch(list,(size.x+7)>>3,(size.y+7)>>3,1)
-    if reflect_now:
-        _rd.compute_list_add_barrier(list)
-        params[11] = 2.
-        _rd.compute_list_set_push_constant(list,params.to_byte_array(),params.size()*4)
-        _rd.compute_list_dispatch(list,(size.x+7)>>3,(size.y+7)>>3,1)
     _rd.compute_list_end()
     if not _reported and _queue.is_empty():
-        print("[Cuboterra] Ray query Vulkan ativo · sol, luzes locais e água · ", _built.size()," malhas · ",size)
+        print("[Cuboterra] Ray query Vulkan · ",RenderingServer.get_video_adapter_name()," · sol, luzes e água por triângulo · ", _built.size()," malhas · ",size)
         _reported = true
 
 
@@ -428,5 +477,5 @@ func _dispose() -> void:
     for item in _built.values():
         _release(item)
     _built.clear()
-    _release([_pipeline,_shader,_sampler,_light_buffer,_color_copy])
+    _release([_pipeline,_shader,_sampler,_light_buffer,_materials])
     _rd = null

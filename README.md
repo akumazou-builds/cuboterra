@@ -1,14 +1,24 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
-## Fase 2 · Mina do Sino Partido
+## Prévia da fase 3 · Espadas e guardiões
 
-Crie um mundo novo em **Mundo Vivo**, de preferência com a seed **121126**. Passe pelos guardas da Galeria Perdida e siga as travessas para oeste até a chave de bronze. Use o botão direito no pedestal, entre na arena e saia da frente da broca assim que o Brocaço começar a mirar. Ele perde a proteção por 2,4 segundos ao bater na parede. Atrás da segunda grade ficam o Selo do Sino Partido e o caminho de volta.
+No Windows, equipe uma espada de ferro, de ouro e de deborita. Troque a câmera para conferir como mudam os gumes, a guarda e a ponta. As sete espadas usam o modelo novo na mão. O arco articulado de freixo mantém o encaixe original.
 
-- **Windows** — Alt+G leva à galeria e Alt+Y à chave no Criativo. Pegue uma arma e use `/gamemode survival` antes de entrar na arena para praticar a esquiva. Alt+P continua levando ao píer.
-- **Web** — G leva à galeria, Y à chave e P ao píer. Use Q ou o botão direito mirando o pedestal. A barra inicial tem espada no 2, arco no 7 e flechas no 8.
-- Para jogar a campanha de sete chefes no Godot, escolha **Sobrevivência** e, em **Geração**, selecione **Os Reinos Sob a Terra**. É um mundo separado. Somente a mina do Brocaço foi integrada ao Mundo Vivo nesta etapa.
+Os sete chefes ganharam novas silhuetas e texturas compartilhadas com a Web. Só Ferrúm bloqueia o dano até abrir o peito. Mire na luz móvel de Vitral, salte contra a ressaca do Barão e acerte Ardelume duas vezes antes que solte fogo. [Guia de todos os duelos](REGRESSAO_0.1.5_INTEGRADA.md).
 
-[Guia de teste e resultados da Fase 2](REGRESSAO_0.1.5_FASE_2.md) · [Campanha clássica](FASE_5.md)
+## Fase 2 · Uma descida, sete chefes
+
+Crie um mundo em **Sobrevivência** com a seed **121126**. A Galeria Perdida, o Sino Partido e a descida até o Jardim fazem parte dos chunks do próprio mundo. Aproxime-se da chave na mina e use o botão direito. Ataque o Brocaço pelos flancos. Se a broca acertar em cheio, você fica atordoado. Se ele acertar a parede, aproveite para causar mais dano. Pegue o primeiro selo atrás da grade.
+
+Na sala do tesouro, siga para norte até Z −27, vire para oeste até X −112 e retome a descida para norte. Desafie Dona Brota, Vitral, Barão, Ferrúm e Ardelume nos altares. Cada vitória deixa um selo para recolher. No Jardim, use o altar oeste com os seis registros, depois o leste para enfrentar Odran. O ritual preserva os troféus.
+
+- **Windows** · Em Criativo, Alt+G leva à galeria, Alt+Y à chave e Alt+P ao píer. Para combater, equipe-se e use `/gamemode survival`.
+- **Navegador** · G, Y e P levam aos mesmos pontos. Mire no altar e pressione Q ou clique com o botão direito.
+- **Balão** · Cada carvão sustenta 30 segundos. Leve uma reserva para alimentar o queimador automaticamente. Para adiantar a carga, use carvão na mão.
+- **Voo** · Toque em Ctrl enquanto avança, sobe ou desce. O impulso termina quando o movimento para.
+
+[Resultados e limites desta integração](REGRESSAO_0.1.5_INTEGRADA.md) · [Histórico da primeira luta](REGRESSAO_0.1.5_FASE_2.md)
+
 
 ## Prévia 1 · A Galeria Perdida
 
@@ -23,7 +33,7 @@ Use **Alt+P** e escute os peixes voltando à água. Mergulhe para ouvir a margem
 Na seed **121126**, abra o Criativo e use **Alt+P** para ir à enseada. Use **P** no navegador. Entre as três tartarugas do diário há seis filhotes, doze carpas, quatro peixes-palhaço, quatro bettas e dois salmões. Acompanhe um deles depois do salto. Para povoar um lago, escolha o ovo no inventário e clique com o botão direito na água.
 
 - **E** abre o inventário. No Criativo, **Limpar** pede confirmação e esvazia os espaços pessoais, incluindo o equipamento. Baús e fornalhas ficam intactos.
-- **Balão a gás** é o item 438. No Godot use lã em cima e dos lados de um frasco de vidro, com uma tocha entre duas linhas na fileira inferior. A receita dá dois balões. Use ao ar livre. Espaço acelera a subida, Shift desce e após 14 segundos de sustentação começa a descida automática.
+- **Balão a gás** é o item 438. No Godot use lã em cima e dos lados de um frasco de vidro, com uma tocha entre duas linhas na fileira inferior. A receita dá dois balões. Use ao ar livre. Cada carvão mantém o queimador aceso por 30 segundos em Sobrevivência. Ao acender e ao fim de cada carga, o balão usa uma unidade da mochila. Clique com carvão para adiantar uma carga ou reacender durante a descida. Espaço acelera, Shift desce e o pouso automático começa quando falta combustível. Em Criativo, o combustível é livre.
 - Bovinos adultos fornecem couro. A deborita tem a maior proteção base do conjunto, **72%**, e amplifica o efeito de Proteção em **50%**. A redução total tem teto de 98%.
 - Na mina há bosques, arcos, caldeiras com lava, fendas e salões com pilares. A partir de **Alt+G**, procure a caldeira perto de **X −63, Y −98, Z −19**. A lava traz dano de contato e a água que a alcança vira pedregulho no Godot.
 - Em **Efeitos**, controle folhagem, vento, luz filtrada, reflexos, gestos e fauna costeira. No Windows, a opção de ray tracing requer Vulkan e hardware com ray query. Reabra o jogo ao mudar de renderizador.
@@ -61,7 +71,7 @@ Crie um mundo em Sobrevivência, Criativo ou Espectador. A semente `121126` repr
 
 No Criativo ou Espectador, use **Alt+R** para voltar à clareira, **Alt+I** para o mirante, **Alt+G** para a mina, **Alt+V** para a vista aérea e **Alt+N** para alternar dia e noite. No Criativo, **Alt+F** alterna o voo.
 
-Em **Configurações → Efeitos**, ajuste folhas, água, borboletas e vaga-lumes. Para sombras solares por hardware, ligue **Ray tracing solar · Vulkan** e reabra o executável. No editor, use `--rendering-method forward_plus --rendering-driver vulkan`. Se o driver falhar na inicialização, abra com `-- --no-rt` para desativar a opção. [Medições e limites](MUNDO_VIVO.md).
+Em **Configurações → Efeitos**, ajuste folhas, água, borboletas e vaga-lumes. Para sombras e reflexos do terreno por hardware, ligue **Ray tracing na GPU · Vulkan** e **Reflexos na água** e reabra o executável. No editor, use `--rendering-method forward_plus --rendering-driver vulkan`. Se o driver falhar na inicialização, abra com `-- --no-rt` para desativar a opção. [Medições e limites](MUNDO_VIVO.md).
 
 O terreno acompanha o caminho do jogador mesmo ao andar de costas. Ao parar, a direção da câmera ajuda a definir a ordem de carregamento. A superfície distante começa pelo topo. Perto de você, as cavernas carregam primeiro na altura dos seus pés.
 
@@ -333,7 +343,9 @@ Mundos criados no jogo continuam usando CBT1. A integração experimental
 CBT2 só é usada em mundos descartáveis de testes, fora da tela de mundos
 salvos; não existe conversão automática nem mudança de saves antigos.
 
-## Primeira exploração da fase 5
+## Arquivo da fase 5 anterior à 0.1.5
+
+As coordenadas e regras abaixo descrevem a versão antiga. Na 0.1.5, use a rota integrada no começo deste guia.
 
 Crie um mundo novo para explorar a rede de salões. Nos mundos anteriores,
 a geração permanece igual. Em um mundo de teste, use o modo espectador

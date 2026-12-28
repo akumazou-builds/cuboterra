@@ -188,7 +188,7 @@ func _summon() -> void:
         game.mobs.encounter_actor = actor
     _boss_awake = true
     _update_duel_activity(game.player.global_position)
-    game.hud.add_message("Dona Brota despertou. Saia do círculo antes que as raízes brotem!")
+    preload("res://scripts/entities/duel_arts.gd").attach(actor,game,0)
 
 
 func _update_duel_activity(player_position: Vector3) -> void:
