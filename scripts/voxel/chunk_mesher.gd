@@ -33,6 +33,8 @@ var transparent_leaves := false
 var _occluder_indices := PackedInt32Array()
 var _water_only := true
 var underground := false
+var wood_axes := {}
+var wood_base := 0
 var _tv := PackedVector3Array()
 var _tuv := PackedVector2Array()
 var _tc := PackedColorArray()
@@ -238,6 +240,9 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                 if shape == BlockDB.SHAPE_CROSS:
                     _emit_cross(b, x, y, ly, z, hard, soft, biomes, ox, oz, have_torches, tiles, rects, tinted_tbl)
                     continue
+                var axis := 0
+                if not wood_axes.is_empty() and b in Ids.ORIENTABLE_WOOD:
+                    axis = wood_axes.get(x+(z<<4)+((y+wood_base)*256),0)
                 var is_liquid: bool = shape == BlockDB.SHAPE_LIQUID
                 var trans: bool = is_liquid or shape == BlockDB.SHAPE_GLASS
                 var ytop: float = 1.0
@@ -276,7 +281,14 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                         blk = _block_light(ox + nx, ny, oz + nz)
                     var shade: float = f_shade[f]
                     var tile: int = tiles[b * 3 + 2]
-                    if f == 2:
+                    var turn := false
+                    if axis:
+                        # Faces ±X, ±Y, ±Z nessa ordem. O veio acompanha o eixo.
+                        if (axis == 1 and f < 2) or (axis == 2 and f >= 4):
+                            tile = tiles[b * 3] if b != Ids.CHERRY_LOG else tiles[Ids.LOG_OAK*3]
+                        else:
+                            turn = axis == 1 or f < 2
+                    elif f == 2:
                         tile = tiles[b * 3]
                     elif f == 3:
                         tile = tiles[b * 3 + 1]
@@ -313,10 +325,10 @@ func _mesh_section(sy: int, pad: PackedByteArray, hard: PackedByteArray, soft: P
                         var c1 := Color(sky, blk, shade * float(AO_LEVELS[a1]), face_tint)
                         var c2 := Color(sky, blk, shade * float(AO_LEVELS[a2]), face_tint)
                         var c3 := Color(sky, blk, shade * float(AO_LEVELS[a3]), face_tint)
-                        _emit_face(false, f, x, ly, z, rect, c0, c1, c2, c3, ytop, (a1 + a3) > (a0 + a2), ybottom, occludes)
+                        _emit_face(false, f, x, ly, z, rect, c0, c1, c2, c3, ytop, (a1 + a3) > (a0 + a2), ybottom, occludes, turn)
                     else:
                         var cn := Color(sky, blk, shade, face_tint)
-                        _emit_face(false, f, x, ly, z, rect, cn, cn, cn, cn, ytop, false, ybottom, occludes)
+                        _emit_face(false, f, x, ly, z, rect, cn, cn, cn, cn, ytop, false, ybottom, occludes, turn)
 
 
 # A ordem é estável. Cada estágio acrescenta só uma folha à superfície.
@@ -415,7 +427,7 @@ func _slope(pad: PackedByteArray, idx: int, x: int, y: int, z: int) -> void:
         _tv[j] = p
 
 
-func _emit_face(trans: bool, f: int, x: int, y: int, z: int, rect: Rect2, c0: Color, c1: Color, c2: Color, c3: Color, ytop: float, flip: bool, ybottom: float, occludes := false) -> void:
+func _emit_face(trans: bool, f: int, x: int, y: int, z: int, rect: Rect2, c0: Color, c1: Color, c2: Color, c3: Color, ytop: float, flip: bool, ybottom: float, occludes := false, turn := false) -> void:
     var fv: Array = Geo.FACE_VERTS[f]
     var fu: Array = Geo.FACE_UVS[f]
     var fx: float = float(x)
@@ -425,7 +437,7 @@ func _emit_face(trans: bool, f: int, x: int, y: int, z: int, rect: Rect2, c0: Co
     var base := _tv.size() if trans else _ov.size()
     for k in range(4):
         var v: Vector3 = fv[k]
-        var u: Vector2 = fu[k]
+        var u: Vector2 = fu[(k+1)&3] if turn else fu[k]
         var vertex := Vector3(fx + v.x, fy + lerpf(ybottom, ytop, v.y), fz + v.z)
         var uv := rect.position + u * rect.size
         if trans:

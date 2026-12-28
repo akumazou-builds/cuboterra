@@ -37,7 +37,7 @@ function paintIcons(size) {
     document.documentElement.style.setProperty('--atlas','url("'+atlases[size]+'")');
     document.documentElement.style.setProperty('--extra','url("'+EXTRA_STRIP[size]+'")');
 }
-const settings=['wave','life','cutout','canopy_light','leaf_wind','wind','animals','reflect','coast','skyLamps','motion','sails'];
+const settings=['extended','wave','life','cutout','canopy_light','leaf_wind','wind','animals','reflect','coast','skyLamps','motion','sails'];
 let stopped=false;
 function fail(message) {
     stopped=true;
@@ -109,12 +109,11 @@ async function boot() {
     const key=saveKey(query.get('slot')||'1',demo);
     let saved,readonly=false;
     try{saved=readSave(key)}catch{readonly=true}
-    const world=createWorld(stage,fail,saved?.edits);
+    const world=createWorld(stage,fail,saved?.edits,saved?.axes);
     const sounds=nature(camera,world,$('sounds'));
     stage.cue=sounds.cue;
     document.addEventListener('visibilitychange',()=>sounds.pause(paused));
     const player=createPlayer(stage,world,()=>{
-        if(state.creative)return true;
         if(!inv.take(8))return false;
         refreshBag();
         return true;
@@ -136,7 +135,7 @@ async function boot() {
         try{
             if(readonly)throw Error();
             writeSave(key,{...state,collected:collecting,placed,seed:121126,version:1,slots,selected,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
-                location,flying:player.flying,free:[...market.creative],edits:[...world.edits],stalls:market.stalls,
+                location,flying:player.flying,free:[...market.creative],edits:[...world.edits],axes:[...world.axes],stalls:market.stalls,
                 villagers:actors.residents.map(v=>v.toArray()),enemies:game.enemies(),archers:game.archers()});
             if(manual)$('save').textContent=tr('Jogo salvo.');
         }catch{$('save').textContent=tr('Não foi possível salvar tudo. O jogo vai tentar novamente.')}
@@ -239,13 +238,17 @@ async function boot() {
     refreshBag();
     function options() {
         for(const setting of settings) {
-            if (setting==='life') activeLife=$('life').checked;
+            if(setting==='extended')world.setHorizon($(setting).checked);
+            else if (setting==='life') activeLife=$('life').checked;
             else if (uniforms[setting]) uniforms[setting].value=$(setting).checked;
             try { localStorage.setItem('cuboterra.web.'+setting,String($(setting).checked)); } catch {}
         }
     }
     for(const key of settings) {
-        try { $(key).checked=localStorage.getItem('cuboterra.web.'+key)!=='false'; } catch {}
+        try {
+            const stored=localStorage.getItem('cuboterra.web.'+key);
+            $(key).checked=key==='extended'?stored==='true':stored!=='false';
+        } catch {}
         $(key).onchange=options;
     }
     options();
@@ -278,7 +281,7 @@ async function boot() {
         coordinates();
     }
     function coordinates() {
-        $('coords').textContent=(player.fuel===null||state.creative?tr(player.flying?'Voo':'A pé'):tr('Balão')+' '+player.fuel+' s · '+tr('Carvão')+' ×'+inv.count(8))+'   '+Math.floor(p.x)+' / '+Math.floor(p.y-1.6199)+' / '+Math.floor(p.z);
+        $('coords').textContent=(player.fuel===null?tr(player.flying?'Voo':'A pé'):tr('Balão')+' '+player.fuel+' s · '+tr('Carvão')+' ×'+inv.count(8))+'   '+Math.floor(p.x)+' / '+Math.floor(p.y-1.6199)+' / '+Math.floor(p.z);
     }
     $('gear').onclick=$('help').onclick=()=>pause(true);
     $('resume').onclick=()=>{pause(false);lock()};
@@ -300,14 +303,14 @@ async function boot() {
         if(actor>=0) return panel.open(actor);
         const id=slots[selected]?.id;
         if(place&&id===8&&player.fuel!==null){
-            if(!state.creative&&player.refuel())say(tr('Carvão no queimador · +30 s'));
+            say(tr(player.refuel()?'Carvão no queimador · +30 s':'Queimador cheio'));
             return;
         }
         if(place&&id===438){
-            if(!state.creative&&!inv.count(8))return say(tr('Leve carvão para acender o balão.'));
+            if(!inv.count(8))return say(tr('Leve carvão para acender o balão.'));
             if(!player.inflate())return say(tr('Use o balão em solo, ao ar livre e com espaço acima.'));
             if(!state.creative)inv.use(selected);
-            say(tr(state.creative?'Espaço acelera a subida · Shift desce':'Balão · Usa 1 carvão a cada 30 s · Espaço acelera · Shift desce'));
+            say(tr('Balão · Use carvão na mão para somar 30 s · Shift desce'));
             refreshBag();
             return;
         }
@@ -330,7 +333,9 @@ async function boot() {
         if(!hit)return;
         if(place){
             if(!id||id>=256||solid(id)&&player.overlaps(...hit.previous))return;
-            if(world.edit(...hit.previous,id)){placed++;inv.use(selected)}
+            const axis=[13,14,15,55,64].includes(id)?
+                (hit.previous[0]!==hit.cells[0]?1:hit.previous[2]!==hit.cells[2]?2:0):0;
+            if(world.edit(...hit.previous,id,axis)){placed++;inv.use(selected)}
         }else{
             const k=hit.cells.join(',');
             if(hit.id===28||hit.id===45)return;
@@ -402,7 +407,7 @@ async function boot() {
     let last=performance.now(),stamp=last,frames=0,fps=0;
     function report() {
         const {calls,triangles}=renderer.info.render;
-        return {textureSize,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
+        return {textureSize,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
             demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};
     }

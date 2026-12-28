@@ -1,3 +1,5 @@
+import rabbit from '../../assets/living/rabbit.json' with {type:'json'};
+const rabbitParts=rabbit.map(([x,y,z,w,h,d,color,rz])=>[x,y,z,w,h,d,color==='fur'?0:parseInt(color,16),rz]);
 import * as T from 'three';
 import { height } from './terrain.js';
 import { solid } from './blocks.js';
@@ -5,7 +7,8 @@ import { solid } from './blocks.js';
 const outfits=[
     [0x358880,0xf1ac6d,0x582f2a,0xea9d62],
     [0x4b658f,0xc88861,0x3f302e,0x9e512e],
-    [0xb1566c,0xffcf9d,0x62382d,0xd89a50]
+    [0xb1566c,0xffcf9d,0x62382d,0xd89a50],
+    [0xa73827,0xd49468,0x6b3625,0xcf894a]
 ];
 const grass=new Set([1,2,4,5,65]);
 
@@ -58,7 +61,7 @@ export function addActors({scene,camera,uniforms,cue},world,people) {
         tones.push(tone,tone,tone);
     }
     geo.setAttribute('color',new T.Float32BufferAttribute(tones,3));
-    const batch=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),320);
+    const batch=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),400);
     batch.count=0;
     batch.frustumCulled=false;
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -116,6 +119,14 @@ export function addActors({scene,camera,uniforms,cue},world,people) {
             box(0,head+.26,0,.82,.075,.79,0xffcf7b);
             box(0,head+.365,0,.52,.16,.52,0xe9af53);
             box(0,head+.316,0,.54,.052,.54,cloth);
+        } else if(i===3) {
+            box(0,head+.26,0,.59,.095,.55,0x642e25);
+            box(0,head+.355,0,.52,.135,.49,cloth);
+            box(0,head-.192,.22,.38,.12,.10,hair);
+            box(-.36,.86,.26,.061,.061,.53,0x673523);
+            box(-.36,.86,.46,.104,.155,.13,0x475261);
+            box(-.36,.74,.46,.078,.12,.205,0x81919d);
+            box(-.36,.665,.46,.054,.048,.218,0xd7e5df);
         } else {
             box(0,head+.29,-.205,.32,.24,.30,hair);
             box(.24,head+.16,.13,.14,.14,.14,0xff91b7);
@@ -161,17 +172,8 @@ export function addActors({scene,camera,uniforms,cue},world,people) {
         } else {
             const fur=a.phase%4<2?0xffe4c3:0xba8763;
             const ear=a.move?.65:.14+.1*Math.sin(time*4);
-            box(0,.221,0,.351,.32,.492,fur);
-            box(0,.407,.20,.321,.30,.29,fur);
-            box(0,.28,-.27,.148,.14,.144,0xfff4df);
-            box(0,.37,.357,.085,.048,.032,0xe88f80);
-            for(const s of [-1,1]) {
-                box(s*.098,.662,.157,.099,.315,.088,fur,-ear,s*.126);
-                box(s*.098,.66,.202,.049,.24,.015,0xffb6af,-ear,s*.126);
-                box(s*.11,.438,.35,.048,.055,.018,0x2d2021);
-                box(s*.157,.087,-.101,.132,.17,.278,fur);
-                box(s*.10,.055,.17,.093,.11,.177,0xfff2d9);
-            }
+            for(const [x,y,z,w,h,d,color,rz] of rabbitParts)
+                box(x,y,z,w,h,d,color||fur,rz?-ear:0,rz);
         }
     }
     const dir=new T.Vector3(),offset=new T.Vector3();
@@ -197,7 +199,7 @@ export function addActors({scene,camera,uniforms,cue},world,people) {
     }
     let last=-1,animalTime=0;
     const jobs=residents.map(v=>v.clone());
-    const homes=[[.5,32.5],[16.5,32.5],[8.5,40.5]];
+    const homes=[[.5,32.5],[16.5,32.5],[8.5,40.5],[3.5,32.5]];
     function update(t,enabled,hour=9,motion=true) {
         if(t-last<1/30) return;
         const step=Math.min(.12,t-last)*1.45;

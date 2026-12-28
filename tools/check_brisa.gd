@@ -89,14 +89,19 @@ func _run() -> void:
         await physics_frame
     check(p.position.y>base.y+.6 and not p.inflate_balloon(),"subida sem acúmulo")
     check(inv.count_of(Ids.COAL)==1,"ignição com uma unidade")
-    p._lift_time = .01
+    p.creative = true
+    check(p.fuel_balloon() and p._balloon._reserve.visible,"carvão extra no queimador no Criativo")
+    p._lift_time = 30.01
     for i in 3:
         await physics_frame
     check(p._lift_time>29. and inv.count_of(Ids.COAL)==0 and p.velocity.y>0.,"recarga sem perder altura")
+    check(not p._balloon._reserve.visible and p._balloon._burning.visible,"queimador com uma carga")
+    inv.slots[10] = Stack.new(Ids.COAL,1)
     p._lift_time = .01
     for i in 150:
         await physics_frame
     check(p._balloon==null and p.body.on_floor,"pouso automático")
+    check(inv.count_of(Ids.COAL)==1,"carvão solto na mochila permanece após pouso")
     act.creative = true
     p.creative = true
     p.flying = true
@@ -110,7 +115,35 @@ func _run() -> void:
         inv.slots[slot] = Stack.new(Ids.WATER_EGG_FIRST+i)
         check(act._use_vehicle_or_animal(inv.slots[slot]) and aqua._homes.size()==i+1 and
             aqua._homes.back()[0]==i and inv.slots[slot]!=null,"ovo %d" % i)
+    # Colocar pelas três normais, inclusive no volume negativo. A mesma
+    # célula volta a ser vertical depois de quebrar a peça horizontal.
+    var anchor := Vector3i(9,76,9)
+    var w = game.world
+    var selected := Stack.new(Ids.LOG_OAK,4)
+    inv.slots[slot] = selected
+    check(w.set_block(anchor.x,anchor.y,anchor.z,Ids.LOG_OAK),"apoio de madeira")
+    for normal: Vector3i in [Vector3i.UP,Vector3i.RIGHT,Vector3i.FORWARD]:
+        act.target = {"pos":anchor,"id":Ids.LOG_OAK,"normal":normal}
+        check(act._try_place(selected),"colocar tronco pela face "+str(normal))
+    var axes: Dictionary = w.wood_axes.get(str(Vector2i.ZERO),{})
+    var cell := 9+(9<<4)+(76<<8)
+    check(axes.size()==2 and axes.get(str(cell+1))==1 and axes.get(str(cell-16))==2,"orientação X e Z")
+    check(w.set_block(10,76,9,Ids.AIR) and not axes.has(str(cell+1)),"quebrar limpa o eixo")
+    check(w.set_block(10,76,9,Ids.LOG_OAK) and not axes.has(str(cell+1)),"reposição vertical")
+    check(w.set_block(10,-100,9,Ids.TIMBER,Callable(),1),"viga subterrânea")
+    var options = load("res://scripts/ui/settings_panel.gd").new()
+    game.add_child(options)
+    var horizon = options.find_child("HorizonMode",true,false)
+    check(horizon!=null and horizon.item_count==2,"opções de horizonte")
+    horizon.item_selected.emit(1)
+    settings.extended_horizon=false
+    settings.load_settings()
+    check(settings.extended_horizon and w.render_distance==6,"horizonte 64 salvo independente da simulação")
+    horizon.item_selected.emit(0)
+    options.queue_free()
     check(game.save_game() and saves.load_meta(key).get("aquatic_homes",[]).size()==5,"ovos persistem")
+    var saved_axes: Dictionary = saves.load_meta(key).get("wood_axes",{}).get(str(Vector2i.ZERO),{})
+    check(saved_axes.get(str(cell-16))==2 and saved_axes.get(str(10+(9<<4)+(-100*256)))==1,"eixos salvos nas duas alturas")
     game._visit_landmark(KEY_P)
     for i in 180:
         if game.world.get_block(61,56,15)==Ids.WATER:
@@ -147,7 +180,6 @@ func _run() -> void:
             highest = maxf(y,highest)
             lowest = minf(y,lowest)
         check(continuous and highest>56.94 and lowest<56.85,"nado e salto %d de %.2f a %.2f" % [kind,lowest,highest])
-    var w = game.world
     check(w.set_block(55,-24,20,Ids.DEEP_LAVA) and w.set_block(55,-24,20,Ids.WATER)
         and w.get_block(55,-24,20)==Ids.COBBLE,"água esfria lava")
     check(not Ids.is_lava(Ids.SNOW_LAYER_LAST,60),"neve na superfície")

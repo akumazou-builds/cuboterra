@@ -226,6 +226,7 @@ const BLUE_FLOWER := 208
 const WHITE_FLOWER := 209
 const BOARDS := 210
 const PANELS := 214
+const ORIENTABLE_WOOD := [LOG_OAK,LOG_PINE,CHERRY_LOG,BIRCH,WALNUT,TIMBER,PLANKS,WOOD_BLOCK,BOARDS,BOARDS+1,BOARDS+2,BOARDS+3]
 # Dois últimos IDs do CBT1; só o estado desligado existe como item.
 const ENERGY_MODULE := 254
 const ENERGY_LIT := 255

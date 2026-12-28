@@ -807,6 +807,8 @@ func _build_world(chunk_format: int, published_recipe: Dictionary = {}) -> void:
     var farm_layout := int(chunk_format == 1 and (published or not _lan_mode) and not hunger_games
         and typeof(farm_flag) in [TYPE_INT, TYPE_FLOAT] and farm_flag == 1)
     world.living = not _lan_mode and not hunger_games and int(meta.get("living_layout",0))==1
+    if not _lan_mode:
+        world.wood_axes = meta.get_or_add("wood_axes",{})
     world.setup(int(meta["seed"]), terrain_path, Settings.render_distance,
         Settings.quality > 0, float(generation.get("biome_scale", 1.0)), int(generation.get("biome_layout", 1)) < 2,
         int(generation.get("cave_layout", 0)), chunk_format, lake_layout, house_layout, farm_layout)
@@ -2581,6 +2583,6 @@ func debug_text() -> String:
         tr("Hora: %s · Luz local %d/9") % [sky.clock_text(), world.local_light(Vector3i(p.floor()))],
         world.debug_counts(),
         tr("Inimigos: %d · Fauna: %d") % [mobs.mobs.size() if mobs != null else 0, mobs.animals.size() if mobs != null else 0],
-        tr("Horizonte: %.1f MiB em RAM · %d regiões na GPU") % [cached, drawn],
+        tr("Horizonte: %.1f MiB em RAM · %d regiões na GPU") % [cached, drawn] + (" · 64 chunks" if Settings.extended_horizon and world.living else ""),
         tr("%s / meta 4096 MiB") % memory,
     ]) + ("\n" + tr("Salvamentos periódicos: pausados nesta sessão.") if _periodic_save_paused else "")

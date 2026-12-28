@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Fase 3 · Horizonte e aldeia · 28/12/2026
+
+- Alcance visual de 64 chunks selecionável na criação e nos gráficos do Windows, com opção equivalente na Web.
+- Coelhos do navegador no Godot, madeira nos três eixos e Raul, o lenhador da vila.
+- O balão exige carvão também no Criativo. A gôndola mostra o fogo e o carvão carregado. A recarga passou a ser manual.
+
 ## 0.1.5 · Prévia da fase 3 · 28/12/2026
 
 - Texturas de metal, pedra, cristal, casca e tecido nos sete guardiões do subsolo. O mesmo atlas atende às opções de 64, 32 e 16 px nos dois motores.

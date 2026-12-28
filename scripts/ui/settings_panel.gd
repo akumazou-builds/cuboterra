@@ -353,6 +353,11 @@ func _build_video(box: VBoxContainer) -> void:
     elif Settings.borderless:
         mode_sel = 2
     _row(box, "Modo de tela", _option(["Janela", "Tela cheia", "Janela sem bordas"], mode_sel, _on_mode_selected))
+    var horizon := _option(Settings.HORIZON_MODES, int(Settings.extended_horizon), _on_horizon_selected)
+    horizon.name = "HorizonMode"
+    _row(box, "Alcance do horizonte", horizon)
+    _note(box, "64 chunks mostram até 1.024 blocos de paisagem. A distância ativa controla os blocos interativos.")
+    _row(box, "Distância ativa (chunks)", _slider("render_distance", 2.0, 16.0, 1.0, "%d", true))
     var samples := HBoxContainer.new()
     samples.add_theme_constant_override("separation",6)
     for tile in [Atlas.GRASS_SIDE, Atlas.CHERRY_LEAVES, Atlas.DIAMOND_ORE]:
@@ -381,7 +386,6 @@ func _build_video(box: VBoxContainer) -> void:
     _row(box, "Ritmo de carregamento", _option(["Lenta", "Média", "Rápida"], Settings.render_pace, _on_render_pace_selected))
     _row(box, "Campo de visão (FOV)", _slider("fov", 50.0, 110.0, 1.0, "%d"))
     _row(box, "Balanço em primeira pessoa", _slider("view_motion", 0.0, 100.0, 5.0, "%d%%"))
-    _row(box, "Distância ativa (chunks)", _slider("render_distance", 2.0, 16.0, 1.0, "%d", true))
     _row(box, "Cache visual em RAM", _slider("surface_cache_mb", 24.0, Settings.MAX_CACHE_MIB, 8.0, "%d MiB", true))
     _row(box, "Qualidade gráfica", _option(["Baixa", "Média", "Alta"], Settings.quality, _on_quality_selected))
     _note(box, "Qualidade: Baixa = sem suavização e sem oclusão ambiente; Média = 2x MSAA; Alta = 4x MSAA. A oclusão ambiente vale para os próximos chunks carregados.")
@@ -389,6 +393,11 @@ func _build_video(box: VBoxContainer) -> void:
 
 func _on_fps_limit_selected(index: int) -> void:
     Settings.fps_limit = Settings.FPS_LIMITS[index]
+    Settings.apply_and_save()
+
+
+func _on_horizon_selected(index: int) -> void:
+    Settings.extended_horizon = index == 1
     Settings.apply_and_save()
 
 

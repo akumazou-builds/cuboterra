@@ -1,5 +1,12 @@
 # Verificações da build
 
+## 0.1.5 · Horizonte e aldeia
+
+- [x] Alternar o horizonte, reabrir configurações, conferir duas câmeras e medir com 16 chunks ativos.
+- [x] Verificar consumo no Criativo, reserva, chama, pouso, coelhos, quatro comerciantes e peças orientadas.
+- [x] Validar a exportação com os dois modelos compartilhados e as 78 verificações da Brisa. Executar 39 testes Web.
+- [ ] Medir percurso longo em movimento, escutar os efeitos e testar LAN entre dois PCs. [Relatório](REGRESSAO_0.1.5_64_CHUNKS.md).
+
 ## 0.1.5 · Fase 2 integrada · 28/12/2026
 
 - [x] Parear 64 amostras completas de terreno. Atravessar as seis alas sem voo e testar os sete encontros e o ritual em um único mundo.

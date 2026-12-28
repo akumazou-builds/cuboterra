@@ -2,7 +2,8 @@ import { key, blockIndex } from './blocks.js';
 import { MIN_Y, MAX_Y } from './terrain.js';
 import { distantRegions } from './regions.js';
 
-export function createWorld(stage,fail,saved=[]) {
+export function createWorld(stage,fail,saved=[],directions=[]) {
+    const axes=new Map(directions);
     const edits=new Map(saved);
     const url=URL.createObjectURL(new Blob([WORKER_SOURCE],{type:'text/javascript'}));
     const worker=new Worker(url);
@@ -10,7 +11,21 @@ export function createWorld(stage,fail,saved=[]) {
     worker.onerror=e=>fail(e.message || 'Falha ao gerar terreno');
     for(const [pos,id] of edits){
         const [x,y,z]=pos.split(',').map(Number);
-        worker.postMessage({type:'edit',k:key(x>>4,z>>4),index:blockIndex(x,y,z,MIN_Y),id});
+        worker.postMessage({type:'edit',k:key(x>>4,z>>4),index:blockIndex(x,y,z,MIN_Y),id,axis:axes.get(pos)});
+    }
+    let extended=false,waiting=false,hx,hz;
+    function queueHorizon(){
+        if(!extended||waiting)return;
+        const {x,z}=stage.camera.position;
+        if(hx!==undefined&&Math.max(Math.abs(hx-x),Math.abs(hz-z))<112)return;
+        waiting=true;
+        worker.postMessage({type:'horizon',x:128*Math.round(x/128),z:128*Math.round(z/128)});
+    }
+    function setHorizon(on){
+        if(extended===on)return;
+        extended=on;
+        if(on)queueHorizon();
+        else {hx=hz=undefined;stage.horizon(null)}
     }
     const regions=distantRegions(stage);
     const chunks=new Map(), pending=new Set(), dirty=new Set();
@@ -45,6 +60,7 @@ export function createWorld(stage,fail,saved=[]) {
             return;
         }
         cx=x;cz=z;band=b;
+        queueHorizon();
         worker.postMessage({type:'trim',x,z});
         wanted=new Map();
         queue=[];
@@ -65,6 +81,15 @@ export function createWorld(stage,fail,saved=[]) {
         pump();
     }
     worker.onmessage=({data})=>{
+        if(data.type==='horizon'){
+            waiting=false;
+            if(extended){
+                hx=data.x;hz=data.z;
+                stage.horizon(data);
+                queueHorizon();
+            }
+            return;
+        }
         const {k,band,anchors,blocks,x,z}=data;
         pending.delete(k);
         const job=wanted.get(k);
@@ -91,13 +116,15 @@ export function createWorld(stage,fail,saved=[]) {
         const id=chunkAt(x,z)?.blocks?.[blockIndex(x,y,z,MIN_Y)] ?? 28;
         return !id&&barrier?.(x,y,z)?28:id;
     }
-    function edit(x,y,z,id) {
+    function edit(x,y,z,id,axis=0) {
         const ch=chunkAt(x,z);
         if (y<=MIN_Y || y>MAX_Y || !ch?.blocks || block(x,y,z)===28) return false;
         const index=blockIndex(x,y,z,MIN_Y);
         ch.blocks[index]=id;
-        edits.set([x,y,z].join(','),id);
-        worker.postMessage({type:'edit',k:key(ch.x,ch.z),index,id});
+        const pos=[x,y,z].join(',');
+        if(axis)axes.set(pos,axis);else axes.delete(pos);
+        edits.set(pos,id);
+        worker.postMessage({type:'edit',k:key(ch.x,ch.z),index,id,axis});
         dirty.add(key(ch.x,ch.z));
         if ((x&15)===0) dirty.add(key(ch.x-1,ch.z));
         if ((x&15)===15) dirty.add(key(ch.x+1,ch.z));
@@ -106,6 +133,6 @@ export function createWorld(stage,fail,saved=[]) {
         update(stage.camera.position,stage.camera.rotation.y,true);
         return true;
     }
-    return {edits,chunkAt,block,edit,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
+    return {edits,axes,setHorizon,chunkAt,block,edit,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
         get count(){return chunks.size},get ready(){return regions.empty && !pending.size && !queue.length && chunks.size===797}};
 }

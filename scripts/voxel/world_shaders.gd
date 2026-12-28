@@ -7,10 +7,14 @@ const SAMPLE_CODE := """
 uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 
 uniform bool living_world = false;
+uniform float horizon_end = 248.;
 uniform vec3 living_sun = vec3(0.61,0.37,-0.70);
 uniform vec3 haze_color = vec3(0.63, 0.79, 0.95);
 
 vec3 aerial(vec3 col, float dist) {
+    if (living_world && horizon_end > 1000.) {
+        return mix(col,haze_color,smoothstep(48.,horizon_end,dist));
+    }
     float transmission = exp(-max(dist - 36.0, 0.0) * 0.0018);
     return mix(haze_color, col, transmission);
 }
@@ -37,7 +41,7 @@ vec3 living_air(vec3 color, vec3 ray, float depth, float day) {
     haze = mix(haze,vec3(.076,.075,.115),depth);
     // Voar acima de Y 256 continua permitindo enxergar o chão.
     float range_fog = length(vec3(ray.x,clamp(ray.y,-96.,96.),ray.z));
-    float fog = mix(smoothstep(48.,248.,range_fog),smoothstep(10.,83.,dist),depth);
+    float fog = mix(smoothstep(48.,horizon_end,range_fog),smoothstep(10.,83.,dist),depth);
     return scene_color(mix(color,haze,fog));
 }
 

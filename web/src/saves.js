@@ -19,13 +19,18 @@ export function validate(s) {
     verify(Number.isInteger(s.selected)&&s.selected>=0&&s.selected<9&&typeof s.creative==='boolean');
     verify(Number.isFinite(s.hour)&&s.hour>=0&&s.hour<24&&[s.hp,s.food].every(n=>Number.isFinite(n)&&n>=0&&n<=20));
     verify(Array.isArray(s.edits)&&s.edits.every(([k,v])=>xyz(k)&&Number(k.split(',')[1])>-256&&Number(k.split(',')[1])<=511&&Number.isInteger(v)&&(v===0||v<256&&Object.hasOwn(names,v)&&v!==28)));
+    if(s.axes!==undefined){
+        const edits=new Map(s.edits);
+        verify(Array.isArray(s.axes)&&s.axes.length<=edits.size&&s.axes.every(([k,a])=>
+            [1,2].includes(a)&&[13,14,15,55,64].includes(edits.get(k))));
+    }
     verify(Array.isArray(s.free)&&s.free.every(xyz));
-    verify(Array.isArray(s.stalls)&&s.stalls.length===3&&s.stalls.every(t=>Number.isSafeInteger(t.trades)&&t.trades>=0&&Number.isSafeInteger(t.line)&&t.line>=0&&Array.isArray(t.stock)&&t.stock.length===5&&t.stock.every(n=>Number.isInteger(n)&&n>=0&&n<=4)));
+    verify(Array.isArray(s.stalls)&&[3,4].includes(s.stalls.length)&&s.stalls.every(t=>Number.isSafeInteger(t.trades)&&t.trades>=0&&Number.isSafeInteger(t.line)&&t.line>=0&&Array.isArray(t.stock)&&t.stock.length===5&&t.stock.every(n=>Number.isInteger(n)&&n>=0&&n<=4)));
     verify(s.boxes&&Object.entries(s.boxes).every(([k,v])=>xyz(k)&&Array.isArray(v)&&v.length===27&&v.every(validItem)));
     if(s.furnaces!==undefined)verify(s.furnaces && typeof s.furnaces==='object' && !Array.isArray(s.furnaces)
         &&Object.entries(s.furnaces).every(([k,v])=>xyz(k)&&Array.isArray(v)&&v.length===3
             &&v.every((item,i)=>validItem(item)&&(!item||furnaceFits(i,item.id)))));
-    verify(Array.isArray(s.villagers)&&s.villagers.length===3&&s.villagers.every(pos=>pos.length===3&&pos.every(n=>Number.isFinite(n)&&Math.abs(n)<500)));
+    verify(Array.isArray(s.villagers)&&s.villagers.length===s.stalls.length&&s.villagers.every(pos=>pos.length===3&&pos.every(n=>Number.isFinite(n)&&Math.abs(n)<500)));
     verify(s.enemies.length<=8&&s.enemies.every(m=>Array.isArray(m)&&m.length===4&&m.every(Number.isFinite)&&m[3]>0&&m[3]<=20));
     if(s.archers!==undefined)verify(Array.isArray(s.archers)&&s.archers.length===s.enemies.length&&s.archers.every(a=>typeof a==='boolean'));
     if(s.realms!==undefined){

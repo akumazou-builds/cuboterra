@@ -55,6 +55,7 @@ var _idle_phase: float = 0.0
 var _legs: Array[Node3D] = []
 var juvenile: bool = false
 var dwarf: bool = false
+static var RABBIT_MODEL: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/rabbit.json"))
 const Appearance = preload("res://scripts/systems/fauna_appearance.gd")
 # Índice por Kind. IDs de pelagem de cavalos 0 a 3 continuam os da fase 3.
 const COATS := [5,6,6,8,1,8,5,3,3,3,1,4]
@@ -668,26 +669,29 @@ func _animal_model() -> void:
             _box(self,Vector3(0.07,0.24,0.08),Vector3(side*0.17,0.81,-0.41),Color("#4c3528"))
         return
     if kind == Kind.RABBIT:
-        var fur: int = [198,192,223,219,224][coat_variant]
+        # A Web já mede o modelo em blocos e olha para +Z. Preservar
+        # o corpo de colisão anterior, inclusive no crescimento dos filhotes.
+        _visual.scale = Vector3.ONE * (.52 if juvenile else 1.)
+        var fur := Color("ffe4c3") if coat_variant in [0,2,3] else Color("ba8763")
         _ears = Node3D.new()
-        _ears.position = Vector3(0,.91,-.33)
+        _ears.position = Vector3(0,.662,-.157)
         _visual.add_child(_ears)
-        _box(self,Vector3(.25,.14,.09),Vector3(0,.65,-.60),Color("#eee1ce"))
-        _box(self,Vector3(.10,.065,.06),Vector3(0,.69,-.66),Color("#b87167"))
-        _box(self,Vector3(0.69,0.69,0.89),Vector3(0,0.42,0.13),Color.WHITE,fur)
-        _box(self,Vector3(0.47,0.47,0.46),Vector3(0,0.72,-0.35),Color.WHITE,fur)
-        _box(self,Vector3.ONE*0.23,Vector3(0,0.48,0.63),Color("#ede0cf"))
-        for side in [-1,1]:
-            _box(_ears,Vector3(.15,.50,.12),Vector3(side*.14,.23,0),Color.WHITE,fur)
-            _box(_ears,Vector3(.084,.38,.025),Vector3(side*.14,.23,-.06),Color("#c7837c"))
-            _box(self,Vector3(0.08,0.08,0.04),Vector3(side*0.17,0.76,-0.59),Color("#211f21"))
-            var hock := Node3D.new()
-            hock.position = Vector3(side * 0.27, 0.29, 0.25)
-            _visual.add_child(hock)
-            _legs.append(hock)
-            _box(hock,Vector3(0.32,0.42,0.40),Vector3(0,0.02,0.03),Color.WHITE,fur)
-            _box(hock,Vector3(0.22,0.16,0.50),Vector3(0,-0.19,-0.15),Color("#907462"))
-            _box(self,Vector3(0.13,0.21,0.17),Vector3(side*0.20,0.15,-0.28),Color("#b6a08c"))
+        var ears := {}
+        for part: Array in RABBIT_MODEL:
+            var pos := Vector3(-part[0],part[1],-part[2])
+            var pivot := _visual
+            if part.size() > 7:
+                var tilt := -float(part[7])
+                if not ears.has(tilt):
+                    var ear := Node3D.new()
+                    ear.position.x = pos.x
+                    ear.rotation.z = tilt
+                    _ears.add_child(ear)
+                    ears[tilt] = ear
+                pivot = ears[tilt]
+                pos -= _ears.position + pivot.position
+            var tint := fur if part[6] == "fur" else Color.from_string(part[6],fur)
+            _composition.add(pivot,Vector3(part[3],part[4],part[5]),pos,tint,-1,true)
         return
     if kind == Kind.NESS:
         var crest: Color = [Color("#75a59b"),Color("#6c86af"),Color("#8ea378")][coat_variant]
@@ -1168,9 +1172,7 @@ func _move_rabbit(delta: float) -> void:
     var stretch: float = clampf(_velocity.y / 6.0, -0.8, 1.0)
     _visual.rotation.x = -0.26 * stretch
     if _detail_step(delta):
-        _ears.rotation.x = .18 + .44 * absf(stretch) + .1 * sin(_idle_phase * 3.0)
-    for foot in _legs:
-        foot.rotation.x = -0.83 * stretch
+        _ears.rotation.x = .14 + .1*sin(_idle_phase*4.) if body.on_floor else .65
 
 
 func call_nearby() -> void:

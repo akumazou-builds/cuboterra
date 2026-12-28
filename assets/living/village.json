@@ -8,7 +8,11 @@
         65,
         32
       ],
-      "route": {"bit":2,"before":"Da ponte dá pra ver a bandeira do farol. Costurei aquele pano.","after":"Você viu a bandeira! Era a vela do barco do meu pai."},
+      "route": {
+        "bit": 2,
+        "before": "Da ponte dá pra ver a bandeira do farol. Costurei aquele pano.",
+        "after": "Você viu a bandeira! Era a vela do barco do meu pai."
+      },
       "lines": [
         "Trouxe carvalho? Estou refazendo a ponte da mina.",
         "A madeira da cerejeira fica linda na luz da tarde.",
@@ -57,7 +61,11 @@
         65,
         32
       ],
-      "route": {"bit":4,"before":"Siga as tochas na galeria. O cobre ali floresce.","after":"Achou o jardim? Nunca vi dois cristais da mesma cor."},
+      "route": {
+        "bit": 4,
+        "before": "Siga as tochas na galeria. O cobre ali floresce.",
+        "after": "Achou o jardim? Nunca vi dois cristais da mesma cor."
+      },
       "lines": [
         "Um veio de cobre passa sob a primeira galeria.",
         "Leve tochas. Eu marco a volta pela parede direita.",
@@ -106,7 +114,11 @@
         65,
         37
       ],
-      "route": {"bit":1,"before":"Plantei uma trilha de papoulas até o moinho.","after":"O vento das pás espalhou minhas sementes pela praça!"},
+      "route": {
+        "bit": 1,
+        "before": "Plantei uma trilha de papoulas até o moinho.",
+        "after": "O vento das pás espalhou minhas sementes pela praça!"
+      },
       "lines": [
         "A praça se enche de luz quando os vaga-lumes chegam.",
         "As borboletas sempre encontram minhas flores.",
@@ -146,6 +158,57 @@
           12
         ]
       ]
+    },
+    {
+      "name": "Raul",
+      "job": "Lenhador",
+      "at": [
+        4,
+        65,
+        29
+      ],
+      "route": {
+        "bit": 1,
+        "before": "Perto do moinho, procure as flores vermelhas entre as toras.",
+        "after": "Viu o moinho? As vigas vieram dos pinheiros daqui."
+      },
+      "lines": [
+        "Bata na lateral de outra tora para deitar a sua.",
+        "Trago pinheiro de manhã e separo a cerejeira para as encomendas.",
+        "Olhe os anéis na ponta. Eles mostram o sentido da viga."
+      ],
+      "offers": [
+        [
+          14,
+          3,
+          260,
+          1
+        ],
+        [
+          260,
+          1,
+          13,
+          4
+        ],
+        [
+          260,
+          1,
+          14,
+          4
+        ],
+        [
+          260,
+          2,
+          64,
+          8
+        ],
+        [
+          260,
+          3,
+          55,
+          8
+        ]
+      ]
     }
   ],
   "items": {
@@ -164,6 +227,7 @@
     "64": "Viga de madeira",
     "65": "Pedra rústica",
     "66": "Telha de barro",
-    "260": "Lingote de cobre"
+    "260": "Lingote de cobre",
+    "14": "Tronco de pinheiro"
   }
 }

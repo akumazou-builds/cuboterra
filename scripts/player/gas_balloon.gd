@@ -3,6 +3,14 @@ extends MeshInstance3D
 ## Uma malha compartilhada, sem corpo físico extra ou luz presa ao jogador.
 
 static var _shared: ArrayMesh
+static var BURNER: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/burner.json"))
+var _burning := Node3D.new()
+var _reserve := Node3D.new()
+
+
+func show_fuel(seconds: float) -> void:
+    _burning.visible = seconds > 0.
+    _reserve.visible = seconds > 30.
 
 
 func _ready() -> void:
@@ -34,6 +42,17 @@ func _ready() -> void:
         st.generate_normals()
         _shared = st.commit()
     mesh = _shared
+    var stove := Node3D.new()
+    add_child(stove)
+    stove.position = Vector3(.27,0,-.49)
+    stove.add_child(_burning)
+    stove.add_child(_reserve)
+    var assembly := preload("res://scripts/systems/fauna_appearance.gd").new()
+    for part: Array in BURNER:
+        var parent: Node3D = [stove,_burning,_reserve][int(part[7])]
+        assembly.add(parent,Vector3(part[3],part[4],part[5]),Vector3(part[0],part[1],part[2]),Color.from_string(part[6],Color.WHITE),-1)
+    assembly.assemble(null)
+    show_fuel(0.)
 
 
 static func _point(i: float, level: Vector2) -> Vector3:

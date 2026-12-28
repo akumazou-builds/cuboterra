@@ -258,22 +258,23 @@ func _fold_balloon() -> void:
 
 
 func fuel_balloon() -> bool:
-    if _balloon == null or creative or _lift_time > COAL_SECONDS:
+    if _balloon == null or _lift_time > COAL_SECONDS:
         return false
     if not inventory.remove_item(Ids.COAL,1):
         return false
     _lift_time += COAL_SECONDS
+    _balloon.show_fuel(_lift_time)
     return true
 
 
 func inflate_balloon() -> bool:
     if _balloon != null or flying or spectator or in_water or seated or is_instance_valid(mount):
         return false
-    if not _can_rise() or (not creative and inventory.count_of(Ids.COAL) == 0):
+    if not _can_rise() or inventory.count_of(Ids.COAL) == 0:
         return false
     _balloon = preload("res://scripts/player/gas_balloon.gd").new()
     add_child(_balloon)
-    if not creative and not fuel_balloon():
+    if not fuel_balloon():
         _fold_balloon()
         return false
     _critical_jump = false
@@ -1348,13 +1349,12 @@ func _physics_process(delta: float) -> void:
             velocity.y = move_toward(velocity.y, -1.4, 12.0 * delta)
     else:
         if _balloon != null:
-            if creative:
-                _lift_time = 0.
-            elif _lift_time > 0.:
+            if _lift_time > 0.:
+                var previous := _lift_time
                 _lift_time = maxf(0.,_lift_time-delta)
-                if _lift_time <= 0.:
-                    fuel_balloon()
-            var lift := -3.5 if want_sneak else -1.75 if not creative and _lift_time <= 0. else 6.0 if want_jump else 2.3
+                if _lift_time == 0. or (previous > COAL_SECONDS and _lift_time <= COAL_SECONDS):
+                    _balloon.show_fuel(_lift_time)
+            var lift := -3.5 if want_sneak else -1.75 if _lift_time <= 0. else 6.0 if want_jump else 2.3
             if lift > 0. and not _can_rise():
                 lift = 0.
             velocity.y = move_toward(velocity.y,lift,18.*delta)
@@ -1465,7 +1465,7 @@ func _gravity_displacement(delta: float) -> float:
 func _after_move(delta: float, was_floor: bool, flight_boost: bool) -> void:
     # queda
     var landed_now: bool = body.on_floor and not was_floor
-    if _balloon != null and body.on_floor and (landed_now or (not creative and _lift_time <= 0.)):
+    if _balloon != null and body.on_floor and (landed_now or _lift_time <= 0.):
         _fold_balloon()
     if stats != null and stats.has_slow_falling() and velocity.y <= 0.0 and not flying and not in_water:
         # On expiry a new fall begins here, rather than counting distance already protected.

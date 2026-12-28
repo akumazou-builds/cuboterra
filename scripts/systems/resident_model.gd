@@ -66,7 +66,7 @@ func make(parent: Node3D, who: Dictionary) -> void:
     var enchanter := String(who.get("enchanter", ""))
     var steel := Color("#92a9be")
     var dark := Color("#44576e")
-    var apron: bool = who.job in ["Ferreiro", "Padeira", "Carpinteiro", "Taberneira"]
+    var apron: bool = who.job in ["Ferreiro", "Lenhador", "Padeira", "Carpinteiro", "Taberneira"]
     _box(Vector3(width,0.51,0.35), Vector3(0,0.78,0), tunic)
     _box(Vector3(width+0.06,0.13,0.40), Vector3(0,0.59,0), tunic.darkened(.13))
     _box(Vector3(width+0.03,0.075,0.37), Vector3(0,0.70,0), boot)
@@ -137,6 +137,10 @@ func make(parent: Node3D, who: Dictionary) -> void:
         _box(Vector3(.78,.05,.70), Vector3(0,.555,0), Color("#dcab55"))
         _box(Vector3(.51,.14,.47), Vector3(0,.64,0), trim)
         _box(Vector3(.52,.05,.48), Vector3(0,.61,0), tunic)
+    elif who.job == "Lenhador":
+        _box(Vector3(.59,.095,.55), Vector3(0,.55,0),Color("#642e25"))
+        _box(Vector3(.52,.135,.49), Vector3(0,.645,.025),tunic)
+        _box(Vector3(.38,.125,.10), Vector3(0,.042,-.235),Color("#6b3625"))
     elif who.job in ["Mercador", "Padeira", "Escrivã"]:
         _box(Vector3(.59,.138,.53), Vector3(.045,.59,0), Color("#fff1d5") if apron else tunic)
         _box(Vector3(.36,.086,.39), Vector3(.11,.68,0), trim)
@@ -157,6 +161,11 @@ func make(parent: Node3D, who: Dictionary) -> void:
         _box(Vector3(.174,.32,.24), Vector3(0,-.136,0), tunic.lightened(.09))
         _box(Vector3(.19,.071,.225), Vector3(0,-.282,0), trim)
         _box(Vector3(.166,.162,.186), Vector3(0,-.39,-.015), skin)
+        if who.job == "Lenhador" and side == 1:
+            _box(Vector3(.061,.061,.53),Vector3(0,-.39,-.165),Color("#673523"))
+            _box(Vector3(.104,.155,.13),Vector3(0,-.39,-.36),Color("#475261"))
+            _box(Vector3(.078,.12,.205),Vector3(0,-.502,-.36),Color("#81919d"))
+            _box(Vector3(.054,.048,.218),Vector3(0,-.576,-.36),Color("#d7e5df"))
         if who.job == "Ferreiro" and side == 1:
             # O martelo usa a superfície e o pivô do braço.
             _box(Vector3(.06,.06,.41),Vector3(0,-.39,-.15),boot)

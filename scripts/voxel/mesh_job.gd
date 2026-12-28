@@ -7,6 +7,7 @@ var floors := PackedInt32Array()
 var tops := []
 var focus_y := 0
 
+var wood_axes := {}
 var key: Vector2i = Vector2i.ZERO
 var mask: int = 0
 var section_order: Array[int] = []
@@ -54,6 +55,7 @@ func run() -> void:
         maxi(0,first-1), mini(127,mini(last,ymax)+1))
     _fill_corners(pad,maxi(0,first-1),mini(127,mini(last,ymax)+1),0)
     var mesher = Mesher.new()
+    mesher.wood_axes = wood_axes
     mesher.occluder_tiles = occluder_tiles
     mesher.transparent_leaves = transparent_leaves
     var sections: Array = mesher.mesh_chunk(pad, hard, soft, biomes, torches, key.x * 16, key.y * 16, mask, ymax, use_ao, surface_only, section_order, floor_by_column)
@@ -130,6 +132,8 @@ func _living_sections(hard: PackedByteArray, soft: PackedByteArray) -> void:
         for i in range(1,lamps.size(),3):
             lamps[i] -= y
         var mesher := Mesher.new()
+        mesher.wood_axes = wood_axes
+        mesher.wood_base = y
         mesher.underground = y < 0
         mesher.transparent_leaves = transparent_leaves
         mesher.occluder_tiles = occluder_tiles

@@ -1,13 +1,13 @@
 import * as T from 'three';
 
 const shared = {
-    mirrorPass:{value:false},
+    horizonEnd:{value:248},mirrorPass:{value:false},
     leaf_wind:{value:true},canopy_light:{value:true},clock:{value:0},day:{value:1},cutout:{value:true},wave:{value:true},heldTorch:{value:false},
     depth:{value:0},waterline:{value:0},wind:{value:true},cloudTime:{value:0},demoFill:{value:false},
     lamps:{value:Array.from({length:6},()=>new T.Vector3())},count:{value:0}
 };
 const atmosphere = /* glsl */'\
-uniform float clock,day,depth,waterline;\n\
+uniform float clock,day,depth,waterline,horizonEnd;\n\
 const vec3 sun=vec3(0.61,0.37,-0.70);\n\
 vec3 haze(vec3 dir) {\n\
     float warmth=pow(max(0.,dot(dir,sun)),5.);\n\
@@ -133,7 +133,59 @@ export function createStage(canvas,atlasImage,mask) {
         atlas.image=image;
         atlas.needsUpdate=true;
     }
-    return {renderer,scene,camera,add,remove,uniforms:shared,reflect,setAtlas};
+    let panorama;
+    function horizon(data){
+        if(!data){
+            if(!panorama)return;
+            scene.remove(panorama);
+            panorama.geometry.dispose();panorama.material.dispose();panorama=null;
+            camera.far=410;shared.horizonEnd.value=248;camera.updateProjectionMatrix();
+            return;
+        }
+        if(panorama){
+            const g=panorama.geometry;
+            g.attributes.position.array.set(data.points);
+            g.attributes.position.needsUpdate=true;
+            g.computeBoundingSphere();
+            return;
+        }
+        camera.far=1500;shared.horizonEnd.value=1024;camera.updateProjectionMatrix();
+        const {side,points}=data,geo=new T.BufferGeometry();
+        const index=new Uint32Array((side-1)**2*6);
+        let n=0;
+        for(let j=0;j<side-1;j++)for(let i=0;i<side-1;i++){
+            const a=j*side+i;
+            index[n++]=a;index[n++]=a+side;index[n++]=a+1;
+            index[n++]=a+1;index[n++]=a+side;index[n++]=a+side+1;
+        }
+        geo.setIndex(new T.BufferAttribute(index,1));
+        geo.setAttribute('position',new T.BufferAttribute(points,3));
+        const mat=new T.ShaderMaterial({uniforms:shared,
+            vertexShader:`varying vec3 wp;
+                void main(){
+                    wp=position;
+                    // Rebaixar a borda por baixo dos chunks detalhados.
+                    wp.y-=42.*(1.-smoothstep(205.,270.,distance(wp.xz,cameraPosition.xz)));
+                    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+                }`,
+            fragmentShader:atmosphere+`varying vec3 wp;
+                void main(){
+                    vec3 ray=wp-cameraPosition;
+                    float dist=length(vec3(ray.x,clamp(ray.y,-96.,96.),ray.z));
+                    vec3 normal=normalize(cross(dFdx(wp),dFdy(wp)));
+                    float light=.78+.22*dot(normal,sun);
+                    vec3 ground=mix(vec3(.27,.48,.19),vec3(.41,.36,.32),smoothstep(82.,126.,wp.y));
+                    ground=mix(ground,vec3(.93,.95,1.),smoothstep(126.,149.,wp.y));
+                    vec3 col=wp.y<56.94?vec3(.12,.47,.61):ground*light;
+                    col*=mix(.23,1.,day);
+                    float fog=mix(smoothstep(48.,horizonEnd,dist),1.,max(depth,waterline));
+                    gl_FragColor=vec4(mix(col,haze(normalize(ray)),fog),1.);
+                }`});
+        panorama=new T.Mesh(geo,mat);
+        panorama.renderOrder=1;
+        scene.add(panorama);
+    }
+    return {renderer,scene,camera,add,remove,uniforms:shared,reflect,setAtlas,horizon};
 }
 
 const SKY=/* glsl */`
@@ -283,7 +335,7 @@ void main(){
             col=max(col,tex.rgb*(.36+.56*cap));
         }
     #endif
-    float fog=smoothstep(48.,248.,dist);
+    float fog=smoothstep(48.,horizonEnd,length(vec3(ray.x,clamp(ray.y,-96.,96.),ray.z)));
     fog=mix(fog,smoothstep(10.,83.,dist),depth);
     fog=mix(fog,smoothstep(1.,17.,dist),waterline);
     gl_FragColor=vec4(mix(col,haze(direction),fog),alpha);

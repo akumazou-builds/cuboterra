@@ -1,5 +1,10 @@
 # Limitações e riscos
 
+## Fase 3 · Horizonte e aldeia
+
+- O modo de 64 chunks aumenta o custo gráfico e não sustenta 200 FPS em todas as vistas. O horizonte Web simplifica o relevo e a vegetação. As alterações de construção ficam visíveis com o carregamento local.
+- O alcance da simulação e o volume de ray tracing continuam independentes. A orientação da madeira foi implementada para partidas solo. A verificação de teto do balão ainda considera o centro.
+
 ## Prévia da fase 3
 
 - A remodelação dos itens começou pelas espadas equipadas no Godot. Os demais itens, as armaduras, o personagem e as espadas do jogador Web continuam com os modelos anteriores.
@@ -11,7 +16,7 @@
 - Os salões ficam em coordenadas fixas. Chunks já gravados podem interromper o trajeto em saves antigos. Os testes usaram mundos novos descartáveis.
 - Combate e troféus são locais. A Web simplifica os golpes, os movimentos e as janelas de dano. As criaturas de ambientação de cada salão ainda têm cobertura maior no Godot.
 - O RT usa o terreno opaco próximo, numa janela máxima de 9 × 9 chunks. Reflexos secundários vão até 64 blocos, com um salto. A água distante fica sem espelho no modo RT. Animais, jogador, monstros, vidro e partículas não integram o TLAS. O céu é amostrado quando o raio escapa. OpenGL e WebGL mantêm seus reflexos comuns.
-- No balão, o uso automático pode gastar o último carvão da mochila. O combustível restante se perde ao recolher. A verificação de teto usa o centro.
+- O combustível carregado no balão se perde ao recolher. A verificação de teto usa o centro.
 - A meta sustentada de 200 FPS permanece aberta. [Medições](REGRESSAO_0.1.5_INTEGRADA.md).
 
 

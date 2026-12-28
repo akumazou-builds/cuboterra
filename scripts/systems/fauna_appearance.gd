@@ -8,10 +8,10 @@ static var _solid: StandardMaterial3D
 var groups := {}
 
 
-func add(pivot: Node3D, size: Vector3, pos: Vector3, color: Color, tile: int) -> void:
+func add(pivot: Node3D, size: Vector3, pos: Vector3, color: Color, tile: int, web_tint := false) -> void:
     if not groups.has(pivot):
         groups[pivot] = [[], []]
-    groups[pivot][int(tile >= 0)].append([size, pos, color if tile < 0 else Color.WHITE, tile])
+    groups[pivot][int(tile >= 0)].append([size, pos, color if tile < 0 else Color.WHITE, tile, web_tint])
 
 
 func assemble(atlas: Material, pivot_offset: Node3D = null, solid: Material = null) -> void:
@@ -53,6 +53,11 @@ static func _build(boxes: Array, textured: bool) -> ArrayMesh:
             var base := verts.size()
             var shade: float = Geometry.FACE_SHADE[f]
             var tint := Color(1, 0, shade, 0) if textured else color.darkened((1.0 - shade) * 0.46)
+            if box[4]:
+                # Mesma iluminação por face de actors.js, girada 180° em Y.
+                var tone: float = .8+.15*Geometry.FACE_DY[f]-.09*Geometry.FACE_DX[f]
+                tint = (color.srgb_to_linear()*tone).linear_to_srgb()
+                tint.a = 1.
             for k in range(4):
                 var corner: Vector3 = Geometry.FACE_VERTS[f][k]
                 verts.append(pos + (corner - Vector3.ONE * 0.5) * size)

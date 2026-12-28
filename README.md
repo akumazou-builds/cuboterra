@@ -1,5 +1,16 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Fase 3 · Horizonte de 64 chunks
+
+Em **Criar mundo** ou **Configurações → Gráficos → Alcance do horizonte**, selecione **Estendido · 64 chunks**. No navegador, marque a mesma opção em Efeitos. A paisagem chega a 1.024 blocos. A distância ativa continua independente.
+
+- **Balão a gás** · Desative o voo livre. Use o balão ao ar livre com carvão na mochila. Olhe para baixo, à direita, para ver a chama e a reserva. Para carregar mais 30 segundos, equipe carvão e clique com o botão direito ou use Q na Web. Cabem até 60 segundos. Ao apagar a chama, o balão desce, mesmo no Criativo. Dá para reacender no ar.
+- **Madeira** · Aponte para uma face lateral para alinhar a tora naquele eixo. Em cima ou embaixo, ela fica de pé. Quebrar a peça devolve o item de sempre.
+- **Lenhador** · Procure Raul de gorro vermelho e machado perto de X 4, Z 29 durante o expediente. Leve três troncos de pinheiro para trocar por um lingote de cobre. No navegador, H leva à aldeia.
+- **Coelhos** · As duas pelagens e as orelhas articuladas vêm do mesmo modelo usado no navegador.
+
+[Resultados e diferenças entre as versões](REGRESSAO_0.1.5_64_CHUNKS.md)
+
 ## Prévia da fase 3 · Espadas e guardiões
 
 No Windows, equipe uma espada de ferro, de ouro e de deborita. Troque a câmera para conferir como mudam os gumes, a guarda e a ponta. As sete espadas usam o modelo novo na mão. O arco articulado de freixo mantém o encaixe original.
@@ -14,7 +25,7 @@ Na sala do tesouro, siga para norte até Z −27, vire para oeste até X −112 
 
 - **Windows** · Em Criativo, Alt+G leva à galeria, Alt+Y à chave e Alt+P ao píer. Para combater, equipe-se e use `/gamemode survival`.
 - **Navegador** · G, Y e P levam aos mesmos pontos. Mire no altar e pressione Q ou clique com o botão direito.
-- **Balão** · Cada carvão sustenta 30 segundos. Leve uma reserva para alimentar o queimador automaticamente. Para adiantar a carga, use carvão na mão.
+- **Balão** · Cada carvão sustenta 30 segundos. A primeira unidade acende o queimador. Recarregue manualmente com carvão na mão.
 - **Voo** · Toque em Ctrl enquanto avança, sobe ou desce. O impulso termina quando o movimento para.
 
 [Resultados e limites desta integração](REGRESSAO_0.1.5_INTEGRADA.md) · [Histórico da primeira luta](REGRESSAO_0.1.5_FASE_2.md)
@@ -33,7 +44,7 @@ Use **Alt+P** e escute os peixes voltando à água. Mergulhe para ouvir a margem
 Na seed **121126**, abra o Criativo e use **Alt+P** para ir à enseada. Use **P** no navegador. Entre as três tartarugas do diário há seis filhotes, doze carpas, quatro peixes-palhaço, quatro bettas e dois salmões. Acompanhe um deles depois do salto. Para povoar um lago, escolha o ovo no inventário e clique com o botão direito na água.
 
 - **E** abre o inventário. No Criativo, **Limpar** pede confirmação e esvazia os espaços pessoais, incluindo o equipamento. Baús e fornalhas ficam intactos.
-- **Balão a gás** é o item 438. No Godot use lã em cima e dos lados de um frasco de vidro, com uma tocha entre duas linhas na fileira inferior. A receita dá dois balões. Use ao ar livre. Cada carvão mantém o queimador aceso por 30 segundos em Sobrevivência. Ao acender e ao fim de cada carga, o balão usa uma unidade da mochila. Clique com carvão para adiantar uma carga ou reacender durante a descida. Espaço acelera, Shift desce e o pouso automático começa quando falta combustível. Em Criativo, o combustível é livre.
+- **Balão a gás** é o item 438. No Godot use lã em cima e dos lados de um frasco de vidro, com uma tocha entre duas linhas na fileira inferior. A receita dá dois balões. Use ao ar livre. Cada carvão mantém o queimador aceso por 30 segundos, inclusive no Criativo. A ignição usa uma unidade da mochila. Clique com carvão para adiantar uma carga ou reacender durante a descida. Espaço acelera, Shift desce e o pouso automático começa quando falta combustível. Em Criativo, o combustível é livre.
 - Bovinos adultos fornecem couro. A deborita tem a maior proteção base do conjunto, **72%**, e amplifica o efeito de Proteção em **50%**. A redução total tem teto de 98%.
 - Na mina há bosques, arcos, caldeiras com lava, fendas e salões com pilares. A partir de **Alt+G**, procure a caldeira perto de **X −63, Y −98, Z −19**. A lava traz dano de contato e a água que a alcança vira pedregulho no Godot.
 - Em **Efeitos**, controle folhagem, vento, luz filtrada, reflexos, gestos e fauna costeira. No Windows, a opção de ray tracing requer Vulkan e hardware com ray query. Reabra o jogo ao mudar de renderizador.

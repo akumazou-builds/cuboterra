@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Fase 3 · Horizonte de 64 chunks · 28/12/2026
+
+A opção global `video.extended_horizon` afeta névoa e páginas do Mundo Vivo. O navegador usa a altura da mesma seed no worker, uma superfície simplificada e preferência local. `wood_axes` guarda índices por chunk no mundo solo. A Web grava `axes` nas edições. Os IDs continuam estáveis. Raul é o quarto registro do mercado. `rabbit.json` e `burner.json` contêm peças e cores nos dois motores. O balão exige alimentação manual nos dois modos.
+
+[Validação desta correção](REGRESSAO_0.1.5_64_CHUNKS.md).
+
 ## Prévia da fase 3 · 28/12/2026
 
 As sete espadas equipadas no Godot usam `forged_blade.gd`. A guarda, o punho e a seção da lâmina variam por material. Os itens no chão mantêm a representação leve. O inventário, o dano, os IDs e a progressão de equipamento permanecem os mesmos.

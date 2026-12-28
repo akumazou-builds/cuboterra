@@ -1,3 +1,4 @@
+import burner from '../../assets/living/burner.json' with {type:'json'};
 import * as T from 'three';
 import { MIN_Y, MAX_Y } from './terrain.js';
 import { solid,firstBlock } from './blocks.js';
@@ -31,9 +32,14 @@ export function createPlayer(stage,world,burnCoal) {
             if(solid(world.block(Math.floor(p.x),Math.floor(p.y-1.62)+dy,Math.floor(p.z))))return false;
         return true;
     }
+    const fire=new T.Group(), reserve=new T.Group();
+    function updateFire(){
+        fire.visible=lift>0;
+        reserve.visible=lift>30;
+    }
     function refuel(){
         if(!balloon?.visible||lift>30||!burnCoal())return false;
-        lift+=30;
+        lift+=30;updateFire();
         return true;
     }
     function inflate(){
@@ -58,11 +64,20 @@ export function createPlayer(stage,world,burnCoal) {
                 cord.position.set(x,.24,z);
                 balloon.add(cord);
             }
+            const stove=new T.Group(),cube=new T.BoxGeometry();
+            stove.position.set(.27,-1.62,-.49);
+            balloon.add(stove);
+            stove.add(fire,reserve);
+            for(const [x,y,z,w,h,d,color,level] of burner){
+                const piece=new T.Mesh(cube,new T.MeshBasicMaterial({color:parseInt(color,16)}));
+                piece.scale.set(w,h,d);piece.position.set(x,y,z);
+                [stove,fire,reserve][level].add(piece);
+            }
             scene.add(balloon);
         }
         balloon.position.copy(p);
         balloon.visible=true;
-        lift=30;
+        lift=30;updateFire();
         return true;
     }
     function visit(name) {
@@ -133,7 +148,7 @@ export function createPlayer(stage,world,burnCoal) {
         else if(balloon?.visible){
             if(lift>0){
                 lift=Math.max(0,lift-dt);
-                if(!lift)refuel();
+                if(!lift||reserve.visible&&lift<=30)updateFire();
             }
             const desired=shift?-3.5:lift<=0?-1.75:!canRise()?0:pressed('Space')?6:2.3;
             vy+=T.MathUtils.clamp(desired-vy,-18*dt,18*dt);
@@ -153,6 +168,7 @@ export function createPlayer(stage,world,burnCoal) {
         if(flying&&x0===p.x&&y0===p.y&&z0===p.z)running=false;
         if(balloon?.visible){
             balloon.position.copy(p);
+            balloon.rotation.y=camera.rotation.y;
             if(onGround)balloon.visible=false;
         }
     }

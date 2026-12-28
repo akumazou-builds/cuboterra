@@ -1,5 +1,7 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+Ative **Estendido · 64 chunks** em Efeitos e pressione V para conferir a vista. H leva à vila de Raul, o lenhador. Nos troncos, a face de apoio orienta a madeira. [Medições](../REGRESSAO_0.1.5_64_CHUNKS.md).
+
 **Y** leva à chave da mina. Use Q nos altares. Após o primeiro selo, siga para norte, oeste e norte até o Jardim. A campanha compartilha os chunks da vila. [Rota e controles](../README.md).
 
 
@@ -7,7 +9,7 @@ Os sete guardiões usam as texturas da edição Windows. Vitral indica a faceta 
 
 **G** leva à mina. Siga para oeste perto de Z −12 para encontrar os bosques de fungos e carvalhos. O atlas-base usa a mesma arte em 64, 32 e 16 px do aplicativo Windows. A mochila do navegador mantém seu próprio catálogo. [Testes da edição Bosques e Forja](../REGRESSAO_0.1.4_BOSQUES.md).
 
-O balão na Web rende duas unidades com três folhas, um vidro, dois gravetos e uma tocha. A receita aproveita os materiais do catálogo Web. Leve carvão na mochila, selecione o balão e pressione Q ao ar livre. Cada carvão sustenta 30 segundos e a reserva é usada automaticamente. Use Q com carvão na mão para adiantar a próxima carga.
+O balão na Web rende duas unidades com três folhas, um vidro, dois gravetos e uma tocha. A receita aproveita os materiais do catálogo Web. Leve carvão na mochila, selecione o balão e pressione Q ao ar livre. A ignição usa um carvão inclusive no Criativo. Use Q com carvão na mão para carregar mais 30 segundos. O queimador aceita até 60 segundos e apaga ao esvaziar.
 
 **P** leva ao píer. Observe as três tartarugas, pressione **J** para acompanhar o diário e **N** para ver a enseada à noite. Em **Esc → Opções**, selecione 16, 32 ou 64 px. O navegador guarda a escolha.
 

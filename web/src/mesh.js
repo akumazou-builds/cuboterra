@@ -29,15 +29,20 @@ class Batch {
         this.data=new Int16Array(4096);
         this.end=0;
     }
-    quad(x,y,z,id,face,light,shadeAtCorner,width=1,length=1,underTree=false) {
+    quad(x,y,z,id,face,light,shadeAtCorner,width=1,length=1,underTree=false,axis=0) {
         if (this.end===this.data.length) {
             const next=new Int16Array(this.end*2);
             next.set(this.data);
             this.data=next;
         }
-        const coords=faces[face], tex=tile(id,face);
+        const coords=faces[face];
+        const end=axis===1?face>=4:axis===2&&face>=2&&face<4;
+        const tex=!axis?tile(id,face):end?(id===55?tiles[13]+1:tile(id,0)):tile(id,2);
+        // O shader deriva UV do índice. Um canto de avanço gira o veio e preserva o sentido da face.
+        const turn=axis&&!end&&(axis===1||face>=4);
         const value=shade[face]*light;
-        for (let i=0;i<12;i+=3) {
+        for (let k=0;k<12;k+=3) {
+            const i=turn?(k+3)%12:k;
             const upper=coords[i+1];
             const ao=shadeAtCorner ? shadeAtCorner[i/3] : 1;
             const brightness=Math.round(value*(upper || face===1 ? 1 : .84)*ao);
@@ -79,6 +84,7 @@ export function mesh(chunk, east, west, south, north, band) {
             const i=(y-MIN_Y)*256+col;
             const id=blocks[i];
             if (!id) continue;
+            const axis=chunk.axes?.get(i)||0;
             const depth=Math.max(0,ground[col]-y);
             // A sombra acompanha o relevo e as copas. Calculada na malha,
             // sem mapa de sombras por quadro nem busca no mundo por pixel.
@@ -107,8 +113,8 @@ export function mesh(chunk, east, west, south, north, band) {
                     const c=front>y+1 ? .15 : 0, d=back>y+1 ? .18 : 0;
                     corners[0]=1-a-c;corners[1]=1-b-c;corners[2]=1-b-d;corners[3]=1-a-d;
                     const underTree=id===1 && top[col]>y+1 && leaf(blocks[(top[col]-MIN_Y)*256+col]);
-                    land.quad(x,y,z,id,f,light,corners,1,1,underTree);
-                } else (id===23 ? water : land).quad(x,y,z,id,f,light);
+                    land.quad(x,y,z,id,f,light,corners,1,1,underTree,axis);
+                } else (id===23 ? water : land).quad(x,y,z,id,f,light,null,1,1,false,axis);
             }
         }
     }

@@ -37,6 +37,7 @@ var _seed_random: CheckBox = null
 var _mode_opt: OptionButton = null
 var _diff_opt: OptionButton = null
 var _biomes: OptionButton
+var _horizon: OptionButton
 var _rd_slider: HSlider = null
 var _rd_label: Label = null
 var _world_list: VBoxContainer = null
@@ -207,6 +208,8 @@ func _refresh_locale() -> void:
         _diff_opt.set_item_text(index, tr(Ids.DIFFICULTY_NAMES[index]))
     for index in BIOME_SIZES.size():
         _biomes.set_item_text(index, tr(BIOME_SIZES[index]))
+    for i in Settings.HORIZON_MODES.size():
+        _horizon.set_item_text(i,tr(Settings.HORIZON_MODES[i]))
     _rd_label.text = tr("%d chunks") % int(_rd_slider.value)
     _dlg_delete.title = tr("Excluir mundo")
     _dlg_delete.get_ok_button().text = tr("Excluir")
@@ -231,7 +234,9 @@ func _fit_screens() -> void:
 
 
 func _show_screen(screen_name: String) -> void:
-    if screen_name != "create":
+    if screen_name == "create":
+        _horizon.select(int(Settings.extended_horizon))
+    else:
         _restore_create_draft()
     for k in _screens:
         _screens[k].visible = (k == screen_name)
@@ -369,7 +374,13 @@ func _build_create() -> Control:
     _rd_slider.value_changed.connect(func(v: float) -> void: _rd_label.text = tr("%d chunks") % int(v))
     rd.add_child(_rd_slider)
     rd.add_child(_rd_label)
-    _row(box, "Distância de renderização", rd)
+    _row(box, "Distância ativa (chunks)", rd)
+    _horizon = OptionButton.new()
+    _horizon.name = "HorizonMode"
+    for mode in Settings.HORIZON_MODES:
+        _horizon.add_item(tr(mode))
+    _horizon.select(int(Settings.extended_horizon))
+    _row(box, "Alcance do horizonte", _horizon)
     box.add_child(UI.spacer(8.0))
     var btns := HBoxContainer.new()
     btns.add_theme_constant_override("separation", 14)
@@ -408,6 +419,9 @@ func _on_create_confirm() -> void:
     if id == "":
         _toast_msg("Não foi possível criar o mundo (verifique o espaço em disco).")
         return
+    if Settings.extended_horizon != (_horizon.selected == 1):
+        Settings.extended_horizon = _horizon.selected == 1
+        Settings.apply_and_save()
     _start(id)
 
 
@@ -543,7 +557,9 @@ func _show_info(w: Dictionary) -> void:
     var diff: int = Ids.world_difficulty(w)
     var kb: float = float(SaveManager.world_size_bytes(id)) / 1024.0
     var t: String = tr("Nome: %s\nSemente: %d\nModo: %s\nDificuldade: %s\n") % [str(w["name"]), int(w["seed"]), tr(Ids.MODE_NAMES[mode]), tr(Ids.DIFFICULTY_NAMES[diff])]
-    t += tr("Distância de renderização: %d chunks\n") % int(w.get("render_distance", 6))
+    t += tr("Distância ativa (chunks)") + " · " + str(int(w.get("render_distance",6))) + "\n"
+    if int(w.get("living_layout",0)) == 1:
+        t += tr("Alcance do horizonte") + " · " + tr(Settings.HORIZON_MODES[int(Settings.extended_horizon)]) + "\n"
     t += tr("Criado em: %s\nÚltima sessão: %s\nTempo de jogo: %s\n") % [UI.format_date(int(w.get("created", 0))), UI.format_date(int(w.get("last_played", 0))), UI.format_duration(float(w.get("play_time", 0.0)))]
     t += tr("Tamanho em disco: %.0f KB\nPasta: %s") % [kb, ProjectSettings.globalize_path(SaveManager.world_path(id))]
     var suggested: int = DefaultGameMode.for_seed_template(w)

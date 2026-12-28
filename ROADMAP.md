@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Próximos testes do horizonte
+
+1. Investigar o pico de 203 ms na Sakura e medir a troca de páginas em movimento com 64 chunks.
+2. Aproximar a vegetação distante da Web e medir a transição até a área interativa.
+3. Validar a replicação de madeira orientada e a circulação de Raul em sessões LAN.
+
 ## 0.1.5 · Fase 3
 
 1. Concluir os demais itens na mão, as armaduras e o personagem. As sete espadas já têm geometria nova no Godot. Avaliar a adaptação à Web. Conferir o encaixe do arco articulado e a leitura das silhuetas em primeira e terceira pessoa.

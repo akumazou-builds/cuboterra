@@ -82,8 +82,11 @@ test('Ctrl persiste até parar no ar e o balão acende, recarrega e desce sem ca
     keys.clear();player.toggle();
     assert.equal(player.inflate(),false);
     inv.add(8,2);assert.ok(player.inflate());
+    assert.equal(inv.count(8),1);
+    assert.ok(player.refuel());assert.equal(player.fuel,60);
+    inv.add(8);assert.equal(player.refuel(),false);
     for(let i=0;i<605;i++)player.step(.05);
-    assert.equal(inv.count(8),0);assert.equal(player.fuel,30);
+    assert.equal(inv.count(8),1);assert.equal(player.fuel,30);
     for(let i=0;i<610;i++)player.step(.05);
     assert.equal(player.fuel,0);
     const y=camera.position.y;

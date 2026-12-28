@@ -823,13 +823,15 @@ func _handle_use(delta: float) -> void:
     if pressed and s != null and s.id == Ids.COAL and player._balloon != null:
         if player.fuel_balloon():
             message.emit(tr("Carvão no queimador · +30 s"))
+        else:
+            message.emit(tr("Queimador cheio"))
         return
     if pressed and s != null and s.id == Ids.GAS_BALLOON:
         if not Game.lan_active() and player.inflate_balloon():
             if not creative:
                 inventory.consume_from_slot(active_slot(),1)
-            message.emit(tr("Espaço acelera a subida · Shift desce") if creative else tr("Balão · Usa 1 carvão a cada 30 s · Espaço acelera · Shift desce"))
-        elif not creative and inventory.count_of(Ids.COAL) == 0:
+            message.emit(tr("Balão · Use carvão na mão para somar 30 s · Shift desce"))
+        elif inventory.count_of(Ids.COAL) == 0:
             message.emit(tr("Leve carvão para acender o balão."))
         else:
             message.emit(tr("Use o balão em solo, ao ar livre e com espaço acima."))
@@ -1137,7 +1139,14 @@ func _try_place(s) -> bool:
             return false
     if Ids.panel_base(id) == Ids.DOOR and absf(player.head.global_basis.z.x) > absf(player.head.global_basis.z.z):
         id = Ids.DOOR_X if id == Ids.DOOR else id + 4
-    var placed: bool = id == Ids.BED or (world.place_long_grass(pos) if id == Ids.LONG_GRASS else world.set_block(pos.x, pos.y, pos.z, id))
+    var placed := id == Ids.BED
+    if id == Ids.LONG_GRASS:
+        placed = world.place_long_grass(pos)
+    elif id != Ids.BED:
+        var axis := 0
+        if id in Ids.ORIENTABLE_WOOD:
+            axis = 1 if normal.x else 2 if normal.z else 0
+        placed = world.set_block(pos.x,pos.y,pos.z,id,Callable(),axis)
     if not placed:
         return false
     if is_brewing and not get_parent().register_brewing_station(pos):

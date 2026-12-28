@@ -169,7 +169,13 @@ void fragment() {
     } else if (visual_style == 2) {
         col = pow(col, vec3(0.91)) * mix(vec3(0.84,0.93,1.10), vec3(1.08,1.02,0.92), clamp(light,0.0,1.0));
     }
-    ALBEDO = aerial(col, length(VERTEX));
+    if (living_world && visual_style > 0) {
+        vec3 ray = mat3(INV_VIEW_MATRIX) * VERTEX;
+        float depth = 1.-smoothstep(38.,60.,CAMERA_POSITION_WORLD.y);
+        ALBEDO = living_air(display_color(col),ray,depth,clamp((light-.14)/.86,0.,1.));
+    } else {
+        ALBEDO = aerial(col, length(VERTEX));
+    }
 }
 """
 
@@ -260,7 +266,7 @@ func setup(local_world: Node3D, view: Camera3D) -> void:
 
 
 func _set_sun(direction: Vector3) -> void:
-    for material in [_material, _plants, _outside]:
+    for material in [_material, _plants, _outside, _far]:
         material.set_shader_parameter("living_sun",direction)
 
 
@@ -276,6 +282,7 @@ func _style() -> void:
     for material in [_material, _plants, _outside, _far]:
         material.set_shader_parameter("visual_style", Settings.shader_quality)
         material.set_shader_parameter("living_world", world.living)
+        material.set_shader_parameter("horizon_end",Settings.horizon_end)
     for material in [_material, _outside]:
         material.set_shader_parameter("animate_water", Settings.animate_water)
         material.set_shader_parameter("hardware_reflections", Settings.ray_tracing)
@@ -334,9 +341,11 @@ func _process(delta: float) -> void:
     _ahead = world.chunk_priority.travel if world.chunk_priority.fast_travel else Vector2.ZERO
     var center := Vector2i(floori(p.x) >> 8, floori(p.z) >> 8)
     var forward: Vector3 = -camera.global_basis.z
-    # Uma página mede 256 blocos. Depois de 248 a névoa do Mundo Vivo
-    # é opaca. Manter também as diagonais de reserva para o próximo giro.
-    var radius: int = 3 if world.living and Settings.shader_quality > 0 else radius_with_margin(p.y, _view_radius)
+    # Quatro páginas de raio e a folga diagonal cobrem os 1.024 blocos
+    # mesmo se o jogador estiver no último bloco da página atual.
+    var radius: int = radius_with_margin(p.y, _view_radius)
+    if world.living and (Settings.extended_horizon or Settings.shader_quality > 0):
+        radius = 6 if Settings.extended_horizon else 3
     if center != _origin or forward.dot(_direction) < 0.985 or radius != _view_radius or absf(camera.fov - _view_fov) > 4.0:
         _origin = center
         _direction = forward

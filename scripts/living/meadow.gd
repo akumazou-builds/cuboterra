@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
             if seen & (1<<i) or not game.world.is_simulation_active(p.x,p.y):
                 continue
             var point := _landing(p.x,p.y)
-            if point.distance_squared_to(eye)<625 and game.mobs.spawn_animal(Animal.Kind.RABBIT,point) != null:
+            if point.distance_squared_to(eye)<625 and game.mobs.spawn_animal(Animal.Kind.RABBIT,point,{"coat":i}) != null:
                 seen |= 1<<i
                 game.meta["meadow_rabbits"] = seen
     if Settings.birds_pollen and game.sky.daylight>.5:

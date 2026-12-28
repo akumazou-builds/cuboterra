@@ -36,7 +36,7 @@ static func _index_plans() -> Dictionary:
     return plans
 
 static var DATA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/village.json"))
-const HOMES := [Vector3i(0,65,32),Vector3i(16,65,32),Vector3i(8,65,40)]
+const HOMES := [Vector3i(0,65,32),Vector3i(16,65,32),Vector3i(8,65,40),Vector3i(3,65,32)]
 const MARKET := Vector3i(8,65,29)
 const STOCK := 4
 const MASTERY := 2
@@ -48,14 +48,14 @@ static func in_square(x: int, z: int, pad: int) -> bool:
 
 static func town() -> Dictionary:
     return {"center":MARKET,"radius":18,"population":DATA.people.size(),"homes":HOMES,
-        "plots":{},"roles":["Carpintaria","Ferraria","Mercado"]}
+        "plots":{},"roles":["Carpintaria","Ferraria","Mercado","Serraria"]}
 
 
 static func merchant(who: Dictionary) -> Vector3i:
     var person: Dictionary = DATA.people[who.index]
     who.full_name = person.name
     who.job = person.job
-    who.tunic = [Color("#448b86"),Color("#98513a"),Color("#76964f")][who.index]
+    who.tunic = [Color("#448b86"),Color("#98513a"),Color("#76964f"),Color("#a73827")][who.index]
     who.market = true
     who.age = "adulto"
     return Vector3i(person.at[0],person.at[1],person.at[2])

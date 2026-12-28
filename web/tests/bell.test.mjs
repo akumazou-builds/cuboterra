@@ -17,6 +17,11 @@ test('O save Web da Brisa aceita progresso opcional e rejeita estados inválidos
         stalls:Array(3).fill({trades:0,line:0,stock:Array(5).fill(1)})};
     writeSave('world',old,store);
     assert.deepEqual(readSave('world',store),old);
+    const beams={...old,edits:[['-72,32,-8',13],['0,-100,1',64]],axes:[['-72,32,-8',1],['0,-100,1',2]]};
+    writeSave('world',beams,store);
+    assert.deepEqual(readSave('world',store),beams);
+    for(const axes of [[['0,-100,1',3]],[['0,-100,0',2]]])
+        assert.throws(()=>writeSave('world',{...beams,axes},store));
     for(const bell of [0,1,2,3]){
         const next={...old,bell};
         writeSave('world',next,store);

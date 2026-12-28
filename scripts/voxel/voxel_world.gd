@@ -22,6 +22,9 @@ var _batch_bytes := 0
 var geometry_revision := 0
 const Volume = preload("res://scripts/living/volume.gd")
 var living := false
+# Somente madeira colocada de lado tem metadados. O byte original continua
+# valendo para drops, ferramentas, receitas e geração nos dois motores.
+var wood_axes: Dictionary = {}
 var _underground_band := 0
 var _keep_casters := false
 
@@ -253,6 +256,8 @@ func set_visual_options() -> void:
     mat_trans.set_shader_parameter("hardware_reflections",Settings.ray_tracing)
     mat_trans.set_shader_parameter("visual_style",Settings.shader_quality)
     mat_trans.set_shader_parameter("animate_water", Settings.animate_water)
+    for terrain in [mat_opaque,mat_skin,mat_trans]:
+        terrain.set_shader_parameter("horizon_end",Settings.horizon_end)
     mat_opaque.set_shader_parameter("leaf_wind", Settings.leaf_wind)
     mat_opaque.set_shader_parameter("canopy_light", Settings.canopy_light)
     if _transparent_leaves == Settings.transparent_leaves:
@@ -771,6 +776,10 @@ func _start_mesh_job(key: Vector2i) -> void:
     job.key = key
     job.chunk_id = ch.get_instance_id()
     job.surface_only = _want_surface_only(key, ch)
+    if not wood_axes.is_empty():
+        var axes: Dictionary = wood_axes.get(str(key),{})
+        for cell in axes:
+            job.wood_axes[int(cell)] = int(axes[cell])
     job.mask = ch.dirty_mask
     job.section_order = chunk_priority.section_order(focus.y, ch.ymax, job.surface_only)
     if living:
@@ -1445,7 +1454,7 @@ func _refresh_lan_cell(ch, cell: Vector3i, index: int, id: int) -> void:
 
 ## Troca um bloco e marca apenas as seções afetadas para nova malha.
 ## A cobrança opcional só acontece quando a edição já passou por todas as validações.
-func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Callable()) -> bool:
+func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Callable(), wood_axis := 0) -> bool:
     if _lan_overlay_enabled or not BlockDB.is_valid(id):
         return false
     if wy < (Volume.LOW+1 if living else 0) or wy > (Volume.HIGH if living else 127):
@@ -1475,6 +1484,13 @@ func set_block(wx: int, wy: int, wz: int, id: int, before_write: Callable = Call
         id = Ids.CONCRETE
     if old == id or (before_write.is_valid() and not before_write.call()):
         return false
+    if wood_axis in [1,2] and id in Ids.ORIENTABLE_WOOD:
+        wood_axes.get_or_add(str(key),{})[str(i)] = wood_axis
+    elif not wood_axes.is_empty() and old in Ids.ORIENTABLE_WOOD:
+        var axes: Dictionary = wood_axes.get(str(key),{})
+        axes.erase(str(i))
+        if axes.is_empty():
+            wood_axes.erase(str(key))
     if living:
         ch.living.put(col,wy,id)
         if wy < 0 or wy >= 128:

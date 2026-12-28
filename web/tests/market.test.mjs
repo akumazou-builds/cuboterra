@@ -4,13 +4,14 @@ import {inventory,smelting} from '../src/inventory.js';
 import {createMarket} from '../src/market.js';
 import village from '../../assets/living/village.json' with {type:'json'};
 import {generate,MIN_Y} from '../src/terrain.js';
+import {mesh} from '../src/mesh.js';
 import {tiles,blockIndex} from '../src/blocks.js';
 import {readFileSync} from 'node:fs';
 
-test('a vila tem três comerciantes em posições livres e itens localizados',()=>{
+test('a vila tem quatro comerciantes em posições livres e itens localizados',()=>{
     const dictionary=new Map(readFileSync(new URL('../../assets/i18n/front_end.tsv',import.meta.url),'utf8')
         .trimEnd().split(/\r?\n/).map(row=>row.split('\t')).map(([key,...other])=>[key,other]));
-    assert.equal(village.people.length,3);
+    assert.equal(village.people.length,4);
     for (const person of village.people) {
         const [x,y,z]=person.at;
         const {blocks}=generate(x>>4,z>>4);
@@ -66,5 +67,28 @@ test('cada profissão negocia lingotes e exige fundição do cobre bruto',()=>{
         inv.add(input,amount);
         assert.ok(market.trade(i,0));
         assert.equal(inv.count(260),1);
+    }
+});
+
+test('Raul troca pinheiro por cobre e vende madeira no quarto balcão',()=>{
+    const inv=inventory(),market=createMarket(village.people,inv);
+    assert.equal(village.people[3].job,'Lenhador');
+    inv.add(14,3);
+    assert.ok(market.trade(3,0));
+    assert.equal(inv.count(260),1);
+    assert.ok(market.trade(3,1));
+    assert.equal(inv.count(13),4);
+});
+
+test('Os anéis do tronco ocupam as faces do eixo selecionado',()=>{
+    const c=generate(0,0);
+    c.blocks.fill(0);c.top.fill(80);c.floor.fill(79);c.ground.fill(80);
+    const n=blockIndex(4,80,5,MIN_Y);
+    c.blocks[n]=13;
+    for(const [axis,end] of [[0,0],[1,4],[2,2]]){
+        c.axes=new Map([[n,axis]]);
+        const data=new Int16Array(mesh(c,c,c,c,c,null).land);
+        assert.equal(data.length,6*16);
+        for(let f=0;f<6;f++)assert.equal(data[f*16+3]&255,tiles[13]+Number(f===end||f===end+1));
     }
 });

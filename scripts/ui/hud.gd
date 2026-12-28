@@ -381,13 +381,13 @@ func _process(delta: float) -> void:
         _flash.color.a = _flash_t * 0.9
     var p = game.player
     _water.visible = p.head_in_water
-    var fuel: int = ceili(p._lift_time) if p._balloon != null and not p.creative else -1
+    var fuel: int = ceili(p._lift_time) if p._balloon != null else -1
     if p.stun_time>0.:
         _fuel_seconds = -2
         _fuel_label.text = tr("Atordoado · %.1f s") % p.stun_time
     elif _fuel_seconds != fuel:
         _fuel_seconds = fuel
-        _fuel_label.text = "" if fuel < 0 else (tr("Balão · %d s · Reserva de carvão ×%d") % [fuel,game.inventory.count_of(Ids.COAL)] if fuel else tr("Sem combustível · Use carvão para subir"))
+        _fuel_label.text = "" if fuel < 0 else (tr("Balão · %d s · Use carvão para recarregar") % fuel if fuel else tr("Sem combustível · Use carvão para subir"))
     var st = game.stats
     var bubbles := ceili(st.air) if st.enabled and (p.head_in_water or st.air < 9.9) else -1
     if bubbles != _bubble_count:

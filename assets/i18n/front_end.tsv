@@ -1932,3 +1932,15 @@ Investida	Charge	Embestida	冲锋
 Atordoado • Ataque agora!	Stunned • Strike now!	Aturdido • ¡Ataca ahora!	已眩晕 • 立即攻击！
 Armadura fechada	Armor closed	Armadura cerrada	护甲已闭合
 Retomando o fôlego	Catching breath	Recuperando el aliento	正在喘息
+Normal · 16 chunks	Normal · 16 chunks	Normal · 16 chunks	普通 · 16 区块
+Estendido · 64 chunks	Extended · 64 chunks	Ampliado · 64 chunks	扩展 · 64 区块
+Alcance do horizonte	Horizon distance	Alcance del horizonte	地平线距离
+64 chunks mostram até 1.024 blocos de paisagem. A distância ativa controla os blocos interativos.	64 chunks show up to 1,024 blocks of scenery. Active distance controls interactive blocks.	64 chunks muestran hasta 1.024 bloques de paisaje. La distancia activa controla los bloques interactivos.	64 区块可显示最远 1,024 格的风景。活动距离决定可交互方块的范围。
+Perto do moinho, procure as flores vermelhas entre as toras.	Near the mill, look for red flowers among the logs.	Cerca del molino, busca las flores rojas entre los troncos.	在磨坊附近的原木间寻找红花。
+Viu o moinho? As vigas vieram dos pinheiros daqui.	See the mill? Its beams came from the local pines.	¿Viste el molino? Sus vigas son de los pinos de aquí.	看到磨坊了吗？横梁用的是本地松木。
+Bata na lateral de outra tora para deitar a sua.	Place a log against the side of another to lay it flat.	Coloca un tronco contra el costado de otro para tumbarlo.	将原木放在另一根的侧面就能横放。
+Trago pinheiro de manhã e separo a cerejeira para as encomendas.	I bring pine in the morning and save cherry for special orders.	Traigo pino por la mañana y guardo cerezo para los encargos.	早上我送来松木，把樱桃木留给预订的客人。
+Olhe os anéis na ponta. Eles mostram o sentido da viga.	The end rings show which way the beam runs.	Los anillos del extremo indican la dirección de la viga.	看端面的年轮就知道木梁的走向。
+Balão · Use carvão na mão para somar 30 s · Shift desce	Balloon · Use coal in hand for 30 s · Shift descends	Globo · Usa carbón en la mano para añadir 30 s · Mayús baja	气球 · 手持煤炭增加 30 秒 · Shift 下降
+Queimador cheio	Burner full	Quemador lleno	燃烧器已满
+Balão · %d s · Use carvão para recarregar	Balloon · %d s · Use coal to refuel	Globo · %d s · Usa carbón para recargar	气球 · %d 秒 · 使用煤炭补充燃料

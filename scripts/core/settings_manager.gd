@@ -77,6 +77,11 @@ const BACKGROUND_FPS := 15
 var fps_limit := 0
 var limit_background_fps := false
 var _window_focused := true
+const HORIZON_MODES := ["Normal · 16 chunks", "Estendido · 64 chunks"]
+var extended_horizon := false
+var horizon_end: float:
+    get:
+        return 1024.0 if extended_horizon else 248.0
 var render_distance: int = 6
 var render_pace: int = 1
 const MAX_CACHE_MIB := 4096
@@ -140,6 +145,7 @@ func load_settings() -> void:
     if (version == 0 and surface_cache_mb == 96) or (version < 2 and surface_cache_mb == 192):
         surface_cache_mb = MAX_CACHE_MIB
     render_pace = clampi(int(cf.get_value("video", "render_pace", 1)), 0, 2)
+    extended_horizon = cf.get_value("video", "extended_horizon", false) == true
     render_distance = clampi(int(cf.get_value("video", "render_distance", 6)), 2, 16)
     quality = clampi(int(cf.get_value("video", "quality", 1)), 0, 2)
     ui_scale = clampf(float(cf.get_value("video", "ui_scale", 1.0)), 0.75, 1.5)
@@ -190,6 +196,7 @@ func save_settings() -> void:
     cf.set_value("video", "vsync", vsync)
     cf.set_value("video", "fps_limit", fps_limit)
     cf.set_value("video", "limit_background_fps", limit_background_fps)
+    cf.set_value("video", "extended_horizon", extended_horizon)
     cf.set_value("video", "render_distance", render_distance)
     cf.set_value("video", "render_pace", render_pace)
     cf.set_value("video", "surface_cache_mb", surface_cache_mb)
