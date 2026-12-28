@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Após a remodelação do jogador
+
+1. Medir o tempo de quadro em movimento entre a clareira, a Sakura e a mina, com a mochila aberta e fechada.
+2. Conferir a leitura das roupas, da mão secundária e dos estados de defesa em dois PCs na LAN.
+3. Se o catálogo Web ganhar outros metais, exportar os novos conjuntos pelo gerador do Godot e ampliar a validação dos slots.
+
 ## Próximos testes do horizonte
 
 1. Investigar o pico de 203 ms na Sakura e medir a troca de páginas em movimento com 64 chunks.

@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Fase 3 · Jogador e equipamento · 28/12/2026
+
+O corpo, a prévia, as mãos e a pintura continuam no fluxo de aparência do jogador. `tailor.gd` agrupa os detalhes por articulação e usa linhas reservadas da cópia da pele. O capacete cobre o cabelo, o peitoral substitui a gola e as botas cobrem o calçado. As sete famílias compartilham os moldes e usam cores, cristas e ornamentos próprios. A peça na mão reutiliza sua malha vestida.
+
+As ferramentas passam pela forja da classe correspondente. As espadas em queda usam uma silhueta simplificada. O arco e o escudo preservam os geradores articulado e pintável. As superfícies de objetos menores seguem os contornos opacos do desenho. A Web importa malhas e poses do mesmo código via `tools/export_web_gear.gd`. Veja [a regressão](REGRESSAO_0.1.5_FASE_3.md). A seed, os IDs, as regras de combate, os saves e a distância de geração continuam iguais.
+
 ## Fase 3 · Horizonte de 64 chunks · 28/12/2026
 
 A opção global `video.extended_horizon` afeta névoa e páginas do Mundo Vivo. O navegador usa a altura da mesma seed no worker, uma superfície simplificada e preferência local. `wood_axes` guarda índices por chunk no mundo solo. A Web grava `axes` nas edições. Os IDs continuam estáveis. Raul é o quarto registro do mercado. `rabbit.json` e `burner.json` contêm peças e cores nos dois motores. O balão exige alimentação manual nos dois modos.

@@ -245,7 +245,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
             list.append(b);
         }
     }
-    return {state,bell,realms,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:v=>shield=v,enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
+    return {state,bell,realms,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:v=>shield=v,get blocking(){return shield},enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
         open(id,key){
             station=id;
             oven=id===26?(state.furnaces[key]??=[null,null,null]):null;

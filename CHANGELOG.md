@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Fase 3 · Jogador e equipamento · 28/12/2026
+
+- Novo rosto, cabelo em camadas, barba, lenço com broche, capuz dobrado, bolsa, botas, mãos e braçadeiras.
+- Sete conjuntos com viseiras abertas, joelheiras, tabardos, peitorais em relevo e ombreiras. Miniaturas 3D ao segurar cada peça.
+- Novos gumes, encaixes e cabos em 21 ferramentas. Ajuste de comprimento das espadas de diamante e deborita. Blocos com arestas chanfradas, tocha, flecha, consumíveis e ovos com relevo.
+- Web com duas mãos, três câmeras por F5, corpo e conjunto de ferro. A exportação inclui páginas próprias em 16, 32 e 64 px.
+
 ## 0.1.5 · Fase 3 · Horizonte e aldeia · 28/12/2026
 
 - Alcance visual de 64 chunks selecionável na criação e nos gráficos do Windows, com opção equivalente na Web.

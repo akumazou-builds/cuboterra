@@ -1,5 +1,20 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Mãos, armadura e câmera
+
+Use **K** para transferir o item, **E** para equipar ferro e **F5** para alternar entre primeira pessoa, costas e frente. O corpo usa a aparência padrão do Godot. O motor Web preserva seu próprio catálogo e seu sistema de combate.
+
+A exportação de `src/equipment.json` vem das malhas do Godot 4.8. O arquivo já acompanha os fontes. Para atualizar as malhas, execute na raiz do projeto em um perfil descartável. Os comandos abaixo usam os executáveis Godot e Node disponíveis no PATH.
+
+```powershell
+$ids = node --input-type=module -e "import './web/src/inventory.js';import {names} from './web/src/blocks.js';console.log(Object.keys(names).join(','))"
+godot --headless --audio-driver Dummy --script res://tools/export_web_gear.gd -- $ids
+node --test web/tests/equipment.test.mjs
+node web/build.mjs
+```
+
+Cada vértice exportado ocupa 12 bytes. A posição usa três inteiros com sinal de 16 bits em décimos de milímetro. As duas coordenadas UV usam inteiros de 16 bits, seguidas da intensidade e um byte reservado. Os índices usam 16 bits. As páginas de equipamentos preservam os espaços de cor e os recortes dos itens fora do atlas compacto do terreno. O ID 8 do navegador representa o carvão carregado pelo jogador e recebe o modelo de carvão do Godot.
+
 Ative **Estendido · 64 chunks** em Efeitos e pressione V para conferir a vista. H leva à vila de Raul, o lenhador. Nos troncos, a face de apoio orienta a madeira. [Medições](../REGRESSAO_0.1.5_64_CHUNKS.md).
 
 **Y** leva à chave da mina. Use Q nos altares. Após o primeiro selo, siga para norte, oeste e norte até o Jardim. A campanha compartilha os chunks da vila. [Rota e controles](../README.md).

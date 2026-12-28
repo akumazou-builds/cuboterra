@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Fase 3 · O viajante e a forja
+
+Abra um mundo normal com a seed **121126**. Pressione **F5** para ver as costas, de novo para ver o rosto e mais uma vez para voltar às mãos. Equipe as peças pelo inventário com **E** e use **K** para experimentar um objeto na outra mão. O elmo abre espaço para os olhos e o peitoral muda também o acabamento das braçadeiras.
+
+No Godot, compare o conjunto de couro, a coroa de ouro e os chifres da deborita. A Web usa os mesmos modelos para os 74 IDs disponíveis no seu catálogo, incluindo as quatro peças de ferro. Veja [as medições e os limites da fase 3](REGRESSAO_0.1.5_FASE_3.md).
+
 ## Fase 3 · Horizonte de 64 chunks
 
 Em **Criar mundo** ou **Configurações → Gráficos → Alcance do horizonte**, selecione **Estendido · 64 chunks**. No navegador, marque a mesma opção em Efeitos. A paisagem chega a 1.024 blocos. A distância ativa continua independente.

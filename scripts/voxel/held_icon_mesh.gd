@@ -1,14 +1,15 @@
 extends RefCounted
-## Extrusão curta dos ícones pixelados quando não existe um modelo artesanal.
-## Duas faces originais e apenas paredes externas visíveis; nenhum voxel interno.
+## Abaulamento do desenho pelos contornos opacos. Preserva rostos dos ovos,
+## recortes internos e textura ativa nas duas faces, sem cubos internos.
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const TILE := 32
-const LIMIT := 384
+const SIZE := .36
+const HALF_Z := .012
 static var _cache: Dictionary = {}
 static var _source: Image
 
 
-static func mesh(tile: int, rect: Rect2) -> ArrayMesh:
+static func mesh(tile: int, rect: Rect2, depth := .034) -> ArrayMesh:
     var image := Atlas.get_image()
     if image != _source:
         _cache.clear()
@@ -23,16 +24,7 @@ static func mesh(tile: int, rect: Rect2) -> ArrayMesh:
             mask[y*TILE+x] = int(image.get_pixelv(offset + Vector2i(x,y)).a >= .5)
     var surf := SurfaceTool.new()
     surf.begin(Mesh.PRIMITIVE_TRIANGLES)
-    const SIZE := .405
-    const HALF_Z := .020
-    for side: float in [1.0,-1.0]:
-        var points := PackedVector3Array([
-            Vector3(-SIZE*.5,-SIZE*.5,side*HALF_Z),Vector3(-SIZE*.5,SIZE*.5,side*HALF_Z),
-            Vector3(SIZE*.5,SIZE*.5,side*HALF_Z),Vector3(SIZE*.5,-SIZE*.5,side*HALF_Z)])
-        var uv := PackedVector2Array([rect.position+Vector2(0,rect.size.y),rect.position,
-            rect.position+Vector2(rect.size.x,0),rect.end])
-        _quad(surf, points, uv, side < 0.0, .96 if side > 0.0 else .86)
-    var walls := 0
+    _relief(surf,mask,rect,depth)
     # Percorre quatro fronteiras e agrega trechos lineares em um quad por trecho.
     for direction in 4:
         var dx := [-1,1,0,0][direction] as int
@@ -50,9 +42,6 @@ static func mesh(tile: int, rect: Rect2) -> ArrayMesh:
                 while row < TILE and _boundary(mask,line if dx != 0 else row,
                     row if dx != 0 else line,dx,dy):
                     row += 1
-                walls += 1
-                if walls > LIMIT:
-                    break
                 var a := Vector2(float(x), float(y))
                 var b := Vector2(float(x + (0 if dx != 0 else row-start)),float(y + (row-start if dx != 0 else 0)))
                 var tex0 := rect.position + rect.size * ((a + Vector2(.07,.07)) / float(TILE))
@@ -65,14 +54,57 @@ static func mesh(tile: int, rect: Rect2) -> ArrayMesh:
                     Vector3(to.x,to.y,HALF_Z),Vector3(to.x,to.y,-HALF_Z),
                     Vector3(from.x,from.y,-HALF_Z)]), PackedVector2Array([tex0,tex1,tex1,tex0]),
                     dx > 0 or dy < 0,.67 if dx != 0 else (.91 if dy < 0 else .61))
-            if walls > LIMIT:
-                break
-        if walls > LIMIT:
-            break
     surf.index()
     var result := surf.commit()
     _cache[tile] = result
     return result
+
+
+# Distância de cada canto ao recorte. As duas passadas calculam toda a
+# superfície ao equipar, inclusive para um anel com abertura no centro.
+static func _relief(surf: SurfaceTool, mask: PackedByteArray, rect: Rect2, depth: float) -> void:
+    const W := TILE+1
+    var levels := PackedInt32Array()
+    levels.resize(W*W)
+    for y in range(1,TILE):
+        for x in range(1,TILE):
+            var p := y*TILE+x
+            if mask[p]*mask[p-1]*mask[p-TILE]*mask[p-TILE-1]:
+                var i := y*W+x
+                levels[i] = 1+mini(levels[i-1],levels[i-W])
+    var radius := 3
+    for y in range(TILE-1,0,-1):
+        for x in range(TILE-1,0,-1):
+            var i := y*W+x
+            levels[i] = mini(levels[i],1+mini(levels[i+1],levels[i+W]))
+            radius = maxi(radius,levels[i])
+    var heights := PackedFloat32Array()
+    for level in radius+1:
+        var t := float(level)/radius
+        heights.append(HALF_Z+depth*sqrt(t*(2.-t)))
+    for y in TILE:
+        var x := 0
+        while x<TILE:
+            var a := x
+            x += 1
+            if not mask[y*TILE+a]:
+                continue
+            var j := y*W+a
+            var top := levels[j]
+            var bot := levels[j+W]
+            if levels[j+1]==top and levels[j+W+1]==bot:
+                while x<TILE and mask[y*TILE+x] and levels[y*W+x+1]==top and levels[(y+1)*W+x+1]==bot:
+                    x += 1
+            var right := y*W+x
+            var shine := clampf(.94+.07*(bot-top)+.045*(top-levels[right]),.72,1.)
+            for side in [-1.,1.]:
+                var points := PackedVector3Array()
+                var uv := PackedVector2Array()
+                for k: int in [j+W,j,right,right+W]:
+                    var st := Vector2(k%W,floorf(float(k)/W))/TILE
+                    points.append(Vector3((st.x-.5)*SIZE,(.5-st.y)*SIZE,side*heights[levels[k]]))
+                    uv.append(rect.position+rect.size*st)
+                _quad(surf,points,uv,side<0.,shine)
 
 
 static func _boundary(mask: PackedByteArray, x: int, y: int, dx: int, dy: int) -> bool:

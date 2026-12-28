@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import data from '../src/equipment.json' with {type:'json'};
+import {names} from '../src/blocks.js';
+import {extras} from '../src/inventory.js';
+
+test('o catálogo inteiro tem uma pose por mão e câmera e as páginas 16, 32 e 64',()=>{
+    assert.deepEqual(Object.keys(data.items),Object.keys({...names,...extras}));
+    for(const [id,frames] of Object.entries(data.items)){
+        assert.equal(frames.length,id==='361'?4:1);
+        for(const [mesh,material,...transforms] of frames){
+            assert.ok(data.meshes[mesh],id);
+            assert.equal(material,id>=287&&id<=290?id-286:0);
+            assert.equal(transforms.length,4);
+            for(const t of transforms)assert.ok(t.length===12&&t.every(Number.isInteger));
+        }
+    }
+    for(const size of [16,32,64]){
+        const page=Buffer.from(data.pages[size],'base64');
+        assert.equal(page.readUInt32BE(16),16*size);
+        assert.equal(page.readUInt32BE(20),8*size);
+    }
+});
+
+test('a hierarquia do avatar não deixa peças soltas nem triângulos sem vértices',()=>{
+    const bones=new Set(), pieces=new Set();
+    for(const [i,[parent,t,label,mesh,slot]] of data.nodes.entries()){
+        assert.ok(parent>=-1&&parent<i);
+        assert.ok(t.length===12&&t.every(Number.isFinite));
+        assert.ok(mesh===-1||data.meshes[mesh]);
+        bones.add(label);
+        pieces.add(slot);
+    }
+    for(const bone of ['head','body','armL','armR','legL','legR','gripR','gripL','viewR','viewL','wristR','wristL'])assert.ok(bones.has(bone));
+    for(const slot of [1,2,3,4,5,-1,-2,-4,-5])assert.ok(pieces.has(slot));
+    for(const [count,model] of data.meshes){
+        const bytes=Buffer.from(model,'base64');
+        assert.ok(count>0&&bytes.length>count*12);
+        assert.equal((bytes.length-count*12)%6,0);
+        for(let i=count*12;i<bytes.length;i+=2)assert.ok(bytes.readUInt16LE(i)<count);
+    }
+});

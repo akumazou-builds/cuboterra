@@ -185,7 +185,7 @@ export function createStage(canvas,atlasImage,mask) {
         panorama.renderOrder=1;
         scene.add(panorama);
     }
-    return {renderer,scene,camera,add,remove,uniforms:shared,reflect,setAtlas,horizon};
+    return {renderer,scene,camera,atlas,add,remove,uniforms:shared,reflect,setAtlas,horizon};
 }
 
 const SKY=/* glsl */`

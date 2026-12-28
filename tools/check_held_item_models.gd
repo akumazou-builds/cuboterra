@@ -44,7 +44,7 @@ func _wait() -> bool:
     return false
 
 
-func _mesh_profile(mesh: Mesh) -> Dictionary:
+func _mesh_profile(mesh: Mesh, id: int) -> Dictionary:
     var rid := mesh.get_rid()
     if profiles.has(rid):
         return profiles[rid]
@@ -53,7 +53,11 @@ func _mesh_profile(mesh: Mesh) -> Dictionary:
     var solid_samples := 0
     var samples := 0
     var verts_total := 0
-    var atlas_size := Vector2(atlas.get_size())
+    # O modelo em miniatura usa o material da peça vestida, com seis faces.
+    var source: Image = atlas
+    if ItemDB.armor_piece(id)>=0:
+        source = preload("res://scripts/player/worn_armor.gd").material_for(id).albedo_texture.get_image()
+    var atlas_size := Vector2(source.get_size())
     var structurally_valid := mesh.get_surface_count() > 0
     for surface in range(mesh.get_surface_count()):
         var arrays := mesh.surface_get_arrays(surface)
@@ -92,8 +96,8 @@ func _mesh_profile(mesh: Mesh) -> Dictionary:
                         structurally_valid = false
                         continue
                     var p := Vector2i(coord * atlas_size)
-                    if p.x >= 0 and p.x < atlas.get_width() and p.y >= 0 and p.y < atlas.get_height():
-                        solid += int(atlas.get_pixelv(p).a >= 0.5)
+                    if p.x >= 0 and p.x < source.get_width() and p.y >= 0 and p.y < source.get_height():
+                        solid += int(source.get_pixelv(p).a >= 0.5)
                         samples += 1
             solid_samples += solid
             visible_faces += int(solid > 0)
@@ -166,7 +170,7 @@ func _check_id(id: int) -> void:
                     "%s pose não finita em %s" % [label, slot_name])
                 _audit(item.is_visible_in_tree() == (expected_view == (i < 2)),
                     "%s visibilidade no modo %d em %s" % [label, mode, slot_name])
-                var signature := _mesh_profile(item.mesh)
+                var signature := _mesh_profile(item.mesh,id)
                 _audit(signature.valid and signature.faces > 0 and signature.visible_faces > 0,
                     "%s malha vazia, invisível ou UV inválido em %s" % [label, slot_name])
             if hand == 0 and mode == 0 and bindings[0].mesh != null and bindings[1].mesh != null:
@@ -181,8 +185,8 @@ func _check_id(id: int) -> void:
             player.call("cycle_camera")
     if bindings[0].mesh == null:
         return
-    var signature := _mesh_profile(bindings[0].mesh)
-    var size := bindings[0].get_aabb().size
+    var signature := _mesh_profile(bindings[0].mesh,id)
+    var size := bindings[0].get_aabb().size*bindings[0].scale.abs()
     if minf(size.x, minf(size.y, size.z)) < 0.001:
         geometry.flat.append(id)
     elif signature.verts == 24 and is_equal_approx(size.x, size.y) and is_equal_approx(size.y, size.z) \

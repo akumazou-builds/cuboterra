@@ -104,14 +104,18 @@ static func compose(p: Dictionary) -> Image:
                     img.fill_rect(Rect2i(x+side,stitch,1,2),base.lightened(.27))
     var ink := c[1].darkened(.55)
     for x in [6,21]:
-        img.fill_rect(Rect2i(x-1,11,7,2),c[1])
+        img.fill_rect(Rect2i(x-1,11,7,2),c[1].darkened(.15))
+        img.fill_rect(Rect2i(x,14,5,1),c[0].darkened(.25))
+        img.fill_rect(Rect2i(x-1,20,4,2),c[0].lerp(Color("c45638"),.36))
         img.fill_rect(Rect2i(x,15,5,4),Color("fff2db"))
         var iris: int = x+2 if x==6 else x
         img.fill_rect(Rect2i(iris,15,3,4),c[2])
         img.fill_rect(Rect2i(iris+1,15,2,3),ink)
         img.set_pixel(iris,15,Color.WHITE)
     img.fill_rect(Rect2i(14,19,4,3),c[0].darkened(.12))
-    img.fill_rect(Rect2i(13,24,6,1),c[0].darkened(.42))
+    img.fill_rect(Rect2i(13,24,6,1),c[0].darkened(.52))
+    img.fill_rect(Rect2i(19,23,1,1),c[0].darkened(.44))
+    img.fill_rect(Rect2i(14,25,4,1),c[0].lightened(.24))
     if p.beard>0:
         img.fill_rect(Rect2i(10,22,12,2),c[1])
     if p.beard>=2:

@@ -59,12 +59,12 @@ func _run() -> void:
             materials[hash(pixels.get_data())] = true
             var uv: PackedVector2Array = part.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
             _check(pixels.get_size() == Vector2i(192, 32) and pixels.get_format() == Image.FORMAT_RGB8
-                and material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST and uv.size() == 24
+                and material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST and uv.size() >= 24 * 6 and uv.size() % 24 == 0
                 and uv[0].x < .17 and uv[23].x > .8
                 and ItemDB.is_valid(id), "material %d peça %d com seis faces de 32px" % [family, piece])
             for component: MeshInstance3D in player._armor[piece]:
                 multi_piece = multi_piece and component.visible and component.material_override == material
-                multi_piece = multi_piece and preview._armor[index].visible and preview._armor[index].material_override == material
+                multi_piece = multi_piece and preview._armor[index].visible and preview._armor[index].material_override == material and preview._armor[index].mesh == component.mesh
                 index += 1
         _check(multi_piece, "prévia e avatar usam as mesmas peças da família %d" % family)
         if OS.get_cmdline_user_args().has("gallery"):

@@ -1,7 +1,7 @@
 extends RefCounted
 ## A mesma pegada para os sete materiais. Gumes e canal usam UV contínua da base à ponta.
 const WIDTH := [.089,.126,.093,.109,.115,.123,.146]
-const LENGTH := [.355,.386,.485,.474,.533,.50,.534]
+const LENGTH := [.355,.386,.485,.474,.512,.50,.514]
 const PROFILES := [
     [1.,1.,.93,.89,.78,.57,.04],
     [1.,.91,1.,.88,.79,.54,.04],

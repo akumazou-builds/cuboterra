@@ -1,5 +1,13 @@
 # Verificações da build
 
+## 0.1.5 · Fase 3 · Jogador e equipamento
+
+- [x] Auditar ambas as mãos, as três câmeras, os 347 IDs do criativo e os 28 materiais de armadura.
+- [x] Verificar perfil, pintura, nado, arco, escudo, espada, inventário, fauna e recarga em diretórios descartáveis.
+- [x] Regenerar o catálogo Web, checar índices e poses e conferir no Edge as duas mãos, o conjunto de ferro, F5 e a recarga.
+- [x] Medir a rota de 16 chunks com o mesmo FOV e distinguir OpenGL, Vulkan RT e navegador.
+- [ ] Validar a partida em LAN entre dois computadores e os picos em travessias longas.
+
 ## 0.1.5 · Horizonte e aldeia
 
 - [x] Alternar o horizonte, reabrir configurações, conferir duas câmeras e medir com 16 chunks ativos.

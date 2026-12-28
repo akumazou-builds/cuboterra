@@ -10,6 +10,7 @@ var face: Node3D
 var _last_look := Vector2.INF
 var _hands: Array[MeshInstance3D] = []
 var _armor: Array[MeshInstance3D] = []
+var _extras := []
 var _atlas_material := StandardMaterial3D.new()
 
 
@@ -53,6 +54,8 @@ func _build(player: Node) -> void:
     skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
     skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
     skin.albedo_texture = player.skin_texture
+    for piece in [player._collar]+player._shoes:
+        _extras.append([piece,_counterpart(player._avatar,piece)])
     for piece in player._hair_parts:
         _hair.append(_counterpart(player._avatar,piece))
     for part in model.find_children("*", "MeshInstance3D", true, false):
@@ -91,8 +94,11 @@ func sync(player: Node) -> void:
             _hands.clear()
             _armor.clear()
             _hair.clear()
+            _extras.clear()
         _revision = player.skin_revision
         _build(player)
+    for pair in _extras:
+        pair[1].visible = pair[0].visible
     for i in _hair.size():
         _hair[i].visible = player._hair_parts[i].visible
     _atlas_material.albedo_texture = Atlas.get_texture()
@@ -101,6 +107,7 @@ func sync(player: Node) -> void:
         var copy: MeshInstance3D = _hands[index]
         copy.mesh = item.mesh
         copy.transform = item.transform
+        copy.material_override = item.material_override if item.material_override is StandardMaterial3D else _atlas_material
         preload("res://scripts/player/shield_art.gd").apply(copy,player.right_art if index==0 else player.left_art)
         var arm: Node3D = copy.get_parent().get_parent().get_parent()
         arm.rotation = Vector3(0.48 if item.mesh != null else 0.0, 0, 0.14 if index == 0 else -0.14)
@@ -108,6 +115,7 @@ func sync(player: Node) -> void:
     index = 0
     for pieces in player._armor:
         for part in pieces:
+            _armor[index].mesh = part.mesh
             _armor[index].visible = part.visible
             _armor[index].material_override = part.material_override
             index += 1

@@ -29,7 +29,8 @@ class Shell:
     var uv := PackedVector2Array()
     var indices := PackedInt32Array()
 
-    func box(dimensions: Vector3, center: Vector3, role: int, detail := Rect2i()) -> void:
+    func box(dimensions: Vector3, center: Vector3, role: int, detail := Rect2i(), roll := 0.0) -> void:
+        var basis := Basis(Vector3.BACK, roll)
         for face in range(6):
             var base := vertices.size()
             var region := Rect2i(face * PX, 0, PX, PX)
@@ -42,8 +43,8 @@ class Shell:
             elif face == 3 and role in [0, 1]:
                 region = Rect2i(PX * 3, 0, 1, 1)
             for index in range(4):
-                vertices.append(center + (Geo.FACE_VERTS[face][index] - Vector3.ONE * .5) * dimensions)
-                normals.append(Vector3(Geo.FACE_DX[face], Geo.FACE_DY[face], Geo.FACE_DZ[face]))
+                vertices.append(center + basis * ((Geo.FACE_VERTS[face][index] - Vector3.ONE * .5) * dimensions))
+                normals.append(basis * Vector3(Geo.FACE_DX[face], Geo.FACE_DY[face], Geo.FACE_DZ[face]))
                 var point: Vector2 = Geo.FACE_UVS[face][index]
                 var pixel := Vector2(region.position) + Vector2(.5,.5) + point * Vector2(region.size - Vector2i.ONE)
                 uv.append(pixel / Vector2(PX * 6, PX))
@@ -59,30 +60,136 @@ class Shell:
         mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 
-static func mesh_for(dimensions: Vector3, role: int) -> ArrayMesh:
-    var key := Vector4(dimensions.x, dimensions.y, dimensions.z, role)
+    # Rebites e relevos usam a mesma textura e o mesmo lote da peça.
+    func trim(x: float, y: float, z: float, w: float, h: float, d: float, tone: int, roll := 0.0) -> void:
+        box(Vector3(w,h,d),Vector3(x,y,z),-1,Rect2i(tone*3,28,3,3),roll)
+
+
+static func family_of(id: int) -> int:
+    @warning_ignore("integer_division")
+    return 6 if id >= Ids.TULAMEENITE_TRANSMUTED_FIRST else (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES
+
+
+static func mesh_for(dimensions: Vector3, role: int, family := 1) -> ArrayMesh:
+    var key := Vector4(dimensions.x, dimensions.y, dimensions.z, role + 8 * family)
     if _meshes.has(key):
         return _meshes[key]
     var mesh := ArrayMesh.new()
-    var shell := Shell.new()
-    shell.box(dimensions, Vector3.ZERO, role)
-    shell.append_to(mesh)
-    if role == 0:
-        # Abertura da viseira deixa visíveis os olhos, piscadas e a boca.
-        var guard := Shell.new()
-        for side in [-1.0, 1.0]:
-            guard.box(Vector3(.086,.282,.083), Vector3(side*.201,-.217,-.207), role, Rect2i(1,1,13,14))
-            guard.box(Vector3(.024,.239,.415), Vector3(side*.238,-.199,.025), role, Rect2i(16,17,14,14))
-        guard.box(Vector3(.486,.256,.025), Vector3(0,-.203,.229), role, Rect2i(16,17,14,14))
-        guard.box(Vector3(.048,.152,.025), Vector3(0,-.105,-.246), role, Rect2i(1,17,13,14))
-        # Uma única crista em degraus, presa à campana e curvada para trás.
-        var plume := Rect2i(16,1,14,14)
-        guard.box(Vector3(.068,.092,.092), Vector3(0,.125,-.041), role, plume)
-        guard.box(Vector3(.076,.081,.195), Vector3(0,.174,.028), role, plume)
-        guard.box(Vector3(.058,.055,.122), Vector3(0,.152,.173), role, plume)
-        guard.append_to(mesh)
+    var s := Shell.new()
+    s.box(dimensions, Vector3.ZERO, role)
+    var rim := 4 if family in [0,1,4,6] else 3
+    match role:
+        0:
+            _helmet(s,family,rim)
+        1:
+            # Placas sobrepostas, brasão, cinturão e tabardo nas costas.
+            for k in [-1.,1.]:
+                s.trim(k*.128,.091,-.17,.242,.097,.04,1,k*.36)
+                s.trim(k*.128,.112,-.19,.244,.038,.022,2,k*.36)
+                s.trim(k*.128,.13,-.202,.25,.014,.012,rim,k*.36)
+                s.trim(k*.203,-.05,-.165,.071,.103,.028,1,k*.18)
+                s.trim(k*.172,-.198,.0,.175,.125,.353,1,k*.15)
+                s.trim(k*.176,-.246,.0,.183,.02,.36,rim,k*.15)
+                s.trim(k*.11,.043,.18,.057,.32,.042,7,k*-.28)
+            s.trim(0,.052,-.206,.126,.126,.04,0,PI/4)
+            s.trim(0,.052,-.23,.099,.099,.021,rim,PI/4)
+            s.trim(0,.052,-.245,.064,.064,.019,6,PI/4)
+            s.trim(-.013,.063,-.256,.023,.025,.006,8,PI/4)
+            s.trim(0,-.157,0,.55,.061,.374,7)
+            s.trim(0,-.157,-.194,.092,.072,.021,4)
+            s.trim(0,-.157,-.207,.051,.035,.009,0)
+            s.trim(0,.15,.19,.285,.116,.059,0)
+            s.trim(0,-.094,.203,.237,.43,.032,6)
+            s.trim(0,-.26,.205,.168,.168,.034,6,PI/4)
+            s.trim(0,-.045,.226,.11,.11,.022,0,PI/4)
+            s.trim(0,-.045,.241,.068,.068,.014,5,PI/4)
+        SHOULDER:
+            s.trim(0,-.083,0,.223,.047,.258,0)
+            s.trim(0,-.105,0,.23,.018,.264,rim)
+            s.trim(0,.064,0,.235,.073,.254,2)
+            s.trim(0,.036,0,.244,.021,.26,rim)
+            s.trim(0,.109,0,.169,.032,.21,1)
+            s.trim(0,.131,0,.121,.022,.159,2)
+            s.trim(0,-.017,-.13,.058,.058,.023,4,PI/4)
+            s.trim(0,-.017,-.147,.032,.032,.015,6,PI/4)
+            if family in [3,4,6]:
+                for z in [-.065,.055]:
+                    s.trim(0,.158,z,.069,.079,.053,1)
+                    s.trim(0,.208,z,.041,.034,.036,6)
+        2:
+            s.trim(0,.079,0,.28,.052,.325,7)
+            s.trim(0,.059,0,.281,.014,.329,4)
+            s.trim(0,-.132,-.164,.191,.132,.051,0)
+            s.trim(0,-.133,-.196,.129,.129,.032,1,PI/4)
+            s.trim(0,-.127,-.215,.102,.102,.018,2,PI/4)
+            s.trim(0,-.095,-.227,.079,.019,.013,rim)
+        3:
+            s.trim(0,-.07,0,.291,.052,.402,0)
+            s.trim(0,-.012,-.174,.276,.087,.14,1)
+            s.trim(0,.017,-.186,.245,.042,.114,2)
+            s.trim(0,.034,-.207,.23,.016,.029,3)
+            s.trim(0,.109,.038,.281,.045,.314,1)
+            s.trim(0,.127,.038,.285,.019,.32,rim)
+            s.trim(0,.083,-.13,.054,.054,.061,4,PI/4)
+    s.append_to(mesh)
     _meshes[key] = mesh
     return mesh
+
+
+static func _helmet(s: Shell, family: int, rim: int) -> void:
+    s.trim(0,.095,.009,.44,.067,.419,1)
+    s.trim(0,.131,.009,.338,.032,.304,2)
+    s.trim(0,-.21,.232,.503,.269,.052,0)
+    s.trim(0,-.332,.24,.505,.038,.055,rim)
+    for k in [-1.,1.]:
+        s.trim(k*.238,-.181,.018,.047,.246,.432,1)
+        s.trim(k*.222,-.217,-.217,.082,.25,.095,0,k*.09)
+        s.trim(k*.22,-.217,-.262,.067,.206,.028,2,k*.09)
+        s.trim(k*.199,-.269,-.274,.014,.097,.023,rim,-k*.12)
+        s.trim(k*.222,-.135,-.281,.031,.031,.021,5,PI/4)
+        s.trim(k*.125,-.063,-.256,.271,.046,.047,0,k*.13)
+        s.trim(k*.125,-.051,-.277,.272,.022,.021,rim,k*.13)
+        s.trim(k*.268,-.04,.005,.043,.126,.126,4)
+        s.trim(k*.292,-.04,.005,.021,.083,.083,6)
+        match family:
+            2,6: # Coroa solar ou diadema de tulameenita transmutada.
+                s.trim(k*.188,.102,-.203,.067,.203,.052,4,k*-.24)
+                s.trim(k*.213,.207,-.203,.047,.047,.054,6,PI/4)
+                s.trim(k*.104,.092,-.239,.069,.112,.034,5,k*-.18)
+            3: # Cristais em leque.
+                for j in 3:
+                    s.trim(k*(.294+j*.021),.083-j*.039,.03+j*.068,.054,.258-j*.051,.05,3-j,k*-.48)
+            4: # Chifres de deborita com pontas luminosas pintadas.
+                s.trim(k*.313,.042,0,.109,.121,.119,0,k*.36)
+                s.trim(k*.381,.122,.008,.082,.165,.084,1,k*-.36)
+                s.trim(k*.392,.225,.013,.057,.104,.062,2,k*.23)
+                s.trim(k*.371,.302,.013,.038,.074,.046,6,k*.34)
+    s.trim(0,-.091,-.26,.046,.159,.043,1)
+    s.trim(0,-.014,-.282,.105,.105,.037,4,PI/4)
+    s.trim(0,-.014,-.303,.068,.068,.021,6,PI/4)
+    s.trim(-.013,0,-.316,.024,.024,.008,8,PI/4)
+    match family:
+        0:
+            for i in 4:
+                s.trim(-.21-i*.024,.086+i*.05,.05+i*.03,.052,.082,.067,6,-.07)
+            s.trim(-.248,.178,.101,.019,.231,.022,5,.4)
+        1,5:
+            var count := 1 if family==1 else 3
+            for j in count:
+                var offset := (j-(count-1)*.5)*.112
+                var h := .026 if j==1 else 0.
+                s.trim(offset,.167,0,.076,.079,.183,4)
+                s.trim(offset,.225+h,.033,.081,.094,.271,6)
+                s.trim(offset,.279+h,.08,.059,.034,.244,8)
+                s.trim(offset,.18+h,.199,.065,.104,.123,6)
+                s.trim(offset,.14+h,.274,.048,.121,.064,6)
+        2,6:
+            s.trim(0,.127,-.222,.092,.225,.062,4)
+            s.trim(0,.223,-.224,.081,.081,.071,5,PI/4)
+            s.trim(0,.22,-.267,.055,.055,.027,6,PI/4)
+        _:
+            s.trim(0,.108,0,.069,.123,.376,0)
+            s.trim(0,.171,0,.035,.032,.32,6)
 
 
 static func material_for(id: int) -> StandardMaterial3D:
@@ -91,8 +198,7 @@ static func material_for(id: int) -> StandardMaterial3D:
     var piece: int = ItemDB.armor_piece(id)
     if piece < 0:
         return null
-    @warning_ignore("integer_division")
-    var family := 6 if id >= Ids.TULAMEENITE_TRANSMUTED_FIRST else (id - Ids.ARMOR_FIRST) / Ids.ARMOR_PIECES
+    var family := family_of(id)
     var colors: Array[Color] = []
     for hex: String in PALETTES[family]:
         colors.append(Color(hex))
@@ -105,6 +211,10 @@ static func material_for(id: int) -> StandardMaterial3D:
             p.append(color.darkened(1.0 - shade))
         _plate(cel, p, piece, f, family)
         image.blit_rect(cel, Rect2i(0, 0, PX, PX), Vector2i(f * PX, 0))
+    var palette := colors.slice(0,4)
+    palette.append_array([GILT,EDGE,colors[4],STRAP,colors[4].lightened(.38)])
+    for i in palette.size():
+        image.fill_rect(Rect2i(PX*3+i*3,28,3,3),palette[i])
     var material := StandardMaterial3D.new()
     # A prévia possui seu próprio viewport sem luzes e usa a mesma cópia do material.
     # A luz direcional é desenhada nos pixels, sem reflexos artificiais.

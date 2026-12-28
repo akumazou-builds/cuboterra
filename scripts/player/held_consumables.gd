@@ -32,6 +32,39 @@ static func mesh_for(id: int) -> ArrayMesh:
 
 static func _parts(id: int) -> Array:
     match id:
+        Ids.TORCH:
+            var shaft := Color("76402a")
+            var pitch := Color("32232a")
+            var brass := Color("c87630")
+            var flare := [
+                [Vector3(.058,.42,.058),Vector3(0,.068,0),shaft],
+                [Vector3(.068,.145,.07),Vector3.ZERO,pitch],
+                [Vector3(.08,.034,.079),Vector3(0,-.13,0),brass],
+                [Vector3(.095,.113,.094),Vector3(0,.258,0),pitch],
+                [Vector3(.113,.028,.115),Vector3(0,.217,0),brass],
+                [Vector3(.139,.029,.141),Vector3(0,.307,0),brass],
+                [Vector3(.108,.11,.106),Vector3(0,.365,0),Color("ef6023")],
+                [Vector3(.075,.102,.081),Vector3(.01,.415,.002),Color("ffb634")],
+                [Vector3(.043,.074,.044),Vector3(.019,.475,0),Color("ffdf7a")],
+                [Vector3(.033,.074,.036),Vector3(-.05,.418,-.015),Color("ff891e")],
+                [Vector3(.045,.075,.016),Vector3(0,.368,.052),Color("fff8b9")],
+            ]
+            for k in [-1.,1.]:
+                flare.append([Vector3(.074,.019,.075),Vector3(0,k*.074,0),brass])
+                flare.append([Vector3(.019,.089,.106),Vector3(k*.043,.265,0),shaft])
+            return flare
+        Ids.ARROW:
+            var shaft := Color("a77044")
+            return [
+                [Vector3(.021,.505,.021),Vector3(0,.079,0),shaft],
+                [Vector3(.034,.036,.034),Vector3(0,.297,0),Color("544038")],
+                [Vector3(.081,.039,.049),Vector3(0,.329,0),Color("898994")],
+                [Vector3(.051,.038,.034),Vector3(0,.365,0),Color("b4c6d4")],
+                [Vector3(.022,.035,.024),Vector3(0,.399,0),Color("e4ebeb")],
+                [Vector3(.086,.067,.013),Vector3(0,-.117,0),Color("ece2c7")],
+                [Vector3(.057,.031,.012),Vector3(0,-.068,0),Color("bdb0a3")],
+                [Vector3(.012,.076,.061),Vector3(0,-.109,0),Color("bbbdbf")],
+            ]
         Ids.POTION_HEAL:
             return _bottle(.182, .135, .294, Color("#c4506a"), 0)
         Ids.POTION_BREATH:
@@ -63,6 +96,9 @@ static func _parts(id: int) -> Array:
                 [Vector3(.145, .045, .133), Vector3(0, -.055, 0), Color("#8d2a44")],
                 [Vector3(.184, .111, .163), Vector3(0, .015, 0), Color("#bf4350")],
                 [Vector3(.148, .037, .145), Vector3(0, .078, 0), Color("#e77c57")],
+                [Vector3(.041,.023,.017),Vector3(-.041,.045,.081),Color("ffcb85")],
+                [Vector3(.019,.021,.016),Vector3(-.059,.025,.081),Color("ffe8bf")],
+                [Vector3(.053,.026,.089),Vector3(-.036,.094,0),Color("c64a37")],
                 [Vector3(.022, .053, .020), Vector3(.018, .112, 0), Color("#514132")],
                 [Vector3(.072, .019, .035), Vector3(.052, .119, .003), Color("#6d9c59")],
             ]
@@ -251,6 +287,9 @@ static func _build(parts: Array, uv: Dictionary) -> ArrayMesh:
         var size: Vector3 = part[0]
         var center: Vector3 = part[1]
         var texel: Vector2 = uv[part[2]]
+        if minf(size.x,size.z)>.081 and size.y>.024:
+            _chamfer(size,center,texel,vertices,normals,coords,colors,indices)
+            continue
         var start := vertices.size()
         for i in range(cube_vertices.size()):
             var normal := cube_normals[i]
@@ -271,3 +310,27 @@ static func _build(parts: Array, uv: Dictionary) -> ArrayMesh:
     var mesh := ArrayMesh.new()
     mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
     return mesh
+
+
+# Oito lados para o corpo dos alimentos, frascos e lingotes. Os detalhes
+# pequenos continuam cúbicos para manter o contorno do pixel.
+static func _chamfer(size: Vector3, at: Vector3, uv: Vector2, v: PackedVector3Array,
+        n: PackedVector3Array, u: PackedVector2Array, c: PackedColorArray, idx: PackedInt32Array) -> void:
+    const RING := [Vector2(-.63,-1),Vector2(.63,-1),Vector2(1,-.63),Vector2(1,.63),
+        Vector2(.63,1),Vector2(-.63,1),Vector2(-1,.63),Vector2(-1,-.63)]
+    for i in 10:
+        var start := v.size()
+        var norm := Vector3.UP if i==8 else Vector3.DOWN
+        if i<8:
+            var d: Vector2 = RING[i]+RING[(i+1)%8]
+            norm = Vector3(d.x,0,d.y).normalized()
+        var shade := .85+.15*norm.y-.09*norm.x+.033*norm.z
+        for j in (4 if i<8 else 8):
+            var corner: Vector2 = RING[(i+int(j>=2))%8] if i<8 else RING[j if i==8 else 7-j]
+            var sign_y := (1. if j in [1,2] else -1.) if i<8 else norm.y
+            v.append(at+Vector3(corner.x,sign_y,corner.y)*size*.5)
+            n.append(norm)
+            u.append(uv)
+            c.append(Color(1,.35,shade,0))
+            if j>=2:
+                idx.append_array(PackedInt32Array([start,start+j-1,start+j]))

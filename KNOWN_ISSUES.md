@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## Fase 3 · Jogador e equipamento
+
+- A Web oferece a pele padrão e o conjunto de ferro. O editor, os outros seis conjuntos, a pintura de escudos e as animações mais complexas continuam no Godot. O arco Web mostra quatro poses durante a ação e preserva o tempo de ataque do navegador.
+- A câmera externa da Web recua em passos de 10 cm e retorna aos olhos em espaço apertado. O alvo continua calculado pelos olhos do jogador. A checagem central pode deixar uma borda da câmera atravessar uma quina.
+- A auditoria automática mede o encaixe em repouso. A espada de deborita pode sair parcialmente da borda durante um golpe. O teste de prioridade verifica a mira e a visibilidade da arma.
+- Há variação de FPS e picos acima de 16,667 ms. Consulte [os tempos de quadro](REGRESSAO_0.1.5_FASE_3.md). LAN física entre dois PCs e uso prolongado continuam pendentes.
+
 ## Fase 3 · Horizonte e aldeia
 
 - O modo de 64 chunks aumenta o custo gráfico e não sustenta 200 FPS em todas as vistas. O horizonte Web simplifica o relevo e a vegetação. As alterações de construção ficam visíveis com o carregamento local.

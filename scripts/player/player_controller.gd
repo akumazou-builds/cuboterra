@@ -494,6 +494,24 @@ func set_left_item(id: int) -> void:
 func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float) -> void:
     view.scale = Vector3.ONE
     held.scale = Vector3.ONE
+    var piece := ItemDB.armor_piece(id)
+    if piece>=0:
+        var worn: MeshInstance3D = _armor[piece][0]
+        var plate := WornArmor.material_for(id)
+        view.mesh = WornArmor.mesh_for(worn.get_meta("size"),piece,WornArmor.family_of(id))
+        view.material_override.set_shader_parameter("atlas",plate.albedo_texture)
+        held.mesh = view.mesh
+        held.material_override = plate
+        var factor: float = [.455,.475,.53,.66][piece]
+        view.scale = Vector3.ONE*factor
+        held.scale = view.scale
+        var rise := .159 if piece==0 else .131
+        view.position = Vector3(.006*side,rise,-.108)
+        view.rotation = Vector3(-.22,PI-.58*side,.19*side)
+        held.position = Vector3(.017*side,rise-.085,-.14)
+        held.rotation = Vector3(-.22,.47*side,.1*side)
+        return
+    view.material_override.set_shader_parameter("atlas",Atlas.get_texture())
     view.mesh = ConsumableMeshes.mesh_for(id) if id != Ids.AIR else null
     if id != Ids.AIR and view.mesh == null:
         view.mesh = Geo.hand_mesh(id)
@@ -514,7 +532,12 @@ func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float
     elif id==Ids.BOW:
         view.transform = Bow.first_person_pose(side)
         held.transform = Bow.third_person_pose(side)
-    elif ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH]:
+    elif Geo.rounded_item(id):
+        view.position = Vector3(.008*side,.174,-.099)
+        view.rotation = Vector3(-.21,-.57*side,.19*side)
+        held.position = Vector3(0,.088,-.15)
+        held.rotation = Vector3(-.3,-.28*side,.17*side)
+    elif ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH,Ids.ARROW]:
         view.position = Vector3(0.018 * side, 0.012, -0.02)
         # Dar a face larga à câmera. De perfil o machado ocultava o próprio gume.
         view.rotation = Vector3(-0.11, -0.36 * side, -0.13 * side)
@@ -554,13 +577,23 @@ func refresh_armor() -> void:
         for part: MeshInstance3D in _armor[i]:
             part.visible = stack != null
             if stack != null:
+                part.mesh = WornArmor.mesh_for(part.get_meta("size"),part.get_meta("role"),WornArmor.family_of(stack.id))
                 part.material_override = WornArmor.material_for(int(stack.id))
+    var chest = inventory.get_stack(inventory.ARMOR_START+1)
+    for bracer in _bracers:
+        bracer.mesh = Tailor.mesh("brace",1,1+WornArmor.family_of(chest.id) if chest!=null else 0)
+    _collar.visible = not _armor[1][0].visible
+    for shoe in _shoes:
+        shoe.visible = not _armor[3][0].visible
     _refresh_hair()
 
 
 func _armor_box(piece: int, parent: Node3D, dimensions: Vector3, offset: Vector3) -> void:
     var part := _item_mount(parent, offset, Vector3.ZERO)
-    part.mesh = WornArmor.mesh_for(dimensions, WornArmor.SHOULDER if piece == 1 and parent != _avatar else piece)
+    var role := WornArmor.SHOULDER if piece == 1 and parent != _avatar else piece
+    part.set_meta("size",dimensions)
+    part.set_meta("role",role)
+    part.mesh = WornArmor.mesh_for(dimensions,role)
     part.hide()
     _armor[piece].append(part)
 
@@ -864,7 +897,8 @@ func _pose_body(delta: float, stride: float, lift: float, dip: float, riding: bo
         leg.rotation.x -= _lean*(1.0-_swim_weight)
         leg.scale.y = 1.0 - bend/.75
         _avatar_arms[i].position.y = 1.34 + breath
-        _avatar_arms[i].rotation.z = side * (absf(stride)*.07 + breath*.9)
+        var guard_width := .105 if _armor[1][0].visible else .058
+        _avatar_arms[i].rotation.z = side * (guard_width + absf(stride)*.07 + breath*.9)
     _avatar_head.position.y = (EYE_STAND if riding else head.position.y-offset) + breath*.5
     _avatar_head.rotation = Vector3(clampf(pitch-incline,-.91,1.08),clampf(-yaw,-1.15,1.15),.037*stride)
     if _swim_weight>0.0:
@@ -906,6 +940,11 @@ func _update_camera() -> void:
     camera.rotation = Vector3(0, 0.0 if camera_view == 1 else PI, 0)
 
 
+const Tailor = preload("res://scripts/player/tailor.gd")
+var _collar: MeshInstance3D
+var _beard: MeshInstance3D
+var _bracers: Array[MeshInstance3D] = []
+var _shoes: Array[MeshInstance3D] = []
 const Appearance = preload("res://scripts/player/appearance.gd")
 var skin_texture: ImageTexture
 var skin_revision := 0
@@ -916,12 +955,20 @@ var _palms: Array[MeshInstance3D] = []
 var _cut := 0
 
 
+func _trim(parent: Node3D, mesh: Mesh, at := Vector3.ZERO, surface: Material = null) -> MeshInstance3D:
+    var node := _item_mount(parent,at,Vector3.ZERO)
+    node.mesh = mesh
+    node.material_override = _skin_material if surface == null else surface
+    return node
+
+
 func _build_avatar(material: Material) -> void:
     _skin_material = material
     _avatar = Node3D.new()
     add_child(_avatar)
     _avatar.hide()
     _box(_avatar, Vector3(0.49, 0.61, 0.28), Vector3(0, 1.06, 0), Atlas.PLAYER_JACKET, Atlas.PLAYER_JACKET_FRONT)
+    _collar = _trim(_avatar,Tailor.mesh("coat"))
     _armor_box(1, _avatar, Vector3(0.53,0.49,0.32), Vector3(0,1.08,0))
     for side in [-1.0, 1.0]:
         var leg := Node3D.new()
@@ -935,15 +982,18 @@ func _build_avatar(material: Material) -> void:
         _armor_box(3,knee.pivot,Vector3(.285,.21,.38),Vector3(0,-.65-knee.pivot.position.y,-.04))
         _box(knee.pivot,Vector3(.27,.18,.36),Vector3(0,-.66-knee.pivot.position.y,-.04),Atlas.PLAYER_BOOT)
         var arm := Node3D.new()
-        arm.position = Vector3(side * 0.34, 1.34, 0)
+        _shoes.append(_trim(knee.pivot,Tailor.mesh("boot",int(side)),Vector3(0,-.651-knee.pivot.position.y,-.032)))
+        arm.position = Vector3(side * 0.355, 1.34, 0)
         _avatar.add_child(arm)
         _box(arm, Vector3(0.18, 0.42, 0.20), Vector3(0, -0.21, 0), Atlas.PLAYER_JACKET)
         var elbow := SwimJoint.new(arm.get_child(-1),.42,.62)
         _elbows.append(elbow)
+        _trim(elbow.pivot,Tailor.mesh("cuff"),Vector3(0,-.088,0))
         var wrist := Node3D.new()
         wrist.position.y = -.49-elbow.pivot.position.y
         elbow.pivot.add_child(wrist)
         _box(wrist, Vector3(0.17, 0.19, 0.19), Vector3.ZERO, Atlas.PLAYER_SKIN)
+        _palms.back().set_meta("side",int(side))
         _armor_box(1, arm, Vector3(0.215, 0.155, 0.242), Vector3(side * 0.018, -0.076, 0))
         if side > 0.0:
             _avatar_wrist = wrist
@@ -957,13 +1007,11 @@ func _build_avatar(material: Material) -> void:
     _blink_meshes = [Appearance.mesh(Atlas.PLAYER_SKIN,Atlas.PLAYER_FACE),
         Appearance.mesh(Atlas.PLAYER_SKIN,Atlas.PLAYER_FACE+16),
         Appearance.mesh(Atlas.PLAYER_SKIN,Atlas.PLAYER_FACE+17)]
-    _box(_avatar_head, Vector3(0.475, 0.05, 0.465), Vector3(0, 0.217, 0), Atlas.PLAYER_HAIR)
-
-    _armor_box(0, _avatar_head, Vector3(0.493,0.17,0.487), Vector3(0,0.18,0))
-    _box(_avatar_head,Vector3(.48,.12,.075),Vector3(0,.16,-.218),Atlas.PLAYER_HAIR)
-    _box(_avatar_head,Vector3(.48,.48,.085),Vector3(0,.02,.219),Atlas.PLAYER_HAIR)
-    _box(_avatar_head,Vector3(.19,.18,.17),Vector3(0,.19,.28),Atlas.PLAYER_HAIR)
-    _box(_avatar_head,Vector3(.103,.43,.108),Vector3(0,-.17,.265),Atlas.PLAYER_HAIR)
+    _trim(_avatar_head,Tailor.mesh("face"))
+    _beard = _trim(_avatar_head,null)
+    _armor_box(0,_avatar_head,Vector3(.51,.17,.50),Vector3(0,.18,0))
+    for name_id in ["hair","fringe","back","bun","braid"]:
+        _hair_parts.append(_trim(_avatar_head,Tailor.mesh(name_id)))
 
 
 func _build_player_model() -> void:
@@ -973,10 +1021,12 @@ func _build_player_model() -> void:
     _first_person_arm = Node3D.new()
     camera.add_child(_first_person_arm)
     _box(_first_person_arm, Vector3(0.144, 0.144, 0.30), Vector3.ZERO, Atlas.PLAYER_JACKET, -1, 10)
+    _bracers.append(_trim(_first_person_arm,Tailor.mesh("brace"),Vector3.ZERO,_skin_views.back()))
     _wrist = Node3D.new()
     _wrist.position = Vector3(0, 0, -0.23)
     _first_person_arm.add_child(_wrist)
     _box(_wrist, Vector3(0.125, 0.128, 0.158), Vector3(0, 0, -0.022), Atlas.PLAYER_SKIN, -1, 13)
+    _palms.back().set_meta("side",1)
 
     _held_world = _item_mount(_avatar_wrist, Vector3.ZERO, Vector3.ZERO)
     _held_first_person = _item_mount(_wrist, Vector3.ZERO, Vector3.ZERO)
@@ -985,10 +1035,12 @@ func _build_player_model() -> void:
     camera.add_child(_left_arm)
     _left_arm.hide()
     _box(_left_arm, Vector3(0.144,0.144,0.30), Vector3.ZERO, Atlas.PLAYER_JACKET, -1, 10)
+    _bracers.append(_trim(_left_arm,Tailor.mesh("brace"),Vector3.ZERO,_skin_views.back()))
     _left_wrist = Node3D.new()
     _left_wrist.position.z = -0.23
     _left_arm.add_child(_left_wrist)
     _box(_left_wrist, Vector3(0.125,0.128,0.158), Vector3(0,0,-0.022), Atlas.PLAYER_SKIN, -1, 13)
+    _palms.back().set_meta("side",-1)
     _left_world_item = _item_mount(_left_world_wrist, Vector3(0,0.02,-0.07), Vector3(-0.38,-0.40,0.11))
     _left_world_item.material_override = world.mat_opaque
     _left_view_item = _item_mount(_left_wrist, Vector3(-0.018,0.012,-0.02), Vector3(0.12,-0.58,0.22))
@@ -999,6 +1051,10 @@ func _build_player_model() -> void:
 func apply_skin(profile: Dictionary, image: Image = null) -> void:
     if image == null:
         image = Appearance.compose(profile)
+    # O editor pode reutilizar a imagem exportada. Decoração e piscadas ficam na cópia.
+    image = image.duplicate()
+    Tailor.dye(image,profile)
+    _beard.mesh = Tailor.mesh("beard",1,profile.beard) if profile.beard>0 else null
     _blink_enabled = _skin_material is ShaderMaterial and Appearance.prepare_blink(image,profile)
     _blink_frame = 0
     _blink_in = 2.8
@@ -1016,7 +1072,8 @@ func apply_skin(profile: Dictionary, image: Image = null) -> void:
     for view in _skin_views:
         view.set_shader_parameter("atlas",skin_texture)
     for palm in _palms:
-        palm.mesh = Appearance.mesh(Atlas.PLAYER_FACE+7 if profile.gloves else Atlas.PLAYER_SKIN)
+        palm.mesh = Tailor.mesh("hand",int(palm.get_meta("side")),int(profile.gloves))
+        palm.scale = Vector3(1.04,1.03,1.) if palm.get_parent() in [_wrist,_left_wrist] else Vector3(1.20,1.45,1.13)
     _cut = profile.cut
     _refresh_hair()
     skin_revision += 1
@@ -1031,8 +1088,8 @@ func _refresh_hair() -> void:
     _hair_parts[2].visible = bare and _cut in [3,4,5]
     _hair_parts[3].visible = bare and _cut==4
     _hair_parts[4].visible = bare and _cut==5
-    _hair_parts[2].scale.y = .68 if _cut==3 else .41
-    _hair_parts[2].position.y = -.10 if _cut==3 else .025
+    _hair_parts[2].scale.y = 1. if _cut==3 else .57
+    _hair_parts[2].position.y = -.15 if _cut==3 else -.055
 
 
 func _view_material(priority: int) -> ShaderMaterial:

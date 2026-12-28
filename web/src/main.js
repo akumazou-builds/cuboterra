@@ -1,3 +1,4 @@
+import {equipment} from './equipment.js';
 import {guardianTexture} from './bell.js';
 import bellModel from './bell-models.json' with {type:'json'};
 import {nature} from './nature.js';
@@ -126,6 +127,7 @@ async function boot() {
     let collecting=saved?.collected??0,placed=saved?.placed??0;
     const actors=addActors(stage,world,people);
     const market=createMarket(people,inv,saved);
+    const gear=equipment(stage,world,slots);
     const game=adventure(stage,world,inv,saved,icon,say,save,player),state=game.state;
     state.aquatic_homes=saved?.aquatic_homes??[];
     saved?.villagers.forEach((a,i)=>actors.residents[i].fromArray(a));
@@ -298,6 +300,7 @@ async function boot() {
     });
     function interact(place,talk=place) {
         if(player.stunned)return;
+        gear.action();
         if(place&&(game.bell.use()||game.realms.use())){refreshBag();return}
         const actor=talk?actors.focus():-1;
         if(actor>=0) return panel.open(actor);
@@ -368,6 +371,11 @@ async function boot() {
         if(!$('inventory').hidden){if(!e.repeat&&['KeyE','KeyB','Escape'].includes(k))bag(false);return}
         if(panel.isOpen()){if(k==='Escape') panel.close();return}
         if(trail.isOpen()){if(!e.repeat&&['KeyJ','Escape'].includes(k))trail.close();return}
+        if(k==='F5'){
+            e.preventDefault();
+            if(!paused&&!e.repeat) gear.cycle();
+            return;
+        }
         if (k==='Escape') {
             if (!e.repeat && !document.pointerLockElement) pause(!paused);
             return;
@@ -450,7 +458,7 @@ async function boot() {
         const tip=target>=0?'Q · '+tr('Falar com')+' '+people[target].name:tr(names[slots[selected]?.id]??'Mão');
         if($('tip').textContent!==tip && (document.pointerLockElement===canvas || target>=0 || $('tip').textContent.startsWith('Q · '))) $('tip').textContent=tip;
         stage.reflect($('reflect').checked);
-        renderer.render(scene,camera);
+        gear.render(dt,slots[selected]?.id,game.blocking);
         frames++;
         if (frames<5 && now-stamp>300) {frames=0;stamp=now}
         if (now-stamp>440) {
