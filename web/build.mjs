@@ -45,7 +45,7 @@ if (process.argv.includes('--bench')) {
     const translations=Object.fromEntries((await read('../assets/i18n/front_end.tsv')).trimEnd()
         .split(/\r?\n/).slice(1).map(line=>line.split('\t')).map(([pt,...text])=>[pt,text]));
     const sources=await Promise.all(['src/index.html','src/main.js','src/market-ui.js','src/blocks.js',
-        'src/inventory.js','src/adventure.js','src/player.js','../assets/living/village.json',
+        'src/inventory.js','src/adventure.js','src/bell.js','src/player.js','../assets/living/village.json',
         'src/trail.js','../assets/living/trail.json','src/cove.js','../assets/living/cove.json'].map(read));
     const nature={};
     for(const key of ['water','fish','turtle','bird','dive','bone'])

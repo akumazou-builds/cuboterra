@@ -1,3 +1,4 @@
+import bellModel from './bell-models.json' with {type:'json'};
 // O navegador libera o canal só após uma ação do jogador.
 export function nature(camera,world,control){
     let context,bus,shore,level,under=false,nextScan=0;
@@ -12,7 +13,7 @@ export function nature(camera,world,control){
         level=context.createGain();
         level.gain.value=0;
         level.connect(bus);
-        for(const [key,data] of Object.entries(NATURE_AUDIO)){
+        for(const [key,data] of Object.entries({...NATURE_AUDIO,...bellModel.audio})){
             const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
             context.decodeAudioData(bytes.buffer,buffer=>{
                 clips[key]=buffer;

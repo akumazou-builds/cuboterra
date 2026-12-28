@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · O que espreita abaixo de nós? · Fase 2 · 27/12/2026
+
+- A Galeria Perdida chega à Mina do Sino Partido nos dois motores. Uma chave abre a arena do Brocaço. A vitória libera o atalho e o selo, que aguarda no pedestal mesmo se a mochila estiver cheia.
+- O sino rachado acompanha a viga de sustentação. O navegador usa os modelos e sons do Godot e indica o momento de esquivar e contra-atacar.
+- Alt+Y no Criativo do Windows e Y no navegador levam à chave. A geração Os Reinos Sob a Terra volta a ficar acessível na criação de mundos do Godot.
+- [Regressão da Fase 2](REGRESSAO_0.1.5_FASE_2.md).
+
 ## 0.1.5 · O que espreita abaixo de nós? · Prévia 1 · 27/12/2026
 
 - A Galeria Perdida acrescenta travessas, vigas para proteção e um veio de ouro atrás de um zumbi mineiro e de um esqueleto arqueiro. O braço erguido e o arco em posição avisam antes do dano.

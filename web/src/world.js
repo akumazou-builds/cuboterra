@@ -84,10 +84,12 @@ export function createWorld(stage,fail,saved=[]) {
         pump();
     };
     function chunkAt(x,z) { return chunks.get(key(Math.floor(x/16),Math.floor(z/16))); }
+    let barrier;
     function block(x,y,z) {
         if (y<MIN_Y) return 28;
         if (y>MAX_Y) return 0;
-        return chunkAt(x,z)?.blocks?.[blockIndex(x,y,z,MIN_Y)] ?? 28;
+        const id=chunkAt(x,z)?.blocks?.[blockIndex(x,y,z,MIN_Y)] ?? 28;
+        return !id&&barrier?.(x,y,z)?28:id;
     }
     function edit(x,y,z,id) {
         const ch=chunkAt(x,z);
@@ -104,6 +106,6 @@ export function createWorld(stage,fail,saved=[]) {
         update(stage.camera.position,stage.camera.rotation.y,true);
         return true;
     }
-    return {edits,chunkAt,block,edit,update,flush:regions.flush,get revision(){return revision},
+    return {edits,chunkAt,block,edit,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
         get count(){return chunks.size},get ready(){return regions.empty && !pending.size && !queue.length && chunks.size===797}};
 }

@@ -10,6 +10,7 @@ const BRONZE := Color("#b67b50")
 const IVORY := Color("#ffe0a1")
 const TERRA := Color("#885451")
 
+static var _bell_mesh: ArrayMesh
 static var _gate_mesh: ArrayMesh
 static var _plinth_mesh: ArrayMesh
 static var _key_mesh: ArrayMesh
@@ -41,6 +42,37 @@ func set_active(active: bool) -> void:
 
 
 ## Pode ser instanciada em MultiMesh; a origem está no centro da célula.
+## Corpo oco em degraus. A abertura muda de lado a cada aro e expõe o badalo.
+static func bell_mesh() -> ArrayMesh:
+    if _bell_mesh != null:
+        return _bell_mesh
+    var batch := _batch()
+    _voxel(batch, Vector3(0,-0.28,0), Vector3(0.48,0.56,0.48), IRON)
+    _voxel(batch, Vector3(0,-0.65,0), Vector3(1.64,0.28,1.64), BRONZE)
+    _voxel(batch, Vector3(0,-2.04,0), Vector3(0.16,2.64,0.16), TERRA)
+    _voxel(batch, Vector3(0,-3.37,0), Vector3(0.57,0.51,0.57), Color("#f6ac53"))
+    var y := -0.79
+    for row in [[1.08,0.28,Color("#e1a056"),0.0],[1.23,0.18,Color("#f8be62"),0.0],
+            [1.23,0.42,BRONZE,0.31],[1.23,0.46,Color("#be6e37"),0.15],
+            [1.38,0.42,Color("#ac562e"),-0.05],[1.55,0.24,Color("#743c32"),0.08],
+            [1.83,0.32,Color("#f5ab4d"),0.25],[1.83,0.13,Color("#9e5430"),0.38]]:
+        var r: float = row[0]
+        var h: float = row[1]
+        var tint: Color = row[2]
+        var split: float = row[3]
+        y -= h*0.5
+        for side_z in [-1.0,1.0]:
+            _voxel(batch,Vector3(0,y,side_z*(r-0.12)),Vector3(r*2,h,0.24),tint.darkened(0.2))
+        _voxel(batch,Vector3(-r+0.12,y,0),Vector3(0.24,h,r*2-0.48),tint.darkened(0.1))
+        for side in [-1.0,1.0]:
+            var lip: float = split + side*(0.12 if split != 0.0 else 0.0)
+            var edge: float = side*(r-0.24)
+            _voxel(batch,Vector3(r-0.12,y,(lip+edge)*0.5),Vector3(0.24,h,absf(edge-lip)),tint)
+        y -= h*0.5
+    _bell_mesh = batch.commit()
+    return _bell_mesh
+
+
 static func gate_mesh() -> ArrayMesh:
     if _gate_mesh == null:
         var parts := _batch()

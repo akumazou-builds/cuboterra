@@ -102,6 +102,7 @@ article button:hover{filter:brightness(1.2)}
 .furnace>div{display:grid;justify-items:center;gap:6px}
 .slot small{position:absolute;bottom:1px;right:2px;color:white;text-shadow:1px 1px black}
 #recipes{flex:1;min-width:200px;display:grid;gap:4px;overflow:auto;max-height:390px}#recipes button{text-align:left;font-size:13px}#recipes button:disabled{opacity:.52}
+#bellHint:not(:empty){display:table;margin:auto;padding:6px 14px;background:#2a180eee;color:#ffcf88;border:2px solid #b66e42;text-shadow:1px 1px #32180e}
 #vitals{margin:6px auto;color:#ffdeb1;text-shadow:1px 1px #222}#closeBag{float:right}#worldSlot{background:#433120;color:white}
 #pause article{width:min(920px,96vw);scrollbar-color:#ab7746 var(--ink)}
 #pause h1,#inventory h1{color:var(--cream);margin:6px 0 15px}
@@ -141,7 +142,7 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <div id="status"><button id="trailKey">J · Rota das Lanternas</button><span id="stats">… FPS</span><button id="gear" aria-label="Opções" title="Opções (Esc)">⚙</button></div>
 <div id="aim"></div><div id="notice" hidden></div><pre id="debug" hidden></pre>
 <div id="location"><strong id="place"></strong><span id="coords"></span></div>
-<div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="vitals"></div><div id="bar"></div></div>
+<div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="bellHint"></div><div id="vitals"></div><div id="bar"></div></div>
 <button id="help" aria-label="Ajuda" title="Controles">?</button>
 </div>
 <div id="inventory" hidden><article><button id="closeBag">Voltar</button><h1>Inventário</h1>
@@ -159,11 +160,11 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <div id="deals"></div><footer><small>Estoque renovado ao amanhecer.</small><button id="chat">Conversar</button><button id="back">Voltar</button></footer>
 </article></div>
 <div id="pause" hidden><article>
-<button id="resume">Continuar</button><small>CUBOTERRA &nbsp; / &nbsp; 0.1.5 · A GALERIA PERDIDA</small><h1>Pausa</h1>
+<button id="resume">Continuar</button><small>CUBOTERRA &nbsp; / &nbsp; 0.1.5 · MINA DO SINO PARTIDO</small><h1>Pausa</h1>
 <div class="columns"><section><h2>Controles</h2>
 <p>WASD para andar, Espaço para pular, Ctrl para correr até parar. F ativa o voo. Suba com Espaço e desça com Shift.</p>
 <p>E · Inventário   /   K · Mão esquerda   /   Q · Usar</p>
-<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Galeria Perdida</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button><button data-go="enseada">P · Enseada das Tartarugas</button></nav>
+<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Galeria Perdida</button><button data-go="sino">Y · Mina do Sino Partido</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button><button data-go="enseada">P · Enseada das Tartarugas</button></nav>
 <h2>Estatísticas</h2><div id="records"></div></section><section><h2>Opções</h2>
 <label>Sons da natureza<input id="sounds" type="checkbox" checked></label>
 <label>Criativo<input id="creativeMode" type="checkbox"></label>

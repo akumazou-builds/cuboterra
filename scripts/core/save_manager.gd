@@ -100,7 +100,7 @@ func now_unix() -> int:
     return int(Time.get_unix_time_from_system())
 
 
-func create_world(world_name: String, seed_value: int, mode: int, difficulty: int, render_distance: int, biome_scale: float = 1.0) -> String:
+func create_world(world_name: String, seed_value: int, mode: int, difficulty: int, render_distance: int, biome_scale: float = 1.0, classic_realms := false) -> String:
     ensure_dirs()
     var safe: String = world_name.strip_edges().validate_filename()
     if safe == "":
@@ -112,8 +112,9 @@ func create_world(world_name: String, seed_value: int, mode: int, difficulty: in
     var meta := _new_world_meta(world_name, seed_value, mode, difficulty, render_distance, biome_scale)
     # Só a criação normal ativa a nova topologia. Trials e saves anteriores mantêm seu gerador.
     if meta["cave_layout"] == 2 and mode in [Ids.MODE_SURVIVAL, Ids.MODE_CREATIVE, Ids.MODE_SPECTATOR]:
-        meta["living_layout"] = 1
-        meta["spawn"] = [8,11]
+        if not classic_realms:
+            meta["living_layout"] = 1
+            meta["spawn"] = [8,11]
         meta["time_of_day"] = 0.386
         meta["silent_lakes_layout"] = 1
         meta["enchanter_layout"] = 1

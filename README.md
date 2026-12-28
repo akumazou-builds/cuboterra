@@ -1,5 +1,15 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Fase 2 · Mina do Sino Partido
+
+Crie um mundo novo em **Mundo Vivo**, de preferência com a seed **121126**. Passe pelos guardas da Galeria Perdida e siga as travessas para oeste até a chave de bronze. Use o botão direito no pedestal, entre na arena e saia da frente da broca assim que o Brocaço começar a mirar. Ele perde a proteção por 2,4 segundos ao bater na parede. Atrás da segunda grade ficam o Selo do Sino Partido e o caminho de volta.
+
+- **Windows** — Alt+G leva à galeria e Alt+Y à chave no Criativo. Pegue uma arma e use `/gamemode survival` antes de entrar na arena para praticar a esquiva. Alt+P continua levando ao píer.
+- **Web** — G leva à galeria, Y à chave e P ao píer. Use Q ou o botão direito mirando o pedestal. A barra inicial tem espada no 2, arco no 7 e flechas no 8.
+- Para jogar a campanha de sete chefes no Godot, escolha **Sobrevivência** e, em **Geração**, selecione **Os Reinos Sob a Terra**. É um mundo separado. Somente a mina do Brocaço foi integrada ao Mundo Vivo nesta etapa.
+
+[Guia de teste e resultados da Fase 2](REGRESSAO_0.1.5_FASE_2.md) · [Campanha clássica](FASE_5.md)
+
 ## Prévia 1 · A Galeria Perdida
 
 Crie um mundo **novo** na seed **121126**, no Criativo com monstros ligados e dificuldade Normal. Com **Alt+G**, siga as travessas de madeira. O mineiro está à esquerda, de capacete, e o arqueiro vigia a passagem sobre as tábuas. Equipe-se antes de usar `/gamemode survival`. Tente colocar a viga entre você e o arco enquanto o mineiro se aproxima. Atrás do ouro há mais minério.

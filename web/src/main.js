@@ -1,3 +1,4 @@
+import bellModel from './bell-models.json' with {type:'json'};
 import {nature} from './nature.js';
 import {inventory,stack} from './inventory.js';
 import {readSave,writeSave,saveKey,demoLight} from './saves.js';
@@ -47,6 +48,11 @@ function icon(tile,side=tile,flat=false) {
     const element=document.createElement('span');
     element.className=flat?'tool':'cube';
     function paint(node,n) {
+        if(n===312){
+            node.style.backgroundImage='url('+bellModel.icon+')';
+            node.style.backgroundSize='100% 100%';
+            return;
+        }
         if(n>=358&&n<=365) {
             node.style.backgroundImage='var(--extra)';
             node.style.backgroundSize='800% 100%';
@@ -115,7 +121,7 @@ async function boot() {
     let collecting=saved?.collected??0,placed=saved?.placed??0;
     const actors=addActors(stage,world,people);
     const market=createMarket(people,inv,saved);
-    const game=adventure(stage,world,inv,saved,icon,say),state=game.state;
+    const game=adventure(stage,world,inv,saved,icon,say,save),state=game.state;
     state.aquatic_homes=saved?.aquatic_homes??[];
     saved?.villagers.forEach((a,i)=>actors.residents[i].fromArray(a));
     selected=saved?.selected??0;
@@ -282,6 +288,7 @@ async function boot() {
         if(!paused && document.pointerLockElement===canvas) player.look(e.movementX*.0024,e.movementY*.0024);
     });
     function interact(place,talk=place) {
+        if(place&&game.bell.use()){refreshBag();return}
         const actor=talk?actors.focus():-1;
         if(actor>=0) return panel.open(actor);
         const id=slots[selected]?.id;
@@ -353,7 +360,7 @@ async function boot() {
         if(e.repeat) return;
         player.keys.add(k);
         if(k==='KeyJ'){trail.open();return}
-        const place={KeyI:'ilha',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila',KeyM:'moinho',KeyL:'farol',KeyC:'jardim',KeyP:'enseada'}[k];
+        const place={KeyI:'ilha',KeyY:'sino',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila',KeyM:'moinho',KeyL:'farol',KeyC:'jardim',KeyP:'enseada'}[k];
         if (place) go(place);
         if (k==='KeyN') {day=!day;state.hour=day?9:21;if(day)market.dawn();say(tr(day?'Amanhecer':'Anoitecer'))}
         if (k==='KeyF') say(tr(player.toggle()?'Voo · Espaço para subir, Shift para descer':'A pé'));
@@ -383,7 +390,7 @@ async function boot() {
     let last=performance.now(),stamp=last,frames=0,fps=0;
     function report() {
         const {calls,triangles}=renderer.info.render;
-        return {textureSize,location,x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
+        return {textureSize,location,bell:game.bell.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
             demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};
     }

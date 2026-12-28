@@ -1,11 +1,11 @@
 export const tiles = {
-    1:0,2:2,3:3,4:4,5:5,6:6,7:8,8:10,9:11,10:12,11:13,12:14,13:15,14:17,15:19,16:20,17:21,
+    1:0,2:2,3:3,4:4,5:5,6:6,7:8,8:10,9:11,10:12,11:13,12:14,13:15,14:17,15:19,16:20,17:21,18:22,
     19:23,20:24,23:27,24:28,28:35,29:36,30:37,31:38,45:255,46:41,47:42,48:43,49:44,50:45,51:46,52:47,55:184,56:185,62:235,64:237,65:238,66:239
 };
 export const names = {
     1:'Grama',2:'Terra',3:'Rocha',4:'Areia',5:'Cascalho',6:'Neve',7:'Arenito',
     8:'Carvão',9:'Ferro',10:'Ouro',11:'Diamante',12:'Cobre',13:'Tronco',14:'Pinheiro',15:'Tábuas',
-    16:'Folhas',17:'Acículas',19:'Tijolos',20:'Vidro',23:'Água',24:'Tocha',28:'Rocha matriz',
+    16:'Folhas',17:'Acículas',18:'Pedra lisa',19:'Tijolos',20:'Vidro',23:'Água',24:'Tocha',28:'Rocha matriz',
     29:'Papoula',30:'Margarida',31:'Capim',45:'Lava',46:'Deborita',47:'Platina',
     48:'Micélio',49:'Cogumelo vermelho',50:'Cogumelo castanho',51:'Haste de fungo gigante',52:'Chapéu de fungo gigante',
     55:'Cerejeira',56:'Flores de cerejeira',62:'Reboco',64:'Viga',65:'Pedra rústica',66:'Telhas'

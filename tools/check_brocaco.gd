@@ -164,6 +164,9 @@ func equip() -> void:
 func status() -> String:
     return str(game.meta.get("brocaco", {}).get(MINE_ID, ""))
 
+func arena_cell() -> Vector3i:
+    return Mine.encounter_layout(SEED,REGION).arena
+
 func fight(only_hit := false) -> bool:
     var seen := {}
     var last_hp := -1.0
@@ -171,7 +174,7 @@ func fight(only_hit := false) -> bool:
     var dodge_until := -1
     var previous := ""
     var side := "move_right"
-    var center := feet(Mine.encounter_layout(SEED,REGION).arena)
+    var center := feet(arena_cell())
     for i in 2400:
         var boss = game.mine_encounter.boss
         if status() == "pending":

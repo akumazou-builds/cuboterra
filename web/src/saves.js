@@ -28,6 +28,7 @@ export function validate(s) {
     verify(Array.isArray(s.villagers)&&s.villagers.length===3&&s.villagers.every(pos=>pos.length===3&&pos.every(n=>Number.isFinite(n)&&Math.abs(n)<500)));
     verify(s.enemies.length<=8&&s.enemies.every(m=>Array.isArray(m)&&m.length===4&&m.every(Number.isFinite)&&m[3]>0&&m[3]<=20));
     if(s.archers!==undefined)verify(Array.isArray(s.archers)&&s.archers.length===s.enemies.length&&s.archers.every(a=>typeof a==='boolean'));
+    if(s.bell!==undefined)verify(Number.isInteger(s.bell)&&s.bell>=0&&s.bell<=3);
     if(s.galleryVisited!==undefined)verify(typeof s.galleryVisited==='boolean');
     return s;
 }

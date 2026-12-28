@@ -7,6 +7,7 @@ export const extras={
     276:['Espada de madeira',68,60],277:['Espada de pedra',69,132],278:['Espada de ferro',70,250],
     287:['Capacete de ferro',132,100],288:['Peitoral de ferro',133,140],289:['Calças de ferro',134,120],290:['Botas de ferro',135,90],
     361:['Arco',205,180],362:['Flecha',206],371:['Escudo',191,160],
+    389:['Selo do Sino Partido',312],
     433:['Ovo de tartaruga',359],434:['Ovo de peixe-palhaço',360],435:['Ovo de salmão',361],
     436:['Ovo de carpa',362],437:['Ovo de betta',363],438:['Balão a gás',364]
 };
@@ -20,7 +21,7 @@ export const recipes=[
     ...[5,8,7,4].map((n,i)=>[287+i,1,[[258,n]]])
 ];
 export const smelting=[[260,1,[[12,1],[8,1]]],[258,1,[[9,1],[8,1]]],[265,1,[[264,1],[8,1]]],[20,2,[[4,2],[8,1]]]];
-export const limit=id=>id===438?8:extras[id]?.[2]?1:64;
+export const limit=id=>id===438?8:id===389||extras[id]?.[2]?1:64;
 export function furnaceFits(i,id) {
     return i===0 ? smelting.some(([, ,cost])=>cost[0][0]===id)
         : i===1 ? id===8 : i===2 && smelting.some(([out])=>out===id);

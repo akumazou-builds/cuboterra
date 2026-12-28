@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## 0.1.5 · Mina do Sino Partido · Fase 2
+
+- As edições de colunas antigas continuam valendo. Uma mina parcialmente gerada pode não ter entrada ou pedestal. No navegador o terreno de base é recalculado sob os blocos editados. Use um mundo novo para conhecer a sala inteira.
+- Só o Brocaço foi integrado ao Mundo Vivo. A campanha completa requer a geração clássica no Godot. Os encontros são locais. O teste em 127.0.0.1 não valida combate cooperativo nem dois computadores.
+- O sino é um adereço, sem colisão própria. Evite destruir o pedestal antes de recolher o selo. No HTML, a mira, a animação das patas e as colisões são simplificadas e a investida não aplica o recuo físico do Godot.
+- A meta de 200 FPS sustentados segue aberta. Houve uma série de 194,1 no Campo e um quadro de 108,75 ms na Clareira. [Medições e limites](REGRESSAO_0.1.5_FASE_2.md).
+
 ## 0.1.5 · O que espreita abaixo de nós? · Prévia 1 · 27/12/2026
 
 - A galeria ocupa duas colunas da mina. Colunas já gravadas no Windows conservam os blocos, portanto um mundo antigo pode mostrar só parte da estrutura. No navegador a base se regenera sob as edições. Comece o teste em um mundo novo.

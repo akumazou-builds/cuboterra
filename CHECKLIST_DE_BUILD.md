@@ -1,5 +1,13 @@
 # Verificações da build
 
+## 0.1.5 · Fase 2 · 27/12/2026
+
+- [x] Validar 29 amostras pareadas, incluindo os seis chunks da mina. Conferir atlas, inventário, receitas, Brisa, IA e áudio.
+- [x] Cruzar a galeria, usar a chave, combater, testar a mochila cheia e reabrir o mundo antes e depois da coleta. Testar o caminho de criação clássico e a troca entre Brocaço e Dona Brota.
+- [x] Exercitar o pacote Windows, o HTML independente e os 31 testes Node. Conferir o menu, a geração e as capturas de jogo.
+- [x] Medir OpenGL, Vulkan com ray query e WebGL 2. Rodar a exploração em dois processos locais.
+- [ ] Validar LAN em dois PCs, escuta humana, sessões longas e a campanha clássica completa nesta build. [Relatório](REGRESSAO_0.1.5_FASE_2.md).
+
 ## 0.1.5 · O que espreita abaixo de nós? · Prévia 1 · 27/12/2026
 
 - [x] Conferir 24 amostras de terreno nos dois motores, 347 entradas, 230 receitas e as 366 células do atlas em 64, 32 e 16 px.

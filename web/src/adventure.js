@@ -1,12 +1,15 @@
+import {bellMine} from './bell.js';
 import {lostModel} from './lost.js';
 import * as T from 'three';
 import {names,tiles,solid,firstBlock} from './blocks.js';
 import {recipes,smelting,smelt,extras,stack} from './inventory.js';
 import {tr} from './market-ui.js';
 const $=id=>document.getElementById(id);
-export function adventure(stage,world,inv,saved,icon,say){
+export function adventure(stage,world,inv,saved,icon,say,commit){
     const {camera,scene}=stage,p=camera.position;
     const state={hp:saved?.hp??20,food:saved?.food??20,hour:saved?.hour??9,boxes:saved?.boxes??{},creative:saved?.creative??false};
+    state.bell=saved?.bell??0;
+    const bell=bellMine(stage,world,inv,state,say,commit,clearShot);
     state.furnaces=saved?.furnaces??{};
     let hand=inv.hand(),oven=null,station=0,charge=0,wait=0,age=0,shield=false;
     const painted=new Set();
@@ -41,21 +44,29 @@ export function adventure(stage,world,inv,saved,icon,say){
         camera.getWorldDirection(dir);
         const bow=id===361;
         let best=bow?36:4,target;
-        for(const m of enemies){
+        const boss=bell.target();
+        for(const m of boss?[...enemies,boss]:enemies){
             const v=m.body.position.clone().sub(p);v.y+=1;
             const d=dir.dot(v);
-            if(d<0||d>best||v.lengthSq()-d*d>.47)continue;
+            if(d<0||d>best||v.lengthSq()-d*d>(m===boss?.86:.47))continue;
             if(clearShot(p,v.add(p))){target=m;best=d}
         }
         if(!target)return false;
         if(charge>0)return true;
         if(bow&&!inv.take(362)){say(tr('Flecha')+' × 0');return true}
         charge=bow?.7:.36;
-        target.hp-=({276:4,277:5,278:6,361:8})[id]||2;
-        inv.use(slot,true);target.hit=.16;target.draw=0;
+        const damage=({276:4,277:5,278:6,361:8})[id]||2;
+        inv.use(slot,true);
+        if(target===boss){boss.hurt(damage);return true}
+        target.hp-=damage;target.hit=.16;target.draw=0;
         if(target.hp<=0){clear(target,true);const loot=target.archer?362:263;if(inv.add(loot))say('+1 '+tr(names[loot]))}
         else say('♥ '+target.hp);
         return true;
+    }
+    function damage(amount){
+        if(shield&&inv.slots[36]?.id===371){inv.use(36,true);return}
+        state.hp=Math.max(0,state.hp-Math.max(1,amount-Math.floor(inv.slots.slice(37).filter(Boolean).length/2)));
+        for(let i=37;i<41;i++)inv.use(i,true);
     }
     let heat=0;
     function tick(dt,death){
@@ -65,6 +76,10 @@ export function adventure(stage,world,inv,saved,icon,say){
             state.hp=Math.max(0,state.hp-4);
             if(!state.hp){state.hp=state.food=20;death();return}
         }
+        bell.tick(dt,damage);
+        if(!state.hp){state.hp=state.food=20;death();return}
+        const hint=bell.hint();
+        if($('bellHint').textContent!==hint)$('bellHint').textContent=hint;
         age+=dt;charge-=dt;wait-=dt;
         if(flight>0){
             flight=Math.max(0,flight-dt);
@@ -86,7 +101,7 @@ export function adventure(stage,world,inv,saved,icon,say){
         state.galleryVisited=visited;
         const night=state.hour<5||state.hour>=19;
         if(!night&&p.y>50)while(enemies.length)clear(enemies[0]);
-        if((night||p.y<45)&&!(Math.abs(p.x+58)<14&&Math.abs(p.z+12)<12&&Math.abs(p.y-33)<7)&&!state.creative&&enemies.length<3&&wait<=0){
+        if((night||p.y<45)&&!(p.x>-103&&p.x<-44&&Math.abs(p.z+12)<13&&Math.abs(p.y-33)<7)&&!state.creative&&enemies.length<3&&wait<=0){
             wait=4;
             camera.getWorldDirection(dir);
             const x=Math.floor(p.x+dir.x*7),z=Math.floor(p.z+dir.z*7);
@@ -124,12 +139,8 @@ export function adventure(stage,world,inv,saved,icon,say){
                     from.copy(origin);to.copy(p);
                     line.position.copy(from);line.lookAt(to);line.visible=true;flight=.17;
                 }
-                if(shield&&inv.slots[36]?.id===371)inv.use(36,true);
-                else{
-                    state.hp=Math.max(0,state.hp-Math.max(1,3-Math.floor(inv.slots.slice(37).filter(Boolean).length/2)));
-                    for(let i=37;i<41;i++)inv.use(i,true);
-                    if(!state.hp){state.hp=state.food=20;death();break}
-                }
+                damage(3);
+                if(!state.hp){state.hp=state.food=20;death();break}
             }
         }
         const hud='♥ '+state.hp+'/20    ◆ '+state.food+'/20    '+String(Math.floor(state.hour)).padStart(2,'0')+':'+String(Math.floor(state.hour%1*60)).padStart(2,'0');
@@ -219,7 +230,7 @@ export function adventure(stage,world,inv,saved,icon,say){
             list.append(b);
         }
     }
-    return {state,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:v=>shield=v,enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
+    return {state,bell,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:v=>shield=v,enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
         open(id,key){
             station=id;
             oven=id===26?(state.furnaces[key]??=[null,null,null]):null;

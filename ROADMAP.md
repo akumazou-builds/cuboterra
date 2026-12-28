@@ -1,5 +1,12 @@
 # Próximos passos
 
+## 0.1.5 · Depois da Mina do Sino Partido
+
+1. Medir a travada da Clareira e a variação do Campo com e sem a captura entre as séries. Repetir a rota em condições térmicas estáveis.
+2. Conferir o equilíbrio da esquiva e o volume da broca no Normal. Testar a volta à sala com o pedestal destruído e em fronteiras entre colunas novas e antigas.
+3. Para o próximo encontro, avaliar uma ligação à Gruta das Raízes usando a Dona Brota e os avisos de chão da campanha clássica. Manter a geração pareada e a recompensa única.
+4. Antes de liberar os chefes em rede, definir a autoridade sobre a vitória, os portões e o selo. Validar reentrada com dois PCs.
+
 ## 0.1.5 · Depois da Galeria Perdida
 
 A primeira prévia já tem uma sala com duas ameaças, cobertura, minério e novos sons. [Resultados](REGRESSAO_0.1.5.md).

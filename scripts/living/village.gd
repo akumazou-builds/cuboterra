@@ -1,12 +1,32 @@
 extends RefCounted
 ## Planta e economia compartilhadas com a edição WebGL.
+static var BELL: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/bell_mine.json"))
 static var PLANS := _index_plans()
+
+
+static func bell_layout() -> Dictionary:
+    var layout := {}
+    for label: String in ["key", "arena", "treasure", "gate", "seal", "shortcut"]:
+        var point: Array = BELL[label]
+        var cell := Vector3i(int(point[0]), int(point[1]), int(point[2]))
+        if label in ["gate", "seal", "shortcut"]:
+            var cells: Array[Vector3i] = []
+            for dz in range(-1, 2):
+                for dy in 3:
+                    cells.append(cell + Vector3i(0, dy, dz))
+            layout[label] = cells
+        else:
+            layout[label] = cell
+    return layout
 
 
 static func _index_plans() -> Dictionary:
     var plans := {}
+    var sources := []
     for path in ["res://assets/living/square.json","res://assets/living/trail_plan.json","res://assets/living/gallery_plan.json"]:
-        var boxes: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
+        sources.append(JSON.parse_string(FileAccess.get_file_as_string(path)))
+    sources.append(BELL.boxes)
+    for boxes: Array in sources:
         for r: Array in boxes:
             for cx in range(int(r[0]) >> 4,(int(r[3]) >> 4) + 1):
                 for cz in range(int(r[2]) >> 4,(int(r[5]) >> 4) + 1):

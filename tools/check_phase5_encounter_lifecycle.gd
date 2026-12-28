@@ -176,12 +176,12 @@ func run() -> void:
     OS.add_logger(scene_logger)
     var test_reentrant_death := "--reentrant-death" in OS.get_cmdline_user_args()
     var save = root.get_node("SaveManager")
-    id = save.create_world("Ciclo fase 5 QA", SEED, Ids.MODE_SURVIVAL, 0, 8 if test_reentrant_death else 4)
+    id = save.create_world("Ciclo fase 5 QA", SEED, Ids.MODE_SURVIVAL, 0, 8 if test_reentrant_death else 4, 1.0, true)
     var layout := Mine.encounter_layout(SEED, REGION)
     var map := Plan.generate(SEED, REGION)
     var entry: Vector3i = layout.entry
     var initial := feet(entry)
-    var meta := legacy_fixture(save)
+    var meta: Dictionary = save.load_meta(id)
     meta["player"] = {"pos": [initial.x, initial.y, initial.z], "flying": false}
     if not tested(not id.is_empty() and save.save_meta(id, meta) and await open_world() and check_mode(),
             "mundo único descartável em sobrevivência CBT1, sem voo"):

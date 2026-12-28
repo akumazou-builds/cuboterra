@@ -10,6 +10,7 @@ export const locations={
     vila:[8.5,65.001,25.5,Math.PI,0,false,'Vila das Flores'],
     ilha:[37.5,74,10.5,-1.45,-.16,false,'Mirante das cerejeiras'],
     inicio:[8.5,65,11.5,-.095,.10,false,'Clareira da mina'],
+    sino:[-72.5,32.001,-11.5,2.16,-.10,false,'Mina do Sino Partido'],
     mina:[-52.5,32,-11.5,Math.PI/2,-.065,false,'A Galeria Perdida'],
     voo:[8.5,128,8.5,-1.31,-.46,true,'Arquipélago']
 };

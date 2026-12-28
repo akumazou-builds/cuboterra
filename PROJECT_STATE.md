@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Fase 2 · Mina do Sino Partido · 27/12/2026
+
+Em dev/0.1.5 após 5a0185a. Mundo Vivo continua sendo a geração padrão. A tela de criação permite escolher Os Reinos Sob a Terra em um novo mundo Godot. Essa opção mantém a campanha da [Parte 5](FASE_5.md) no gerador clássico. Não altera a seleção de biomas de Hunger Games.
+
+A galeria dá acesso à planta compartilhada `assets/living/bell_mine.json`. O Godot usa MineEncounter e BrocacoProgress com a região −1,−1. O sino de bronze reutiliza a construção de malhas de MineMechanismVisual, com uma instância presa à viga. O exportador `tools/export_bell_web.gd` gera as dez peças, quatro efeitos PCM originais, ícone e parâmetros de combate em `web/src/bell-models.json`. Reexecute com Godot 4.8 headless em perfil de teste antes do build Web ao alterar essa arte ou os parâmetros.
+
+No HTML, o campo opcional `bell` vai de 0 a 3, para entrada, chave, vitória com selo pendente e coleta. A vida do chefe só existe na sessão. O selo usa o ID 389 e a textura 312 já existentes. Um por espaço, obtido no pedestal após a vitória, sem receita. No Mundo Vivo é um troféu. O ritual dos seis selos ainda pertence à campanha clássica. [Testes e medidas](REGRESSAO_0.1.5_FASE_2.md).
+
 ## Prévia 1 · A Galeria Perdida · 27/12/2026
 
 A branch local dev/0.1.5 parte da Brisa ff37123. [A auditoria](AUDITORIA_0.1.5.md) foi separada no commit 4550b00. A galeria usa a lista de caixas em assets/living/gallery_plan.json na geração de colunas e o arquivo lost.json para as peças dos dois inimigos em ambos os motores. O ponto de referência é fixo, na mina do Mundo Vivo. Nenhum ID acrescentado. Aparecimento natural e navegação do Godot agora incluem alturas negativas. O encontro segue a dificuldade e a opção de monstros.

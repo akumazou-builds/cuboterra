@@ -1,5 +1,6 @@
 extends Node3D
 ## Encontros locais da Mina do Sino Partido. A geometria gravada nunca é alterada.
+const Living = preload("res://scripts/living/village.gd")
 const Mine = preload("res://scripts/voxel/mine_builder.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const Boss = preload("res://scripts/entities/brocaco.gd")
@@ -21,6 +22,7 @@ var _marker_views := {}
 var boss: Node3D
 var _boss_region := Vector2i.ZERO
 var _gate_mesh: Mesh
+var _bell: MeshInstance3D
 
 
 func setup(owner_game: Node3D) -> void:
@@ -32,6 +34,26 @@ func setup(owner_game: Node3D) -> void:
     game.player.moved_cell.connect(_on_player_cell)
     game.player.teleported.connect(_on_player_cell)
     game.stats.died.connect(_despawn)
+    if world.living:
+        world.block_changed.connect(_on_support_changed)
+
+
+func _on_support_changed(pos: Vector3i, _old: int, _new: int) -> void:
+    var region := _region_at(Vector3(pos))
+    if layouts.has(region) and pos == layouts[region].arena + Vector3i.UP * 7:
+        _update_bell(region, pos)
+
+
+func _update_bell(region: Vector2i, beam: Vector3i) -> void:
+    var attached: bool = world.is_simulation_active(beam.x,beam.z) and world.get_block(beam.x,beam.y,beam.z) == Ids.TIMBER
+    if attached and not is_instance_valid(_bell):
+        _bell = MeshInstance3D.new()
+        _bell.mesh = Mechanism.bell_mesh()
+        _bell.position = Vector3(beam) + Vector3(0.5,0.0,0.5)
+        _bell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        _root_for(region).add_child(_bell)
+    if is_instance_valid(_bell):
+        _bell.visible = attached
 
 
 func _mine_id(region: Vector2i) -> String:
@@ -45,12 +67,16 @@ func _key_found(region: Vector2i) -> bool:
 
 func _on_chunk(chunk: Vector2i, active: bool) -> void:
     var region := Vector2i(chunk.x >> 3, chunk.y >> 3)
-    if active and not Mine.has_mine(region.x, region.y, world.seed_value):
+    if world.living:
+        # A planta fixa ocupa uma região. Colunas clássicas seguem o plano da própria seed.
+        if region != Vector2i(-1, -1):
+            return
+    elif active and not Mine.has_mine(region.x, region.y, world.seed_value):
         return
     if active:
         active_chunks[region] = int(active_chunks.get(region, 0)) + 1
         if not layouts.has(region):
-            var layout: Dictionary = Mine.encounter_layout(world.seed_value, region)
+            var layout: Dictionary = Living.bell_layout() if world.living else Mine.encounter_layout(world.seed_value, region)
             layouts[region] = layout
             var used := {}
             for kind: String in MARKERS:
@@ -91,6 +117,7 @@ func _clear_views(region: Vector2i) -> void:
     for cell: Vector3i in marks.get(region, []):
         marks.erase(cell)
     marks.erase(region)
+    _bell = null
     _gate_views.erase(region)
     _marker_views.erase(region)
     if views.has(region):
@@ -134,6 +161,8 @@ func _refresh(region: Vector2i) -> void:
         barriers[region] = cells
         _update_gate_mesh(region, cells, turns)
     _update_markers(region, layout, has_key, Progress.is_pending(game.meta, id))
+    if world.living:
+        _update_bell(region, layout.arena + Vector3i.UP * 7)
 
 
 func _root_for(region: Vector2i) -> Node3D:
@@ -206,10 +235,11 @@ func _make_marker(cell: Vector3i, kind: String) -> Node3D:
     marker.add_child(model)
     var clue := Label3D.new()
     clue.font = preload("res://scripts/ui/ui_theme.gd").get_theme().default_font
-    clue.text = tr("Chave da mina\nBotão direito") if kind == "key" else tr("Selo do Sino Partido\nBotão direito")
+    # Label3D atualiza a tradução ao trocar o idioma com a mina já carregada.
+    clue.text = "Chave da mina\nBotão direito" if kind == "key" else "Selo do Sino Partido\nBotão direito"
     clue.position.y = 0.95
     clue.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    clue.font_size = 36
+    clue.font_size = 24 if world.living else 36
     clue.pixel_size = 0.008
     clue.modulate = Color("#ffdf9d")
     marker.add_child(clue)
@@ -284,6 +314,8 @@ func summon_at(point: Vector3, region: Vector2i, practice := false) -> void:
     actor.creative_practice = practice
     boss = actor
     actor.position = point
+    if world.living:
+        actor.rotation.y = -PI * 0.5
     add_child(actor)
     var arena := AABB(point - Vector3(4.65, 0.0, 4.65), Vector3(9.3, 3.0, 9.3))
     var target_zone := AABB(point - Vector3(5.5, 0.25, 5.5), Vector3(11.0, 3.35, 11.0))
@@ -304,7 +336,7 @@ func summon_at(point: Vector3, region: Vector2i, practice := false) -> void:
             label.text = "Brocaço  %d/%d" % [ceili(actor.hp), Boss.MAX_HP] if actor.hp > 0.0 else tr("Brocaço derrotado"))
     if not practice:
         game.mobs.encounter_actor = actor
-    game.hud.add_message("Brocaço acordou!")
+    game.hud.add_message(tr("Desvie da broca e ataque quando ele bater na parede!") if world.living else tr("Brocaço acordou!"))
 
 
 func _near_arena(p: Vector3, center: Vector3i) -> bool:

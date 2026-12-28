@@ -191,6 +191,7 @@ const LANDMARKS := {
     KEY_C: [Vector3(-46.5,32.001,-16.5),-.48,.04],
     KEY_R: [Vector3(8.5,65.001,11.5),-.095,.10],
     KEY_I: [Vector3(37.5,74.001,10.5),-1.45,-.16],
+    KEY_Y: [Vector3(-72.5,32.001,-11.5),2.16,-.10],
     KEY_G: [Vector3(-52.5,32.001,-11.5),PI/2,-.065],
     KEY_V: [Vector3(8.5,128,8.5),-1.31,-.46],
 }
@@ -211,6 +212,11 @@ func _visit_landmark(code: int) -> bool:
     if not LANDMARKS.has(code):
         return false
     var view: Array = LANDMARKS[code]
+    if code == KEY_Y:
+        if world.get_block(-73,32,-12) > 0 or world.get_block(-73,33,-12) > 0:
+            hud.add_message(tr("Entrada bloqueada. Procure a mina em um mundo novo."),true)
+            return true
+        hud.add_message(tr("Mina do Sino Partido • Use o botão direito no pedestal."),true)
     if code == KEY_G:
         var floor_id: int = world.get_block(-53,31,-12)
         if floor_id >= 0 and (floor_id != Ids.STONE or world.get_block(-53,32,-12) != Ids.AIR or world.get_block(-53,33,-12) != Ids.AIR or world.get_block(-57,32,-13) != Ids.TIMBER):
@@ -1281,6 +1287,8 @@ func _check_ready() -> void:
         inv_ui._return_stack(inventory.unpack_slot(raw))
     _craft_recovery.clear()
     world.set_startup_loading(false)
+    if world.living and mine_encounter != null:
+        mine_encounter._on_player_cell(player.global_position)
     if root_grotto != null:
         root_grotto.start_at(player.global_position)
     if distant_surface == null:
