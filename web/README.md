@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Diário da Descida
+
+A tecla **J** alterna o diário. Clique na aba **Diário da Descida**, examine as sete criaturas e use **Seguir objetivo**. A seta usa a câmera da partida. A distância aponta para a próxima curva ou para o pedestal. Abaixo de Y 50 o diário já abre nessa página. O botão de guia acompanha o próximo objetivo da campanha e não altera a partida gravada.
+
+Os retratos vêm dos modelos do jogo, com a textura de 64 px. Para regenerar as imagens após alterar os modelos, rode `node tools/descent-portraits.cjs` dentro de `web` com Playwright e Edge instalados. O HTML final funciona com os recursos já incluídos. [Regressão](../REGRESSAO_0.1.5_DIARIO.md).
+
 ## Biomas e horizonte
 
 O primeiro mundo abre em **Normal · 32 chunks**. Na pausa, escolha **Estendido · 64 chunks** em **Mundos salvos** e clique em **Criar mundo**. A criação usa um dos três espaços livres e aparece enquanto houver vaga. A opção de alcance na pausa vai de 32 a 256 chunks. Pressione **V** para a vista aérea.

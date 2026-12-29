@@ -1,4 +1,5 @@
 import * as T from 'three';
+import descent from '../../assets/living/descent.json' with {type:'json'};
 import map from '../../assets/living/realms.json' with {type:'json'};
 import model from './bell-models.json' with {type:'json'};
 import {guardianArts} from './guardian-arts.js';
@@ -7,8 +8,8 @@ import {solid,firstBlock} from './blocks.js';
 import {tr} from './market-ui.js';
 
 // Deslocamentos em blocos a partir do centro de cada salão, na ordem do gerador.
-const doors=[[0,4],[4,-2],[1,4],[-2,-3],[-10,-2],[2,0]];
-const prizes=[[0,4],[9,-2],[1,4],[2,-3],[-10,-2]];
+const doors=descent.pages.slice(1).map(p=>p.altar);
+const prizes=descent.pages.slice(1,6).map(p=>p.prize);
 const spawns=[[0,0],[0,0],[0,-4],[0,2],[-4,0],[5,0]];
 const centers=[0,0,0,0,-7,5];
 const colors=[0x91ed68,0xe097ff,0x45dcff,0xffad4b,0xff6633,0xffdc7d];
@@ -64,7 +65,7 @@ function warnings(root,i){
     };
 }
 
-function assemble(scene,i){
+export function assemble(scene,i){
     const def=model.guardians[i],root=new T.Group(),body=new T.Group(),marker=new T.Group();
     const {x,y,z}=rooms[i];
     root.position.set(x,y,z);

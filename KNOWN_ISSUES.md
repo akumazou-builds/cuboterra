@@ -1,5 +1,11 @@
 # Limitações e riscos
 
+## Diário da Descida · 29/12/2026
+
+- A bússola usa marcos da mina na configuração original. Ela não calcula caminhos em blocos editados nem sabe se o jogador cavou outro acesso. As coordenadas representam o pedestal padrão. Intervenções no piso podem deslocá-lo.
+- A navegação acompanha a campanha solo. A aba usa a altura como atalho para abrir no subsolo. A seleção de guia é temporária. Na Web os combates e a gravação continuam independentes do Godot.
+- Os giros a 256 chunks ainda têm travadas. Na rota de estresse a mediana ficou abaixo de 200 FPS e o maior pico passou de 250 ms. Manter páginas prontas aumentou a memória estática. A meta em movimento continua aberta.
+
 ## Horizonte e arco · 29/12/2026
 
 - Com horizonte em 256, a primeira série no Campo ficou em 180,5 FPS. Em uma passagem anterior houve um pico de 232,683 ms. A meta de 200 FPS sustentados continua aberta.

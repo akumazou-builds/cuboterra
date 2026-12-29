@@ -58,7 +58,30 @@ article button:hover{filter:brightness(1.2)}
 @media(max-width:900px){#location{top:80px;bottom:auto}#brand{left:16px}#help{bottom:108px;right:18px}#tip{font-size:11px}#status{right:15px}}
 @media(max-width:540px){#brand strong{font-size:15px}#brand small{font-size:8px}#brand .cube{display:none}#location{display:none}#tip{white-space:normal}#debug{font-size:11px}#bar{gap:1px}}
 #journal,#market{position:fixed;inset:0;background:#1b1109ad;display:grid;place-items:center;z-index:4}
-#journal article{width:min(570px,96vw)}
+#journal article{width:min(700px,96vw)}
+#journalTabs,.questTop,#portraits{display:flex;gap:7px}
+#journalTabs{margin-bottom:14px}
+#journalTabs button[aria-pressed=true]{background:#56663e;color:#ffefc9}
+#descent .questTop{justify-content:space-between;color:var(--gold);font-size:17px;flex-wrap:wrap}
+#sealCount,#sealStatus{color:var(--mint);font-weight:bold}
+#portraits{margin:13px 0}
+#portraits button{position:relative;padding:4px;background:#30271d;border:2px solid #604b36;min-width:0}
+#portraits button.recorded{border-color:var(--mint)}
+#portraits button[aria-pressed=true],#portraits button:hover{background:#483729;border-color:var(--tint)}
+#portraits img{display:block;width:100%;height:auto}
+#portraits span{position:absolute;top:2px;left:4px;color:var(--gold);text-shadow:0 2px 3px black}
+#portraits .recorded span{color:var(--mint)}
+#encounter{display:grid;grid-template-columns:32% 1fr;gap:20px;align-items:center;margin:15px 0;min-height:228px}
+#portrait{image-rendering:pixelated;width:100%;padding:8px;border:2px solid color-mix(in srgb,var(--tint) 65%,black);background:color-mix(in srgb,var(--tint) 9%,#201a14)}
+#encounter h2{font-size:27px;margin:6px 0;color:var(--tint)}
+#encounter p{margin:5px 0;line-height:1.4}
+#chamber{color:#d0bea7}
+#how{color:var(--gold);display:block;margin-top:12px}
+#journal #trackGoal{flex:3}
+#guide{position:absolute;right:24px;top:86px;display:flex;align-items:center;gap:12px;border:2px solid #987148;padding:7px 10px;background:#201a14eb;color:#ffefc9;pointer-events:none;font-size:14px;white-space:pre-line;line-height:1.55}
+#guideFace{width:46px}
+#direction{width:22px;height:26px;background:var(--gold);clip-path:polygon(50% 0%,100% 100%,50% 75%,0% 100%)}
+@media(max-width:580px){#journal article{padding:14px}#portraits{gap:2px}#portraits button{padding:1px}#encounter{grid-template-columns:1fr;gap:8px}#portrait{width:112px;justify-self:center}#guide{top:122px;right:14px}}
 #trailTitle{font-size:22px;white-space:pre-wrap;color:var(--gold)}
 #journal section{display:grid;gap:6px;background:#3e3023;padding:12px 14px;margin-bottom:8px;border-left:3px solid var(--gold);font-size:15px}
 #journal strong{color:var(--gold);white-space:pre-wrap}
@@ -152,9 +175,19 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <span id="clearText">Limpar mochila, equipamento e fabricação</span><button id="cancelClear">Cancelar</button>
 <button id="confirmClear">Confirmar</button></div></div>
 <div id="pack"><div id="grid"></div><div id="recipes"></div></div></article><div id="held" class="slot" hidden></div></div>
+<div id="guide" hidden><img id="guideFace" alt=""><div id="guideText"></div><div id="direction"></div></div>
 <div id="journal" hidden><article role="dialog" aria-modal="true" aria-labelledby="trailTitle">
-<h1 id="trailTitle"></h1><div id="trailSites"></div><p id="trailNote" aria-live="polite"></p>
-<footer><button id="claim"></button><button id="trailBack"></button></footer></article></div>
+<div id="journalTabs"><button id="surfaceTab"></button><button id="descentTab"></button></div>
+<div id="descent" hidden>
+<div class="questTop"><b id="nextName"></b><span id="sealCount"></span></div>
+<div id="portraits"></div>
+<div id="encounter"><img id="portrait" alt=""><div>
+<span id="chamber"></span><h2 id="guardian"></h2><div id="sealStatus"></div>
+<p id="clue"></p><small id="how"></small><p id="tactic"></p></div></div>
+</div>
+<div id="surface"><h1 id="trailTitle"></h1><div id="trailSites"></div><p id="trailNote" aria-live="polite"></p>
+</div>
+<footer><button id="trackGoal" hidden></button><button id="claim"></button><button id="trailBack"></button></footer></article></div>
 <div id="market" hidden><article role="dialog" aria-labelledby="merchant">
 <header><h1 id="merchant"></h1><span id="rank"></span></header><p id="line" aria-live="polite"></p>
 <div id="deals"></div><footer><small>Estoque renovado ao amanhecer.</small><button id="chat">Conversar</button><button id="back">Voltar</button></footer>

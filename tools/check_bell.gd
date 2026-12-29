@@ -1,6 +1,7 @@
 extends "res://tools/check_brocaco.gd"
 ## Integração do primeiro selo ao Mundo Vivo. Só inicia em perfis descartáveis.
 const Living = preload("res://scripts/living/village.gd")
+const Descent = preload("res://scripts/living/descent.gd")
 const ROOM := Vector2i(-1,-1)
 
 
@@ -23,6 +24,7 @@ func run() -> void:
         quit(2)
         return
     var rooms := Living.bell_layout()
+    verify(Descent.read(game.meta)==[0,1,1,1,1,1,0],"Diário novo sem selos")
     var mine = game.mine_encounter
     var w = game.world
     verify(w.living and mine != null,"Mundo Vivo com controlador da mina")
@@ -47,6 +49,7 @@ func run() -> void:
         return
     verify(await walk_toward(Vector3(-73.5,32,-10.5),.5),"Da galeria ao pedestal")
     await click_at(Vector3(rooms.key)+Vector3(.5,.28,.5))
+    verify(Descent.read(game.meta)[0]==1,"Diário acompanha a chave")
     verify(w.get_block(-81,32,-12)==Ids.AIR and w.is_solid(-93,32,-12),"Chave abre só a primeira grade")
     verify(await walk_toward(Vector3(-82.5,32,-11.5),.45),"Passagem para a arena")
     await ticks(5)
@@ -59,6 +62,7 @@ func run() -> void:
     await approach_and_click(rooms.treasure)
     verify(status()=="pending" and game.inventory.count_of(SEAL)==0,"Mochila cheia preserva selo")
     verify(await reopen(),"Reabertura com recompensa pendente")
+    verify(Descent.read(game.meta)[0]==2,"Diário reencontra o selo do Brocaço")
     verify(status()=="pending" and not game.world.is_solid(-81,32,-12),"Portão continua aberto")
     game.inventory.slots[1]=null
     game.inventory.changed.emit()

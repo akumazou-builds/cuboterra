@@ -12,7 +12,16 @@ var _rotor: MultiMeshInstance3D
 var _gems: Array[MultiMeshInstance3D] = []
 var _next_check := 0.0
 var _welcome := true
+var _descent_seen := false
 var _journal: Window
+const Book = preload("res://scripts/living/descent.gd")
+const Page = preload("res://scripts/ui/descent_page.gd")
+var following := false
+var _guide: PanelContainer
+var _caption: Label
+var _arrow: Polygon2D
+var _face: TextureRect
+var _guide_target := Vector3.ZERO
 
 
 static func _point(a: Array) -> Vector3:
@@ -78,6 +87,9 @@ func _process(delta: float) -> void:
         return
     if _rotor.visible and Settings.mill_sails:
         _rotor.rotation.x += delta * .38
+    if following and is_instance_valid(_guide) and _guide.visible:
+        var to: Vector3 = _guide_target - game.player.global_position
+        _arrow.rotation = atan2(to.x,-to.z)+game.player.rotation.y
     _next_check -= delta
     if _next_check > 0:
         return
@@ -87,6 +99,8 @@ func _process(delta: float) -> void:
     for i in _gems.size():
         var a: Array = DATA.crystals[i]
         _gems[i].visible = _attached(a,Ids.COPPER_ORE,p,32) and game.world.get_block(a[0],a[1]+1,a[2]) == Ids.AIR
+    if following:
+        _update_guide(p)
     if game.spectator or not game.player.input_enabled:
         return
     var old := int(game.meta.get("lanterns",0))
@@ -97,6 +111,10 @@ func _process(delta: float) -> void:
             if (old ^ mask) & (1 << i):
                 game.hud.add_message(tr(DATA.sites[i].name) + "   ·   J",true)
         Sfx.play("open",-8.0)
+    elif p.y < 50. and not _descent_seen:
+        _descent_seen = true
+        if not following:
+            game.hud.add_message("J   ·   "+tr("Diário da Descida"),true)
     elif _welcome and mask != CLAIMED:
         game.hud.add_message("J   ·   " + tr("Rota das Lanternas"),true)
     _welcome = false
@@ -136,9 +154,24 @@ func open() -> void:
     frame.add_theme_stylebox_override("panel",UI.box(UI.BG_DARK,UI.BORDER,2,16))
     _journal.add_child(frame)
     frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var tabs := TabContainer.new()
+    tabs.name = "Journal"
+    frame.add_child(tabs)
+    tabs.add_theme_stylebox_override("panel",UI.box(UI.BG_DARK,UI.BORDER,0,7))
     var rows := VBoxContainer.new()
     rows.add_theme_constant_override("separation",8)
-    frame.add_child(rows)
+    tabs.add_child(rows)
+    tabs.set_tab_title(0,tr("Rota das Lanternas"))
+    var page := Page.new()
+    page.name = "Descent"
+    tabs.add_child(page)
+    tabs.set_tab_title(1,tr("Diário da Descida"))
+    var progress := Book.read(game.meta)
+    page.setup(progress,following,_toggle_guide,_close,game.creative)
+    var pos: Vector3 = game.player.global_position
+    tabs.current_tab = 1 if following or pos.y<50. else 0
+    _journal.title = tabs.get_tab_title(tabs.current_tab)
+    tabs.tab_changed.connect(func(i: int): _journal.title=tabs.get_tab_title(i))
     var count := 0
     for i in DATA.sites.size():
         count += (mask >> i) & 1
@@ -180,7 +213,7 @@ func open() -> void:
     foot.add_child(back)
     game.set_gameplay(false)
     get_tree().paused = true
-    _journal.popup_centered(Vector2i(590,474))
+    _journal.popup_centered(Vector2i(688,526))
 
 
 func _close() -> void:
@@ -190,3 +223,52 @@ func _close() -> void:
     _journal.queue_free()
     get_tree().paused = false
     game.set_gameplay(true)
+
+
+func _toggle_guide() -> void:
+    following = not following
+    if following:
+        _update_guide(game.player.global_position)
+    elif is_instance_valid(_guide):
+        _guide.hide()
+    _close()
+
+
+func _update_guide(p: Vector3) -> void:
+    var states := Book.read(game.meta)
+    if states[6]==3 or game.spectator:
+        following = false
+        if is_instance_valid(_guide):
+            _guide.hide()
+        return
+    if not is_instance_valid(_guide):
+        _guide = PanelContainer.new()
+        _guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        _guide.add_theme_stylebox_override("panel",UI.box(Color("#201a14eb"),UI.BORDER,2,7))
+        UI.place(_guide,1,0,-296,76,-14,138)
+        game.hud.add_child(_guide)
+        var row := HBoxContainer.new()
+        _guide.add_child(row)
+        _face = TextureRect.new()
+        _face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        _face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        _face.custom_minimum_size = Vector2(42,42)
+        row.add_child(_face)
+        _caption = UI.label("",14,UI.CREAM)
+        _caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(_caption)
+        var compass := Control.new()
+        compass.custom_minimum_size = Vector2(34,40)
+        row.add_child(compass)
+        _arrow = Polygon2D.new()
+        _arrow.polygon = PackedVector2Array([Vector2(0,-15),Vector2(11,11),Vector2(0,5),Vector2(-11,11)])
+        _arrow.color = UI.AMBER
+        _arrow.position = Vector2(17,22)
+        compass.add_child(_arrow)
+    var index := Book.next(states)
+    _guide_target = Book.waypoint(p,index,states[index])
+    _face.texture = Book.portrait(index)
+    var distance := roundi(_guide_target.distance_to(p))
+    _arrow.visible = distance>2
+    _caption.text = "J   ·   "+Book.boss(index)+"   /   "+str(distance)+" m\n"+tr(Book.action(index,states[index]))
+    _guide.show()

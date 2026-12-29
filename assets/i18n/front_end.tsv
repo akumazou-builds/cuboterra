@@ -1948,3 +1948,38 @@ Balão · %d s · Use carvão para recarregar	Balloon · %d s · Use coal to ref
 Normal · 32 chunks	Normal · 32 chunks	Normal · 32 chunks	普通 · 32 区块
 De 32 a 256 chunks de paisagem. A distância ativa controla os blocos interativos.	Show 32 to 256 chunks of scenery. Active distance controls interactive blocks.	De 32 a 256 chunks de paisaje. La distancia activa controla los bloques interactivos.	显示 32 至 256 个区块的景观。活动距离决定可交互方块的范围。
 Arco · Segure o botão direito para mirar e solte para disparar.	Bow · Hold the right mouse button to aim and release to shoot.	Arco · Mantén pulsado el botón derecho para apuntar y suéltalo para disparar.	弓 · 按住鼠标右键瞄准，松开射击。
+Diário da Descida	Descent journal	Diario del descenso	下行日志
+Seguir objetivo	Track objective	Seguir objetivo	追踪目标
+Ocultar guia	Hide guide	Ocultar guía	隐藏指引
+Selos	Seals	Sellos	印记
+Selo no pedestal	Seal on pedestal	Sello en el pedestal	印记在基座上
+Selo registrado	Seal recorded	Sello registrado	印记已记录
+Próximo objetivo	Next objective	Próximo objetivo	下个目标
+Desafiar	Challenge	Desafiar	挑战
+Buscar a chave	Find the key	Buscar la llave	寻找钥匙
+Abrir o ritual	Start the ritual	Abrir el ritual	开启仪式
+Pórtico restaurado	Gateway restored	Pórtico restaurado	门廊已修复
+Como enfrentar	Battle tactics	Cómo enfrentarlo	战斗策略
+Atraia a investida até a parede. Desvie da broca e ataque de lado.	Lure the charge into a wall. Dodge the drill and strike from the side.	Atrae la carga hacia la pared. Esquiva la broca y ataca de lado.	引它撞墙。避开钻头，从侧面攻击。
+Desça a espiral da mina. A chave fica a oeste da Galeria Perdida.	Follow the mine spiral down. The key is west of the Lost Gallery.	Baja por la espiral de la mina. La llave está al oeste de la Galería Perdida.	沿矿井螺旋道下行。钥匙在失落矿道西侧。
+Entre pelo portão aberto e atravesse a arena.	Enter the open gate and cross the arena.	Entra por la puerta abierta y cruza la arena.	穿过开启的大门进入竞技场。
+Use o pedestal dourado com espaço livre na mochila.	Use the golden pedestal with room in your bag.	Usa el pedestal dorado con espacio libre en la mochila.	留出背包空间并使用金色基座。
+O selo já conta para o ritual, mesmo fora da mochila.	The seal counts towards the ritual even outside your bag.	El sello cuenta para el ritual aunque no esté en la mochila.	印记已生效，无需放在背包中。
+Do tesouro, vire ao norte, a oeste e ao norte de novo.	From the treasure go north, west, then north again.	Desde el tesoro gira al norte, al oeste y de nuevo al norte.	从宝藏处向北、西、再向北。
+Siga para norte pela passagem entre os salões.	Head north through the passage between halls.	Sigue al norte por el paso entre las salas.	沿大厅间的通道向北。
+Registre os seis selos e use o altar oeste do Jardim.	Record six seals and use the western altar in the Garden.	Registra seis sellos y usa el altar oeste del Jardín.	记录六枚印记并使用花园西侧祭坛。
+O ritual está aberto. Use o altar leste do Jardim.	The ritual is open. Use the eastern altar in the Garden.	El ritual está abierto. Usa el altar este del Jardín.	仪式已开启。使用花园东侧祭坛。
+Você restaurou o Jardim Petrificado.	You restored the Petrified Garden.	Has restaurado el Jardín Petrificado.	你修复了石化花园。
+Gruta das Raízes	Root Grotto	Gruta de las Raíces	树根洞穴
+Catedral de Cristal	Crystal Cathedral	Catedral de Cristal	水晶大教堂
+Lago do Silêncio	Lake of Silence	Lago del Silencio	寂静湖
+Galerias Ferruginosas	Rust Galleries	Galerías Ferruginosas	锈铁矿道
+Fornalhas da Terra	Earth Furnaces	Hornos de la Tierra	大地熔炉
+Jardim Petrificado	Petrified Garden	Jardín Petrificado	石化花园
+Atraia raízes para perto dela e saia do círculo. Os espinhos ficam no chão.	Bait her roots close to her and leave the circle. Thorns linger.	Atrae las raíces junto a ella y sal del círculo. Quedan espinas.	把根引到她身旁并离开圆圈。尖刺会留在地面。
+Mire no cristal aceso. Saia da linha do reflexo!	Aim for the glowing crystal. Dodge the reflected beam!	Apunta al cristal encendido y esquiva el reflejo.	瞄准发光的水晶，躲开反射光！
+Pule contra a ressaca. Golpes no ar causam dano dobrado.	Jump against the undertow. Airborne hits deal double damage.	Salta contra la resaca. Los golpes en el aire hacen doble daño.	跃起避开回流。空中攻击造成双倍伤害。
+Desvie dos três martelos. Quando o peito abrir, acerte o núcleo.	Dodge three hammers. Strike the core when the chest opens.	Esquiva los tres martillos. Ataca el núcleo al abrirse el pecho.	躲开三锤。胸甲打开时攻击核心。
+Dois golpes durante o sopro apagam a chama. Desvie das brasas.	Two hits interrupt the fiery breath. Avoid the embers.	Dos golpes interrumpen el aliento de fuego. Evita las brasas.	两次攻击可打断喷火。避开余烬。
+Obedeça à ordem antes do fim da contagem e desvie da coroa.	Obey before the countdown ends and dodge the crown.	Obedece antes de que acabe la cuenta atrás y esquiva la corona.	在倒计时结束前服从命令并躲开王冠。
+Para progredir, use /gamemode survival.	To progress, use /gamemode survival.	Para avanzar, usa /gamemode survival.	使用 /gamemode survival 推进进度。

@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Diário da Descida · 29/12/2026
+
+- J agora abre duas abas. A nova página mostra sete retratos, pistas, coordenadas, seis registros de selos e a restauração do pórtico.
+- A bússola opcional acompanha a chave, os duelos, os pedestais e os dois altares do Jardim. Um selo esquecido tem prioridade sobre o próximo combate.
+- As versões Windows e Web usam os mesmos retratos e a mesma rota. As conquistas são lidas dos registros que já existiam.
+- O Godot reaproveita o cálculo de visibilidade, conserva temporariamente o detalhe nas bordas e mantém os lotes mais distantes durante giros dentro do raio escolhido.
+
 ## 0.1.5 · Horizonte e arco · 29/12/2026
 
 - Biomas de 32 ou 64 chunks na criação solo, com a mesma aventura nos dois tamanhos. Mundos existentes preservam a geração.

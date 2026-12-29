@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Diário da Descida · J
+
+Abra **J → Diário da Descida** e escolha **Seguir objetivo**. A seta aponta primeiro para a boca da mina. Siga os arcos de madeira na espiral, procure a chave do Sino Partido e entre na arena. Mantenha espaço livre na mochila para os selos. Se sair de uma sala sem recolher um deles, o guia prioriza esse pedestal.
+
+Clique em um dos sete retratos para ler a tática e ver as coordenadas. Examinar um guardião mantém o objetivo atual. Na superfície, a aba **Rota das Lanternas** conserva as descobertas e a recompensa. Abaixo de Y 50, a tecla J abre direto na descida. **Ocultar guia** retira a bússola da tela.
+
+O diário usa as conquistas salvas no mundo. A bússola é opcional e começa desligada a cada entrada. Ela segue os marcos da mina original. Se você cavou um atalho ou alterou uma passagem, consulte as coordenadas do altar. A campanha do Godot é para Sobrevivência. [Relatório da descida](REGRESSAO_0.1.5_DIARIO.md).
+
 ## Biomas, horizonte e arco de freixo
 
 Em **Criar mundo**, escolha **Normal · 32 chunks** ou **Estendido · 64 chunks** em **Tamanho dos biomas**. Use a seed **121126**. Os dois tamanhos têm vila, píer, galerias e guardiões. A região inicial vai até a borda em X = 256 ou X = 512, respectivamente, seguindo para leste a partir do centro.

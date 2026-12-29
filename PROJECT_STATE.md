@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Diário da Descida · 29/12/2026
+
+Base local `f56fb26`. `scripts/living/descent.gd` lê o manifesto a partir de `odran_ritual_progress.gd`, da chave da mina e das vitórias regionais. `web/src/descent.js` lê `bell` e `realms`. A ordem é a da mina e dos seis salões em `realms.json`. A consulta distingue acesso, desafio, recompensa pendente e conclusão. Só os controladores de cada encontro concedem o selo. O diário não altera inventário, terreno, dano nem formato de save.
+
+`assets/living/descent.json` reúne os marcos, dicas e deslocamentos dos altares. Os retratos em `portraits.json` foram renderizados a partir dos modelos da Web exportados pelo Godot. Nenhuma cena 3D adicional roda com o diário aberto. A bússola usa o intervalo de 0,2 s do guia da superfície. A rotação acompanha a câmera por quadro.
+
+O horizonte conserva a malha mais detalhada quando a câmera oscila até 32 blocos da borda da página. A aproximação ainda aumenta a resolução de imediato. Uma página distante de passo 32 já agrupada pode ficar pronta atrás da câmera até sair do raio. O descarte de geometria fora da vista fica com o renderizador. [Relatório da descida](REGRESSAO_0.1.5_DIARIO.md).
+
 ## Biomas e arco · 29/12/2026
 
 Base local `ce8aa85` em `dev/0.1.5`. A criação solo do Mundo Vivo grava `living_regions = 1` e reutiliza `biome_scale` para regiões de 32 ou 64 chunks. Na Web o campo por espaço é `biomeChunks`. Sem o marcador, a geração antiga continua ativa. As regiões ocupam quadrados centrados numa grade fixa. A seed altera a distribuição de sete biomas. A vila central continua no prado. Cada worker, a recarga de colunas e a superfície distante usam a largura escolhida.

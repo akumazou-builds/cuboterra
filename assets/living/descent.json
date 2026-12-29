@@ -1,0 +1,165 @@
+{
+  "approach": [
+    [
+      8,
+      64,
+      -12
+    ],
+    [
+      10,
+      62,
+      -20
+    ],
+    [
+      7,
+      59,
+      -28
+    ],
+    [
+      0,
+      56,
+      -33
+    ],
+    [
+      -7,
+      54,
+      -36
+    ],
+    [
+      -14,
+      51,
+      -39
+    ],
+    [
+      -21,
+      48,
+      -40
+    ],
+    [
+      -28,
+      46,
+      -39
+    ],
+    [
+      -35,
+      43,
+      -36
+    ],
+    [
+      -42,
+      40,
+      -33
+    ],
+    [
+      -49,
+      38,
+      -28
+    ],
+    [
+      -52,
+      35,
+      -20
+    ],
+    [
+      -51,
+      32,
+      -12
+    ],
+    [
+      -64,
+      32,
+      -12
+    ]
+  ],
+  "turns": [
+    [
+      -99,
+      32,
+      -12
+    ],
+    [
+      -99,
+      32,
+      -27
+    ],
+    [
+      -112,
+      32,
+      -27
+    ]
+  ],
+  "pages": [
+    {
+      "tint": "ffbc60",
+      "tip": "Atraia a investida até a parede. Desvie da broca e ataque de lado."
+    },
+    {
+      "tint": "b2fb74",
+      "tip": "Atraia raízes para perto dela e saia do círculo. Os espinhos ficam no chão.",
+      "altar": [
+        0,
+        4
+      ],
+      "prize": [
+        0,
+        4
+      ]
+    },
+    {
+      "tint": "ffc2ff",
+      "tip": "Mire no cristal aceso. Saia da linha do reflexo!",
+      "altar": [
+        4,
+        -2
+      ],
+      "prize": [
+        9,
+        -2
+      ]
+    },
+    {
+      "tint": "75ecff",
+      "tip": "Pule contra a ressaca. Golpes no ar causam dano dobrado.",
+      "altar": [
+        1,
+        4
+      ],
+      "prize": [
+        1,
+        4
+      ]
+    },
+    {
+      "tint": "7afcff",
+      "tip": "Desvie dos três martelos. Quando o peito abrir, acerte o núcleo.",
+      "altar": [
+        -2,
+        -3
+      ],
+      "prize": [
+        2,
+        -3
+      ]
+    },
+    {
+      "tint": "ffa05b",
+      "tip": "Dois golpes durante o sopro apagam a chama. Desvie das brasas.",
+      "altar": [
+        -10,
+        -2
+      ],
+      "prize": [
+        -10,
+        -2
+      ]
+    },
+    {
+      "tint": "ffdc80",
+      "tip": "Obedeça à ordem antes do fim da contagem e desvie da coroa.",
+      "altar": [
+        2,
+        0
+      ]
+    }
+  ]
+}

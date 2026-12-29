@@ -1,5 +1,6 @@
 extends SceneTree
 ## Uma partida isolada passa pelas três paradas e reabre antes e depois do resgate.
+const Book = preload("res://scripts/living/descent.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 var failures := 0
 
@@ -26,6 +27,27 @@ func run() -> void:
     var id: String = saves.create_world("Teste da rota",121126,Ids.MODE_CREATIVE,0,6)
     var game = await load_game(id)
     var trail = game.lantern_trail
+    check(Book.waypoint(Vector3(8.5,65.,11.5),0,0)==Vector3(8.5,64.,-11.5),"bússola aponta à boca da mina")
+    check(Book.waypoint(Vector3(-98.5,32.,-11.5),1,1)==Vector3(-98.5,32.,-26.5),"curva norte")
+    check(Book.waypoint(Vector3(-102.,32.,-26.5),1,1)==Vector3(-111.5,32.,-26.5),"curva oeste")
+    check(Book.next([3,1,2,1,1,1,0])==2,"selo esquecido tem prioridade")
+    trail.open()
+    var tabs = trail._journal.find_child("Journal",true,false)
+    check(paused and tabs.current_tab==0,"Rota das Lanternas preservada na superfície")
+    tabs.current_tab = 1
+    var page = tabs.get_child(1)
+    for i in 7:
+        page.find_child("Guardian"+str(i),true,false).pressed.emit()
+        check(page._title.text==Book.boss(i) and page._picture.texture.get_width()==192,"retrato "+str(i+1))
+    page.find_child("Track",true,false).pressed.emit()
+    await process_frame
+    check(not paused and trail.following and trail._guide.visible,"ativar guia fecha o diário")
+    trail.open()
+    tabs = trail._journal.find_child("Journal",true,false)
+    check(tabs.current_tab==1,"objetivo ativo abre na descida")
+    tabs.get_child(1).find_child("Track",true,false).pressed.emit()
+    await process_frame
+    check(not trail.following and not trail._guide.visible,"ocultar guia devolve controle")
     check(game.inventory.count_of(Ids.COPPER_INGOT)==2 and game.inventory.count_of(Ids.COPPER_ORE)==0,"boas-vindas com lingotes")
     var settings = root.get_node("Settings")
     settings.animate_animals = false

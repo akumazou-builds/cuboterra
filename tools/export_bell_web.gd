@@ -123,7 +123,7 @@ func export_all() -> void:
     for i in GUARDIANS.size():
         var guardian := pack_guardian(i)
         guardian.sound = warnings[i]
-        guardian.tip = preload("res://scripts/entities/duel_arts.gd").TIPS[i]
+        guardian.tip = preload("res://scripts/living/descent.gd").DATA.pages[i+1].tip
         print(GUARDIANS[i][2]," peças ",guardian.parts.size())
         data.guardians.append(guardian)
     var file := FileAccess.open("res://web/src/bell-models.json",FileAccess.WRITE)

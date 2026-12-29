@@ -1,5 +1,15 @@
 # Verificações da build
 
+## 0.1.5 · Diário da Descida · 29/12/2026
+
+- [x] Conferir as duas abas, os sete retratos, os dois sentidos do botão de guia e a recompensa da superfície sem duplicação.
+- [x] Testar os sete encontros no mesmo mundo descartável, mochila cheia, recarga do selo pendente, pedestais, seis selos, ritual, vitória e recarga do pórtico.
+- [x] Testar os marcos da espiral nos dois tamanhos de bioma e o diário do Edge com uma recompensa pendente.
+- [x] Instrumentar o horizonte antes e depois da mudança e conferir animação, inventário, IA, fauna, salvamento e recarga.
+- [ ] Conferir travessia humana, escuta, memória total da GPU e multiplayer em dois computadores.
+
+[Relatório da descida](REGRESSAO_0.1.5_DIARIO.md).
+
 ## 0.1.5 · Horizonte e arco · 29/12/2026
 
 - [x] Conferir a criação em 32 e 64, o alcance em 32, 137 e 256, as bordas e 18 hashes compartilhados de colunas completas.

@@ -19,6 +19,7 @@ func after_bell() -> void:
     verify(Rite.mask(game.meta)==1,"Registro da mina após recarga")
     for i in Realms.DATA.halls.size():
         var hall: Dictionary = Realms.DATA.halls[i]
+        verify(Descent.next(Descent.read(game.meta))==i+1,"Guia indica "+hall.boss)
         var at: Array = hall.at
         var pos := Vector3(at[0]+0.5,at[1]+0.02,at[2]+7.5)
         var node = game.get(NODES[i]+"_encounter")
@@ -39,6 +40,7 @@ func after_bell() -> void:
             if not is_instance_valid(ritual.pedestal):
                 continue
             await use_at(ritual.pedestal.global_position,Vector3.BACK*2)
+            verify(Descent.read(game.meta)[6]==1,"Diário reconhece ritual aberto")
             verify(ritual.armed,"Ritual dos seis selos")
         verify(not node.arena.is_empty(),"Arena "+hall.boss)
         if node.arena.is_empty():
@@ -49,6 +51,7 @@ func after_bell() -> void:
             continue
         var pos_marker: Vector3 = marker.global_position
         var approach: Vector3 = [Vector3.FORWARD*2,Vector3.LEFT*2,Vector3.RIGHT*1.5,Vector3.BACK*2,Vector3.RIGHT*2,Vector3.RIGHT*2][i]
+        verify(pos_marker.distance_to(Descent.target(i+1,1))<.1,"Altar no diário "+hall.boss)
         print("ALTAR ",pos_marker," boss=",node.arena.boss," bounds=",node.arena.bounds)
         await use_at(pos_marker,approach)
         verify(is_instance_valid(node.boss),"Ativação "+hall.boss)
@@ -87,6 +90,7 @@ func after_bell() -> void:
             verify(false,"Recompensa "+hall.boss)
             continue
         var reward: Vector3 = node.reward_pedestal.global_position
+        verify(Descent.read(game.meta)[i+1]==2 and reward.distance_to(Descent.target(i+1,2))<.1,"Selo pendente no diário "+hall.boss)
         print("SELO ",reward)
         var offset := Vector3.RIGHT*2 if i==2 else Vector3.BACK*2
         await use_at(reward,offset)
@@ -95,5 +99,6 @@ func after_bell() -> void:
     if failures==0:
         verify(await reopen(),"Reabertura após Odran")
         await ticks(45)
+        verify(Descent.read(game.meta)==[3,3,3,3,3,3,3],"Diário completo após recarga")
         verify(Rite.mask(game.meta)==63 and is_instance_valid(game.odran_encounter.restoration),"Pórtico persiste")
     print("REALMS failures=",failures)

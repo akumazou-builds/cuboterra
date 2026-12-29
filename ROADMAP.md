@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Após o Diário da Descida
+
+1. Isolar os picos de mais de 200 ms nos primeiros giros a 256 chunks. Separar o custo de criação, envio e descarte de malhas por quadro. Conferir o custo em VRAM.
+2. Validar a orientação com uma travessia humana desde a vila, atravessando a espiral e os salões sem teleporte. Rever as instruções nos pontos com desvios e passagens editadas.
+3. Conferir em dois PCs a autoridade de combate, os registros de selo e o retorno ao Jardim antes de estender a campanha à LAN.
+
 ## Após a restauração do arco e dos biomas
 
 1. Medir criação de páginas, envio de malhas à GPU e travadas em deslocamentos curtos com horizonte de 256.

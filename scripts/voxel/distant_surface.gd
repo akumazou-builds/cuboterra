@@ -214,6 +214,9 @@ var _eye_cell := Vector2(INF,INF)
 var _eye_floor := -2147483648
 var _direction := Vector3.ZERO
 var _view_radius: int = 0
+var _detail_min := Vector2i.ZERO
+var _detail_max := Vector2i.ZERO
+var _bounds_origin := Vector2i(1000000,1000000)
 var _detailed_horizon := true
 var _view_fov: float = 0.0
 var _mask_window_dirty := true
@@ -333,7 +336,14 @@ func _process(delta: float) -> void:
     var center := Vector2i(floori(p.x) >> 8, floori(p.z) >> 8)
     var forward: Vector3 = -camera.global_basis.z
     var radius := radius_for(Settings.horizon_end)
-    if center != _origin or forward.dot(_direction) < 0.985 or radius != _view_radius or absf(camera.fov - _view_fov) > 4.0:
+    # Numa volta curta perto da borda, a página anterior continua pronta.
+    # A margem só atrasa a simplificação. Uma aproximação ganha detalhe já.
+    var lower := Vector2i(floori(p.x-32.) >> 8,floori(p.z-32.) >> 8)
+    var upper := Vector2i(floori(p.x+32.) >> 8,floori(p.z+32.) >> 8)
+    var margin_changed := lower != _detail_min or upper != _detail_max
+    _detail_min = lower
+    _detail_max = upper
+    if margin_changed or center != _origin or forward.dot(_direction) < 0.985 or radius != _view_radius or absf(camera.fov - _view_fov) > 4.0:
         _origin = center
         _direction = forward
         _view_radius = radius
@@ -453,7 +463,14 @@ func _coverage(lo: Vector3, hi: Vector3) -> Coverage:
 
 
 func _select_pages() -> void:
+    var moved := _bounds_origin != _origin
+    _bounds_origin = _origin
     var planes: Array[Plane] = camera.get_frustum()
+    # A caixa de cada página tem a mesma extensão. Expanda os seis planos
+    # uma única vez por seleção, em vez de projetar a caixa para cada teste.
+    var extent := Vector3(142.,76.,142.)
+    for i in planes.size():
+        planes[i].d += planes[i].normal.abs().dot(extent)
     var new_wanted: Dictionary = {}
     for z in range(-_view_radius, _view_radius + 1):
         for x in range(-_view_radius, _view_radius + 1):
@@ -473,6 +490,12 @@ func _select_pages() -> void:
             # Uma região extra na direção do voo, sem mexer na distância da simulação.
             if spacing==8 and not _ahead.is_zero_approx() and _in_corridor(patch):
                 spacing = 4
+            if _detailed_horizon and spacing>1 and _detail_min!=_detail_max and _pages.has(patch):
+                var current: int = _pages[patch].key.y
+                if current<spacing:
+                    var nearest := patch.clamp(_detail_min,_detail_max)
+                    if spacing_for(patch.distance_squared_to(nearest))<=current:
+                        spacing = current
             new_wanted[patch] = Vector3i(patch.x, spacing, patch.y)
     _wanted = new_wanted
     _next.clear()
@@ -505,6 +528,12 @@ func _select_pages() -> void:
         if not _wanted.has(patch):
             if page.node.visible:
                 if page.node.material_override == _far:
+                    # Malha mais leve, sem máscara local. Se só virou a câmera,
+                    # conserve o lote 2 × 2 e deixe o frustum descartar o que
+                    # ficou atrás. Descarte normal ao sair do raio ou aproximar.
+                    var d := patch.distance_squared_to(_origin)
+                    if page.key.y==32 and d>49 and d<=_view_radius*_view_radius:
+                        continue
                     _batches.invalidate(patch)
                 page.seen = _elapsed
                 page.node.hide()
@@ -512,6 +541,10 @@ func _select_pages() -> void:
                     _evict_timer.start(EVICT_GPU_AFTER)
         else:
             _drawn_count += 1
+            # A máscara já trata as mudanças de chunks. Um giro sem mudança
+            # de página não altera o material de uma malha que já está visível.
+            if page.node.visible and not moved:
+                continue
             var was_far: bool = page.node.visible and page.node.material_override == _far
             if not page.node.visible or page.node.mesh != null:
                 _check_bounds(page.node)
@@ -548,9 +581,8 @@ static func spacing_for(distance_squared: int) -> int:
 
 func _within_view(patch: Vector2i, planes: Array[Plane]) -> bool:
     var center := Vector3(float(patch.x * SIZE + (SIZE >> 1)), 58.0, float(patch.y * SIZE + (SIZE >> 1)))
-    var extent := Vector3(142.0, 76.0, 142.0)
     for plane in planes:
-        if plane.distance_to(center) > plane.normal.abs().dot(extent):
+        if plane.is_point_over(center):
             return false
     return true
 
@@ -855,6 +887,8 @@ func _evict_hidden() -> void:
     var remaining: float = INF
     for patch: Vector2i in _pages.keys():
         var page: Dictionary = _pages[patch]
+        if page.node.visible:
+            continue
         if not _wanted.has(patch) and _elapsed - float(page.seen) > EVICT_GPU_AFTER:
             page.node.queue_free()
             _pages.erase(patch)

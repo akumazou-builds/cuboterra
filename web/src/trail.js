@@ -1,3 +1,4 @@
+import {descentPage} from './descent.js';
 import * as T from 'three';
 import {watchCount} from './cove.js';
 import trail from '../../assets/living/trail.json' with {type:'json'};
@@ -42,9 +43,13 @@ export function addTrail(stage,world,state,inv,ui){
     const feet=()=>[p.x,p.y-1.62,p.z];
     let next=0;
     function tick(dt,animate){
+        book.rotate(stage.camera);
         if(rotor.visible&&animate)rotor.rotation.x+=dt*.38;
         if((next-=dt)>0)return;
         next=.2;
+        if(book.tracking)book.refresh(feet());
+        const title='J · '+tr(book.tracking||p.y-1.62<50?'Diário da Descida':'Rota das Lanternas');
+        if($('trailKey').textContent!==title)$('trailKey').textContent=title;
         rotor.visible=p.distanceToSquared(rotor.position)<10000&&world.block(...hub)===64;
         gems.forEach((g,i)=>{
             const [x,y,z]=crystals[i];
@@ -60,6 +65,19 @@ export function addTrail(stage,world,state,inv,ui){
     }
     const dialog=$('journal');
     const close=()=>{dialog.hidden=true;pause(false)};
+    const book=descentPage(state,tr,close);
+    function tab(below){
+        $('surfaceTab').textContent=tr('Rota das Lanternas');
+        $('descentTab').textContent=tr('Diário da Descida');
+        $('surfaceTab').setAttribute('aria-pressed',String(!below));
+        $('descentTab').setAttribute('aria-pressed',String(below));
+        dialog.querySelector('article').setAttribute('aria-labelledby',below?'descentTab':'trailTitle');
+        $('surface').hidden=$('claim').hidden=below;
+        $('descent').hidden=$('trackGoal').hidden=!below;
+        if(below)book.draw();
+    }
+    $('surfaceTab').onclick=()=>tab(false);
+    $('descentTab').onclick=()=>tab(true);
     $('trailBack').onclick=close;
     $('claim').onclick=()=>{
         if(!claim(state,feet(),inv)){
@@ -100,6 +118,7 @@ export function addTrail(stage,world,state,inv,ui){
     }
     function open(){
         draw();
+        tab(book.tracking||p.y-1.62<50);
         dialog.hidden=false;
         pause(true);
         $('trailBack').focus();

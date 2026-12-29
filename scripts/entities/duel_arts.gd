@@ -2,14 +2,7 @@ extends Node3D
 ## Habilidades da descida. Somente o ator ativo mantém avisos na arena.
 ## Só o peito de Ferrúm exige uma abertura após o ataque.
 const UI = preload("res://scripts/ui/ui_theme.gd")
-const TIPS := [
-    "Atraia raízes para perto dela e saia do círculo. Os espinhos ficam no chão.",
-    "Mire no cristal aceso. Saia da linha do reflexo!",
-    "Pule contra a ressaca. Golpes no ar causam dano dobrado.",
-    "Desvie dos três martelos. Quando o peito abrir, acerte o núcleo.",
-    "Dois golpes durante o sopro apagam a chama. Desvie das brasas.",
-    "Obedeça à ordem antes do fim da contagem e desvie da coroa."
-]
+const Book = preload("res://scripts/living/descent.gd")
 const ORDERS := ["Aproxime-se a menos de 2,4 blocos", "Afaste-se mais de 2,6 blocos", "Pule no fim da contagem"]
 const COLORS := ["b2fb74","ffc2ff","75ecff","7afcff","ffa05b","ffdc80"]
 const FACETS := [Vector3(-.69,1.4,-.45),Vector3(0,1.96,-.4),Vector3(.69,1.4,-.45)]
@@ -218,7 +211,7 @@ func _physics_process(delta: float) -> void:
         fields.clear()
         return
     var feet: Vector3 = player.global_position
-    var hint: String = TIPS[kind]
+    var hint: String = tr(Book.DATA.pages[kind+1].tip)
     _notice -= delta
     cooldown -= delta
     if token != null:

@@ -40,7 +40,7 @@ export function geometry({v,i,uv}){
     return g;
 }
 
-function build(scene){
+export function build(scene){
     const root=new T.Group(),body=new T.Group(),material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
     const painted=guardianMaterial(),parts={};
     for(const [key,value] of Object.entries(model.meshes))parts[key]=geometry(value);
