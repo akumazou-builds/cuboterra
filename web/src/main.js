@@ -38,7 +38,7 @@ function paintIcons(size) {
     document.documentElement.style.setProperty('--atlas','url("'+atlases[size]+'")');
     document.documentElement.style.setProperty('--extra','url("'+EXTRA_STRIP[size]+'")');
 }
-const settings=['extended','wave','life','cutout','canopy_light','leaf_wind','wind','animals','reflect','coast','skyLamps','motion','sails'];
+const settings=['wave','life','cutout','canopy_light','leaf_wind','wind','animals','reflect','coast','skyLamps','motion','sails'];
 let stopped=false;
 function fail(message) {
     stopped=true;
@@ -110,7 +110,8 @@ async function boot() {
     const key=saveKey(query.get('slot')||'1',demo);
     let saved,readonly=false;
     try{saved=readSave(key)}catch{readonly=true}
-    const world=createWorld(stage,fail,saved?.edits,saved?.axes);
+    const biomeChunks=saved?(saved.biomeChunks??0):(query.get('biomes')==='64'?64:32);
+    const world=createWorld(stage,fail,saved?.edits,saved?.axes,biomeChunks);
     const sounds=nature(camera,world,$('sounds'));
     stage.cue=sounds.cue;
     document.addEventListener('visibilitychange',()=>sounds.pause(paused));
@@ -136,7 +137,7 @@ async function boot() {
         if(!playing)return;
         try{
             if(readonly)throw Error();
-            writeSave(key,{...state,collected:collecting,placed,seed:121126,version:1,slots,selected,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
+            writeSave(key,{...state,biomeChunks,collected:collecting,placed,seed:121126,version:1,slots,selected,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
                 location,flying:player.flying,free:[...market.creative],edits:[...world.edits],axes:[...world.axes],stalls:market.stalls,
                 villagers:actors.residents.map(v=>v.toArray()),enemies:game.enemies(),archers:game.archers()});
             if(manual)$('save').textContent=tr('Jogo salvo.');
@@ -146,8 +147,30 @@ async function boot() {
     document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
     $('save').onclick=()=>save(true);
     $('worldSlot').value=query.get('slot')||'1';
-    $('worldSlot').onchange=()=>{save();query.set('slot',$('worldSlot').value);window.location.search=query.toString()};
+    function openSlot(slot,size){
+        save();
+        query.set('slot',slot);
+        query.set('biomes',size);
+        window.location.search=query.toString();
+    }
+    // Os três espaços são independentes. Criar só pode usar um espaço vazio.
+    function emptySlot(){
+        try {
+            return ['1','2','3'].find(i=>saveKey(i,demo)!==key&&localStorage.getItem(saveKey(i,demo))===null);
+        }catch{return null}
+    }
+    $('worldSlot').onchange=()=>openSlot($('worldSlot').value,$('newBiomes').value);
+    $('createSlot').onclick=()=>{
+        const free=emptySlot();
+        if(free)openSlot(free,$('newBiomes').value);
+    };
+    $('newSlot').hidden=readonly||!emptySlot();
+    function describeRegions(){
+        $('biomeInfo').textContent=biomeChunks?tr('Tamanho dos biomas')+' · '+tr(biomeChunks===64?'Estendido · 64 chunks':'Normal · 32 chunks'):'';
+    }
+    describeRegions();
     function bag(open,id=0,pos=''){
+        if(open)gear.cancelDraw();
         paused=open;sounds.pause(paused);player.keys.clear();$('inventory').hidden=!open;
         $('creativeItems').hidden=!open||!state.creative||id!==0;
         $('clearPrompt').hidden=true;
@@ -219,6 +242,7 @@ async function boot() {
         notice=setTimeout(()=>$('notice').hidden=true,1450);
     }
     function select(index){
+        if(selected!==(index+9)%9)gear.cancelDraw();
         selected=(index+9)%9;
         refreshBag();
     }
@@ -240,8 +264,7 @@ async function boot() {
     refreshBag();
     function options() {
         for(const setting of settings) {
-            if(setting==='extended')world.setHorizon($(setting).checked);
-            else if (setting==='life') activeLife=$('life').checked;
+            if (setting==='life') activeLife=$('life').checked;
             else if (uniforms[setting]) uniforms[setting].value=$(setting).checked;
             try { localStorage.setItem('cuboterra.web.'+setting,String($(setting).checked)); } catch {}
         }
@@ -249,10 +272,21 @@ async function boot() {
     for(const key of settings) {
         try {
             const stored=localStorage.getItem('cuboterra.web.'+key);
-            $(key).checked=key==='extended'?stored==='true':stored!=='false';
+            $(key).checked=stored!=='false';
         } catch {}
         $(key).onchange=options;
     }
+    const distance=$('horizonChunks'), rangeKey='cuboterra.web.horizonChunks';
+    try{
+        distance.value=localStorage.getItem(rangeKey)??(localStorage.getItem('cuboterra.web.extended')==='true'?64:32);
+    }catch{}
+    distance.oninput=()=>{$('rangeValue').value=tr('%d chunks').replace('%d',distance.value)};
+    distance.onchange=()=>{
+        distance.oninput();
+        world.setHorizon(distance.valueAsNumber);
+        try{localStorage.setItem(rangeKey,distance.value)}catch{}
+    };
+    distance.onchange();
     options();
     function lock() {
         if (document.pointerLockElement===canvas) return;
@@ -270,7 +304,7 @@ async function boot() {
         }));
     }
     function pause(value) {
-        if(value)records();
+        if(value){gear.cancelDraw();records()}
         paused=value;sounds.pause(paused);
         $('pause').hidden=!paused;
         player.keys.clear();
@@ -294,7 +328,7 @@ async function boot() {
         if (document.pointerLockElement===canvas) select(selected);
         else if (!paused) pause(true);
     });
-    window.addEventListener('blur',()=>player.keys.clear());
+    window.addEventListener('blur',()=>{gear.cancelDraw();player.keys.clear()});
     window.addEventListener('mousemove',e=>{
         if(!paused && document.pointerLockElement===canvas) player.look(e.movementX*.0024,e.movementY*.0024);
     });
@@ -357,9 +391,22 @@ async function boot() {
         if (paused || !playing) return;
         if (document.pointerLockElement!==canvas) return lock();
         if(e.button===2&&slots[36]?.id===371&&actors.focus()<0){game.guard(true);return}
-        if (e.button===0 || e.button===2) interact(e.button===2);
+        if(e.button===2&&slots[selected]?.id===361&&actors.focus()<0&&!player.stunned){
+            if(!state.creative&&!inv.count(362))return say(tr('Flecha')+' × 0');
+            return gear.beginDraw();
+        }
+        if (!gear.drawing&&(e.button===0 || e.button===2)) interact(e.button===2);
     };
-    window.addEventListener('mouseup',()=>game.guard(false));
+    window.addEventListener('mouseup',e=>{
+        if(e.button!==2)return;
+        game.guard(false);
+        if(!gear.drawing)return;
+        gear.releaseDraw();
+        if(!paused&&playing&&!player.stunned&&slots[selected]?.id===361){
+            game.attack(361,selected,player.target());
+            refreshBag();
+        }
+    });
     canvas.onwheel=e=>{if(!paused) select(selected+Math.sign(e.deltaY))};
     window.addEventListener('keydown',e=>{
         if (!playing || e.altKey || e.metaKey) return;
@@ -384,16 +431,16 @@ async function boot() {
         if (k==='Space' || k==='F3' || k.startsWith('Arrow')) e.preventDefault();
         if(e.repeat) return;
         player.keys.add(k);
-        if(k==='KeyJ'){trail.open();return}
+        if(k==='KeyJ'){gear.cancelDraw();trail.open();return}
         const place={KeyI:'ilha',KeyY:'sino',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila',KeyM:'moinho',KeyL:'farol',KeyC:'jardim',KeyP:'enseada'}[k];
         if (place) go(place);
         if (k==='KeyN') {day=!day;state.hour=day?9:21;if(day)market.dawn();say(tr(day?'Amanhecer':'Anoitecer'))}
         if (k==='KeyF') say(tr(player.toggle()?'Voo · Espaço para subir, Shift para descer':'A pé'));
         if (k==='F3') $('debug').hidden=!$('debug').hidden;
         if(k==='KeyE'||k==='KeyB')bag(true);
-        if(k==='KeyK'){inv.transfer(slots[selected]?selected:36,slots[selected]?36:selected);refreshBag()}
+        if(k==='KeyK'){gear.cancelDraw();inv.transfer(slots[selected]?selected:36,slots[selected]?36:selected);refreshBag()}
         if(/^Digit[1-9]$/.test(k))select(Number(k.slice(-1))-1);
-        if(k==='KeyQ')interact(true,true);
+        if(k==='KeyQ'&&!gear.drawing)interact(true,true);
     });
     window.addEventListener('keyup',e=>player.keys.delete(e.code));
     translateUI(()=>{
@@ -401,6 +448,8 @@ async function boot() {
         records();
         $('place').textContent=tr(locations[location][6]);
         refreshBag();
+        describeRegions();
+        distance.oninput();
         if(playing) select(selected);
         coordinates();
     });
@@ -415,7 +464,7 @@ async function boot() {
     let last=performance.now(),stamp=last,frames=0,fps=0;
     function report() {
         const {calls,triangles}=renderer.info.render;
-        return {textureSize,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
+        return {textureSize,biomeChunks,drawing:gear.drawing,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
             demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};
     }

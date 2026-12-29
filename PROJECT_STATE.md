@@ -1,14 +1,22 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Biomas e arco · 29/12/2026
+
+Base local `ce8aa85` em `dev/0.1.5`. A criação solo do Mundo Vivo grava `living_regions = 1` e reutiliza `biome_scale` para regiões de 32 ou 64 chunks. Na Web o campo por espaço é `biomeChunks`. Sem o marcador, a geração antiga continua ativa. As regiões ocupam quadrados centrados numa grade fixa. A seed altera a distribuição de sete biomas. A vila central continua no prado. Cada worker, a recarga de colunas e a superfície distante usam a largura escolhida.
+
+A preferência `video.horizon_chunks` substitui `extended_horizon`. Valores antigos migram para 32 ou 64, e a faixa atual é 32–256. As páginas do Godot cobrem a diagonal. A Web mantém uma grade de 289 × 289 amostras, com espaçamento progressivo ao longe.
+
+O arco de freixo da edição do Dot reutiliza os IDs 361 e 362. A flecha acompanha a corda e a mão de apoio até a soltura. A preparação leva 0,4 s. O tiro tem alcance de até 32 blocos, dano base 5 e intervalo de 0,85 s. A Web recebe as poses pelo exportador do jogo. [Relatório e medições](REGRESSAO_0.1.5_HORIZONTE_ARCO.md).
+
 ## Fase 3 · Jogador e equipamento · 28/12/2026
 
 O corpo, a prévia, as mãos e a pintura continuam no fluxo de aparência do jogador. `tailor.gd` agrupa os detalhes por articulação e usa linhas reservadas da cópia da pele. O capacete cobre o cabelo, o peitoral substitui a gola e as botas cobrem o calçado. As sete famílias compartilham os moldes e usam cores, cristas e ornamentos próprios. A peça na mão reutiliza sua malha vestida.
 
 As ferramentas passam pela forja da classe correspondente. As espadas em queda usam uma silhueta simplificada. O arco e o escudo preservam os geradores articulado e pintável. As superfícies de objetos menores seguem os contornos opacos do desenho. A Web importa malhas e poses do mesmo código via `tools/export_web_gear.gd`. Veja [a regressão](REGRESSAO_0.1.5_FASE_3.md). A seed, os IDs, as regras de combate, os saves e a distância de geração continuam iguais.
 
-## Fase 3 · Horizonte de 64 chunks · 28/12/2026
+## Histórico · Horizonte de 64 chunks · 28/12/2026
 
-A opção global `video.extended_horizon` afeta névoa e páginas do Mundo Vivo. O navegador usa a altura da mesma seed no worker, uma superfície simplificada e preferência local. `wood_axes` guarda índices por chunk no mundo solo. A Web grava `axes` nas edições. Os IDs continuam estáveis. Raul é o quarto registro do mercado. `rabbit.json` e `burner.json` contêm peças e cores nos dois motores. O balão exige alimentação manual nos dois modos.
+A opção global anterior `video.extended_horizon` afetava névoa e páginas do Mundo Vivo. O navegador usa a altura da mesma seed no worker, uma superfície simplificada e preferência local. `wood_axes` guarda índices por chunk no mundo solo. A Web grava `axes` nas edições. Os IDs continuam estáveis. Raul é o quarto registro do mercado. `rabbit.json` e `burner.json` contêm peças e cores nos dois motores. O balão exige alimentação manual nos dois modos.
 
 [Validação desta correção](REGRESSAO_0.1.5_64_CHUNKS.md).
 

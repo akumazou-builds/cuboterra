@@ -1,7 +1,8 @@
-import { generate, MIN_Y, height, SEA } from './terrain.js';
+import { generate, MIN_Y, height, SEA, regionAt } from './terrain.js';
 import { mesh } from './mesh.js';
 import { key } from './blocks.js';
 
+let biomeChunks=0;
 const cache=new Map(), edits=new Map();
 function change(chunk,i,id,axis) {
     if(axis)(chunk.axes??=new Map()).set(i,axis);
@@ -16,7 +17,7 @@ function get(x,z) {
     const k=key(x,z);
     let chunk=cache.get(k);
     if (!chunk) {
-        chunk=generate(x,z,121126);
+        chunk=generate(x,z,121126,biomeChunks);
         edits.get(k)?.forEach(([id,axis],i)=>change(chunk,i,id,axis));
         cache.set(k,chunk);
     }
@@ -24,18 +25,28 @@ function get(x,z) {
 }
 onmessage=({data})=>{
     const {x,z,k,band}=data;
+    if(data.type==='biomes'){
+        biomeChunks=data.chunks;
+        return;
+    }
     if(data.type==='horizon'){
-        // Uma amostra a cada oito blocos. O anel extra permite andar até
-        // o próximo centro sem expor a borda. Nenhuma coluna é simulada.
-        const side=289,step=8,points=new Float32Array(side*side*3);
+        // Grade fixa. Perto do jogador a amostra continua a cada oito
+        // blocos ou menos. Só o passo externo cresce com a distância.
+        const {chunks}=data, extent=chunks*16+128, step=Math.min(8,extent/144);
+        const side=289,points=new Float32Array(side*side*3),climate=new Uint8Array(side*side);
+        const offsets=Int32Array.from({length:side},(_,i)=>{
+            const n=i-144;
+            return Math.round(n*step+Math.sign(n)*Math.max(0,Math.abs(n)-48)*(extent-144*step)/96);
+        });
         let at=0;
-        for(let j=-144;j<=144;j++)for(let i=-144;i<=144;i++){
-            const wx=x+i*step,wz=z+j*step;
+        for(let j=0;j<side;j++)for(let i=0;i<side;i++){
+            const wx=x+offsets[i],wz=z+offsets[j];
+            climate[j*side+i]=regionAt(wx,wz,121126,biomeChunks);
             points[at++]=wx;
-            points[at++]=Math.max(SEA+.875,height(wx,wz)+1);
+            points[at++]=Math.max(SEA+.875,height(wx,wz,121126,biomeChunks)+1);
             points[at++]=wz;
         }
-        postMessage({type:'horizon',x,z,points,side},[points.buffer]);
+        postMessage({type:'horizon',x,z,points,side,chunks,climate},[points.buffer,climate.buffer]);
         return;
     }
     if (data.type==='trim') {

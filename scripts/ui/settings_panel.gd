@@ -353,10 +353,10 @@ func _build_video(box: VBoxContainer) -> void:
     elif Settings.borderless:
         mode_sel = 2
     _row(box, "Modo de tela", _option(["Janela", "Tela cheia", "Janela sem bordas"], mode_sel, _on_mode_selected))
-    var horizon := _option(Settings.HORIZON_MODES, int(Settings.extended_horizon), _on_horizon_selected)
-    horizon.name = "HorizonMode"
+    var horizon := preload("res://scripts/ui/horizon_control.gd").new(Settings.MIN_HORIZON,Settings.MAX_HORIZON,Settings.horizon_chunks)
+    horizon.chosen.connect(_on_horizon_selected)
     _row(box, "Alcance do horizonte", horizon)
-    _note(box, "64 chunks mostram até 1.024 blocos de paisagem. A distância ativa controla os blocos interativos.")
+    _note(box, "De 32 a 256 chunks de paisagem. A distância ativa controla os blocos interativos.")
     _row(box, "Distância ativa (chunks)", _slider("render_distance", 2.0, 16.0, 1.0, "%d", true))
     var samples := HBoxContainer.new()
     samples.add_theme_constant_override("separation",6)
@@ -396,8 +396,10 @@ func _on_fps_limit_selected(index: int) -> void:
     Settings.apply_and_save()
 
 
-func _on_horizon_selected(index: int) -> void:
-    Settings.extended_horizon = index == 1
+func _on_horizon_selected(chunks: int) -> void:
+    if Settings.horizon_chunks == chunks:
+        return
+    Settings.horizon_chunks = chunks
     Settings.apply_and_save()
 
 

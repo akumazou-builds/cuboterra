@@ -30,7 +30,8 @@ function decode([count,base64]){
 function pose(part,values){
     const a=part.matrix.elements;
     for(let i=0;i<12;i++)a[i+Math.floor(i/3)]=values[i]/10000;
-    part.matrix.decompose(part.position,part.quaternion,part.scale);
+    if(part.matrixAutoUpdate)part.matrix.decompose(part.position,part.quaternion,part.scale);
+    part.matrixWorldNeedsUpdate=true;
 }
 
 export function equipment(stage,world,slots){
@@ -78,6 +79,9 @@ export function equipment(stage,world,slots){
     }
     const hands=['R','L'].map((s,i)=>{
         const item=new T.Mesh(), held=new T.Mesh();
+        // A projeção do arco contém cisalhamento. Preservar a base completa
+        // impede que a decomposição em rotação e escala desvie a corda.
+        item.matrixAutoUpdate=held.matrixAutoUpdate=false;
         rig['wrist'+s].add(item);
         rig['grip'+s].add(held);
         return {item,held,view:rig['view'+s],arm:rig['arm'+s],leg:rig['leg'+s],side:1-i*2,id:0,raise:0};
@@ -87,12 +91,23 @@ export function equipment(stage,world,slots){
         const {item,held,side}=hand;
         item.visible=held.visible=!!pattern;
         if(!pattern)return;
-        item.geometry=held.geometry=get(pattern[0]);
+        item.geometry=get(pattern[0]);
+        held.geometry=get(pattern[6]);
         item.material=held.material=materials[pattern[1]?1+pattern[1]:0];
         pose(item,pattern[side>0?2:4]);
         pose(held,pattern[side>0?3:5]);
     }
     let mode=0, swing=0, gait=0, step=0, guard=0, equipped=-1;
+    // Poses relativas aos pulsos, amostradas do jogador pelo exportador Godot.
+    const arrow=new T.Group();
+    for(const [index,t] of data.arrow){
+        const part=new T.Mesh(get(index),materials[0]);
+        pose(part,t);
+        arrow.add(part);
+    }
+    overlay.add(arrow);
+    let drawing=false, draw=0, lastPose=null;
+    function cancelDraw(){drawing=false;draw=0}
     rig.body.visible=false;
     function render(dt,id,blocking){
         if(size!==atlas.image.width/16){
@@ -102,6 +117,15 @@ export function equipment(stage,world,slots){
             map.value=texture(data.pages[size]);
         }
         const off=slots[36]?.id||0;
+        if(id!==361||blocking)cancelDraw();
+        draw=T.MathUtils.clamp(draw+dt*(drawing?2.5:-10),0,1);
+        const stance=id===361&&!blocking&&(!off||drawing||draw>0)
+            ?data.bow[draw>0?1+Math.round(T.MathUtils.smoothstep(draw,.31,1)*14):0]:null;
+        if(lastPose!==stance && lastPose){
+            for(const i in lastPose[1])pose(nodes[i],data.nodes[i][1]);
+            if(!stance)hands[0].frame=-1;
+        }
+        lastPose=stance;
         let mask=0;
         for(let i=0;i<4;i++)if(slots[i+37]?.id===287+i)mask|=1<<i;
         if(mask!==equipped){
@@ -122,7 +146,7 @@ export function equipment(stage,world,slots){
         light.value=Math.max(.54,1-uniforms.depth.value*.36-(1-uniforms.day.value)*.26);
         for(const h of hands){
             const k=h.side, right=k>0, next=right?(id||0):off;
-            const frame=right&&id===361?Math.round(pulse*3):0;
+            const frame=right&&stance?stance[0]:0;
             if(next!==h.id||frame!==h.frame){
                 if(next!==h.id)h.raise=.16;
                 h.frame=frame; h.id=next;
@@ -136,6 +160,15 @@ export function equipment(stage,world,slots){
             h.view.rotation.set(.29+.65*hit,.22*k+.4*hit,-.27*k+.09*walk,'YXZ');
             h.arm.rotation.set((next ? .43 : .05)+.54*walk*k+.86*hit+.82*block,0,k*(mask&2 ? .105 : .06),'YXZ');
             h.leg.rotation.x=-.6*walk*k;
+        }
+        arrow.visible=!!(drawing&&stance?.[4].length);
+        hands[1].held.visible=hands[1].item.visible=!!off&&!stance;
+        if(stance){
+            hands[1].view.visible=true;
+            for(const i in stance[1])pose(nodes[i],stance[1][i]);
+            pose(hands[0].item,stance[2]);
+            pose(hands[0].held,stance[3]);
+            if(arrow.visible)pose(arrow,stance[4]);
         }
         if(mode){
             // Mantém a câmera dos comandos nos olhos. Só a câmera de exibição
@@ -167,5 +200,6 @@ export function equipment(stage,world,slots){
         renderer.render(overlay,lens);
         renderer.autoClear=true;
     }
-    return {render,action(){swing=1},cycle(){mode=(mode+1)%3;return mode}};
+    return {render,cancelDraw,beginDraw(){drawing=true},releaseDraw(){drawing=false},
+        get drawing(){return drawing},action(){swing=1},cycle(){mode=(mode+1)%3;return mode}};
 }

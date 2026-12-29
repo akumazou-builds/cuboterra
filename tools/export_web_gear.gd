@@ -2,6 +2,12 @@ extends SceneTree
 ## Gera o catálogo visual Web com as malhas, atlas e poses do jogo. Executar
 ## em perfil descartável, passando os IDs de web/src/inventory.js depois de --.
 class DisplayWorld extends Node3D:
+    var terrain_revision := 0
+    var portable_light := Vector3.INF
+    var light_level := 1.
+    func sky_exposed(_x,_y,_z) -> bool:
+        return true
+
     var mat_skin := StandardMaterial3D.new()
     var mat_opaque := StandardMaterial3D.new()
 
@@ -12,6 +18,7 @@ var labels := {}
 var slots := {}
 var omit := {}
 var cells := {}
+var bones := []
 
 
 func _initialize() -> void:
@@ -70,6 +77,7 @@ func branch(part: Node3D, parent: int) -> void:
         return
     var code: int = slots.get(part,0)
     var index: int = data.nodes.size()
+    bones.append(part)
     data.nodes.append([parent,transform(part.transform),labels.get(part,""),
         encode(part.mesh) if part is MeshInstance3D else -1,code])
     for child: Node3D in part.get_children():
@@ -87,9 +95,11 @@ func run() -> void:
     var tailor = load("res://scripts/player/tailor.gd")
     load("res://scripts/voxel/texture_atlas.gd").select_size(64)
     player.world = DisplayWorld.new()
-    player.camera = Camera3D.new()
     player.inventory = load("res://scripts/player/inventory.gd").new()
-    player._build_player_model()
+    root.size = Vector2i(1920,1080)
+    root.add_child(player)
+    player.set_physics_process(false)
+    player.camera.fov = 74.
     player.apply_skin(load("res://scripts/player/appearance.gd").defaults())
     player._avatar_head.position.y = player.EYE_STAND
     labels = {player._avatar:"body",player._avatar_head:"head",
@@ -128,6 +138,7 @@ func run() -> void:
     branch(player._avatar,-1)
     branch(player._first_person_arm,-1)
     branch(player._left_arm,-1)
+    var bow = load("res://scripts/voxel/bow_mesh.gd")
     for key in args[0].split(",",false):
         var id := 257 if key=="8" else int(key)
         var mat: int = items.armor_piece(id)+1
@@ -138,13 +149,14 @@ func run() -> void:
         var off: MeshInstance3D = player._left_world_item
         player._pose_item(id,right,held,1.)
         player._pose_item(id,left,off,-1.)
-        for step in (4 if id==361 else 1):
+        for step in (bow.POSE_COUNT if id==361 else 1):
             if step>0:
-                player._apply_bow_draw(right,held,1.,step/3.)
-                player._apply_bow_draw(left,off,-1.,step/3.)
+                player._apply_bow_draw(right,held,1.,float(step)/(bow.POSE_COUNT-1))
+                player._apply_bow_draw(left,off,-1.,float(step)/(bow.POSE_COUNT-1))
             frame.append([encode(right.mesh,mat==0),mat,transform(right.transform),transform(held.transform),
-                transform(left.transform),transform(off.transform)])
+                transform(left.transform),transform(off.transform),encode(held.mesh,mat==0)])
         data.items[key] = frame
+    bow_animation(player,bow)
     var atlas = load("res://scripts/voxel/texture_atlas.gd")
     assert(cells.size()<=128)
     data.pages = {}
@@ -162,6 +174,39 @@ func run() -> void:
     print("WEB GEAR ",data.items.size()," items, ",data.nodes.size()," parts, ",data.meshes.size()," meshes")
     out.close()
     player.world.free()
-    player.camera.free()
     player.free()
     quit()
+
+# Amostra o mesmo movimento do jogador nas duas câmeras. Grava só as
+# articulações que mudam, relativas aos pulsos fixos do catálogo Web.
+func bow_animation(player, bow) -> void:
+    player.frozen = false
+    player.input_enabled = true
+    player.set_held_item(361)
+    player.set_left_item(0)
+    player._avatar.show()
+    player._animate_player(.5)
+    data.bow = []
+    data.arrow = []
+    for part in player._bow_view_arrow.get_children():
+        data.arrow.append([encode(part.mesh,true),transform(part.transform)])
+    for frame in bow.POSE_COUNT:
+        var pull: float = float(frame)/(bow.POSE_COUNT-1)
+        player.set_bow_draw(0.31 + 0.69*pull if frame else 0.,false)
+        player.camera_view = 0
+        player._animate_player(1./60.)
+        player._update_camera()
+        var view := transform(player._wrist.global_transform.affine_inverse()*player._held_first_person.global_transform)
+        var arrow := transform(player._bow_view_arrow.transform) if player._bow_view_nocked else []
+        player.camera_view = 2
+        player._animate_player(1./60.)
+        var held := transform(player._avatar_wrist.global_transform.affine_inverse()*player._held_world.global_transform)
+        var changes := {}
+        for i in bones.size():
+            var bone = bones[i]
+            if bone == player._avatar or bone == player._avatar_head or bone in player._avatar_legs:
+                continue
+            var t := transform(bone.transform)
+            if t != data.nodes[i][1]:
+                changes[str(i)] = t
+        data.bow.append([roundi(player._bow_visual_pull*(bow.POSE_COUNT-1)),changes,view,held,arrow])

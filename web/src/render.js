@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 const shared = {
-    horizonEnd:{value:248},mirrorPass:{value:false},
+    horizonEnd:{value:512},mirrorPass:{value:false},
     leaf_wind:{value:true},canopy_light:{value:true},clock:{value:0},day:{value:1},cutout:{value:true},wave:{value:true},heldTorch:{value:false},
     depth:{value:0},waterline:{value:0},wind:{value:true},cloudTime:{value:0},demoFill:{value:false},
     lamps:{value:Array.from({length:6},()=>new T.Vector3())},count:{value:0}
@@ -135,21 +135,21 @@ export function createStage(canvas,atlasImage,mask) {
     }
     let panorama;
     function horizon(data){
-        if(!data){
-            if(!panorama)return;
-            scene.remove(panorama);
-            panorama.geometry.dispose();panorama.material.dispose();panorama=null;
-            camera.far=410;shared.horizonEnd.value=248;camera.updateProjectionMatrix();
-            return;
+        const end=data.chunks*16;
+        if(shared.horizonEnd.value!==end||!panorama){
+            shared.horizonEnd.value=end;
+            camera.far=end+450;
+            camera.updateProjectionMatrix();
         }
         if(panorama){
             const g=panorama.geometry;
             g.attributes.position.array.set(data.points);
             g.attributes.position.needsUpdate=true;
+            g.attributes.climate.array.set(data.climate);
+            g.attributes.climate.needsUpdate=true;
             g.computeBoundingSphere();
             return;
         }
-        camera.far=1500;shared.horizonEnd.value=1024;camera.updateProjectionMatrix();
         const {side,points}=data,geo=new T.BufferGeometry();
         const index=new Uint32Array((side-1)**2*6);
         let n=0;
@@ -160,21 +160,27 @@ export function createStage(canvas,atlasImage,mask) {
         }
         geo.setIndex(new T.BufferAttribute(index,1));
         geo.setAttribute('position',new T.BufferAttribute(points,3));
+        geo.setAttribute('climate',new T.BufferAttribute(data.climate,1));
         const mat=new T.ShaderMaterial({uniforms:shared,
             vertexShader:`varying vec3 wp;
+                attribute float climate;
+                varying vec3 biomeTint;
                 void main(){
                     wp=position;
+                    biomeTint=climate==3.?vec3(.83,.71,.44):climate==5.?vec3(.87,.92,1.):
+                        climate==8.?vec3(.59,.45,.34):climate==2.?vec3(.13,.32,.15):vec3(.27,.48,.19);
                     // Rebaixar a borda por baixo dos chunks detalhados.
                     wp.y-=42.*(1.-smoothstep(205.,270.,distance(wp.xz,cameraPosition.xz)));
                     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
                 }`,
             fragmentShader:atmosphere+`varying vec3 wp;
+                varying vec3 biomeTint;
                 void main(){
                     vec3 ray=wp-cameraPosition;
                     float dist=length(vec3(ray.x,clamp(ray.y,-96.,96.),ray.z));
                     vec3 normal=normalize(cross(dFdx(wp),dFdy(wp)));
                     float light=.78+.22*dot(normal,sun);
-                    vec3 ground=mix(vec3(.27,.48,.19),vec3(.41,.36,.32),smoothstep(82.,126.,wp.y));
+                    vec3 ground=mix(biomeTint,vec3(.41,.36,.32),smoothstep(82.,126.,wp.y));
                     ground=mix(ground,vec3(.93,.95,1.),smoothstep(126.,149.,wp.y));
                     vec3 col=wp.y<56.94?vec3(.12,.47,.61):ground*light;
                     col*=mix(.23,1.,day);

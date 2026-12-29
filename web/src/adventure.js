@@ -46,7 +46,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
     function attack(id,slot,hit){
         camera.getWorldDirection(dir);
         const bow=id===361;
-        let best=bow?36:4,target;
+        let best=bow?32:4,target;
         const boss=bell.target()||realms.target();
         for(const m of boss?[...enemies,boss]:enemies){
             const point=m.weak?.();
@@ -61,12 +61,13 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
             if(d<0||d>best||v.lengthSq()-d*d>(m===boss?.86:.47))continue;
             if(clearShot(p,v.add(p))){target=m;best=d}
         }
-        if(!target)return false;
+        if(!target&&!bow)return false;
         if(charge>0)return true;
-        if(bow&&!inv.take(362)){say(tr('Flecha')+' × 0');return true}
-        charge=bow?.7:.36;
-        const damage=({276:4,277:5,278:6,361:8})[id]||2;
-        inv.use(slot,true);
+        if(bow&&!state.creative&&!inv.take(362)){say(tr('Flecha')+' × 0');return true}
+        charge=bow?.85:.36;
+        const damage=({276:4,277:5,278:6,361:5})[id]||2;
+        if(!state.creative)inv.use(slot,true);
+        if(!target)return true;
         if(target===boss){boss.hurt(damage);return true}
         target.hp-=damage;target.hit=.16;target.draw=0;
         if(target.hp<=0){clear(target,true);const loot=target.archer?362:263;if(inv.add(loot))say('+1 '+tr(names[loot]))}

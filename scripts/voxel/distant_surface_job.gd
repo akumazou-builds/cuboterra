@@ -34,6 +34,7 @@ static var STONE_WALL: Array[Color] = [
 
 
 const Living = preload("res://scripts/living/terrain.gd")
+var region_chunks := 0
 var living := false
 var _sea := Terrain.SEA_LEVEL
 
@@ -165,7 +166,7 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
     if spacing == 1 or living:
         samples.resize(stride * stride)
     var gen := Terrain.new(seed_value, biome_scale, legacy_layout, 0, 0, enchanter_layout, farm_water_layout)
-    var live := Living.new() if living else null
+    var live := Living.new(region_chunks) if living else null
     _sea = Living.SEA if living else Terrain.SEA_LEVEL
     var maps := {}
     var town := {} if living else Villages.plan(gen, Vector2i(key.x, key.z))
@@ -196,6 +197,8 @@ func build(key: Vector3i, seed_value: int, results: RefCounted, biome_scale: flo
                 col = Vector2i(live.height(wx,wz,seed_value),Ids.BIOME_MEADOW)
             else:
                 col = gen.column(wx,wz)
+            if living and region_chunks>0:
+                col.y = Living.region_at(wx,wz,seed_value,region_chunks)
             var i := x + row
             if not samples.is_empty():
                 samples[i] = (col.y << 8) | col.x

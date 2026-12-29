@@ -53,7 +53,26 @@ function noise(x, z, scale, seed) {
         smooth(v - b)) / 2147483648 - 1;
 }
 
-export function height(x, z, seed = DEFAULT_SEED) {
+// Mesma grade de regiões e mesmas direções de variação de living/terrain.gd.
+// A região central conserva a vila e a entrada da mina em ambas as escalas.
+const MEADOW=9, DESERT=3, CHERRY=8, SNOWY=5, DENSE=2;
+const REGIONS=[MEADOW,1,DESERT,CHERRY,SNOWY,DENSE,0];
+const LIFT=[-3,2,5,7,0,18,0,0,4,0], FOREST_BIAS=[-79,44,91,-256,0,-32,0,0,33,0];
+export function regionAt(x,z,seed,chunks){
+    if(!chunks)return MEADOW;
+    const span=chunks*16, rx=Math.floor((x+span/2)/span), rz=Math.floor((z+span/2)/span);
+    if(rx===0&&rz===0)return MEADOW;
+    const jitter=(hash(rx,rz,seed+617)&1)-(hash(0,0,seed+617)&1);
+    return REGIONS[((2*rx+4*rz+jitter)%7+7)%7];
+}
+function lift(x,z,biome,chunks){
+    if(biome===MEADOW)return 0;
+    const span=chunks*16,u=(x+span/2)&(span-1),v=(z+span/2)&(span-1);
+    const edge=Math.min(64,u,v,span-1-Math.max(u,v));
+    return (LIFT[biome]*edge+32)>>6;
+}
+
+export function height(x, z, seed = DEFAULT_SEED, chunks=0) {
     const hills = noise(x, z, 60, seed + 1);
     const ridge = Math.abs(noise(x, z, 38, seed + 2));
     const peaks = clamp(noise(x, z, 135, seed + 3) * 1.6 - 0.12);
@@ -95,7 +114,7 @@ export function height(x, z, seed = DEFAULT_SEED) {
     }
     const edge = Math.max(Math.abs(x - 8) - 16, Math.abs(z - 35) - 13);
     if (edge < 6) y = mix(64, y, smooth(clamp(edge / 6)));
-    return Math.round(y);
+    return Math.round(y)+lift(x,z,regionAt(x,z,seed,chunks),chunks);
 }
 
 function mineral(y, h) {
@@ -325,7 +344,7 @@ function tree(blocks, top, X, Z, y, h, trunk) {
     if (cherry) disk(-dx, high + 2, -dz, 1);
 }
 
-function forest(blocks, top, x0, z0, seed) {
+function forest(blocks, top, x0, z0, seed, chunks) {
     // Galho de três blocos mais dois de copa.
     for (let gz = Math.floor((z0 - 5) / 6); gz <= Math.floor((z0 + 20) / 6); gz++) {
         for (let gx = Math.floor((x0 - 5) / 6); gx <= Math.floor((x0 + 20) / 6); gx++) {
@@ -339,12 +358,18 @@ function forest(blocks, top, x0, z0, seed) {
             const lookout = gx === 6 && (gz === 0 || gz === 3);
             const islet = gx === 12 && gz === 5;
             if (x >= 29 && x <= 48 && z >= -2 && z <= 24 && !lookout) continue;
+            const biome=regionAt(x,z,seed,chunks);
+            if(biome===DESERT)continue;
             const edge = dx <= 15 && z >= -12 && z <= 0;
-            if (!lookout && !islet && ((h >>> 6) & 255) > (edge ? 144 : 105 + 115 * noise(x, z, 31, seed + 22))) continue;
-            const y = height(x, z, seed);
+            if (!lookout && !islet && ((h >>> 6) & 255) > (edge ? 144 : 105 + FOREST_BIAS[biome] + 115 * noise(x, z, 31, seed + 22))) continue;
+            const y = height(x, z, seed, chunks);
             if (y <= SEA + 1 || y > 112) continue;
-            const pine = lookout ? gz === 3 : y > 87 || ((h >>> 15) & 7) === 0;
-            const cherry = lookout || islet || (x < 0 && x >= -8 && z >= -6 && z <= 1) || (h >>> 29) === 0;
+            let pine = lookout ? gz === 3 : y > 87 || ((h >>> 15) & 7) === 0;
+            let cherry = lookout || islet || (x < 0 && x >= -8 && z >= -6 && z <= 1) || (h >>> 29) === 0;
+            if(biome!==MEADOW){
+                pine=biome===SNOWY || (biome===DENSE && (h&4)!==0);
+                cherry=biome===CHERRY;
+            }
             tree(blocks, top, x - x0, z - z0, y, h, pine ? PINE : cherry ? CHERRY_LOG : OAK);
         }
     }
@@ -426,13 +451,14 @@ function structures(blocks, top, x0, z0) {
     }
 }
 
-export function generate(cx, cz, seed = DEFAULT_SEED) {
+export function generate(cx, cz, seed = DEFAULT_SEED, chunks=0) {
+    const biome=regionAt(cx*16,cz*16,seed,chunks);
     const x0 = cx * 16, z0 = cz * 16;
     const blocks = new Uint8Array((MAX_Y - MIN_Y + 1) * 256);
     const top = new Int16Array(256), ground = new Int16Array(256), floor = new Int16Array(256);
     let low = MAX_Y, high = MIN_Y;
     for (let c = 0; c < 256; c++) {
-        const h = height(x0 + (c & 15), z0 + (c >> 4), seed);
+        const h = height(x0 + (c & 15), z0 + (c >> 4), seed, chunks);
         ground[c] = h;
         high = Math.max(high, h);
         low = Math.min(low, h);
@@ -447,9 +473,9 @@ export function generate(cx, cz, seed = DEFAULT_SEED) {
         const shore = y <= SEA + 1;
         const cliff = y > 89 && Math.abs(noise(x, z, 19, seed + 9)) < 0.42;
         blocks[surface] = shore ? (y < SEA - 3 ? GRAVEL : SAND)
-            : y > 111 ? SNOW : cliff ? STONE : GRASS;
+            : biome===DESERT ? SAND : biome===SNOWY || y > 111 ? SNOW : cliff ? STONE : GRASS;
         if (!cliff && y <= 111) {
-            blocks[surface - 256] = blocks[surface - 512] = shore ? SAND : DIRT;
+            blocks[surface - 256] = blocks[surface - 512] = shore || biome===DESERT ? SAND : DIRT;
         }
         for (let Y = y + 1; Y <= SEA; Y++) blocks[(Y - MIN_Y) * 256 + c] = WATER;
         floor[c] = y - 6;
@@ -469,7 +495,7 @@ export function generate(cx, cz, seed = DEFAULT_SEED) {
         }
     }
     veins(blocks, x0, z0, seed, high);
-    forest(blocks, top, x0, z0, seed);
+    forest(blocks, top, x0, z0, seed, chunks);
     structures(blocks, top, x0, z0);
     const plan=plans.get(cx+','+cz);
     if (plan) {

@@ -5,6 +5,7 @@ const Gen = preload("res://scripts/voxel/terrain_generator.gd")
 const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
 const Storage = preload("res://scripts/voxel/chunk_storage.gd")
 const Volume = preload("res://scripts/living/volume.gd")
+var region_chunks := 0
 var living := false
 
 var key: Vector2i = Vector2i.ZERO
@@ -34,7 +35,7 @@ func run() -> void:
     var loaded: bool = false
     if living:
         chunk.living = Volume.new()
-        loaded = chunk.living.load_column(chunk,seed_value,world_dir)
+        loaded = chunk.living.load_column(chunk,seed_value,world_dir,region_chunks)
     elif has_ram_chunk:
         if ram_blocks.size() != Chunk.VOLUME:
             results.push({"type": 0, "key": key, "chunk_id": chunk_id, "invalid_ram": true})

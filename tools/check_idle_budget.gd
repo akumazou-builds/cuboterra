@@ -23,16 +23,14 @@ func _check(ok: bool, note: String) -> void:
 
 func _run() -> void:
     var distant: Script = load("res://scripts/voxel/distant_surface.gd")
-    var edge := 42.0 + pow(4.0 / .66, 2.0)
-    var radius: int = distant.radius_for(edge - .35)
-    var switches := 0
-    for i in range(40):
-        var next: int = distant.radius_with_margin(edge + (.035 if i % 2 == 0 else -.035), radius)
-        switches += int(next != radius)
-        radius = next
-    _check(switches == 0 and radius == 16, "oscilação de ±3,5 cm não gera replanejamentos")
-    radius = distant.radius_with_margin(edge + .35, radius)
-    _check(radius == 17 and distant.radius_with_margin(edge - .35, radius) == 16, "mudança real ainda aumenta e reduz o raio original")
+    _check(distant.radius_for(512.)==4 and distant.radius_for(4096.)==18,
+        "limites de 32 e 256 chunks independem das oscilações verticais")
+    var covered := true
+    for chunks in range(32,257):
+        var reach := chunks*16.
+        var pages: int = distant.radius_for(reach)
+        covered = covered and pages-1 < reach/256.+sqrt(2.) and pages >= reach/256.+sqrt(2.)
+    _check(covered,"todas as distâncias cobrem a diagonal com o menor raio inteiro")
 
     var game := GameFixture.new()
     root.add_child(game)

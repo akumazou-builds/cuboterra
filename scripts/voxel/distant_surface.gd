@@ -302,19 +302,10 @@ func _exit_tree() -> void:
     _jobs.clear()
 
 
-static func radius_for(altitude: float) -> int:
-    return clampi(12 + ceili(sqrt(maxf(0.0, altitude - 42.0)) * 0.66), 12, 28)
-
-
-## Segura o raio dentro de 18 cm do limiar para não refazer centenas
-## de páginas por oscilações pequenas da câmera na altura de transição.
-static func radius_with_margin(altitude: float, previous: int) -> int:
-    var wanted := radius_for(altitude)
-    if previous > 0 and wanted != previous:
-        var margin := 0.18 if wanted > previous else -0.18
-        if radius_for(altitude - margin) == previous:
-            return previous
-    return wanted
+## Páginas de 16 chunks. A diagonal cobre qualquer posição da câmera
+## dentro da página. A névoa usa a distância exata em blocos.
+static func radius_for(blocks: float) -> int:
+    return ceili(blocks/SIZE + sqrt(2.0))
 
 
 func cache_mb() -> float:
@@ -341,11 +332,7 @@ func _process(delta: float) -> void:
     _ahead = world.chunk_priority.travel if world.chunk_priority.fast_travel else Vector2.ZERO
     var center := Vector2i(floori(p.x) >> 8, floori(p.z) >> 8)
     var forward: Vector3 = -camera.global_basis.z
-    # Quatro páginas de raio e a folga diagonal cobrem os 1.024 blocos
-    # mesmo se o jogador estiver no último bloco da página atual.
-    var radius: int = radius_with_margin(p.y, _view_radius)
-    if world.living and (Settings.extended_horizon or Settings.shader_quality > 0):
-        radius = 6 if Settings.extended_horizon else 3
+    var radius := radius_for(Settings.horizon_end)
     if center != _origin or forward.dot(_direction) < 0.985 or radius != _view_radius or absf(camera.fov - _view_fov) > 4.0:
         _origin = center
         _direction = forward
@@ -705,6 +692,7 @@ func _launch(key: Vector3i, urgent: bool, far_job: bool) -> void:
     var worker = Job.new()
     worker.eye = _eye_cell
     worker.living = world.living
+    worker.region_chunks = world.region_chunks
     var task: Callable = worker.build.bind(key, world.seed_value, _results, world.biome_scale,
         world.legacy_biomes, true, int(world.generator.enchanter_layout),
         int(world.generator.farm_water_layout))

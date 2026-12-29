@@ -21,6 +21,7 @@ var _batches := Batches.new()
 var _batch_bytes := 0
 var geometry_revision := 0
 const Volume = preload("res://scripts/living/volume.gd")
+var region_chunks := 0
 var living := false
 # Somente madeira colocada de lado tem metadados. O byte original continua
 # valendo para drops, ferramentas, receitas e geração nos dois motores.
@@ -724,6 +725,7 @@ func _start_gen_job(key: Vector2i, ch) -> void:
     job.chunk_id = ch.get_instance_id()
     job.seed_value = seed_value
     job.living = living
+    job.region_chunks = region_chunks
     job.biome_scale = biome_scale
     job.cave_layout = cave_layout
     job.silent_lakes_layout = generator.silent_lakes_layout
@@ -1156,6 +1158,8 @@ func get_biome(wx: int, wz: int) -> int:
             var overrides: Dictionary = _biome_columns[key]
             if overrides.has(index):
                 return int(overrides[index])
+        if living and region_chunks>0:
+            return Volume.Terrain.region_at(wx,wz,seed_value,region_chunks)
         return generator.column(wx, wz).y
     return ch.biomes[index]
 

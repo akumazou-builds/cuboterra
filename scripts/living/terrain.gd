@@ -9,6 +9,44 @@ const MAX_Y := 511
 const SEA := 56
 const DEFAULT_SEED := 121126
 const VOLUME := (MAX_Y - MIN_Y + 1) * 256
+# A vila fica no centro da primeira região. A borda segue limites de
+# chunks inclusive a oeste e ao norte. Zero conserva o gerador da Brisa.
+const REGIONS := [Ids.BIOME_MEADOW,Ids.BIOME_FOREST,Ids.BIOME_DESERT,
+    Ids.BIOME_CHERRY,Ids.BIOME_SNOWY,Ids.BIOME_DENSE_FOREST,Ids.BIOME_PLAINS]
+const LIFT := [-3,2,5,7,0,18,0,0,4,0]
+const FOREST_BIAS := [-79,44,91,-256,0,-32,0,0,33,0]
+var region_chunks: int
+
+
+func _init(chunks := 0) -> void:
+    region_chunks = chunks
+
+
+static func region_at(x: int, z: int, seed: int, chunks: int) -> int:
+    if chunks==0:
+        return Ids.BIOME_MEADOW
+    var shift := 10 if chunks==64 else 9
+    var half := 1 << (shift-1)
+    var rx := (x+half) >> shift
+    var rz := (z+half) >> shift
+    if rx==0 and rz==0:
+        return Ids.BIOME_MEADOW
+    # Passos 2 e 4 com variação de um índice garantem que duas regiões
+    # vizinhas por uma face nunca se fundam, qualquer que seja a seed.
+    var jitter := (_hash(rx,rz,seed+617)&1)-(_hash(0,0,seed+617)&1)
+    return REGIONS[posmod(2*rx+4*rz+jitter,REGIONS.size())]
+
+
+func _lift(x: int, z: int, biome: int) -> int:
+    if biome==Ids.BIOME_MEADOW:
+        return 0
+    var span := region_chunks*16
+    var u := (x+(span>>1)) & (span-1)
+    var v := (z+(span>>1)) & (span-1)
+    var edge := mini(64,mini(mini(u,v),span-1-maxi(u,v)))
+    return (int(LIFT[biome])*edge+32)>>6
+
+
 const ISLANDS := [
     [91, -17, 34, 24, 33], [106, -10, 20, 13, 21],
     [75, 34, 17, 14, 25], [123, 73, 31, 26, 38],
@@ -114,7 +152,7 @@ func height(x: int, z: int, seed: int = DEFAULT_SEED) -> int:
     var ridge := absf(_noise(x, z, 38, seed + 2))
     var peaks := clampf(_noise(x, z, 135, seed + 3) * 1.6 - 0.12, 0.0, 1.0)
     var detail := _noise(x, z, 14, seed + 4) * 3.4 + _noise(x, z, 6, seed + 5)
-    return _elevation(x, z, hills, ridge, peaks, detail)
+    return _elevation(x, z, hills, ridge, peaks, detail) + _lift(x,z,region_at(x,z,seed,region_chunks))
 
 
 static func _elevation(x: int, z: int, hills: float, ridge: float, peaks: float, detail: float) -> int:
@@ -132,6 +170,7 @@ static func _elevation(x: int, z: int, hills: float, ridge: float, peaks: float,
 func ground_map(cx: int, cz: int, seed: int = DEFAULT_SEED) -> PackedInt32Array:
     var x0 := cx * 16
     var z0 := cz * 16
+    var biome := region_at(x0,z0,seed,region_chunks)
     var hills := _field(x0, z0, 60, seed + 1)
     var ridge := _field(x0, z0, 38, seed + 2)
     var peaks := _field(x0, z0, 135, seed + 3)
@@ -142,6 +181,8 @@ func ground_map(cx: int, cz: int, seed: int = DEFAULT_SEED) -> PackedInt32Array:
     for c in 256:
         var peak := clampf(peaks[c] * 1.6 - 0.12, 0.0, 1.0)
         result[c] = _elevation(x0 + (c & 15), z0 + (c >> 4), hills[c], absf(ridge[c]), peak, coarse[c] * 3.4 + fine[c])
+        if biome!=Ids.BIOME_MEADOW:
+            result[c] += _lift(x0+(c&15),z0+(c>>4),biome)
     return result
 
 
@@ -476,14 +517,20 @@ func _forest(d: Decoration, seed: int) -> void:
             var islet := gx == 12 and gz == 5
             if x >= 29 and x <= 48 and z >= -2 and z <= 24 and not lookout:
                 continue
+            var biome := region_at(x,z,seed,region_chunks)
+            if biome==Ids.BIOME_DESERT:
+                continue
             var edge := dx <= 15 and z >= -12 and z <= 0
-            if not lookout and not islet and ((h >> 6) & 255) > (144.0 if edge else 105.0 + 115.0 * _noise(x, z, 31, seed + 22)):
+            if not lookout and not islet and ((h >> 6) & 255) > (144.0 if edge else 105.0 + FOREST_BIAS[biome] + 115.0 * _noise(x, z, 31, seed + 22)):
                 continue
             var y := height(x, z, seed)
             if y <= SEA + 1 or y > 112:
                 continue
             var pine := gz == 3 if lookout else (y > 87 or ((h >> 15) & 7) == 0)
             var cherry := lookout or islet or (x < 0 and x >= -8 and z >= -6 and z <= 1) or (h >> 29) == 0
+            if biome!=Ids.BIOME_MEADOW:
+                pine = biome==Ids.BIOME_SNOWY or (biome==Ids.BIOME_DENSE_FOREST and (h&4)!=0)
+                cherry = biome==Ids.BIOME_CHERRY
             _tree(d, x, z, y, h, Ids.LOG_PINE if pine else (Ids.CHERRY_LOG if cherry else Ids.LOG_OAK))
 
 
@@ -560,6 +607,7 @@ func generate(cx: int, cz: int, seed: int = DEFAULT_SEED) -> Dictionary:
     var z0 := cz * 16
     var top := PackedInt32Array()
     var ground := ground_map(cx, cz, seed)
+    var biome := region_at(x0,z0,seed,region_chunks)
     var lower := PackedInt32Array()
     top.resize(256)
     lower.resize(256)
@@ -592,10 +640,12 @@ func generate(cx: int, cz: int, seed: int = DEFAULT_SEED) -> Dictionary:
         var cliff := y > 89 and absf(_noise(x, z, 19, seed + 9)) < 0.42
         if shore:
             blocks[surface] = Ids.GRAVEL if y < SEA - 3 else Ids.SAND
+        elif biome==Ids.BIOME_DESERT:
+            blocks[surface] = Ids.SAND
         else:
-            blocks[surface] = Ids.SNOW if y > 111 else (Ids.STONE if cliff else Ids.GRASS)
+            blocks[surface] = Ids.SNOW if biome==Ids.BIOME_SNOWY or y > 111 else (Ids.STONE if cliff else Ids.GRASS)
         if not cliff and y <= 111:
-            blocks[surface - 256] = Ids.SAND if shore else Ids.DIRT
+            blocks[surface - 256] = Ids.SAND if shore or biome==Ids.BIOME_DESERT else Ids.DIRT
             blocks[surface - 512] = blocks[surface - 256]
         for ly in range(y + 1, SEA + 1):
             blocks[(ly - MIN_Y) * 256 + c] = Ids.WATER

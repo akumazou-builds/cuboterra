@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Biomas e horizonte
+
+O primeiro mundo abre em **Normal · 32 chunks**. Na pausa, escolha **Estendido · 64 chunks** em **Mundos salvos** e clique em **Criar mundo**. A criação usa um dos três espaços livres e aparece enquanto houver vaga. A opção de alcance na pausa vai de 32 a 256 chunks. Pressione **V** para a vista aérea.
+
+Com o arco na mão principal e a outra mão vazia, segure o botão direito e solte para disparar. O escudo na outra mão tem prioridade para defender. O exportador traz do Godot os dois modelos de câmera, as 16 poses e a flecha. O Edge usa essas poses e uma volta simplificada ao repouso. [Testes](../REGRESSAO_0.1.5_HORIZONTE_ARCO.md).
+
 ## Mãos, armadura e câmera
 
 Use **K** para transferir o item, **E** para equipar ferro e **F5** para alternar entre primeira pessoa, costas e frente. O corpo usa a aparência padrão do Godot. O motor Web preserva seu próprio catálogo e seu sistema de combate.
@@ -15,7 +21,7 @@ node web/build.mjs
 
 Cada vértice exportado ocupa 12 bytes. A posição usa três inteiros com sinal de 16 bits em décimos de milímetro. As duas coordenadas UV usam inteiros de 16 bits, seguidas da intensidade e um byte reservado. Os índices usam 16 bits. As páginas de equipamentos preservam os espaços de cor e os recortes dos itens fora do atlas compacto do terreno. O ID 8 do navegador representa o carvão carregado pelo jogador e recebe o modelo de carvão do Godot.
 
-Ative **Estendido · 64 chunks** em Efeitos e pressione V para conferir a vista. H leva à vila de Raul, o lenhador. Nos troncos, a face de apoio orienta a madeira. [Medições](../REGRESSAO_0.1.5_64_CHUNKS.md).
+H leva à vila de Raul, o lenhador. Nos troncos, a face de apoio orienta a madeira. [Medições](../REGRESSAO_0.1.5_64_CHUNKS.md).
 
 **Y** leva à chave da mina. Use Q nos altares. Após o primeiro selo, siga para norte, oeste e norte até o Jardim. A campanha compartilha os chunks da vila. [Rota e controles](../README.md).
 

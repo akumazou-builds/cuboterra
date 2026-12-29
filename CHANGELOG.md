@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Horizonte e arco · 29/12/2026
+
+- Biomas de 32 ou 64 chunks na criação solo, com a mesma aventura nos dois tamanhos. Mundos existentes preservam a geração.
+- Horizonte de 32 a 256 chunks, ajustável durante a partida. A Web permite criar um mundo em um espaço vazio na pausa.
+- Restauração do arco de freixo da edição do Dot, da troca de apoio e da flecha encaixada. Soltar dispara. Trocar de mão, de slot ou abrir a mochila cancela a mira. Corrigida a soltura residual em cliques consecutivos.
+- O navegador recebeu as poses do Godot e o alcance, dano e intervalo do tiro. Disparos no vazio também gastam munição em Sobrevivência.
+
 ## 0.1.5 · Fase 3 · Jogador e equipamento · 28/12/2026
 
 - Novo rosto, cabelo em camadas, barba, lenço com broche, capuz dobrado, bolsa, botas, mãos e braçadeiras.

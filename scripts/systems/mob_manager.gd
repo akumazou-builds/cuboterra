@@ -713,26 +713,23 @@ func _new_hostile(at: Vector3, skeleton: bool) -> Node3D:
 
 
 # O dano é resolvido na ação. O traço visual só existe durante o voo.
-static var _trail_mesh: BoxMesh
+const ArrowModel = preload("res://scripts/player/held_consumables.gd")
 
 func trace_shot(origin: Vector3, end: Vector3) -> void:
     if origin.distance_squared_to(end) < 0.01:
         return
-    if _trail_mesh == null:
-        _trail_mesh = BoxMesh.new()
-        _trail_mesh.size = Vector3(.032, .032, .46)
-        var mat := StandardMaterial3D.new()
-        mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-        mat.albedo_color = Color("#ffdf94")
-        _trail_mesh.material = mat
     var trail := MeshInstance3D.new()
-    trail.mesh = _trail_mesh
+    trail.mesh = ArrowModel.mesh_for(Ids.ARROW)
+    trail.material_override = world.mat_opaque
+    trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(trail)
     trail.global_position = origin
     var up := Vector3.RIGHT if absf((end-origin).normalized().y) > .99 else Vector3.UP
     trail.look_at(end, up)
+    trail.rotate_object_local(Vector3.RIGHT,-PI*.5)
+    var impact := end-(end-origin).normalized()*minf(.41,origin.distance_to(end)*.5)
     var tween := trail.create_tween()
-    tween.tween_property(trail, "global_position", end, clampf(origin.distance_to(end)*.015, .07, .36))
+    tween.tween_property(trail, "global_position", impact, clampf(origin.distance_to(end)*.015, .07, .36))
     tween.tween_callback(trail.queue_free)
 
 

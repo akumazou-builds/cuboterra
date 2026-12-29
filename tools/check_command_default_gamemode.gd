@@ -134,6 +134,8 @@ func _exercise(saves: Node, manager: Node) -> bool:
     game = await _wait_scene(WORLD)
     if game == null:
         return false
+    _check(game.world.region_chunks == 64 and game.meta.get("living_regions") == 1,
+        "regiões de 64 chunks sobrevivem à recarga do mundo Estendido")
     _check(game.stats.enabled and not game.player.creative and game.inventory.slots[12].count == 23
         and game.world.get_block(point.x, point.y, point.z) == Ids.PLANKS,
         "real reopen preserves existing survival character and edited source terrain")
@@ -187,10 +189,13 @@ func _exercise(saves: Node, manager: Node) -> bool:
     var create := _button(menu._screens["create"], "Criar mundo")
     if create == null:
         return false
+    menu._rd_slider.value = 3
     create.pressed.emit()
     game = await _wait_scene(WORLD)
     if game == null:
         return false
+    _check(game.world.region_chunks == 64 and game.world.render_distance == 3,
+        "a criação pelo formulário mantém regiões de 64 chunks com distância ativa independente")
     _check(game.world_id != id and game.meta["seed"] == SEED and game.meta["biome_scale"] == 2.0
         and game.meta["mode"] == Ids.MODE_CREATIVE and game.creative and game.player.creative
         and game.interaction.creative and not game.stats.enabled,

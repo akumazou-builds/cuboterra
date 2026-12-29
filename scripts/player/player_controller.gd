@@ -44,6 +44,41 @@ const EYE_SNEAK := 1.27
 const Bow = preload("res://scripts/voxel/bow_mesh.gd")
 const ConsumableMeshes = preload("res://scripts/player/held_consumables.gd")
 const SWING_BOW := 3
+const SWING_CONSUME := 2
+const BOW_VIEW_FLIGHT_SECONDS := 0.12
+const BOW_VIEW_FOLLOW_SECONDS := 0.51
+const BOW_VIEW_REST_SECONDS := 0.76
+const BOW_DRAW_CONTACT_VIEW := Vector3(0.0, 0.0, -0.092)
+const BOW_DRAW_CONTACT_WORLD := Vector3(0.0, -0.085, 0.0)
+var _bow_view_arrow: Node3D
+var _bow_view_nocked := false
+var _bow_view_arrow_flying := false
+var _bow_view_release := false
+var _bow_view_release_time := 0.0
+var _bow_view_last_pose := Transform3D.IDENTITY
+var _bow_view_release_pose := Transform3D.IDENTITY
+var _bow_view_release_arrow := Transform3D.IDENTITY
+var _bow_draw_amount := 0.0
+var _bow_draw_left := false
+var _bow_release_amount := 0.0
+var _bow_release_pose := 0.0
+var _bow_release_peel := 0.0
+var _bow_recoil := 0.0
+var _bow_visual_pull := 0.0
+var _bow_hand_pull := 0.0
+var _bow_draw_pose := 0.0
+var _bow_visual_left := false
+var _bow_source_left := false
+var _bow_aiming := false
+var _bow_handoff := false
+var _bow_handoff_source_left := false
+var _bow_avatar_pose := false
+var _bow_view_draw_side := -1
+var _bow_view_support_side := -1
+var _right_view_sleeve: MeshInstance3D
+var _left_view_sleeve: MeshInstance3D
+var _guard_visual_left := false
+
 const SWING_DURATION := 0.33
 const EQUIP_DURATION := 0.20
 
@@ -405,8 +440,25 @@ func cycle_camera() -> void:
     _update_camera()
 
 
+func set_bow_draw(amount: float, left: bool) -> void:
+    _bow_draw_amount = clampf(amount, 0.0, 1.0)
+    _bow_draw_left = left
+    if _bow_draw_amount <= 0.0 and _bow_view_arrow != null:
+        _bow_view_arrow.hide()
+
+
 func swing_arm(style: int = 0) -> void:
     if _swing <= 0.0:
+        if style == SWING_BOW:
+
+
+            _bow_release_amount = _bow_visual_pull
+            _bow_release_pose = _bow_draw_pose
+            _bow_view_release = camera_view == 0 and _bow_view_nocked and _bow_draw_pose >= 0.86
+            _bow_view_release_time = 0.0
+            if _bow_view_release:
+                _bow_view_release_pose = _bow_view_last_pose
+                _bow_view_release_arrow = _bow_view_arrow.transform
         _swing_left = active_left
         _swing_style = style
         _swing = SWING_DURATION
@@ -450,6 +502,7 @@ func refresh_hand_atlas() -> void:
 func set_held_item(id: int) -> void:
     if id == _held_item_id:
         return
+    _clear_bow_presentation()
     if _held_item_id == Ids.BOW and _swing_style == SWING_BOW and not _swing_left:
         _swing = 0.0
     _held_item_id = id
@@ -460,6 +513,8 @@ func set_held_item(id: int) -> void:
 
 
 func set_active_hand(hand: int) -> void:
+    if active_left != (hand==1):
+        _clear_bow_presentation()
     active_left = hand == 1
     _refresh_left_visibility()
 
@@ -468,20 +523,23 @@ var _interface_hidden := false
 
 
 func set_interface_hidden(hidden: bool) -> void:
+    if hidden:
+        _clear_bow_presentation()
     _interface_hidden = hidden
     _refresh_left_visibility()
 
 
 func _refresh_left_visibility() -> void:
     if _first_person_arm != null:
-        _first_person_arm.visible = not _interface_hidden and not spectator and camera_view == 0 and (_swim_weight>0.0 or not active_left or _held_item_id != Ids.AIR)
+        _first_person_arm.visible = not _interface_hidden and not spectator and camera_view == 0 and (_swim_weight > 0.0 or not active_left or _held_item_id != Ids.AIR or _bow_aiming)
     if _left_arm != null:
-        _left_arm.visible = not _interface_hidden and not spectator and camera_view == 0 and (_swim_weight>0.0 or active_left or _left_id != Ids.AIR)
+        _left_arm.visible = not _interface_hidden and not spectator and camera_view == 0 and (_swim_weight > 0.0 or active_left or _left_id != Ids.AIR or _bow_aiming)
 
 
 func set_left_item(id: int) -> void:
     if _left_id == id:
         return
+    _clear_bow_presentation()
     if _left_id == Ids.BOW and _swing_style == SWING_BOW and _swing_left:
         _swing = 0.0
     _left_id = id
@@ -492,6 +550,9 @@ func set_left_item(id: int) -> void:
 
 
 func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float) -> void:
+    var sleeve := _right_view_sleeve if side>0 else _left_view_sleeve
+    if is_instance_valid(sleeve):
+        _restore_bow_view_sleeve(sleeve,id)
     view.scale = Vector3.ONE
     held.scale = Vector3.ONE
     var piece := ItemDB.armor_piece(id)
@@ -557,11 +618,11 @@ func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float
 
 func _apply_bow_draw(view: MeshInstance3D, held: MeshInstance3D, side: float, pull: float) -> void:
     var step := roundf(pull * (Bow.POSE_COUNT - 1)) / (Bow.POSE_COUNT - 1)
-    var next := Bow.mesh(step)
-    if view.mesh == next:
+    var next_view := Bow.mesh(step, true)
+    if view.mesh == next_view:
         return
-    view.mesh = next
-    held.mesh = next
+    view.mesh = next_view
+    held.mesh = Bow.mesh(step)
     view.transform = Bow.first_person_pose(side, step)
     held.transform = Bow.third_person_pose(side, step)
 
@@ -616,26 +677,36 @@ func _process(delta: float) -> void:
 
 
 func _animate_player(delta: float) -> void:
+    if _bow_avatar_pose:
+        _bow_avatar_pose = false
+        for i in 2:
+            _avatar_arms[i].rotation.y = 0.0
+            _elbows[i].set_bend(0.0, false)
+            _elbows[i].pivot.basis = Basis.IDENTITY
+        _left_world_wrist.basis = Basis.IDENTITY
+        _avatar_wrist.basis = Basis.IDENTITY
+        _left_world_item.show()
+        _held_world.show()
     var speed: float = Vector2(velocity.x, velocity.z).length()
     var riding := is_instance_valid(mount)
     var swimming: bool = _swim_stroke and not frozen and not riding and not seated
-    var was_swimming := _swim_weight>0.0
+    var was_swimming := _swim_weight > 0.0
     if seated or riding:
         _swim_weight = 0.0
         _stride_weight = 0.0
-    _swim_blend = move_toward(_swim_blend,1.0 if swimming else 0.0,delta*5.0)
+    _swim_blend = move_toward(_swim_blend, 1.0 if swimming else 0.0, delta * 5.0)
     if seated or riding:
         _swim_blend = 0.0
-    _swim_weight = smoothstep(0.0,1.0,_swim_blend)
-    if was_swimming != (_swim_weight>0.0):
+    _swim_weight = smoothstep(0.0, 1.0, _swim_blend)
+    if was_swimming != (_swim_weight > 0.0):
         _refresh_left_visibility()
         if was_swimming:
             _swim_depth = 0.0
             for i in 2:
-                _knees[i].set_bend(0.0,false)
-                _elbows[i].set_bend(0.0,false)
+                _knees[i].set_bend(0.0, false)
+                _elbows[i].set_bend(0.0, false)
     if _swim_weight > 0.0:
-        _swim_phase = fposmod(_swim_phase + delta * lerpf(3.7,5.65,clampf(speed/SWIM_SPEED,0.0,1.0)), TAU)
+        _swim_phase = fposmod(_swim_phase + delta * lerpf(3.7, 5.65, clampf(speed / SWIM_SPEED, 0.0, 1.0)), TAU)
     else:
         _swim_phase = 0.0
     var stepping: bool = not riding and not seated and not frozen and not swimming and (body.on_floor or in_water) and speed > 0.08
@@ -643,7 +714,7 @@ func _animate_player(delta: float) -> void:
     _stride_weight = move_toward(_stride_weight, target_weight, delta * 7.0)
     if stepping:
         _stride = fposmod(_stride + speed * delta * 3.1, TAU)
-    # Os relógios continuam avançando com mãos fixas e durante a troca de câmera.
+
     var t: float = 1.0 - _swing / SWING_DURATION
     var equip_progress := _equip_right / EQUIP_DURATION
     var left_equip_progress := _equip_left / EQUIP_DURATION
@@ -652,11 +723,13 @@ func _animate_player(delta: float) -> void:
     _equip_right = maxf(0.0, _equip_right - delta)
     _landing = maxf(0.0, _landing - delta)
     _idle_phase = fposmod(_idle_phase + delta * 2.8, TAU)
-    var guarding := guard_slot>=0 and input_enabled and not frozen and not seated
-    _guard_raise = move_toward(_guard_raise,1.0 if guarding else 0.0,delta*7.0)
-    _guard_hit = maxf(0,_guard_hit-5*delta)
-    var left_guard: bool = _left_id==Ids.SHIELD and (guard_slot==inventory.OFF_HAND or _held_item_id!=Ids.SHIELD)
-    var lift_guard := _guard_raise*(1.0-.2*_guard_hit)
+    var guarding := guard_slot >= 0 and input_enabled and not frozen and not seated
+    _guard_raise = move_toward(_guard_raise, 1.0 if guarding else 0.0, delta * 7.0)
+    _guard_hit = maxf(0, _guard_hit - 5 * delta)
+    var left_guard: bool = _left_id == Ids.SHIELD and (guard_slot == inventory.OFF_HAND or _held_item_id != Ids.SHIELD)
+    if guarding:
+        _guard_visual_left = left_guard
+    var lift_guard := _guard_raise * (1.0 - 0.2 * _guard_hit)
     if camera_view == 0 and not Settings.animate_hands:
         if not _hands_still:
             _hands_still = true
@@ -683,24 +756,60 @@ func _animate_player(delta: float) -> void:
     var bounce := (lift * 0.042 - dip) * motion
     var airborne: bool = not riding and not seated and not frozen and not body.on_floor and not in_water and not flying
     var jump_pose: float = clampf(velocity.y / JUMP_V, -0.35, 1.0) if airborne else 0.0
-    var swing: float = smoothstep(0.10, 0.43, t) * (1.0 - smoothstep(0.49, 1.0, t))
+    var swing: float = smoothstep(0.1, 0.43, t) * (1.0 - smoothstep(0.49, 1.0, t))
     var windup: float = smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.16, 0.31, t))
     var equip: float = smoothstep(0.0, 1.0, equip_progress)
     var left_equip := smoothstep(0.0, 1.0, left_equip_progress)
-    # O retorno das mãos deve durar o mesmo tempo em qualquer taxa de quadros.
+
     _turn_sway *= exp(-8.0 * delta)
     var action_size: float = 1.0 if _swing_style == 0 else 0.62
     var swing_item: int = _left_id if _swing_left else _held_item_id
     var is_bow_swing := _swing_style == SWING_BOW and swing_item == Ids.BOW
-    var bow_pulse := Bow.rebound(t) if is_bow_swing else 0.0
+    var holding_bow := _bow_draw_amount > 0.0 and (_left_id if _bow_draw_left else _held_item_id) == Ids.BOW
+    if _bow_view_release:
+        _bow_view_release_time += delta
+        if (not is_bow_swing or holding_bow or _swing_left != active_left or camera_view != 0
+                or not input_enabled or frozen or spectator or _interface_hidden or seated or riding
+                or swimming or _swim_weight > 0.0 or guard_slot >= 0
+                or _bow_view_release_time >= BOW_VIEW_REST_SECONDS):
+            _bow_view_release = false
+    _bow_source_left = _bow_draw_left if holding_bow else _swing_left
+    _bow_visual_pull = 0.0
+    _bow_hand_pull = 0.0
+    _bow_draw_pose = 0.0
+    _bow_release_peel = 0.0
+    _bow_recoil = 0.0
+    if input_enabled and not frozen and not spectator and not seated and not riding and not swimming and _swim_weight <= 0.0 and guard_slot < 0:
+        if holding_bow:
+
+            _bow_draw_pose = smoothstep(0.015, 0.31, _bow_draw_amount)
+            _bow_visual_pull = smoothstep(0.31, 1.0, _bow_draw_amount)
+            _bow_hand_pull = _bow_visual_pull
+        elif is_bow_swing and (t < 0.91 or _bow_view_release):
+            _bow_visual_pull = _bow_release_amount * (1.0 - smoothstep(0.0, 0.15, t))
+            _bow_hand_pull = _bow_release_amount
+            _bow_recoil = (0.4 + 0.6 * _bow_release_amount) * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.12, 0.56, t))
+            if _bow_view_release:
+                var rest_blend := _bow_view_return()
+                _bow_draw_pose = _bow_release_pose * (1.0 - rest_blend)
+                _bow_release_peel = smoothstep(0.025, 0.15, _bow_view_release_time) * (1.0 - rest_blend)
+            else:
+                _bow_draw_pose = _bow_release_pose * (1.0 - smoothstep(0.1, 0.9, t))
+                _bow_release_peel = smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.28, 0.73, t))
+    _sync_bow_presentation(_bow_draw_pose > 0.0 or _bow_visual_pull > 0.0)
+    _bow_visual_left = not _bow_source_left if _bow_aiming else _swing_left
+    var bow_pulse := _bow_visual_pull
     if is_bow_swing:
         swing = 0.0
         windup = 0.0
-    _pose_bows(bow_pulse)
+    if _held_item_id == Ids.BOW:
+        _apply_bow_draw(_held_first_person, _held_world, -1.0 if _bow_handoff and not _bow_source_left else 1.0, 0.0 if _bow_source_left else bow_pulse)
+    if _left_id == Ids.BOW:
+        _apply_bow_draw(_left_view_item, _left_world_item, 1.0 if _bow_handoff and _bow_source_left else -1.0, bow_pulse if _bow_source_left else 0.0)
     var sword_slash: bool = swing > 0.0 and _swing_style == 0 and ItemDB.tool_type(swing_item) == BlockDB.TOOL_SWORD
     var slash: float = swing if sword_slash else 0.0
     var hit: float = swing * action_size
-    var eat: float = swing if _swing_style == 2 else 0.0
+    var eat: float = swing if _swing_style == SWING_CONSUME else 0.0
 
     var left_eat := eat if _swing_left else 0.0
     var left_hit: float = hit if _swing_left else 0.0
@@ -715,30 +824,57 @@ func _animate_player(delta: float) -> void:
             _blink(delta)
         _avatar_legs[0].rotation.x = 0.78 * stride_angle - 0.25 * jump_pose
         _avatar_legs[1].rotation.x = -0.78 * stride_angle + 0.39 * jump_pose
-        _avatar_arms[0].rotation.x = -0.48 * stride_angle + 0.30 * jump_pose + left_hit * 1.18 - 0.27 * left_windup + (0.42 if _left_id != Ids.AIR else 0.0)
+        _avatar_arms[0].rotation.x = -0.48 * stride_angle + 0.3 * jump_pose + left_hit * 1.18 - 0.27 * left_windup + (0.42 if _left_id != Ids.AIR else 0.0)
         _left_world_wrist.rotation.x = -0.27 * left_hit + 0.23 * left_eat
         var hold: float = 0.42 if _held_item_id != Ids.AIR else 0.0
         _avatar_arms[1].rotation.x = hold + 0.34 * stride_angle + 1.18 * hit - 0.27 * windup + 0.24 * jump_pose
-        _avatar_arms[0 if _swing_left else 1].rotation.x += .45 * bow_pulse
+        _avatar_arms[0 if _bow_visual_left else 1].rotation.x += 0.45 * bow_pulse + 0.085 * _bow_recoil
+
+
+        if _left_id == Ids.BOW or _held_item_id == Ids.BOW:
+            var aim_pitch := clampf(head.rotation.x, -1.32, 1.32)
+            if _left_id == Ids.BOW:
+                _avatar_arms[0].rotation.x += aim_pitch
+            if _held_item_id == Ids.BOW:
+                _avatar_arms[1].rotation.x += aim_pitch
         _avatar_wrist.rotation.x = -0.27 * hit + 0.23 * eat
+
+
+        if not frozen and not riding and not seated and not swimming and _swim_weight <= 0.0:
+            if _left_id != Ids.AIR and (_swing <= 0.0 or not _swing_left) and (_guard_raise <= 0.0 or not _guard_visual_left):
+
+                _avatar_arms[0].rotation.x -= 0.26 * left_equip
+                _left_world_wrist.rotation.x += 0.11 * left_equip
+            if _held_item_id != Ids.AIR and (_swing <= 0.0 or _swing_left) and (_guard_raise <= 0.0 or _guard_visual_left):
+
+                _avatar_arms[1].rotation.x -= 0.26 * equip
+                _avatar_wrist.rotation.x += 0.11 * equip
         if riding:
-            if _left_id == Ids.AIR and left_hit==0.0:
-                _avatar_arms[0].rotation.x = .72
-            if _held_item_id == Ids.AIR and hit==0.0:
-                _avatar_arms[1].rotation.x = .72
-        if _guard_raise>0:
+            if _left_id == Ids.AIR and left_hit == 0.0:
+                _avatar_arms[0].rotation.x = 0.72
+            if _held_item_id == Ids.AIR and hit == 0.0:
+                _avatar_arms[1].rotation.x = 0.72
+        if _guard_raise > 0:
             var idx := 0 if left_guard else 1
-            _avatar_arms[idx].rotation.x = lerpf(_avatar_arms[idx].rotation.x,1.36,lift_guard)
+            _avatar_arms[idx].rotation.x = lerpf(_avatar_arms[idx].rotation.x, 1.36, lift_guard)
         var two_shields := _held_item_id == Ids.SHIELD and _left_id == Ids.SHIELD
-        if _held_item_id==Ids.SHIELD:
+        if _held_item_id == Ids.SHIELD:
             _held_world.rotation.x = -_avatar_arms[1].rotation.x
-            _held_world.position.x = .072 if two_shields else 0.0
-        if _left_id==Ids.SHIELD:
+            _held_world.position.x = 0.072 if two_shields else 0.0
+        if _left_id == Ids.SHIELD:
             _left_world_item.rotation.x = -_avatar_arms[0].rotation.x
-            _left_world_item.position.x = -.072 if two_shields else 0.0
+            _left_world_item.position.x = -0.072 if two_shields else 0.0
         _pose_body(delta, stride_angle, lift, dip, riding)
+        if _held_item_id == Ids.BOW:
+            _present_avatar_bow(_held_world, _left_world_wrist if _bow_handoff and not _bow_source_left else _avatar_wrist,
+                -1.0 if _bow_handoff and not _bow_source_left else 1.0, 0.0 if _bow_source_left else bow_pulse)
+        if _left_id == Ids.BOW:
+            _present_avatar_bow(_left_world_item, _avatar_wrist if _bow_handoff and _bow_source_left else _left_world_wrist,
+                1.0 if _bow_handoff and _bow_source_left else -1.0, bow_pulse if _bow_source_left else 0.0)
+        if _bow_draw_pose > 0.0 and _avatar.visible:
+            _pose_avatar_draw()
         if _swim_weight > 0.0:
-            _crawl(lift_guard,left_guard,hit,left_hit)
+            _crawl(lift_guard, left_guard, hit, left_hit)
         return
 
     var drift := (_turn_sway * 0.25 + Vector2(0.0, sin(_idle_phase) * 0.009)) * motion
@@ -748,7 +884,7 @@ func _animate_player(delta: float) -> void:
     _left_arm_bob = drift + _pose_view_hand(_left_arm, _left_wrist, -1.0, sway, left_hit, left_windup,
         left_eat, left_equip, slash if _swing_left else 0.0)
     if bow_pulse != 0.0:
-        if _swing_left:
+        if _bow_visual_left:
             _left_arm_bob += Vector2(0.07, 0.09) * bow_pulse
         else:
             _arm_bob += Vector2(-0.07, 0.09) * bow_pulse
@@ -756,15 +892,21 @@ func _animate_player(delta: float) -> void:
         var wade := 0.025 * sway * (1.0 - _swim_weight)
         _arm_bob.y += wade
         _left_arm_bob.y -= wade
+    if _held_item_id == Ids.BOW or (_bow_handoff and _bow_source_left):
+        _first_person_arm.rotation.z += 0.17
+        _wrist.rotation.y -= 0.16
+    if _left_id == Ids.BOW or (_bow_handoff and not _bow_source_left):
+        _left_arm.rotation.z -= 0.17
+        _left_wrist.rotation.y += 0.16
     if _swim_weight > 0.0:
         var reach := cos(_swim_phase)
         var sweep := sin(_swim_phase)
-        var amount := motion*_swim_weight
-        _swim_depth = reach*.19*amount
-        _first_person_arm.rotation.x += (.28*reach-.12)*amount
-        _left_arm.rotation.x -= (.28*reach+.12)*amount
-        _arm_bob += Vector2(-reach*.125 + absf(sweep)*.09,reach*.115 - sweep*.065)*amount
-        _left_arm_bob += Vector2(-reach*.125 - absf(sweep)*.09,-reach*.115 + sweep*.065)*amount
+        var amount := motion * _swim_weight
+        _swim_depth = reach * 0.19 * amount
+        _first_person_arm.rotation.x += (0.28 * reach - 0.12) * amount
+        _left_arm.rotation.x -= (0.28 * reach + 0.12) * amount
+        _arm_bob += Vector2(-reach * 0.125 + absf(sweep) * 0.09, reach * 0.115 - sweep * 0.065) * amount
+        _left_arm_bob += Vector2(-reach * 0.125 - absf(sweep) * 0.09, -reach * 0.115 + sweep * 0.065) * amount
     _update_view_guard_and_light(left_guard, lift_guard)
 
 
@@ -850,6 +992,218 @@ func _crawl(guard: float, guard_left: bool, hit: float, left_hit: float) -> void
         _knees[i].set_bend(-(.06+.39*flex)*_swim_weight,true)
 
 
+# Transferência do arco entre os pulsos, apoio da mão e flexão dos cotovelos.
+func _sync_bow_presentation(aiming: bool) -> void:
+    if not aiming:
+        _clear_bow_presentation()
+        return
+    if not _bow_handoff or _bow_handoff_source_left != _bow_source_left:
+        _clear_bow_presentation()
+        _bow_aiming = true
+        _bow_handoff = true
+        _bow_handoff_source_left = _bow_source_left
+        var bow_view := _left_view_item if _bow_source_left else _held_first_person
+        var bow_world := _left_world_item if _bow_source_left else _held_world
+        bow_view.reparent(_wrist if _bow_source_left else _left_wrist, false)
+        bow_world.reparent(_avatar_wrist if _bow_source_left else _left_world_wrist, false)
+        var side := 1.0 if _bow_source_left else -1.0
+        bow_view.transform = Bow.first_person_pose(side)
+        bow_world.transform = Bow.third_person_pose(side)
+    var opposite_view := _held_first_person if _bow_source_left else _left_view_item
+    var opposite_world := _held_world if _bow_source_left else _left_world_item
+    var other_id := _held_item_id if _bow_source_left else _left_id
+    opposite_view.visible = _bow_draw_pose < 0.45 and other_id != Ids.BOW
+    opposite_world.visible = opposite_view.visible
+    _refresh_left_visibility()
+
+
+func _clear_bow_presentation() -> void:
+    if not _bow_handoff:
+        return
+    _bow_aiming = false
+    _bow_handoff = false
+    var was_left := _bow_handoff_source_left
+    var bow_view := _left_view_item if was_left else _held_first_person
+    var bow_world := _left_world_item if was_left else _held_world
+    bow_view.reparent(_left_wrist if was_left else _wrist, false)
+    bow_world.reparent(_left_world_wrist if was_left else _avatar_wrist, false)
+    var side := -1.0 if was_left else 1.0
+    bow_view.transform = Bow.first_person_pose(side)
+    bow_world.transform = Bow.third_person_pose(side)
+    var target_sleeve := _right_view_sleeve if was_left else _left_view_sleeve
+    var target_id := _held_item_id if was_left else _left_id
+    var extension := 0.37 if target_id == Ids.BOW else 0.0
+    target_sleeve.transform = Transform3D(
+        Basis.IDENTITY.scaled(Vector3(0.144, 0.144, 0.3 + extension)),
+        Vector3(0.0, 0.0, extension * 0.5))
+    _held_first_person.show()
+    _held_world.show()
+    _left_view_item.show()
+    _left_world_item.show()
+    _refresh_left_visibility()
+
+
+func _present_avatar_bow(model: MeshInstance3D, wrist: Node3D, side: float, pulse: float) -> void:
+    if _swim_weight > 0.0 or seated or is_instance_valid(mount):
+        model.basis = Bow.third_person_pose(side, pulse).basis
+        return
+
+
+    var yaw := -PI * 0.5 - (0.68 + 0.09 * pulse) * side
+    var carry_lean := -0.32 * side
+    var display_basis := Basis(Vector3.BACK, carry_lean) * Basis(Vector3.UP, yaw)
+
+    var frame := head.global_basis.orthonormalized() * display_basis
+    model.basis = (wrist.global_basis.inverse() * frame).scaled(Vector3.ONE * 1.1)
+
+
+func _bow_limb_basis(direction: Vector3, reference: Vector3) -> Basis:
+    var y := -direction.normalized()
+    var x := reference.cross(y).normalized()
+    if x.length_squared() < 0.001:
+        x = Vector3.UP.cross(y).normalized()
+    if x.length_squared() < 0.001:
+        x = Vector3.RIGHT.cross(y).normalized()
+    return Basis(x, y, x.cross(y))
+
+
+func _bow_avatar_wrist_at(index: int, wrist: Node3D, goal: Vector3, wrist_basis: Basis, aim: Basis) -> void:
+    var arm := _avatar_arms[index]
+    var joint := _elbows[index]
+    var origin := arm.global_position
+    var delta := goal - origin
+    var upper_len := absf(joint.pivot.position.y)
+    var fore_len := absf(wrist.position.y)
+    var distance := clampf(delta.length(), 0.02, upper_len + fore_len - 0.002)
+    var axis := delta.normalized() if delta.length_squared() > 0.0001 else -aim.z
+    var outside := -1.0 if index == 0 else 1.0
+    var bend_hint := aim * Vector3(0.72 * outside, -1.0, 0.1)
+    var bend := (bend_hint - axis * bend_hint.dot(axis)).normalized()
+    if bend.length_squared() < 0.01:
+        bend = axis.cross(aim.z).normalized()
+    var adjacent := (distance * distance + upper_len * upper_len - fore_len * fore_len) / (2.0 * distance)
+    var height := sqrt(maxf(0.0, upper_len * upper_len - adjacent * adjacent))
+    var elbow := origin + axis * adjacent + bend * height
+    var destination := origin + axis * distance
+    var upper_basis := _bow_limb_basis(elbow - origin, aim.z)
+    var fore_basis := _bow_limb_basis(destination - elbow, aim.z)
+    arm.basis = _avatar.global_basis.inverse() * upper_basis
+    joint.set_bend(0.0, true)
+    joint.pivot.basis = upper_basis.inverse() * fore_basis
+    wrist.basis = fore_basis.inverse() * wrist_basis
+
+
+func _pose_avatar_draw() -> void:
+    _bow_avatar_pose = true
+    var side := -1.0 if _bow_visual_left else 1.0
+    var bow_index := 0 if _bow_visual_left else 1
+    var draw_index := 1 - bow_index
+    var bow := _left_world_item if _bow_source_left else _held_world
+    var bow_wrist := _left_world_wrist if _bow_visual_left else _avatar_wrist
+    var draw_wrist := _avatar_wrist if _bow_visual_left else _left_world_wrist
+    var aim := head.global_basis.orthonormalized()
+    var shoulder := _avatar_arms[bow_index].global_position
+
+    var reach_shift := lerpf(-0.015, 0.105, _bow_hand_pull)
+    var bow_wrist_target := shoulder + aim * Vector3(reach_shift * side, 0.015 - 0.018 * _bow_recoil, -0.4 - 0.022 * _bow_recoil)
+
+    bow.position = Bow.third_person_pose(side, _bow_visual_pull).origin
+    var draw_rest := draw_wrist.global_transform
+    var carry := draw_rest * Bow.third_person_pose(-side)
+    var idle_basis := bow.global_basis.orthonormalized()
+    var ready_basis := aim * Basis.from_euler(Vector3(0.0, -PI * 0.5 - 0.77 * side, -0.08 * side))
+    var pose := _bow_draw_pose
+    _bow_avatar_wrist_at(bow_index, bow_wrist, bow_wrist.global_position.lerp(bow_wrist_target, pose), aim, aim)
+    var prop_basis := idle_basis.slerp(ready_basis, pose)
+    bow.basis = (bow_wrist.global_basis.inverse() * prop_basis).scaled(Vector3.ONE * 1.1)
+    if _bow_handoff:
+        bow.global_transform = carry.interpolate_with(bow.global_transform, smoothstep(0.0, 0.7, pose))
+
+    var string_point := bow.global_transform * Bow.string_grip_point(_bow_hand_pull)
+    var fingers_basis := _bow_limb_basis(-prop_basis.x, aim.z)
+    var fingers_target := string_point - fingers_basis * BOW_DRAW_CONTACT_WORLD
+
+    fingers_target += aim * Vector3(-0.045 * side, -0.028, 0.042) * _bow_release_peel
+    fingers_target += aim * Vector3(0.0, -0.025, 0.016) * sin(PI * pose)
+    var hand_reach := smoothstep(0.68, 1.0, pose) if _bow_handoff else pose
+    var draw_basis := draw_rest.basis.orthonormalized().slerp(fingers_basis, hand_reach)
+    var draw_start := draw_rest.origin
+    if _bow_handoff:
+
+        draw_start = bow.global_position - draw_rest.basis * Bow.third_person_pose(-side).origin
+    _bow_avatar_wrist_at(draw_index, draw_wrist, draw_start.lerp(fingers_target, hand_reach), draw_basis, aim)
+
+
+func _reset_view_draw() -> void:
+    var left := _bow_view_draw_side == 0
+    var sleeve := _left_view_sleeve if left else _right_view_sleeve
+    var item := _left_view_item if left else _held_first_person
+    var id := _left_id if left else _held_item_id
+    _restore_bow_view_sleeve(sleeve, id)
+    if not _bow_aiming:
+        item.show()
+    _bow_view_draw_side = -1
+    _refresh_left_visibility()
+
+
+func _restore_bow_view_sleeve(sleeve: MeshInstance3D, id: int) -> void:
+    var extension := 0.37 if id == Ids.BOW else 0.0
+    sleeve.transform = Transform3D(
+        Basis.IDENTITY.scaled(Vector3(0.144, 0.144, 0.3 + extension)),
+        Vector3(0.0, 0.0, extension * 0.5))
+
+
+func _pose_view_draw(view_scale: float, pose: float, source_left: bool, relaxed: float) -> void:
+    if pose <= 0.0 or _interface_hidden or spectator:
+        return
+    var left := source_left
+    _bow_view_draw_side = 0 if left else 1
+    var arm := _left_arm if left else _first_person_arm
+    var sleeve := _left_view_sleeve if left else _right_view_sleeve
+    var wrist := _left_wrist if left else _wrist
+    var bow := _left_view_item if source_left else _held_first_person
+    var side := -1.0 if left else 1.0
+    var hand_pull := _bow_hand_pull
+    if _bow_view_release:
+        hand_pull *= 1.0 - _bow_view_return()
+    var string_point := camera.to_local(bow.global_transform * Bow.string_grip_point(hand_pull, true))
+    var fingers := camera.global_basis.inverse() * -bow.global_basis.x.normalized()
+    var fingers_basis := Basis.looking_at(fingers, Vector3.UP)
+    var magnification := lerpf(1.0, 0.84 * minf(view_scale, 1.0), pose)
+    var fingers_target := string_point - fingers_basis * BOW_DRAW_CONTACT_VIEW * magnification
+    var clear_cord := Vector3(0.053 * side * view_scale, -0.025 * view_scale, 0.041)
+    if _bow_view_release:
+        clear_cord = Vector3(0.058 * side * view_scale, -0.132 * view_scale, 0.038)
+    fingers_target += clear_cord * _bow_release_peel
+    fingers_target += Vector3(0.0, -0.028 * view_scale, 0.015) * sin(PI * pose)
+    fingers_target += Vector3(0.026 * side, -0.052, -0.045) * relaxed
+    var canvas := camera.get_viewport().get_visible_rect()
+    var corner := canvas.position + canvas.size * Vector2(0.5 + 0.53 * side, 1.04)
+    var arm_anchor := camera.to_local(camera.project_position(corner, 0.72))
+    var natural_wrist := arm.transform * wrist.position
+    var natural_basis := (arm.basis * wrist.basis).orthonormalized()
+    var hand_reach := pose
+    if _bow_handoff:
+
+        natural_wrist = camera.to_local(bow.global_position) - natural_basis * Bow.first_person_pose(side).origin * magnification
+        hand_reach = smoothstep(0.68, 1.0, pose)
+    var wrist_center := natural_wrist.lerp(fingers_target, hand_reach)
+    var planned_sleeve := Basis.looking_at(wrist_center - arm_anchor, Vector3.UP)
+    var sleeve_basis := arm.basis.orthonormalized().slerp(planned_sleeve, pose)
+    var wrist_basis := natural_basis.slerp(fingers_basis, hand_reach)
+    var scaled_sleeve := sleeve_basis.scaled(Vector3.ONE * magnification)
+    arm.transform = Transform3D(scaled_sleeve, wrist_center - scaled_sleeve * wrist.position)
+    wrist.basis = sleeve_basis.inverse() * wrist_basis
+
+    var length := maxf(lerpf(0.92, 0.68, pose), wrist_center.distance_to(arm_anchor) / magnification + 0.04)
+
+
+    sleeve.transform = Transform3D(
+        Basis.IDENTITY.scaled(Vector3(0.144, 0.144, length)),
+        Vector3(0.0, 0.0, length * 0.5 - 0.19))
+    arm.visible = true
+
+
 func _pose_body(delta: float, stride: float, lift: float, dip: float, riding: bool) -> void:
     var crouch := sneaking and not riding and not seated and _swim_weight==0.0
     var target := -.26 if crouch else (-.14 * _stride_weight if sprinting else 0.0)
@@ -898,6 +1252,9 @@ func _pose_body(delta: float, stride: float, lift: float, dip: float, riding: bo
         leg.scale.y = 1.0 - bend/.75
         _avatar_arms[i].position.y = 1.34 + breath
         var guard_width := .105 if _armor[1][0].visible else .058
+        var visible_bow := (_left_id if i==0 else _held_item_id)==Ids.BOW and _swim_weight<=0.
+        if visible_bow and not seated and not riding:
+            guard_width = lerpf(.575,.45,_bow_draw_pose)
         _avatar_arms[i].rotation.z = side * (guard_width + absf(stride)*.07 + breath*.9)
     _avatar_head.position.y = (EYE_STAND if riding else head.position.y-offset) + breath*.5
     _avatar_head.rotation = Vector3(clampf(pitch-incline,-.91,1.08),clampf(-yaw,-1.15,1.15),.037*stride)
@@ -911,7 +1268,165 @@ var _camera_origin := Vector3.ZERO
 var _camera_direction := Vector3.ZERO
 
 
+# Projeção da corda no enquadramento, soltura e retorno da flecha.
+func _bow_vertical_roll(aim: Transform3D) -> float:
+    var optical := camera.global_transform.affine_inverse() * aim
+    var tip := Bow.limb_tip_center(_bow_visual_pull)
+    var top := optical.basis * tip
+    var low := optical.basis * Vector3(tip.x, -tip.y, tip.z)
+    var top_depth := -optical.origin.z - top.z
+    var low_depth := -optical.origin.z - low.z
+    if minf(top_depth, low_depth) <= camera.near:
+        return 0.0
+    var ax := top.x / top_depth - low.x / low_depth
+    var ay := top.y / top_depth - low.y / low_depth
+    var center_offset := optical.origin.x * (1.0 / top_depth - 1.0 / low_depth)
+    var span := Vector2(ax, ay).length()
+    if span < 0.0001:
+        return 0.0
+    return clampf(atan2(ax, ay) + asin(clampf(center_offset / span, -1.0, 1.0)), -0.5, 0.5)
+
+
+func _bow_sketch_projection(aim: Transform3D, side: float, relaxed: float = 0.0) -> Basis:
+    var frame := camera.global_basis.orthonormalized()
+    var grip := camera.to_local(aim.origin)
+    var depth := -grip.z
+    if depth <= camera.near:
+        return aim.basis
+    var area := camera.get_viewport().get_visible_rect()
+    var narrow := 1.0 - smoothstep(50.0, 75.0, camera.fov)
+    var wide := smoothstep(75.0, 110.0, camera.fov)
+    var pull := _bow_visual_pull
+    var outer := 0.151 - 0.026 * narrow - 0.028 * wide
+    var nock_x := lerpf(lerpf(0.097, outer, pull), 0.104, relaxed)
+    var nock_y := lerpf(lerpf(0.739, 0.824, pull), 0.675, relaxed)
+    var nock_px := area.position + area.size * Vector2(0.5 + side * nock_x, nock_y)
+    var nock := camera.to_local(camera.project_position(nock_px, clampf(depth * lerpf(0.83, 0.6, pull), 0.5, depth - 0.025)))
+    var point := Bow.string_grip_point(pull, true)
+    var tip := Bow.limb_tip_center(pull, true)
+    var along := (nock - grip) / point.x
+    var chord := grip + along * tip.x
+    var top_px := area.position + area.size * Vector2(0.5 + side * (0.315 - 0.039 * narrow - 0.056 * wide - 0.031 * relaxed),
+        0.163 + 0.034 * narrow + 0.096 * wide + 0.069 * relaxed)
+    var lower_px := area.position + area.size * Vector2(0.5, 0.834 - 0.022 * narrow - 0.011 * wide)
+    var top_ray := frame.inverse() * camera.project_ray_normal(top_px)
+    var low_ray := frame.inverse() * camera.project_ray_normal(lower_px)
+    var slope := low_ray.y / -low_ray.z
+    var divisor := top_ray.y + slope * top_ray.z
+    if absf(divisor) < 0.001:
+        return aim.basis
+    var tip_dist := 2.0 * (chord.y + slope * chord.z) / divisor
+    if tip_dist <= camera.near:
+        return aim.basis
+    var rise := (top_ray * tip_dist - chord) / tip.y
+    var thickness := along.cross(rise).normalized() * aim.basis.z.length()
+    return frame * Basis(along, rise, thickness)
+
+
+func _present_bow_view_arrow(bow: MeshInstance3D) -> void:
+    if _bow_view_arrow == null or _interface_hidden or spectator or frozen or _bow_draw_amount < 0.27:
+        return
+    var nock := camera.to_local(bow.to_global(Bow.string_grip_point(_bow_hand_pull, true)))
+    var grip := camera.to_local(bow.global_position)
+
+
+    var tail_plane := Vector2(nock.x, nock.y)
+    var grip_plane := Vector2(grip.x, grip.y)
+    var toward_tip := clampf(1.0 - grip_plane.dot(tail_plane) / maxf(0.001, tail_plane.length_squared()), 0.5, 0.94)
+    var tip_depth := clampf(-nock.z + (nock.z - grip.z) / toward_tip, -grip.z + 0.075, -grip.z + 0.8)
+    var tip := camera.to_local(camera.project_position(camera.get_viewport().get_visible_rect().get_center(), tip_depth))
+    var shaft := tip - nock
+    if shaft.length_squared() < 0.001:
+        return
+    _bow_view_arrow.transform = Transform3D(
+        Basis.looking_at(shaft, Vector3.UP).scaled_local(Vector3(1.0, 1.0, shaft.length())), nock)
+    _bow_view_nocked = true
+    _bow_view_arrow.show()
+
+
+func _bow_view_return() -> float:
+    return smoothstep(BOW_VIEW_FOLLOW_SECONDS, BOW_VIEW_REST_SECONDS, _bow_view_release_time)
+
+
+func _released_bow_transform(carry: Transform3D, progress: float, ready_stance: bool = false) -> Transform3D:
+    var start := _bow_view_release_pose
+    var rest := camera.global_transform.affine_inverse() * carry
+    if progress <= 0.0:
+        return camera.global_transform * start
+    if ready_stance:
+
+
+        var stable := Basis(start.basis.x.lerp(rest.basis.x, progress),
+            start.basis.y.lerp(rest.basis.y, progress), start.basis.z.lerp(rest.basis.z, progress))
+        return camera.global_transform * Transform3D(stable, start.origin.lerp(rest.origin, progress))
+    var mix_pose := start.interpolate_with(rest, progress)
+    mix_pose.origin.y += 0.032 * sin(PI * progress)
+
+
+    var plain := start.interpolate_with(start, 0.5).basis
+    var blend := mix_pose.basis
+    var residual := 1.0 - progress
+    mix_pose.basis = Basis(
+        blend.x + (start.basis.x - plain.x) * residual,
+        blend.y + (start.basis.y - plain.y) * residual,
+        blend.z + (start.basis.z - plain.z) * residual)
+    return camera.global_transform * mix_pose
+
+
+func _present_bow_arrow_departure() -> void:
+    if not _bow_view_release or _bow_view_release_time >= BOW_VIEW_FLIGHT_SECONDS:
+        return
+    var progress := _bow_view_release_time / BOW_VIEW_FLIGHT_SECONDS
+    var arrow := _bow_view_release_arrow
+
+
+    var distance := 2.7 * (0.3 * progress + 0.7 * progress * progress)
+    arrow.origin += Vector3.FORWARD * distance
+    arrow.origin.x *= 1.0 - smoothstep(0.0, 1.0, progress)
+    arrow.origin.y *= 1.0 - smoothstep(0.0, 1.0, progress)
+    arrow.basis = arrow.basis.scaled_local(Vector3.ONE * (1.0 - 0.88 * smoothstep(0.48, 1.0, progress)))
+    _bow_view_arrow.transform = arrow
+    _bow_view_arrow_flying = true
+    _bow_view_arrow.show()
+
+
+func _build_bow_view_arrow() -> void:
+    _bow_view_arrow = Node3D.new()
+    _bow_view_arrow.name = "NockedArrowView"
+    camera.add_child(_bow_view_arrow)
+    _bow_view_arrow.hide()
+    var surface := _view_material(12)
+    var parts: Array[Array] = [
+        [Vector3(0.023, 0.023, 0.91), Vector3(0.0, 0.0, -0.456), Atlas.SANDSTONE_TOP],
+        [Vector3(0.035, 0.025, 0.062), Vector3(0.0, 0.0, -0.94), Atlas.STONE],
+        [Vector3(0.02, 0.018, 0.035), Vector3(0.0, 0.0, -0.982), Atlas.STONE],
+        [Vector3(0.041, 0.01, 0.105), Vector3(0.0, 0.0, -0.099), Atlas.WOOL],
+        [Vector3(0.01, 0.031, 0.087), Vector3(0.0, 0.011, -0.106), Atlas.WOOL],
+    ]
+    for part in parts:
+        var mesh := _item_mount(_bow_view_arrow, part[1], Vector3.ZERO)
+        mesh.scale = part[0]
+        mesh.mesh = Geo.cube_mesh(part[2], part[2], part[2], 1.0, 0.0)
+        mesh.material_override = surface
+
+
 func _update_camera() -> void:
+    _bow_view_nocked = false
+    _bow_view_arrow_flying = false
+    if _bow_view_arrow != null:
+        _bow_view_arrow.hide()
+    if _bow_view_draw_side != -1:
+        _reset_view_draw()
+    if _bow_view_support_side != -1:
+        var left_support := _bow_view_support_side == 0
+        _restore_bow_view_sleeve(_left_view_sleeve if left_support else _right_view_sleeve,
+            _left_id if left_support else _held_item_id)
+        _bow_view_support_side = -1
+    if not _bow_handoff:
+        if _held_item_id == Ids.BOW:
+            _held_first_person.transform = Bow.first_person_pose(1.0)
+        if _left_id == Ids.BOW:
+            _left_view_item.transform = Bow.first_person_pose(-1.0)
     if _command_camera_following:
         if not _follow_command_target():
             stop_command_spectating()
@@ -923,6 +1438,139 @@ func _update_camera() -> void:
         var view_scale: float = tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(37.5))
         _first_person_arm.position = Vector3((0.48 + _arm_bob.x) * view_scale, (-0.45 + _arm_bob.y) * view_scale, -0.68 - _swim_depth)
         _left_arm.position = Vector3((-0.48 + _left_arm_bob.x) * view_scale, (-0.45 + _left_arm_bob.y) * view_scale, -0.68 + _swim_depth)
+
+
+        var bow_offset := Vector3(0.022 * view_scale, 0.145 * view_scale, -0.13)
+        if _held_item_id == Ids.BOW or (_bow_handoff and _bow_source_left):
+            _first_person_arm.position += bow_offset
+        if _left_id == Ids.BOW or (_bow_handoff and not _bow_source_left):
+            _left_arm.position += Vector3(-bow_offset.x, bow_offset.y, bow_offset.z)
+
+
+        var right_scale := Vector3.ONE
+        var left_scale := Vector3.ONE
+        if camera.fov < 55.0 and (_held_item_id == Ids.SHIELD or _left_id == Ids.SHIELD):
+            var reduction := 0.15 * (1.0 - smoothstep(50.0, 55.0, camera.fov))
+            var lifted := smoothstep(0.0, 0.65, _guard_raise)
+            if _held_item_id == Ids.SHIELD:
+                right_scale *= 1.0 - reduction * (1.0 if _guard_visual_left else 1.0 - lifted)
+            if _left_id == Ids.SHIELD:
+                left_scale *= 1.0 - reduction * (1.0 - lifted if _guard_visual_left else 1.0)
+        if _first_person_arm.scale != right_scale:
+            _first_person_arm.scale = right_scale
+        if _left_arm.scale != left_scale:
+            _left_arm.scale = left_scale
+
+
+        var active_bow := (_left_id if active_left else _held_item_id) == Ids.BOW
+        var other_id := _held_item_id if active_left else _left_id
+        var ready_stance := active_bow and other_id == Ids.AIR and guard_slot < 0 and input_enabled and not frozen and not seated and mount == null and not in_water and not _interface_hidden and not spectator and _swim_weight <= 0.0
+
+
+        var source_left := active_left if ready_stance else _bow_source_left
+        var view_pose := 1.0 if ready_stance else _bow_draw_pose
+        var relaxed := 1.0 - smoothstep(0.0, 0.8, _bow_visual_pull) if ready_stance else 0.0
+        var paired_view := _bow_handoff or ready_stance
+        var rest_bow: MeshInstance3D = null
+        var rest_transform := Transform3D.IDENTITY
+        if view_pose > 0.0 or _bow_recoil > 0.0:
+            var holding_left := not source_left if paired_view else _bow_visual_left
+            var aiming_arm := _left_arm if holding_left else _first_person_arm
+            if ready_stance:
+                aiming_arm.show()
+            var scale_side := -1.0 if holding_left else 1.0
+            aiming_arm.position += Vector3(0.216 * scale_side * view_scale,
+                0.075 * view_scale, -0.23) * view_pose
+            aiming_arm.position.y -= 0.022 * _bow_recoil * view_scale
+            aiming_arm.position.z -= 0.045 * _bow_recoil
+
+
+            var steady := smoothstep(0.75, 1.0, view_pose)
+            var late_sway: float = sin(_stride) * _stride_weight * Settings.view_motion * 0.01
+            var aim_bob_y := (_left_arm_bob if holding_left else _arm_bob).y
+            aiming_arm.position.x -= 0.047 * scale_side * late_sway * steady * 0.78 * view_scale
+            aiming_arm.position.y += (-0.065 + maxf(0.0, 0.085 * _bow_visual_pull - aim_bob_y)) * steady * view_scale
+            aiming_arm.basis = Basis(Vector3.BACK, scale_side * (0.16 * view_pose - 0.09 * late_sway * steady * 0.78)) * aiming_arm.basis
+            aiming_arm.scale *= lerpf(1.0, 0.84 * minf(view_scale, 1.0), view_pose)
+        if paired_view:
+            var source_wrist := _left_wrist if source_left else _wrist
+            var target_wrist := _wrist if source_left else _left_wrist
+            var held_bow := _left_view_item if source_left else _held_first_person
+            var target_sleeve := _right_view_sleeve if source_left else _left_view_sleeve
+            var side_sign := -1.0 if source_left else 1.0
+            var carry := source_wrist.global_transform * Bow.first_person_pose(side_sign)
+            var aim := target_wrist.global_transform * Bow.first_person_pose(-side_sign, _bow_visual_pull)
+
+            var composition := smoothstep(0.3, 0.92, view_pose)
+            var depth := -camera.to_local(aim.origin).z
+            if depth > camera.near:
+                var visible_area := camera.get_viewport().get_visible_rect()
+                var settle_lift := 0.032 * sin(PI * composition) if _bow_draw_amount <= 0.0 else 0.0
+                var grip := visible_area.position + visible_area.size * Vector2(
+                    0.5 + (0.02 + 0.032 * relaxed) * side_sign, 0.554 + 0.096 * relaxed - settle_lift)
+                var shift := (camera.to_local(camera.project_position(grip, depth)) -
+                    camera.to_local(aim.origin)) * composition
+                var holding_arm := _first_person_arm if source_left else _left_arm
+                holding_arm.position += shift
+                aim.origin += camera.global_basis * shift
+
+
+            var aimed_size := lerpf(1.86, 2.04, smoothstep(50.0, 75.0, camera.fov))
+            var late_aim := smoothstep(0.7, 1.0, view_pose)
+            var size := lerpf(1.0, aimed_size, late_aim)
+
+            var limb_height := lerpf(1.0, 1.15, late_aim)
+            aim.basis = aim.basis * Basis.from_scale(Vector3(size, size * limb_height, size))
+            var aim_frame := camera.global_basis.orthonormalized()
+
+
+            var perspective := Basis(Vector3.RIGHT, 0.25 * late_aim)
+            aim.basis = aim_frame * perspective * aim_frame.inverse() * aim.basis
+            var tilt := Basis(Vector3.BACK, _bow_vertical_roll(aim) * late_aim)
+            aim.basis = aim_frame * tilt * aim_frame.inverse() * aim.basis
+            var display := carry.interpolate_with(aim, smoothstep(0.0, 0.7, view_pose))
+            if late_aim > 0.0:
+                var sketch := _bow_sketch_projection(aim, side_sign, relaxed)
+                display.basis = Basis(display.basis.x.lerp(sketch.x, late_aim),
+                    display.basis.y.lerp(sketch.y, late_aim), display.basis.z.lerp(sketch.z, late_aim))
+            if _bow_view_release and _bow_draw_amount <= 0.0:
+                var recovery := _bow_view_return()
+                display = _released_bow_transform(display if ready_stance else carry, recovery, ready_stance)
+                var slack := 1.0 - clampf(_bow_visual_pull / maxf(0.02, _bow_release_amount), 0.0, 1.0)
+                display.basis.y *= 1.0 - 0.036 * slack * (1.0 - recovery)
+                var bracing_arm := _first_person_arm if source_left else _left_arm
+                bracing_arm.position += camera.global_basis.inverse() * (display.origin - aim.origin) * (1.0 - recovery)
+            held_bow.global_transform = display
+            if not _bow_handoff:
+                rest_bow = held_bow
+                rest_transform = display
+            if _bow_draw_amount > 0.0:
+                _bow_view_last_pose = camera.global_transform.affine_inverse() * display
+                _present_bow_view_arrow(held_bow)
+
+
+            target_sleeve.transform = Transform3D(
+                Basis.IDENTITY.scaled(Vector3(0.144, 0.144, 0.88)), Vector3(0, 0, 0.29))
+            var visible_area := camera.get_viewport().get_visible_rect()
+            var lower_corner := visible_area.position + visible_area.size * Vector2(
+                0.5 - 0.38 * side_sign, 1.03)
+            var shoulder := camera.to_local(camera.project_position(lower_corner, 0.84))
+            var end := camera.to_local(target_wrist.global_position)
+            var pointing := (end - shoulder).normalized()
+            end -= pointing * 0.035
+            var width := 0.092 * minf(view_scale, 1.0)
+            var sleeve_basis := Basis.looking_at(pointing, Vector3.UP) * Basis.from_scale(
+                Vector3(width, width, shoulder.distance_to(end)))
+            var crossed_sleeve := camera.global_transform * Transform3D(sleeve_basis, shoulder.lerp(end, 0.5))
+            target_sleeve.global_transform = target_sleeve.global_transform.interpolate_with(crossed_sleeve, composition)
+            _bow_view_support_side = 1 if source_left else 0
+        _pose_view_draw(view_scale, view_pose, source_left, relaxed)
+        if rest_bow != null:
+
+
+            rest_bow.global_transform = rest_transform
+        if _bow_view_arrow != null and not _interface_hidden and input_enabled and not frozen and not spectator:
+            _present_bow_arrow_departure()
         return
     var side: float = 1.0 if camera_view == 1 else -1.0
     var distance: float = 4.0
@@ -1021,6 +1669,7 @@ func _build_player_model() -> void:
     _first_person_arm = Node3D.new()
     camera.add_child(_first_person_arm)
     _box(_first_person_arm, Vector3(0.144, 0.144, 0.30), Vector3.ZERO, Atlas.PLAYER_JACKET, -1, 10)
+    _right_view_sleeve = _first_person_arm.get_child(-1) as MeshInstance3D
     _bracers.append(_trim(_first_person_arm,Tailor.mesh("brace"),Vector3.ZERO,_skin_views.back()))
     _wrist = Node3D.new()
     _wrist.position = Vector3(0, 0, -0.23)
@@ -1035,6 +1684,7 @@ func _build_player_model() -> void:
     camera.add_child(_left_arm)
     _left_arm.hide()
     _box(_left_arm, Vector3(0.144,0.144,0.30), Vector3.ZERO, Atlas.PLAYER_JACKET, -1, 10)
+    _left_view_sleeve = _left_arm.get_child(-1) as MeshInstance3D
     _bracers.append(_trim(_left_arm,Tailor.mesh("brace"),Vector3.ZERO,_skin_views.back()))
     _left_wrist = Node3D.new()
     _left_wrist.position.z = -0.23
@@ -1045,6 +1695,7 @@ func _build_player_model() -> void:
     _left_world_item.material_override = world.mat_opaque
     _left_view_item = _item_mount(_left_wrist, Vector3(-0.018,0.012,-0.02), Vector3(0.12,-0.58,0.22))
     _left_view_item.material_override = _view_material(12)
+    _build_bow_view_arrow()
     apply_skin(Appearance.read_profile())
 
 

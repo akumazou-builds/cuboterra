@@ -383,11 +383,21 @@ func _ray_target():
     return cow
 
 
-func _shot() -> void:
+func _shot(check_draw: bool = false) -> void:
     _mouse(true)
     _check(bool(interaction.get("_use_pending")), "clique físico enfileirou ação real de disparar")
     interaction.call("_physics_process", STEP)
+    if check_draw:
+        var h: int = interaction.active_hand
+        var ammo: int = inventory.count_of(Ids.ARROW)
+        for tick in range(30):
+            interaction.call("_physics_process", STEP)
+            _pose()
+        _check(inventory.count_of(Ids.ARROW) == ammo and held[h].mesh == Bow.mesh(1.0, true)
+            and held[h+2].mesh == Bow.mesh(1.0) and player.get("_bow_view_nocked"),
+            "mão %d arma a flecha sem consumir munição" % h)
     _mouse(false)
+    interaction.call("_physics_process", STEP)
 
 
 func _test_bow() -> void:
@@ -397,6 +407,7 @@ func _test_bow() -> void:
         return
     var wall := Vector3i(0, 101, -4)
     var rest := Bow.mesh(0.0)
+    var view_rest := Bow.mesh(0.0, true)
     var keys := {}
     for frame in range(Bow.POSE_COUNT):
         var sample := Bow.mesh(float(frame) / (Bow.POSE_COUNT - 1))
@@ -405,22 +416,48 @@ func _test_bow() -> void:
             "quadro %d de corda e empunhadura sem faces vazias" % frame)
         keys[sample.get_rid()] = true
     _check(keys.size() == Bow.POSE_COUNT, "quadros de retorno são geometrias distintas/finito")
+    interaction.set_active_hand(0)
+    _equip(Stack.new(Ids.BOW),Stack.new(Ids.ARROW))
+    for cancel in ["slot","troca","mochila"]:
+        await physics_frame
+        _mouse(true)
+        interaction.call("_physics_process",0.41)
+        _pose()
+        _check(player.get("_bow_view_nocked"),"flecha da outra mão na corda antes de cancelar por "+cancel)
+        var original: int = interaction.selected
+        if cancel=="slot":
+            interaction.select((original+1)%9)
+            interaction.select(original)
+        elif cancel=="troca":
+            _switch_hand()
+            _switch_hand()
+        else:
+            current_scene.call("_on_open_ui",0,Vector3i.ZERO)
+            _check(current_scene.get("inv_ui").visible,"mochila aberta durante a mira")
+            current_scene.get("inv_ui").close()
+        _mouse(false)
+        interaction.call("_physics_process",STEP)
+        _pose()
+        _check(inventory.get_stack(inventory.OFF_HAND)!=null and not player.get("_bow_view_nocked")
+            and held[0].mesh==view_rest and not player.get("_bow_handoff"), "cancelou sem disparo por "+cancel)
+    await physics_frame
+    _equip(Stack.new(Ids.BOW),null)
     inventory.add_item(Ids.ARROW, 3)
     for h in range(2):
         interaction.set_active_hand(h)
         _equip(Stack.new(Ids.BOW) if h == 0 else Stack.new(Ids.STICK), Stack.new(Ids.BOW) if h == 1 else Stack.new(Ids.STICK))
         _pose(0.40)
-        _check(held[h].mesh == rest and held[h + 2].mesh == rest, "mão %d partiu do arco sem flexão" % h)
+        _check(held[h].mesh == view_rest and held[h + 2].mesh == rest, "mão %d partiu do arco sem flexão" % h)
         var old: float = cow.hp
         var before: int = inventory.count_of(Ids.ARROW)
         var damage := 5.0
         var child_count: int = mobs.get_child_count()
-        _shot()
+        _shot(true)
         _check(is_equal_approx(cow.hp, old - damage) and inventory.count_of(Ids.ARROW) == before - 1
-            and mobs.get_child_count() > child_count and held[h].mesh == rest,
-            "mão %d: acertou além de 5 blocos, gastou 1 flecha e iniciou traço no primeiro tick ANTES do rig" % h)
+            and mobs.get_child_count() > child_count,
+            "mão %d: acertou além de 5 blocos, gastou 1 flecha e iniciou traço ao soltar" % h)
         _pose()
-        _check(held[h].mesh == Bow.mesh(1.0) and held[h + 2].mesh == Bow.mesh(1.0),
+        _check(held[h].mesh == Bow.mesh(1.0, true) and held[h + 2].mesh == Bow.mesh(1.0),
             "mão %d iniciou formato de rebote nas duas perspectivas" % h)
         _check(_grip_gap(held[h]) < 0.06 and _grip_gap(held[h + 2]) < 0.06,
             "mão %d mantém o grip ao disparar" % h)
@@ -431,18 +468,18 @@ func _test_bow() -> void:
         _switch_hand()
         var next := 1 - h
         _check(interaction.active_hand == next and inventory.get_stack(interaction.active_slot()).id == Ids.BOW
-            and held[h].mesh != Bow.mesh(1.0) and held[next].mesh == rest and held[next + 2].mesh == rest,
+            and held[h].mesh != Bow.mesh(1.0, true) and held[next].mesh == view_rest and held[next + 2].mesh == rest,
             "trocar arco da mão %d durante rebote não transporta o quadro animado" % h)
         _pose()
-        _check(held[next].mesh == rest and held[next + 2].mesh == rest,
+        _check(held[next].mesh == view_rest and held[next + 2].mesh == rest,
             "arco na mão nova não herda o próximo quadro antigo (origem %d)" % h)
         _switch_hand()
         _pose()
-        _check(interaction.active_hand == h and held[h].mesh == rest and held[h + 2].mesh == rest,
+        _check(interaction.active_hand == h and held[h].mesh == view_rest and held[h + 2].mesh == rest,
             "dois comandos K rápidos não ressuscitam o rebote anterior na mão %d" % h)
         _pose(0.40)
         _pose()
-        _check(held[h].mesh == rest and held[h + 2].mesh == rest, "mão %d terminou rebote com mesh em repouso" % h)
+        _check(held[h].mesh == view_rest and held[h + 2].mesh == rest, "mão %d terminou rebote com mesh em repouso" % h)
     _check(await _wait_until(func() -> bool: return Time.get_ticks_msec() >= int(interaction.get("_attack_ready_at")[interaction.active_hand]), 2.0),
         "espera pelo cooldown real")
     _check(world.set_block(wall.x, wall.y, wall.z, Ids.STONE), "parede de fixture está entre jogador e alvo")
@@ -462,7 +499,7 @@ func _test_bow() -> void:
     _shot()
     interaction.message.disconnect(on_message)
     _check(is_equal_approx(cow.hp, unchanged) and inventory.count_of(Ids.ARROW) == 0
-        and held[1].mesh == rest and messages.has(TranslationServer.translate("Sem flechas")),
+        and held[1].mesh == view_rest and messages.has(TranslationServer.translate("Sem flechas")),
         "sem munição não dispara e informa Sem flechas; não fica preso em pose")
     cow.queue_free()
     await process_frame

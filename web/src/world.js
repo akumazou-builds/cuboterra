@@ -2,30 +2,32 @@ import { key, blockIndex } from './blocks.js';
 import { MIN_Y, MAX_Y } from './terrain.js';
 import { distantRegions } from './regions.js';
 
-export function createWorld(stage,fail,saved=[],directions=[]) {
+export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0) {
     const axes=new Map(directions);
     const edits=new Map(saved);
     const url=URL.createObjectURL(new Blob([WORKER_SOURCE],{type:'text/javascript'}));
     const worker=new Worker(url);
     URL.revokeObjectURL(url);
+    worker.postMessage({type:'biomes',chunks:biomeChunks});
     worker.onerror=e=>fail(e.message || 'Falha ao gerar terreno');
     for(const [pos,id] of edits){
         const [x,y,z]=pos.split(',').map(Number);
         worker.postMessage({type:'edit',k:key(x>>4,z>>4),index:blockIndex(x,y,z,MIN_Y),id,axis:axes.get(pos)});
     }
-    let extended=false,waiting=false,hx,hz;
+    let chunksFar=0,waiting=false,hx,hz;
     function queueHorizon(){
-        if(!extended||waiting)return;
+        if(!chunksFar||waiting)return;
         const {x,z}=stage.camera.position;
         if(hx!==undefined&&Math.max(Math.abs(hx-x),Math.abs(hz-z))<112)return;
         waiting=true;
-        worker.postMessage({type:'horizon',x:128*Math.round(x/128),z:128*Math.round(z/128)});
+        worker.postMessage({type:'horizon',chunks:chunksFar,x:128*Math.round(x/128),z:128*Math.round(z/128)});
     }
-    function setHorizon(on){
-        if(extended===on)return;
-        extended=on;
-        if(on)queueHorizon();
-        else {hx=hz=undefined;stage.horizon(null)}
+    function setHorizon(chunks){
+        const next=Math.min(256,Math.max(32,Math.round(Number(chunks)||32)));
+        if(chunksFar===next)return;
+        chunksFar=next;
+        hx=hz=undefined;
+        queueHorizon();
     }
     const regions=distantRegions(stage);
     const chunks=new Map(), pending=new Set(), dirty=new Set();
@@ -83,11 +85,11 @@ export function createWorld(stage,fail,saved=[],directions=[]) {
     worker.onmessage=({data})=>{
         if(data.type==='horizon'){
             waiting=false;
-            if(extended){
+            if(data.chunks===chunksFar){
                 hx=data.x;hz=data.z;
                 stage.horizon(data);
-                queueHorizon();
             }
+            queueHorizon();
             return;
         }
         const {k,band,anchors,blocks,x,z}=data;

@@ -133,13 +133,15 @@ func _run() -> void:
     check(w.set_block(10,-100,9,Ids.TIMBER,Callable(),1),"viga subterrânea")
     var options = load("res://scripts/ui/settings_panel.gd").new()
     game.add_child(options)
-    var horizon = options.find_child("HorizonMode",true,false)
-    check(horizon!=null and horizon.item_count==2,"opções de horizonte")
-    horizon.item_selected.emit(1)
-    settings.extended_horizon=false
+    var horizon = options.find_child("HorizonChunks",true,false)
+    check(horizon is HSlider and horizon.min_value==32 and horizon.max_value==256,"limites do horizonte")
+    horizon.value=137
+    settings.horizon_chunks=32
     settings.load_settings()
-    check(settings.extended_horizon and w.render_distance==6,"horizonte 64 salvo independente da simulação")
-    horizon.item_selected.emit(0)
+    check(settings.horizon_chunks==137 and settings.horizon_end==2192 and w.render_distance==6,"distância gráfica independente da simulação")
+    horizon.value=256
+    check(settings.horizon_end==4096 and w.region_chunks==32, "256 chunks preservam o bioma normal")
+    horizon.value=32
     options.queue_free()
     check(game.save_game() and saves.load_meta(key).get("aquatic_homes",[]).size()==5,"ovos persistem")
     var saved_axes: Dictionary = saves.load_meta(key).get("wood_axes",{}).get(str(Vector2i.ZERO),{})

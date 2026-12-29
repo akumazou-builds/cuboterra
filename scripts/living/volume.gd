@@ -17,7 +17,8 @@ var highest := 0
 var shared := false
 
 
-func load_column(ch, seed_value: int, dir: String) -> bool:
+func load_column(ch, seed_value: int, dir: String, region_chunks := 0) -> bool:
+    var generator := Terrain.new(region_chunks)
     var loaded := false
     var path := Store.chunk_path(dir,ch.cx,ch.cz)
     if not dir.is_empty() and FileAccess.file_exists(path):
@@ -28,7 +29,7 @@ func load_column(ch, seed_value: int, dir: String) -> bool:
         if not loaded:
             ch.storage_error = ERR_FILE_CORRUPT
     if loaded:
-        floor_y = Terrain.new().saved_floors(ch.cx,ch.cz,seed_value)
+        floor_y = generator.saved_floors(ch.cx,ch.cz,seed_value)
         top.resize(256)
         for col in 256:
             var y := HIGH
@@ -36,13 +37,16 @@ func load_column(ch, seed_value: int, dir: String) -> bool:
                 y -= 1
             top[col] = y
     else:
-        var terrain := Terrain.new().generate(ch.cx,ch.cz,seed_value)
+        var terrain := generator.generate(ch.cx,ch.cz,seed_value)
         floor_y = terrain.floor
         top = terrain.top
         blocks = terrain.blocks
     highest = max_column(top)
     ch.allocate()
     ch.blocks = blocks.slice(OFFSET,OFFSET+32768)
+    if region_chunks>0:
+        ch.biomes.fill(Terrain.region_at(ch.cx*16,ch.cz*16,seed_value,region_chunks))
+        return loaded
     for col in 256:
         var id := blocks[OFFSET+col+(top[col]<<8)]
         ch.biomes[col] = Ids.BIOME_CHERRY if id == Ids.CHERRY_LEAVES else Ids.BIOME_MEADOW

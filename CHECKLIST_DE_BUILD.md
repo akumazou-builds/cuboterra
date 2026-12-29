@@ -1,5 +1,15 @@
 # Verificações da build
 
+## 0.1.5 · Horizonte e arco · 29/12/2026
+
+- [x] Conferir a criação em 32 e 64, o alcance em 32, 137 e 256, as bordas e 18 hashes compartilhados de colunas completas.
+- [x] Testar o arco nas duas mãos, cancelamento, munição, dano, bloqueio por parede e retorno ao repouso.
+- [x] Validar inventário, fauna, balão, criação, salvamento e recarga em perfis descartáveis. Validar a criação Web em espaço livre e a persistência de 64 e 256.
+- [x] Exportar Windows e Web. Iniciar o executável em modo headless e testar o pacote. Conferir capturas reais e separar OpenGL, Vulkan RT e Edge.
+- [ ] Validar travessia em movimento com 200 FPS sustentados, LAN em dois PCs e sessão humana longa.
+
+[Relatório e medições](REGRESSAO_0.1.5_HORIZONTE_ARCO.md).
+
 ## 0.1.5 · Fase 3 · Jogador e equipamento
 
 - [x] Auditar ambas as mãos, as três câmeras, os 347 IDs do criativo e os 28 materiais de armadura.

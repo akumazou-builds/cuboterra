@@ -113,6 +113,7 @@ func create_world(world_name: String, seed_value: int, mode: int, difficulty: in
     # Só a criação normal ativa a nova topologia. Trials e saves anteriores mantêm seu gerador.
     if meta["cave_layout"] == 2 and mode in [Ids.MODE_SURVIVAL, Ids.MODE_CREATIVE, Ids.MODE_SPECTATOR]:
         meta["living_layout"] = 1
+        meta["living_regions"] = 1
         meta["spawn"] = [8,11]
         meta["time_of_day"] = 0.386
         meta["silent_lakes_layout"] = 1

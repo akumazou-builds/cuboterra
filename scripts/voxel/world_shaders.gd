@@ -12,11 +12,7 @@ uniform vec3 living_sun = vec3(0.61,0.37,-0.70);
 uniform vec3 haze_color = vec3(0.63, 0.79, 0.95);
 
 vec3 aerial(vec3 col, float dist) {
-    if (living_world && horizon_end > 1000.) {
-        return mix(col,haze_color,smoothstep(48.,horizon_end,dist));
-    }
-    float transmission = exp(-max(dist - 36.0, 0.0) * 0.0018);
-    return mix(haze_color, col, transmission);
+    return mix(col,haze_color,smoothstep(48.,horizon_end,dist));
 }
 
 // As cores do material web são sRGB. O Forward+ entrega a textura em linear.

@@ -8,6 +8,7 @@ const xyz=key=>/^-?\d+,-?\d+,-?\d+$/.test(key);
 function verify(ok){if(!ok)throw Error('Invalid world')}
 export function validate(s) {
     verify(s?.version===1&&Number.isInteger(s.seed)&&s.seed>=0&&s.seed<=2147483647);
+    verify(s.biomeChunks===undefined||[0,32,64].includes(s.biomeChunks));
     for(const n of [s.placed,s.collected])verify(n===undefined||Number.isSafeInteger(n)&&n>=0);
     verify(s.turtles===undefined||Number.isInteger(s.turtles)&&s.turtles>=0&&s.turtles<=7);
     if(s.aquatic_homes!==undefined)verify(Array.isArray(s.aquatic_homes)&&s.aquatic_homes.length<=24

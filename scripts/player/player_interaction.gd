@@ -48,6 +48,16 @@ var _mine_time: float = 1.0
 var _mine_sound_t: float = 0.0
 var _mining_active: bool = false
 var _use_pending := false
+const BOW_FULL_DRAW_SECONDS := 0.4
+const BOW_TAP_DRAW := 0.12
+var _bow_use_released := false
+var _bow_button_down := false
+var _bow_press_suppressed := false
+var _bow_draw_time := 0.0
+var _bow_slot := -1
+var _bow_hand := 0
+var _bow_stack = null
+
 var _attack_pending := false
 var _pick_pending := false
 var _attack_consumed: bool = false
@@ -92,6 +102,8 @@ func setup(p_world: Node3D, p_player: CharacterBody3D, p_inv, p_stats, p_drops: 
     _darken.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     _darken.visible = false
     world.add_child(_darken)
+    if get_window()!=null:
+        get_window().focus_exited.connect(cancel_pending_input)
     inventory.changed.connect(_refresh_held_item)
     _refresh_held_item()
 
@@ -99,6 +111,7 @@ func setup(p_world: Node3D, p_player: CharacterBody3D, p_inv, p_stats, p_drops: 
 func select(i: int) -> void:
     if i == selected:
         return
+    _cancel_bow_input()
     selected = clampi(i, 0, 8)
     _cancel_progress()
     _refresh_held_item()
@@ -106,6 +119,8 @@ func select(i: int) -> void:
 
 
 func _refresh_held_item() -> void:
+    if _bow_slot>=0 and (not _bow_selection_is_current() or (not creative and not _has_bow_ammo())):
+        _cancel_bow_input()
     var stack = inventory.get_stack(selected)
     var left = inventory.get_stack(inventory.OFF_HAND)
     player.set_held_item(int(stack.id) if stack != null else Ids.AIR)
@@ -122,6 +137,8 @@ func active_slot() -> int:
 
 
 func set_active_hand(hand: int) -> void:
+    if clampi(hand,0,1)!=active_hand:
+        _cancel_bow_input()
     active_hand = clampi(hand, 0, 1)
     player.set_active_hand(active_hand)
     _cancel_progress()
@@ -144,21 +161,35 @@ func _switch_hand() -> void:
 
 ## A desativação pode acontecer antes do próximo tick (Esc logo após clique).
 func cancel_pending_input() -> void:
+    _cancel_bow_input()
     _cancel_progress()
     _attack_pending = false
     _use_pending = false
     _pick_pending = false
 
 
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+        cancel_pending_input()
+
+
 func _unhandled_input(event: InputEvent) -> void:
     if player == null or player.spectator or not player.input_enabled or player.frozen or player.stun_time>0.:
         return
     var mb := event as InputEventMouseButton
+    if (mb != null and mb.button_index == MOUSE_BUTTON_RIGHT) or event.is_action("use"):
+        if event.is_pressed() and not event.is_echo():
+            _use_pending = true
+            _bow_press_suppressed = false
+            _bow_button_down = true
+            _bow_use_released = false
+        elif event.is_released():
+            _bow_use_released = true
+            _bow_button_down = false
+        return
     if mb != null and mb.pressed:
         if mb.button_index == MOUSE_BUTTON_LEFT:
             _attack_pending = true
-        elif mb.button_index == MOUSE_BUTTON_RIGHT:
-            _use_pending = true
         elif mb.button_index == MOUSE_BUTTON_MIDDLE:
             _pick_pending = true
             get_viewport().set_input_as_handled()
@@ -173,6 +204,7 @@ func _unhandled_input(event: InputEvent) -> void:
             return
     # F troca as pilhas sem alterar a mão ativa do Cuboterra.
     if event.is_action_pressed("swap_offhand_java", false, true):
+        _cancel_bow_input()
         var primary = inventory.slots[selected]
         var secondary = inventory.slots[inventory.OFF_HAND]
         inventory.slots[selected] = secondary
@@ -226,6 +258,7 @@ func _physics_process(delta: float) -> void:
         player.guard_slot = guard
         _attack_pending = false
         _use_pending = false
+        _cancel_bow_input()
         _cancel_progress()
         return
     _handle_attack_and_mining(delta, origin, dir)
@@ -601,11 +634,84 @@ func _toggle_panel(pos: Vector3i, id: int, by_player: bool = true) -> void:
     Sfx.play("panel_open" if opening else "panel_close", -3.0, 1.22 if hatch else 1.0)
 
 
+func _bow_selection_is_current() -> bool:
+    return _bow_slot == active_slot() and _bow_hand == active_hand and _bow_stack != null and inventory.get_stack(_bow_slot) == _bow_stack
+
+
+func _cancel_bow_input() -> void:
+    if _bow_slot >= 0:
+        _clear_bow_draw()
+    elif _use_pending and inventory != null:
+        var holding = inventory.get_stack(active_slot())
+        if holding != null and holding.id == Ids.BOW:
+            _use_pending = false
+    _bow_use_released = false
+    _bow_button_down = false
+    _bow_press_suppressed = true
+
+
+func _clear_bow_draw() -> void:
+    var drawing_left := _bow_hand == 1
+    _bow_slot = -1
+    _bow_stack = null
+    _bow_draw_time = 0.0
+    if is_instance_valid(player):
+        player.set_bow_draw(0.0, drawing_left)
+
+
+func _has_bow_ammo() -> bool:
+    var offhand = inventory.get_stack(inventory.OFF_HAND)
+    return (offhand != null and offhand.id == Ids.ARROW and offhand.count > 0) or inventory.count_of(Ids.ARROW) > 0
+
+
+func _consume_bow_ammo() -> bool:
+    var offhand = inventory.get_stack(inventory.OFF_HAND)
+    if offhand != null and offhand.id == Ids.ARROW and offhand.count > 0:
+        inventory.consume_from_slot(inventory.OFF_HAND, 1)
+        return true
+    return inventory.remove_item(Ids.ARROW, 1)
+
+
+func _begin_bow_draw(stack, delta: float, released: bool) -> void:
+    if Time.get_ticks_msec() < _attack_ready_at[active_hand]:
+        return
+    if not creative and not _has_bow_ammo():
+        message.emit(tr("Sem flechas"))
+        return
+    _bow_slot = active_slot()
+    _bow_hand = active_hand
+    _bow_stack = stack
+    _step_bow_draw(delta, released)
+
+
+func _step_bow_draw(delta: float, released: bool) -> void:
+    if not _bow_selection_is_current():
+        _cancel_bow_input()
+        return
+    _bow_draw_time = minf(BOW_FULL_DRAW_SECONDS, _bow_draw_time + delta)
+    var amount := _bow_draw_time / BOW_FULL_DRAW_SECONDS
+    if not released:
+        if not Input.is_action_pressed("use") and not _bow_button_down:
+
+            _cancel_bow_input()
+            return
+        player.set_bow_draw(amount, _bow_hand == 1)
+        return
+    var drawing_left := _bow_hand == 1
+
+    _bow_slot = -1
+    _bow_stack = null
+    _bow_draw_time = 0.0
+    player.set_bow_draw(maxf(amount, BOW_TAP_DRAW), drawing_left)
+    _shoot()
+    player.set_bow_draw(0.0, drawing_left)
+
+
 func _shoot() -> void:
     var now := Time.get_ticks_msec()
     if now < _attack_ready_at[active_hand]:
         return
-    if not creative and not inventory.remove_item(Ids.ARROW, 1):
+    if not creative and not _consume_bow_ammo():
         message.emit(tr("Sem flechas"))
         return
     var origin: Vector3 = player.eye_position()
@@ -627,7 +733,9 @@ func _shoot() -> void:
             get_parent().count_event("Criaturas abatidas")
             if reward_hostile:
                 get_parent().award_experience(HOSTILE_EXPERIENCE)
-    mobs.trace_shot(origin + Vector3.DOWN * .18, origin + aim * distance)
+    var offset := Vector3(.23 if active_hand==0 else -.23,-.16,-.32)
+    var release: Vector3 = origin + player.head.global_basis*offset*minf(1.,distance)
+    mobs.trace_shot(release,origin+aim*distance)
     player.swing_arm(player.SWING_BOW)
     _attack_ready_at[active_hand] = now + 850
     if not creative:
@@ -744,8 +852,18 @@ func _use_encounter() -> bool:
 
 
 func _handle_use(delta: float) -> void:
-    var pressed := _use_pending or Input.is_action_just_pressed("use")
+    var action_pressed := Input.is_action_just_pressed("use")
+    var pressed := _use_pending or action_pressed
+    var bow_pressed := pressed and not _bow_press_suppressed
+    # Um clique novo pode chegar no mesmo tick em que a ação anterior terminou.
+    var bow_released := _bow_use_released or (not _bow_button_down and Input.is_action_just_released("use"))
     _use_pending = false
+    _bow_use_released = false
+    if not action_pressed:
+        _bow_press_suppressed = false
+    if _bow_slot >= 0:
+        _step_bow_draw(delta, bow_released)
+        return
     var s = inventory.get_stack(active_slot())
     var crouching: bool = player.sneaking or Input.is_action_pressed("crouch")
     var transport_id: int = s.id if s != null else Ids.AIR
@@ -813,7 +931,8 @@ func _handle_use(delta: float) -> void:
             _rest(target.pos,target.id)
         return
     if pressed and s != null and s.id == Ids.BOW:
-        _shoot()
+        if bow_pressed:
+            _begin_bow_draw(s,delta,bow_released)
         return
     if pressed and s != null and not target.is_empty():
         if paintings.use(self, target, s.id):

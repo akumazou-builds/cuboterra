@@ -1,15 +1,22 @@
 # Limitações e riscos
 
+## Horizonte e arco · 29/12/2026
+
+- Com horizonte em 256, a primeira série no Campo ficou em 180,5 FPS. Em uma passagem anterior houve um pico de 232,683 ms. A meta de 200 FPS sustentados continua aberta.
+- As bordas dos biomas seguem a grade. A paisagem distante simplifica detalhes. Alargar o horizonte pode deixar a transição entre páginas mais perceptível.
+- O seletor afeta novas partidas solo. Os mundos antigos preservam o mapa e as regras especiais de LAN e arenas continuam separadas. A Web inicia o primeiro espaço no Normal, tem três espaços e só oferece criação enquanto houver vaga.
+- Na Web, o arco usa a mão principal. O escudo na outra mão prioriza a defesa com o botão direito. A volta da corda, a visão em terceira pessoa e a simulação de alvos são específicas do motor. A flecha na corda é visual. O acerto continua por raio nos dois motores.
+
 ## Fase 3 · Jogador e equipamento
 
-- A Web oferece a pele padrão e o conjunto de ferro. O editor, os outros seis conjuntos, a pintura de escudos e as animações mais complexas continuam no Godot. O arco Web mostra quatro poses durante a ação e preserva o tempo de ataque do navegador.
+- A Web oferece a pele padrão e o conjunto de ferro. O editor, os outros seis conjuntos, a pintura de escudos e as animações mais complexas continuam no Godot.
 - A câmera externa da Web recua em passos de 10 cm e retorna aos olhos em espaço apertado. O alvo continua calculado pelos olhos do jogador. A checagem central pode deixar uma borda da câmera atravessar uma quina.
 - A auditoria automática mede o encaixe em repouso. A espada de deborita pode sair parcialmente da borda durante um golpe. O teste de prioridade verifica a mira e a visibilidade da arma.
 - Há variação de FPS e picos acima de 16,667 ms. Consulte [os tempos de quadro](REGRESSAO_0.1.5_FASE_3.md). LAN física entre dois PCs e uso prolongado continuam pendentes.
 
 ## Fase 3 · Horizonte e aldeia
 
-- O modo de 64 chunks aumenta o custo gráfico e não sustenta 200 FPS em todas as vistas. O horizonte Web simplifica o relevo e a vegetação. As alterações de construção ficam visíveis com o carregamento local.
+- O antigo modo gráfico de 64 chunks aumentava o custo gráfico e não sustenta 200 FPS em todas as vistas. O horizonte Web simplifica o relevo e a vegetação. As alterações de construção ficam visíveis com o carregamento local.
 - O alcance da simulação e o volume de ray tracing continuam independentes. A orientação da madeira foi implementada para partidas solo. A verificação de teto do balão ainda considera o centro.
 
 ## Prévia da fase 3

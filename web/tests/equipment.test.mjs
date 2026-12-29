@@ -7,10 +7,11 @@ import {extras} from '../src/inventory.js';
 test('o catálogo inteiro tem uma pose por mão e câmera e as páginas 16, 32 e 64',()=>{
     assert.deepEqual(Object.keys(data.items),Object.keys({...names,...extras}));
     for(const [id,frames] of Object.entries(data.items)){
-        assert.equal(frames.length,id==='361'?4:1);
+        assert.equal(frames.length,id==='361'?16:1);
         for(const [mesh,material,...transforms] of frames){
             assert.ok(data.meshes[mesh],id);
             assert.equal(material,id>=287&&id<=290?id-286:0);
+            assert.ok(data.meshes[transforms.pop()]);
             assert.equal(transforms.length,4);
             for(const t of transforms)assert.ok(t.length===12&&t.every(Number.isInteger));
         }
@@ -39,4 +40,18 @@ test('a hierarquia do avatar não deixa peças soltas nem triângulos sem vérti
         assert.equal((bytes.length-count*12)%6,0);
         for(let i=count*12;i<bytes.length;i+=2)assert.ok(bytes.readUInt16LE(i)<count);
     }
+});
+
+test('o arco usa poses de apoio, corda, flecha e malhas específicas para cada câmera',()=>{
+    assert.equal(data.bow.length,16);
+    assert.equal(data.bow[0][4].length,0);
+    assert.equal(data.bow.at(-1)[0],15);
+    for(const [i,[frame,joints,view,held,nock]] of data.bow.entries()){
+        assert.ok(data.items[361][frame]);
+        for(const node of Object.keys(joints))assert.ok(data.nodes[node]);
+        for(const t of [...Object.values(joints),view,held,...(i?[nock]:[])])
+            assert.ok(t.length===12&&t.every(Number.isInteger));
+    }
+    for(const f of data.items[361].slice(1))assert.notEqual(f[0],f[6]);
+    for(const [mesh] of data.arrow)assert.ok(data.meshes[mesh]);
 });

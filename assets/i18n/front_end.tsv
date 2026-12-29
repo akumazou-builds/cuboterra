@@ -1944,3 +1944,7 @@ Olhe os anéis na ponta. Eles mostram o sentido da viga.	The end rings show whic
 Balão · Use carvão na mão para somar 30 s · Shift desce	Balloon · Use coal in hand for 30 s · Shift descends	Globo · Usa carbón en la mano para añadir 30 s · Mayús baja	气球 · 手持煤炭增加 30 秒 · Shift 下降
 Queimador cheio	Burner full	Quemador lleno	燃烧器已满
 Balão · %d s · Use carvão para recarregar	Balloon · %d s · Use coal to refuel	Globo · %d s · Usa carbón para recargar	气球 · %d 秒 · 使用煤炭补充燃料
+
+Normal · 32 chunks	Normal · 32 chunks	Normal · 32 chunks	普通 · 32 区块
+De 32 a 256 chunks de paisagem. A distância ativa controla os blocos interativos.	Show 32 to 256 chunks of scenery. Active distance controls interactive blocks.	De 32 a 256 chunks de paisaje. La distancia activa controla los bloques interactivos.	显示 32 至 256 个区块的景观。活动距离决定可交互方块的范围。
+Arco · Segure o botão direito para mirar e solte para disparar.	Bow · Hold the right mouse button to aim and release to shoot.	Arco · Mantén pulsado el botón derecho para apuntar y suéltalo para disparar.	弓 · 按住鼠标右键瞄准，松开射击。

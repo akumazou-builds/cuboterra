@@ -1,14 +1,20 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Biomas, horizonte e arco de freixo
+
+Em **Criar mundo**, escolha **Normal · 32 chunks** ou **Estendido · 64 chunks** em **Tamanho dos biomas**. Use a seed **121126**. Os dois tamanhos têm vila, píer, galerias e guardiões. A região inicial vai até a borda em X = 256 ou X = 512, respectivamente, seguindo para leste a partir do centro.
+
+O **Alcance do horizonte** vai de **32 a 256 chunks** na criação e em **Configurações → Gráficos**. Experimente mudar o alcance enquanto voa sobre a vila. A distância ativa continua controlando os blocos interativos. Mundos antigos conservam o terreno original.
+
+Equipe o **arco de freixo** e deixe a outra mão livre para ver o apoio das duas mãos. Segure o botão direito, mire e solte para disparar. No Sobrevivência, leve flechas. O modelo e a animação vêm da edição **0.1.3.9 Arco**. [Relatório e medições](REGRESSAO_0.1.5_HORIZONTE_ARCO.md).
+
 ## Fase 3 · O viajante e a forja
 
 Abra um mundo normal com a seed **121126**. Pressione **F5** para ver as costas, de novo para ver o rosto e mais uma vez para voltar às mãos. Equipe as peças pelo inventário com **E** e use **K** para experimentar um objeto na outra mão. O elmo abre espaço para os olhos e o peitoral muda também o acabamento das braçadeiras.
 
 No Godot, compare o conjunto de couro, a coroa de ouro e os chifres da deborita. A Web usa os mesmos modelos para os 74 IDs disponíveis no seu catálogo, incluindo as quatro peças de ferro. Veja [as medições e os limites da fase 3](REGRESSAO_0.1.5_FASE_3.md).
 
-## Fase 3 · Horizonte de 64 chunks
-
-Em **Criar mundo** ou **Configurações → Gráficos → Alcance do horizonte**, selecione **Estendido · 64 chunks**. No navegador, marque a mesma opção em Efeitos. A paisagem chega a 1.024 blocos. A distância ativa continua independente.
+## Fase 3 · Aldeia e viagens
 
 - **Balão a gás** · Desative o voo livre. Use o balão ao ar livre com carvão na mochila. Olhe para baixo, à direita, para ver a chama e a reserva. Para carregar mais 30 segundos, equipe carvão e clique com o botão direito ou use Q na Web. Cabem até 60 segundos. Ao apagar a chama, o balão desce, mesmo no Criativo. Dá para reacender no ar.
 - **Madeira** · Aponte para uma face lateral para alinhar a tora naquele eixo. Em cima ou embaixo, ela fica de pé. Quebrar a peça devolve o item de sempre.

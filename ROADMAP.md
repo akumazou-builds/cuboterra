@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Após a restauração do arco e dos biomas
+
+1. Medir criação de páginas, envio de malhas à GPU e travadas em deslocamentos curtos com horizonte de 256.
+2. Conferir transições entre regiões em mais seeds e a mira com diferentes FOVs e proporções de tela.
+3. Testar a partida LAN em dois PCs e medir a volta da corda na Web com escudo equipado.
+
 ## Após a remodelação do jogador
 
 1. Medir o tempo de quadro em movimento entre a clareira, a Sakura e a mina, com a mochila aberta e fechada.

@@ -164,8 +164,16 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <div class="columns"><section><h2>Controles</h2>
 <p>WASD para andar, Espaço para pular, F ativa o voo. Toque em Ctrl durante o movimento para acelerar até parar, inclusive no ar. Suba com Espaço e desça com Shift.</p>
 <p>E · Inventário   /   K · Mão esquerda   /   Q · Usar</p>
+<p>Arco · Segure o botão direito para mirar e solte para disparar.</p>
 <nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Galeria Perdida</button><button data-go="sino">Y · Mina do Sino Partido</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button><button data-go="enseada">P · Enseada das Tartarugas</button></nav>
-<h2>Estatísticas</h2><div id="records"></div></section><section><h2>Opções</h2>
+<h2>Estatísticas</h2><div id="records"></div>
+<h2>Mundos salvos</h2>
+<label>121126<select id="worldSlot"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label><button id="save">Salvar</button>
+<p id="biomeInfo"></p>
+<div id="newSlot">
+<label>Tamanho dos biomas<select id="newBiomes"><option value="32">Normal · 32 chunks</option><option value="64">Estendido · 64 chunks</option></select></label>
+<button id="createSlot">Criar mundo</button>
+</div></section><section><h2>Opções</h2>
 <label>Sons da natureza<input id="sounds" type="checkbox" checked></label>
 <label>Criativo<input id="creativeMode" type="checkbox"></label>
 <label>Idioma<select id="lang"><option value="pt_BR">Português</option><option value="en">English</option><option value="es">Español</option><option value="zh_CN">简体中文</option></select></label>
@@ -180,10 +188,11 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <label>Lanternas da enseada<input id="skyLamps" type="checkbox" checked></label>
 <label>Pás do moinho<input id="sails" type="checkbox" checked></label>
 <label>Movimento da água<input type="checkbox" id="wave" checked></label>
-<label>Estendido · 64 chunks<input type="checkbox" id="extended"></label>
+<label for="horizonChunks">Alcance do horizonte<output id="rangeValue"></output></label>
+<input id="horizonChunks" type="range" min="32" max="256" step="1" value="32" style="width:100%;accent-color:#e9ab62">
 <label>Reflexos na água<input type="checkbox" id="reflect" checked></label>
 <label>Vento e movimento das nuvens<input type="checkbox" id="wind" checked></label>
-<label>121126<select id="worldSlot"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label><button id="save">Salvar</button></section></div>
+</section></div>
 </article></div>
 <div id="loading"><article><small>CUBOTERRA &nbsp; / &nbsp; WEBGL 2</small><h1>O que espreita abaixo de nós?</h1><div id="progress"><i></i></div><span id="loadText">0 / 797 chunks</span></article></div>
 <!--bundle-->
