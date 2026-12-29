@@ -26,10 +26,10 @@ export function createMarket(people,inv,saved) {
         bag,stalls,available,trade,creative,
         dawn(){for(const stall of stalls) stall.stock.fill(4)},
         place(cells){creative.add(cells.join(','))},
-        mine(cells,id) {
+        mine(cells,id,n=1) {
             if(creative.delete(cells.join(','))) return 0;
-            if(inv)return inv.add(id)?inv.count(id):0;
-            return bag[id]=(bag[id]??0)+1;
+            if(inv)return inv.add(id,n)?inv.count(id):0;
+            return bag[id]=(bag[id]??0)+n;
         }
     };
 }

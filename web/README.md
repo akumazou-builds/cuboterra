@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Mineração e impulso
+
+Selecione uma ferramenta na barra e abra **E**. A linha **Encantar** mostra os próximos níveis e o custo em lingotes de cobre. O Criativo dispensa a cobrança. Passe o cursor sobre a ferramenta para consultar seus níveis. Também há receitas de machado e pá de madeira, pedra e ferro.
+
+Segure o botão esquerdo para minerar. A barra sob a mira acompanha o bloco. Soltar, abrir um menu e trocar de espaço interrompem o progresso. O Criativo ainda quebra de imediato. Fortuna considera apenas carvão, diamante e deborita originais do mapa, com picareta de ferro para os dois últimos. No navegador, os blocos de minério ainda são itens colocáveis.
+
+Com W e um toque em Ctrl, salte antes da borda para passar um vão plano de quatro blocos. A versão Web preserva suas velocidades terrestres próprias. Veja [a comparação com o Godot](../REGRESSAO_0.1.5_IMPULSO.md).
+
 ## Diário da Descida
 
 A tecla **J** alterna o diário. Clique na aba **Diário da Descida**, examine as sete criaturas e use **Seguir objetivo**. A seta usa a câmera da partida. A distância aponta para a próxima curva ou para o pedestal. Abaixo de Y 50 o diário já abre nessa página. O botão de guia acompanha o próximo objetivo da campanha e não altera a partida gravada.

@@ -1983,3 +1983,18 @@ Desvie dos três martelos. Quando o peito abrir, acerte o núcleo.	Dodge three h
 Dois golpes durante o sopro apagam a chama. Desvie das brasas.	Two hits interrupt the fiery breath. Avoid the embers.	Dos golpes interrumpen el aliento de fuego. Evita las brasas.	两次攻击可打断喷火。避开余烬。
 Obedeça à ordem antes do fim da contagem e desvie da coroa.	Obey before the countdown ends and dodge the crown.	Obedece antes de que acabe la cuenta atrás y esquiva la corona.	在倒计时结束前服从命令并躲开王冠。
 Para progredir, use /gamemode survival.	To progress, use /gamemode survival.	Para avanzar, usa /gamemode survival.	使用 /gamemode survival 推进进度。
+Encantar	Enchant	Encantar	附魔
+Eficiência	Efficiency	Eficiencia	效率
+Durabilidade	Unbreaking	Irrompibilidad	耐久
+Fortuna	Fortune	Fortuna	时运
+Equipe uma picareta, um machado ou uma pá na mão ativa.	Equip a pickaxe, axe or shovel in your active hand.	Equipa un pico, un hacha o una pala en la mano activa.	请在当前手中装备镐、斧或锹。
+Lingotes de cobre na mochila · %d	Copper ingots in bag · %d	Lingotes de cobre en la mochila · %d	背包中的铜锭 · %d
+%d cobre	%d copper	%d de cobre	%d 铜锭
++35% de velocidade por nível com a ferramenta certa.	+35% speed per level with the right tool.	+35% de velocidad por nivel con la herramienta correcta.	使用合适工具时，每级增加 35% 速度。
+Em média, cada nível acrescenta uma vida útil à ferramenta.	Each level adds one tool lifetime on average.	Cada nivel añade una vida útil a la herramienta en promedio.	每级平均增加一倍的基础使用寿命。
++20% por nível de chance de obter mais carvão, diamante ou deborita.	+20% chance per level for extra coal, diamond or deborite.	+20% de probabilidad por nivel de obtener más carbón, diamante o deborita.	每级增加 20% 的概率额外获得煤、钻石或德布矿。
+Ferramentas · efficiency 1–5, unbreaking 1–3, fortune 1–3 (picaretas).	Tools · efficiency 1–5, unbreaking 1–3, fortune 1–3 (pickaxes).	Herramientas · efficiency 1–5, unbreaking 1–3, fortune 1–3 (picos).	工具 · efficiency 1–5，unbreaking 1–3，fortune 1–3（镐）。
+Ferramenta incompatível na mão ativa.	Incompatible tool in active hand.	Herramienta incompatible en la mano activa.	当前手中的工具不兼容。
+A ferramenta já tem nível igual ou superior.	The tool already has that level or higher.	La herramienta ya tiene ese nivel o uno superior.	工具已有相同或更高等级。
+Escolha um nível de 1 a %d.	Choose a level from 1 to %d.	Elige un nivel del 1 al %d.	请选择 1 至 %d 级。
+Uso: /enchant [@s] <protection|sharpness|feather_falling|efficiency|unbreaking|fortune> [nível]	Usage: /enchant [@s] <protection|sharpness|feather_falling|efficiency|unbreaking|fortune> [level]	Uso: /enchant [@s] <protection|sharpness|feather_falling|efficiency|unbreaking|fortune> [nivel]	用法：/enchant [@s] <protection|sharpness|feather_falling|efficiency|unbreaking|fortune> [等级]

@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Após Impulso e mineração
+
+1. Conferir com jogadores o alcance da corrida, a leitura da ponta em FOVs extremos e o preço das melhorias de cobre.
+2. Revisar a descida do roteiro antigo `check_phase5_full_journey` na seed 1557406479 e separar sua entrada dos marcos atuais da Galeria Perdida.
+3. Medir a mineração contínua em deslocamento e testar a replicação das melhorias antes de permitir a compra no multijogador.
+
 ## Após o Diário da Descida
 
 1. Isolar os picos de mais de 200 ms nos primeiros giros a 256 chunks. Separar o custo de criação, envio e descarte de malhas por quadro. Conferir o custo em VRAM.

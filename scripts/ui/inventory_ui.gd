@@ -15,6 +15,7 @@ const UI = preload("res://scripts/ui/ui_theme.gd")
 const AvatarPreview = preload("res://scripts/ui/avatar_preview.gd")
 const SlotView = preload("res://scripts/ui/slot_view.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
+const Tools = preload("res://scripts/systems/tool_enchantments.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const Crafting = preload("res://scripts/systems/crafting_system.gd")
 const CommandRecipe = preload("res://scripts/systems/command_recipe.gd")
@@ -33,6 +34,10 @@ var _player_profile: HBoxContainer
 var _column_divider: VSeparator
 var _dispenser_panel: VBoxContainer
 var _at_bookcase := false
+var _enchant_button: Button
+var _enchants: VBoxContainer
+var _enchant_title: Label
+var _upgrades := {}
 var _shelf_button: Button
 var _book: VBoxContainer
 var _book_list: VBoxContainer
@@ -98,6 +103,23 @@ func setup(g: Node) -> void:
     _shelf_button.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
     _shelf_button.toggle_mode=true
     _shelf_button.tooltip_text = tr("Ver receitas possíveis e marcadas")
+    _enchant_button = UI.button("Encantar", 128, 38)
+    _enchant_button.toggle_mode = true
+    header.add_child(_enchant_button)
+    _enchants = VBoxContainer.new()
+    col.add_child(_enchants)
+    _enchant_title = UI.label("", 17, UI.AMBER)
+    _enchants.add_child(_enchant_title)
+    var row := HBoxContainer.new()
+    _enchants.add_child(row)
+    for key in Tools.MAX_LEVEL:
+        var upgrade := UI.button("", 212, 40)
+        upgrade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        upgrade.pressed.connect(_upgrade_tool.bind(key))
+        row.add_child(upgrade)
+        _upgrades[key] = upgrade
+    _enchants.hide()
+    _enchant_button.toggled.connect(_toggle_enchants)
     header.add_child(_shelf_button)
     _shelf_button.toggled.connect(_show_book)
     game.inventory.changed.connect(_inventory_changed)
@@ -161,6 +183,7 @@ func _notification(what: int) -> void:
 
 
 func _refresh_language() -> void:
+    _refresh_enchants()
     _shelf_button.tooltip_text = tr("Ver receitas possíveis e marcadas")
     _active_label.text = "Mão ativa · esquerda" if game.interaction.active_hand == 1 else "Mão ativa · direita"
     _active_label.tooltip_text = tr("Shift + %s para alternar sem mover itens em jogo") % Settings.key_label("switch_hand")
@@ -183,6 +206,50 @@ func _show_book(on: bool) -> void:
     _book.visible=on
     if on:
         _refresh_book()
+
+func _toggle_enchants(on: bool) -> void:
+    _enchants.visible = on
+    _refresh_enchants()
+
+
+func _refresh_enchants() -> void:
+    if not _enchants.visible:
+        return
+    var stack = game.inventory.get_stack(game.interaction.active_slot())
+    var copper: int = game.inventory.count_of(Ids.COPPER_INGOT)
+    var ready: bool = stack != null and Tools.accepts(stack.id, "efficiency") and stack.durability > 0
+    _enchant_title.text = tr("Equipe uma picareta, um machado ou uma pá na mão ativa.")
+    if ready:
+        _enchant_title.text = ItemDB.item_name(stack.id) + "   ·   " + (tr("Criativo") if game.creative else tr("Lingotes de cobre na mochila · %d") % copper)
+    for key in _upgrades:
+        var button: Button = _upgrades[key]
+        button.visible = ready and Tools.accepts(stack.id, key)
+        if not button.visible:
+            continue
+        var next: int = stack.runes.get(key, 0) + 1
+        var maximum: int = Tools.MAX_LEVEL[key]
+        button.text = Tools.label(key, mini(next, maximum))
+        if next > maximum:
+            button.text += "  ✓"
+        elif not game.creative:
+            button.text += "  ·  " + tr("%d cobre") % next
+        button.tooltip_text = tr(Tools.HINTS[key])
+        button.disabled = cursor != null or next > maximum or (not game.creative and copper < next)
+
+
+func _upgrade_tool(key: String) -> void:
+    if not visible or not _enchants.visible or not _enchant_button.visible or cursor != null:
+        return
+    var stack = game.inventory.get_stack(game.interaction.active_slot())
+    if stack == null or stack.count != 1 or stack.durability <= 0 or not Tools.accepts(stack.id, key):
+        return
+    var next: int = stack.runes.get(key, 0) + 1
+    if next > Tools.MAX_LEVEL[key] or (not game.creative and not game.inventory.remove_item(Ids.COPPER_INGOT, next)):
+        return
+    stack.runes[key] = next
+    game.inventory.changed.emit()
+    Sfx.play("craft", -4.0)
+
 
 func _inventory_changed() -> void:
     if visible:
@@ -387,6 +454,9 @@ func open(kind: int, pos: Vector3i = Vector3i.ZERO) -> void:
     _book_page = 0
     _show_book(false)
     mode = kind
+    _enchant_button.visible = kind == MODE_INVENTORY and not Game.lan_active() and not game.hunger_games and not game.solo_spectator
+    _enchant_button.set_pressed_no_signal(false)
+    _enchants.hide()
     _heading_item_id = 0
     _storage_origin = -1
     cursor = null
@@ -505,7 +575,7 @@ func recovery_stacks(include_cursor := true) -> Array:
 func _return_stack(stack) -> void:
     if stack == null:
         return
-    var left: int = game.inventory.add_item(stack.id, stack.count, stack.durability, stack.protection, stack.art, stack.sharpness, stack.feather_falling)
+    var left: int = game.inventory.add_item(stack.id, stack.count, stack.durability, stack.protection, stack.art, stack.sharpness, stack.feather_falling, stack.runes)
     if left > 0:
         _drop_stack(stack, left)
 
@@ -513,7 +583,7 @@ func _return_stack(stack) -> void:
 func _drop_stack(stack, n: int) -> void:
     var p = game.player
     var dir: Vector3 = -p.head.global_transform.basis.z
-    game.drops.spawn(p.eye_position() + dir * 0.5, stack.id, n, stack.durability, dir * 4.0 + Vector3(0.0, 2.0, 0.0), stack.protection, stack.art, stack.sharpness, stack.feather_falling)
+    game.drops.spawn(p.eye_position() + dir * 0.5, stack.id, n, stack.durability, dir * 4.0 + Vector3(0.0, 2.0, 0.0), stack.protection, stack.art, stack.sharpness, stack.feather_falling, stack.runes)
 
 
 func _on_dim_input(event: InputEvent) -> void:
@@ -691,7 +761,7 @@ func quick_transfer(view, target: int) -> bool:
         return true
     if view.has_meta("palette_id"):
         var id: int = view.get_meta("palette_id")
-        if old != null and (old.id != id or old.sharpness > 0 or old.feather_falling > 0):
+        if old != null and (old.id != id or old.sharpness > 0 or old.feather_falling > 0 or not old.runes.is_empty()):
             var empty: int = game.inventory._first_empty()
             if empty < 0:
                 return false
@@ -780,6 +850,7 @@ func refresh() -> void:
     if not visible:
         return
     _refresh_book()
+    _refresh_enchants()
     if mode != MODE_DISPENSER:
         _update_portrait()
     for v in _views:

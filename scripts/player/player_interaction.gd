@@ -11,6 +11,7 @@ signal alchemical_charge_requested(cell: Vector3i)
 signal rest_finished
 
 const Ids = preload("res://scripts/core/ids.gd")
+const Tools = preload("res://scripts/systems/tool_enchantments.gd")
 const ORE_EXPERIENCE := {Ids.COAL_ORE: 1, Ids.DIAMOND_ORE: 5, Ids.DEBORITE_ORE: 5}
 const HOSTILE_EXPERIENCE := 5
 const BlockDB = preload("res://scripts/voxel/block_database.gd")
@@ -448,7 +449,7 @@ func _calc_time(id: int) -> float:
     if s != null:
         tt = ItemDB.tool_type(s.id)
         tier = ItemDB.tool_tier(s.id)
-        spd = ItemDB.tool_speed(s.id)
+        spd = ItemDB.tool_speed(s.id) * (1.0 + 0.35 * int(s.runes.get("efficiency", 0)))
     return BlockDB.mine_time(id, tt, tier, spd)
 
 
@@ -476,9 +477,13 @@ func _break_block(pos: Vector3i) -> void:
         var drop: Array = [industrial_kit, 1] if industrial_kit > 0 else (
             [Ids.BREWING_STAND, 1] if is_brewing else BlockDB.drop_for(id, tt, tier))
         if drop.size() == 2:
-            drops.spawn(center, drop[0], drop[1])
             if ORE_EXPERIENCE.has(id):
+                # Só minérios que viram material. Blocos recolocáveis não multiplicam.
+                var fortune: int = s.runes.get("fortune", 0) if s != null else 0
+                if fortune > 0 and randf() < 0.20 * fortune:
+                    drop[1] += 1
                 get_parent().award_experience(ORE_EXPERIENCE[id])
+            drops.spawn(center, drop[0], drop[1])
         _use_tool_durability(1)
         stats.add_exhaustion(0.005)
     _drop_unsupported(pos)
@@ -506,7 +511,10 @@ func _use_tool_durability(amount: int) -> void:
     var s = inventory.get_stack(active_slot())
     if s == null or not ItemDB.is_tool_item(s.id):
         return
-    s.durability -= amount
+    var cost := Tools.wear(amount, s.runes.get("unbreaking", 0))
+    if cost == 0:
+        return
+    s.durability -= cost
     if s.durability <= 0:
         var broken: String = ItemDB.item_name(s.id)
         inventory.slots[active_slot()] = null
@@ -1297,4 +1305,4 @@ func _drop_selected(whole: bool) -> void:
     var protection: int = s.protection
     inventory.consume_from_slot(active_slot(), n)
     var dir: Vector3 = -player.head.global_transform.basis.z
-    drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection, s.art, s.sharpness, s.feather_falling)
+    drops.spawn(player.eye_position() + dir * 0.5, id, n, dur, dir * 5.0 + Vector3(0.0, 2.0, 0.0), protection, s.art, s.sharpness, s.feather_falling, s.runes)

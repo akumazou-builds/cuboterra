@@ -491,7 +491,7 @@ func _help(args: PackedStringArray) -> String:
             if key == "experience":
                 return _usage(key) + "\n/xp add @s 7 points\n/xp query @s levels"
             if key == "enchant":
-                return _usage(key) + "\n" + tr("Encantamentos: protection (1–4) em armaduras, sharpness (1–5) em espadas e feather_falling (1–4) em botas.")
+                return _usage(key) + "\n" + tr("Encantamentos: protection (1–4) em armaduras, sharpness (1–5) em espadas e feather_falling (1–4) em botas.") + "\n" + tr("Ferramentas · efficiency 1–5, unbreaking 1–3, fortune 1–3 (picaretas).")
             return _usage(key)
         return tr("Comando indisponível. Use /help.")
     var lines := PackedStringArray()

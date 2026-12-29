@@ -1,5 +1,15 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Impulso e mineração · 0.1.5
+
+- **Corrida**. Avance com W, toque em Ctrl e tome dois ou três blocos de embalo. Aperte Espaço perto da borda. Em piso nivelado dá para passar quatro blocos vazios. Mantenha Espaço e a direção para emendar saltos.
+- **Mineração**. Segure o botão esquerdo. A mão puxa o cabo, uma ponta da picareta avança até a mira e o braço a retira da rocha. Veja o golpe de lado em terceira pessoa.
+- **Encantar**. Equipe uma picareta, pá ou machado e abra **E → Encantar**. No Sobrevivência, cada avanço custa o nível desejado em lingotes de cobre. Do zero até V são 15. No Criativo a melhoria é gratuita. Passe o mouse no item para ver os níveis atuais.
+
+Eficiência I–V acelera o serviço adequado em 35% por nível. Durabilidade I–III reduz o desgaste. Fortuna I–III dá à picareta 20% de chance adicional por nível de obter uma unidade a mais de carvão, diamante ou deborita. No Godot solo com comandos, use `/enchant efficiency 5`, `/enchant durabilidade 3` e `/enchant fortuna 3`.
+
+[Como testar, medições e limites](REGRESSAO_0.1.5_IMPULSO.md)
+
 ## Diário da Descida · J
 
 Abra **J → Diário da Descida** e escolha **Seguir objetivo**. A seta aponta primeiro para a boca da mina. Siga os arcos de madeira na espiral, procure a chave do Sino Partido e entre na arena. Mantenha espaço livre na mochila para os selos. Se sair de uma sala sem recolher um deles, o guia prioriza esse pedestal.

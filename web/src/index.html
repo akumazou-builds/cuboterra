@@ -109,6 +109,10 @@ article button:hover{filter:brightness(1.2)}
 #lang{background:#32271b;color:white;border:1px solid #977246;padding:6px}
 @media(max-width:660px){#market .deal{font-size:12px;grid-template-columns:1fr 1fr;gap:4px}
 #market .deal b{display:none}#market article{padding:12px;--s:36px}}
+#mining{position:fixed;top:calc(50% + 22px);left:calc(50% - 42px);width:84px;height:6px;accent-color:var(--gold)}
+#enchants{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#25190f;padding:10px;color:var(--gold);margin:8px 0}
+#enchants button{font-size:14px;padding:8px}
+#enchants span{margin-right:auto;font-size:14px}
 #inventory{position:fixed;inset:0;background:#180f09b3;display:grid;place-items:center;z-index:5}
 #inventory article{width:min(920px,98vw);--s:clamp(25px,5vw,50px)}
 #creativeItems,#waterEggs,#clearPrompt{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -163,7 +167,7 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <div id="screen">
 <div id="brand"><div><strong>CUBOTERRA</strong><small>O que espreita abaixo de nós?</small></div></div>
 <div id="status"><button id="trailKey">J · Rota das Lanternas</button><span id="stats">… FPS</span><button id="gear" aria-label="Opções" title="Opções (Esc)">⚙</button></div>
-<div id="aim"></div><div id="notice" hidden></div><pre id="debug" hidden></pre>
+<div id="aim"></div><progress id="mining" value="0" max="1" hidden></progress><div id="notice" hidden></div><pre id="debug" hidden></pre>
 <div id="location"><strong id="place"></strong><span id="coords"></span></div>
 <div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="bellHint"></div><div id="vitals"></div><div id="bar"></div></div>
 <button id="help" aria-label="Ajuda" title="Controles">?</button>
@@ -174,6 +178,7 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <button id="clearBag">Limpar</button><div id="clearPrompt" hidden role="group" aria-labelledby="clearText">
 <span id="clearText">Limpar mochila, equipamento e fabricação</span><button id="cancelClear">Cancelar</button>
 <button id="confirmClear">Confirmar</button></div></div>
+<div id="enchants" hidden></div>
 <div id="pack"><div id="grid"></div><div id="recipes"></div></div></article><div id="held" class="slot" hidden></div></div>
 <div id="guide" hidden><img id="guideFace" alt=""><div id="guideText"></div><div id="direction"></div></div>
 <div id="journal" hidden><article role="dialog" aria-modal="true" aria-labelledby="trailTitle">

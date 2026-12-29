@@ -2,7 +2,7 @@ import {equipment} from './equipment.js';
 import {guardianTexture} from './bell.js';
 import bellModel from './bell-models.json' with {type:'json'};
 import {nature} from './nature.js';
-import {inventory,stack} from './inventory.js';
+import {inventory,stack,miningTime,yieldCount,tool,roman,enchantments} from './inventory.js';
 import {readSave,writeSave,saveKey,demoLight} from './saves.js';
 import {adventure} from './adventure.js';
 import { addActors } from './actors.js';
@@ -170,12 +170,12 @@ async function boot() {
     }
     describeRegions();
     function bag(open,id=0,pos=''){
-        if(open)gear.cancelDraw();
+        if(open){gear.cancelDraw();stopMining()}
         paused=open;sounds.pause(paused);player.keys.clear();$('inventory').hidden=!open;
         $('creativeItems').hidden=!open||!state.creative||id!==0;
         $('clearPrompt').hidden=true;
         $('clearBag').hidden=false;
-        if(open){game.open(id,pos);if(document.pointerLockElement)document.exitPointerLock()}
+        if(open){game.open(id,pos,selected);if(document.pointerLockElement)document.exitPointerLock()}
         else {refreshBag();save();lock()}
     }
     $('closeBag').onclick=()=>bag(false);
@@ -242,7 +242,7 @@ async function boot() {
         notice=setTimeout(()=>$('notice').hidden=true,1450);
     }
     function select(index){
-        if(selected!==(index+9)%9)gear.cancelDraw();
+        if(selected!==(index+9)%9){gear.cancelDraw();stopMining()}
         selected=(index+9)%9;
         refreshBag();
     }
@@ -254,7 +254,8 @@ async function boot() {
             b.className='slot'+(i===selected?' active':'');
             if(item){
                 b.title=tr(names[item.id]);b.append(icon(tiles[item.id],tiles[item.id],item.id>=256||item.id===24));
-                const q=document.createElement('small');q.textContent=item.hp||item.n;b.append(q);
+                const q=document.createElement('small');q.textContent=(item.runes?'✦ ':'')+(item.hp||item.n);b.append(q);
+                for(const [k,n] of Object.entries(item.runes||{}))b.title+='\n'+tr(enchantments[k][0])+' '+roman[n];
             }
             const label=document.createElement('label');label.textContent=i+1;b.append(label);
             b.onclick=()=>select(i);$('bar').append(b);
@@ -311,6 +312,7 @@ async function boot() {
         if (paused && document.pointerLockElement) document.exitPointerLock();
     }
     function go(place) {
+        stopMining();
         location=place;
         player.visit(place);
         $('place').textContent=tr(locations[place][6]);
@@ -325,14 +327,65 @@ async function boot() {
         pause(false);go(button.dataset.go);lock();
     };
     document.addEventListener('pointerlockchange',()=>{
+        if(document.pointerLockElement!==canvas)stopMining();
         if (document.pointerLockElement===canvas) select(selected);
         else if (!paused) pause(true);
     });
-    window.addEventListener('blur',()=>{gear.cancelDraw();player.keys.clear()});
+    window.addEventListener('blur',()=>{stopMining();gear.cancelDraw();player.keys.clear()});
     window.addEventListener('mousemove',e=>{
         if(!paused && document.pointerLockElement===canvas) player.look(e.movementX*.0024,e.movementY*.0024);
     });
+    let mining=null;
+    function stopMining(){
+        if(!mining)return;
+        mining=null;
+        $('mining').hidden=true;
+    }
+    function breakBlock(hit){
+        const k=hit.cells.join(',');
+        if(hit.id===28||hit.id===45)return false;
+        if(state.boxes[k]?.some(Boolean)||state.furnaces[k]?.some(Boolean)){
+            say(tr('Esvazie o recipiente antes de quebrá-lo.'));
+            return false;
+        }
+        const item=slots[selected];
+        const n=yieldCount(item,hit.id,!state.creative&&!world.edits.has(k));
+        if(!inv.exchange([],hit.id,n,false)){
+            say(tr('Libere espaço na mochila.'));
+            return false;
+        }
+        if(!world.edit(...hit.cells,0))return false;
+        delete state.boxes[k];
+        delete state.furnaces[k];
+        if(!state.creative&&tool(item?.id))inv.use(selected,true);
+        if(market.mine(hit.cells,hit.id,n)){
+            collecting+=n;
+            say('+'+n+' '+tr(names[hit.id]));
+        }
+        refreshBag();
+        return true;
+    }
+    function mineStep(hit,dt){
+        if(!hit||hit.id===28||hit.id===45||player.stunned||document.pointerLockElement!==canvas||
+            mining.id!==slots[selected]?.id)return stopMining();
+        const key=hit.cells.join(',');
+        if(mining.target!==key||mining.block!==hit.id){
+            mining.target=key;mining.block=hit.id;mining.elapsed=0;
+            mining.time=miningTime(slots[selected],hit.id);
+        }
+        mining.elapsed+=dt;
+        mining.stroke+=dt;
+        if(mining.stroke>=.33){gear.action();mining.stroke-=.33}
+        $('mining').hidden=false;
+        $('mining').value=Math.min(1,mining.elapsed/Math.max(.001,mining.time));
+        if(mining.elapsed>=mining.time){
+            mining.target=null;
+            $('mining').hidden=true;
+            if(!breakBlock(hit))stopMining();
+        }
+    }
     function interact(place,talk=place) {
+        stopMining();
         if(player.stunned)return;
         gear.action();
         if(place&&(game.bell.use()||game.realms.use())){refreshBag();return}
@@ -373,18 +426,12 @@ async function boot() {
             const axis=[13,14,15,55,64].includes(id)?
                 (hit.previous[0]!==hit.cells[0]?1:hit.previous[2]!==hit.cells[2]?2:0):0;
             if(world.edit(...hit.previous,id,axis)){placed++;inv.use(selected)}
+            refreshBag();
+        }else if(state.creative||!miningTime(slots[selected],hit.id)){
+            breakBlock(hit);
         }else{
-            const k=hit.cells.join(',');
-            if(hit.id===28||hit.id===45)return;
-            if(state.boxes[k]?.some(Boolean)||state.furnaces[k]?.some(Boolean))return say(tr('Esvazie o recipiente antes de quebrá-lo.'));
-            if(!inv.exchange([],hit.id,1,false))return say(tr('Libere espaço na mochila.'));
-            if(!world.edit(...hit.cells,0))return;
-            delete state.boxes[k];
-            delete state.furnaces[k];
-            if([267,268,269].includes(id))inv.use(selected,true);
-            market.mine(hit.cells,hit.id);collecting++;say('+1 '+tr(names[hit.id]));
+            mining={id,stroke:0};
         }
-        refreshBag();
     }
     canvas.oncontextmenu=e=>e.preventDefault();
     canvas.onmousedown=e=>{
@@ -398,6 +445,7 @@ async function boot() {
         if (!gear.drawing&&(e.button===0 || e.button===2)) interact(e.button===2);
     };
     window.addEventListener('mouseup',e=>{
+        if(e.button===0)stopMining();
         if(e.button!==2)return;
         game.guard(false);
         if(!gear.drawing)return;
@@ -474,7 +522,7 @@ async function boot() {
         requestAnimationFrame(tick);
         const dt=Math.max(0,Math.min(.05,(now-last)/1000));
         last=now;
-        if(paused || document.hidden) {stamp=now;frames=0;return}
+        if(paused || document.hidden) {stopMining();stamp=now;frames=0;return}
         world.flush();
         if(!playing) {
             $('progress').firstElementChild.style.width=Math.round(world.count/797*100)+'%';
@@ -492,7 +540,8 @@ async function boot() {
         game.tick(dt,()=>go('inicio'));
         uniforms.heldTorch.value=slots[selected]?.id===24||slots[36]?.id===24;
         if((autosave+=dt)>12){autosave=0;save()}
-        player.target();
+        const hit=player.target();
+        if(mining)mineStep(hit,dt);
         uniforms.clock.value+=dt;
         if(uniforms.wind.value) uniforms.cloudTime.value+=dt;
         uniforms.day.value+=(Number(day)-uniforms.day.value)*Math.min(1,dt*4);

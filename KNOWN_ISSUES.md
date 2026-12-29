@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## Impulso e mineração · 29/12/2026
+
+- O teste antigo `check_phase5_full_journey` para na primeira descida da seed 1557406479, em (−157,699, 46,001, 340,5). A mesma falha ocorre em `5a7acf0`. O teste integrado dos sete chefes passa usando atalhos entre salas.
+- Na Web, as ferramentas são de madeira, pedra e ferro. O inventário encanta o espaço selecionado. O Godot oferece sete materiais e as duas mãos. A Web conserva tempos simplificados para mão vazia, coleta em blocos e velocidade em terra própria. As trajetórias não são idênticas quadro a quadro.
+- A animação representa o impacto. A quebra usa a dureza, a ferramenta e o nível. Blocos muito rápidos podem quebrar antes do fim do primeiro ciclo.
+- As medições fixas tiveram picos acima de 16,667 ms. Não houve validação manual de LAN entre PCs, Safari ou áudio audível nesta entrega.
+
 ## Diário da Descida · 29/12/2026
 
 - A bússola usa marcos da mina na configuração original. Ela não calcula caminhos em blocos editados nem sabe se o jogador cavou outro acesso. As coordenadas representam o pedestal padrão. Intervenções no piso podem deslocá-lo.

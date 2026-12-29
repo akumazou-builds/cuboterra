@@ -25,6 +25,13 @@ export function createPlayer(stage,world,burnCoal) {
     cursor.visible=false;
     scene.add(cursor);
     let running=false,flying=false,vy=0,onGround=false,waiting=true;
+    const momentum=new T.Vector2(),wish=new T.Vector2();
+    let edge=0,buffer=0,jumpHeld=false,airSpeed=0;
+    function clearJump(){
+        momentum.set(0,0);
+        edge=buffer=airSpeed=0;
+        jumpHeld=false;
+    }
     let balloon,lift=0,stunTime=0;
     function canRise(){
         if(p.y>MAX_Y-5)return false;
@@ -81,7 +88,7 @@ export function createPlayer(stage,world,burnCoal) {
         return true;
     }
     function visit(name) {
-        stunTime=0;
+        stunTime=0;clearJump();
         if(balloon)balloon.visible=false;
         const [x,y,z,yaw,pitch,fly]=locations[name];
         p.set(x,y+1.62,z);
@@ -134,7 +141,8 @@ export function createPlayer(stage,world,burnCoal) {
         const yaw=camera.rotation.y;
         const boost=pressed('ControlLeft')||pressed('ControlRight');
         running=(boost||running) && (f!==0||r!==0||(flying&&pressed('Space')!==shift));
-        const speed=(flying ? (running?30:13) : running?7.6:4.8)*dt/Math.max(1,Math.hypot(f,r));
+        const speed=(flying ? (running?30:13) : running?7.6:4.8)/Math.max(1,Math.hypot(f,r));
+        wish.set(r*Math.cos(yaw)-f*Math.sin(yaw),-f*Math.cos(yaw)-r*Math.sin(yaw)).multiplyScalar(speed);
         if (f || r) world.update(p,yaw+Math.atan2(-r,f));
         else world.update(p,yaw);
         if (!world.chunkAt(Math.floor(p.x),Math.floor(p.z))?.blocks) return;
@@ -144,6 +152,29 @@ export function createPlayer(stage,world,burnCoal) {
         }
         const swim=world.block(Math.floor(p.x),Math.floor(p.y-1.2),Math.floor(p.z))===23;
         if (balloon?.visible && (swim||flying))balloon.visible=false;
+        const space=!!pressed('Space'),land=!flying&&!swim&&!balloon?.visible;
+        if(!land||stunTime){
+            clearJump();
+            momentum.copy(wish);
+        }else{
+            edge=onGround&&vy<=0 ? .07 : Math.max(0,edge-dt);
+            buffer=space&&!jumpHeld ? .1 : Math.max(0,buffer-dt);
+            const jump=edge>0&&(buffer>0||space&&onGround);
+            const chain=onGround&&momentum.dot(wish)>7.6*7.6+.001;
+            if(onGround)momentum.copy(wish);
+            if(jump){
+                if(running&&momentum.lengthSq())momentum.setLength(chain?8.1:7.8);
+                airSpeed=momentum.length();
+                vy=2*1.252/.30;
+                edge=buffer=0;
+                onGround=false;
+            }else if(vy>0&&wish.lengthSq()&&airSpeed){
+                wish.setLength(airSpeed).sub(momentum).clampLength(0,4*dt);
+                momentum.add(wish);
+            }
+        }
+        jumpHeld=space;
+        let dy;
         if (flying) vy=(running?24:12)*(pressed('Space')-shift);
         else if(balloon?.visible){
             if(lift>0){
@@ -154,15 +185,25 @@ export function createPlayer(stage,world,burnCoal) {
             vy+=T.MathUtils.clamp(desired-vy,-18*dt,18*dt);
         }
         else if(swim) vy=pressed('Space')?4:-2.4;
-        else if(pressed('Space') && onGround) vy=8.6;
-        else vy=Math.max(-38,vy-25*dt);
+        else {
+            // Mesma altura e mesma subida do Godot. Integra o ápice dentro do passo.
+            const gravity=2*1.252/.09,up=Math.min(dt,Math.max(0,vy/gravity)),down=dt-up;
+            dy=vy*up-.5*gravity*up*up;
+            vy-=gravity*up;
+            dy+=vy*down-.5*31.36*down*down;
+            vy=Math.max(-38,vy-31.36*down);
+        }
+        dy??=vy*dt;
         const x0=p.x,y0=p.y,z0=p.z;
-        const n=Math.max(1,Math.ceil(Math.max(Math.abs(vy*dt),speed)/.24));
+        const n=Math.max(1,Math.ceil(Math.max(Math.abs(dy),momentum.length()*dt)/.24));
         for(let i=0;i<n;i++) {
-            move('x',speed*(r*Math.cos(yaw)-f*Math.sin(yaw))/n);
-            move('z',speed*(-f*Math.cos(yaw)-r*Math.sin(yaw))/n);
+            const x=p.x,z=p.z;
+            move('x',momentum.x*dt/n);
+            move('z',momentum.y*dt/n);
+            if(x===p.x)momentum.x=0;
+            if(z===p.z)momentum.y=0;
             onGround=false;
-            move('y',vy*dt/n);
+            move('y',dy/n);
             p.y=T.MathUtils.clamp(p.y,MIN_Y+2.62,MAX_Y+2);
         }
         if(flying&&x0===p.x&&y0===p.y&&z0===p.z)running=false;
@@ -188,5 +229,5 @@ export function createPlayer(stage,world,burnCoal) {
         stun(){stunTime=.72;running=false},get stunned(){return stunTime>0},
         pull(dx,dz){if(!flying){move('x',dx);move('z',dz)}},
         refuel,get fuel(){return balloon?.visible?Math.ceil(lift):null},
-        toggle(){running=false;flying=!flying;vy=0;return flying}};
+        toggle(){clearJump();running=false;flying=!flying;vy=0;return flying}};
 }

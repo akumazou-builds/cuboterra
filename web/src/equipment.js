@@ -1,5 +1,6 @@
 import * as T from 'three';
 import data from './equipment.json' with {type:'json'};
+import {pick} from './inventory.js';
 import {solid} from './blocks.js';
 
 // Malhas geradas pelo próprio jogo em tools/export_web_gear.gd. Cada vértice
@@ -141,7 +142,13 @@ export function equipment(stage,world,slots){
         const smoothing=Math.min(1,dt*13);
         gait+=(Math.min(1,distance/Math.max(.01,dt*3))-gait)*smoothing;
         guard+=(Number(blocking&&off===371)-guard)*smoothing;
-        swing=Math.max(0,swing-dt*(id===361?2.5:3.6));
+        swing=Math.max(0,swing-dt*(id===361?2.5:pick(id)?1/.33:3.6));
+        const t=1-swing,ease=T.MathUtils.smoothstep, mining=pick(id)&&swing>0;
+        const pull=mining?ease(t,0,.23)*(1-ease(t,.23,.49)):0;
+        const strike=mining?ease(t,.23,.49)*(1-ease(t,.53,1)):0;
+        const recoil=mining?ease(t,.53,.72)*(1-ease(t,.72,1)):0;
+        rig.wristR.rotation.x=.36*pull-.84*strike;
+        rig.gripR.rotation.x=.50*recoil-.34*pull-.87*strike;
         const pulse=Math.sin(swing*Math.PI), walk=Math.sin(step)*gait;
         light.value=Math.max(.54,1-uniforms.depth.value*.36-(1-uniforms.day.value)*.26);
         for(const h of hands){
@@ -153,12 +160,21 @@ export function equipment(stage,world,slots){
                 dress(h,next,frame);
             }
             h.raise=Math.max(0,h.raise-dt);
-            const hit=right?pulse:0, block=right?0:guard;
+            const hit=right&&!mining?pulse:0, block=right?0:guard;
             h.view.visible=right||!!off;
             const reach=Math.min(1,camera.aspect/1.33);
             h.view.position.set(k*(.47*reach+.025*walk-.15*hit-.25*block),-.44+.023*Math.abs(walk)+.12*hit+.23*block-h.raise,-.68);
             h.view.rotation.set(.29+.65*hit,.22*k+.4*hit,-.27*k+.09*walk,'YXZ');
             h.arm.rotation.set((next ? .43 : .05)+.54*walk*k+.86*hit+.82*block,0,k*(mask&2 ? .105 : .06),'YXZ');
+            if(right&&mining){
+                h.view.position.x-=(.142*pull+.315*strike)*reach;
+                h.view.position.y+=.11*pull+.038*strike;
+                h.view.position.z+=.15*pull-.065*strike+.10*recoil;
+                h.view.rotation.x+=.34*pull+.65*strike;
+                h.view.rotation.y+=.11*pull+.22*strike;
+                h.view.rotation.z*=1-strike-.52*pull;
+                h.arm.rotation.x=h.arm.rotation.x*(1-pull-strike)+2.25*pull+(1.57+camera.rotation.x)*strike;
+            }
             h.leg.rotation.x=-.6*walk*k;
         }
         arrow.visible=!!(drawing&&stance?.[4].length);

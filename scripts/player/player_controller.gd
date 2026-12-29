@@ -22,7 +22,11 @@ const VoxelBody = preload("res://scripts/voxel/voxel_body.gd")
 
 const WALK_SPEED := 3.20
 const SPRINT_SPEED := 5.0
-const SPRINT_JUMP_SPEED := 5.30
+# ~0,59 s de voo, com espaço para sair meio bloco antes da borda.
+const SPRINT_JUMP_SPEED := 7.8
+const CHAIN_JUMP_SPEED := 8.1
+const EDGE_GRACE := 0.07
+const JUMP_BUFFER := 0.10
 const SNEAK_SPEED := 1.45
 const SWIM_SPEED := 2.6
 const FLY_SPEED := 8.0
@@ -143,6 +147,7 @@ var input_enabled: bool = false:
             sprinting = false
             _flight_boost = false
             _swim_stroke = false
+            _clear_jump_window()
 var _water_exit: bool = false
 var in_water: bool = false
 var head_in_water: bool = false
@@ -165,6 +170,8 @@ var fall_peak: float = 0.0
 var _step_accum: float = 0.0
 var _last_jump_press: int = -10000
 var _critical_jump := false
+var _edge_time := 0.0
+var _jump_buffer := 0.0
 var _jump_held: bool = false
 var _drown_timer: float = 0.0
 var _fov_current: float = 75.0
@@ -203,6 +210,7 @@ var _hand_light := -1.0
 var _swing: float = 0.0
 var _stride: float = 0.0
 var _stride_weight: float = 0.0
+var _pick_depth := 0.0
 var _arm_bob := Vector2.ZERO
 var _left_arm_bob := Vector2.ZERO
 var _hands_still := false
@@ -338,6 +346,7 @@ func teleport(p: Vector3) -> void:
     velocity = Vector3.ZERO
     _critical_jump = false
     _launch_speed = 0.0
+    _clear_jump_window()
     sprinting = false
     _flight_boost = false
     fall_peak = p.y
@@ -598,6 +607,12 @@ func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float
         view.rotation = Vector3(-.21,-.57*side,.19*side)
         held.position = Vector3(0,.088,-.15)
         held.rotation = Vector3(-.3,-.28*side,.17*side)
+    elif ItemDB.tool_type(id) == BlockDB.TOOL_PICKAXE:
+        # No perfil da forja, X une as pontas e Y percorre o cabo. Gire em torno
+        # do cabo na empunhadura, mantendo o gume de trabalho no plano do golpe.
+        var grip := Basis(Vector3.UP, -side * PI * 0.5)
+        view.transform = Transform3D(Basis(Vector3.RIGHT, 0.12) * grip, Vector3(0, 0.012, -0.02))
+        held.transform = Transform3D(Basis(Vector3.RIGHT, -0.72) * grip, Vector3(0, 0.02, -0.07))
     elif ItemDB.is_tool_item(id) or id in [Ids.STICK,Ids.TORCH,Ids.ARROW]:
         view.position = Vector3(0.018 * side, 0.012, -0.02)
         # Dar a face larga à câmera. De perfil o machado ocultava o próprio gume.
@@ -715,6 +730,7 @@ func _animate_player(delta: float) -> void:
     if stepping:
         _stride = fposmod(_stride + speed * delta * 3.1, TAU)
 
+    _pick_depth = 0.0
     var t: float = 1.0 - _swing / SWING_DURATION
     var equip_progress := _equip_right / EQUIP_DURATION
     var left_equip_progress := _equip_left / EQUIP_DURATION
@@ -811,6 +827,19 @@ func _animate_player(delta: float) -> void:
     var hit: float = swing * action_size
     var eat: float = swing if _swing_style == SWING_CONSUME else 0.0
 
+    var pick := t < 1.0 and _swing_style == 0 and ItemDB.tool_type(swing_item) == BlockDB.TOOL_PICKAXE
+    var pull := 0.0
+    var strike := 0.0
+    var pick_recoil := 0.0
+    if pick:
+        # Preparação, impacto curto e retorno. O pulso gira no plano vertical.
+        pull = smoothstep(0.0, 0.23, t) * (1.0 - smoothstep(0.23, 0.49, t))
+        strike = smoothstep(0.23, 0.49, t) * (1.0 - smoothstep(0.53, 1.0, t))
+        hit = 0.0
+        windup = 0.0
+        # Desencaixa a ponta antes de voltar ao repouso.
+        pick_recoil = smoothstep(0.53, 0.72, t) * (1.0 - smoothstep(0.72, 1.0, t))
+        _pick_depth = 0.15 * pull - 0.065 * strike + 0.10 * pick_recoil
     var left_eat := eat if _swing_left else 0.0
     var left_hit: float = hit if _swing_left else 0.0
     var left_windup: float = windup if _swing_left else 0.0
@@ -838,6 +867,12 @@ func _animate_player(delta: float) -> void:
             if _held_item_id == Ids.BOW:
                 _avatar_arms[1].rotation.x += aim_pitch
         _avatar_wrist.rotation.x = -0.27 * hit + 0.23 * eat
+        if pick:
+            var tool_arm: Node3D = _avatar_arms[0 if _swing_left else 1]
+            tool_arm.rotation.x = (tool_arm.rotation.x * (1.0 - pull - strike)
+                + 2.25 * pull + (1.57 + head.rotation.x) * strike)
+            var tool_wrist := _left_world_wrist if _swing_left else _avatar_wrist
+            tool_wrist.rotation.x += 0.50 * pick_recoil - 0.34 * pull - 0.87 * strike
 
 
         if not frozen and not riding and not seated and not swimming and _swim_weight <= 0.0:
@@ -883,6 +918,19 @@ func _animate_player(delta: float) -> void:
         0.0 if _swing_left else slash)
     _left_arm_bob = drift + _pose_view_hand(_left_arm, _left_wrist, -1.0, sway, left_hit, left_windup,
         left_eat, left_equip, slash if _swing_left else 0.0)
+    if pick:
+        var arm := _left_arm if _swing_left else _first_person_arm
+        var wrist := _left_wrist if _swing_left else _wrist
+        var side := -1.0 if _swing_left else 1.0
+        arm.rotation.x += 0.34 * pull + 0.65 * strike
+        arm.rotation.y += side * (0.11 * pull + 0.22 * strike)
+        arm.rotation.z *= 1.0 - strike - 0.52 * pull
+        wrist.rotation.x += 0.36 * pull - 0.84 * strike
+        var offset := Vector2(0.142 * pull + 0.315 * strike, 0.11 * pull + 0.038 * strike)
+        if _swing_left:
+            _left_arm_bob += offset
+        else:
+            _arm_bob += Vector2(-offset.x, offset.y)
     if bow_pulse != 0.0:
         if _bow_visual_left:
             _left_arm_bob += Vector2(0.07, 0.09) * bow_pulse
@@ -1438,6 +1486,10 @@ func _update_camera() -> void:
         var view_scale: float = tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(37.5))
         _first_person_arm.position = Vector3((0.48 + _arm_bob.x) * view_scale, (-0.45 + _arm_bob.y) * view_scale, -0.68 - _swim_depth)
         _left_arm.position = Vector3((-0.48 + _left_arm_bob.x) * view_scale, (-0.45 + _left_arm_bob.y) * view_scale, -0.68 + _swim_depth)
+        if _swing_left:
+            _left_arm.position.z += _pick_depth
+        else:
+            _first_person_arm.position.z += _pick_depth
 
 
         var bow_offset := Vector3(0.022 * view_scale, 0.145 * view_scale, -0.13)
@@ -1947,12 +1999,14 @@ func _physics_process(delta: float) -> void:
     if _balloon != null and (flying or spectator or seated or is_instance_valid(mount) or in_water):
         _fold_balloon()
     if world == null or frozen or seated or _command_camera_following:
+        _clear_jump_window()
         sprinting = false
         _flight_boost = false
         _swim_stroke = false
         return
     delta = minf(delta, 0.05)
     if is_instance_valid(mount):
+        _clear_jump_window()
         sprinting = false
         _flight_boost = false
         _swim_stroke = false
@@ -2011,13 +2065,24 @@ func _physics_process(delta: float) -> void:
     var desired := Vector2(wish.x, wish.z).limit_length() * speed
     var horizontal := Vector2(velocity.x, velocity.z)
     var on_ground: bool = body.on_floor
+    if flying or in_water or spectator or _balloon != null or not input_enabled or stun_time > 0.0:
+        _clear_jump_window()
+    else:
+        _edge_time = EDGE_GRACE if on_ground and velocity.y <= 0.0 else maxf(0.0, _edge_time - delta)
+        _jump_buffer = JUMP_BUFFER if jump_pressed else maxf(0.0, _jump_buffer - delta)
+    var repeat_jump := on_ground and sprinting and want_jump
+    var takeoff := _edge_time > 0.0 and (_jump_buffer > 0.0 or repeat_jump) and velocity.y <= 0.0
     if on_ground or flying or in_water:
         _water_exit = false
     if on_ground or flying or in_water or _water_exit:
         var accel: float = (48.0 if _flight_boost else 24.0) if flying else (12.0 if in_water else 18.0)
         if desired.is_zero_approx() and not flying and not in_water:
             accel = 14.0
-        horizontal = horizontal.move_toward(desired, accel * delta).limit_length(speed)
+        # Ao emendar na aterrissagem, preserve o embalo só se a direção continuar alinhada.
+        var carry := (takeoff and sprinting and horizontal.dot(desired) > speed * speed
+            and horizontal.normalized().dot(desired.normalized()) > 0.94)
+        if not carry:
+            horizontal = horizontal.move_toward(desired, accel * delta).limit_length(speed)
     elif velocity.y > 0.0 and not desired.is_zero_approx():
         # A subida permite orientar o impulso já adquirido. Na descida ele não é recalculado.
         horizontal = horizontal.move_toward(desired.normalized() * _launch_speed, 4.0 * delta).limit_length(_launch_speed)
@@ -2069,7 +2134,7 @@ func _physics_process(delta: float) -> void:
             vertical_step = velocity.y*delta
             fall_peak = body.pos.y
         else:
-            if body.on_floor and jump_pressed:
+            if takeoff:
                 _launch_jump(horizontal)
             vertical_step = _gravity_displacement(delta)
 
@@ -2095,7 +2160,7 @@ func _physics_process(delta: float) -> void:
         velocity.z = 0.0
     if body.blocked_y:
         velocity.y = 0.0
-    if Settings.auto_jump and (body.blocked_x or body.blocked_z) and was_floor and dir_in.length() > 0.1 and not flying and not in_water and not sneaking and input_enabled:
+    if Settings.auto_jump and not takeoff and _balloon == null and (body.blocked_x or body.blocked_z) and was_floor and dir_in.length() > 0.1 and not flying and not in_water and not sneaking and input_enabled:
         var ahead: Vector3 = wish.normalized() * 0.35
         if not body.overlaps(world, body.pos + Vector3(0.0, 1.02, 0.0)) and not body.overlaps(world, body.pos + Vector3(ahead.x, 1.02, ahead.z)):
             _launch_jump(horizontal)
@@ -2131,10 +2196,16 @@ func consume_jump_critical() -> bool:
     return true
 
 
+func _clear_jump_window() -> void:
+    _edge_time = 0.0
+    _jump_buffer = 0.0
+
+
 func _launch_jump(momentum: Vector2) -> void:
+    _clear_jump_window()
     var impulse: Vector2 = momentum
     if sprinting:
-        var sprint_cap: float = SPRINT_JUMP_SPEED * (stats.movement_effect_factor() * stats.land_speed_factor() if stats != null else 1.0)
+        var sprint_cap: float = CHAIN_JUMP_SPEED * (stats.movement_effect_factor() * stats.land_speed_factor() if stats != null else 1.0)
         impulse = (momentum * (SPRINT_JUMP_SPEED / SPRINT_SPEED)).limit_length(sprint_cap)
     velocity.x = impulse.x
     velocity.z = impulse.y

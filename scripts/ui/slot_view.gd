@@ -20,6 +20,8 @@ var floating := false
 var stack = null
 var _art := ""
 var _sharpness := 0
+const Tools = preload("res://scripts/systems/tool_enchantments.gd")
+var _runes := {}
 var _feather_falling := 0
 var _shown := Vector4i(-2,0,0,0)
 
@@ -149,8 +151,11 @@ func set_stack(s) -> void:
     var art: String = s.art if s!=null else ""
     var sharpness: int = s.sharpness if s != null else 0
     var feather: int = s.feather_falling if s != null else 0
-    if next == _shown and art == _art and sharpness == _sharpness and feather == _feather_falling:
+    var levels: Dictionary = s.runes if s != null else {}
+    if levels == _runes and next == _shown and art == _art and sharpness == _sharpness and feather == _feather_falling:
         return
+    if _runes != levels:
+        _runes = levels.duplicate()
     _feather_falling = feather
     _sharpness = sharpness
     _art = art
@@ -168,6 +173,8 @@ func set_stack(s) -> void:
         if painted!=null:
             _icon.texture = painted
     _count.text = str(s.count) if s.count > 1 and not has_meta("palette_id") else ""
+    if not levels.is_empty():
+        _count.text = "✦"
     _refresh_tooltip()
     var md: int = ItemDB.max_durability(s.id)
     if md > 0 and s.durability < md:
@@ -190,6 +197,8 @@ func _refresh_tooltip() -> void:
     if stack == null:
         return
     tooltip_text = ItemDB.item_name(stack.id)
+    for key in stack.runes:
+        tooltip_text += "\n" + Tools.label(key, stack.runes[key])
     var protection := protection_label(stack.protection)
     if not protection.is_empty():
         tooltip_text += "\n" + protection

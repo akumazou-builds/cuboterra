@@ -1,5 +1,15 @@
 # Verificações da build
 
+## 0.1.5 · Impulso e mineração · 29/12/2026
+
+- [x] Verificar em mundos descartáveis caminhada, corrida com Ctrl, quatro blocos vazios, saída tardia, antecipação e sequência.
+- [x] Medir as duas pontas em sete materiais nas duas mãos e câmeras. Capturar o golpe pela mira e de perfil.
+- [x] Comprar melhorias, rejeitar nível inválido, medir quebra, soltar, recolher e reabrir a partida com a mesma ferramenta.
+- [x] Reexportar o catálogo Web, executar a suíte do Node, abrir o HTML no Edge, encantar e minerar.
+- [x] Conferir os sete confrontos com atalhos, inventário, IA, fauna, salvamento, leitura e as vistas de desempenho.
+- [ ] Revalidar a descida do roteiro legado na seed 1557406479, LAN física e Safari.
+- [Relatório](REGRESSAO_0.1.5_IMPULSO.md)
+
 ## 0.1.5 · Diário da Descida · 29/12/2026
 
 - [x] Conferir as duas abas, os sete retratos, os dois sentidos do botão de guia e a recompensa da superfície sem duplicação.

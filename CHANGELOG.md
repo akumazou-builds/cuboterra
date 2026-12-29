@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Impulso e mineração · 29/12/2026
+
+- Picaretas têm empunhadura própria e um golpe de ponta. A preparação levanta o cabo, o impacto segue para a frente e a ponta recua antes de voltar ao repouso. A exportação do Godot fornece as malhas e os eixos à Web.
+- Corrida com salto de 7,8 blocos/s em plena velocidade, limite básico de 8,1 ao emendar, tolerância de borda e antecipação de Espaço. Altura de 1,252 bloco.
+- Eficiência, Durabilidade e Fortuna ficam na ferramenta. O inventário oferece avanços com cobre e o Godot aceita os nomes em português e inglês no comando.
+- A Web ganhou seis ferramentas com receitas e mineração contínua com indicador. O gerador por seed permanece igual.
+
 ## 0.1.5 · Diário da Descida · 29/12/2026
 
 - J agora abre duas abas. A nova página mostra sete retratos, pistas, coordenadas, seis registros de selos e a restauração do pórtico.

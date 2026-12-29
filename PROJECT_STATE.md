@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Impulso e mineração · 29/12/2026
+
+Base local `5a7acf0` em `dev/0.1.5`. Em `player_controller.gd`, o eixo X da picareta de `hand_tool_detail.gd` liga as pontas e Y segue o cabo. O perfil gira em Y na empunhadura e o braço e o pulso animam o impacto. A Web importa essa transformação por `tools/export_web_gear.gd` e anima os mesmos tempos em `equipment.js`. Em movimento, a velocidade de saída depende do embalo. As janelas de entrada expiram com voo, água, balão, montaria, atordoamento, teleporte ou perda de controle.
+
+`scripts/systems/tool_enchantments.gd` centraliza níveis e compatibilidade. O campo opcional 7 de uma pilha guarda um dicionário com chaves `efficiency`, `unbreaking`, `fortune`. Pilhas antigas conservam o formato anterior. A interface usa o inventário e seus sinais. O comando segue as permissões existentes. Encantar pela mochila é local, fora de LAN, arena e espectador. A Web usa `runes` opcional dentro do item, valida níveis ao abrir e exclui células editadas do bônus de minério. Sem alterações em chunks ou na geração.
+
+[Relatório da entrega](REGRESSAO_0.1.5_IMPULSO.md)
+
 ## Diário da Descida · 29/12/2026
 
 Base local `f56fb26`. `scripts/living/descent.gd` lê o manifesto a partir de `odran_ritual_progress.gd`, da chave da mina e das vitórias regionais. `web/src/descent.js` lê `bell` e `realms`. A ordem é a da mina e dos seis salões em `realms.json`. A consulta distingue acesso, desafio, recompensa pendente e conclusão. Só os controladores de cada encontro concedem o selo. O diário não altera inventário, terreno, dano nem formato de save.

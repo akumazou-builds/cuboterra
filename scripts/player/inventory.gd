@@ -36,7 +36,7 @@ func _first_empty() -> int:
 
 
 ## Adiciona itens; retorna a quantidade que NÃO coube.
-func add_item(id: int, count: int, durability: int = -1, protection: int = 0, art := "", sharpness := 0, feather_falling := 0) -> int:
+func add_item(id: int, count: int, durability: int = -1, protection: int = 0, art := "", sharpness := 0, feather_falling := 0, runes := {}) -> int:
     if Ids.is_petal(id):
         id = Ids.PETAL
     var left: int = count
@@ -57,7 +57,7 @@ func add_item(id: int, count: int, durability: int = -1, protection: int = 0, ar
         if e < 0:
             break
         var n2: int = mini(maxs, left)
-        slots[e] = Stack.new(id, n2, durability, protection, art, sharpness, feather_falling)
+        slots[e] = Stack.new(id, n2, durability, protection, art, sharpness, feather_falling, runes)
         left -= n2
     changed.emit()
     return left
@@ -167,6 +167,9 @@ static func pack_slot(s) -> Variant:
         return null
     var packed := [s.id,s.count,s.durability,s.protection]
     # Keep old records byte-shaped unless the new optional field is needed.
+    if not s.runes.is_empty():
+        packed.append_array([s.art, s.sharpness, s.feather_falling, s.runes.duplicate()])
+        return packed
     if not s.art.is_empty() or s.sharpness > 0 or s.feather_falling > 0:
         packed.append(s.art)
     if s.sharpness > 0 or s.feather_falling > 0:
@@ -192,7 +195,7 @@ func unpack_slot(e) -> Variant:
     var feather: int = int(raw_feather) if (raw_feather is int or raw_feather is float) \
         and float(raw_feather) in [1.0, 2.0, 3.0, 4.0] else 0
     return Stack.new(id, cnt, int(e[2]), int(e[3]) if e.size() > 3 else 0,
-        e[4] if e.size() > 4 and e[4] is String else "", sharpness, feather)
+        e[4] if e.size() > 4 and e[4] is String else "", sharpness, feather, e[7] if e.size() > 7 and e[7] is Dictionary else {})
 
 
 func serialize() -> Array:

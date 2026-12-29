@@ -4,6 +4,8 @@ export const extras={
     25:['Bancada',29],26:['Fornalha',31],27:['Baú',33],
     256:['Graveto',48],258:['Lingote de ferro',50],260:['Lingote de cobre',52],263:['Maçã',55],264:['Carne crua',56],265:['Carne assada',57],
     267:['Picareta de madeira',59,60],268:['Picareta de pedra',60,132],269:['Picareta de ferro',61,250],
+    270:['Machado de madeira',62,59],271:['Machado de pedra',63,131],272:['Machado de ferro',64,250],
+    273:['Pá de madeira',65,59],274:['Pá de pedra',66,131],275:['Pá de ferro',67,250],
     276:['Espada de madeira',68,60],277:['Espada de pedra',69,132],278:['Espada de ferro',70,250],
     287:['Capacete de ferro',132,100],288:['Peitoral de ferro',133,140],289:['Calças de ferro',134,120],290:['Botas de ferro',135,90],
     361:['Arco',205,180],362:['Flecha',206],371:['Escudo',191,160],
@@ -17,6 +19,9 @@ export const recipes=[
     [15,4,[[13,1]]],[15,4,[[14,1]]],[15,4,[[55,1]]],[256,4,[[15,2]]],[24,4,[[256,1],[8,1]]],
     [25,1,[[15,4]]],[26,1,[[3,8]]],[27,1,[[15,8]]],
     [267,1,[[15,3],[256,2]]],[268,1,[[3,3],[256,2]]],[269,1,[[258,3],[256,2]]],
+    ...[15,3,258].flatMap((material,i)=>[
+        [270+i,1,[[material,3],[256,2]]],[273+i,1,[[material,1],[256,2]]]
+    ]),
     [276,1,[[15,2],[256,1]]],[277,1,[[3,2],[256,1]]],[278,1,[[258,2],[256,1]]],
     [361,1,[[256,3],[16,3]]],[362,6,[[256,2],[5,1]]],[371,1,[[15,6],[258,1]]],
     ...[5,8,7,4].map((n,i)=>[287+i,1,[[258,n]]]),
@@ -40,9 +45,35 @@ export function smelt(oven,[id,n,cost],apply=true) {
 }
 export const stack=(id,n=1)=>({id,n,hp:extras[id]?.[2]||0});
 export const fits=(i,id)=>i<37 || i-37===id-287;
+export const enchantments={
+    efficiency:['Eficiência',5],unbreaking:['Durabilidade',3],fortune:['Fortuna',3]
+};
+export const roman=['','I','II','III','IV','V'];
+export const pick=id=>id>=267&&id<=269;
+export const tool=id=>id>=267&&id<=275;
+export const accepts=(id,key)=>tool(id)&&Object.hasOwn(enchantments,key)&&(key!=='fortune'||pick(id));
+function validRunes({id,runes,hp}){
+    return runes===undefined || hp>0&&tool(id)&&!!runes&&typeof runes==='object'&&!Array.isArray(runes)&&
+        Object.entries(runes).every(([k,v])=>accepts(id,k)&&Number.isInteger(v)&&v>0&&v<=enchantments[k][1]);
+}
+export function miningTime(item,id){
+    if([24,29,30,31,49,50].includes(id))return 0;
+    const stone=[3,7,8,9,10,11,12,18,19,26,46,47,65,66].includes(id);
+    const wood=[13,14,15,25,27,51,55,64].includes(id);
+    const soil=[1,2,4,5,6,48].includes(id);
+    const match=tool(item?.id)&&(pick(item.id)?stone:item.id<=272?wood:soil);
+    if(!match)return stone?2.5:wood?2:soil ? .75 : .32;
+    const hardness=(id>=8&&id<=12||id===46||id===47)?3:stone?1.5:wood?2:.6;
+    return 1.5*hardness/([2,4,6][(item.id-267)%3]*(1+.35*(item.runes?.efficiency||0)));
+}
+export function yieldCount(item,id,natural){
+    const rank=item?.runes?.fortune;
+    if(!rank||!natural||!pick(item.id)||!(id===8||item.id===269&&(id===11||id===46)))return 1;
+    return Math.random()<rank*.2?2:1;
+}
 export function validItem(item){
     return item===null || Number.isInteger(item?.id)&&Object.hasOwn(names,item.id)&&Number.isInteger(item.n)&&item.n>0&&item.n<=limit(item.id)
-        &&Number.isInteger(item.hp)&&item.hp>=0&&item.hp<=(extras[item.id]?.[2]||0);
+        &&Number.isInteger(item.hp)&&item.hp>=0&&item.hp<=(extras[item.id]?.[2]||0)&&validRunes(item);
 }
 export function inventory(saved){
     const slots=saved||Array(41).fill(null);
@@ -71,10 +102,22 @@ export function inventory(saved){
         if(apply)slots.splice(0,slots.length,...copy);
         return true;
     }
+    function enchant(i,key,creative=false){
+        const item=slots[i];
+        if(!item?.hp||!accepts(item.id,key))return false;
+        const level=(item.runes?.[key]||0)+1;
+        if(level>enchantments[key][1]||!creative&&!exchange([[260,level]],0,0))return false;
+        slots[i].runes={...item.runes,[key]:level};
+        return true;
+    }
     function use(i,wear=false){
         const s=slots[i];
         if(!s)return false;
-        if(wear){if(!s.hp)return false;if(--s.hp===0)slots[i]=null}
+        if(wear){
+            if(!s.hp)return false;
+            if(s.runes?.unbreaking&&Math.random()>=1/(1+s.runes.unbreaking))return true;
+            if(--s.hp===0)slots[i]=null;
+        }
         else if(--s.n===0)slots[i]=null;
         return true;
     }
@@ -134,5 +177,5 @@ export function inventory(saved){
         }
         return {click,visible,cancel,get from(){return from},get held(){return n?{...at(from),n}:null}};
     }
-    return {slots,count,exchange,transfer,hand,use,add:(id,n=1)=>exchange([],id,n),take:(id,n=1)=>exchange([[id,n]],0,0)};
+    return {slots,count,exchange,transfer,hand,use,enchant,add:(id,n=1)=>exchange([],id,n),take:(id,n=1)=>exchange([[id,n]],0,0)};
 }

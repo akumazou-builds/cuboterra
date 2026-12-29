@@ -3,7 +3,7 @@ import {bellMine} from './bell.js';
 import {lostModel} from './lost.js';
 import * as T from 'three';
 import {names,tiles,solid,firstBlock} from './blocks.js';
-import {recipes,smelting,smelt,extras,stack} from './inventory.js';
+import {recipes,smelting,smelt,extras,stack,accepts,tool,enchantments,roman} from './inventory.js';
 import {tr} from './market-ui.js';
 const $=id=>document.getElementById(id);
 export function adventure(stage,world,inv,saved,icon,say,commit,player){
@@ -162,12 +162,35 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
         const hud='♥ '+state.hp+'/20    ◆ '+state.food+'/20    '+String(Math.floor(state.hour)).padStart(2,'0')+':'+String(Math.floor(state.hour%1*60)).padStart(2,'0');
         if($('vitals').textContent!==hud)$('vitals').textContent=hud;
     }
+    let active=0;
+    function drawEnchants(){
+        const row=$('enchants'),item=inv.slots[active];
+        row.hidden=!!station;
+        if(station)return;
+        const label=document.createElement('span');
+        label.textContent=tr('Encantar')+' · '+(tool(item?.id)?tr(names[item.id])+' · '+
+            (state.creative?tr('Criativo'):tr('Cobre')+' × '+inv.count(260)):tr('Equipe uma picareta, um machado ou uma pá na mão ativa.'));
+        row.replaceChildren(label);
+        if(!tool(item?.id))return;
+        for(const [key,[title,max]] of Object.entries(enchantments)){
+            if(!accepts(item.id,key))continue;
+            const next=(item.runes?.[key]||0)+1,b=document.createElement('button');
+            b.dataset.enchant=key;
+            b.disabled=!!hand.held||next>max||(!state.creative&&inv.count(260)<next);
+            b.textContent=tr(title)+' '+roman[Math.min(max,next)]+(next>max?' ✓':state.creative?'':' · '+tr('%d cobre').replace('%d',next));
+            b.onclick=()=>{
+                if(!hand.held&&inv.enchant(active,key,state.creative)){draw();commit()}
+            };
+            row.append(b);
+        }
+    }
     function drawItem(b,s){
         if(!s)return;
         b.append(icon(tiles[s.id],tiles[s.id],s.id>=256||s.id===24));
         b.title=tr(names[s.id]);
+        for(const [k,n] of Object.entries(s.runes||{}))b.title+='\n'+tr(enchantments[k][0])+' '+roman[n];
         const q=document.createElement('small');
-        q.textContent=s.hp||s.n;
+        q.textContent=(s.runes?'✦ ':'')+(s.hp||s.n);
         b.append(q);
     }
     function moveHand(e){
@@ -189,6 +212,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
     };
     $('grid').oncontextmenu=e=>e.preventDefault();
     function draw(){
+        drawEnchants();
         const cursor=$('held');
         cursor.replaceChildren();
         cursor.hidden=!hand.held;
@@ -247,7 +271,8 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
         }
     }
     return {state,bell,realms,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:v=>shield=v,get blocking(){return shield},enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
-        open(id,key){
+        open(id,key,index=0){
+            active=index;
             station=id;
             oven=id===26?(state.furnaces[key]??=[null,null,null]):null;
             hand=inv.hand(id===27?(state.boxes[key]??=Array(27).fill(null)):oven??[]);

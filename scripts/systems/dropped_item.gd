@@ -12,6 +12,7 @@ var durability: int = -1
 var protection: int = 0
 var sharpness: int = 0
 var feather_falling: int = 0
+var runes := {}
 var art := ""
 var body = VoxelBody.new()
 var vel: Vector3 = Vector3.ZERO
@@ -26,7 +27,7 @@ var _mesh: MeshInstance3D = null
 var _static_pose := false
 
 
-func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n: int, dur: int, pos: Vector3, v: Vector3, protection_level: int, painting := "", blade_sharpness := 0, boot_feather := 0) -> void:
+func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n: int, dur: int, pos: Vector3, v: Vector3, protection_level: int, painting := "", blade_sharpness := 0, boot_feather := 0, tool_levels := {}) -> void:
     art = painting
     manager = p_manager
     world = p_world
@@ -38,6 +39,7 @@ func setup(p_manager: Node, p_world: Node3D, p_player: Node3D, p_inv, id: int, n
     protection = protection_level
     sharpness = blade_sharpness
     feather_falling = boot_feather
+    runes = tool_levels.duplicate()
     vel = v
     body.half_w = 0.14
     body.height = 0.28
@@ -101,7 +103,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _collect() -> void:
-    var left: int = inventory.add_item(item_id, count, durability, protection, art, sharpness, feather_falling)
+    var left: int = inventory.add_item(item_id, count, durability, protection, art, sharpness, feather_falling, runes)
     if left < count:
         Sfx.play("pickup", -6.0, randf_range(0.9, 1.25))
         if manager != null:
