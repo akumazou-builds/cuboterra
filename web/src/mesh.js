@@ -58,7 +58,7 @@ class Batch {
 }
 
 export function mesh(chunk, east, west, south, north, band) {
-    const land=new Batch(), water=new Batch(), flora=new Batch();
+    const land=new Batch(), water=new Batch(), flora=new Batch(), glass=new Batch();
     const anchors=[];
     const {blocks,floor,top,ground}=chunk;
     const sides=new Uint8Array(6);
@@ -105,7 +105,10 @@ export function mesh(chunk, east, west, south, north, band) {
             sides[5]=x===0 ? west.blocks[i+15] : blocks[i-1];
             for (let f=0;f<6;f++) {
                 const adj=sides[f];
-                if (adj && !(adj===45 && id!==45) && !plant(adj) && !(adj===23 && id!==23) && !(leaf(adj) && !leaf(id))) continue;
+                if (adj && !(adj===45 && id!==45) && !plant(adj) && !(adj===23 && id!==23) && !(adj===20 && id!==20) && !(leaf(adj) && !leaf(id))) continue;
+                // Vidro: o interior entre blocos iguais fica oculto, mas a face
+                // opaca atras do vidro precisa ser desenhada. O atlas conserva o alfa.
+                const batch=id===20 ? glass : id===23 ? water : land;
                 if (f===0 && id===23 && y===SEA) {
                     ocean[col]=1;
                 } else if (f===0 && id!==23 && y>=ground[col]-2) {
@@ -113,8 +116,8 @@ export function mesh(chunk, east, west, south, north, band) {
                     const c=front>y+1 ? .15 : 0, d=back>y+1 ? .18 : 0;
                     corners[0]=1-a-c;corners[1]=1-b-c;corners[2]=1-b-d;corners[3]=1-a-d;
                     const underTree=id===1 && top[col]>y+1 && leaf(blocks[(top[col]-MIN_Y)*256+col]);
-                    land.quad(x,y,z,id,f,light,corners,1,1,underTree,axis);
-                } else (id===23 ? water : land).quad(x,y,z,id,f,light,null,1,1,false,axis);
+                    batch.quad(x,y,z,id,f,light,corners,1,1,underTree,axis);
+                } else batch.quad(x,y,z,id,f,light,null,1,1,false,axis);
             }
         }
     }
@@ -131,5 +134,5 @@ export function mesh(chunk, east, west, south, north, band) {
         for(let j=0;j<h;j++) ocean.fill(0,c+j*16,c+j*16+w);
         water.quad(x,SEA,z,23,0,1,null,w,h);
     }
-    return {land:land.finish(),water:water.finish(),flora:flora.finish(),anchors};
+    return {land:land.finish(),water:water.finish(),flora:flora.finish(),glass:glass.finish(),anchors};
 }

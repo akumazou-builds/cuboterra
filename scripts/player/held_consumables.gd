@@ -113,9 +113,9 @@ static func _parts(id: int) -> Array:
         Ids.MUSHROOM_STEW:
             return _bowl(Color("#805846"), Color("#a47152"), Color("#9e6641"))
         Ids.APPLE_PIE:
-            return _bowl(Color("#ae6d3f"), Color("#dca660"), Color("#dfb46c"))
+            return _pie(false)
         Ids.BERRY_TART:
-            return _bowl(Color("#976142"), Color("#be884e"), Color("#a74e75"))
+            return _pie(true)
         Ids.BERRIES:
             return [
                 [Vector3(.091, .085, .105), Vector3(-.044, .022, -.014), Color("#8b3581")],
@@ -206,6 +206,41 @@ static func _nugget(size: Vector3, core: Color, glint: Color, banded: bool) -> A
     if banded:
         parts.append([Vector3(size.x * .96, .024, size.z * 1.07), Vector3(0, -size.y * .145, 0), glint])
     return parts
+
+
+# Tortas baixas com massa assada, borda ondulada e recheio visível.
+# As cores são amostradas no próprio ícone do atlas.
+static func _pie(berry: bool) -> Array:
+    var crust := Color("#bd7b3a") if berry else Color("#c18a47")
+    var gold := Color("#e4b66b") if berry else Color("#eecb82")
+    var fill := Color("#873461") if berry else Color("#b97537")
+    var result := [
+        [Vector3(.208,.032,.208), Vector3(0,-.041,0), crust.darkened(.22)],
+        [Vector3(.256,.048,.256), Vector3(0,-.008,0), crust],
+        [Vector3(.276,.031,.276), Vector3(0,.032,0), gold],
+        [Vector3(.222,.022,.222), Vector3(0,.057,0), fill],
+    ]
+    # A borda facetada, com pequenas ondas da massa, fica acima do recheio.
+    for i in 8:
+        var angle := TAU * float(i) / 8.0
+        result.append([Vector3(.045,.026,.045), Vector3(cos(angle)*.116,.062,sin(angle)*.116), gold])
+    if berry:
+        var fruits := [Color("#7a2d69"), Color("#b94b8c"), Color("#b967a8"), Color("#502b61")]
+        for i in 9:
+            var angle := TAU * float(i) / 8.0
+            var radius := .068 if i < 8 else 0.
+            var center := Vector3(cos(angle)*radius,.078,sin(angle)*radius)
+            result.append([Vector3(.047,.038,.047), center, fruits[i % fruits.size()]])
+            result.append([Vector3(.016,.009,.016), center+Vector3(-.011,.022,-.009), fruits[i % fruits.size()].lightened(.22)])
+        result.append([Vector3(.054,.014,.025), Vector3(-.034,.103,.013), Color("#69924b")])
+        result.append([Vector3(.026,.014,.047), Vector3(.024,.102,-.022), Color("#386f45")])
+    else:
+        # Treliça de massa dourada, com pequenos vãozinhos do recheio.
+        for offset in [-.063,0.,.063]:
+            var length := .214 if offset==0. else .176
+            result.append([Vector3(.026,.014,length), Vector3(offset,.075,0), gold])
+            result.append([Vector3(length,.014,.026), Vector3(0,.086,offset), gold.lightened(.08)])
+    return result
 
 
 static func _bowl(shell: Color, rim: Color, inside: Color) -> Array:

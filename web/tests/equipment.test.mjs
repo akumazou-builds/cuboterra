@@ -55,3 +55,13 @@ test('o arco usa poses de apoio, corda, flecha e malhas específicas para cada c
     for(const f of data.items[361].slice(1))assert.notEqual(f[0],f[6]);
     for(const [mesh] of data.arrow)assert.ok(data.meshes[mesh]);
 });
+
+test('tortas e ensopado usam silhuetas distintas nos dois pontos de vista',()=>{
+    const models=[368,369,370].map(id=>data.items[id][0]);
+    for(const ix of [0,6]){
+        const shapes=models.map(f=>data.meshes[f[ix]]);
+        assert.equal(new Set(shapes.map(s=>s[1])).size,3);
+        assert.ok(shapes[0][0]>shapes[2][0]);
+        assert.ok(shapes[1][0]>shapes[2][0]);
+    }
+});

@@ -5,7 +5,7 @@ import {equipment} from './equipment.js';
 import {guardianTexture} from './bell.js';
 import bellModel from './bell-models.json' with {type:'json'};
 import {nature} from './nature.js';
-import {inventory,stack,miningTime,yieldCount,tool,roman,enchantments,switchHand} from './inventory.js';
+import {inventory,stack,miningTime,yieldCount,tool,roman,enchantments,switchHand,foodValue,eatFood,harvestDrop} from './inventory.js';
 import {readSave,writeSave,saveKey,demoLight} from './saves.js';
 import {adventure} from './adventure.js';
 import { addActors } from './actors.js';
@@ -473,7 +473,8 @@ async function boot() {
         }
         const item=slots[activeSlot()];
         const n=yieldCount(item,hit.id,!state.creative&&!world.edits.has(k));
-        if(!inv.exchange([],hit.id,n,false)){
+        const [dropId,dropN]=harvestDrop(hit.id,n,state.creative);
+        if(!inv.exchange([],dropId,dropN,false)){
             say(tr('Libere espaço na mochila.'));
             return false;
         }
@@ -481,9 +482,9 @@ async function boot() {
         delete state.boxes[k];
         delete state.furnaces[k];
         if(!state.creative&&tool(item?.id))inv.use(activeSlot(),true);
-        if(market.mine(hit.cells,hit.id,n)){
-            collecting+=n;
-            say('+'+n+' '+tr(names[hit.id]));
+        if(market.mine(hit.cells,dropId,dropN)){
+            collecting+=dropN;
+            say('+'+dropN+' '+tr(names[dropId]));
         }
         refreshBag();
         return true;
@@ -540,7 +541,7 @@ async function boot() {
         }
         if(!place&&game.attack(id,activeSlot(),hit)){refreshBag();return}
         if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft')&&!player.keys.has('ShiftRight'))return bag(true,hit.id,hit.cells.join(','));
-        if(place&&[263,265].includes(id)){state.food=Math.min(20,state.food+5);state.hp=Math.min(20,state.hp+3);inv.use(activeSlot());refreshBag();return}
+        if(place&&foodValue(id)){if(eatFood(inv,state,activeSlot())){refreshBag();save()}return}
         if(place&&id===361){game.attack(id,activeSlot(),hit);refreshBag();return}
         if(!hit)return;
         if(place){
@@ -565,6 +566,7 @@ async function boot() {
         }
         if(quick)return interact(true);
         const aimed=button===2&&actors.focus()<0;
+        if(aimed&&foodValue(slots[activeSlot()]?.id))return interact(true);
         if(aimed&&slots[activeSlot()]?.id!==361&&!mobile&&shieldSlot()>=0){
             guard(true);
             return;

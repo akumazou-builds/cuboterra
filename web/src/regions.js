@@ -39,7 +39,7 @@ export function distantRegions(stage) {
             if (group) stage.remove(group);
             if (!parts.size) entries.delete(k);
             else item.group=stage.add({x,z,land:join(parts,'land',x,z),
-                water:join(parts,'water',x,z),flora:join(parts,'flora',x,z)},true);
+                water:join(parts,'water',x,z),flora:join(parts,'flora',x,z),glass:join(parts,'glass',x,z)},true);
             if (performance.now()>=deadline) break;
         }
     }

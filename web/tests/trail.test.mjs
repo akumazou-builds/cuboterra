@@ -8,6 +8,7 @@ import {claim,visits} from '../src/trail.js';
 import {watchCount} from '../src/cove.js';
 import cove from '../../assets/living/cove.json' with {type:'json'};
 import trail from '../../assets/living/trail.json' with {type:'json'};
+import models from '../../assets/living/trail_models.json' with {type:'json'};
 
 test('visitas em qualquer ordem, inclusive após recarregar, sem crédito na praça',()=>{
     let state={lanterns:visits(0,locations.vila)};
@@ -87,4 +88,53 @@ test('o píer desce da ponte sem barreiras e os cascos nadam sobre água',()=>{
         }
     }
     assert.deepEqual([0,1,2,3,4,5,6,7,15].map(watchCount),[0,1,1,2,1,2,2,3,3]);
+});
+
+
+test('moinho: a volta completa das pás tem folga da casa, sem bloquear a horta',()=>{
+    const [cx0,cy,cz]=trail.hub;
+    const cx=cx0+1.26, y0=cy+.5, z0=cz+.5;
+    for(const [seed,biomes] of [[121126,0],[121126,32],[121126,64],[1557406479,32]]){
+        const chunks=new Map();
+        function block(x,y,z){
+            const key=(x>>4)+','+(z>>4);
+            if(!chunks.has(key))chunks.set(key,generate(x>>4,z>>4,seed,biomes));
+            return chunks.get(key).blocks[(y-MIN_Y)*256+(x&15)+(z&15)*16];
+        }
+        for(const [x,y,z,w,h,d,a] of models.rotor){
+            // Em rotação sobre X, o alcance radial máximo de um canto
+            // é independente da fase da animação. Verifica a envoltória
+            // completa da peça, não apenas uma pose favorável.
+            let r=0;
+            for(const i of [-1,1])for(const j of [-1,1]){
+                r=Math.max(r,Math.hypot(y+i*h/2*Math.cos(a)-j*d/2*Math.sin(a),z+i*h/2*Math.sin(a)+j*d/2*Math.cos(a)));
+            }
+            const margin=r>1?.45:0;
+            for(let X=Math.floor(cx+x-w/2);X<=Math.floor(cx+x+w/2);X++){
+                for(let Y=Math.floor(y0-r-margin);Y<=Math.floor(y0+r+margin);Y++){
+                    for(let Z=Math.floor(z0-r-margin);Z<=Math.floor(z0+r+margin);Z++){
+                        const ry=Math.max(Y-y0,y0-Y-1,0),rz=Math.max(Z-z0,z0-Z-1,0);
+                        if(Math.hypot(ry,rz)>=r+margin)continue;
+                        if(X===cx0&&Y===cy&&Z===cz&&r<1)continue; // eixo inserido na viga
+                        assert.equal(block(X,Y,Z),0,`${seed}/${biomes}: ${X},${Y},${Z}`);
+                    }
+                }
+            }
+        }
+        assert.equal(block(cx0,cy,cz),64);
+        // A horta fica em duas fileiras separadas do acesso existente.
+        for(const [id,lo,hi] of [[71,21,23],[33,27,29]]){
+            for(let x=-20;x<=-19;x++)for(let z=lo;z<=hi;z++){
+                assert.equal(block(x,64,z),2);
+                assert.equal(block(x,65,z),id);
+                assert.equal(solid(block(x,65,z)),false);
+                assert.equal(block(x,66,z),0);
+            }
+        }
+        for(let z=21;z<=29;z++){
+            assert.ok(solid(block(-18,64,z)));
+            assert.equal(block(-18,65,z),0);
+            assert.equal(block(-18,66,z),0);
+        }
+    }
 });

@@ -1,5 +1,14 @@
 # Histórico do Cuboterra
 
+## 0.1.5 — Polimento Web e iPhone — 30/12/2026
+
+- Vidro tem material transparente próprio, usa o alfa do atlas e revela as superfícies que ficam atrás. Faces internas entre vidros iguais são omitidas; água, gelo e colisão física permanecem separados.
+- As duas tortas ganharam modelos distintos na fonte Godot, exportados para os equipamentos da Web: treliça de maçã e cobertura de frutas silvestres. Preservados os ícones existentes.
+- Web recebe trigo, frutas silvestres, pão camponês, torta de maçã, tortinha silvestre e ensopado de cogumelos, receitas e valores de fome correspondentes. Pão exige a bancada; comer gasta uma unidade e não restaura vida diretamente.
+- As pás do moinho da Vila das Flores foram reduzidas radialmente em 12% e têm folga verificada durante a volta completa. Horta e acesso foram incluídos no plano compartilhado. O rotor Web ganha sombreamento por face e iluminação diurna. A estrutura ainda não é fabricável.
+- Combate Web usa os tempos e danos corpo a corpo dos materiais existentes do Godot, penalidade de 30% na mão secundária e recuperação independente por mão. Arco mantém 5 de dano e 0,85 s de intervalo por mão.
+- A compilação conjunta mantém o sino e a Vigília dos Sete, com a celebração disponível no diário da praça.
+
 ## 0.1.5 · Vigília dos Sete · 30/12/2026
 
 - Cada selo recolhido acende uma lanterna entre os telhados da Vila das Flores. Ao vencer Odran, volte e toque o sino da praça. A batida de bronze e os sete disparos de luz encerram a campanha. A exploração continua.

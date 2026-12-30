@@ -21,8 +21,15 @@ export function addTrail(stage,world,state,inv,ui){
     const {say,tr,commit,pause}=ui;
     const cube=new T.BoxGeometry();
     const material=new T.MeshBasicMaterial();
-    function model(parts,x,y,z){
-        const mesh=new T.InstancedMesh(cube,material,parts.length);
+    const rotorCube=cube.clone(),tones=[];
+    for(let i=0;i<rotorCube.attributes.normal.count;i++){
+        const tone=.8+.15*rotorCube.attributes.normal.getY(i)+.09*rotorCube.attributes.normal.getX(i);
+        tones.push(tone,tone,tone);
+    }
+    rotorCube.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+    const rotorMaterial=new T.MeshBasicMaterial({vertexColors:true});
+    function model(parts,x,y,z,shaded=false){
+        const mesh=new T.InstancedMesh(shaded?rotorCube:cube,shaded?rotorMaterial:material,parts.length);
         const part=new T.Object3D();
         parts.forEach(([a,b,c,w,h,d,tilt,color],i)=>{
             part.position.set(a,b,c);
@@ -37,7 +44,7 @@ export function addTrail(stage,world,state,inv,ui){
         stage.scene.add(mesh);
         return mesh;
     }
-    const rotor=model(models.rotor,hub[0]+1.26,hub[1]+.5,hub[2]+.5);
+    const rotor=model(models.rotor,hub[0]+1.26,hub[1]+.5,hub[2]+.5,true);
     rotor.rotation.x=.46;
     const gems=crystals.map(([x,y,z])=>model(models.geode,x+.5,y+1,z+.5));
     const p=stage.camera.position;
@@ -47,7 +54,11 @@ export function addTrail(stage,world,state,inv,ui){
     function tick(dt,animate){
         vigil.tick(dt);
         book.rotate(stage.camera);
-        if(rotor.visible&&animate)rotor.rotation.x+=dt*.38;
+        if(rotor.visible){
+            if(animate)rotor.rotation.x=(rotor.rotation.x+dt*.38)%(2*Math.PI);
+            const light=.37+.63*stage.uniforms.day.value;
+            rotorMaterial.color.setRGB(light,light,light*.85+.15);
+        }
         if((next-=dt)>0)return;
         next=.2;
         vigil.refresh();

@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Após o polimento Web e iPhone
+
+1. Conferir em Safari físico as janelas de vidro, sobreposições transparentes, texturas, desempenho e o retorno após suspender a página.
+2. Avaliar visualmente os modelos das tortas nas câmeras e validar em jogo a horta, as receitas e a fome. Definir e implementar um moinho fabricável e integrado às vilas humanas apenas quando o sistema, seus IDs, recursos e persistência forem especificados nos dois motores.
+3. Continuar a aproximação dos catálogos e sistemas de combate sem confundir WebGL com o caminho Vulkan. Manter as duas páginas responsivas idênticas e verificar a campanha, os comandos e a compatibilidade separadamente.
+
 ## Após a Vigília dos Sete
 
 A campanha solo da seed 121126 chega à celebração na vila. A remodelação da fase 3 e o guia de volta foram entregues. As listas anteriores registram o planejamento de cada revisão.

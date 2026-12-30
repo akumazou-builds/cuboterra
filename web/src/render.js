@@ -63,10 +63,10 @@ export function createStage(canvas,atlasImage,mask,options,mobile) {
     sky.renderOrder=2;
     sky.frustumCulled=false;
     scene.add(sky);
-    const materials=['land','water','flora'].map((type,i)=>new T.ShaderMaterial({
+    const materials=['land','water','flora','glass'].map((type,i)=>new T.ShaderMaterial({
         defines:{[type.toUpperCase()]:1},uniforms:{...shared,atlas:{value:atlas}},
-        vertexShader:VERTEX,fragmentShader:atmosphere+FRAGMENT,side:i===2 ? T.DoubleSide:T.FrontSide,
-        transparent:i===1,depthWrite:i!==1
+        vertexShader:VERTEX,fragmentShader:atmosphere+FRAGMENT,side:i>=2 ? T.DoubleSide:T.FrontSide,
+        transparent:i===1||i===3,depthWrite:i!==1&&i!==3,forceSinglePass:i===3
     }));
     const distant=materials[0].clone();
     distant.uniforms=materials[0].uniforms;
@@ -103,7 +103,8 @@ export function createStage(canvas,atlasImage,mask,options,mobile) {
         group.position.set(chunk.x*16,0,chunk.z*16);
         group.matrixAutoUpdate=false;
         group.updateMatrix();
-        [chunk.land,chunk.water,chunk.flora].forEach((buf,i)=>{
+        [chunk.land,chunk.water,chunk.flora,chunk.glass].forEach((buf,i)=>{
+            if (!buf) return;
             const part=batch(buf,i,far);
             if (part) group.add(part);
         });
@@ -337,6 +338,12 @@ void main(){
         vec4 tex=textureLod(atlas,uv,lod);
         #ifdef FLORA
         if (tex.a<.38) discard;
+        #endif
+        #ifdef GLASS
+        // Assim como no Godot, a moldura desenhada e o centro claro
+        // usam o alfa do atlas; gelo e agua nao entram neste material.
+        alpha=tex.a;
+        if (alpha<.005) discard;
         #endif
         col=tex.rgb;
         bool leaf=tile==20.||tile==21.||tile==185.||tile==74.||tile==75.;

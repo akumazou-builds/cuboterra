@@ -52,6 +52,12 @@ box(15,-16,65,24,-16,65,26);
 box(24,-16,66,25);
 box(66,-9,68,23,-8,68,27);
 box(64,-10,73,25,...trail.hub);
+// Horta pequena atrás do moinho: corredor de grama livre para a casa.
+// Os mesmos blocos naturais dos dois motores abastecem as receitas.
+box(2,-20,64,21,-19,64,23);
+box(71,-20,65,21,-19,65,23);
+box(2,-20,64,27,-19,64,29);
+box(33,-20,65,27,-19,65,29);
 
 // Caminho em degraus e ponte de madeira com três vãos.
 for(let x=24;x<=73;x++){
@@ -180,7 +186,9 @@ const rotor=[],geode=[];
 for(let i=0;i<4;i++){
     const a=i*Math.PI/2;
     function sail(y,z,w,h,d,color){
-        rotor.push([0,y*Math.cos(a)-z*Math.sin(a),z*Math.cos(a)+y*Math.sin(a),w,h,d,a,color]);
+        // Preserve the hub, but leave a generous radial gap to the neighboring house.
+        const span=.88;
+        rotor.push([0,span*(y*Math.cos(a)-z*Math.sin(a)),span*(z*Math.cos(a)+y*Math.sin(a)),w,h*span,d*span,a,color]);
     }
     sail(3,0,.32,6,.23,'#62372a');
     sail(3.75,.76,.14,4.35,1.3,'#ffe9b4');

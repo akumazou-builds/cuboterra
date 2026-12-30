@@ -76,7 +76,7 @@ onmessage=({data})=>{
     }
     const chunk=get(x,z);
     const result=mesh(chunk,get(x+1,z),get(x-1,z),get(x,z+1),get(x,z-1),band);
-    const transfers=[result.land,result.water,result.flora];
+    const transfers=[result.land,result.water,result.flora,result.glass];
     if (band!=null) {
         result.blocks=chunk.blocks.slice();
         transfers.push(result.blocks.buffer);

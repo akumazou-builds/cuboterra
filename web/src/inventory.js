@@ -3,6 +3,8 @@ import {names,tiles} from './blocks.js';
 export const extras={
     25:['Bancada',29],26:['Fornalha',31],27:['Baú',33],
     256:['Graveto',48],258:['Lingote de ferro',50],260:['Lingote de cobre',52],263:['Maçã',55],264:['Carne crua',56],265:['Carne assada',57],
+    266:['Frutas silvestres',58],
+    367:['Pão camponês',187],368:['Torta de maçã',188],369:['Tortinha silvestre',189],370:['Ensopado de cogumelos',190],
     267:['Picareta de madeira',59,60],268:['Picareta de pedra',60,132],269:['Picareta de ferro',61,250],
     270:['Machado de madeira',62,59],271:['Machado de pedra',63,131],272:['Machado de ferro',64,250],
     273:['Pá de madeira',65,59],274:['Pá de pedra',66,131],275:['Pá de ferro',67,250],
@@ -25,8 +27,22 @@ export const recipes=[
     [276,1,[[15,2],[256,1]]],[277,1,[[3,2],[256,1]]],[278,1,[[258,2],[256,1]]],
     [361,1,[[256,3],[16,3]]],[362,6,[[256,2],[5,1]]],[371,1,[[15,6],[258,1]]],
     ...[5,8,7,4].map((n,i)=>[287+i,1,[[258,n]]]),
+    [367,1,[[71,3]]],[368,1,[[263,2],[71,2]]],
+    [369,1,[[266,2],[71,2]]],[370,1,[[49,1],[50,1],[71,1]]],
     [438,2,[[16,3],[20,1],[256,2],[24,1]]]
 ];
+// Valores de fome do ItemDB Godot. Comida não cura a vida diretamente.
+const FOOD=Object.freeze({263:4,264:3,265:8,266:2,367:5,368:9,369:7,370:8});
+export const foodValue=id=>FOOD[id]||0;
+export function eatFood(inv,state,slot){
+    const points=foodValue(inv.slots[slot]?.id);
+    if(!points||state.creative||state.food>=20||!inv.use(slot))return false;
+    state.food=Math.min(20,state.food+points);
+    return true;
+}
+// Trigo é uma pilha normal; o arbusto nativo fornece duas frutas em Sobrevivência.
+export const harvestDrop=(id,n,creative=false)=>id===33&&!creative?[266,2]:[id,n];
+export const recipeNeedsBench=id=>id===367;
 export const smelting=[[260,1,[[12,1],[8,1]]],[258,1,[[9,1],[8,1]]],[265,1,[[264,1],[8,1]]],[20,2,[[4,2],[8,1]]]];
 export const limit=id=>id===438?8:(id>=389&&id<=394)||extras[id]?.[2]?1:64;
 export function furnaceFits(i,id) {

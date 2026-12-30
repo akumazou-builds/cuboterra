@@ -1,5 +1,19 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Polimento Web e iPhone — 30/12/2026
+
+Base local: `5e3d168`, branch `dev/0.1.5`. O vidro (ID 20) sai do lote opaco para um lote transparente específico em `web/src/mesh.js`; o trabalhador, as regiões distantes e o compositor transportam a nova geometria. As faces internas entre blocos iguais são descartadas. O shader de vidro usa alfa do atlas, sem escrita de profundidade, e o bloco continua sólido.
+
+`scripts/player/held_consumables.gd` define modelos distintos das duas tortas, e `web/src/equipment.json` usa a exportação do Godot. Os IDs e as texturas do trigo e dos alimentos foram registrados no catálogo Web. `web/src/inventory.js` contém valores de fome e receitas correspondentes, com pão na bancada e consumo sem cura direta. Nenhum campo novo no save.
+
+A redução radial de 12% do rotor e a horta estão nos dados compartilhados de `assets/living/trail_models.json` e `assets/living/trail_plan.json`, com verificação da envoltória de giro e do caminho. É a estrutura predefinida da Rota das Lanternas; não há item de moinho fabricável ou mecanismo de fabricação nativo nesta entrega.
+
+O combate de `web/src/adventure.js` usa recuperação independente em cada mão; em corpo a corpo, a secundária causa 70% e usa os intervalos específicos por ferramenta. Arco: dano 5 e intervalo 0,85 s por mão. Mantidos os campos existentes de seleção e mão ativa.
+
+Verificação desta rodada: 77 testes Node passaram. Edge headless e WebKit com emulação iPhone passaram a verificação de contraste através do vidro. O teste da Vigília nos dois navegadores executou o botão real do diário, festa, escudo, flecha de 12 para 11, recarga da mão ativa sem repetir a animação e prioridade da chave sem consumir flecha. Uma rodada adicional em WebKit emulado passou os controles de toque, inventário, guia, salvamento/recarga, retrato e paisagem sem erros de página. O iPhone físico, a campanha completa em Normal e a LAN em dois PCs permanecem sem nova validação.
+
+A build conjunta produziu `web/dist/index.html` e `web/dist/iphone.html` com bytes idênticos: SHA-256 `B5AB58B8FF5EFF48F25AB64E05412297ADDC409DC2058E2A896012A48E97E41C`. A verificação de contraste é independente de inspeção humana do Safari físico.
+
 ## Vigília dos Sete · 30/12/2026
 
 Base local a1d878b, branch dev/0.1.5. A história solo agora tem uma celebração jogável na Vila das Flores. Os seis registros de selo acendem os lampiões correspondentes. A vitória de Odran libera o bronze central e o diário permite tocar o sino na praça. Usamos o mesmo raio da Rota das Lanternas e o progresso existente. A animação de 4,5 s termina sozinha e a recarga não a dispara de novo.

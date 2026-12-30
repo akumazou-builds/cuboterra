@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Polimento Web e iPhone — 30/12/2026
+
+O vidro do Mundo Vivo agora preserva a transparência da textura, sem esconder os blocos atrás dele. As duas tortas ganharam silhuetas 3D distintas — treliça dourada na de maçã e frutas na tortinha silvestre — e o navegador passa a oferecer os alimentos correspondentes, com as receitas e valores de fome do Godot.
+
+Na Vila das Flores, as pás do moinho têm folga da casa ao lado. Há também uma pequena horta de trigo e frutas silvestres. O moinho da Rota das Lanternas é uma estrutura decorativa compartilhada pelos dois motores; ele ainda não é um item fabricável.
+
+O [guia Web e iPhone](web/README.md) explica os controles e o procedimento de compilação. A campanha da Vigília dos Sete permanece disponível nas duas páginas a partir do mesmo HTML. A paridade total de mecânicas com Godot ainda não está concluída.
+
 ## Vigília dos Sete · fechamento local da 0.1.5
 
 Comece em Sobrevivência, Mundo Vivo, seed **121126**. Em **J → Diário da Descida → Seguir objetivo**, siga a bússola até a mina. No celular, abra o livro junto à mochila. O caminho está no próprio mundo. Normal e Estendido mudam o tamanho dos biomas.

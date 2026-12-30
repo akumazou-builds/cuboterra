@@ -1,5 +1,16 @@
 # Verificações da build
 
+## 0.1.5 — Polimento Web e iPhone — 30/12/2026
+
+- [x] Testar faces adjacentes do vidro, lote transparente e transporte da nova malha; medir contraste de superfícies atrás do vidro com contexto descartável em Edge headless e WebKit emulado.
+- [x] Conferir a geometria completa do giro do moinho, a horta, o acesso e os registros de trigo e frutos. Verificar os modelos de tortas que vieram do Godot, receitas e fome em testes automatizados.
+- [x] Conferir dano e recuperação por mão, com arco inalterado. Executar a suíte Node: 77/77 passaram.
+- [x] Compilar as duas páginas e conferir que os bytes são iguais — SHA-256 `B5AB58B8FF5EFF48F25AB64E05412297ADDC409DC2058E2A896012A48E97E41C`.
+- [x] Verificar no Edge e no WebKit emulado o botão real do sino, festa, escudo, flecha de 12 para 11, troca de mão, recarga sem replay e prioridade da chave sem gastar flecha.
+- [x] Rodar `check-phone.cjs`: WebKit emulado passou toque, inventário, guia, salvamento/recarga, retrato e paisagem, sem erros de página.
+- [ ] Testar Safari físico, áudio, aquecimento e uso prolongado; não confundir essas etapas com os resultados acima.
+- [ ] Validar fisicamente os modelos e versões nativas. Um moinho fabricável continua fora desta correção.
+
 ## 0.1.5 · Vigília dos Sete · 30/12/2026
 
 - [x] Conferir o caminho de ida e volta, os seis selos, o pórtico, a volta depois da recarga e o sino. Confirmar que o botão exige a praça e que a repetição não altera a coleção.

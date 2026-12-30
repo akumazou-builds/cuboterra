@@ -1,5 +1,13 @@
 # Limitações e riscos
 
+## Polimento Web e iPhone — 30/12/2026
+
+- O lote de vidro usa transparência do atlas e ordenação por malhas do Three.js; as superfícies atrás do vidro foram verificadas em Edge headless e WebKit emulado. Sobreposições complexas de várias superfícies transparentes podem exigir avaliação visual adicional. Não é ray tracing e não substitui os reflexos planares WebGL.
+- O moinho é a estrutura decorativa específica da Rota das Lanternas, não um item fabricável nem uma máquina de energia. A folga foi testada no plano compartilhado da vila; construções do jogador podem encobri-la. Chunks gravados anteriormente no Godot podem preservar a geometria antiga.
+- Trigo e frutas na horta fornecem ingredientes; não se afirma equivalência de todos os estágios agrícolas, da IA, do catálogo ou do crafting do Godot. Os modelos 3D das tortas foram exportados para a Web; falta avaliação física em primeira e terceira pessoa nos dois motores.
+- O novo combate aproxima os danos e os tempos das ferramentas já disponíveis na Web; a diferença nos modificadores de mão da seção histórica da Vigília foi reduzida. Permanecem a quantidade menor de metais, diferenças de combate além da recuperação/dano e lacunas de comandos e sistemas nativos.
+- Os testes em navegador são automatizados, com contexto descartável. Safari físico, áudio audível, aquecimento, desempenho prolongado, campanha integral em Normal e LAN em duas máquinas seguem pendentes. Nenhum valor novo de FPS é atribuído a esta correção.
+
 ## Vigília dos Sete · 30/12/2026
 
 - No roteiro legado da seed 1557406479 em dificuldade Normal, o piloto não venceu os sete chefes na mesma partida. A melhor tentativa parou a caminho das Fornalhas. A regressão controlada da seed 121126 passou com sete vitórias, recarga e volta à praça. Falta a partida integral por controles no Normal.

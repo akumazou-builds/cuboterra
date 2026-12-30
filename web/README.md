@@ -1,5 +1,15 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Polimento Web e iPhone — 30/12/2026
+
+As janelas de vidro agora revelam as construções e o terreno por trás delas, com transparência do atlas. As duas tortas têm modelos originais distintos exportados do Godot. Trigo e frutas silvestres podem ser coletados na horta da Vila das Flores. Pão exige a bancada; a torta de maçã, a tortinha silvestre e o ensopado aparecem nas receitas da mochila. Comer restaura a saciedade sem curar os pontos de vida diretamente; no Criativo e com fome cheia não consome o item.
+
+As pás do moinho da Rota das Lanternas não devem atravessar a casa ao girar no plano novo. O moinho ainda não é fabricável. A opção de moinho continua controlando a animação. No combate corpo a corpo, a mão secundária causa 70% do dano e tem intervalo de acordo com a ferramenta; cada mão possui recuperação independente. O arco mantém 5 de dano e 0,85 s.
+
+A suíte Node desta rodada passou 77 dos 77 testes. O teste `node tools/check-glass.cjs`, com Playwright, Edge e WebKit disponíveis, usa uma origem e contextos descartáveis e verifica o contraste de uma parede atrás do vidro em duas configurações. O teste da Vigília passou nos dois navegadores, incluindo o botão real do sino, festa, escudo, um disparo, recarga da mão ativa e prioridade da chave. A rodada adicional de `check-phone.cjs` passou toque, inventário, guia, salvamento/recarga, retrato e paisagem em WebKit emulado, sem erros de página. O Safari físico não é considerado validado por estes resultados.
+
+Ambas as páginas compiladas têm bytes idênticos. SHA-256 desta build: `B5AB58B8FF5EFF48F25AB64E05412297ADDC409DC2058E2A896012A48E97E41C`. WebGL não implementa o caminho Vulkan; nem todas as mecânicas e o catálogo do Godot estão presentes.
+
 ## Vigília dos Sete
 
 O livro abre o **Diário da Descida**. Na volta à Vila das Flores, o nome da praça acompanha o jogador a pé. Recupere os seis selos nos pedestais, restaure o Jardim e toque o sino pelo diário no centro da praça. A opção de lanternas controla as fagulhas.
