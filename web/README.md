@@ -1,5 +1,17 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Configuração e reset de mundo
+
+Abra Pausa > Mundo. Distância e shaders e Efeitos visuais levam aos controles nesta mesma aba; Vídeo e Efeitos ainda estão disponíveis separadamente. O botão Resetar mundo exige confirmação e elimina apenas o progresso do espaço ativo; os outros mundos e as configurações de vídeo e toque permanecem. Use um espaço descartável para testes.
+
+Feche outras abas que estejam com a mesma partida aberta antes do reset, pois elas mantêm uma sessão própria e poderiam voltar a gravar o progresso antigo. A confirmação inicia novamente o mesmo espaço com a mesma dimensão do bioma; não apaga outras partidas nem as opções. A criação de outro mundo fica abaixo dos controles gráficos e efeitos no painel Mundo.
+
+Para verificar a entrega, rode `pnpm test` e, após compilar, `node tools/check-world-reset.cjs` com Playwright, Edge e WebKit disponíveis. Nesta rodada, 82/82 testes Node e a verificação de criação, cancelamento, reset confirmado e recarga nos dois navegadores passaram. Os outros espaços e as preferências continuaram byte a byte iguais; as orientações retrato e paisagem foram testadas em emulação. A versão de iPhone não foi testada em aparelho físico.
+
+SHA-256 das duas páginas idênticas desta build: `C1803A4DC312BE51EC69D7DD655EFB552E7AC927F15933BA25CA233BC9386F4F`.
+
+Publicação v4 confirmada nos dois endereços públicos, [PC](https://cuboterra-015-pc.blackauk8192.chatgpt.site) e [iPhone](https://cuboterra-015-iphone.blackauk8192.chatgpt.site), sem login. Não houve push ao repositório GitHub.
+
 ## Polimento Web e iPhone — 30/12/2026
 
 As janelas de vidro agora revelam as construções e o terreno por trás delas, com transparência do atlas. As duas tortas têm modelos originais distintos exportados do Godot. Trigo e frutas silvestres podem ser coletados na horta da Vila das Flores. Pão exige a bancada; a torta de maçã, a tortinha silvestre e o ensopado aparecem nas receitas da mochila. Comer restaura a saciedade sem curar os pontos de vida diretamente; no Criativo e com fome cheia não consome o item.

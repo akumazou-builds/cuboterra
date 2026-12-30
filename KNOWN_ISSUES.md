@@ -1,5 +1,10 @@
 # Limitações e riscos
 
+## Configuração e reset Web - 30/12/2026
+
+- O reset confirma e apaga a partida atual da origem e perfil do navegador, sem possibilidade de desfazer pela interface. Outros espaços e preferências ficam intactos. O bloqueio do autosave antigo vale apenas para o documento que confirmou o reset: feche outras abas com a mesma partida aberta antes de excluir; sessões de outros dispositivos e origens continuam independentes.
+- A criação e o reset passaram em Edge e WebKit emulado com contextos descartáveis, inclusive retrato e paisagem. Safari físico, armazenamento real em iOS e comportamento de múltiplas abas abertas simultaneamente não foram validados. Ficam preservadas as limitações anteriores.
+
 ## Polimento Web e iPhone — 30/12/2026
 
 - O lote de vidro usa transparência do atlas e ordenação por malhas do Three.js; as superfícies atrás do vidro foram verificadas em Edge headless e WebKit emulado. Sobreposições complexas de várias superfícies transparentes podem exigir avaliação visual adicional. Não é ray tracing e não substitui os reflexos planares WebGL.

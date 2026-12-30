@@ -138,12 +138,22 @@ export function settingsPanel(mobile,opts,apply,options,tr){
     }
     for(const tab of tabs)tab.onclick=()=>{
         cancel();
+        const combined=tab.dataset.panel==='journey';
         for(const b of tabs){
-            $(b.dataset.panel).hidden=b!==tab;
+            // Mundo also exposes the same live graphics and effects controls.
+            // The separate tabs keep their original views without duplicate IDs.
+            $(b.dataset.panel).hidden=b!==tab&&!(combined&&['video','effects'].includes(b.dataset.panel));
             b.setAttribute('aria-pressed',String(b===tab));
         }
-        tab.closest('article').scrollTop=0;
+        $('newWorldSection').hidden=!combined;
+        const article=tab.closest('article');
+        article.classList.toggle('worldOptions',combined);
+        article.scrollTop=0;
     };
+    $('worldVideoJump').onclick=()=>$('horizonChunks').scrollIntoView({block:'center'});
+    $('worldEffectsJump').onclick=()=>$('effects').scrollIntoView({block:'start'});
+    // Match the first (Mundo) tab even before the first pause.
+    tabs[0].click();
     for(const [action,title] of Object.entries(actions)){
         const row=document.createElement('label');
         const button=document.createElement('button');

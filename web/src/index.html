@@ -141,6 +141,15 @@ article button:hover{filter:brightness(1.2)}
 #bellHint:not(:empty){display:table;margin:auto;padding:6px 14px;background:#2a180eee;color:#ffcf88;border:2px solid #b66e42;text-shadow:1px 1px #32180e}
 #vitals{margin:6px auto;color:#ffdeb1;text-shadow:1px 1px #222}#closeBag{float:right}#worldSlot{background:#433120;color:white}
 #pause article{width:min(920px,96vw);scrollbar-color:#ab7746 var(--ink)}
+#pause article.worldOptions #video,#pause article.worldOptions #effects,#newSlot{border-top:1px solid #8c6947;margin-top:18px;padding-top:16px}
+#worldSettingsLinks,#resetPrompt{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#resetPrompt{margin-top:8px;padding:8px;background:#33251e;border:1px solid #a57459;border-radius:4px}
+#resetPrompt p{flex:1 0 100%;margin:0 0 3px}
+#resetStatus:empty{display:none}
+.worldReset{background:#63382d;border-color:#b37d62;color:#fff2dc}
+#newWorldSection{grid-template-columns:minmax(0,1fr)}
+#newSlot{width:100%;min-width:0}
+
 #pause h1,#inventory h1{color:var(--cream);margin:6px 0 15px}
 .columns{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
 .columns h2,#recipes h2{font-size:16px;letter-spacing:.04em;margin:0 0 10px;color:var(--gold)}
@@ -235,11 +244,15 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <section><h2>Mundos salvos</h2>
 <label>121126<select id="worldSlot"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label><button id="save">Salvar</button>
 <p id="biomeInfo"></p>
-<div id="newSlot">
-<label>Tamanho dos biomas<select id="newBiomes"><option value="32">Normal · 32 chunks</option><option value="64">Estendido · 64 chunks</option></select></label>
-<button id="createSlot">Criar mundo</button>
-</div><label>Criativo<input id="creativeMode" type="checkbox"></label>
-<div id="daySettings"></div></section></div>
+<button id="resetSlot" type="button" class="worldReset">Resetar mundo</button>
+<div id="resetPrompt" hidden role="group" aria-labelledby="resetText">
+<p id="resetText">Isso apaga somente o mundo atual e todo o seu progresso. Os outros mundos e as configurações serão preservados.</p>
+<button id="cancelReset" type="button">Cancelar</button><button id="confirmReset" type="button" class="worldReset">Resetar este mundo</button>
+</div><p id="resetStatus" role="status" aria-live="polite"></p>
+<label>Criativo<input id="creativeMode" type="checkbox"></label>
+<div id="daySettings"></div>
+<p>Ajuste os gráficos e efeitos abaixo antes de criar outro mundo.</p><div id="worldSettingsLinks"><button id="worldVideoJump" type="button">Distância e shaders</button><button id="worldEffectsJump" type="button">Efeitos visuais</button></div>
+</section></div>
 <div class="columns" id="video" hidden><section><h2>Câmera e tela</h2><div id="cameraSettings"></div>
 <button id="applyScreen" hidden>Salvar e reabrir para aplicar a resolução</button>
 <p id="screenError" hidden></p>
@@ -266,6 +279,11 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <label>Vento e movimento das nuvens<input type="checkbox" id="wind" checked></label>
 </div></section></div>
 <p>Os reflexos usam WebGL. Ray tracing na GPU via Vulkan está disponível na edição Windows.</p></div>
+<div class="columns" id="newWorldSection"><section id="newSlot">
+<h2>Novo mundo</h2>
+<label>Tamanho dos biomas<select id="newBiomes"><option value="32">Normal · 32 chunks</option><option value="64">Estendido · 64 chunks</option></select></label>
+<button id="createSlot">Criar mundo</button>
+</section></div>
 <div class="columns" id="input" hidden><section><h2>Controles</h2>
 <p class="keyboard">WASD para andar, Espaço para pular, F ativa o voo. Toque em Ctrl durante o movimento para acelerar até parar, inclusive no ar. Suba com Espaço e desça com Shift.</p>
 <p class="keyboard">E · Inventário   /   K · Alternar mão   /   Q · Usar   /   X · Defender</p>

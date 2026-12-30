@@ -1,5 +1,15 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Configuração e reset Web - 30/12/2026
+
+Base local e916371. Os painéis de vídeo e efeitos reaparecem na aba Mundo com os mesmos campos, valores e eventos, antes da criação do novo mundo. O reset individual usa uma sessão de gravação para bloquear o autosave antigo após a exclusão confirmada da chave ativa, mantendo o perfil de bioma, URL e demais preferências. Nenhuma exclusão automática de mundo.
+
+A suíte Node desta rodada passou 82/82 testes. Com perfis descartáveis, o teste `web/tools/check-world-reset.cjs` conferiu em Edge e WebKit emulado a criação, cancelamento e confirmação da exclusão individual, recarga, preservação byte a byte dos demais espaços e preferências, além dos controles em retrato e paisagem. A sessão antiga da própria aba não volta a gravar após o reset; fechar outras abas da mesma origem e espaço antes da operação continua recomendado, pois cada documento possui uma sessão independente.
+
+A build conjunta produziu `web/dist/index.html` e `web/dist/iphone.html` com bytes idênticos: SHA-256 `C1803A4DC312BE51EC69D7DD655EFB552E7AC927F15933BA25CA233BC9386F4F`. O Safari físico não foi verificado nesta rodada.
+
+Publicação v4 confirmada nos dois endereços públicos, [PC](https://cuboterra-015-pc.blackauk8192.chatgpt.site) e [iPhone](https://cuboterra-015-iphone.blackauk8192.chatgpt.site), sem login. Não houve push ao repositório GitHub.
+
 ## Polimento Web e iPhone — 30/12/2026
 
 Base local: `5e3d168`, branch `dev/0.1.5`. O vidro (ID 20) sai do lote opaco para um lote transparente específico em `web/src/mesh.js`; o trabalhador, as regiões distantes e o compositor transportam a nova geometria. As faces internas entre blocos iguais são descartadas. O shader de vidro usa alfa do atlas, sem escrita de profundidade, e o bloco continua sólido.

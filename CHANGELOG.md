@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.5 - Configuração e reset Web - 30/12/2026
+
+- A aba Mundo volta a mostrar os controles reais de vídeo, horizonte e shader junto aos efeitos; Vídeo e Efeitos continuam como atalhos de abas separadas.
+- Resetar mundo pede confirmação explícita e reinicia somente o espaço ativo, mantendo os outros mundos e as preferências do navegador.
+
+- A criação aparece depois dos controles gráficos no painel Mundo. A rodada de regressão passou 82 testes Node e verificações de criação, cancelamento e confirmação do reset no Edge e no WebKit emulado.
+
 ## 0.1.5 — Polimento Web e iPhone — 30/12/2026
 
 - Vidro tem material transparente próprio, usa o alfa do atlas e revela as superfícies que ficam atrás. Faces internas entre vidros iguais são omitidas; água, gelo e colisão física permanecem separados.

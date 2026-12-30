@@ -6,7 +6,7 @@ import {guardianTexture} from './bell.js';
 import bellModel from './bell-models.json' with {type:'json'};
 import {nature} from './nature.js';
 import {inventory,stack,miningTime,yieldCount,tool,roman,enchantments,switchHand,foodValue,eatFood,harvestDrop} from './inventory.js';
-import {readSave,writeSave,saveKey,demoLight} from './saves.js';
+import {readSave,saveKey,demoLight,createSaveSession,resolveSaveSlot} from './saves.js';
 import {adventure} from './adventure.js';
 import { addActors } from './actors.js';
 import { createMarket } from './market.js';
@@ -163,10 +163,11 @@ async function boot() {
     canvas.addEventListener('webglcontextlost',()=>fail(tr('A conexão com a GPU foi perdida. Recarregue a página.')));
     const demo=demoLight(121126,query.get('demo')==='1');
     uniforms.demoFill.value=demo;
-    const key=saveKey(query.get('slot')||'1',demo);
+    const currentSlot=resolveSaveSlot(query.get('slot')),key=saveKey(currentSlot,demo);
+    const saveSession=createSaveSession(key);
     let saved,readonly=false;
     try{saved=readSave(key)}catch{readonly=true}
-    const biomeChunks=saved?(saved.biomeChunks??0):(query.get('biomes')==='64'?64:32);
+    const biomeChunks=saved?(saved.biomeChunks??0):(query.get('biomes')==='64'?64:query.get('biomes')==='0'?0:32);
     const world=createWorld(stage,fail,saved?.edits,saved?.axes,biomeChunks,prefs.radius);
     const sounds=nature(camera,world,$('sounds'),prefs);
     stage.cue=sounds.cue;
@@ -195,10 +196,10 @@ async function boot() {
     saved?.villagers.forEach((a,i)=>actors.residents[i].fromArray(a));
     selected=saved?.selected??0;
     function save(manual=false){
-        if(!playing)return;
+        if(!playing||saveSession.resetting)return;
         try{
             if(readonly)throw Error();
-            writeSave(key,{...state,biomeChunks,collected:collecting,placed,seed:121126,version:1,slots,selected,secondary,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
+            saveSession.write({...state,biomeChunks,collected:collecting,placed,seed:121126,version:1,slots,selected,secondary,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
                 location,flying:player.flying,free:[...market.creative],edits:[...world.edits],axes:[...world.axes],stalls:market.stalls,
                 villagers:actors.residents.map(v=>v.toArray()),enemies:game.enemies(),archers:game.archers()});
             if(manual)$('save').textContent=tr('Jogo salvo.');
@@ -208,7 +209,7 @@ async function boot() {
     window.addEventListener('pagehide',()=>save());
     document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
     $('save').onclick=()=>save(true);
-    $('worldSlot').value=query.get('slot')||'1';
+    $('worldSlot').value=currentSlot;
     function openSlot(slot,size){
         save();
         query.set('slot',slot);
@@ -227,6 +228,47 @@ async function boot() {
         if(free)openSlot(free,$('newBiomes').value);
     };
     $('newSlot').hidden=readonly||!emptySlot();
+    let resetStatusKey='';
+    function setResetStatus(message=''){
+        resetStatusKey=message;
+        $('resetStatus').textContent=message?tr(message):'';
+    }
+    function closeResetPrompt(focus=false){
+        $('resetPrompt').hidden=true;
+        if(focus)$('resetSlot').focus();
+    }
+    $('resetSlot').disabled=!saveSession.canReset;
+    if(!saveSession.canReset)setResetStatus('Este espaço não aceita resetar o mundo.');
+    $('resetSlot').onclick=()=>{
+        if(!saveSession.canReset||saveSession.resetting||$('pause').hidden)return;
+        setResetStatus();
+        $('resetPrompt').hidden=false;
+        $('cancelReset').focus();
+    };
+    $('cancelReset').onclick=()=>closeResetPrompt(true);
+    $('confirmReset').onclick=()=>{
+        if($('resetPrompt').hidden||$('pause').hidden||saveSession.resetting)return;
+        // Explicit confirmation and synchronous storage deletion. No other
+        // slot/settings is touched, and the old session can no longer save.
+        try{saveSession.reset()}
+        catch{
+            closeResetPrompt(true);
+            setResetStatus('Não foi possível resetar o mundo. Seu progresso não foi apagado.');
+            return;
+        }
+        clearActions();
+        paused=true;
+        stopped=true;
+        closeResetPrompt();
+        $('resetSlot').disabled=true;
+        setResetStatus('Mundo resetado. Recarregue a página para começar.');
+        const url=new URL(window.location.href);
+        url.searchParams.set('slot',currentSlot);
+        url.searchParams.set('biomes',String(biomeChunks));
+        // Also preserves the demo parameter and other URL preferences.
+        window.location.replace(url.href);
+    };
+
     function describeRegions(){
         $('biomeInfo').textContent=biomeChunks?tr('Tamanho dos biomas')+' · '+tr(biomeChunks===64?'Estendido · 64 chunks':'Normal · 32 chunks'):'';
     }
@@ -415,6 +457,7 @@ async function boot() {
         }));
     }
     function pause(value) {
+        closeResetPrompt();
         menu.cancel();
         if(value){
             clearActions();
@@ -679,6 +722,7 @@ async function boot() {
         records();
         refreshBag();
         describeRegions();
+        setResetStatus(resetStatusKey);
         distance.oninput();
         coordinates();
     });

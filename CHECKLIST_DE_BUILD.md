@@ -1,5 +1,13 @@
 # Verificações da build
 
+## 0.1.5 - Configuração e reset Web - 30/12/2026
+
+- [x] Conferir controles autênticos de distância ativa, horizonte, shader, gráfico e efeitos no painel Mundo antes da criação e nas abas individuais, sem duplicar os IDs nem alterar o funcionamento.
+- [x] Executar a suíte Node: 82/82 passaram.
+- [x] Executar `check-world-reset.cjs` no Edge e WebKit emulado: criação, cancelamento, reset confirmado, recarga e preservação byte a byte dos outros mundos e preferências; retrato e paisagem.
+- [x] Conferir páginas idênticas: SHA-256 `C1803A4DC312BE51EC69D7DD655EFB552E7AC927F15933BA25CA233BC9386F4F`.
+- [ ] Verificar Safari físico. Fechar abas concorrentes da mesma partida antes do reset; a sincronização entre documentos ativos não foi validada.
+
 ## 0.1.5 — Polimento Web e iPhone — 30/12/2026
 
 - [x] Testar faces adjacentes do vidro, lote transparente e transporte da nova malha; medir contraste de superfícies atrás do vidro com contexto descartável em Edge headless e WebKit emulado.

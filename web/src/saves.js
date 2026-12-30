@@ -4,6 +4,7 @@ import {names} from './blocks.js';
 const PREFIX='cuboterra.014.world.';
 export const demoLight=(seed,enabled)=>enabled&&seed===121126;
 export const saveKey=(slot,demo)=>PREFIX+(demo?'demo.':'')+slot;
+export const resolveSaveSlot=slot=>['1','2','3'].includes(slot)?slot:'1';
 const xyz=key=>/^-?\d+,-?\d+,-?\d+$/.test(key);
 function verify(ok){if(!ok)throw Error('Invalid world')}
 export function validate(s) {
@@ -51,4 +52,35 @@ export function readSave(key,store=localStorage) {
 export function writeSave(key,data,store=localStorage){
     const json=JSON.stringify(validate(data));
     store.setItem(key,json);
+}
+
+// Cada sessão só pode apagar a chave do seu próprio mundo. Impedir
+// gravações do documento antigo antes de navegar ou receber pagehide.
+export function createSaveSession(key,store) {
+    let resetting=false;
+    const storage=()=>store??globalThis.localStorage;
+    const canReset=/^cuboterra\.014\.world\.(?:demo\.)?[123]$/.test(key);
+    return {
+        canReset,
+        get resetting(){return resetting},
+        write(data){
+            if(resetting)return false;
+            writeSave(key,data,storage());
+            return true;
+        },
+        reset(){
+            if(!canReset)throw Error('Invalid world slot');
+            if(resetting)return;
+            resetting=true;
+            try{
+                // Preflight only; if access is blocked, retain normal saving behavior.
+                const target=storage();
+                target.getItem(key);
+                target.removeItem(key);
+            }catch(error){
+                resetting=false;
+                throw error;
+            }
+        }
+    };
 }
