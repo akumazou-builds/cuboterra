@@ -473,7 +473,14 @@ func _select_pages() -> void:
         planes[i].d += planes[i].normal.abs().dot(extent)
     var new_wanted: Dictionary = {}
     for z in range(-_view_radius, _view_radius + 1):
-        for x in range(-_view_radius, _view_radius + 1):
+        var span := _visible_span(planes,_origin,z,_view_radius)
+        var first := span.x
+        var last := span.y
+        # As duas fileiras vizinhas guardam cobertura mesmo atrás da câmera.
+        if absi(z)<=2:
+            first = mini(first,-2)
+            last = maxi(last,2)
+        for x in range(first,last+1):
             var offset := Vector2i(x, z)
             var d: int = offset.length_squared()
             if d > _view_radius * _view_radius:
@@ -482,7 +489,7 @@ func _select_pages() -> void:
             var spacing: int = spacing_for(d)
             if not _detailed_horizon:
                 spacing = maxi(4, spacing)
-            if d > 2 and not _within_view(patch, planes):
+            if d > 2 and (x<span.x or x>span.y):
                 if d > 8:
                     continue
                 # Antecipar giros bruscos. Atrás da câmera basta o relevo de reserva.
@@ -579,12 +586,29 @@ static func spacing_for(distance_squared: int) -> int:
     return 16 if distance_squared <= 49 else 32
 
 
-func _within_view(patch: Vector2i, planes: Array[Plane]) -> bool:
-    var center := Vector3(float(patch.x * SIZE + (SIZE >> 1)), 58.0, float(patch.y * SIZE + (SIZE >> 1)))
+# Na altura de referência, cada plano corta uma linha de páginas em um
+# intervalo de X. A interseção exclui também os cantos de fora do círculo.
+static func _visible_span(planes: Array[Plane], origin: Vector2i, z: int, radius: int) -> Vector2i:
+    var bound := floori(sqrt(radius*radius-z*z))
+    var first := -bound
+    var last := bound
+    var center := Vector3(origin.x*SIZE+SIZE/2,58.,(origin.y+z)*SIZE+SIZE/2)
     for plane in planes:
-        if plane.is_point_over(center):
-            return false
-    return true
+        var slope := plane.normal.x*SIZE
+        var delta := plane.d-plane.normal.dot(center)
+        if slope>0.:
+            if delta<first*slope:
+                return Vector2i(radius+1,-radius-1)
+            if delta<last*slope:
+                last = floori(delta/slope)
+        elif slope<0.:
+            if delta<last*slope:
+                return Vector2i(radius+1,-radius-1)
+            if delta<first*slope:
+                first = ceili(delta/slope)
+        elif delta<0.:
+            return Vector2i(radius+1,-radius-1)
+    return Vector2i(first,last)
 
 
 func _integrate() -> void:

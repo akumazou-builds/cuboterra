@@ -6,7 +6,7 @@ import {names,tiles,solid,firstBlock} from './blocks.js';
 import {recipes,smelting,smelt,extras,stack,accepts,tool,enchantments,roman} from './inventory.js';
 import {tr} from './market-ui.js';
 const $=id=>document.getElementById(id);
-export function adventure(stage,world,inv,saved,icon,say,commit,player){
+export function adventure(stage,world,inv,saved,icon,say,commit,player,mobile=false){
     const {camera,scene}=stage,p=camera.position;
     const state={hp:saved?.hp??20,food:saved?.food??20,hour:saved?.hour??9,boxes:saved?.boxes??{},creative:saved?.creative??false};
     state.bell=saved?.bell??0;
@@ -14,7 +14,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
     state.realms=saved?.realms??Array(6).fill(0);
     const realms=livingRealms(stage,world,inv,state,say,commit,player.pull);
     state.furnaces=saved?.furnaces??{};
-    let hand=inv.hand(),oven=null,station=0,charge=0,wait=0,age=0,shield=false;
+    let hand=inv.hand(),oven=null,station=0,charge=0,wait=0,age=0,shield=-1;
     const painted=new Set();
     const enemies=[],dir=new T.Vector3();
     const falling=[];
@@ -75,7 +75,11 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
         return true;
     }
     function damage(amount){
-        if(shield&&inv.slots[36]?.id===371){inv.use(36,true);return}
+        if(shield>=0&&inv.slots[shield]?.id===371){
+            inv.use(shield,true);
+            if(!inv.slots[shield])shield=-1;
+            return;
+        }
         state.hp=Math.max(0,state.hp-Math.max(1,amount-Math.floor(inv.slots.slice(37).filter(Boolean).length/2)));
         for(let i=37;i<41;i++)inv.use(i,true);
     }
@@ -94,7 +98,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
         });
         realms.tick(dt,damage);
         if(!state.hp){state.hp=state.food=20;death();return}
-        const hint=bell.hint()||realms.hint();
+        const hint=bell.hint(mobile)||realms.hint(mobile);
         if($('bellHint').textContent!==hint)$('bellHint').textContent=hint;
         age+=dt;charge-=dt;wait-=dt;
         if(flight>0){
@@ -276,7 +280,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
             list.append(b);
         }
     }
-    return {state,bell,realms,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:v=>shield=v,get blocking(){return shield},enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
+    return {state,bell,realms,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:(v,i=36)=>shield=v?i:-1,get blocking(){return shield>=0},enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
         open(id,key,index=0){
             $('tapMode').value='move';
             active=index;

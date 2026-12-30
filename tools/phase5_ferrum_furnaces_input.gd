@@ -1,5 +1,6 @@
 extends RefCounted
 ## Piloto QA compartilhado. Usa somente controles, física e streaming do jogo.
+const Rest = preload("res://tools/phase5_full_journey_rest.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const Route = preload("res://tools/phase5_ferrum_furnaces_route.gd")
 
@@ -154,6 +155,15 @@ func walk_waypoint(from: Vector3i, to: Vector3i) -> bool:
     for i in 175:
         if game.stats.dead or player.flying or player.in_water or teleports > 0:
             break
+        # Em Normal, um golpe desloca o corpo mesmo em corredores livres.
+        # Preserve o destino e a contagem de saltos durante o revide.
+        if not require_undamaged and not lifted and player.body.on_floor and i%24==0:
+            var hostile := Rest.visible_hostile(game)
+            if is_instance_valid(hostile):
+                Input.action_release("move_forward")
+                await Rest.repel(driver,hostile,true)
+                if game.stats.dead:
+                    break
         var p: Vector3 = player.global_position
         var axis := Vector2(goal.x - p.x, goal.z - p.z)
         var horizontal := axis.length()

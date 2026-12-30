@@ -199,11 +199,11 @@ export function bellMine(stage,world,inv,state,say,commit,clearShot){
         lamp.material.color.setHex(stun?0x55ccff:wind?0xff5032:0xffffff);
         for(let i=0;i<4;i++)legs[i].position.y=.48+(running?.12*Math.max(0,Math.sin(clock*23+(i===1||i===2?Math.PI:0))):0);
     }
-    function hint(){
+    function hint(mobile=false){
         if(active&&inside())return 'Brocaço   '+Math.ceil(hp)+' / '+model.hp+'   ·   '+tr(tips[phase]);
         if(!rig?.root.visible)return '';
-        if(rig.key.visible&&rig.key.position.distanceToSquared(p)<36)return tr('Chave da mina • Q ou botão direito');
-        if(rig.seal.visible&&rig.seal.position.distanceToSquared(p)<36)return tr('Selo do Sino Partido • Q ou botão direito');
+        if(rig.key.visible&&rig.key.position.distanceToSquared(p)<36)return tr(mobile?'Chave da mina • Usar':'Chave da mina • Q ou botão direito');
+        if(rig.seal.visible&&rig.seal.position.distanceToSquared(p)<36)return tr(mobile?'Selo do Sino Partido • Usar':'Selo do Sino Partido • Q ou botão direito');
         return '';
     }
     return {tick,use,hint,target:()=>active&&inside()?boss:null,

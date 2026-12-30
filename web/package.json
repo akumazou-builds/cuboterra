@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "test:phone": "node build.mjs && node tools/check-phone.cjs",
+    "test:vigil": "node build.mjs && node tools/check-vigil.cjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

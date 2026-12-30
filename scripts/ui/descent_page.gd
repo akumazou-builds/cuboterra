@@ -12,6 +12,7 @@ var _place := Label.new()
 var _status := Label.new()
 var _clue := Label.new()
 var _tip := Label.new()
+var _section := Label.new()
 
 
 func _text(label: Label, size_px: int, color: Color, wrap := false) -> Label:
@@ -27,7 +28,8 @@ func _bright(label: Label, color: Color) -> void:
     label.add_theme_color_override("font_color",color)
 
 
-func setup(states: Array, following: bool, toggle: Callable, close: Callable, creative: bool, returning := false) -> void:
+func setup(states: Array, following: bool, toggle: Callable, close: Callable, creative: bool, returning := false,
+        ring := Callable(), ringing := false) -> void:
     _creative = creative
     _states = states
     var goal := Book.next(states)
@@ -81,7 +83,7 @@ func setup(states: Array, following: bool, toggle: Callable, close: Callable, cr
     info.add_child(_text(_status,16,UI.ACCENT))
     info.add_child(_text(_clue,16,UI.TEXT,true))
     info.add_child(UI.spacer(3))
-    info.add_child(UI.label(tr("Como enfrentar").to_upper(),13,UI.AMBER))
+    info.add_child(_text(_section,13,UI.AMBER))
     info.add_child(_text(_tip,16,UI.TEXT_DIM,true))
     var foot := HBoxContainer.new()
     foot.add_theme_constant_override("separation",10)
@@ -89,11 +91,17 @@ func setup(states: Array, following: bool, toggle: Callable, close: Callable, cr
     var track := UI.button(tr("Ocultar guia" if following and not returning else "Seguir objetivo")+"   ·   "+Book.boss(goal),0,40)
     track.name = "Track"
     track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    track.disabled = states[6]==3
-    track.pressed.connect(toggle)
+    if ring.is_valid():
+        track.text = tr("Tocar o sino")
+        track.disabled = ringing
+        track.pressed.connect(ring)
+    else:
+        track.disabled = states[6]==3
+        track.pressed.connect(toggle)
     foot.add_child(track)
     var village := UI.button(tr("Ocultar volta" if returning else "Guia da vila"),160,40)
     village.name = "Village"
+    village.visible = not ring.is_valid()
     village.tooltip_text = tr("Siga a saída da mina até a praça da vila.")
     village.pressed.connect(toggle.bind(true))
     foot.add_child(village)
@@ -117,7 +125,9 @@ func select(i: int) -> void:
     _clue.text = tr(Book.clue(i,state))
     if _creative and state!=3:
         _clue.text += "  "+tr("Para progredir, use /gamemode survival.")
-    _tip.text = tr(Book.DATA.pages[i].tip)
+    var restored := i==6 and state==3
+    _section.text = tr("Vigília dos Sete" if restored else "Como enfrentar").to_upper()
+    _tip.text = tr("Cada lanterna guarda a cor de um selo. A sétima luz vem do coração do sino." if restored else Book.DATA.pages[i].tip)
     for k in 7:
         var edge := UI.ACCENT_DARK if _states[k]==3 else UI.PANEL_LIGHT
         var bg := UI.PANEL.lightened(.08) if i==k else UI.PANEL

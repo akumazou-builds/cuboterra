@@ -1,5 +1,15 @@
 # Próximos passos
 
+## Após a Vigília dos Sete
+
+A campanha solo da seed 121126 chega à celebração na vila. A remodelação da fase 3 e o guia de volta foram entregues. As listas anteriores registram o planejamento de cada revisão.
+
+1. Investigar os piores quadros ao cruzar bordas de chunks com horizonte em 256. Manter o recorte por fileira sob o teste de equivalência. Comparar CPU, memória do motor, alocação gráfica e tempo da GPU na mesma rota.
+2. Testar a versão Web no Safari de um iPhone real, incluindo suspensão e áudio. Acompanhar uma partida humana completa em Sobrevivência.
+3. Validar em duas máquinas a LAN básica e definir autoridade e persistência dos encontros antes de oferecer a campanha cooperativa. A sessão local de teste usa apenas o endereço de retorno do próprio computador.
+
+## Histórico das entregas e dos planos anteriores
+
 ## Após Toque e câmera
 
 - Testar no Safari de um iPhone físico a rotação com a barra do navegador, áreas seguras, aquecimento, áudio e retorno após bloquear a tela. Medir a memória em aparelhos com capacidades diferentes.

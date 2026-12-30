@@ -1,5 +1,16 @@
 # Verificações da build
 
+## 0.1.5 · Vigília dos Sete · 30/12/2026
+
+- [x] Conferir o caminho de ida e volta, os seis selos, o pórtico, a volta depois da recarga e o sino. Confirmar que o botão exige a praça e que a repetição não altera a coleção.
+- [x] Conferir a equivalência do recorte de horizonte em 49.440 posições, os 347 itens do Criativo e as 230 receitas estáticas.
+- [x] Testar as duas páginas com teclado e toque. Conferir arco com escudo, mão ativa, chave, inventário, carga, rotação e igualdade dos arquivos.
+- [x] Exportar Windows, iniciar o executável em perfil descartável e verificar o pacote com Brisa, Impulso, Rota das Lanternas, caminho da galeria e horizonte.
+- [x] Rodar anfitrião e visitante separados em 127.0.0.1 e comparar os arquivos de controle antes e depois.
+- [ ] Validar sessão em dois PCs, jogo prolongado, Safari físico e escuta em caixas e fones.
+
+[Resultados e limitações da rodada](REGRESSAO_0.1.5_VIGILIA.md)
+
 ## 0.1.5 · Toque e câmera · 30/12/2026
 
 - Para toda mudança no site, compilar as duas páginas com o mesmo comando e comparar os hashes de web/dist/index.html e web/dist/iphone.html. Com Playwright e WebKit disponíveis, executar também `pnpm run test:phone` em web. Seguir as [instruções da Web](web/README.md).

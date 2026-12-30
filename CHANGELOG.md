@@ -1,5 +1,13 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Vigília dos Sete · 30/12/2026
+
+- Cada selo recolhido acende uma lanterna entre os telhados da Vila das Flores. Ao vencer Odran, volte e toque o sino da praça. A batida de bronze e os sete disparos de luz encerram a campanha. A exploração continua.
+- A Web e o iPhone ganharam troca de mão ativa com a ferramenta, defesa independente e indicador da mão secundária. O arco funciona com o escudo equipado. Usar a chave ou um altar na mira deixa a flecha na mochila.
+- No celular, os avisos de interação da mina indicam o botão de toque. A legenda identifica os salões e a praça também durante a caminhada.
+- No Godot, o horizonte calcula a faixa de páginas visíveis por fileira. O raio ativo, as malhas, a resolução e o limite do horizonte permanecem iguais.
+- O teste da campanha antiga reage a criaturas encontradas durante a travessia. As mudanças no piloto de teste não alteram os atributos dos inimigos.
+
 ## 0.1.5 · Toque e câmera · 30/12/2026
 
 - O site reconhece o iPhone e o iPad. Controle analógico, mira, pulo, defesa, arco e mineração aceitam toques simultâneos. Abrir a pausa ou sair da página solta os comandos.

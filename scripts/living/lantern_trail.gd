@@ -8,6 +8,8 @@ static var DATA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("r
 static var MODELS: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/trail_models.json"))
 const Cove = preload("res://scripts/living/cove.gd")
 var game: Node
+const Vigil = preload("res://scripts/living/vigil.gd")
+var vigil := Vigil.new()
 var _rotor: MultiMeshInstance3D
 var _gems: Array[MultiMeshInstance3D] = []
 var _next_check := 0.0
@@ -45,6 +47,8 @@ func setup(session: Node) -> void:
     var cove := Cove.new()
     add_child(cove)
     cove.setup(game)
+    add_child(vigil)
+    vigil.setup(_model)
     _rotor = _model(MODELS.rotor,false)
     _rotor.position = _point(DATA.hub) + Vector3(1.26,.5,.5)
     _rotor.rotation.x = .46
@@ -96,6 +100,7 @@ func _process(delta: float) -> void:
         return
     _next_check = .2
     var p: Vector3 = game.player.global_position
+    vigil.refresh(game.meta,p.distance_squared_to(_point(DATA.home.at))<48.*48.)
     _rotor.visible = _attached(DATA.hub,Ids.TIMBER,p,100)
     for i in _gems.size():
         var a: Array = DATA.crystals[i]
@@ -119,6 +124,21 @@ func _process(delta: float) -> void:
     elif _welcome and mask != CLAIMED:
         game.hud.add_message("J   ·   " + tr("Rota das Lanternas"),true)
     _welcome = false
+
+
+func ring_bell() -> bool:
+    if game.spectator or not _near(game.player.global_position,DATA.home) or Book.read(game.meta).count(3)!=7:
+        return false
+    vigil.refresh(game.meta,true)
+    if not vigil.ring():
+        return false
+    _close()
+    following = false
+    returning = false
+    if is_instance_valid(_guide):
+        _guide.hide()
+    game.hud.add_message(tr("As sete luzes voltaram à Vila das Flores."),true)
+    return true
 
 
 func claim() -> bool:
@@ -168,9 +188,11 @@ func open() -> void:
     tabs.add_child(page)
     tabs.set_tab_title(1,tr("Diário da Descida"))
     var progress := Book.read(game.meta)
-    page.setup(progress,following,_toggle_guide,_close,game.creative,returning)
     var pos: Vector3 = game.player.global_position
-    tabs.current_tab = 1 if following or pos.y<50. else 0
+    var at_home := progress.count(3)==7 and _near(pos,DATA.home)
+    page.setup(progress,following,_toggle_guide,_close,game.creative,returning,
+        ring_bell if at_home else Callable(),vigil.is_processing())
+    tabs.current_tab = 1 if following or pos.y<50. or at_home else 0
     _journal.title = tabs.get_tab_title(tabs.current_tab)
     tabs.tab_changed.connect(func(i: int): _journal.title=tabs.get_tab_title(i))
     var count := 0
@@ -245,7 +267,8 @@ func _update_guide(p: Vector3) -> void:
         if is_instance_valid(_guide):
             _guide.hide()
         if arrived:
-            game.hud.add_message(tr("Você chegou à praça da vila."),true)
+            var welcome := "Abra o diário na praça para tocar o sino." if states.count(3)==7 else "Você chegou à praça da vila."
+            game.hud.add_message(tr(welcome),true)
         return
     if not is_instance_valid(_guide):
         _guide = PanelContainer.new()

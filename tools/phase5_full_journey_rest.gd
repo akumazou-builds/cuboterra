@@ -142,6 +142,9 @@ static func repel(driver, mob: Node3D, allow_approach := false) -> bool:
         await driver.press("slot_%d" % (weapon_slot + 1))
     var aim := _find_clear_shot(game, mob, game.interaction.REACH)
     if allow_approach and not aim.is_finite():
+        var bow = game.inventory.get_stack(1)
+        if is_instance_valid(mob) and mob.skeleton and bow != null and bow.id==Ids.BOW and game.inventory.count_of(Ids.ARROW)>0:
+            return await _return_fire(driver,mob,weapon_slot)
         await _bow_step(driver, mob)
         aim = _find_clear_shot(game, mob, game.interaction.REACH)
     if not aim.is_finite():
@@ -155,6 +158,33 @@ static func repel(driver, mob: Node3D, allow_approach := false) -> bool:
     var hp: float = mob.hp
     await driver.press("attack")
     return not is_instance_valid(mob) or mob.hp < hp
+
+
+# Defenda o descanso sem perseguir um arqueiro para dentro de outra sala.
+static func _return_fire(driver, mob: Node3D, sword: int) -> bool:
+    var game = driver.game
+    await driver.press("slot_2")
+    var hit := false
+    var aim := _find_clear_shot(game,mob,BOW_RANGE)
+    if aim.is_finite() and not game.stats.dead:
+        var before: float = mob.hp
+        var event := InputEventAction.new()
+        event.action = "use"
+        event.pressed = true
+        driver.look_at_point(aim)
+        Input.parse_input_event(event)
+        for i in 26:
+            await driver.ticks(1)
+            if game.stats.dead or not is_instance_valid(mob):
+                break
+            driver.look_at_point(mob.global_position + Vector3.UP * float(mob.body.height)*.58)
+        event.pressed = false
+        Input.parse_input_event(event)
+        await driver.ticks(3)
+        hit = not is_instance_valid(mob) or mob.hp < before
+        print("JOURNEY BOW hit=",hit," arrows=",game.inventory.count_of(Ids.ARROW))
+    await driver.press("slot_%d" % (sword+1))
+    return hit
 
 
 static func _bow_step(driver, mob: Node3D) -> void:

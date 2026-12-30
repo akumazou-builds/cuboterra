@@ -224,13 +224,13 @@ export function livingRealms(stage,world,inv,state,say,commit,pull){
         }
         enter((phase+1)%4);
     }
-    function hint(){
+    function hint(mobile=false){
         if(!rig)return '';
         if(active)return room.boss+'   '+Math.ceil(hp)+' / '+rig.def.hp+'   ·   '+tr(rig.arts.hint(phase,left));
         if(progress[index]===2)return '';
         const text=index===5&&!progress[5]?'Ritual dos seis selos':index<5&&progress[index]===1?'Recolher selo':room.boss;
-        return tr(text)+'   ·   '+tr('Q ou botão direito no altar');
+        return tr(text)+'   ·   '+tr(mobile?'Toque em Usar no altar':'Q ou botão direito no altar');
     }
-    return {tick,use,hint,get near(){return !!rig},target:()=>active&&inside()?target:null,
+    return {tick,use,hint,get near(){return !!rig},get roomName(){return rig?map.halls[index].name:null},target:()=>active&&inside()?target:null,
         report:()=>({index,progress:[...progress],phase:active?phase:null,hp:active?hp:0})};
 }

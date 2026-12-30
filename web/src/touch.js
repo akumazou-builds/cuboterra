@@ -22,7 +22,7 @@ export function joystick(x,y,radius){
     return {x:x*input,y:y*input,sprint:fraction>=.92,dx:x*limit,dy:y*limit};
 }
 
-export function touchControls({canvas,preferences,player,slots,game,active,bag,swap,daylight,cycle,pause,
+export function touchControls({canvas,preferences,player,guard,shieldSlot,active,bag,swap,daylight,cycle,pause,
     press,release,stopMining,mining,enableAudio,tr}){
     const $=id=>document.getElementById(id);
     const stick=$('stick'),handle=stick.firstElementChild;
@@ -90,7 +90,7 @@ export function touchControls({canvas,preferences,player,slots,game,active,bag,s
             }
             case 'jumpKey':pad.jump=pad.tap=true;break;
             case 'downKey':pad.descend=true;break;
-            case 'guardKey':game.guard(true);break;
+            case 'guardKey':guard(true);break;
             case 'hitKey':repeat=.4;press(0);break;
             case 'useKey':press(2);break;
         }
@@ -118,7 +118,7 @@ export function touchControls({canvas,preferences,player,slots,game,active,bag,s
                 break;
             case 'jumpKey':pad.jump=false;if(cancel)pad.tap=false;break;
             case 'downKey':pad.descend=false;break;
-            case 'guardKey':game.guard(false);break;
+            case 'guardKey':guard(false);break;
             case 'hitKey':repeat=0;stopMining();break;
             case 'useKey':release(2,cancel);break;
         }
@@ -129,7 +129,7 @@ export function touchControls({canvas,preferences,player,slots,game,active,bag,s
         repeat=0;
         player.keys.clear();
         stopMining();
-        game.guard(false);
+        guard(false);
     }
     for(const node of [canvas,stick,...$('actions').children]){
         node.addEventListener('pointerdown',down);
@@ -153,7 +153,7 @@ export function touchControls({canvas,preferences,player,slots,game,active,bag,s
         }
         const airborne=player.flying||player.fuel!==null;
         $('downKey').hidden=!airborne;
-        $('guardKey').hidden=slots[36]?.id!==371;
+        $('guardKey').hidden=shieldSlot()<0;
         const caption=tr(airborne?'Subir':'Pular');
         if($('jumpKey').lastChild.textContent!==caption)$('jumpKey').lastChild.textContent=caption;
     }

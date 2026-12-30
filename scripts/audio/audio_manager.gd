@@ -86,7 +86,7 @@ func _load_clips() -> void:
         _streams["hurt_" + species] = load("res://assets/audio/hurt_" + species + ".ogg")
     for name in ["mob_groan","mob_groan_short","mob_die","mob_hurt"]:
         _streams[name] = load("res://assets/audio/"+name+".ogg")
-    for cue in ["fish","turtle","squirrel","bird","dive","bone"]:
+    for cue in ["fish","turtle","squirrel","bird","dive","bone","vigil"]:
         _streams[cue] = load("res://assets/audio/brisa/" + cue + ".wav")
     for clip_name in SfxData.CLIPS:
         var s := AudioStreamWAV.new()

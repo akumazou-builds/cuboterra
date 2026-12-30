@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Vigília dos Sete · fechamento local da 0.1.5
+
+Comece em Sobrevivência, Mundo Vivo, seed **121126**. Em **J → Diário da Descida → Seguir objetivo**, siga a bússola até a mina. No celular, abra o livro junto à mochila. O caminho está no próprio mundo. Normal e Estendido mudam o tamanho dos biomas.
+
+Cada selo recuperado deixa uma lanterna na praça da Vila das Flores. Depois de restaurar o Jardim, siga o **Guia da vila** pela espiral e abra o diário no centro da praça. Escolha **Tocar o sino** e olhe acima dos telhados. A festa pode ser repetida sem gastar os selos. Quem já venceu Odran pode voltar diretamente à praça.
+
+A [verificação da entrega](REGRESSAO_0.1.5_VIGILIA.md) separa a campanha, o desempenho, os limites de cada versão e os testes ainda pendentes. O [guia Web e iPhone](web/README.md) explica controles, compilação e armazenamento local.
+
 ## Toque e câmera · 0.1.5
 
 O site e a edição iPhone agora compartilham a mesma página. No celular, arraste a paisagem para mirar e empurre o controle esquerdo até a borda para correr. Use o livro para abrir o Diário da Descida e a mochila para equipar e encantar.

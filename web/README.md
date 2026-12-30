@@ -1,5 +1,15 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Vigília dos Sete
+
+O livro abre o **Diário da Descida**. Na volta à Vila das Flores, o nome da praça acompanha o jogador a pé. Recupere os seis selos nos pedestais, restaure o Jardim e toque o sino pelo diário no centro da praça. A opção de lanternas controla as fagulhas.
+
+**No computador**, segure o botão direito com o arco equipado e solte para disparar. Com escudo, mantenha **X** para defender. **K** alterna a mão ativa. Escolher um número na barra volta à principal. A chave da mina, os selos e os altares na mira têm prioridade sobre a arma.
+
+**No celular**, segure **Usar** com o arco ou **Defesa** para o escudo. Para mover a ferramenta para a outra mão, abra a mochila e toque em **Alternar mão ativa**. A seta junto ao nome mostra o lado secundário. O espaço destacado em verde guarda a outra pilha. Trocar a mão conserva o desgaste e os encantamentos.
+
+**Testes**. Com Playwright, Microsoft Edge e WebKit instalados, execute `pnpm run test:vigil` no diretório web para conferir o sino e a chave em perfis descartáveis. O teste prepara os registros da campanha concluída e verifica os controles, o disparo, a persistência e uma visita ao pedestal. Também execute o teste de telefone descrito abaixo, que começa com o perfil vazio.
+
 ## iPhone e site · Toque e câmera
 
 No diretório web, execute `pnpm install --frozen-lockfile` na primeira instalação e `pnpm run build` para atualizar **dist/index.html** e **dist/iphone.html** juntos. Os dois arquivos são idênticos e cada um contém a aplicação completa. No Safari, abra a página servida por HTTP ou HTTPS. Para reencontrar as partidas use o mesmo aparelho, navegador e origem. Não há sincronização de mundos entre dispositivos.

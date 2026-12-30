@@ -21,7 +21,7 @@ function action(i,s){
 }
 function clue(i,s){
     if(i===6){
-        if(s===3)return 'Você restaurou o Jardim Petrificado.';
+        if(s===3)return 'O Jardim floresceu. Na praça da vila, abra o diário e toque o sino.';
         return s?'O ritual está aberto. Use o altar leste do Jardim.':'Registre os seis selos e use o altar oeste do Jardim.';
     }
     if(s===2)return 'Use o pedestal dourado com espaço livre na mochila.';
@@ -105,7 +105,7 @@ function homeIcon(){
     }));
     return canvas.toDataURL();
 }
-export function descentPage(state,tr,close,say,mobile){
+export function descentPage(state,tr,close,say,mobile,vigil){
     const $=id=>document.getElementById(id);
     let tracking=false,returning=false,at,goal=-1,house;
     function toggle(home){
@@ -125,6 +125,19 @@ export function descentPage(state,tr,close,say,mobile){
         $('trackGoal').disabled=states[6]===3;
         $('trackGoal').textContent=tr(tracking&&!returning?'Ocultar guia':'Seguir objetivo')+'   ·   '+rooms[next].boss;
         $('trackGoal').onclick=()=>toggle(false);
+        $('villageGuide').hidden=vigil.available();
+        if(vigil.available()){
+            $('trackGoal').textContent=tr('Tocar o sino');
+            $('trackGoal').disabled=vigil.playing;
+            $('trackGoal').onclick=()=>{
+                if(!vigil.ring())return;
+                tracking=returning=false;
+                $('guide').hidden=true;
+                at=null;
+                close();
+                say(tr('As sete luzes voltaram à Vila das Flores.'));
+            };
+        }
         $('villageGuide').textContent=tr(returning?'Ocultar volta':'Guia da vila');
         $('villageGuide').title=tr('Siga a saída da mina até a praça da vila.');
         $('villageGuide').onclick=()=>toggle(true);
@@ -136,8 +149,9 @@ export function descentPage(state,tr,close,say,mobile){
             $('guardian').textContent=rooms[i].boss;
             $('sealStatus').textContent=tr(action(i,s))+'   ·   X '+x+'   Y '+y+'   Z '+z;
             $('clue').textContent=tr(clue(i,s));
-            $('tactic').textContent=tr(page(i).tip);
-            $('how').textContent=tr('Como enfrentar').toUpperCase();
+            const restored=i===6&&s===3;
+            $('tactic').textContent=tr(restored?'Cada lanterna guarda a cor de um selo. A sétima luz vem do coração do sino.':page(i).tip);
+            $('how').textContent=tr(restored?'Vigília dos Sete':'Como enfrentar').toUpperCase();
             for(const [j,b] of [...$('portraits').children].entries())b.setAttribute('aria-pressed',String(j===i));
         }
         $('portraits').replaceChildren(...rooms.map(({boss},i)=>{
@@ -157,7 +171,7 @@ export function descentPage(state,tr,close,say,mobile){
         if(arrived||(!returning&&states[6]===3)){
             tracking=returning=false;
             $('guide').hidden=true;
-            if(arrived)say(tr('Você chegou à praça da vila.'));
+            if(arrived)say(tr(vigil.available()?'Abra o diário na praça para tocar o sino.':'Você chegou à praça da vila.'));
             return;
         }
         if(goal!==(returning?7:i)){

@@ -1,5 +1,14 @@
 # Limitações e riscos
 
+## Vigília dos Sete · 30/12/2026
+
+- No roteiro legado da seed 1557406479 em dificuldade Normal, o piloto não venceu os sete chefes na mesma partida. A melhor tentativa parou a caminho das Fornalhas. A regressão controlada da seed 121126 passou com sete vitórias, recarga e volta à praça. Falta a partida integral por controles no Normal.
+- A campanha e a festa usam os registros do mundo solo. A LAN básica foi exercitada com dois processos no mesmo PC. A campanha cooperativa, a autoridade dos chefes e os selos em duas máquinas continuam fora da validação.
+- O teste do iPhone usa WebKit no Windows. As diferenças de WebGL, o controle de áudio do iOS, a autonomia, a temperatura e a memória precisam de validação em aparelho real.
+- Os fogos são visuais e dependem da opção de lanternas. O sino suspenso é decorativo e a ação fica no Diário da Descida dentro da praça. Construções do jogador podem encobrir o arco de lanternas. A festa não destrói blocos nem grava estado de partículas.
+- O arco aceita escudo na outra mão na Web. A configuração de mão prioritária espelha a apresentação. Os modificadores de dano e tempo da mão secundária do Godot ainda diferem. O catálogo de metais da Web permanece menor.
+- O recorte por fileiras reduz o trabalho de seleção. A meta de 200 FPS sustentados com a câmera em movimento continua em aberto. [Medições e escopo](REGRESSAO_0.1.5_VIGILIA.md).
+
 ## Toque e câmera · 30/12/2026
 
 - Testes automatizados em WebKit no Windows e Edge com emulação de toque. Ainda falta um iPhone físico. O jogo precisa de WebGL 2 e de armazenamento disponível para gravar. No Safari, use uma página servida via HTTP ou HTTPS. Uma prévia no app Arquivos pode não executar o jogo.

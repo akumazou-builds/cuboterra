@@ -130,6 +130,8 @@ func create_chain_world() -> bool:
     var bag := ChainInventory.new()
     # Kit fabricável, nenhuma concessão de chefe ou slot de troféu pré-semeado.
     bag.slots[0] = Stack.new(Ids.SWORD_IRON, 1)
+    bag.slots[1] = Stack.new(Ids.BOW, 1)
+    bag.slots[5] = Stack.new(Ids.ARROW, 64)
     bag.slots[2] = Stack.new(Ids.COOKED_MEAT, 64)
     bag.slots[3] = Stack.new(Ids.SWORD_IRON, 1)
     bag.slots[4] = Stack.new(Ids.SWORD_IRON, 1)
@@ -144,7 +146,7 @@ func create_chain_world() -> bool:
     if not saves.save_meta(world_id, meta) or not await open_scene():
         return false
     attach_chain_player()
-    print("CHAIN KIT inicial legítimo: três espadas de ferro (1/4/5), 64 bifes (3), escudo na mão secundária, armadura de diamante; zero selos.")
+    print("CHAIN KIT inicial legítimo: três espadas de ferro (1/4/5), arco (2), 64 flechas (6), 64 bifes (3), escudo na mão secundária, armadura de diamante; zero selos.")
     return not game.world.living and game.difficulty == chain_difficulty and not game.creative and not game.player.flying and game.world_id == world_id
 
 

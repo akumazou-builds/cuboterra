@@ -110,4 +110,11 @@ func after_bell() -> void:
         var back := await Gallery.walk(game,true)
         verify(back and not trail.following and Rite.mask(game.meta)==63,"Do Jardim à praça a pé sem perder os selos")
         game.player.set_physics_process(true)
+        trail.open()
+        var ring: Button = trail._journal.find_child("Track",true,false)
+        verify(not ring.disabled,"A praça libera o sino depois da restauração")
+        ring.pressed.emit()
+        await process_frame
+        verify(not paused and trail.vigil.is_processing() and trail.vigil._lamps.size()==6,"Vigília dos Sete com seis lanternas e sino")
+        verify(not trail.ring_bell() and Rite.mask(game.meta)==63,"Batidas simultâneas não duplicam nem gastam selos")
     print("REALMS failures=",failures)

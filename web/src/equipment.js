@@ -111,14 +111,14 @@ export function equipment(stage,world,slots,player,settings){
     let drawing=false, draw=0, lastPose=null;
     function cancelDraw(){drawing=false;draw=0}
     rig.body.visible=false;
-    function render(dt,id,blocking){
+    function render(dt,id,blocking,secondary=false,support){
         if(size!==atlas.image.width/16){
             size=atlas.image.width/16;
             const map=materials[0].uniforms.map;
             map.value.dispose();
             map.value=texture(data.pages[size]);
         }
-        const off=slots[36]?.id||0;
+        const off=support||0;
         if(id!==361||blocking)cancelDraw();
         draw=T.MathUtils.clamp(draw+dt*(drawing?2.5:-10),0,1);
         const stance=id===361&&!blocking&&(!off||drawing||draw>0)
@@ -146,7 +146,7 @@ export function equipment(stage,world,slots,player,settings){
         gait+=T.MathUtils.clamp(target-gait,-7*dt,7*dt);
         const smoothing=Math.min(1,dt*13);
         const animate=settings.animateHands||mode!==0;
-        guard+=(Number(blocking&&off===371)-guard)*smoothing;
+        guard+=(Number(blocking&&(off===371||id===371))-guard)*smoothing;
         swing=animate?Math.max(0,swing-dt*(id===361?2.5:pick(id)?1/.33:3.6)):0;
         const t=1-swing,ease=T.MathUtils.smoothstep, mining=pick(id)&&swing>0;
         const pull=mining?ease(t,0,.23)*(1-ease(t,.23,.49)):0;
@@ -167,7 +167,7 @@ export function equipment(stage,world,slots,player,settings){
                 dress(h,next,frame);
             }
             h.raise=animate?Math.max(0,h.raise-dt):0;
-            const hit=right&&!mining?pulse:0, block=right?0:guard;
+            const hit=right&&!mining?pulse:0, block=next===371?guard:0;
             h.view.visible=right||!!off;
             const reach=Math.min(1,camera.aspect/1.33);
             h.view.position.set(k*(.47*reach+.025*sway-.15*hit-.25*block),-.44+.023*Math.abs(sway)+.12*hit+.23*block-h.raise,-.68);
@@ -205,6 +205,7 @@ export function equipment(stage,world,slots,player,settings){
                 dist=t;
             }
             if(dist>1.0){
+                rig.body.scale.x=(settings.hand===1)!==secondary?-1:1;
                 rig.body.visible=true;
                 rig.body.position.copy(p);rig.body.position.y-=1.62;
                 rig.body.rotation.y=camera.rotation.y;
@@ -221,7 +222,7 @@ export function equipment(stage,world,slots,player,settings){
         renderer.render(scene,camera);
         camera.rotation.z=0;
         camera.updateMatrixWorld();
-        overlay.scale.x=settings.hand===1?-1:1;
+        overlay.scale.x=(settings.hand===1)!==secondary?-1:1;
         if(lens.aspect!==camera.aspect){lens.aspect=camera.aspect;lens.updateProjectionMatrix()}
         renderer.autoClear=false;
         renderer.clearDepth();

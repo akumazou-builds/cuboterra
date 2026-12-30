@@ -1,6 +1,7 @@
 extends "res://tools/check_root_grotto_scene.gd"
 ## Teste independente da cena, com entrada pelo corredor natural e input
 ## normal de sobrevivência. Nenhum HP, estado de luta ou voxel é forçado.
+const BrotaGuard = preload("res://tools/phase5_full_journey_rest.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
 const REGION := Vector2i(-2, 3)
 
@@ -194,6 +195,16 @@ func fight(boss: Node3D, arena: Dictionary) -> bool:
                 and player_hurt_events == hurt_start)
         last_phase = phase
 
+        # A escolta do corredor pode entrar depois da invocação no Normal.
+        # Preserve a esquiva e use a espada equipada contra o agressor visível.
+        if phase != &"windup" and i - last_attack >= 32:
+            var attacker := BrotaGuard.visible_hostile(game,true)
+            if is_instance_valid(attacker) and BrotaGuard._find_clear_shot(game,attacker,game.interaction.REACH).is_finite():
+                stop_motion()
+                if await BrotaGuard.repel(self,attacker):
+                    last_attack = i
+                    await physics_frame
+                    continue
         var reached := steer_to(destination)
         if not reached and phase != &"exposed":
             await physics_frame

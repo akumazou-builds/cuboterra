@@ -52,7 +52,7 @@ if (process.argv.includes('--bench')) {
         'src/descent.js','../assets/living/descent.json','../assets/living/realms.json',
         'src/realms.js','src/guardian-arts.js','src/trail.js','../assets/living/trail.json','src/cove.js','../assets/living/cove.json'].map(read));
     const nature={};
-    for(const key of ['water','fish','turtle','bird','dive','bone'])
+    for(const key of ['water','fish','turtle','bird','dive','bone','vigil'])
         nature[key]=(await readFile('../assets/audio/brisa/'+key+'.wav')).toString('base64');
     const catalog=Object.fromEntries(Object.entries(translations).filter(([pt])=>sources.some(s=>s.includes(pt))));
     await page('index.html','src/index.html',await bundle('src/main.js',{CATALOG:catalog,

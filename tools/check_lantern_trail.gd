@@ -27,6 +27,7 @@ func run() -> void:
     var id: String = saves.create_world("Teste da rota",121126,Ids.MODE_CREATIVE,0,6)
     var game = await load_game(id)
     var trail = game.lantern_trail
+    check(not trail.ring_bell(),"O sino exige os seis selos e o Jardim restaurado")
     check(Book.waypoint(Vector3(8.5,65.,11.5),0,0)==Vector3(8.5,64.,-11.5),"bússola aponta à boca da mina")
     check(Book.waypoint(Vector3(-98.5,32.,-11.5),1,1)==Vector3(-98.5,32.,-26.5),"curva norte")
     check(Book.waypoint(Vector3(-102.,32.,-26.5),1,1)==Vector3(-111.5,32.,-26.5),"curva oeste")

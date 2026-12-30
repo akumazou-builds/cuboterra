@@ -4,7 +4,7 @@ export const effects=['wave','life','cutout','canopy_light','leaf_wind','wind','
 const actions={
     KeyW:'Andar para frente',KeyS:'Andar para trás',KeyA:'Andar para a esquerda',KeyD:'Andar para a direita',
     Space:'Pular / subir no voo',ControlLeft:'Correr',ShiftLeft:'Descer',KeyE:'Inventário',KeyQ:'Usar',
-    Escape:'Pausar',F1:'HUD',F3:'Informações de depuração',F5:'Alternar câmera',KeyK:'Mão esquerda',
+    Escape:'Pausar',F1:'HUD',F3:'Informações de depuração',F5:'Alternar câmera',KeyK:'Alternar mão ativa',KeyX:'Defender',
     KeyF:'Alternar voo',KeyJ:'Diário da Descida'
 };
 
@@ -57,7 +57,10 @@ export function preferences(mobile,stored={}){
     for(const group of Object.values(fields(mobile)))for(const [key,spec] of Object.entries(group))
         options[key]=preferenceValue(spec,stored?.[key]);
     options.keys={};
-    const keys=Object.keys(actions).map(k=>stored?.keys?.[k]);
+    const keys=Object.keys(actions).map(k=>stored?.keys?.[k]??k);
+    // Preserve uma tecla X já atribuída antes da inclusão da defesa.
+    if(!stored?.keys?.KeyX&&keys.filter(k=>k==='KeyX').length>1)
+        keys[Object.keys(actions).indexOf('KeyX')]=['KeyZ','KeyU','KeyT','KeyO','KeyX'].find(k=>!keys.includes(k));
     if(keys.every(k=>typeof k==='string'&&/^(Key[A-Z]|Digit\d|F\d\d?|Arrow\w+|Space|Escape|ControlLeft|ShiftLeft|Enter|Backspace|Tab)$/.test(k))&&new Set(keys).size===keys.length)
         options.keys=Object.fromEntries(Object.keys(actions).map((k,i)=>[k,keys[i]]));
     else for(const key of Object.keys(actions))options.keys[key]=key;

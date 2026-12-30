@@ -5,7 +5,7 @@ import {equipment} from './equipment.js';
 import {guardianTexture} from './bell.js';
 import bellModel from './bell-models.json' with {type:'json'};
 import {nature} from './nature.js';
-import {inventory,stack,miningTime,yieldCount,tool,roman,enchantments} from './inventory.js';
+import {inventory,stack,miningTime,yieldCount,tool,roman,enchantments,switchHand} from './inventory.js';
 import {readSave,writeSave,saveKey,demoLight} from './saves.js';
 import {adventure} from './adventure.js';
 import { addActors } from './actors.js';
@@ -182,10 +182,13 @@ async function boot() {
     if(!saved)[[260,2],[276,1],[267,1],[24,8],[15,12],[263,4],[361,1],[362,12],[371,1]].forEach(([id,n],i)=>slots[i]=stack(id,n));
     let selected=0,notice,paused=false,playing=false,day=true,activeLife=true,location='inicio';
     let collecting=saved?.collected??0,placed=saved?.placed??0;
+    let secondary=saved?.secondary??false;
+    const activeSlot=()=>secondary?36:selected;
+    const supportSlot=()=>secondary?selected:36;
     const actors=addActors(stage,world,people);
     const market=createMarket(people,inv,saved);
     const gear=equipment(stage,world,slots,player,prefs);
-    const game=adventure(stage,world,inv,saved,icon,say,save,player),state=game.state;
+    const game=adventure(stage,world,inv,saved,icon,say,save,player,mobile),state=game.state;
     state.aquatic_homes=saved?.aquatic_homes??[];
     state.weatherDays=saved?.weatherDays??0;
     const weather=precipitation(stage,world,state,mobile);
@@ -195,7 +198,7 @@ async function boot() {
         if(!playing)return;
         try{
             if(readonly)throw Error();
-            writeSave(key,{...state,biomeChunks,collected:collecting,placed,seed:121126,version:1,slots,selected,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
+            writeSave(key,{...state,biomeChunks,collected:collecting,placed,seed:121126,version:1,slots,selected,secondary,pose:[...p.toArray(),camera.rotation.y,camera.rotation.x],
                 location,flying:player.flying,free:[...market.creative],edits:[...world.edits],axes:[...world.axes],stalls:market.stalls,
                 villagers:actors.residents.map(v=>v.toArray()),enemies:game.enemies(),archers:game.archers()});
             if(manual)$('save').textContent=tr('Jogo salvo.');
@@ -242,7 +245,7 @@ async function boot() {
         $('creativeItems').hidden=!open||!state.creative||id!==0;
         $('clearPrompt').hidden=true;
         $('clearBag').hidden=false;
-        if(open){game.open(id,pos,selected);if(document.pointerLockElement)document.exitPointerLock()}
+        if(open){game.open(id,pos,activeSlot());if(document.pointerLockElement)document.exitPointerLock()}
         else {refreshBag();save();lock()}
     }
     $('closeBag').onclick=()=>bag(false);
@@ -300,7 +303,7 @@ async function boot() {
         clearActions();
         paused=open;sounds.pause(paused);
         if(open && document.pointerLockElement) document.exitPointerLock();
-        if(!open){refreshBag();select(selected);lock()}
+        if(!open){refreshBag();lock()}
     });
     function say(text) {
         clearTimeout(notice);
@@ -309,13 +312,15 @@ async function boot() {
         notice=setTimeout(()=>$('notice').hidden=true,1450);
     }
     function select(index){
-        if(selected!==(index+9)%9){gear.cancelDraw();stopMining()}
+        if(selected!==(index+9)%9||secondary){gear.cancelDraw();stopMining();game.guard(false)}
+        secondary=false;
         selected=(index+9)%9;
         refreshBag();
     }
     $('brand').prepend(icon(0,1));
     function refreshBag(){
         $('bar').replaceChildren();
+        $('bar').classList.toggle('secondary',secondary);
         for(let i=0;i<9;i++){
             const b=document.createElement('button'),item=slots[i];
             b.className='slot'+(i===selected?' active':'');
@@ -327,7 +332,10 @@ async function boot() {
             const label=document.createElement('label');label.textContent=i+1;b.append(label);
             b.onclick=()=>select(i);$('bar').append(b);
         }
-        $('tip').textContent=tr(names[slots[selected]?.id]||'Mão');
+        $('tip').textContent=heldName();
+    }
+    function heldName(){
+        return (secondary?(prefs.hand===1?'▶  ':'◀  '):'')+tr(names[slots[activeSlot()]?.id]||'Mão');
     }
     refreshBag();
     const initialSize=[prefs.quality,prefs.resolution];
@@ -422,10 +430,13 @@ async function boot() {
         clearActions();
         location=place;
         player.visit(place);
-        $('place').textContent=tr(locations[place][6]);
         coordinates();
     }
     function coordinates() {
+        // O atalho salvo é o ponto de entrada. A legenda acompanha também quem chegou a pé.
+        const area=game.realms.roomName||(trail.atPlaza?'Vila das Flores':locations[location][6]);
+        const caption=tr(area);
+        if($('place').textContent!==caption)$('place').textContent=caption;
         if(mobile){
             $('flight').hidden=player.fuel===null&&!player.flying;
             $('flight').textContent=player.fuel===null?tr('Voo'):tr('Balão')+' '+player.fuel+' s · '+tr('Carvão')+' ×'+inv.count(8);
@@ -440,7 +451,7 @@ async function boot() {
     document.addEventListener('pointerlockchange',()=>{
         if(mobile)return;
         if(document.pointerLockElement!==canvas)stopMining();
-        if (document.pointerLockElement===canvas) select(selected);
+        if (document.pointerLockElement===canvas) refreshBag();
         else if (!paused) pause(true);
     });
     if(!mobile)window.addEventListener('blur',clearActions);
@@ -460,7 +471,7 @@ async function boot() {
             say(tr('Esvazie o recipiente antes de quebrá-lo.'));
             return false;
         }
-        const item=slots[selected];
+        const item=slots[activeSlot()];
         const n=yieldCount(item,hit.id,!state.creative&&!world.edits.has(k));
         if(!inv.exchange([],hit.id,n,false)){
             say(tr('Libere espaço na mochila.'));
@@ -469,7 +480,7 @@ async function boot() {
         if(!world.edit(...hit.cells,0))return false;
         delete state.boxes[k];
         delete state.furnaces[k];
-        if(!state.creative&&tool(item?.id))inv.use(selected,true);
+        if(!state.creative&&tool(item?.id))inv.use(activeSlot(),true);
         if(market.mine(hit.cells,hit.id,n)){
             collecting+=n;
             say('+'+n+' '+tr(names[hit.id]));
@@ -479,11 +490,11 @@ async function boot() {
     }
     function mineStep(hit,dt){
         if(!hit||hit.id===28||hit.id===45||player.stunned||(!mobile&&document.pointerLockElement!==canvas)||
-            mining.id!==slots[selected]?.id)return stopMining();
+            mining.id!==slots[activeSlot()]?.id)return stopMining();
         const key=hit.cells.join(',');
         if(mining.target!==key||mining.block!==hit.id){
             mining.target=key;mining.block=hit.id;mining.elapsed=0;
-            mining.time=miningTime(slots[selected],hit.id);
+            mining.time=miningTime(slots[activeSlot()],hit.id);
         }
         mining.elapsed+=dt;
         mining.stroke+=dt;
@@ -496,14 +507,13 @@ async function boot() {
             if(!breakBlock(hit))stopMining();
         }
     }
-    function interact(place,talk=place) {
+    function interact(place) {
         stopMining();
         if(player.stunned)return;
         gear.action();
-        if(place&&(game.bell.use()||game.realms.use())){refreshBag();return}
-        const actor=talk?actors.focus():-1;
+        const actor=place?actors.focus():-1;
         if(actor>=0) return panel.open(actor);
-        const id=slots[selected]?.id;
+        const id=slots[activeSlot()]?.id;
         if(place&&id===8&&player.fuel!==null){
             say(tr(player.refuel()?'Carvão no queimador · +30 s':'Queimador cheio'));
             return;
@@ -511,7 +521,7 @@ async function boot() {
         if(place&&id===438){
             if(!inv.count(8))return say(tr('Leve carvão para acender o balão.'));
             if(!player.inflate())return say(tr('Use o balão em solo, ao ar livre e com espaço acima.'));
-            if(!state.creative)inv.use(selected);
+            if(!state.creative)inv.use(activeSlot());
             say(tr(mobile?'Use carvão para somar 30 s ao balão.':'Balão · Use carvão na mão para somar 30 s · Shift desce'));
             refreshBag();
             return;
@@ -523,47 +533,57 @@ async function boot() {
             if(!hit||hit.id!==23)return say(tr('Mire na água para usar este ovo.'));
             if(state.aquatic_homes.length>=24)return say(tr('Limite de animais aquáticos atingido.'));
             state.aquatic_homes.push([id-433,...hit.cells]);
-            if(!state.creative)inv.use(selected);
+            if(!state.creative)inv.use(activeSlot());
             refreshBag();
             save();
             return;
         }
-        if(!place&&game.attack(id,selected,hit)){refreshBag();return}
+        if(!place&&game.attack(id,activeSlot(),hit)){refreshBag();return}
         if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft')&&!player.keys.has('ShiftRight'))return bag(true,hit.id,hit.cells.join(','));
-        if(place&&[263,265].includes(id)){state.food=Math.min(20,state.food+5);state.hp=Math.min(20,state.hp+3);inv.use(selected);refreshBag();return}
-        if(place&&id===361){game.attack(id,selected,hit);refreshBag();return}
+        if(place&&[263,265].includes(id)){state.food=Math.min(20,state.food+5);state.hp=Math.min(20,state.hp+3);inv.use(activeSlot());refreshBag();return}
+        if(place&&id===361){game.attack(id,activeSlot(),hit);refreshBag();return}
         if(!hit)return;
         if(place){
             if(!id||id>=256||solid(id)&&player.overlaps(...hit.previous))return;
             const axis=[13,14,15,55,64].includes(id)?
                 (hit.previous[0]!==hit.cells[0]?1:hit.previous[2]!==hit.cells[2]?2:0):0;
-            if(world.edit(...hit.previous,id,axis)){placed++;inv.use(selected)}
+            if(world.edit(...hit.previous,id,axis)){placed++;inv.use(activeSlot())}
             refreshBag();
-        }else if(state.creative||!miningTime(slots[selected],hit.id)){
+        }else if(state.creative||!miningTime(slots[activeSlot()],hit.id)){
             breakBlock(hit);
         }else{
             mining={id,stroke:0};
         }
     }
     canvas.oncontextmenu=e=>e.preventDefault();
-    function press(button){
-        if(paused||!playing)return;
-        if(button===2&&slots[36]?.id===371&&actors.focus()<0&&!mobile){game.guard(true);return}
-        if(button===2&&slots[selected]?.id===361&&actors.focus()<0&&!player.stunned){
+    function press(button,quick=false){
+        if(paused||!playing||game.blocking||player.stunned||gear.drawing)return;
+        // Uma chave ou um altar na mira recebe Usar antes do arco e do escudo.
+        if(button===2&&(game.bell.use()||game.realms.use())){
+            stopMining();gear.action();refreshBag();
+            return;
+        }
+        if(quick)return interact(true);
+        const aimed=button===2&&actors.focus()<0;
+        if(aimed&&slots[activeSlot()]?.id!==361&&!mobile&&shieldSlot()>=0){
+            guard(true);
+            return;
+        }
+        if(aimed&&slots[activeSlot()]?.id===361){
             if(!state.creative&&!inv.count(362))return say(tr('Flecha')+' × 0');
             return gear.beginDraw();
         }
-        if(!gear.drawing&&(button===0||button===2))interact(button===2);
+        if(button===0||button===2)interact(button===2);
     }
     function release(button,cancel=false){
         if(button===0)stopMining();
         if(button!==2)return;
-        if(!mobile)game.guard(false);
+        if(!mobile&&!player.keys.has('KeyX'))guard(false);
         if(!gear.drawing)return;
         if(cancel)return gear.cancelDraw();
         gear.releaseDraw();
-        if(!paused&&playing&&!player.stunned&&slots[selected]?.id===361){
-            game.attack(361,selected,player.target());
+        if(!paused&&playing&&!player.stunned&&slots[activeSlot()]?.id===361){
+            game.attack(361,activeSlot(),player.target());
             refreshBag();
         }
     }
@@ -580,14 +600,28 @@ async function boot() {
         if(day)market.dawn();
         say(tr(day?'Amanhecer':'Anoitecer'));
     }
+    function shieldSlot(){
+        return slots[supportSlot()]?.id===371?supportSlot():slots[activeSlot()]?.id===371?activeSlot():-1;
+    }
+    function guard(value){
+        const index=shieldSlot();
+        if(value&&index>=0&&!player.stunned){
+            stopMining();
+            gear.cancelDraw();
+            game.guard(true,index);
+        }else game.guard(false);
+    }
     function swap(){
+        stopMining();
+        game.guard(false);
         gear.cancelDraw();
-        inv.transfer(slots[selected]?selected:36,slots[selected]?36:selected);
+        secondary=switchHand(slots,selected,secondary);
         refreshBag();
+        say(tr((prefs.hand===1)!==secondary?'Mão ativa · esquerda':'Mão ativa · direita'));
     }
     if(mobile){
         $('mark').append(icon(0,1));
-        touch=touchControls({canvas,preferences:prefs,player,slots,game,active:()=>playing&&!paused,bag,swap,daylight,
+        touch=touchControls({canvas,preferences:prefs,player,guard,shieldSlot,active:()=>playing&&!paused,bag,swap,daylight,
             cycle:()=>gear.cycle(),pause,press,release,stopMining,mining:()=>!!mining,enableAudio:sounds.enable,tr});
     }
     canvas.onwheel=e=>{if(!paused) select(selected+Math.sign(e.deltaY))};
@@ -628,19 +662,22 @@ async function boot() {
         if (k==='F3') $('debug').hidden=!$('debug').hidden;
         if(k==='KeyE'||k==='KeyB')bag(true);
         if(k==='KeyK')swap();
+        if(k==='KeyX')guard(true);
         if(/^Digit[1-9]$/.test(k))select(Number(k.slice(-1))-1);
-        if(k==='KeyQ'&&!gear.drawing)interact(true,true);
+        if(k==='KeyQ')press(2,true);
     });
-    window.addEventListener('keyup',e=>player.keys.delete(remap(prefs.keys,e.code)));
+    window.addEventListener('keyup',e=>{
+        const k=remap(prefs.keys,e.code);
+        player.keys.delete(k);
+        if(k==='KeyX')guard(false);
+    });
     translateUI(()=>{
         touch?.labels();
         eggPalette();
         records();
-        $('place').textContent=tr(locations[location][6]);
         refreshBag();
         describeRegions();
         distance.oninput();
-        if(playing) select(selected);
         coordinates();
     });
     go(saved&&Object.hasOwn(locations,saved.location)?saved.location:location);
@@ -652,16 +689,16 @@ async function boot() {
     day=state.hour>=5&&state.hour<19;
     // Mudar o tamanho do canvas apaga os pixels mesmo com o relógio em pausa.
     window.addEventListener('resize',()=>{
-        if(playing&&paused&&!document.hidden)gear.render(0,slots[selected]?.id,game.blocking);
+        if(playing&&paused&&!document.hidden)gear.render(0,slots[activeSlot()]?.id,game.blocking,secondary,slots[supportSlot()]?.id);
     });
     let autosave=0;
     let last=performance.now(),stamp=last,frames=0,fps=0;
     function report() {
         const {calls,triangles}=renderer.info.render;
         return {textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
-            viewMotion:prefs.viewMotion,biomeChunks,drawing:gear.drawing,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
+            viewMotion:prefs.viewMotion,biomeChunks,ringing:trail.ringing,drawing:gear.drawing,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
-            demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};
+            demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,secondary,blocking:game.blocking,held:slots[activeSlot()]?.id,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};
     }
     window.cuboterra={report};
     let nextFrame=0;
@@ -709,10 +746,10 @@ async function boot() {
         cove(dt,$('coast').checked,$('motion').checked,$('skyLamps').checked,day);
         actors.update(uniforms.clock.value,$('animals').checked,state.hour,$('motion').checked);
         const target=actors.focus();
-        const tip=target>=0?(mobile?'': 'Q · ')+tr('Falar com')+' '+people[target].name:tr(names[slots[selected]?.id]??'Mão');
+        const tip=target>=0?(mobile?'': 'Q · ')+tr('Falar com')+' '+people[target].name:heldName();
         if($('tip').textContent!==tip && (mobile || document.pointerLockElement===canvas || target>=0 || $('tip').textContent.startsWith('Q · '))) $('tip').textContent=tip;
         stage.reflect(prefs.shader>0&&$('reflect').checked);
-        gear.render(dt,slots[selected]?.id,game.blocking);
+        gear.render(dt,slots[activeSlot()]?.id,game.blocking,secondary,slots[supportSlot()]?.id);
         if(mobile&&!$('intro').hidden){
             paused=true;
             sounds.pause(true);

@@ -179,3 +179,11 @@ export function inventory(saved){
     }
     return {slots,count,exchange,transfer,hand,use,enchant,add:(id,n=1)=>exchange([],id,n),take:(id,n=1)=>exchange([[id,n]],0,0)};
 }
+
+// Como no Godot, ao alternar a mão o item acompanha o gesto. O outro
+// espaço recebe a pilha anterior inteira, inclusive runas e desgaste.
+export function switchHand(slots,selected,secondary){
+    const from=secondary?36:selected,to=secondary?selected:36;
+    if(slots[from])[slots[from],slots[to]]=[slots[to],slots[from]];
+    return !secondary;
+}

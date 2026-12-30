@@ -1,3 +1,4 @@
+import {addVigil} from './vigil.js';
 import {descentPage} from './descent.js';
 import * as T from 'three';
 import {watchCount} from './cove.js';
@@ -41,12 +42,15 @@ export function addTrail(stage,world,state,inv,ui){
     const gems=crystals.map(([x,y,z])=>model(models.geode,x+.5,y+1,z+.5));
     const p=stage.camera.position;
     const feet=()=>[p.x,p.y-1.62,p.z];
+    const vigil=addVigil(stage,state,model,feet);
     let next=0;
     function tick(dt,animate){
+        vigil.tick(dt);
         book.rotate(stage.camera);
         if(rotor.visible&&animate)rotor.rotation.x+=dt*.38;
         if((next-=dt)>0)return;
         next=.2;
+        vigil.refresh();
         if(book.tracking)book.refresh(feet());
         const title='J · '+tr(book.tracking||p.y-1.62<50?'Diário da Descida':'Rota das Lanternas');
         if(!ui.mobile&&$('trailKey').textContent!==title)$('trailKey').textContent=title;
@@ -59,13 +63,13 @@ export function addTrail(stage,world,state,inv,ui){
         state.lanterns=visits(before,feet());
         if(before!==state.lanterns){
             const found=sites.find((s,i)=>(before^state.lanterns)&(1<<i));
-            say(tr(found.name)+'   ·   J');
+            say(tr(found.name)+(ui.mobile?'':'   ·   J'));
             commit();
         }
     }
     const dialog=$('journal');
     const close=()=>{dialog.hidden=true;pause(false)};
-    const book=descentPage(state,tr,close,say,ui.mobile);
+    const book=descentPage(state,tr,close,say,ui.mobile,vigil);
     function tab(below){
         $('surfaceTab').textContent=tr('Rota das Lanternas');
         $('descentTab').textContent=tr('Diário da Descida');
@@ -118,10 +122,10 @@ export function addTrail(stage,world,state,inv,ui){
     }
     function open(){
         draw();
-        tab(book.tracking||p.y-1.62<50);
+        tab(book.tracking||p.y-1.62<50||vigil.available());
         dialog.hidden=false;
         pause(true);
         $('trailBack').focus();
     }
-    return {tick,open,close,isOpen:()=>!dialog.hidden};
+    return {tick,open,close,get atPlaza(){return near(feet(),home)},get ringing(){return vigil.playing},isOpen:()=>!dialog.hidden};
 }

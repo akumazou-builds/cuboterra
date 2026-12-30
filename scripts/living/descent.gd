@@ -93,7 +93,7 @@ static func action(index: int, state: int) -> String:
 static func clue(index: int, state: int) -> String:
     if index==6:
         if state==3:
-            return "Você restaurou o Jardim Petrificado."
+            return "O Jardim floresceu. Na praça da vila, abra o diário e toque o sino."
         return "O ritual está aberto. Use o altar leste do Jardim." if state else "Registre os seis selos e use o altar oeste do Jardim."
     if state==2:
         return "Use o pedestal dourado com espaço livre na mochila."

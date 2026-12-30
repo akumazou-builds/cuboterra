@@ -1,3 +1,5 @@
+import {canRing,lights} from '../src/vigil.js';
+import {switchHand} from '../src/inventory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {joystick,useTouch} from '../src/touch.js';
@@ -66,4 +68,53 @@ test('a previsão da seed 121126 começa limpa e cobre as cinco condições do G
     assert.equal(forecast(100,500,1.99),0);
     assert.equal(new Set(Array.from({length:64},(_,i)=>forecast(0,0,i*2))).size,5);
     assert.equal(forecast(-15000,-18000,0),forecast(-15000,-18000,128));
+});
+
+test('as seis lanternas contam só os selos coletados e o sino exige praça e Odran',()=>{
+    const s={bell:2,realms:[1,1,1,1,1,0]},square=[8,65,29];
+    assert.equal(lights(s),0);
+    s.bell=3;
+    assert.equal(lights(s),1);
+    for(let i=0;i<5;i++){
+        s.realms[i]=2;
+        assert.equal(lights(s),2**(i+2)-1);
+    }
+    s.realms[5]=1;
+    assert.equal(canRing(s,square),false);
+    s.realms[5]=2;
+    assert.equal(lights(s),127);
+    assert.equal(canRing(s,[8,65,19]),false);
+    assert.equal(canRing(s,[8,65,20]),true);
+    assert.equal(canRing(s,square),true);
+    s.realms[3]=1;
+    assert.equal(canRing(s,square),false);
+});
+
+test('alternar mão acompanha a ferramenta sem fundir, dividir ou perder runas',()=>{
+    const slots=Array(41).fill(null);
+    const tool={id:267,n:1,hp:17,runes:{efficiency:2}};
+    const shield={id:371,n:1,hp:43};
+    slots[3]=tool;
+    slots[36]=shield;
+    let left=switchHand(slots,3,false);
+    assert.equal(left,true);
+    assert.equal(slots[36],tool);
+    assert.equal(slots[3],shield);
+    left=switchHand(slots,3,left);
+    assert.equal(left,false);
+    assert.equal(slots[36],shield);
+    assert.equal(slots[3],tool);
+    assert.equal(switchHand(slots,5,left),true);
+    assert.equal(slots[36],shield);
+    assert.equal(slots[5],null);
+});
+
+test('a defesa nova conserva teclas do perfil anterior',()=>{
+    const old=preferences(true).keys;
+    delete old.KeyX;
+    old.KeyW='KeyX';
+    const keys=preferences(true,{keys:old}).keys;
+    assert.equal(keys.KeyW,'KeyX');
+    assert.notEqual(keys.KeyX,'KeyX');
+    assert.equal(new Set(Object.values(keys)).size,Object.keys(keys).length);
 });

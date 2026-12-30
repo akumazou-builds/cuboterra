@@ -1,5 +1,15 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Vigília dos Sete · 30/12/2026
+
+Base local a1d878b, branch dev/0.1.5. A história solo agora tem uma celebração jogável na Vila das Flores. Os seis registros de selo acendem os lampiões correspondentes. A vitória de Odran libera o bronze central e o diário permite tocar o sino na praça. Usamos o mesmo raio da Rota das Lanternas e o progresso existente. A animação de 4,5 s termina sozinha e a recarga não a dispara de novo.
+
+O modelo, as trajetórias das fagulhas e o efeito de sino vêm de tools/build_vigil.py. O gerador lê a paleta de descent.json e escreve assets/living/vigil.json e assets/audio/brisa/vigil.wav. O sino não cria uma luz que acompanha o jogador. O Windows usa MultiMesh e o navegador usa InstancedMesh. Os sinais de progresso e recompensas continuam nos sistemas existentes.
+
+O campo Web opcional secondary indica a mão ativa e usa a posição 36 da mochila. Na ausência do campo o jogo mantém a mão principal. A tecla X e o botão de defesa atendem aos dois lados. As ações sobre a chave, os pedestais e os altares têm prioridade na mira.
+
+O recorte do horizonte em distant_surface.gd calcula um intervalo por fileira no mesmo raio e conserva a cobertura próxima. O teste check_vigil_horizon.gd compara a seleção geométrica com os planos originais em 96 poses. Consulte a [regressão da Vigília](REGRESSAO_0.1.5_VIGILIA.md) para os limites e as medições. Nenhuma publicação ou alteração no remoto.
+
 ## Toque e câmera · 30/12/2026
 
 A partir desta revisão, o site e o iPhone saem do mesmo código Three.js em cada build. O modo de toque incorpora os controles da edição de iPhone de 27/12 e a campanha atual, incluindo o Guia da vila. O Godot continua como referência de opções e do balanço. O calendário regional da seed 121126 sai de uma ferramenta do Godot.

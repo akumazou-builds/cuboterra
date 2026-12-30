@@ -8,6 +8,7 @@ const Brota = preload("res://scripts/core/dona_brota_progress.gd")
 const Vitral = preload("res://scripts/core/vitral_progress.gd")
 const JourneyRoute = preload("res://tools/phase5_journey_route.gd")
 const GuidedWalk = preload("res://tools/phase5_guided_walk_input.gd")
+const Recovery = preload("res://tools/phase5_full_journey_rest.gd")
 const CorridorGuard = preload("res://tools/phase5_corridor_normal_input.gd")
 
 const MINE_REGION := Vector2i(-2, 2)
@@ -243,7 +244,17 @@ static func _brota(d) -> bool:
 
 static func _path(d, cells: Array[Vector3i]) -> bool:
     for cell in cells:
+        # Antes de ativar o altar, revide contra os arqueiros que vigiam o corredor.
+        if d.game.difficulty == 2 and not is_instance_valid(d.game.mobs.encounter_actor):
+            for i in 6:
+                var mob := Recovery.visible_hostile(d.game)
+                if not is_instance_valid(mob) or d.game.stats.dead:
+                    break
+                d.stop_motion()
+                await Recovery.repel(d,mob,true)
+                await d.ticks(12)
         if not await d.visit(d.feet(cell), 0.24) or d.game.stats.dead:
+            print("JOURNEY catedral interrompida em ",d.game.player.global_position," alvo=",cell)
             return false
     await d.ticks(8)
     return d.game.player.body.on_floor and not d.game.player.flying and not d.game.stats.dead
