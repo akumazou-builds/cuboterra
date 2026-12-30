@@ -2,7 +2,7 @@ import { key, blockIndex } from './blocks.js';
 import { MIN_Y, MAX_Y } from './terrain.js';
 import { distantRegions } from './regions.js';
 
-export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0) {
+export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radius=16) {
     const axes=new Map(directions);
     const edits=new Map(saved);
     const url=URL.createObjectURL(new Blob([WORKER_SOURCE],{type:'text/javascript'}));
@@ -14,6 +14,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0) {
         const [x,y,z]=pos.split(',').map(Number);
         worker.postMessage({type:'edit',k:key(x>>4,z>>4),index:blockIndex(x,y,z,MIN_Y),id,axis:axes.get(pos)});
     }
+    let batch=4,cache=512;
     let chunksFar=0,waiting=false,hx,hz;
     function queueHorizon(){
         if(!chunksFar||waiting)return;
@@ -37,7 +38,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0) {
         else regions.update(ch,false);
     }
     function pump() {
-        while (queue.length && pending.size<4) {
+        while (queue.length && pending.size<batch) {
             const job=queue.pop();
             if (pending.has(job.k)) continue;
             dirty.delete(job.k);
@@ -63,12 +64,12 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0) {
         }
         cx=x;cz=z;band=b;
         queueHorizon();
-        worker.postMessage({type:'trim',x,z});
+        worker.postMessage({type:'trim',x,z,radius,cache});
         wanted=new Map();
         queue=[];
-        for(let i=-16;i<=16;i++) for(let j=-16;j<=16;j++) {
+        for(let i=-radius;i<=radius;i++) for(let j=-radius;j<=radius;j++) {
             const dist=Math.hypot(i,j);
-            if (dist>16) continue;
+            if (dist>radius) continue;
             const k=key(cx+i,cz+j);
             const job={k,x:cx+i,z:cz+j,band:dist<=5 ? band:null,dist};
             wanted.set(k,job);
@@ -135,6 +136,13 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0) {
         update(stage.camera.position,stage.camera.rotation.y,true);
         return true;
     }
-    return {edits,axes,setHorizon,chunkAt,block,edit,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
-        get count(){return chunks.size},get ready(){return regions.empty && !pending.size && !queue.length && chunks.size===797}};
+    function configure(settings){
+        batch=[2,4,8][settings.pace];
+        const changed=radius!==settings.radius||cache!==settings.cache;
+        radius=settings.radius;
+        cache=settings.cache;
+        if(changed&&cx!==undefined)update(stage.camera.position,stage.camera.rotation.y,true);
+    }
+    return {edits,axes,configure,setHorizon,chunkAt,block,edit,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
+        get total(){return wanted.size},get count(){return chunks.size},get ready(){return regions.empty && !pending.size && !queue.length && wanted.size>0 && chunks.size===wanted.size}};
 }

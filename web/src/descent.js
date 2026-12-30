@@ -105,7 +105,7 @@ function homeIcon(){
     }));
     return canvas.toDataURL();
 }
-export function descentPage(state,tr,close,say){
+export function descentPage(state,tr,close,say,mobile){
     const $=id=>document.getElementById(id);
     let tracking=false,returning=false,at,goal=-1,house;
     function toggle(home){
@@ -171,7 +171,7 @@ export function descentPage(state,tr,close,say){
         $('direction').hidden=dist<=1;
         const title=returning?tr('Vila das Flores'):rooms[i].boss;
         const hint=returning?homeHint(at):action(i,states[i]);
-        const line='J  ·  '+title+'   /   '+dist+' m\n'+tr(hint);
+        const line=(mobile?'':'J  ·  ')+title+'   /   '+dist+' m\n'+tr(hint);
         if($('guideText').textContent!==line)$('guideText').textContent=line;
     }
     function rotate(camera){

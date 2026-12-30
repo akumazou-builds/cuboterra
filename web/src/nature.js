@@ -1,15 +1,17 @@
 import bellModel from './bell-models.json' with {type:'json'};
 // O navegador libera o canal só após uma ação do jogador.
-export function nature(camera,world,control){
+export function nature(camera,world,control,options){
     let context,bus,shore,level,under=false,nextScan=0;
     const clips={},next={};
     const point=camera.position;
-    function enable(){
-        if(!control.checked||!window.AudioContext)return;
-        if(context){if(context.state==='suspended')context.resume();return}
+    function enable(forMusic=false){
+        if((!control.checked&&forMusic!==true)||!window.AudioContext||document.hidden)return;
+        if(context){if(context.state!=='running')context.resume().catch(()=>{});return}
         context=new AudioContext();
+        if(context.state!=='running')context.resume().catch(()=>{});
         bus=context.createGain();
         bus.connect(context.destination);
+        volume();
         level=context.createGain();
         level.gain.value=0;
         level.connect(bus);
@@ -26,11 +28,36 @@ export function nature(camera,world,control){
             });
         }
     }
+    const music=new Audio();
+    music.loop=true;
+    let paused=true;
+    function volume(){
+        if(bus)bus.gain.setTargetAtTime(paused||document.hidden||!control.checked?0:options.master*options.sfx/10000,context.currentTime,.025);
+        if(musicNode)musicNode.gain.value=options.master*options.music/10000;
+    }
+    let musicNode;
+    function track(file){
+        music.pause();
+        if(music.src)URL.revokeObjectURL(music.src);
+        music.removeAttribute('src');
+        if(!file)return;
+        enable(true);
+        if(!musicNode&&context){
+            musicNode=context.createGain();
+            context.createMediaElementSource(music).connect(musicNode);
+            musicNode.connect(context.destination);
+        }
+        music.src=URL.createObjectURL(file);
+        volume();
+    }
     function pause(value){
-        if(bus)bus.gain.setTargetAtTime(value||document.hidden||!control.checked?0:1,context.currentTime,.025);
+        paused=value;
+        volume();
+        if(value||document.hidden)music.pause();
+        else if(music.src)music.play().catch(()=>{document.getElementById('trackInfo').textContent='Não foi possível reproduzir este áudio.'});
     }
     control.onchange=()=>{enable();pause(true)};
-    for(const event of ['keydown','pointerdown'])window.addEventListener(event,enable,{once:true});
+    for(const event of ['keydown','pointerdown','touchend'])window.addEventListener(event,enable,{once:true});
     function cue(name,x,y,z,pitch=1){
         if(!clips[name]||!control.checked||context.currentTime<(next[name]||0))return;
         const dx=x-point.x,dz=z-point.z,dist=Math.hypot(dx,y-point.y,dz);
@@ -61,5 +88,5 @@ export function nature(camera,world,control){
         }
         level.gain.setTargetAtTime(volume,context.currentTime,.18);
     }
-    return {cue,update,pause};
+    return {cue,update,pause,enable,volume,track};
 }

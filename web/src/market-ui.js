@@ -6,7 +6,7 @@ let locale='pt_BR';
 export const tr=pt=>CATALOG[pt]?.[['en','es','zh_CN'].indexOf(locale)]??pt;
 export function translateUI(changed) {
     const labels=[];
-    const roots=['screen','pause','market','loading','inventory'];
+    const roots=['screen','pause','market','loading','inventory','intro'];
     for(const id of roots) {
         const w=document.createTreeWalker($(id),NodeFilter.SHOW_TEXT);
         while(w.nextNode()){
@@ -23,7 +23,7 @@ export function translateUI(changed) {
         document.documentElement.lang=locale.replace('_','-');
         const subtitle=tr('O que espreita abaixo de nós?');
         document.title='Cuboterra · '+subtitle;
-        $('pause').querySelector('small').textContent='CUBOTERRA  /  0.1.5 · '+tr('A Galeria Perdida').toUpperCase();
+        $('pause').querySelector('small').textContent='CUBOTERRA  /  0.1.5 · '+subtitle.toUpperCase();
         for(const [node,prefix,word] of labels) node.textContent=prefix+tr(word);
         for(const [id,key] of [['gear','Opções'],['help','Ajuda']]) {
             $(id).title=tr(key);

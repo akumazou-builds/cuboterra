@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Toque e câmera · 0.1.5
+
+O site e a edição iPhone agora compartilham a mesma página. No celular, arraste a paisagem para mirar e empurre o controle esquerdo até a borda para correr. Use o livro para abrir o Diário da Descida e a mochila para equipar e encantar.
+
+Em **Pausa → Vídeo → Balanço em primeira pessoa**, escolha entre 0 e 100%. O padrão é 70%. Consulte o [guia para jogar no celular](web/README.md) e os [resultados da rodada](REGRESSAO_0.1.5_TOQUE.md).
+
 ## Caminho de Volta · 0.1.5
 
 Na seed **121126**, saia da clareira e abra **J → Diário da Descida → Seguir objetivo**. A seta aponta para a próxima curva da espiral. Na Galeria Perdida, procure a chave do Sino Partido. Depois da vitória, o atalho dá acesso ao caminho dos salões.

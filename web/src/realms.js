@@ -196,7 +196,13 @@ export function livingRealms(stage,world,inv,state,say,commit,pull){
             if(rig){rig.arts.reset(false);rig.root.visible=true;rig.refresh(progress[index],false)}
         }
         if(!rig)return;
-        if(!active){rig.token.rotation.y+=dt;return}
+        if(!active){
+            const animate=stage.uniforms?.animateDrops?.value!==false;
+            rig.token.userData.baseY??=rig.token.position.y;
+            if(animate)rig.token.rotation.y+=dt;
+            rig.token.position.y=rig.token.userData.baseY+(animate?.06*Math.sin(rig.token.rotation.y*2.2):0);
+            return;
+        }
         if(!inside()){
             active=false;rig.arts.reset(false);rig.refresh(progress[index],false);
             return;

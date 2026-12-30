@@ -2008,3 +2008,42 @@ Contorne o lago	Go around the lake	Rodea el lago	绕过湖泊
 Volte pelos salões	Back through the halls	Regresa por las salas	原路穿过大厅
 Atalho do sino	Bell shortcut	Atajo de la campana	钟楼捷径
 Galeria Perdida	Lost Gallery	Galería Perdida	失落矿廊
+Alternar voo	Toggle flight	Alternar vuelo	切换飞行
+Arraste a paisagem para olhar. Mova o controle esquerdo até a borda para correr.	Drag the scenery to look around. Move the left stick to the edge to sprint.	Arrastra el paisaje para mirar. Mueve el control izquierdo hasta el borde para correr.	拖动场景环视。将左摇杆推到边缘即可疾跑。
+Arraste para mirar. Use a borda do controle para correr. Segure Atacar para minerar. Com o arco, segure Usar e solte para disparar.	Drag to aim. Push the stick to the edge to sprint. Hold Attack to mine. With a bow, hold Use and release to fire.	Arrastra para apuntar. Lleva el control al borde para correr. Mantén Atacar para minar. Con el arco, mantén Usar y suelta para disparar.	拖动瞄准，摇杆推至边缘可疾跑。按住攻击采矿。持弓时按住使用，松开即可射箭。
+Atacar	Attack	Atacar	攻击
+Automática	Automatic	Automática	自动
+Cuboterra · O que espreita abaixo de nós?	Cuboterra · What lurks beneath us?	Cuboterra · ¿Qué acecha bajo nosotros?	Cuboterra · 脚下潜伏着什么？
+Câmera	Camera	Cámara	视角
+Câmera e tela	Camera and display	Cámara y pantalla	视角和显示
+Defesa	Block	Defensa	防御
+Descer	Descend	Descender	下降
+Dia / noite	Day / night	Día / noche	昼夜
+Dividir	Split	Dividir	拆分
+Escolha uma música local para esta sessão.	Choose a local track for this session.	Elige una canción local para esta sesión.	为本次游戏选择本地音乐。
+Escolher música	Choose music	Elegir música	选择音乐
+Inverter eixo vertical	Invert vertical axis	Invertir eje vertical	反转垂直轴
+Mover	Move	Mover	移动
+Mundo	World	Mundo	世界
+Mão esquerda	Off hand	Mano izquierda	副手
+O cache limita os dados de terreno guardados pelo gerador.	The cache limits how much terrain data the generator keeps.	La caché limita los datos de terreno que guarda el generador.	缓存限制生成器保留的地形数据量。
+O navegador e o sistema controlam o monitor, as bordas da janela e a sincronização vertical.	The browser and system control the monitor, window borders and vertical sync.	El navegador y el sistema controlan el monitor, los bordes de la ventana y la sincronización vertical.	显示器、窗口边框和垂直同步由浏览器及系统控制。
+Os reflexos usam WebGL. Ray tracing na GPU via Vulkan está disponível na edição Windows.	Reflections use WebGL. GPU ray tracing via Vulkan is available in the Windows edition.	Los reflejos usan WebGL. La edición de Windows ofrece trazado de rayos en GPU con Vulkan.	反射由 WebGL 实现。Windows 版支持通过 Vulkan 使用 GPU 光线追踪。
+Pular	Jump	Saltar	跳跃
+Remover música	Remove music	Quitar música	移除音乐
+Resolução	Resolution	Resolución	分辨率
+Salvar	Save	Guardar	保存
+Salvar e reabrir para aplicar a resolução	Save and reopen to apply resolution	Guardar y volver a abrir para aplicar la resolución	保存并重新打开以应用分辨率
+Saída de áudio pelo sistema do aparelho.	Audio output is managed by your device.	El sistema del dispositivo gestiona la salida de audio.	音频输出由设备系统管理。
+Sensibilidade ao toque	Touch sensitivity	Sensibilidad táctil	触摸灵敏度
+Teclado físico	Physical keyboard	Teclado físico	实体键盘
+Terreno	Terrain	Terreno	地形
+Texturas	Textures	Texturas	纹理
+Transferir	Transfer	Transferir	转移
+Usar	Use	Usar	使用
+Viagens	Travel	Viajes	旅行
+Volume	Volume	Volumen	音量
+Vídeo	Video	Vídeo	视频
+WASD para andar, Espaço para pular, F ativa o voo. Toque em Ctrl durante o movimento para acelerar até parar, inclusive no ar. Suba com Espaço e desça com Shift.	WASD to move, Space to jump, F to fly. Tap Ctrl while moving to sprint until you stop, even in flight. Ascend with Space and descend with Shift.	WASD para caminar, Espacio para saltar y F para volar. Pulsa Ctrl en movimiento para acelerar hasta parar, incluso en el aire. Sube con Espacio y baja con Mayús.	WASD 移动，空格跳跃，F 飞行。移动时轻按 Ctrl 加速直到停下，飞行时也有效。空格上升，Shift 下降。
+Subir	Ascend	Subir	上升
+Use carvão para somar 30 s ao balão.	Use coal to add 30 seconds to the balloon.	Usa carbón para añadir 30 s al globo.	使用煤为气球增加 30 秒燃料。

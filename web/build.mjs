@@ -10,16 +10,19 @@ const read = path => readFile(path,'utf8');
 const license = 'Cuboterra · código, modelos e texturas originais do projeto.\nThree.js\n'+await read('node_modules/three/LICENSE');
 async function bundle(source, globals={}) {
     const out = await build({
-        entryPoints:[source], bundle:true, write:false, platform:'browser',
+        absWorkingDir:process.cwd(), entryPoints:[source], bundle:true, write:false, platform:'browser',
         target:'es2022', format:'iife', minify:true,
         define:Object.fromEntries(Object.entries(globals).map(([key,value])=>[key, JSON.stringify(value)]))
     });
     return out.outputFiles[0].text;
 }
 async function page(path, template, script, data='') {
-    const html = (await read(template)).replace('<!--bundle-->', () =>
+    const styles=template==='src/index.html'?'<style>'+await read('src/touch.css')+'</style>':'';
+    const html = (await read(template)).replace('<!--touch-style-->',()=>styles).replace('<!--bundle-->', () =>
         '<!-- ' + license + ' -->\n' + data + '<script>' + script.replace(/<\/script/gi,'<\\/script') + '</script>');
     await writeFile('dist/'+path,html);
+    // Uma única página responsiva. O alias segue toda compilação do site.
+    if(path==='index.html')await writeFile('dist/iphone.html',html);
     console.log(path, Buffer.byteLength(html),'bytes');
 }
 if (process.argv.includes('--bench')) {
@@ -44,7 +47,7 @@ if (process.argv.includes('--bench')) {
     }));
     const translations=Object.fromEntries((await read('../assets/i18n/front_end.tsv')).trimEnd()
         .split(/\r?\n/).slice(1).map(line=>line.split('\t')).map(([pt,...text])=>[pt,text]));
-    const sources=await Promise.all(['src/index.html','src/main.js','src/market-ui.js','src/blocks.js',
+    const sources=await Promise.all(['src/index.html','src/main.js','src/touch.js','src/preferences.js','src/market-ui.js','src/blocks.js',
         'src/inventory.js','src/adventure.js','src/bell.js','src/player.js','../assets/living/village.json',
         'src/descent.js','../assets/living/descent.json','../assets/living/realms.json',
         'src/realms.js','src/guardian-arts.js','src/trail.js','../assets/living/trail.json','src/cove.js','../assets/living/cove.json'].map(read));

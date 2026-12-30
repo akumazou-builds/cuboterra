@@ -199,7 +199,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
         cursor.style.top=Math.min(e.clientY+6,window.innerHeight-48)+'px';
     }
     $('inventory').onpointermove=e=>{
-        if(!hand.held)return;
+        if(!hand.held||e.pointerType==='touch')return;
         moveHand(e);
         if(!(e.buttons&2))return;
         const button=e.target.closest('#grid [data-slot]');
@@ -217,6 +217,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
         cursor.replaceChildren();
         cursor.hidden=!hand.held;
         drawItem(cursor,hand.held);
+        $('holding').textContent=hand.held?hand.held.n+' × '+tr(names[hand.held.id]):'';
         const root=$('grid');root.replaceChildren();
         const title=text=>{const h=document.createElement('strong');h.textContent=tr(text);root.append(h)};
         function slot(i,parent=root){
@@ -224,7 +225,12 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
             b.className='slot'+(i===hand.from?' active':'');
             b.dataset.slot=i;
             drawItem(b,hand.visible(i));
-            b.onclick=e=>{moveHand(e);hand.click(i,false,e.shiftKey);draw()};
+            b.onclick=e=>{
+                const mode=$('tapMode').value;
+                moveHand(e);
+                hand.click(i,mode==='split',mode==='quick'||e.shiftKey);
+                draw();
+            };
             b.onmousedown=e=>{
                 if(e.button!==2)return;
                 e.preventDefault();
@@ -272,6 +278,7 @@ export function adventure(stage,world,inv,saved,icon,say,commit,player){
     }
     return {state,bell,realms,draw,attack,tick,archers:()=>enemies.map(m=>m.archer),guard:v=>shield=v,get blocking(){return shield},enemies:()=>enemies.map(m=>[...m.body.position.toArray(),m.hp]),
         open(id,key,index=0){
+            $('tapMode').value='move';
             active=index;
             station=id;
             oven=id===26?(state.furnaces[key]??=[null,null,null]):null;

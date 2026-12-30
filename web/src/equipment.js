@@ -35,7 +35,7 @@ function pose(part,values){
     part.matrixWorldNeedsUpdate=true;
 }
 
-export function equipment(stage,world,slots){
+export function equipment(stage,world,slots,player,settings){
     const {camera,scene,renderer,atlas,uniforms}=stage;
     const loader=new T.TextureLoader(), light={value:1};
     function texture(png){
@@ -98,6 +98,7 @@ export function equipment(stage,world,slots){
         pose(item,pattern[side>0?2:4]);
         pose(held,pattern[side>0?3:5]);
     }
+    let roll=0;
     let mode=0, swing=0, gait=0, step=0, guard=0, equipped=-1;
     // Poses relativas aos pulsos, amostradas do jogador pelo exportador Godot.
     const arrow=new T.Group();
@@ -136,13 +137,17 @@ export function equipment(stage,world,slots){
             }
             equipped=mask;
         }
-        const p=camera.position, distance=Math.min(.4,Math.hypot(last.x-p.x,last.z-p.z));
+        const p=camera.position,distance=Math.hypot(last.x-p.x,last.z-p.z);
         last.copy(p);
-        step+=distance*2.9;
+        // Mesma passada do Godot. Deslocamentos instantâneos e voo não contam.
+        const walking=dt>0&&player.grounded&&distance<.6&&distance>.08*dt;
+        if(walking)step=(step+3.1*distance)%(Math.PI*2);
+        const target=walking?Math.min(1,distance/(dt*4.8)):0;
+        gait+=T.MathUtils.clamp(target-gait,-7*dt,7*dt);
         const smoothing=Math.min(1,dt*13);
-        gait+=(Math.min(1,distance/Math.max(.01,dt*3))-gait)*smoothing;
+        const animate=settings.animateHands||mode!==0;
         guard+=(Number(blocking&&off===371)-guard)*smoothing;
-        swing=Math.max(0,swing-dt*(id===361?2.5:pick(id)?1/.33:3.6));
+        swing=animate?Math.max(0,swing-dt*(id===361?2.5:pick(id)?1/.33:3.6)):0;
         const t=1-swing,ease=T.MathUtils.smoothstep, mining=pick(id)&&swing>0;
         const pull=mining?ease(t,0,.23)*(1-ease(t,.23,.49)):0;
         const strike=mining?ease(t,.23,.49)*(1-ease(t,.53,1)):0;
@@ -150,6 +155,8 @@ export function equipment(stage,world,slots){
         rig.wristR.rotation.x=.36*pull-.84*strike;
         rig.gripR.rotation.x=.50*recoil-.34*pull-.87*strike;
         const pulse=Math.sin(swing*Math.PI), walk=Math.sin(step)*gait;
+        const sway=animate?walk*settings.viewMotion*.01:0;
+        roll=mode===0&&sway?-.009*sway:0;
         light.value=Math.max(.54,1-uniforms.depth.value*.36-(1-uniforms.day.value)*.26);
         for(const h of hands){
             const k=h.side, right=k>0, next=right?(id||0):off;
@@ -159,12 +166,12 @@ export function equipment(stage,world,slots){
                 h.frame=frame; h.id=next;
                 dress(h,next,frame);
             }
-            h.raise=Math.max(0,h.raise-dt);
+            h.raise=animate?Math.max(0,h.raise-dt):0;
             const hit=right&&!mining?pulse:0, block=right?0:guard;
             h.view.visible=right||!!off;
             const reach=Math.min(1,camera.aspect/1.33);
-            h.view.position.set(k*(.47*reach+.025*walk-.15*hit-.25*block),-.44+.023*Math.abs(walk)+.12*hit+.23*block-h.raise,-.68);
-            h.view.rotation.set(.29+.65*hit,.22*k+.4*hit,-.27*k+.09*walk,'YXZ');
+            h.view.position.set(k*(.47*reach+.025*sway-.15*hit-.25*block),-.44+.023*Math.abs(sway)+.12*hit+.23*block-h.raise,-.68);
+            h.view.rotation.set(.29+.65*hit,.22*k+.4*hit,-.27*k+.09*sway,'YXZ');
             h.arm.rotation.set((next ? .43 : .05)+.54*walk*k+.86*hit+.82*block,0,k*(mask&2 ? .105 : .06),'YXZ');
             if(right&&mining){
                 h.view.position.x-=(.142*pull+.315*strike)*reach;
@@ -209,13 +216,18 @@ export function equipment(stage,world,slots){
             }
         }
         rig.body.visible=false;
+        // O giro só existe no desenho. A mira, os saltos e o save usam a câmera neutra.
+        camera.rotation.z=roll;
         renderer.render(scene,camera);
+        camera.rotation.z=0;
+        camera.updateMatrixWorld();
+        overlay.scale.x=settings.hand===1?-1:1;
         if(lens.aspect!==camera.aspect){lens.aspect=camera.aspect;lens.updateProjectionMatrix()}
         renderer.autoClear=false;
         renderer.clearDepth();
         renderer.render(overlay,lens);
         renderer.autoClear=true;
     }
-    return {render,cancelDraw,beginDraw(){drawing=true},releaseDraw(){drawing=false},
+    return {render,get roll(){return roll},cancelDraw,beginDraw(){drawing=true},releaseDraw(){drawing=false},
         get drawing(){return drawing},action(){swing=1},cycle(){mode=(mode+1)%3;return mode}};
 }

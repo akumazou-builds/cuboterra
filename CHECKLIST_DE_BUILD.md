@@ -1,5 +1,12 @@
 # Verificações da build
 
+## 0.1.5 · Toque e câmera · 30/12/2026
+
+- Para toda mudança no site, compilar as duas páginas com o mesmo comando e comparar os hashes de web/dist/index.html e web/dist/iphone.html. Com Playwright e WebKit disponíveis, executar também `pnpm run test:phone` em web. Seguir as [instruções da Web](web/README.md).
+- Conferir os controles de computador e de toque, inclusive giro de tela, corrida, salto, cancelamento de gesto, defesa, mochila, diário, salvar e recarregar. Registrar o aparelho real ou o perfil de emulação e o raio de cada medição.
+- Se mudar o clima regional ou a seed, gerar novamente web/src/forecast.json com tools/export_web_weather.gd e verificar as transições.
+- [Rodada local concluída](REGRESSAO_0.1.5_TOQUE.md) com 59 testes Node, WebKit, Edge e três verificações headless no Godot. Safari físico e LAN em dois PCs pendentes.
+
 ## 0.1.5 · Caminho de Volta · 29/12/2026
 
 - [x] Seguir a seta em Sobrevivência da clareira até a chave e voltar à praça. Verificar o desligamento automático e a ausência de selos novos.

@@ -49,7 +49,7 @@ export function addTrail(stage,world,state,inv,ui){
         next=.2;
         if(book.tracking)book.refresh(feet());
         const title='J · '+tr(book.tracking||p.y-1.62<50?'Diário da Descida':'Rota das Lanternas');
-        if($('trailKey').textContent!==title)$('trailKey').textContent=title;
+        if(!ui.mobile&&$('trailKey').textContent!==title)$('trailKey').textContent=title;
         rotor.visible=p.distanceToSquared(rotor.position)<10000&&world.block(...hub)===64;
         gems.forEach((g,i)=>{
             const [x,y,z]=crystals[i];
@@ -65,7 +65,7 @@ export function addTrail(stage,world,state,inv,ui){
     }
     const dialog=$('journal');
     const close=()=>{dialog.hidden=true;pause(false)};
-    const book=descentPage(state,tr,close,say);
+    const book=descentPage(state,tr,close,say,ui.mobile);
     function tab(below){
         $('surfaceTab').textContent=tr('Rota das Lanternas');
         $('descentTab').textContent=tr('Diário da Descida');

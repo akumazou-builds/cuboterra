@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Após Toque e câmera
+
+- Testar no Safari de um iPhone físico a rotação com a barra do navegador, áreas seguras, aquecimento, áudio e retorno após bloquear a tela. Medir a memória em aparelhos com capacidades diferentes.
+- Conferir com jogadores a escala da barra de itens, a sensibilidade e a intensidade do balanço no combate das galerias. Manter a verificação em WebKit junto com o site.
+- Ampliar a paridade de comandos e da mão ativa. Reavaliar a janela de previsão regional quando a Web aceitar outras seeds.
+
 ## Após Caminho de Volta
 
 1. Validar a ida e a volta com jogadores e observar os desvios em galerias modificadas, inclusive com pulo automático desligado.

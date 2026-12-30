@@ -2,7 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cuboterra">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#281d16">
 <title>Cuboterra · O que espreita abaixo de nós?</title>
 <style>
 :root{--ink:#2b231b;--cream:#fff6d8;--gold:#ffc575;--mint:#c4da89;--s:clamp(34px,5.6vw,59px)}
@@ -157,27 +161,41 @@ article button:hover{filter:brightness(1.2)}
 #recipes{grid-auto-rows:min-content;scrollbar-color:#ab7746 var(--ink)}
 #recipes button{display:flex;align-items:center;gap:12px;min-height:45px}
 #recipes button span{flex:none;--s:29px}#recipes h2{position:sticky;top:0;padding:8px;background:var(--ink);z-index:1}
-#pause input{appearance:none;cursor:pointer;width:38px;height:22px;border:1px solid #a37d53;border-radius:4px;background:#201810;flex-shrink:0;margin:0}
-#pause input:before{content:"";display:block;width:14px;height:14px;margin:3px;background:#a4967f;border-radius:2px}
-#pause input:checked{background:#54633c;border-color:var(--mint)}
-#pause input:checked:before{background:#fff2cc;transform:translateX(16px)}
+#pause input[type=checkbox]{appearance:none;cursor:pointer;width:38px;height:22px;border:1px solid #a37d53;border-radius:4px;background:#201810;flex-shrink:0;margin:0}
+#pause input[type=checkbox]:before{content:"";display:block;width:14px;height:14px;margin:3px;background:#a4967f;border-radius:2px}
+#pause input[type=checkbox]:checked{background:#54633c;border-color:var(--mint)}
+#pause input[type=checkbox]:checked:before{background:#fff2cc;transform:translateX(16px)}
 article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media(max-width:740px){.columns{grid-template-columns:1fr;gap:12px}article{padding:14px}#inventory article{--s:clamp(24px,9vw,47px)}#recipes{max-height:260px}}
 @media(max-width:580px){#trailKey{position:fixed;top:70px;right:14px}#inventory article{--s:calc((96vw - 56px)/9)}}
 </style>
+<!--touch-style-->
 </head>
 <body>
 <canvas tabindex="0" aria-label="Mundo de Cuboterra"></canvas>
 <div id="screen">
 <div id="brand"><div><strong>CUBOTERRA</strong><small>O que espreita abaixo de nós?</small></div></div>
-<div id="status"><button id="trailKey">J · Rota das Lanternas</button><span id="stats">… FPS</span><button id="gear" aria-label="Opções" title="Opções (Esc)">⚙</button></div>
+<div id="status"><button id="trailKey">J · Rota das Lanternas</button><button id="packKey" class="mobile" aria-label="Inventário"></button><span id="stats">… FPS</span><button id="gear" aria-label="Opções" title="Opções (Esc)">⚙</button></div>
 <div id="aim"></div><progress id="mining" value="0" max="1" hidden></progress><div id="notice" hidden></div><pre id="debug" hidden></pre>
-<div id="location"><strong id="place"></strong><span id="coords"></span></div>
+<div id="location"><strong id="place"></strong><span id="coords"></span><span id="flight" class="mobile" hidden></span></div>
 <div id="tools"><span id="tip">Clique para jogar · WASD para andar · F para voar</span><div id="bellHint"></div><div id="vitals"></div><div id="bar"></div></div>
+<div class="mobile" id="stick" role="group" aria-label="Movimento"><div></div></div>
+<div class="mobile" id="actions">
+<button id="guardKey" hidden aria-label="Defender" data-caption="Defesa"></button>
+<button id="downKey" hidden aria-label="Descer" data-caption="Descer"></button>
+<button id="jumpKey" aria-label="Pular ou subir" data-caption="Pular"></button>
+<button id="useKey" aria-label="Usar, colocar ou falar" data-caption="Usar"></button>
+<button id="hitKey" aria-label="Atacar ou quebrar" data-caption="Atacar"></button>
+</div>
 <button id="help" aria-label="Ajuda" title="Controles">?</button>
 </div>
+<div id="intro" class="mobile" hidden>
+<article><div id="mark"></div><h1>CUBOTERRA</h1><strong>O que espreita abaixo de nós?</strong>
+<p>Arraste a paisagem para olhar. Mova o controle esquerdo até a borda para correr.</p>
+<button id="begin">Jogar</button><small>0.1.5 &nbsp; · &nbsp; 121126</small></article></div>
 <div id="inventory" hidden><article><button id="closeBag">Voltar</button><h1>Inventário</h1>
-<p>Shift + clique para transferir · Direito para dividir ou distribuir</p>
+<div class="mobile" id="touchPack"><select id="tapMode" aria-label="Ação no inventário"><option value="move">Mover</option><option value="split">Dividir</option><option value="quick">Transferir</option></select><button id="swapKey">Mão esquerda</button><span id="holding"></span></div>
+<p class="keyboard">Shift + clique para transferir · Direito para dividir ou distribuir</p>
 <div id="creativeItems" hidden><strong>Itens criativos</strong><div id="waterEggs"></div>
 <button id="clearBag">Limpar</button><div id="clearPrompt" hidden role="group" aria-labelledby="clearText">
 <span id="clearText">Limpar mochila, equipamento e fabricação</span><button id="cancelClear">Cancelar</button>
@@ -203,24 +221,37 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </article></div>
 <div id="pause" hidden><article>
 <button id="resume">Continuar</button><small>CUBOTERRA &nbsp; / &nbsp; 0.1.5 · O QUE ESPREITA ABAIXO DE NÓS?</small><h1>Pausa</h1>
-<div class="columns"><section><h2>Controles</h2>
-<p>WASD para andar, Espaço para pular, F ativa o voo. Toque em Ctrl durante o movimento para acelerar até parar, inclusive no ar. Suba com Espaço e desça com Shift.</p>
-<p>E · Inventário   /   K · Mão esquerda   /   Q · Usar</p>
-<p>Arco · Segure o botão direito para mirar e solte para disparar.</p>
-<nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Galeria Perdida</button><button data-go="sino">Y · Mina do Sino Partido</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button><button data-go="enseada">P · Enseada das Tartarugas</button></nav>
+<div id="sections" role="group" aria-label="Opções">
+<button data-panel="journey" aria-pressed="true">Mundo</button><button data-panel="video">Vídeo</button><button data-panel="effects">Efeitos</button><button data-panel="input">Controles</button><button data-panel="interface">Interface</button><button data-panel="audio">Áudio</button>
+</div>
+<div class="columns" id="journey"><section><h2>Viagens</h2><nav><button data-go="ilha">I · Ilhas</button><button data-go="inicio">R · Clareira</button><button data-go="mina">G · Galeria Perdida</button><button data-go="sino">Y · Mina do Sino Partido</button><button data-go="voo">V · Vista aérea</button><button data-go="vila">H · Vila</button><button data-go="moinho">M · Moinho das Flores</button><button data-go="farol">L · Farol da Sakura</button><button data-go="jardim">C · Jardim de Cristais</button><button data-go="enseada">P · Enseada das Tartarugas</button></nav>
+<div class="mobile" id="touchOptions">
+<p>Arraste para mirar. Use a borda do controle para correr. Segure Atacar para minerar. Com o arco, segure Usar e solte para disparar.</p>
+<div><button id="flyKey">Alternar voo</button><button id="dayKey">Dia / noite</button><button id="viewKey">Câmera</button></div>
+</div>
 <h2>Estatísticas</h2><div id="records"></div>
-<h2>Mundos salvos</h2>
+</section>
+<section><h2>Mundos salvos</h2>
 <label>121126<select id="worldSlot"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label><button id="save">Salvar</button>
 <p id="biomeInfo"></p>
 <div id="newSlot">
 <label>Tamanho dos biomas<select id="newBiomes"><option value="32">Normal · 32 chunks</option><option value="64">Estendido · 64 chunks</option></select></label>
 <button id="createSlot">Criar mundo</button>
-</div></section><section><h2>Opções</h2>
-<label>Sons da natureza<input id="sounds" type="checkbox" checked></label>
-<label>Criativo<input id="creativeMode" type="checkbox"></label>
-<label>Idioma<select id="lang"><option value="pt_BR">Português</option><option value="en">English</option><option value="es">Español</option><option value="zh_CN">简体中文</option></select></label>
+</div><label>Criativo<input id="creativeMode" type="checkbox"></label>
+<div id="daySettings"></div></section></div>
+<div class="columns" id="video" hidden><section><h2>Câmera e tela</h2><div id="cameraSettings"></div>
+<button id="applyScreen" hidden>Salvar e reabrir para aplicar a resolução</button>
+<p id="screenError" hidden></p>
+<button id="full" hidden>Tela cheia</button>
+<p id="screenNote">O navegador e o sistema controlam o monitor, as bordas da janela e a sincronização vertical.</p></section>
+<section><h2>Terreno</h2><div id="renderSettings"></div><label for="horizonChunks">Alcance do horizonte<output id="rangeValue"></output></label>
+<input id="horizonChunks" type="range" min="32" max="256" step="1" value="32" style="width:100%;accent-color:#e9ab62">
 <label>Resolução das texturas<select id="textureSize"><option value="16">16 × 16</option><option value="32" selected>32 × 32</option><option value="64">64 × 64</option></select></label>
-<label>Folhas com transparência<input type="checkbox" id="cutout" checked></label>
+
+<p>O cache limita os dados de terreno guardados pelo gerador.</p></section></div>
+<div id="effects" hidden><div id="presets"><button>Mais FPS</button><button>Padrão</button><button>Mais detalhes</button></div>
+<div class="columns"><section><h2>Paisagem</h2><div id="landscape"></div></section>
+<section><h2>Animações</h2><div id="animation"><label>Folhas com transparência<input type="checkbox" id="cutout" checked></label>
 <label>Luz entre as folhas<input type="checkbox" id="canopy_light" checked></label>
 <label>Vento nas copas<input type="checkbox" id="leaf_wind" checked></label>
 <label>Borboletas, pétalas e vaga-lumes<input type="checkbox" id="life" checked></label>
@@ -230,13 +261,29 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <label>Lanternas da enseada<input id="skyLamps" type="checkbox" checked></label>
 <label>Pás do moinho<input id="sails" type="checkbox" checked></label>
 <label>Movimento da água<input type="checkbox" id="wave" checked></label>
-<label for="horizonChunks">Alcance do horizonte<output id="rangeValue"></output></label>
-<input id="horizonChunks" type="range" min="32" max="256" step="1" value="32" style="width:100%;accent-color:#e9ab62">
 <label>Reflexos na água<input type="checkbox" id="reflect" checked></label>
 <label>Vento e movimento das nuvens<input type="checkbox" id="wind" checked></label>
-</section></div>
+</div></section></div>
+<p>Os reflexos usam WebGL. Ray tracing na GPU via Vulkan está disponível na edição Windows.</p></div>
+<div class="columns" id="input" hidden><section><h2>Controles</h2>
+<p class="keyboard">WASD para andar, Espaço para pular, F ativa o voo. Toque em Ctrl durante o movimento para acelerar até parar, inclusive no ar. Suba com Espaço e desça com Shift.</p>
+<p class="keyboard">E · Inventário   /   K · Mão esquerda   /   Q · Usar</p>
+<p class="keyboard">Arco · Segure o botão direito para mirar e solte para disparar.</p>
+<div id="movement"></div></section>
+<section><h2>Teclado físico</h2><div id="bindings"></div><button id="defaults">Restaurar teclas padrão</button></section></div>
+<div class="columns" id="interface" hidden><section><h2>Interface</h2><label>Idioma<select id="lang"><option value="pt_BR">Português</option><option value="en">English</option><option value="es">Español</option><option value="zh_CN">简体中文</option></select></label>
+<div id="layout"></div>
+</section><section><h2>Texturas</h2><p>Atlas PNG de 512 × 512, seguindo a disposição das texturas originais.</p>
+<input type="file" hidden id="atlasFile" accept="image/png">
+<button id="customAtlas">Adicionar texturas</button><button id="resetAtlas">Restaurar texturas originais</button><p id="atlasNote" role="status"></p></section></div>
+<div class="columns" id="audio" hidden><section><h2>Volume</h2><div id="soundSettings"></div><label>Sons da natureza<input id="sounds" type="checkbox" checked></label>
+
+<p id="outputNote">Saída de áudio pelo sistema do aparelho.</p></section><section><h2>Música</h2>
+<p>Escolha uma música local para esta sessão.</p><input type="file" hidden id="track" accept="audio/*">
+<button id="chooseMusic">Escolher música</button><button id="stopMusic" hidden>Remover música</button>
+<p id="trackInfo" role="status"></p></section></div>
 </article></div>
-<div id="loading"><article><small>CUBOTERRA &nbsp; / &nbsp; WEBGL 2</small><h1>O que espreita abaixo de nós?</h1><div id="progress"><i></i></div><span id="loadText">0 / 797 chunks</span></article></div>
+<div id="loading"><article><small>CUBOTERRA &nbsp; / &nbsp; WEBGL 2</small><h1>O que espreita abaixo de nós?</h1><div id="progress"><i></i></div><span id="loadText">…</span></article></div>
 <!--bundle-->
 </body>
 </html>

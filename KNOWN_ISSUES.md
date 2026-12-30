@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## Toque e câmera · 30/12/2026
+
+- Testes automatizados em WebKit no Windows e Edge com emulação de toque. Ainda falta um iPhone físico. O jogo precisa de WebGL 2 e de armazenamento disponível para gravar. No Safari, use uma página servida via HTTP ou HTTPS. Uma prévia no app Arquivos pode não executar o jogo.
+- Cada aparelho guarda mundos e opções na origem do site. Trocar domínio, porta, perfil ou abrir um HTML local pode dar acesso a outro armazenamento. A entrega conjunta do código não sincroniza partidas.
+- A resolução interna fica estável ao girar o telefone. O enquadramento e os controles se adaptam, mas a nitidez pode mudar. Use **Salvar e reabrir** depois de ajustar resolução ou qualidade. Raio 16 e horizonte 256 podem exceder a memória de um aparelho. O limite de cache se aplica aos dados de terreno do gerador.
+- O Safari gerencia monitor, janela, sincronização e saída de áudio. Tela cheia depende de suporte. Os reflexos WebGL são planares. Veja as demais [diferenças em relação ao Godot](REGRESSAO_0.1.5_TOQUE.md).
+
 ## Caminho de Volta · 29/12/2026
 
 - A seta segue o traçado original. Túneis feitos pelo jogador e blocos colocados na passagem podem exigir um desvio manual. A distância é a do ponto intermediário.

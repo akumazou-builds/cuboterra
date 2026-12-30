@@ -1,3 +1,6 @@
+import {effects as settings,frameLimit,loadOptions,remap,settingsPanel} from './preferences.js';
+import {touchControls,useTouch} from './touch.js';
+import {precipitation} from './weather.js';
 import {equipment} from './equipment.js';
 import {guardianTexture} from './bell.js';
 import bellModel from './bell-models.json' with {type:'json'};
@@ -18,6 +21,10 @@ import { names, tiles, solid } from './blocks.js';
 
 const $=id=>document.getElementById(id);
 const canvas=document.querySelector('canvas');
+const query=new URLSearchParams(window.location.search);
+const mobile=useTouch(query,matchMedia('(pointer: coarse)').matches,navigator);
+document.documentElement.classList.toggle('touch',mobile);
+const prefs=loadOptions(mobile);
 const atlases=ATLASES;
 const textureKey='cuboterra.web.textureSize';
 async function decodeAtlas(size) {
@@ -38,7 +45,6 @@ function paintIcons(size) {
     document.documentElement.style.setProperty('--atlas','url("'+atlases[size]+'")');
     document.documentElement.style.setProperty('--extra','url("'+EXTRA_STRIP[size]+'")');
 }
-const settings=['wave','life','cutout','canopy_light','leaf_wind','wind','animals','reflect','coast','skyLamps','motion','sails'];
 let stopped=false;
 function fail(message) {
     stopped=true;
@@ -83,18 +89,69 @@ async function boot() {
     picker.value=String(textureSize);
     const mask=new Image();
     mask.src=CANOPY_MASK;
-    const [art]=await Promise.all([decodeAtlas(textureSize),mask.decode(),guardianTexture(textureSize)]);
-    const stage=createStage(canvas,art,mask);
-    paintIcons(textureSize);
+    let pack;
+    try{pack=localStorage.getItem('cuboterra.web.customAtlas')}catch{}
+    async function atlas(size,custom){
+        if(!custom)return decodeAtlas(size);
+        const image=new Image();
+        image.src=custom;
+        await image.decode();
+        if(image.naturalWidth!==512||image.naturalHeight!==512)throw Error('atlas');
+        const result=await decodeAtlas(size);
+        const ctx=result.getContext('2d');
+        ctx.imageSmoothingEnabled=false;
+        // A célula de fauna do jogo tem seu próprio mapa.
+        const fauna=ctx.getImageData(size*15,size*15,size,size);
+        ctx.clearRect(0,0,result.width,result.height);
+        ctx.drawImage(image,0,0,result.width,result.height);
+        ctx.putImageData(fauna,size*15,size*15);
+        return result;
+    }
+    const [art]=await Promise.all([atlas(textureSize,pack).catch(()=>{pack=null;return decodeAtlas(textureSize)}),mask.decode(),guardianTexture(textureSize)]);
+    const stage=createStage(canvas,art,mask,prefs,mobile);
+    function paint(){
+        paintIcons(textureSize);
+        if(pack)document.documentElement.style.setProperty('--atlas','url("'+pack+'")');
+    }
+    paint();
+    async function applyPack(file){
+        const current=++request;
+        try{
+            if(file&&(file.size>3145728||file.type!=='image/png'))throw Error();
+            const data=file?await new Promise((ok,no)=>{
+                const reader=new FileReader();
+                reader.onload=()=>ok(reader.result);
+                reader.onerror=no;
+                reader.readAsDataURL(file);
+            }):null;
+            const image=await atlas(textureSize,data);
+            if(current!==request)return;
+            stage.setAtlas(image);
+            pack=data;
+            paint();
+            $('atlasNote').textContent=tr(pack?'Texturas aplicadas.':'Texturas originais restauradas.');
+            try{
+                if(pack)localStorage.setItem('cuboterra.web.customAtlas',pack);
+                else localStorage.removeItem('cuboterra.web.customAtlas');
+            }catch{$('atlasNote').textContent+=' · '+tr('Somente nesta sessão')}
+        }catch{$('atlasNote').textContent=tr('Escolha um PNG de 512 × 512.')}
+    }
+    $('customAtlas').onclick=()=>$('atlasFile').click();
+    $('atlasFile').onchange=()=>{
+        const file=$('atlasFile').files[0];
+        if(file)applyPack(file);
+        $('atlasFile').value='';
+    };
+    $('resetAtlas').onclick=()=>applyPack(null);
     picker.onchange=async()=>{
         const current=++request, size=Number(picker.value);
         if(size===textureSize) return;
         try {
-            const [image]=await Promise.all([decodeAtlas(size),guardianTexture(size)]);
+            const [image]=await Promise.all([atlas(size,pack),guardianTexture(size)]);
             if(current!==request) return;
             stage.setAtlas(image);
             textureSize=size;
-            paintIcons(size);
+            paint();
             try { localStorage.setItem(textureKey,String(size)); } catch {}
         } catch(error) {
             if(current===request) picker.value=String(textureSize);
@@ -104,22 +161,21 @@ async function boot() {
     const {camera,scene,renderer,uniforms}=stage;
     renderer.debug.onShaderError=(gl,program,v,f)=>fail(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f));
     canvas.addEventListener('webglcontextlost',()=>fail(tr('A conexão com a GPU foi perdida. Recarregue a página.')));
-    const query=new URLSearchParams(window.location.search);
     const demo=demoLight(121126,query.get('demo')==='1');
     uniforms.demoFill.value=demo;
     const key=saveKey(query.get('slot')||'1',demo);
     let saved,readonly=false;
     try{saved=readSave(key)}catch{readonly=true}
     const biomeChunks=saved?(saved.biomeChunks??0):(query.get('biomes')==='64'?64:32);
-    const world=createWorld(stage,fail,saved?.edits,saved?.axes,biomeChunks);
-    const sounds=nature(camera,world,$('sounds'));
+    const world=createWorld(stage,fail,saved?.edits,saved?.axes,biomeChunks,prefs.radius);
+    const sounds=nature(camera,world,$('sounds'),prefs);
     stage.cue=sounds.cue;
     document.addEventListener('visibilitychange',()=>sounds.pause(paused));
     const player=createPlayer(stage,world,()=>{
         if(!inv.take(8))return false;
         refreshBag();
         return true;
-    });
+    },prefs);
     const life=addLife(stage,world);
     const p=camera.position;
     const inv=inventory(saved?.slots),slots=inv.slots;
@@ -128,9 +184,11 @@ async function boot() {
     let collecting=saved?.collected??0,placed=saved?.placed??0;
     const actors=addActors(stage,world,people);
     const market=createMarket(people,inv,saved);
-    const gear=equipment(stage,world,slots);
+    const gear=equipment(stage,world,slots,player,prefs);
     const game=adventure(stage,world,inv,saved,icon,say,save,player),state=game.state;
     state.aquatic_homes=saved?.aquatic_homes??[];
+    state.weatherDays=saved?.weatherDays??0;
+    const weather=precipitation(stage,world,state,mobile);
     saved?.villagers.forEach((a,i)=>actors.residents[i].fromArray(a));
     selected=saved?.selected??0;
     function save(manual=false){
@@ -141,6 +199,7 @@ async function boot() {
                 location,flying:player.flying,free:[...market.creative],edits:[...world.edits],axes:[...world.axes],stalls:market.stalls,
                 villagers:actors.residents.map(v=>v.toArray()),enemies:game.enemies(),archers:game.archers()});
             if(manual)$('save').textContent=tr('Jogo salvo.');
+            return true;
         }catch{$('save').textContent=tr('Não foi possível salvar tudo. O jogo vai tentar novamente.')}
     }
     window.addEventListener('pagehide',()=>save());
@@ -169,9 +228,17 @@ async function boot() {
         $('biomeInfo').textContent=biomeChunks?tr('Tamanho dos biomas')+' · '+tr(biomeChunks===64?'Estendido · 64 chunks':'Normal · 32 chunks'):'';
     }
     describeRegions();
+    let touch;
+    function clearActions(){
+        touch?.clear();
+        player.keys.clear();
+        stopMining();
+        gear.cancelDraw();
+        game.guard(false);
+    }
     function bag(open,id=0,pos=''){
-        if(open){gear.cancelDraw();stopMining()}
-        paused=open;sounds.pause(paused);player.keys.clear();$('inventory').hidden=!open;
+        clearActions();
+        paused=open;sounds.pause(paused);$('inventory').hidden=!open;
         $('creativeItems').hidden=!open||!state.creative||id!==0;
         $('clearPrompt').hidden=true;
         $('clearBag').hidden=false;
@@ -222,16 +289,16 @@ async function boot() {
     state.lanterns=saved?.lanterns??0;
     state.turtles=saved?.turtles??0;
     const cove=addCove(stage,world,state,{say,tr,commit:save});
-    const trail=addTrail(stage,world,state,inv,{say,tr,commit(){refreshBag();save()},pause(open){
+    const trail=addTrail(stage,world,state,inv,{say,tr,commit(){refreshBag();save()},mobile,pause(open){
+        clearActions();
         paused=open;sounds.pause(paused);
-        player.keys.clear();
         if(open&&document.pointerLockElement) document.exitPointerLock();
         if(!open)lock();
     }});
     $('trailKey').onclick=()=>{if(playing&&!paused)trail.open()};
     const panel=merchantPanel(market,icon,state,open=>{
+        clearActions();
         paused=open;sounds.pause(paused);
-        player.keys.clear();
         if(open && document.pointerLockElement) document.exitPointerLock();
         if(!open){refreshBag();select(selected);lock()}
     });
@@ -263,12 +330,32 @@ async function boot() {
         $('tip').textContent=tr(names[slots[selected]?.id]||'Mão');
     }
     refreshBag();
+    const initialSize=[prefs.quality,prefs.resolution];
+    $('applyScreen').onclick=()=>{
+        if(save(true))window.location.reload();
+        else{
+            $('screenError').hidden=false;
+            $('screenError').textContent=$('save').textContent;
+        }
+    };
+    function applyPreferences(key){
+        $('applyScreen').hidden=!mobile||(initialSize[0]===prefs.quality&&initialSize[1]===prefs.resolution);
+        if(!key||['quality','resolution','radius','fov','shader'].includes(key))stage.configure($('detailedHorizon').checked);
+        if(!key||['radius','pace','cache'].includes(key))world.configure(prefs);
+        if(!key||key==='uiScale'){
+            document.documentElement.style.setProperty('--ui',prefs.uiScale/100);
+        }
+        sounds.volume();
+    }
+    const menu=settingsPanel(mobile,prefs,applyPreferences,options,tr);
     function options() {
         for(const setting of settings) {
             if (setting==='life') activeLife=$('life').checked;
             else if (uniforms[setting]) uniforms[setting].value=$(setting).checked;
             try { localStorage.setItem('cuboterra.web.'+setting,String($(setting).checked)); } catch {}
         }
+        prefs.animateHands=$('animateHands').checked;
+        stage.configure($('detailedHorizon').checked);
     }
     for(const key of settings) {
         try {
@@ -289,8 +376,23 @@ async function boot() {
     };
     distance.onchange();
     options();
+    menu.highlight();
+    applyPreferences();
+    $('chooseMusic').onclick=()=>$('track').click();
+    $('track').onchange=()=>{
+        const file=$('track').files[0];
+        if(!file)return;
+        sounds.track(file);
+        $('trackInfo').textContent=file.name;
+        $('stopMusic').hidden=false;
+    };
+    $('stopMusic').onclick=()=>{
+        sounds.track(null);
+        $('track').value=$('trackInfo').textContent='';
+        $('stopMusic').hidden=true;
+    };
     function lock() {
-        if (document.pointerLockElement===canvas) return;
+        if (mobile||document.pointerLockElement===canvas) return;
         canvas.focus();
         try { canvas.requestPointerLock()?.catch(()=>say(tr('Use as setas para olhar ao redor'))); } catch {}
     }
@@ -305,20 +407,29 @@ async function boot() {
         }));
     }
     function pause(value) {
-        if(value){gear.cancelDraw();records()}
+        menu.cancel();
+        if(value){
+            clearActions();
+            records();
+            $('sections').firstElementChild.click();
+        }
         paused=value;sounds.pause(paused);
         $('pause').hidden=!paused;
         player.keys.clear();
         if (paused && document.pointerLockElement) document.exitPointerLock();
     }
     function go(place) {
-        stopMining();
+        clearActions();
         location=place;
         player.visit(place);
         $('place').textContent=tr(locations[place][6]);
         coordinates();
     }
     function coordinates() {
+        if(mobile){
+            $('flight').hidden=player.fuel===null&&!player.flying;
+            $('flight').textContent=player.fuel===null?tr('Voo'):tr('Balão')+' '+player.fuel+' s · '+tr('Carvão')+' ×'+inv.count(8);
+        }
         $('coords').textContent=(player.fuel===null?tr(player.flying?'Voo':'A pé'):tr('Balão')+' '+player.fuel+' s · '+tr('Carvão')+' ×'+inv.count(8))+'   '+Math.floor(p.x)+' / '+Math.floor(p.y-1.6199)+' / '+Math.floor(p.z);
     }
     $('gear').onclick=$('help').onclick=()=>pause(true);
@@ -327,13 +438,14 @@ async function boot() {
         pause(false);go(button.dataset.go);lock();
     };
     document.addEventListener('pointerlockchange',()=>{
+        if(mobile)return;
         if(document.pointerLockElement!==canvas)stopMining();
         if (document.pointerLockElement===canvas) select(selected);
         else if (!paused) pause(true);
     });
-    window.addEventListener('blur',()=>{stopMining();gear.cancelDraw();player.keys.clear()});
+    if(!mobile)window.addEventListener('blur',clearActions);
     window.addEventListener('mousemove',e=>{
-        if(!paused && document.pointerLockElement===canvas) player.look(e.movementX*.0024,e.movementY*.0024);
+        if(!paused && document.pointerLockElement===canvas) player.look(e.movementX*prefs.sensitivity*.02,e.movementY*prefs.sensitivity*.02);
     });
     let mining=null;
     function stopMining(){
@@ -366,7 +478,7 @@ async function boot() {
         return true;
     }
     function mineStep(hit,dt){
-        if(!hit||hit.id===28||hit.id===45||player.stunned||document.pointerLockElement!==canvas||
+        if(!hit||hit.id===28||hit.id===45||player.stunned||(!mobile&&document.pointerLockElement!==canvas)||
             mining.id!==slots[selected]?.id)return stopMining();
         const key=hit.cells.join(',');
         if(mining.target!==key||mining.block!==hit.id){
@@ -400,7 +512,7 @@ async function boot() {
             if(!inv.count(8))return say(tr('Leve carvão para acender o balão.'));
             if(!player.inflate())return say(tr('Use o balão em solo, ao ar livre e com espaço acima.'));
             if(!state.creative)inv.use(selected);
-            say(tr('Balão · Use carvão na mão para somar 30 s · Shift desce'));
+            say(tr(mobile?'Use carvão para somar 30 s ao balão.':'Balão · Use carvão na mão para somar 30 s · Shift desce'));
             refreshBag();
             return;
         }
@@ -434,35 +546,64 @@ async function boot() {
         }
     }
     canvas.oncontextmenu=e=>e.preventDefault();
-    canvas.onmousedown=e=>{
-        if (paused || !playing) return;
-        if (document.pointerLockElement!==canvas) return lock();
-        if(e.button===2&&slots[36]?.id===371&&actors.focus()<0){game.guard(true);return}
-        if(e.button===2&&slots[selected]?.id===361&&actors.focus()<0&&!player.stunned){
+    function press(button){
+        if(paused||!playing)return;
+        if(button===2&&slots[36]?.id===371&&actors.focus()<0&&!mobile){game.guard(true);return}
+        if(button===2&&slots[selected]?.id===361&&actors.focus()<0&&!player.stunned){
             if(!state.creative&&!inv.count(362))return say(tr('Flecha')+' × 0');
             return gear.beginDraw();
         }
-        if (!gear.drawing&&(e.button===0 || e.button===2)) interact(e.button===2);
-    };
-    window.addEventListener('mouseup',e=>{
-        if(e.button===0)stopMining();
-        if(e.button!==2)return;
-        game.guard(false);
+        if(!gear.drawing&&(button===0||button===2))interact(button===2);
+    }
+    function release(button,cancel=false){
+        if(button===0)stopMining();
+        if(button!==2)return;
+        if(!mobile)game.guard(false);
         if(!gear.drawing)return;
+        if(cancel)return gear.cancelDraw();
         gear.releaseDraw();
         if(!paused&&playing&&!player.stunned&&slots[selected]?.id===361){
             game.attack(361,selected,player.target());
             refreshBag();
         }
-    });
+    }
+    if(!mobile){
+        canvas.onmousedown=e=>{
+            if(paused||!playing)return;
+            if(document.pointerLockElement!==canvas)return lock();
+            press(e.button);
+        };
+        window.addEventListener('mouseup',e=>release(e.button));
+    }
+    function daylight(){
+        day=!day;state.hour=day?9:21;
+        if(day)market.dawn();
+        say(tr(day?'Amanhecer':'Anoitecer'));
+    }
+    function swap(){
+        gear.cancelDraw();
+        inv.transfer(slots[selected]?selected:36,slots[selected]?36:selected);
+        refreshBag();
+    }
+    if(mobile){
+        $('mark').append(icon(0,1));
+        touch=touchControls({canvas,preferences:prefs,player,slots,game,active:()=>playing&&!paused,bag,swap,daylight,
+            cycle:()=>gear.cycle(),pause,press,release,stopMining,mining:()=>!!mining,enableAudio:sounds.enable,tr});
+    }
     canvas.onwheel=e=>{if(!paused) select(selected+Math.sign(e.deltaY))};
     window.addEventListener('keydown',e=>{
-        if (!playing || e.altKey || e.metaKey) return;
+        if (!playing || e.altKey || e.metaKey || !$('intro').hidden) return;
         if(e.ctrlKey && !e.code.startsWith('Control')){
             if(!['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code) || paused || !document.pointerLockElement)return;
             e.preventDefault();
         }
-        const k=e.code;
+        const k=remap(prefs.keys,e.code);
+        if(!k)return;
+        if(k==='F1'){
+            e.preventDefault();
+            if(!paused&&!e.repeat)$('screen').hidden=!$('screen').hidden;
+            return;
+        }
         if(!$('inventory').hidden){if(!e.repeat&&['KeyE','KeyB','Escape'].includes(k))bag(false);return}
         if(panel.isOpen()){if(k==='Escape') panel.close();return}
         if(trail.isOpen()){if(!e.repeat&&['KeyJ','Escape'].includes(k))trail.close();return}
@@ -482,16 +623,17 @@ async function boot() {
         if(k==='KeyJ'){gear.cancelDraw();trail.open();return}
         const place={KeyI:'ilha',KeyY:'sino',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila',KeyM:'moinho',KeyL:'farol',KeyC:'jardim',KeyP:'enseada'}[k];
         if (place) go(place);
-        if (k==='KeyN') {day=!day;state.hour=day?9:21;if(day)market.dawn();say(tr(day?'Amanhecer':'Anoitecer'))}
+        if (k==='KeyN')daylight();
         if (k==='KeyF') say(tr(player.toggle()?'Voo · Espaço para subir, Shift para descer':'A pé'));
         if (k==='F3') $('debug').hidden=!$('debug').hidden;
         if(k==='KeyE'||k==='KeyB')bag(true);
-        if(k==='KeyK'){gear.cancelDraw();inv.transfer(slots[selected]?selected:36,slots[selected]?36:selected);refreshBag()}
+        if(k==='KeyK')swap();
         if(/^Digit[1-9]$/.test(k))select(Number(k.slice(-1))-1);
         if(k==='KeyQ'&&!gear.drawing)interact(true,true);
     });
-    window.addEventListener('keyup',e=>player.keys.delete(e.code));
+    window.addEventListener('keyup',e=>player.keys.delete(remap(prefs.keys,e.code)));
     translateUI(()=>{
+        touch?.labels();
         eggPalette();
         records();
         $('place').textContent=tr(locations[location][6]);
@@ -508,32 +650,45 @@ async function boot() {
         world.update(p,camera.rotation.y,true);
     }
     day=state.hour>=5&&state.hour<19;
+    // Mudar o tamanho do canvas apaga os pixels mesmo com o relógio em pausa.
+    window.addEventListener('resize',()=>{
+        if(playing&&paused&&!document.hidden)gear.render(0,slots[selected]?.id,game.blocking);
+    });
     let autosave=0;
     let last=performance.now(),stamp=last,frames=0,fps=0;
     function report() {
         const {calls,triangles}=renderer.info.render;
-        return {textureSize,biomeChunks,drawing:gear.drawing,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
+        return {textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
+            viewMotion:prefs.viewMotion,biomeChunks,drawing:gear.drawing,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
             demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};
     }
     window.cuboterra={report};
+    let nextFrame=0;
     function tick(now) {
         if (stopped) return;
         requestAnimationFrame(tick);
+        const limit=frameLimit(prefs,document.hasFocus());
+        if(limit){
+            if(now+.5<nextFrame&&!paused)return;
+            nextFrame=(nextFrame<now-1000/limit||paused?now:nextFrame)+1000/limit;
+        }else nextFrame=0;
         const dt=Math.max(0,Math.min(.05,(now-last)/1000));
         last=now;
         if(paused || document.hidden) {stopMining();stamp=now;frames=0;return}
         world.flush();
         if(!playing) {
-            $('progress').firstElementChild.style.width=Math.round(world.count/797*100)+'%';
-            $('loadText').textContent=world.count+' / 797 chunks';
+            $('progress').firstElementChild.style.width=Math.round(world.count/world.total*100)+'%';
+            $('loadText').textContent=world.count+' / '+world.total+' chunks';
             if(!world.ready) return;
             $('loading').hidden=true;
             playing=true;
+            if(mobile)$('intro').hidden=false;
             stamp=now;
         }
+        touch?.tick(dt);
         player.step(dt);
-        state.hour=(state.hour+dt/30)%24;
+        state.hour=(state.hour+dt*24/(60*prefs.dayMinutes))%24;
         const daytime=state.hour>=5&&state.hour<19;
         if(!day&&daytime)market.dawn();
         day=daytime;
@@ -548,15 +703,20 @@ async function boot() {
         uniforms.waterline.value=Number(world.block(Math.floor(p.x),Math.floor(p.y),Math.floor(p.z))===23);
         sounds.update(!!uniforms.waterline.value);
         uniforms.depth.value=Math.min(1,Math.max(0,(61-p.y)/16));
+        weather(dt,prefs.dayMinutes);
         life(uniforms.clock.value,activeLife,$('animals').checked);
         trail.tick(dt,$('sails').checked);
         cove(dt,$('coast').checked,$('motion').checked,$('skyLamps').checked,day);
         actors.update(uniforms.clock.value,$('animals').checked,state.hour,$('motion').checked);
         const target=actors.focus();
-        const tip=target>=0?'Q · '+tr('Falar com')+' '+people[target].name:tr(names[slots[selected]?.id]??'Mão');
-        if($('tip').textContent!==tip && (document.pointerLockElement===canvas || target>=0 || $('tip').textContent.startsWith('Q · '))) $('tip').textContent=tip;
-        stage.reflect($('reflect').checked);
+        const tip=target>=0?(mobile?'': 'Q · ')+tr('Falar com')+' '+people[target].name:tr(names[slots[selected]?.id]??'Mão');
+        if($('tip').textContent!==tip && (mobile || document.pointerLockElement===canvas || target>=0 || $('tip').textContent.startsWith('Q · '))) $('tip').textContent=tip;
+        stage.reflect(prefs.shader>0&&$('reflect').checked);
         gear.render(dt,slots[selected]?.id,game.blocking);
+        if(mobile&&!$('intro').hidden){
+            paused=true;
+            sounds.pause(true);
+        }
         frames++;
         if (frames<5 && now-stamp>300) {frames=0;stamp=now}
         if (now-stamp>440) {
@@ -565,7 +725,7 @@ async function boot() {
             const {calls,triangles}=renderer.info.render;
             $('stats').textContent=fps+' FPS';
             coordinates();
-            if (!$('debug').hidden) $('debug').textContent=tr('Seed 121126 · raio 16')+'\n'+world.count+' chunks · '+calls+' '+tr('chamadas')+'\n'+triangles.toLocaleString(document.documentElement.lang)+' '+tr('triângulos')+'\n'+canvas.width+' × '+canvas.height+' · WebGL 2';
+            if (!$('debug').hidden) $('debug').textContent=tr('Seed 121126 · raio 16').replace(/16$/,prefs.radius)+'\n'+world.count+' chunks · '+calls+' '+tr('chamadas')+'\n'+triangles.toLocaleString(document.documentElement.lang)+' '+tr('triângulos')+'\n'+canvas.width+' × '+canvas.height+' · WebGL 2';
         }
     }
     requestAnimationFrame(tick);

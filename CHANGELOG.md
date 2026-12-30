@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Toque e câmera · 30/12/2026
+
+- O site reconhece o iPhone e o iPad. Controle analógico, mira, pulo, defesa, arco e mineração aceitam toques simultâneos. Abrir a pausa ou sair da página solta os comandos.
+- O balanço em primeira pessoa acompanha a passada. Em **Pausa → Vídeo**, ajuste a intensidade de 0 a 100%. A pausa reúne também Mundo, Efeitos, Controles, Interface e Áudio.
+- O navegador permite controlar o raio ativo, o horizonte, o ritmo de carregamento, o cache, as texturas, a resolução e o limite de FPS. A previsão da seed 121126 orienta a chuva e a neve nos arredores da vila e das regiões vizinhas.
+- A compilação única gera o site e o arquivo de iPhone. A rotação da tela mantém a superfície de desenho para evitar a tela vazia observada no WebKit.
+
 ## 0.1.5 · Caminho de Volta · 29/12/2026
 
 - O Diário da Descida ganhou um guia até a Vila das Flores. Funciona mesmo depois de restaurar o Jardim. A seta muda de cor, mostra a próxima curva e desaparece na chegada.

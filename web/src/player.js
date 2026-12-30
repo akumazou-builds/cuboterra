@@ -15,9 +15,10 @@ export const locations={
     mina:[-52.5,32,-11.5,Math.PI/2,-.065,false,'A Galeria Perdida'],
     voo:[8.5,128,8.5,-1.31,-.46,true,'Arquipélago']
 };
-export function createPlayer(stage,world,burnCoal) {
+export function createPlayer(stage,world,burnCoal,options={autoJump:true,keepSprint:true}) {
     const {camera,scene}=stage;
     const keys=new Set();
+    const pad={x:0,y:0,sprint:false,jump:false,descend:false,tap:false};
     const p=camera.position;
     const direction=new T.Vector3();
     const cursor=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.004,1.004,1.004)),
@@ -32,7 +33,7 @@ export function createPlayer(stage,world,burnCoal) {
         edge=buffer=airSpeed=0;
         jumpHeld=false;
     }
-    let balloon,lift=0,stunTime=0;
+    let balloon,lift=0,stunTime=0,swim=false;
     function canRise(){
         if(p.y>MAX_Y-5)return false;
         for(let dy=2;dy<=6;dy++)
@@ -100,7 +101,7 @@ export function createPlayer(stage,world,burnCoal) {
     }
     function look(dx,dy) {
         camera.rotation.y-=dx;
-        camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-dy,-1.54,1.54);
+        camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-(options.invertY?-dy:dy),-1.54,1.54);
     }
     function overlaps(x,y,z) {
         return p.x+.29>x && p.x-.29<x+1 && p.z+.29>z && p.z-.29<z+1 &&
@@ -118,7 +119,7 @@ export function createPlayer(stage,world,burnCoal) {
         const before=p[axis];
         p[axis]+=delta;
         if(!blocked()) return;
-        if (axis!=='y' && onGround && !flying) {
+        if (axis!=='y' && options.autoJump && onGround && !flying) {
             p.y+=1;
             if(!blocked()) return;
             p.y-=1;
@@ -135,12 +136,15 @@ export function createPlayer(stage,world,burnCoal) {
     function step(dt) {
         stunTime=Math.max(0,stunTime-dt);
         const pressed=k=>!stunTime&&keys.has(k)?1:0;
-        const f=pressed('KeyW')-pressed('KeyS'),r=pressed('KeyD')-pressed('KeyA');
-        const shift=pressed('ShiftLeft')||pressed('ShiftRight');
+        const f=pressed('KeyW')-pressed('KeyS')-(stunTime?0:pad.y);
+        const r=pressed('KeyD')-pressed('KeyA')+(stunTime?0:pad.x);
+        const shift=pressed('ShiftLeft')||pressed('ShiftRight')||(!stunTime&&pad.descend);
+        const space=!!pressed('Space')||(!stunTime&&(pad.jump||pad.tap));
+        pad.tap=false;
         look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*1.8,(pressed('ArrowDown')-pressed('ArrowUp'))*dt*1.8);
         const yaw=camera.rotation.y;
-        const boost=pressed('ControlLeft')||pressed('ControlRight');
-        running=(boost||running) && (f!==0||r!==0||(flying&&pressed('Space')!==shift));
+        const boost=pressed('ControlLeft')||pressed('ControlRight')||(!stunTime&&pad.sprint);
+        running=(boost||(running&&options.keepSprint)) && (f!==0||r!==0||(flying&&space!==!!shift));
         const speed=(flying ? (running?30:13) : running?7.6:4.8)/Math.max(1,Math.hypot(f,r));
         wish.set(r*Math.cos(yaw)-f*Math.sin(yaw),-f*Math.cos(yaw)-r*Math.sin(yaw)).multiplyScalar(speed);
         if (f || r) world.update(p,yaw+Math.atan2(-r,f));
@@ -150,9 +154,9 @@ export function createPlayer(stage,world,burnCoal) {
             waiting=false;
             while(blocked() && p.y<MAX_Y) p.y++;
         }
-        const swim=world.block(Math.floor(p.x),Math.floor(p.y-1.2),Math.floor(p.z))===23;
+        swim=world.block(Math.floor(p.x),Math.floor(p.y-1.2),Math.floor(p.z))===23;
         if (balloon?.visible && (swim||flying))balloon.visible=false;
-        const space=!!pressed('Space'),land=!flying&&!swim&&!balloon?.visible;
+        const land=!flying&&!swim&&!balloon?.visible;
         if(!land||stunTime){
             clearJump();
             momentum.copy(wish);
@@ -175,16 +179,16 @@ export function createPlayer(stage,world,burnCoal) {
         }
         jumpHeld=space;
         let dy;
-        if (flying) vy=(running?24:12)*(pressed('Space')-shift);
+        if (flying) vy=(running?24:12)*(Number(space)-Number(shift));
         else if(balloon?.visible){
             if(lift>0){
                 lift=Math.max(0,lift-dt);
                 if(!lift||reserve.visible&&lift<=30)updateFire();
             }
-            const desired=shift?-3.5:lift<=0?-1.75:!canRise()?0:pressed('Space')?6:2.3;
+            const desired=shift?-3.5:lift<=0?-1.75:!canRise()?0:space?6:2.3;
             vy+=T.MathUtils.clamp(desired-vy,-18*dt,18*dt);
         }
-        else if(swim) vy=pressed('Space')?4:-2.4;
+        else if(swim) vy=space?4:-2.4;
         else {
             // Mesma altura e mesma subida do Godot. Integra o ápice dentro do passo.
             const gravity=2*1.252/.09,up=Math.min(dt,Math.max(0,vy/gravity)),down=dt-up;
@@ -225,7 +229,7 @@ export function createPlayer(stage,world,burnCoal) {
         }
         return hit;
     }
-    return {keys,visit,look,step,target,overlaps,inflate,get flying(){return flying},
+    return {keys,pad,get grounded(){return onGround&&!flying&&!swim&&!balloon?.visible},get running(){return running},visit,look,step,target,overlaps,inflate,get flying(){return flying},
         stun(){stunTime=.72;running=false},get stunned(){return stunTime>0},
         pull(dx,dz){if(!flying){move('x',dx);move('z',dz)}},
         refuel,get fuel(){return balloon?.visible?Math.ceil(lift):null},

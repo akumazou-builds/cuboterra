@@ -1,0 +1,221 @@
+.mobile,.touch .keyboard{display:none}
+.touch{
+    --l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right));
+    --t:max(9px,env(safe-area-inset-top));--b:max(12px,env(safe-area-inset-bottom));
+    --dial:clamp(100px,30vmin,136px);--action:clamp(54px,16vmin,72px);
+    --s:clamp(30px,calc((100vw - var(--l) - var(--r) - 328px)/9),49px);
+    -webkit-text-size-adjust:100%;-webkit-user-select:none;-webkit-touch-callout:none;
+    overscroll-behavior:none;color-scheme:dark
+}
+.touch body{overscroll-behavior:none;font-family:system-ui,sans-serif}
+.touch canvas,.touch #screen,.touch #intro,.touch #loading,.touch #market,.touch #journal,.touch #inventory,.touch #pause{height:100dvh}
+.touch .mobile{display:block}
+.touch button,.touch select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.touch canvas,.touch #screen,.touch #stick,.touch #actions button{touch-action:none}
+.touch button{font-family:inherit}
+.touch button:active,.touch .pressed{filter:brightness(1.48)}
+.touch #screen{background:linear-gradient(#0d161e55,transparent 27%,transparent 67%,#1810083b)}
+.touch #brand,.touch #stats,.touch #help,.touch #coords,.touch #bar label{display:none}
+.touch #status{top:var(--t);right:var(--r);gap:7px}
+.touch #gear,.touch #trailKey,.touch #packKey,.touch #actions button{
+    position:static;display:flex;align-items:center;justify-content:center;pointer-events:auto;
+    width:45px;height:44px;padding:0;background:linear-gradient(#503727e8,#2d2019eb);
+    border:2px solid #d5a15e;border-radius:9px;box-shadow:inset 0 -3px #1e150caa,inset 0 2px #fff3cb2d,0 2px 3px #17141270
+}
+.touch svg{display:block;width:26px;height:26px;filter:drop-shadow(0 2px 0 #17191695);pointer-events:none}
+.touch #location{display:block;left:var(--l);top:var(--t);bottom:auto;line-height:1.2}
+.touch #location strong{display:block;font:700 12px system-ui;text-shadow:0 1px 3px #181920;margin:3px 5px;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - var(--l) - var(--r) - 173px);white-space:nowrap}
+.touch #vitals{font:700 12px ui-monospace,monospace;color:#fff0c6;white-space:nowrap;margin:0;padding:5px 9px;border-radius:6px;background:#1d1815c7;border:1px solid #d0a36b99}
+.touch #vitals::first-letter{color:#ff8573}
+.touch #notice{top:calc(var(--t) + 50px);font-size:13px;max-width:68vw;white-space:normal;width:max-content;text-align:center;pointer-events:none}
+.touch #stick{
+    position:absolute;bottom:calc(var(--b) + 12px);left:calc(var(--l) + 8px);
+    pointer-events:auto;width:var(--dial);height:var(--dial);border-radius:50%;
+    background:radial-gradient(#1e19168c 52%,#18191943 53%,#30221488);
+    border:2px solid #ffe6bc9c;box-shadow:0 2px 4px #20160445,inset 0 0 0 4px #3a281887
+}
+.touch #stick::before{content:'';position:absolute;left:43%;top:7%;width:14%;height:11%;background:#fce6b8;clip-path:polygon(50% 0,100% 100%,50% 70%,0 100%)}
+.touch #stick div{position:absolute;inset:30%;background:linear-gradient(#f3c277,#b36938);box-shadow:0 3px 0 #4c2e18,inset 0 -4px #8b5726;outline:2px solid #ffe4ad;border-radius:50%}
+.touch #stick.running{border-color:#d1f18a;box-shadow:inset 0 0 0 4px #547d46cc}
+.touch #actions{position:absolute;right:calc(var(--r) + 5px);bottom:calc(var(--b) + 9px);width:calc(2 * var(--action) + 10px);height:calc(2 * var(--action) + 10px)}
+.touch #actions button{position:absolute;flex-direction:column;border-radius:50%;width:var(--action);height:var(--action);gap:0;font-size:10px;font-weight:700;color:#fff3d2;text-shadow:0 1px 1px #291c0e;background:#30251ed4;padding-bottom:3px}
+.touch #actions #hitKey{right:0;bottom:0;background:#713922e0;border-color:#efae6d}
+.touch #actions #useKey{left:0;bottom:0;background:#23463de0;border-color:#b9cca6}
+.touch #jumpKey{top:0;right:0}
+.touch #downKey{left:0;top:0}
+.touch #downKey svg{transform:rotate(180deg)}
+.touch #actions #guardKey{position:fixed;left:calc(var(--l) + 8px);bottom:calc(var(--dial) + var(--b) + 20px)}
+.touch #tools{bottom:var(--b);display:flex;align-items:center;flex-direction:column}
+.touch #bar{gap:2px;padding:4px;border:1px solid #b18656;border-radius:7px;pointer-events:auto}
+.touch #bar .slot{padding:0;min-height:40px}
+.touch #bar .slot small,.touch #grid small{font-size:10px;letter-spacing:0;text-shadow:1px 1px #110d07}
+.touch #tip{font-size:11px;margin-bottom:6px;padding:4px 9px;max-width:50vw}
+.touch #intro{position:fixed;inset:0;display:grid;place-items:center;z-index:6;background:linear-gradient(110deg,#130c0877,#19292b29)}
+.touch #intro article{width:min(88vw,368px);text-align:center;background:#271e17f2;border-color:#c68d53;padding:clamp(12px,5vmin,22px);box-shadow:0 5px #22150e,inset 0 0 0 3px #3f2e20}
+.touch #intro h1{font:1000 29px/1.1 'Arial Black',system-ui;letter-spacing:.04em;text-shadow:0 3px #88512e;margin:8px 0 5px}
+.touch #mark{display:flex;justify-content:center;--s:62px}
+.touch #intro strong{color:var(--gold)}
+.touch #intro p{font-size:13px;margin:12px auto}
+.touch #begin{width:100%;padding:11px;background:linear-gradient(#aec273,#879951);border-color:#e2ecad;color:#212714;font:bold 17px system-ui}
+.touch #intro small{display:block;margin-top:12px;font-size:11px}
+.touch #inventory,.touch #market,.touch #journal,.touch #pause,.touch #intro,.touch #loading{padding:var(--t) var(--r) var(--b) var(--l);overscroll-behavior:contain}
+.touch article,.touch #inventory article,.touch #market article,.touch #journal article,.touch #pause article{max-width:100%;max-height:calc(100dvh - var(--t) - var(--b) - 6px);padding:12px 14px;overscroll-behavior:contain;touch-action:pan-y;min-width:0}
+.touch article button,.touch article select,.touch .columns label{min-height:43px}
+.touch article select{font:600 16px system-ui;background:#201a14;color:#fff4d5;border:1px solid #8c6947;border-radius:4px}
+.touch #pause h1,.touch #inventory h1{font-size:20px;margin:0 0 18px}
+.touch #pause article>small{font-size:10px;letter-spacing:0}
+.touch #touchOptions{margin:0 0 6px}
+.touch #touchOptions button{font-size:13px;flex:auto}
+.touch #pause nav button{font-size:13px}
+.touch #pause nav button[data-go="enseada"],.touch #pause nav button[data-go="mina"]{color:#ffdb91;background:#60432c}
+.touch #pause .columns{gap:12px}
+.touch #pause .columns label{font-size:13px}
+.touch #pause .columns section{min-width:0}
+.touch #inventory article{--s:clamp(32px,calc((100vw - var(--l) - var(--r) - 69px)/9),50px)}
+.touch #touchPack{position:sticky;top:-12px;z-index:3;background:var(--ink);padding:6px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.touch #holding{font-size:12px;color:var(--gold)}
+.touch #held{display:none!important}
+.touch #swapKey{font-size:12px}
+.touch #pack{gap:12px}
+.touch #grid{justify-content:center;align-content:start}
+.touch #grid .slot,.touch #waterEggs .slot{min-height:var(--s)}
+.touch #recipes{min-width:min(200px,100%);max-height:none;overflow:visible}
+.touch #recipes button{white-space:normal;overflow-wrap:anywhere}
+.touch #market footer{flex-wrap:wrap}
+@media(orientation:portrait),(max-width:660px){
+    .touch{--s:min(49px,calc((100vw - var(--l) - var(--r) - 28px)/9))}
+    .touch #actions{bottom:calc(var(--b) + var(--s) + 48px)}
+    .touch #stick{bottom:calc(var(--b) + var(--s) + 52px)}
+    .touch #actions #guardKey{bottom:calc(var(--b) + var(--s) + 62px + var(--dial))}
+    .touch #tip{max-width:78vw}
+    .touch #notice{max-width:83vw}
+}
+@media(max-width:520px){
+    .touch #inventory article{--s:min(51px,calc((100vw - var(--l) - var(--r) - 56px)/6))}
+    .touch #grid{grid-template-columns:repeat(6,var(--s));width:100%}
+    .touch #market header{flex-wrap:wrap}
+    .touch #market small{white-space:normal;overflow-wrap:anywhere}
+}
+@media(orientation:landscape) and (max-height:360px){
+    .touch{--dial:92px;--action:51px}
+    .touch #mark{display:none}
+    .touch #intro article{padding:10px 18px}
+    .touch #intro p{margin:8px 0}
+}
+@media(max-width:345px){
+    .touch #location strong{max-width:125px}
+    .touch #vitals{font-size:10px;padding:5px}
+    .touch #status{gap:4px}
+}
+
+.touch #flight{font-size:12px;color:#ffe492;background:#251a11ca;border-radius:4px;padding:3px 7px}
+.touch #touchOptions div{display:flex;gap:4px;flex-wrap:wrap}
+.touch #guide{right:var(--r);top:calc(var(--t) + 52px);font-size:12px;line-height:1.28;padding:5px 8px;gap:6px;border-radius:5px}
+.touch #guideFace{width:32px}
+.touch #direction{width:16px;height:20px}
+.touch #bellHint{white-space:normal;max-width:48vw;font-size:12px;margin-bottom:4px}
+.touch #inventory #closeBag{position:sticky;top:0;z-index:4}
+.touch #journal footer{position:sticky;bottom:-12px;background:var(--ink);padding:6px 0 10px;flex-wrap:wrap}
+.touch #journal footer button{font-size:13px;padding:7px}
+.touch #inventory #grid button{touch-action:pan-y}
+.touch #inventory #recipes h2{position:static}
+.touch .slot{-webkit-touch-callout:none}
+.touch #inventory #tapMode{padding:4px}
+.touch #market #deals{max-height:none;overflow:visible}
+.touch #inventory #holding{max-width:100%;overflow-wrap:anywhere}
+.touch #journal #portraits button{min-width:0}
+.touch #pause nav button:last-child{grid-column:auto}
+@media(orientation:landscape){
+    .touch #journal #encounter{grid-template-columns:min(26vw,140px) 1fr;gap:12px}
+    .touch #journal #portrait{width:100%}
+    .touch #journal #portraits img{max-height:60px;object-fit:contain}
+    .touch body:has(#guide:not([hidden])) #notice{top:calc(var(--t) + 100px)}
+}
+@media(max-width:490px){
+    .touch #guide{top:calc(var(--t) + 62px)}
+    .touch #notice{top:calc(var(--t) + 116px)}
+    .touch #journal #portrait{width:96px}
+    .touch #journal #trackGoal{flex:1 0 100%}
+    .touch #journal article{padding:10px}
+    .touch #inventory #closeBag{top:-11px;float:none;width:100%;margin-bottom:4px}
+    .touch #touchPack{top:34px}
+    .touch #bellHint{max-width:90vw}
+}
+
+.touch #inventory,.touch #journal,.touch #market,.touch #pause,.touch #intro,.touch #loading{grid-template-columns:minmax(0,1fr)}
+.touch #vitals{font-size:clamp(10px,3.1vw,12px);padding:5px 7px}
+.touch #vitals,.touch #flight{width:max-content}
+.touch #touchOptions button{padding:8px 4px}
+.touch #bellHint:empty{display:none}
+.touch #journal #encounter{min-height:0}
+.touch #journal #encounter h2{font-size:22px}
+.touch #journal #portraits{gap:3px}
+.touch #journal #portraits button{padding:2px}
+.touch #journal header{gap:4px}
+.touch article select{max-width:100%}
+.touch #pause label{flex-wrap:wrap}
+.touch #intro #mark{margin-bottom:10px}
+.touch #intro h1{font-family:Arial,sans-serif;font-weight:900;font-size:27px}
+.touch #intro article{background:#2d2119f5}
+.touch #bar .slot{min-height:var(--s)}
+.touch #gear,.touch #packKey,.touch #trailKey{flex:none}
+.touch #status{justify-content:end}
+.touch #location{max-width:calc(100vw - var(--l) - var(--r) - 154px)}
+.touch #location strong{max-width:100%}
+.touch #journal #descent header{flex-wrap:wrap}
+@media(max-height:360px) and (min-width:540px) and (max-width:660px){
+    .touch{--s:min(34px,calc((100vw - var(--l) - var(--r) - 272px)/9))}
+    .touch #actions,.touch #stick{bottom:var(--b)}
+    .touch #actions #guardKey{bottom:calc(var(--b) + var(--dial) + 12px)}
+}
+
+/* O painel é o mesmo para mouse e toque. */
+#pause article{padding:18px;scroll-padding-top:72px}
+#pause .columns>section{min-width:0}
+#pause h1{font-size:22px;margin:4px 0 12px}
+#pause #sections,#presets{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
+#pause #sections{position:sticky;top:-18px;z-index:3;background:var(--ink);padding:7px 0}
+#sections button,#presets button{flex:1 0 auto;font-weight:bold}
+#sections [aria-pressed=true],#presets [aria-pressed=true]{background:#576238;color:#fff4c6;border-color:#c1cb86}
+#pause .range{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+#pause input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--mint);height:23px;min-width:0;margin:0;cursor:pointer;touch-action:pan-y}
+#pause output{color:var(--gold);font-variant-numeric:tabular-nums}
+#pause select{padding:5px 9px;background:#211913;color:#ffedbc;border:1px solid #916c44;border-radius:5px}
+#pause .columns p,#effects p,#pause #screenNote{font-size:13px;color:#e2c9a3;line-height:1.4}
+#pause #bindings label{padding:4px 10px}
+#pause #bindings button{min-width:84px}
+#pause #bindings,#pause #trackInfo,#pause #atlasNote{overflow-wrap:anywhere}
+#pause article #resume{position:static}
+#pause #sections{margin-top:4px}
+#pause #horizonChunks{margin:0 0 10px}
+#pause #video input[type=range]{display:block}
+#pause h2{margin-top:6px}
+#pause article #sections button{padding:9px 8px}
+#pause #daySettings{margin-top:8px}
+.touch #pause #sections{top:-12px}
+.touch #pause #sections button{font-size:13px}
+.touch #pause article{padding:12px}
+.touch #guide{transform:scale(var(--ui,1));transform-origin:top right}
+.touch #stick,.touch #actions{--factor:clamp(.86,var(--ui,1),1.25)}
+.touch #stick{width:calc(var(--dial)*var(--factor));height:calc(var(--dial)*var(--factor))}
+.touch #actions{--action:clamp(48px,calc(16vmin * var(--factor)),74px)}
+.touch #pause .columns label,.touch #journal p,.touch #inventory #recipes button{font-size:calc(14px * var(--ui,1))}
+.touch #pause .columns h2{font-size:calc(16px * var(--ui,1))}
+html:not(.touch) #screen{font-size:calc(14px * var(--ui,1))}
+html:not(.touch) #tools{transform:translateX(-50%) scale(var(--ui,1));transform-origin:bottom center}
+html:not(.touch) #pause .columns{font-size:calc(14px * var(--ui,1))}
+html:not(.touch) #pause .columns label{font-size:inherit}
+@media(max-width:740px){
+    .touch #pause #sections button{flex-basis:28%}
+    .touch #pause article{scroll-padding-top:112px}
+}
+@media(max-height:400px) and (orientation:landscape){
+    .touch #pause #sections button{min-height:38px;padding:6px 5px}
+    .touch #pause #sections{flex-wrap:nowrap}
+    .touch #pause #sections button{flex:1 1 auto}
+    .touch #pause #journey,.touch #pause .columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .touch #pause #touchOptions p{display:none}
+    .touch #pause #touchOptions div{margin:6px 0}
+    .touch #pause #journey section:first-child{display:flex;flex-direction:column}
+    .touch #pause #journey h2:first-child{display:none}
+}

@@ -1,5 +1,23 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## iPhone e site · Toque e câmera
+
+No diretório web, execute `pnpm install --frozen-lockfile` na primeira instalação e `pnpm run build` para atualizar **dist/index.html** e **dist/iphone.html** juntos. Os dois arquivos são idênticos e cada um contém a aplicação completa. No Safari, abra a página servida por HTTP ou HTTPS. Para reencontrar as partidas use o mesmo aparelho, navegador e origem. Não há sincronização de mundos entre dispositivos.
+
+O jogo detecta tela de toque e dispositivos iOS. Para testar, use o parâmetro de URL ?touch=1 para toque ou ?touch=0 para computador. O perfil de toque começa com 6 chunks de raio ativo. Ajuste em **Pausa → Vídeo**. O tamanho de cada bioma continua na criação do mundo.
+
+- Arraste o controle esquerdo para andar. Encoste na borda para correr. Arraste a paisagem com o outro dedo para olhar. Use **Pular** para saltar ou subir no voo.
+- Segure **Atacar** para minerar. Com o arco na mão segure **Usar** e solte para disparar. Com escudo na outra mão aparece **Defesa**.
+- No canto superior direito ficam diário, mochila e pausa. Em **Pausa → Mundo**, use os atalhos de viagem para a enseada e para a mina.
+- Em **Pausa → Vídeo**, altere o balanço, FOV, texturas, raio e horizonte. Ao mudar a resolução ou a qualidade no telefone, use **Salvar e reabrir**. Em **Controles**, ajuste o toque, a inversão, o salto automático e a corrida.
+- A opção de música usa um arquivo local escolhido para a sessão. A saída de áudio depende do aparelho.
+
+### Verificação da entrega conjunta
+
+Rode `pnpm test`. Com o pacote Playwright e seu navegador WebKit disponíveis no ambiente de testes, execute `pnpm run test:phone`. O teste recompila os arquivos, compara seus bytes, abre uma porta temporária somente em 127.0.0.1 e usa um perfil descartável. Para salvar capturas após compilar, execute node tools/check-phone.cjs seguido de um prefixo de caminho para as imagens. O jogo distribuído não carrega Playwright.
+
+A tabela de previsão em src/forecast.json é gerada na raiz pelo Godot 4.8 com --headless --script res://tools/export_web_weather.gd. Consulte [a comparação com a versão Windows](../REGRESSAO_0.1.5_TOQUE.md).
+
 ## Caminho de Volta
 
 Abra **J → Diário da Descida**. **Seguir objetivo** leva à chave, ao confronto ou ao selo pendente. **Guia da vila** usa a mesma sequência de salões no sentido da superfície. A casinha marca a volta e a mensagem de chegada confirma que você entrou na praça. Pressione **G** para visitar a Galeria Perdida e testar a subida.
@@ -58,7 +76,7 @@ Com o baú aberto, use Shift + clique para transferir nos dois sentidos. Na forn
 
 E abre o inventário. K troca o item da mão esquerda. Q negocia. Clique em uma pilha e no destino para movê-la. O botão direito pega a metade maior da pilha ou deposita uma unidade. Arraste com ele para distribuir. A pausa permite salvar em três mundos locais. Use ?demo=1 para habilitar a luz de apoio na seed 121126. Use **J** para consultar a Rota das Lanternas e receber o prêmio na praça.
 
-A versão experimental usa Three.js r180 e WebGL 2. O arquivo `dist/index.html` contém jogo, texturas, biblioteca e gerador. Abra no navegador de um computador com mouse e teclado ou sirva o arquivo por HTTP. Funciona offline. O aplicativo do Godot e os mundos do jogador continuam separados.
+A versão experimental usa Three.js r180 e WebGL 2. O arquivo `dist/index.html` contém jogo, texturas, biblioteca e gerador. No computador, pode ser aberto localmente sem conexão. No celular, use o site. O aplicativo do Godot e os mundos do jogador continuam separados.
 
 O mundo tem 768 blocos de altura, de Y = −256 até 511. A clareira liga o chalé à entrada da mina. A descida em espiral atravessa cinco níveis de galerias com vigas, passarelas e veios de sete minérios. No mirante há uma costa com enseadas e ilhas. As árvores têm galhos, copas distintas e pétalas de cerejeira. De dia aparecem borboletas perto das flores. À noite, vaga-lumes.
 
@@ -108,7 +126,7 @@ O teste mede o desenho do terreno. Ambos usam fundo liso, sem interface, entidad
 
 Os drivers e a apresentação dos quadros diferem. O Edge padrão chegou a superar a execução com os limites desligados. Uma rodada breve por configuração não permite distinguir com confiança variações de carga, driver e agendamento. O arquivo `dist/comparar.html` incorpora os dados da cena e permite repetir a parte web. Seu SHA-256 interno verifica a geometria antes da execução.
 
-### Mundo Vivo jogável
+### Mundo Vivo jogável · medição histórica
 
 O gerador web usa a mesma semente numérica, com outro algoritmo, outras montanhas e cavernas. O FOV é de 74° e o horizonte é formado pelos próprios 16 chunks, sem as 365 regiões externas do Godot. **Não dividir os FPS abaixo pelos FPS da tabela anterior para calcular ganho de motor.**
 

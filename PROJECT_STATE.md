@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Toque e câmera · 30/12/2026
+
+A partir desta revisão, o site e o iPhone saem do mesmo código Three.js em cada build. O modo de toque incorpora os controles da edição de iPhone de 27/12 e a campanha atual, incluindo o Guia da vila. O Godot continua como referência de opções e do balanço. O calendário regional da seed 121126 sai de uma ferramenta do Godot.
+
+O perfil de toque começa com raio ativo de 6 chunks. O perfil de computador começa com 16. Ambos mantêm biomas de 32 ou 64 e horizonte de 32 a 256. O balanço começa em 70%. O [relatório de toque e câmera](REGRESSAO_0.1.5_TOQUE.md) registra os testes, as diferenças de motor e a comparação com a Brisa. Entrega local, sem publicação.
+
 ## Caminho de Volta · 29/12/2026
 
 Partida em `22739b0`, branch local `dev/0.1.5`. A escolha de direção fica na sessão do diário, sem novos campos no save. A interface lê chave, vitórias e selos já registrados. A volta continua disponível após Odran. Ao chegar ao raio da praça definido em `trail.json`, o jogo avisa e desativa a seta.

@@ -1,6 +1,8 @@
 import * as T from 'three';
+import {graphicsSize} from './preferences.js';
 
 const shared = {
+    clouds:{value:true},shader:{value:1},weather:{value:true},animateDrops:{value:true},
     horizonEnd:{value:512},mirrorPass:{value:false},
     leaf_wind:{value:true},canopy_light:{value:true},clock:{value:0},day:{value:1},cutout:{value:true},wave:{value:true},heldTorch:{value:false},
     depth:{value:0},waterline:{value:0},wind:{value:true},cloudTime:{value:0},demoFill:{value:false},
@@ -17,24 +19,32 @@ vec3 haze(vec3 dir) {\n\
 }\n\
 float hash2(vec2 v){vec3 p=fract(v.xyx*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}\n';
 
-export function createStage(canvas,atlasImage,mask) {
+export function createStage(canvas,atlasImage,mask,options,mobile) {
     const canopy=new T.Texture(mask);
     canopy.flipY=canopy.generateMipmaps=false;
     canopy.magFilter=canopy.minFilter=T.NearestFilter;
     canopy.wrapS=canopy.wrapT=T.RepeatWrapping;
     canopy.needsUpdate=true;
     shared.canopy_map={value:canopy};
-    const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+    const renderer=new T.WebGLRenderer({canvas,antialias:!mobile||options.quality>0,powerPreference:'high-performance'});
+    shared.detailEnd={value:options.radius*16};
     const scene=new T.Scene();
     // O terreno é estático. Evitar propagar uma transformação da raiz
     // para todas as seções em cada quadro.
     scene.matrixAutoUpdate=false;
-    const camera=new T.PerspectiveCamera(74,1,.045,410);
+    const camera=new T.PerspectiveCamera(options.fov,1,.045,410);
     camera.rotation.order='YXZ';
     camera.layers.enable(1);
+    let initialized=false;
     function resize() {
-        const scale=Math.min(devicePixelRatio,2);
-        renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false);
+        // O WebKit pode parar de apresentar o WebGL se o buffer mudar após o primeiro quadro.
+        // Ao girar, o CSS preenche a tela e a projeção preserva a proporção do mundo.
+        if(!mobile||!initialized){
+            const [width,height]=graphicsSize(innerWidth,innerHeight,devicePixelRatio,options,mobile);
+            if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
+            initialized=true;
+        }
+        camera.fov=options.fov;
         camera.aspect=innerWidth/innerHeight;
         camera.updateProjectionMatrix();
     }
@@ -133,11 +143,21 @@ export function createStage(canvas,atlasImage,mask) {
         atlas.image=image;
         atlas.needsUpdate=true;
     }
-    let panorama;
+    let panorama,detailed=true,farEnd=512;
+    function configure(detail){
+        detailed=detail;
+        shared.detailEnd.value=options.radius*16;
+        shared.horizonEnd.value=detailed?farEnd:Math.max(24,shared.detailEnd.value-8);
+        if(panorama)panorama.visible=detailed;
+        shared.shader.value=options.shader;
+        const width=[320,480,720][options.quality];
+        target.setSize(width,Math.round(width*9/16));
+        resize();
+    }
     function horizon(data){
-        const end=data.chunks*16;
+        const end=farEnd=data.chunks*16;
         if(shared.horizonEnd.value!==end||!panorama){
-            shared.horizonEnd.value=end;
+            if(detailed)shared.horizonEnd.value=end;
             camera.far=end+450;
             camera.updateProjectionMatrix();
         }
@@ -162,7 +182,8 @@ export function createStage(canvas,atlasImage,mask) {
         geo.setAttribute('position',new T.BufferAttribute(points,3));
         geo.setAttribute('climate',new T.BufferAttribute(data.climate,1));
         const mat=new T.ShaderMaterial({uniforms:shared,
-            vertexShader:`varying vec3 wp;
+            vertexShader:`uniform float detailEnd;
+                varying vec3 wp;
                 attribute float climate;
                 varying vec3 biomeTint;
                 void main(){
@@ -170,7 +191,7 @@ export function createStage(canvas,atlasImage,mask) {
                     biomeTint=climate==3.?vec3(.83,.71,.44):climate==5.?vec3(.87,.92,1.):
                         climate==8.?vec3(.59,.45,.34):climate==2.?vec3(.13,.32,.15):vec3(.27,.48,.19);
                     // Rebaixar a borda por baixo dos chunks detalhados.
-                    wp.y-=42.*(1.-smoothstep(205.,270.,distance(wp.xz,cameraPosition.xz)));
+                    wp.y-=42.*(1.-smoothstep(max(2.,detailEnd-51.),detailEnd+14.,distance(wp.xz,cameraPosition.xz)));
                     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
                 }`,
             fragmentShader:atmosphere+`varying vec3 wp;
@@ -188,15 +209,17 @@ export function createStage(canvas,atlasImage,mask) {
                     gl_FragColor=vec4(mix(col,haze(normalize(ray)),fog),1.);
                 }`});
         panorama=new T.Mesh(geo,mat);
+        panorama.visible=detailed;
         panorama.renderOrder=1;
         scene.add(panorama);
     }
-    return {renderer,scene,camera,atlas,add,remove,uniforms:shared,reflect,setAtlas,horizon};
+    return {renderer,scene,camera,atlas,add,remove,uniforms:shared,reflect,setAtlas,horizon,configure};
 }
 
 const SKY=/* glsl */`
 varying vec3 ray;
 uniform float cloudTime;
+uniform bool clouds;
 void main(){
     vec3 d=normalize(ray);
     vec3 horizon=haze(d);
@@ -213,9 +236,9 @@ void main(){
         color=mix(color,mix(vec3(.8,.93,1.),vec3(1.,1.,.84),day),disk*step(.9,dotSun));
         vec2 p=(cameraPosition.xz+d.xz/up*110.+vec2(cloudTime*1.1,0.))/26.;
         vec2 q=floor(p*4.)/4.;
-        float clouds=hash2(floor(q*.51))*0.62+hash2(floor(q))*0.26+hash2(floor(q*2.))*.12;
-        vec3 cloud=mix(vec3(.22,.25,.40),mix(vec3(.91,.93,.98),vec3(1.,.995,.95),step(.69,clouds)),day);
-        color=mix(color,cloud,step(.61,clouds)*smoothstep(.04,.26,up)*.93);
+        float cloudMask=hash2(floor(q*.51))*0.62+hash2(floor(q))*0.26+hash2(floor(q*2.))*.12;
+        vec3 cloud=mix(vec3(.22,.25,.40),mix(vec3(.91,.93,.98),vec3(1.,.995,.95),step(.69,cloudMask)),day);
+        if(clouds)color=mix(color,cloud,step(.61,cloudMask)*smoothstep(.04,.26,up)*.93);
     }
     gl_FragColor=vec4(mix(color,horizon,max(depth,waterline)),1.);
 }
@@ -271,6 +294,7 @@ uniform mat4 mirrorView;
 uniform bool reflectWater;
 #endif
 uniform bool cutout,wave,heldTorch,demoFill,mirrorPass;
+uniform float shader;
 varying float glow;
 varying vec3 wp;
 varying vec2 tileUV;
@@ -288,7 +312,7 @@ void main(){
     float alpha=1.;
     vec3 col;
     #ifdef WATER
-        float t=wave ? clock : 0.;
+        float t=wave && shader>.5 ? clock : 0.;
         vec2 px=floor(wp.xz*12.)/12.;
         float ripple=sin(px.x*1.26+t*1.2+sin(px.y*.9))*sin(px.y*3.3-t*.87);
         float waves=hash2(floor(vec2(px.x*1.6,px.y*4.)+ripple*.32));
@@ -327,7 +351,7 @@ void main(){
         vec3 lit=mix(vec3(.27,.36,.58),vec3(1.09,1.025,.96),day)*sky;
         float fill=demoFill ? (1.-smoothstep(1.,14.,dist))*(.36+.64*max(depth,1.-day)) : 0.;
         lit=max(lit,vec3(.12,.13,.18)+vec3(.076,.09,.11)*depth+vec3(.89,.66,.41)*fill);
-        if(canopy_light && tile==0. && covered>.5 && dist<36.) lit+=filtered_sun(wp,sun,leaf_wind?clock:0.,dist,day);
+        if(shader>.5 && canopy_light && tile==0. && covered>.5 && dist<36.) lit+=filtered_sun(wp,sun,leaf_wind?clock:0.,dist,day);
         lit+=vec3(1.,.54,.19)*max(glow,held)*mix(.96,.41,day*(1.-depth));
         col=pow(max(vec3(0.),col*lit),vec3(.93));
         if(tile==28.) col=max(col,tex.rgb);
@@ -341,7 +365,9 @@ void main(){
             col=max(col,tex.rgb*(.36+.56*cap));
         }
     #endif
-    float fog=smoothstep(48.,horizonEnd,length(vec3(ray.x,clamp(ray.y,-96.,96.),ray.z)));
+    if(shader<.5)col=mix(col,vec3(dot(col,vec3(.299,.587,.114))),.11);
+    if(shader>1.5)col=clamp((col-.42)*1.09+.43,0.,1.);
+    float fog=smoothstep(min(48.,horizonEnd*.48),horizonEnd,length(vec3(ray.x,clamp(ray.y,-96.,96.),ray.z)));
     fog=mix(fog,smoothstep(10.,83.,dist),depth);
     fog=mix(fog,smoothstep(1.,17.,dist),waterline);
     gl_FragColor=vec4(mix(col,haze(direction),fog),alpha);

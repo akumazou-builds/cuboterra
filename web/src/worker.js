@@ -4,6 +4,10 @@ import { key } from './blocks.js';
 
 let biomeChunks=0;
 const cache=new Map(), edits=new Map();
+let capacity=Infinity,budget=Infinity,chunkBytes=0;
+function shrink(){
+    while(cache.size>capacity)cache.delete(cache.keys().next().value);
+}
 function change(chunk,i,id,axis) {
     if(axis)(chunk.axes??=new Map()).set(i,axis);
     else chunk.axes?.delete(i);
@@ -19,7 +23,10 @@ function get(x,z) {
     if (!chunk) {
         chunk=generate(x,z,121126,biomeChunks);
         edits.get(k)?.forEach(([id,axis],i)=>change(chunk,i,id,axis));
+        chunkBytes=chunk.blocks.byteLength+chunk.top.byteLength+chunk.ground.byteLength+chunk.floor.byteLength;
+        capacity=Math.max(5,Math.floor(budget/chunkBytes));
         cache.set(k,chunk);
+        shrink();
     }
     return chunk;
 }
@@ -50,9 +57,14 @@ onmessage=({data})=>{
         return;
     }
     if (data.type==='trim') {
+        budget=data.cache*1048576;
+        if(chunkBytes){
+            capacity=Math.max(5,Math.floor(budget/chunkBytes));
+            shrink();
+        }
         for (const id of cache.keys()) {
             const [a,b]=id.split(',').map(Number);
-            if ((x-a)**2+(z-b)**2>18**2) cache.delete(id);
+            if ((x-a)**2+(z-b)**2>(data.radius+2)**2) cache.delete(id);
         }
         return;
     }

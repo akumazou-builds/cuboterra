@@ -7,3 +7,4 @@
 5. Use Godot Standard 4.8, GDScript com quatro espaços e preload explícito. Não edite à mão os dados gerados do atlas. Revise mudanças do gerador e as licenças dos sons.
 6. Siga CHECKLIST_DE_BUILD.md. Atualize os seis documentos quando houver mudança relevante. Registre ambiente, falhas e lacunas. Distingua inspeção, simulação automatizada e teste humano. Não declare Windows, áudio audível ou FPS validados com base em headless.
 7. Preserve o campo opcional cargo nas entidades de tipo 5. Confira mochila e alforjes juntos com E e rode check_ai_audio.gd ao mudar IA, sons, controles ou montarias.
+8. A cada atualização do site, entregue também a versão iPhone. Preserve uma única aplicação responsiva em web/src. Compile index.html e iphone.html juntos e confira que os dois têm os mesmos bytes. Teste o teclado e o toque em retrato e paisagem. Diferencie emulação WebKit de Safari em aparelho físico.
