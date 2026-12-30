@@ -16,6 +16,8 @@ import { createWorld } from './world.js';
 import { createPlayer, locations } from './player.js';
 import { addLife } from './life.js';
 import {addCove,watchCount} from './cove.js';
+import {WINDMILL} from './windmills.js';
+import mill from '../../assets/living/windmill.json' with {type:'json'};
 import { addTrail } from './trail.js';
 import { names, tiles, solid } from './blocks.js';
 
@@ -52,10 +54,28 @@ function fail(message) {
     $('loadText').textContent=tr('Não foi possível abrir o mundo. Confira a aceleração gráfica e o WebGL 2.')+' '+message;
     console.error(message);
 }
+let millIcon;
+function windmillIcon(){
+    if(millIcon)return millIcon;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=32;
+    const ctx=canvas.getContext('2d');
+    mill.icon.forEach((row,y)=>[...row].forEach((key,x)=>{
+        if(key==='.')return;
+        ctx.fillStyle='#'+mill.palette[key];
+        ctx.fillRect(x,y,1,1);
+    }));
+    return millIcon=canvas.toDataURL();
+}
 function icon(tile,side=tile,flat=false) {
     const element=document.createElement('span');
     element.className=flat?'tool':'cube';
     function paint(node,n) {
+        if(n===366){
+            node.style.backgroundImage='url('+windmillIcon()+')';
+            node.style.backgroundSize='100% 100%';
+            return;
+        }
         if(n>=312&&n<=317){
             node.style.backgroundImage='url('+(n===312?bellModel.icon:bellModel.guardians[n-313].icon)+')';
             node.style.backgroundSize='100% 100%';
@@ -191,6 +211,7 @@ async function boot() {
     const gear=equipment(stage,world,slots,player,prefs);
     const game=adventure(stage,world,inv,saved,icon,say,save,player,mobile),state=game.state;
     state.aquatic_homes=saved?.aquatic_homes??[];
+    state.windmills=saved?.windmills??[];
     state.weatherDays=saved?.weatherDays??0;
     const weather=precipitation(stage,world,state,mobile);
     saved?.villagers.forEach((a,i)=>actors.residents[i].fromArray(a));
@@ -313,9 +334,9 @@ async function boot() {
         refreshBag();
         save();
     };
-    function eggPalette(){
+    function creativePalette(){
         $('waterEggs').replaceChildren();
-        for(let id=433;id<=438;id++){
+        for(const id of [433,434,435,436,437,438,WINDMILL,367,368,369,370]){
             const b=document.createElement('button');
             b.className='slot';
             b.title=tr(names[id]);
@@ -516,12 +537,13 @@ async function boot() {
         }
         const item=slots[activeSlot()];
         const n=yieldCount(item,hit.id,!state.creative&&!world.edits.has(k));
-        const [dropId,dropN]=harvestDrop(hit.id,n,state.creative);
+        const [dropId,dropN]=trail.mills.has(k)?[WINDMILL,1]:harvestDrop(hit.id,n,state.creative);
         if(!inv.exchange([],dropId,dropN,false)){
             say(tr('Libere espaço na mochila.'));
             return false;
         }
         if(!world.edit(...hit.cells,0))return false;
+        trail.mills.remove(k);
         delete state.boxes[k];
         delete state.furnaces[k];
         if(!state.creative&&tool(item?.id))inv.use(activeSlot(),true);
@@ -588,7 +610,19 @@ async function boot() {
         if(place&&id===361){game.attack(id,activeSlot(),hit);refreshBag();return}
         if(!hit)return;
         if(place){
-            if(!id||id>=256||solid(id)&&player.overlaps(...hit.previous))return;
+            if(id===WINDMILL){
+                if(player.overlaps(...hit.previous)||!trail.mills.mount(hit.previous,p.x,p.z)){
+                    say(tr('Moinho precisa de chão firme e espaço livre de 3 × 3 × 3.'));
+                    return;
+                }
+                placed++;
+                if(!state.creative)inv.use(activeSlot());
+                else market.place(hit.previous);
+                refreshBag();
+                save();
+                return;
+            }
+            if(!id||id>=256||trail.mills.reserved(hit.previous)||solid(id)&&player.overlaps(...hit.previous))return;
             const axis=[13,14,15,55,64].includes(id)?
                 (hit.previous[0]!==hit.cells[0]?1:hit.previous[2]!==hit.cells[2]?2:0):0;
             if(world.edit(...hit.previous,id,axis)){placed++;inv.use(activeSlot())}
@@ -718,7 +752,7 @@ async function boot() {
     });
     translateUI(()=>{
         touch?.labels();
-        eggPalette();
+        creativePalette();
         records();
         refreshBag();
         describeRegions();

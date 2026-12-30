@@ -32,6 +32,8 @@ static func mesh_for(id: int) -> ArrayMesh:
 
 static func _parts(id: int) -> Array:
     match id:
+        Ids.WINDMILL:
+            return _windmill()
         Ids.TORCH:
             var shaft := Color("76402a")
             var pitch := Color("32232a")
@@ -103,15 +105,19 @@ static func _parts(id: int) -> Array:
                 [Vector3(.072, .019, .035), Vector3(.052, .119, .003), Color("#6d9c59")],
             ]
         Ids.BREAD:
-            return [
-                [Vector3(.257, .096, .122), Vector3(0, -.015, 0), Color("#aa6938")],
-                [Vector3(.219, .063, .108), Vector3(0, .059, 0), Color("#e2aa60")],
-                [Vector3(.027, .014, .083), Vector3(-.066, .092, 0), Color("#f5d29b")],
-                [Vector3(.027, .014, .083), Vector3(0, .092, 0), Color("#f5d29b")],
-                [Vector3(.027, .014, .083), Vector3(.062, .092, 0), Color("#f5d29b")],
+            var loaf := [
+                [Vector3(.235,.046,.135),Vector3(0,-.037,0),Color("77432e")],
+                [Vector3(.281,.065,.164),Vector3(0,.004,0),Color("aa6938")],
+                [Vector3(.255,.044,.153),Vector3(0,.05,0),Color("cc8c49")],
+                [Vector3(.216,.022,.125),Vector3(0,.078,0),Color("e2aa60")],
             ]
+            for i in range(-1,2):
+                var slash := Basis(Vector3.UP,-.41)
+                loaf.append([Vector3(.034,.009,.105),Vector3(i*.065,.09,0),Color("8f4527"),slash])
+                loaf.append([Vector3(.021,.008,.096),Vector3(i*.065+.005,.097,.003),Color("ffe2a6"),slash])
+            return loaf
         Ids.MUSHROOM_STEW:
-            return _bowl(Color("#805846"), Color("#a47152"), Color("#9e6641"))
+            return _stew()
         Ids.APPLE_PIE:
             return _pie(false)
         Ids.BERRY_TART:
@@ -208,50 +214,103 @@ static func _nugget(size: Vector3, core: Color, glint: Color, banded: bool) -> A
     return parts
 
 
+static func _windmill() -> Array:
+    var mill: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/windmill.json"))
+    var rotor: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/trail_models.json")).rotor
+    var parts := [[Vector3(.114,.103,.114),Vector3(0,-.026,0),Color("aa6238")]]
+    var turn := Basis(Vector3.UP,-PI*.5)
+    for row: Array in mill.tower+rotor:
+        var sail := row in rotor
+        var scale := float(mill.scale) if sail else 1.
+        var size := Vector3(row[3],row[4],row[5])*scale
+        var pos := Vector3(row[0],row[1],row[2])*scale
+        var basis := Basis(Vector3.RIGHT,row[6])
+        if sail:
+            var tilt := Basis(Vector3.RIGHT,PI/4.)
+            pos = tilt*pos + Vector3(mill.hub[0],mill.hub[1],mill.hub[2])
+            basis = tilt*basis
+        parts.append([size*.11,turn*pos*.11-Vector3.UP*.08,Color(row[7]),turn*basis])
+    return parts
+
+
 # Tortas baixas com massa assada, borda ondulada e recheio visível.
 # As cores são amostradas no próprio ícone do atlas.
+# Uma banda de massa por gomo. As nervuras da saia e os beliscões da
+# borda seguem o mesmo passo, com a parte mais clara voltada para cima.
 static func _pie(berry: bool) -> Array:
-    var crust := Color("#bd7b3a") if berry else Color("#c18a47")
-    var gold := Color("#e4b66b") if berry else Color("#eecb82")
-    var fill := Color("#873461") if berry else Color("#b97537")
+    var crust := Color("935435")
+    var gold := Color("e1b670") if not berry else Color("c99254")
+    var light := Color("e8cf93") if not berry else Color("efb969")
+    var fill := Color("602643") if berry else Color("973d2f")
     var result := [
-        [Vector3(.208,.032,.208), Vector3(0,-.041,0), crust.darkened(.22)],
-        [Vector3(.256,.048,.256), Vector3(0,-.008,0), crust],
-        [Vector3(.276,.031,.276), Vector3(0,.032,0), gold],
-        [Vector3(.222,.022,.222), Vector3(0,.057,0), fill],
+        [Vector3(.208,.019,.208),Vector3(0,-.045,0),Color("5a3126")],
+        [Vector3(.226,.045,.226),Vector3(0,-.017,0),crust],
+        [Vector3(.242,.032,.242),Vector3(0,.014,0),Color("bc8547")],
+        [Vector3(.221,.036,.221),Vector3(0,.035,0),fill],
     ]
-    # A borda facetada, com pequenas ondas da massa, fica acima do recheio.
-    for i in 8:
-        var angle := TAU * float(i) / 8.0
-        result.append([Vector3(.045,.026,.045), Vector3(cos(angle)*.116,.062,sin(angle)*.116), gold])
+    for i in 20:
+        var turn := Basis(Vector3.UP,TAU*i/20.)
+        var rib := turn * Basis(Vector3.RIGHT,.29)
+        result.append([Vector3(.032,.058,.014),turn*Vector3(0,-.008,.119),crust if i%2 else Color("bc8547"),rib])
+        result.append([Vector3(.045,.031,.035),turn*Vector3(0,.033,.128),gold,turn])
+        result.append([Vector3(.037,.020,.033),turn*Vector3(0,.055,.129),gold if i%2 else light,turn])
+        result.append([Vector3(.016,.006,.022),turn*Vector3(-.005,.067,.132),light,turn])
     if berry:
-        var fruits := [Color("#7a2d69"), Color("#b94b8c"), Color("#b967a8"), Color("#502b61")]
-        for i in 9:
-            var angle := TAU * float(i) / 8.0
-            var radius := .068 if i < 8 else 0.
-            var center := Vector3(cos(angle)*radius,.078,sin(angle)*radius)
-            result.append([Vector3(.047,.038,.047), center, fruits[i % fruits.size()]])
-            result.append([Vector3(.016,.009,.016), center+Vector3(-.011,.022,-.009), fruits[i % fruits.size()].lightened(.22)])
-        result.append([Vector3(.054,.014,.025), Vector3(-.034,.103,.013), Color("#69924b")])
-        result.append([Vector3(.026,.014,.047), Vector3(.024,.102,-.022), Color("#386f45")])
+        # Frutas agrupadas em dois níveis, com um ponto de luz na casca.
+        var fruit := [Color("943557"),Color("671832"),Color("cd5485"),Color("441b31")]
+        for i in 13:
+            var a := TAU * (float(i)/9. if i<9 else float(i-9)/4.+.08)
+            var center := Vector3(cos(a),0,sin(a))*(.084 if i<9 else .038)
+            center.y = (.066 if i<9 else .092)+.002*(i%3)
+            var tint: Color = fruit[(i*3+i/5)%4]
+            result.append([Vector3(.046,.036,.046),center,fill.darkened(.1)])
+            result.append([Vector3(.048,.025,.049),center+Vector3(0,.012,0),tint])
+            result.append([Vector3(.037,.013,.033),center+Vector3(0,.027,0),tint.lightened(.085)])
+            result.append([Vector3(.013,.005,.012),center+Vector3(-.008,.035,.004),Color("ec9faf")])
+        for side in [-1.,1.]:
+            var leaf := Basis(Vector3.UP,side*.81)*Basis(Vector3.RIGHT,.58)
+            var base := Vector3(.026,.111,-.041)
+            result.append([Vector3(.047,.012,.062),base+leaf*Vector3(0,0,-.029),Color("477439"),leaf])
+            result.append([Vector3(.026,.012,.023),base+leaf*Vector3(0,0,-.064),Color("77963c"),leaf])
+            result.append([Vector3(.009,.006,.052),base+leaf*Vector3(0,.008,-.032),Color("9eac57"),leaf])
     else:
-        # Treliça de massa dourada, com pequenos vãozinhos do recheio.
-        for offset in [-.063,0.,.063]:
-            var length := .214 if offset==0. else .176
-            result.append([Vector3(.026,.014,length), Vector3(offset,.075,0), gold])
-            result.append([Vector3(length,.014,.026), Vector3(0,.086,offset), gold.lightened(.08)])
+        # Massa trançada em diagonal. O brilho passa por cima em cruzamentos alternados.
+        var weave := Basis(Vector3.UP,PI*.25)
+        for side in 2:
+            var turn := weave*Basis(Vector3.UP,PI*.5*side)
+            for i in 4:
+                var length := .233 if i in [1,2] else .179
+                var at := Vector3((i-1.5)*.053,.055+side*.003,0)
+                result.append([Vector3(.015,.007,length),turn*at,gold,turn])
+                for j in 4:
+                    if (i+j+side)%2 != 0:
+                        continue
+                    var cross := turn*Vector3(at.x,.062,(j-1.5)*.053)
+                    result.append([Vector3(.016,.004,.032),cross,light,turn])
+        for x in range(-1,2):
+            for z in range(-1,2):
+                var at := weave*Vector3(x*.053,.054,z*.053)
+                result.append([Vector3(.032,.004,.032),at,Color("8f3527"),weave])
+                result.append([Vector3(.013,.003,.008),at+Vector3(-.006,.003,.002),Color("d37245"),weave])
     return result
 
 
-static func _bowl(shell: Color, rim: Color, inside: Color) -> Array:
-    return [
-        [Vector3(.181, .052, .153), Vector3(0, -.038, 0), shell.darkened(.19)],
-        [Vector3(.222, .046, .180), Vector3(0, .003, 0), shell],
-        [Vector3(.245, .031, .202), Vector3(0, .039, 0), rim],
-        [Vector3(.188, .016, .151), Vector3(0, .055, 0), inside],
-        [Vector3(.056, .023, .048), Vector3(-.040, .064, -.027), inside.lightened(.20)],
-        [Vector3(.048, .024, .042), Vector3(.038, .069, .041), inside.darkened(.17)],
+static func _stew() -> Array:
+    var parts := [
+        [Vector3(.136,.031,.136),Vector3(0,-.05,0),Color("203138")],
+        [Vector3(.204,.054,.204),Vector3(0,-.018,0),Color("30505a")],
+        [Vector3(.241,.039,.241),Vector3(0,.019,0),Color("588c8a")],
+        [Vector3(.21,.018,.21),Vector3(0,.036,0),Color("76442e")],
     ]
+    for i in 16:
+        var turn := Basis(Vector3.UP,TAU*i/16.)
+        parts.append([Vector3(.049,.016,.022),turn*Vector3(0,.044,.118),Color("cccfb5"),turn])
+    for i in 3:
+        var a := Basis(Vector3.UP,i*2.1)
+        parts.append([Vector3(.042,.02,.037),a*Vector3(0,.05,.056),Color("b17c5c"),a])
+        parts.append([Vector3(.024,.008,.023),a*Vector3(0,.062,.056),Color("cccfb5"),a])
+        parts.append([Vector3(.021,.012,.019),a*Vector3(.049,.045,.021),Color("6d8e42"),a])
+    return parts
 
 
 static func _ingot(id: int) -> Array:
@@ -322,13 +381,14 @@ static func _build(parts: Array, uv: Dictionary) -> ArrayMesh:
         var size: Vector3 = part[0]
         var center: Vector3 = part[1]
         var texel: Vector2 = uv[part[2]]
-        if minf(size.x,size.z)>.081 and size.y>.024:
+        if part.size() == 3 and minf(size.x,size.z)>.081 and size.y>.014:
             _chamfer(size,center,texel,vertices,normals,coords,colors,indices)
             continue
         var start := vertices.size()
+        var basis: Basis = part[3] if part.size()>3 else Basis.IDENTITY
         for i in range(cube_vertices.size()):
-            var normal := cube_normals[i]
-            vertices.append(center + cube_vertices[i] * size)
+            var normal := basis * cube_normals[i]
+            vertices.append(center + basis * (cube_vertices[i] * size))
             normals.append(normal)
             coords.append(texel)
             var shade := 1.0 if normal.y > .5 else (.62 if normal.y < -.5 else (.83 if absf(normal.x) > .5 else .91))
@@ -368,4 +428,5 @@ static func _chamfer(size: Vector3, at: Vector3, uv: Vector2, v: PackedVector3Ar
             u.append(uv)
             c.append(Color(1,.35,shade,0))
             if j>=2:
-                idx.append_array(PackedInt32Array([start,start+j-1,start+j]))
+                # O lado precisa da ordem oposta à tampa superior (Godot usa faces horárias).
+                idx.append_array(PackedInt32Array([start,start+j,start+j-1] if i<8 else [start,start+j-1,start+j]))

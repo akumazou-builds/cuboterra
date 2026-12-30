@@ -1,5 +1,14 @@
 # Verificações da build
 
+## 0.1.5 · Forno e Moinho · 30/12/2026
+
+- [x] Conferir o atlas, os 348 itens, as 231 receitas e a geometria das quatro posições de mão.
+- [x] Verificar a volta das pás, os blocos da casa, a horta no Mundo Vivo e a bancada da vila clássica.
+- [x] Fabricar e colocar em perfil de Sobrevivência, testar bloqueio, salvar, reabrir, quebrar e reabrir de novo.
+- [x] Executar o Windows exportado sem janela e exercitar seu pacote com Brisa e moinho. Conferir as capturas em OpenGL.
+- [x] Conferir Edge e WebKit emulado, Criativo, rotação do aparelho, toque, colocação, recarga e igualdade dos HTMLs.
+- [ ] Safari físico e LAN entre máquinas. [Resultados](REGRESSAO_0.1.5_MOINHO.md).
+
 ## 0.1.5 - Configuração e reset Web - 30/12/2026
 
 - [x] Conferir controles autênticos de distância ativa, horizonte, shader, gráfico e efeitos no painel Mundo antes da criação e nas abas individuais, sem duplicar os IDs nem alterar o funcionamento.

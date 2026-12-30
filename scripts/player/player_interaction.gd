@@ -35,6 +35,7 @@ var creative: bool = false
 var energy_controls_enabled := false
 var brewing_enabled := false
 var industrial_enabled := false
+var windmills: Node
 var selected: int = 0
 var active_hand: int = 0
 ## Resultado do raycast atual: {} ou {"pos","normal","id","dist"}.
@@ -276,6 +277,8 @@ func _block_pick_id() -> int:
         return Ids.AIR
     var cell: Vector3i = target["pos"]
     var id: int = target["id"]
+    if windmills and windmills.has_mill(cell):
+        return Ids.WINDMILL
     if industrial_enabled:
         var kit: int = get_parent().industry.kit_at(cell)
         if kit > 0:
@@ -466,6 +469,8 @@ func _break_block(pos: Vector3i) -> void:
     var center := Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5)
     var is_brewing: bool = brewing_enabled and id == Ids.POT and get_parent().is_brewing_station(pos)
     var industrial_kit: int = get_parent().industry.kit_at(pos) if industrial_enabled else 0
+    if windmills and windmills.has_mill(pos):
+        industrial_kit = Ids.WINDMILL
     var mate := _bed_mate(pos,id) if id == Ids.BED or (id >= Ids.BED_END and id <= Ids.LAST_STATE) else _door_mate(pos,id)
     if mate != pos:
         world.set_block(mate.x, mate.y, mate.z, Ids.AIR)
@@ -1007,7 +1012,9 @@ func _handle_use(delta: float) -> void:
         return
     if _place_cd > 0.0 or s == null or target.is_empty():
         return
-    if not ItemDB.is_block(s.id) and not holding_kit and not (brewing_enabled and s.id == Ids.BREWING_STAND):
+    if s.id == Ids.WINDMILL and not windmills:
+        return
+    if s.id != Ids.WINDMILL and not ItemDB.is_block(s.id) and not holding_kit and not (brewing_enabled and s.id == Ids.BREWING_STAND):
         return
     if _try_place(s):
         player.swing_arm(1)
@@ -1221,6 +1228,14 @@ func _try_place(s) -> bool:
     if machine == "plate" and not world.is_solid(pos.x, pos.y - 1, pos.z):
         return false
     var id: int = Ids.POT if is_brewing else s.id
+    if id == Ids.WINDMILL:
+        if not windmills or not windmills.can_place(pos):
+            if windmills:
+                get_parent().hud.add_message(tr("Moinho precisa de chão firme e espaço livre de 3 × 3 × 3."),true)
+            return false
+        id = Ids.WORKBENCH
+    elif windmills and windmills.reserved(pos):
+        return false
     if not machine.is_empty():
         id = get_parent().industry.backing(machine)
     if join_slab:
@@ -1276,6 +1291,8 @@ func _try_place(s) -> bool:
         placed = world.set_block(pos.x,pos.y,pos.z,id,Callable(),axis)
     if not placed:
         return false
+    if s.id == Ids.WINDMILL:
+        windmills.install(pos,player.global_basis.z)
     if is_brewing and not get_parent().register_brewing_station(pos):
         world.set_block(pos.x, pos.y, pos.z, cur)
         return false

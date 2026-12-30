@@ -1,9 +1,9 @@
 # Próximos passos
 
-## Após o polimento Web e iPhone
+## Após Forno e Moinho
 
 1. Conferir em Safari físico as janelas de vidro, sobreposições transparentes, texturas, desempenho e o retorno após suspender a página.
-2. Avaliar visualmente os modelos das tortas nas câmeras e validar em jogo a horta, as receitas e a fome. Definir e implementar um moinho fabricável e integrado às vilas humanas apenas quando o sistema, seus IDs, recursos e persistência forem especificados nos dois motores.
+2. Testar o moinho com vizinhos construindo em uma sessão de rede antes de habilitar a colocação na LAN. O modelo, a receita, a colocação e a recarga solo foram entregues.
 3. Continuar a aproximação dos catálogos e sistemas de combate sem confundir WebGL com o caminho Vulkan. Manter as duas páginas responsivas idênticas e verificar a campanha, os comandos e a compatibilidade separadamente.
 
 ## Após a Vigília dos Sete

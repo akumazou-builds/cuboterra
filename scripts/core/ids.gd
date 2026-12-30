@@ -271,6 +271,7 @@ const LEATHER := 432
 const WATER_EGG_FIRST := 433
 const WATER_SPECIES := ["tartaruga","peixe-palhaço","salmão","carpa","betta"]
 const GAS_BALLOON := 438
+const WINDMILL := 439
 const BOSS_EGG_FIRST := 422
 const BOSS_EGG_NAMES := ["Brocaço", "Dona Brota", "Vitral", "Barão das Comportas", "Ferrúm", "Ardelume", "Odran"]
 

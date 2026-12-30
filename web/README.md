@@ -1,5 +1,15 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Forno e Moinho · 30/12/2026
+
+Na **bancada**, ponha quatro tábuas nos cantos, um lingote de ferro no centro e quatro gravetos nas posições restantes. Coloque o **Moinho de vento** no chão, deixando um espaço de 3 × 3 × 3 livre. As pás ficam voltadas para você. Use a base para abrir a bancada. Quebre a base em Sobrevivência para recolher o moinho.
+
+Na Vila das Flores, a casa junto ao moinho recuperou a parede e o telhado. Entre na torre grande para usar a bancada e procure trigo e frutas na horta dos fundos. Para a **torta de maçã**, use duas maçãs sobre dois trigos. Para a **tortinha silvestre**, substitua as maçãs por duas frutas silvestres.
+
+No Criativo, abra a mochila e use os atalhos para o moinho, o pão, as duas tortas e o ensopado. O toque usa **Usar** na colocação e na base. No PC use o botão direito. O atalho M visita o Moinho das Flores.
+
+Rode `node build-trail.mjs` se mudar a planta ou o modelo do moinho. Depois de exportar as poses do Godot, execute `pnpm run build`, `pnpm test` e `node tools/check-windmill.cjs`. O teste gráfico usa Playwright, Edge, WebKit e perfis descartáveis em loopback.
+
 ## Configuração e reset de mundo
 
 Abra Pausa > Mundo. Distância e shaders e Efeitos visuais levam aos controles nesta mesma aba; Vídeo e Efeitos ainda estão disponíveis separadamente. O botão Resetar mundo exige confirmação e elimina apenas o progresso do espaço ativo; os outros mundos e as configurações de vídeo e toque permanecem. Use um espaço descartável para testes.

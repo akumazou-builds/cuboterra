@@ -39,7 +39,7 @@ static func plan(generator, region: Vector2i) -> Dictionary:
     rng.seed = salt
     var roll := rng.randi_range(0,99)
     var size := 2 if initial else (0 if roll < 24 else (1 if roll < 54 else (2 if roll < 81 else (3 if roll < 95 else 4))))
-    var count := rng.randi_range(COUNTS[size].x, COUNTS[size].y)
+    var count := maxi(3,rng.randi_range(COUNTS[size].x, COUNTS[size].y))
     var radius := (1 if count <= 8 else (2 if count <= 24 else 3)) * LOT + 7
     var place := Vector2i.ZERO
     var cost := 1 << 30
@@ -81,7 +81,7 @@ static func plan(generator, region: Vector2i) -> Dictionary:
         else:
             roles.append(["Casa","Sobrado","Casa","Fazenda","Celeiro"][rng.randi_range(0,4)])
         var elevation: int = generator.height_at(anchor.x,anchor.z)
-        if elevation < lowest and i > 1:
+        if elevation < lowest and i > 2:
             lowest = elevation
             coast = i
     if coast >= 0 and center.y <= 48:
@@ -492,6 +492,12 @@ func _build(role:String, biome:int, style:int) -> void:
         for x in range(-w+1,w):
             _put(x,0,-2,Ids.HAY)
     elif role == "Moinho":
+        _put(0,0,-2,Ids.WORKBENCH)
+        _put(0,6,4,Ids.TIMBER)
+        _put(0,6,5,Ids.TIMBER)
+        # Na silhueta distante as velas são fixas. Perto, só o eixo é um bloco.
+        if not _capture:
+            return
         for side in [-1,1]:
             for step in range(1,5):
                 _put(step*side,6,5,frame)
@@ -499,8 +505,7 @@ func _build(role:String, biome:int, style:int) -> void:
                 if step >= 2:
                     _put(step*side,6+side,5,Ids.PLASTER)
                     _put(-side,6+step*side,5,Ids.PLASTER)
-        _put(0,6,4,frame)
-        _put(0,6,5,Ids.COBBLE)
+
 
 
 func _yard(role:String, roof:int) -> void:

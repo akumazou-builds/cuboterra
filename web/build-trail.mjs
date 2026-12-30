@@ -1,5 +1,6 @@
 // node web/build-trail.mjs. Inclusive voxel boxes read by both engines.
 import {writeFile} from 'node:fs/promises';
+import {mill} from './build-windmill.mjs';
 import trail from '../assets/living/trail.json' with {type:'json'};
 import {names} from './src/blocks.js';
 
@@ -20,10 +21,12 @@ function lantern(x,y,z){
     box(24,x,y+2,z);
 }
 // Moinho. Vigas aparentes, sótão, alpendre e bordas de flores.
-box(0,-20,65,18,-6,92,32);
+// A empena da casa começa em x=-7, z=28. A limpeza só avança sobre o caminho.
+box(0,-20,65,18,-8,92,32);
+box(0,-7,65,18,-6,92,27);
 oct(2,-13,54,25,8,10);
 oct(1,-13,64,25,8);
-for(const z of [22,23,27,28]){
+for(const z of [22,23,27]){
     for(let x=-9;x<=1;x++) box((x+z)%3?29:30,x,65,z);
 }
 box(5,-11,64,24,5,64,26);
@@ -44,14 +47,15 @@ for(const sign of [-1,1]){
     }
     box(20,-13,66,25+sign*4,-13,67,25+sign*4);
     box(20,-13,71,25+sign*3,-13,72,25+sign*3);
-    lantern(-6,65,25+sign*3);
+    lantern(-6,65,25+sign*2);
 }
 oct(0,-13,65,25,3,4);
 box(0,-11,65,24,-9,67,26);
 box(15,-16,65,24,-16,65,26);
 box(24,-16,66,25);
-box(66,-9,68,23,-8,68,27);
-box(64,-10,73,25,...trail.hub);
+box(25,-15,65,23);
+box(66,-9,68,23,-9,68,27);
+box(64,-10,trail.hub[1],25,...trail.hub);
 // Horta pequena atrás do moinho: corredor de grama livre para a casa.
 // Os mesmos blocos naturais dos dois motores abastecem as receitas.
 box(2,-20,64,21,-19,64,23);
@@ -206,6 +210,6 @@ for(const [x,z,tilt,len,c,t] of [
         geode.push([x,offset*len*Math.cos(tilt),z+offset*len*Math.sin(tilt),w,h*len,w,tilt,color]);
     }
 }
-for(const [file,data] of [['trail_plan',plan],['trail_models',{rotor,geode}]]){
+for(const [file,data] of [['trail_plan',plan],['trail_models',{rotor,geode}],['windmill',mill]]){
     await writeFile(new URL('../assets/living/'+file+'.json',import.meta.url),JSON.stringify(data)+'\n');
 }

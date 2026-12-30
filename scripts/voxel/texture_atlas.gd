@@ -7,6 +7,7 @@ const TILE_SIZE := 32
 const SIZES := [16, 32, 64]
 static var display_size := TILE_SIZE
 static var _display: Image
+const WINDMILL := 366
 const BROCACO_SEAL := 312
 const BROTA_SEAL := 313
 const VITRAL_SEAL := 314
@@ -402,6 +403,7 @@ static func _expanded(base: Image) -> Image:
     _industrial_tiles(out)
     BossEggIcons.paint(out, BOSS_EGG_FIRST, EGG_ROWS, EGG_OUTLINE)
     RailIcons.paint(out, MINE_TRACK)
+    _windmill(out,TILE_SIZE)
     return out
 
 
@@ -617,6 +619,16 @@ static func _brocaco_seal(image: Image) -> void:
             image.set_pixelv(origin + Vector2i(x, y), ink)
 
 
+static func _windmill(image: Image, pixels: int) -> void:
+    var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/windmill.json"))
+    var start := Vector2i(WINDMILL % 16,WINDMILL >> 4)*pixels
+    for y in pixels:
+        var row: String = data.icon[y*32/pixels]
+        for x in pixels:
+            var key := row[x*32/pixels]
+            image.set_pixelv(start+Vector2i(x,y),Color.TRANSPARENT if key=="." else Color(data.palette[key]))
+
+
 static func _stock(pixels: int) -> Image:
     var front: String = AtlasData.PNG_64 if pixels == 64 else (AtlasData.PNG_16 if pixels == 16 else AtlasData.PNG_B64)
     var back: String = AtlasData.EXTRA_64 if pixels == 64 else (AtlasData.EXTRA_16 if pixels == 16 else AtlasData.EXTRA_32)
@@ -630,6 +642,7 @@ static func _stock(pixels: int) -> Image:
             continue
         page.convert(Image.FORMAT_RGBA8)
         result.blit_rect(page,Rect2i(0,0,width,width),Vector2i(0,i*width))
+    _windmill(result,pixels)
     return result
 
 

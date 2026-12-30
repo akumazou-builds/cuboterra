@@ -59,28 +59,7 @@ func setup(session: Node) -> void:
 
 
 func _model(parts: Array, luminous: bool) -> MultiMeshInstance3D:
-    var inst := MultiMeshInstance3D.new()
-    var mesh := MultiMesh.new()
-    mesh.transform_format = MultiMesh.TRANSFORM_3D
-    mesh.use_colors = true
-    mesh.mesh = BoxMesh.new()
-    mesh.instance_count = parts.size()
-    for i in parts.size():
-        var part: Array = parts[i]
-        var basis := Basis.from_scale(Vector3(part[3],part[4],part[5])).rotated(Vector3.RIGHT,part[6])
-        mesh.set_instance_transform(i,Transform3D(basis,_point(part)))
-        mesh.set_instance_color(i,Color(part[7]))
-    var material := StandardMaterial3D.new()
-    material.vertex_color_use_as_albedo = true
-    material.vertex_color_is_srgb = true
-    if luminous:
-        material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    inst.material_override = material
-    inst.multimesh = mesh
-    inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    inst.visible = false
-    add_child(inst)
-    return inst
+    return preload("res://scripts/living/voxel_model.gd").create(self,parts,luminous)
 
 
 func _attached(at: Array, id: int, p: Vector3, reach: float) -> bool:
@@ -102,6 +81,10 @@ func _process(delta: float) -> void:
     var p: Vector3 = game.player.global_position
     vigil.refresh(game.meta,p.distance_squared_to(_point(DATA.home.at))<48.*48.)
     _rotor.visible = _attached(DATA.hub,Ids.TIMBER,p,100)
+    if _rotor.visible:
+        # O mapa anterior tinha uma viga um bloco mais comprida.
+        var tip := _point(DATA.hub) + Vector3.RIGHT
+        _rotor.position.x = tip.x + (1.26 if game.world.get_block(tip.x,tip.y,tip.z)==Ids.TIMBER else .26)
     for i in _gems.size():
         var a: Array = DATA.crystals[i]
         _gems[i].visible = _attached(a,Ids.COPPER_ORE,p,32) and game.world.get_block(a[0],a[1]+1,a[2]) == Ids.AIR

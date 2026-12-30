@@ -594,6 +594,17 @@ func _pose_item(id: int, view: MeshInstance3D, held: MeshInstance3D, side: float
         view.rotation = Vector3(-.25,-.38*side,.14*side)
         held.position = Vector3(0,0,-.16)
         held.rotation = Vector3(-.4,-.4*side,0)
+    elif id==Ids.WINDMILL:
+        view.position = Vector3(.012*side,.128,-.101)
+        view.rotation = Vector3(-.21,-.41*side,.25*side)
+        held.position = Vector3(0,.09,-.13)
+        held.rotation = Vector3(-.15,-.24*side,.12*side)
+    elif id in [Ids.APPLE_PIE,Ids.BERRY_TART,Ids.MUSHROOM_STEW,Ids.BREAD]:
+        view.position = Vector3(-.015*side,.138,-.117)
+        # Deixe o prato de frente e compense o giro natural do punho.
+        view.rotation = Vector3(.45,-.24*side,.4*side)
+        held.position = Vector3(0,.084,-.149)
+        held.rotation = Vector3(.18,-.15*side,-.06*side)
     elif Ids.boat_item(id):
         view.position = Vector3(-0.022 * side, .12, -.10)
         view.rotation = Vector3(.33, -.39 * side, -.12 * side)

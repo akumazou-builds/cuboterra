@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Forno e Moinho · 30/12/2026
+
+Partimos de cc1d5d5, preservando a revisão de vidro, os alimentos, os ajustes de mundo e o reset individual. O item 439 usa o ícone 366 e pilhas de oito. A bancada física é o bloco 25. O campo opcional windmills contém as coordenadas inteiras da base e uma das quatro orientações. O kit não ocupa um novo ID no byte do chunk. O volume é verificado antes de colocar e liberado ao quebrar a base.
+
+O gerador web/build-windmill.mjs fornece as medidas, cores e ícone da torre em assets/living/windmill.json. O comando node web/build-trail.mjs também regenera esses dados. O moinho usa o mesmo rotor da Rota das Lanternas. O Godot compartilha o construtor de MultiMesh com a praça, a Web usa o construtor de instâncias da trilha. A malha de mão sai de tools/export_web_gear.gd e o ícone usa o mesmo desenho nas duas versões. [Regressão e escopo](REGRESSAO_0.1.5_MOINHO.md).
+
 ## Configuração e reset Web - 30/12/2026
 
 Base local e916371. Os painéis de vídeo e efeitos reaparecem na aba Mundo com os mesmos campos, valores e eventos, antes da criação do novo mundo. O reset individual usa uma sessão de gravação para bloquear o autosave antigo após a exclusão confirmada da chave ativa, mantendo o perfil de bioma, URL e demais preferências. Nenhuma exclusão automática de mundo.

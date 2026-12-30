@@ -179,6 +179,7 @@ var odran_ritual: Node3D
 var odran_encounter: Node3D
 var petals
 var residents
+var windmills
 var lantern_trail: Node3D
 
 
@@ -992,6 +993,12 @@ func _build_ui() -> void:
     hud = HudScript.new()
     _ui_root.add_child(hud)
     hud.setup(self)
+    if not hunger_games:
+        windmills = preload("res://scripts/systems/windmills.gd").new()
+        add_child(windmills)
+        windmills.setup(self)
+        if not _lan_mode:
+            interaction.windmills = windmills
     if world.living:
         lantern_trail = preload("res://scripts/living/lantern_trail.gd").new()
         add_child(lantern_trail)

@@ -141,7 +141,9 @@ static func item_mesh(id: int) -> ArrayMesh:
     if _item_meshes.has(id):
         return _item_meshes[id]
     var m: ArrayMesh
-    if id == Ids.BOW:
+    if id in [Ids.APPLE_PIE,Ids.BERRY_TART,Ids.MUSHROOM_STEW]:
+        m = preload("res://scripts/player/held_consumables.gd").mesh_for(id)
+    elif id == Ids.BOW:
         m = Bow.mesh()
     elif id == Ids.BREWING_STAND:
         m = BrewingLook.item_mesh()

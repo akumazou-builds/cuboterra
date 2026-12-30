@@ -124,11 +124,16 @@ func panel_click(action, pos: Vector3i, id: int, opening: bool) -> void:
 
 func run() -> void:
     buildings()
-    change_scene_to_file("res://scenes/main_menu.tscn")
-    await scene_changed
-    current_scene._seed_random.button_pressed = false
-    current_scene._seed_edit.text = "121126"
-    current_scene._on_create_confirm()
+    # Este teste depende das plantas e móveis das vilas humanas do gerador clássico.
+    # O mapa padrão da janela de criação agora é a Vila das Flores.
+    var saves := root.get_node("SaveManager")
+    var fixture: String = saves.create_world("Teste da vila",121126,Ids.MODE_SURVIVAL,1,6)
+    var data: Dictionary = saves.load_meta(fixture)
+    for field in ["living_layout","living_regions","spawn"]:
+        data.erase(field)
+    if not saves.save_meta(fixture,data) or not root.get_node("Game").start_world(fixture):
+        quit(2)
+        return
     await scene_changed
     var game = current_scene
     while not game.started:
@@ -219,6 +224,18 @@ func run() -> void:
         body.move(w, Vector3(0,-0.01,-0.05))
     check(body.pos.y > 112.99, "sobe os dois degraus sem salto")
     var town := Village.plan(w.generator, Vector2i.ZERO)
+    var mill: Array = town.plots.values().filter(func(plot): return town.roles[plot[2]]=="Moinho")[0]
+    var face := Vector3i(mill[1].x,0,mill[1].y)
+    var hub: Vector3i = mill[0]+face*5+Vector3i.UP*6
+    var workshop: Vector3i = mill[0]-face*2
+    game.player.teleport(Vector3(mill[0]) + Vector3.UP*12.)
+    game.player.flying = true
+    for i in 800:
+        if w.get_block(hub.x,hub.y,hub.z)==Ids.TIMBER and game.windmills.town_rotor and game.windmills.town_rotor.visible:
+            break
+        await physics_frame
+    check(game.windmills.town_hub == hub and game.windmills.town_rotor and game.windmills.town_rotor.visible,"moinho gerado com eixo no lado da fachada")
+    check(w.get_block(workshop.x,workshop.y,workshop.z)==Ids.WORKBENCH,"bancada acessível ao moleiro")
     var house: Array = town.plots.values().filter(func(plot): return plot[2] == 0)[0]
     var side := Vector3i(house[1].y,0,-house[1].x)
     var front := Vector3i(house[1].x,0,house[1].y)
@@ -273,7 +290,7 @@ func run() -> void:
     contents[0] = Stack.new(Ids.APPLE,3)
     game._on_open_ui(Blocks.ACT_CHEST,barrel)
     ui._on_slot_pressed(ui._extra_views[0],MOUSE_BUTTON_LEFT)
-    var production = preload("res://scripts/systems/village_work.gd").new()
+    var production = load("res://scripts/systems/village_work.gd").new()
     production.index(game,town)
     production.store_goods(barrel,Ids.WHEAT,Vector3(barrel))
     ui.close()

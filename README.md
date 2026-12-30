@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Forno e Moinho · 30/12/2026
+
+Na **bancada**, ponha quatro tábuas nos cantos, um lingote de ferro no centro e quatro gravetos nas posições restantes. Coloque o **Moinho de vento** no chão, deixando um espaço de 3 × 3 × 3 livre. As pás ficam voltadas para você. Use a base para abrir a bancada. Quebre a base em Sobrevivência para recolher o moinho.
+
+Na Vila das Flores, a casa junto ao moinho recuperou a parede e o telhado. Entre na torre grande para usar a bancada e procure trigo e frutas na horta dos fundos. Para a **torta de maçã**, use duas maçãs sobre dois trigos. Para a **tortinha silvestre**, substitua as maçãs por duas frutas silvestres.
+
+[Conferir testes, versões e limites](REGRESSAO_0.1.5_MOINHO.md)
+
 ## Polimento Web e iPhone — 30/12/2026
 
 O vidro do Mundo Vivo agora preserva a transparência da textura, sem esconder os blocos atrás dele. As duas tortas ganharam silhuetas 3D distintas — treliça dourada na de maçã e frutas na tortinha silvestre — e o navegador passa a oferecer os alimentos correspondentes, com as receitas e valores de fome do Godot.

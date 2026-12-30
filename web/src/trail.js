@@ -1,3 +1,4 @@
+import {windmills} from './windmills.js';
 import {addVigil} from './vigil.js';
 import {descentPage} from './descent.js';
 import * as T from 'three';
@@ -44,6 +45,7 @@ export function addTrail(stage,world,state,inv,ui){
         stage.scene.add(mesh);
         return mesh;
     }
+    const mills=windmills(world,state,model);
     const rotor=model(models.rotor,hub[0]+1.26,hub[1]+.5,hub[2]+.5,true);
     rotor.rotation.x=.46;
     const gems=crystals.map(([x,y,z])=>model(models.geode,x+.5,y+1,z+.5));
@@ -54,13 +56,15 @@ export function addTrail(stage,world,state,inv,ui){
     function tick(dt,animate){
         vigil.tick(dt);
         book.rotate(stage.camera);
-        if(rotor.visible){
-            if(animate)rotor.rotation.x=(rotor.rotation.x+dt*.38)%(2*Math.PI);
-            const light=.37+.63*stage.uniforms.day.value;
-            rotorMaterial.color.setRGB(light,light,light*.85+.15);
+        if(animate){
+            mills.tick(dt);
+            if(rotor.visible)rotor.rotation.x=(rotor.rotation.x+dt*.38)%(2*Math.PI);
         }
+        const light=.37+.63*stage.uniforms.day.value;
+        rotorMaterial.color.setRGB(light,light,light*.85+.15);
         if((next-=dt)>0)return;
         next=.2;
+        mills.refresh(p);
         vigil.refresh();
         if(book.tracking)book.refresh(feet());
         const title='J · '+tr(book.tracking||p.y-1.62<50?'Diário da Descida':'Rota das Lanternas');
@@ -138,5 +142,5 @@ export function addTrail(stage,world,state,inv,ui){
         pause(true);
         $('trailBack').focus();
     }
-    return {tick,open,close,get atPlaza(){return near(feet(),home)},get ringing(){return vigil.playing},isOpen:()=>!dialog.hidden};
+    return {mills,tick,open,close,get atPlaza(){return near(feet(),home)},get ringing(){return vigil.playing},isOpen:()=>!dialog.hidden};
 }

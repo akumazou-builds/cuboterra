@@ -1,7 +1,6 @@
 import {names,tiles} from './blocks.js';
 
 export const extras={
-    25:['Bancada',29],26:['Fornalha',31],27:['Baú',33],
     256:['Graveto',48],258:['Lingote de ferro',50],260:['Lingote de cobre',52],263:['Maçã',55],264:['Carne crua',56],265:['Carne assada',57],
     266:['Frutas silvestres',58],
     367:['Pão camponês',187],368:['Torta de maçã',188],369:['Tortinha silvestre',189],370:['Ensopado de cogumelos',190],
@@ -14,7 +13,7 @@ export const extras={
     389:['Selo do Sino Partido',312],390:['Selo da Raiz Desperta',313],391:['Selo do Prisma',314],
     392:['Selo da Maré',315],393:['Selo da Magnetita',316],394:['Selo da Brasa',317],
     433:['Ovo de tartaruga',359],434:['Ovo de peixe-palhaço',360],435:['Ovo de salmão',361],
-    436:['Ovo de carpa',362],437:['Ovo de betta',363],438:['Balão a gás',364]
+    436:['Ovo de carpa',362],437:['Ovo de betta',363],438:['Balão a gás',364],439:['Moinho de vento',366]
 };
 for(const [key,[name,tile]] of Object.entries(extras)){names[key]=name;tiles[key]=tile}
 export const recipes=[
@@ -29,6 +28,7 @@ export const recipes=[
     ...[5,8,7,4].map((n,i)=>[287+i,1,[[258,n]]]),
     [367,1,[[71,3]]],[368,1,[[263,2],[71,2]]],
     [369,1,[[266,2],[71,2]]],[370,1,[[49,1],[50,1],[71,1]]],
+    [439,1,[[15,4],[256,4],[258,1]]],
     [438,2,[[16,3],[20,1],[256,2],[24,1]]]
 ];
 // Valores de fome do ItemDB Godot. Comida não cura a vida diretamente.
@@ -42,9 +42,9 @@ export function eatFood(inv,state,slot){
 }
 // Trigo é uma pilha normal; o arbusto nativo fornece duas frutas em Sobrevivência.
 export const harvestDrop=(id,n,creative=false)=>id===33&&!creative?[266,2]:[id,n];
-export const recipeNeedsBench=id=>id===367;
+export const recipeNeedsBench=id=>id===367||id===439;
 export const smelting=[[260,1,[[12,1],[8,1]]],[258,1,[[9,1],[8,1]]],[265,1,[[264,1],[8,1]]],[20,2,[[4,2],[8,1]]]];
-export const limit=id=>id===438?8:(id>=389&&id<=394)||extras[id]?.[2]?1:64;
+export const limit=id=>id===438||id===439?8:(id>=389&&id<=394)||extras[id]?.[2]?1:64;
 export function furnaceFits(i,id) {
     return i===0 ? smelting.some(([, ,cost])=>cost[0][0]===id)
         : i===1 ? id===8 : i===2 && smelting.some(([out])=>out===id);

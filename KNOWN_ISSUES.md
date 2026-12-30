@@ -1,5 +1,11 @@
 # Limitações e riscos
 
+## 0.1.5 · Forno e Moinho · 30/12/2026
+
+- A torre compacta reserva uma área de 3 × 3 × 3 para a colocação. A base é o bloco sólido e interativo. As pás e o telhado são visuais. A base funciona como bancada, sem moagem automática. O limite é de 64 moinhos colocados por mundo solo. A instalação do kit na LAN do Godot está desativada.
+- A planta corrigida vale para chunks novos. Um chunk já gravado com a parede ausente continua como o jogador o deixou. O gerador clássico tem vilas procedurais no Godot. A Web acompanha a Vila das Flores do Mundo Vivo.
+- A verificação de celular foi feita no WebKit emulado. Não houve nova comparação de FPS, teste de LAN entre dois PCs ou campanha completa nesta revisão.
+
 ## Configuração e reset Web - 30/12/2026
 
 - O reset confirma e apaga a partida atual da origem e perfil do navegador, sem possibilidade de desfazer pela interface. Outros espaços e preferências ficam intactos. O bloqueio do autosave antigo vale apenas para o documento que confirmou o reset: feche outras abas com a mesma partida aberta antes de excluir; sessões de outros dispositivos e origens continuam independentes.

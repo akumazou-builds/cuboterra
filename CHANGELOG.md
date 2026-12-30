@@ -1,5 +1,13 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Forno e Moinho · 30/12/2026
+
+- A torta de maçã ganhou uma treliça diagonal, recheio visível e borda de massa. A tortinha silvestre tem duas camadas de frutas com folhas e brilho. O pão, o ensopado e a inclinação dos pratos foram revistos.
+- A ordem das faces laterais dos objetos chanfrados foi corrigida. Os modelos das duas tortas e do ensopado também aparecem nas quedas do Godot.
+- O Moinho das Flores preserva a casa vizinha e oferece uma bancada. As vilas humanas do gerador clássico têm um lote de moinho com pás móveis.
+- Moinho de vento fabricável, ID 439, com torre compacta, pás móveis, base de trabalho e persistência solo. Os atalhos do Criativo da Web incluem os alimentos e o moinho.
+- Bancada, fornalha e baú na Web usam as texturas de tampo e de lateral correspondentes, inclusive na geração em segundo plano.
+
 ## 0.1.5 - Configuração e reset Web - 30/12/2026
 
 - A aba Mundo volta a mostrar os controles reais de vídeo, horizonte e shader junto aos efeitos; Vídeo e Efeitos continuam como atalhos de abas separadas.

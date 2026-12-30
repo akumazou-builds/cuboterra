@@ -97,3 +97,12 @@ test('a regiao distante recebe lote dos vidros com coordenadas corretas',()=>{
         assert.equal(merged[offset+i+3],src[i+3]);
     }
 });
+
+test('a bancada do moinho, a fornalha e o baú separam topo e laterais no worker',()=>{
+    for(const [id,top] of [[25,29],[26,31],[27,33]]){
+        const data=new Int16Array(mesh(chunk([7,y,7,id]),air,air,air,air,y).land);
+        const faces=[];
+        for(let i=3;i<data.length;i+=16)faces.push(data[i]&255);
+        assert.deepEqual(faces.sort(),[top,top,top+1,top+1,top+1,top+1]);
+    }
+});

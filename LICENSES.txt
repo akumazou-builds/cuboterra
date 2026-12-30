@@ -2,6 +2,7 @@ CUBOTERRA — LICENÇAS
 ====================
 
 1) Código e conteúdo do jogo
+Os modelos de alimentos, a torre e o ícone do moinho são originais do Cuboterra. Foram modelados no código do jogo e em web/build-windmill.mjs.
 A Vigília dos Sete usa geometria voxel e uma batida de sino sintetizadas para o jogo por tools/build_vigil.py, sem gravações externas.
 As texturas, modelos, interface e música são originais do Cuboterra.
 Gravações de cavalos, bovinos, ovelhas e leão vêm do projeto 0 A.D., de Wildfire Games.

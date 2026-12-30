@@ -207,8 +207,11 @@ func _check_id(id: int) -> void:
 func _run() -> void:
     var disposable := OS.get_environment("XDG_DATA_HOME").simplify_path()
     var userdata := ProjectSettings.globalize_path("user://").simplify_path()
-    if not disposable.begins_with("/tmp/") or not userdata.begins_with(disposable + "/"):
-        printerr("Use XDG_DATA_HOME descartável dentro de /tmp.")
+    if OS.get_name()=="Windows":
+        disposable = OS.get_environment("APPDATA").replace("\\","/").simplify_path()
+    var safe := disposable.begins_with("/tmp/") or (OS.get_name()=="Windows" and "/qa/perf/data-" in disposable)
+    if not safe or not userdata.begins_with(disposable + "/"):
+        printerr("Use um perfil temporário de QA no Windows ou XDG_DATA_HOME isolado em /tmp.")
         quit(2)
         return
     # Medição exclusivamente do rig. Não iniciar o playback da faixa em Dummy.
