@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Caminho de Volta · 0.1.5
+
+Na seed **121126**, saia da clareira e abra **J → Diário da Descida → Seguir objetivo**. A seta aponta para a próxima curva da espiral. Na Galeria Perdida, procure a chave do Sino Partido. Depois da vitória, o atalho dá acesso ao caminho dos salões.
+
+Para voltar com o saque, escolha **Guia da vila** na mesma aba. A casinha acompanha o trecho atual e a distância até a próxima mudança de direção. Passe pela margem do lago, suba a espiral e siga a estrada de flores. O guia se apaga ao entrar na praça. Você pode trocar de direção no diário ou desligar a orientação a qualquer momento.
+
+[Percursos e resultados desta entrega](REGRESSAO_0.1.5_VOLTA.md)
+
 ## Impulso e mineração · 0.1.5
 
 - **Corrida**. Avance com W, toque em Ctrl e tome dois ou três blocos de embalo. Aperte Espaço perto da borda. Em piso nivelado dá para passar quatro blocos vazios. Mantenha Espaço e a direção para emendar saltos.

@@ -1,7 +1,6 @@
 extends RefCounted
-## Piloto de QA para o duelo Normal. O checkpoint e a campanha nova usam
-## a mesma estratégia. Não escreve vida, inventário, terreno ou posição.
-## Os controles positivos da coroa continuam no ensaio Pacífico.
+## Piloto de QA para o duelo nas duas dificuldades da jornada.
+## Só emite entradas. O ensaio de cena separado testa contato com a coroa.
 const Ids = preload("res://scripts/core/ids.gd")
 const OdranProgress = preload("res://scripts/core/odran_progress.gd")
 const Rest = preload("res://tools/phase5_full_journey_rest.gd")
@@ -21,7 +20,7 @@ func _observe_threats(game: Node3D) -> void:
         var id: int = mob.get_instance_id()
         if not threats_seen.has(id):
             threats_seen[id] = true
-            print("NORMAL HOSTIL ", "esqueleto" if mob.skeleton else "zumbi", " visto no raio de 8 blocos ",
+            print("ODRAN HOSTIL ", "esqueleto" if mob.skeleton else "zumbi", " visto no raio de 8 blocos ",
                 " posição=", mob.global_position, " jogador=", at)
 
 
@@ -38,7 +37,7 @@ static func _select_sword(driver) -> bool:
 
 func fight(driver, actor: Node3D, region: Vector2i, anchor: Vector3, no_unexpected_travel: Callable) -> bool:
     var game: Node3D = driver.game
-    if not is_instance_valid(actor) or not is_instance_valid(game) or game.creative or game.difficulty != 2:
+    if not is_instance_valid(actor) or not is_instance_valid(game) or game.creative or game.difficulty not in [0,2]:
         return false
     # Posto seco, dentro da sala e do alcance da espada, fora da frente.
     # Um golpe externo pode deslocar o jogador, que retorna por Input.
@@ -50,7 +49,7 @@ func fight(driver, actor: Node3D, region: Vector2i, anchor: Vector3, no_unexpect
     while Time.get_ticks_msec() < deadline and not game.stats.dead and no_unexpected_travel.call():
         if OdranProgress.is_defeated(game.meta, region):
             driver.stop_motion()
-            print("NORMAL DUELO venceu com golpes_odran=", boss_strikes, " hostis_vistos=", threats_seen.size(),
+            print("ODRAN DUELO venceu com golpes_odran=", boss_strikes, " hostis_vistos=", threats_seen.size(),
                 " golpes_hostil=", hostile_strikes, " hp=", game.stats.health, " pés=", game.player.global_position)
             return boss_strikes > 0 and not game.player.flying
         if not is_instance_valid(actor) or game.player.flying:
@@ -66,19 +65,29 @@ func fight(driver, actor: Node3D, region: Vector2i, anchor: Vector3, no_unexpect
                 attack_at = now
                 if await Rest.repel(driver, intruder):
                     hostile_strikes += 1
-                    print("NORMAL DEFESA golpe normal no hostil; total=", hostile_strikes)
+                    print("ODRAN DEFESA golpe normal no hostil; total=", hostile_strikes)
                 continue
-        if not driver.steer_to(anchor, 0.12):
+        # O posto normal fica a oeste, fora do anel. Obedeça à ordem antes da coroa.
+        var post := anchor
+        var windup: bool = actor.phase == &"windup" and actor.duel != null
+        if windup and actor.duel.order == 0:
+            post = actor.global_position + Vector3.LEFT * 2.0
+        if windup and actor.duel.order == 2 and actor._remaining < 0.24:
+            Input.action_press("jump")
+            await driver.physics_frame
+            continue
+        Input.action_release("jump")
+        if not driver.steer_to(post, 0.12):
             await driver.physics_frame
             continue
         if now >= next_food_check and game.stats.health < 13.0 and game.stats.hunger < 18.0 and not is_instance_valid(intruder):
             next_food_check = now + 4700
             if await Rest._eat_once(driver) == 1:
-                print("NORMAL RECUPERAÇÃO bife pelo uso; hp=", game.stats.health, " fome=", game.stats.hunger)
+                print("ODRAN RECUPERAÇÃO bife pelo uso; hp=", game.stats.health, " fome=", game.stats.hunger)
             if not await _select_sword(driver):
                 break
             continue
-        if now >= attack_at + ATTACK_INTERVAL_MSEC and actor.phase == &"exposed":
+        if now >= attack_at + ATTACK_INTERVAL_MSEC:
             if not await _select_sword(driver):
                 break
             if not is_instance_valid(actor):
@@ -91,10 +100,10 @@ func fight(driver, actor: Node3D, region: Vector2i, anchor: Vector3, no_unexpect
                 await driver.press("attack")
                 if is_instance_valid(actor) and actor.hp < hp:
                     boss_strikes += 1
-                    print("NORMAL ODRAN golpe regular anterior=", hp, " atual=", actor.hp,
+                    print("ODRAN golpe regular anterior=", hp, " atual=", actor.hp,
                         " fase=", actor.phase, " pés=", game.player.global_position)
         await driver.physics_frame
-    print("NORMAL DUELO parou após espera máx=", FIGHT_BUDGET_MSEC, " morte=", game.stats.dead,
+    print("ODRAN DUELO parou após espera máx=", FIGHT_BUDGET_MSEC, " morte=", game.stats.dead,
         " chefe_hp=", actor.hp if is_instance_valid(actor) else -1.0, " jogador_hp=", game.stats.health,
         " fase=", actor.phase if is_instance_valid(actor) else &"ausente", " pés=", game.player.global_position)
     driver.stop_motion()

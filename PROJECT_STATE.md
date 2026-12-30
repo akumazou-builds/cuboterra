@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Caminho de Volta · 29/12/2026
+
+Partida em `22739b0`, branch local `dev/0.1.5`. A escolha de direção fica na sessão do diário, sem novos campos no save. A interface lê chave, vitórias e selos já registrados. A volta continua disponível após Odran. Ao chegar ao raio da praça definido em `trail.json`, o jogo avisa e desativa a seta.
+
+Os pontos da espiral, do atalho e da margem oeste ficam em `assets/living/descent.json`. As salas continuam vindo de `realms.json`, a arena de `bell_mine.json` e o destino de `trail.json`. `scripts/living/descent.gd` e `web/src/descent.js` escolhem o trecho mais próximo pela projeção em 3D. As duas rotas de saída ficam em memória. O diário usa a atualização periódica já existente. A rotação da seta acompanha a câmera a cada quadro.
+
+A travessia da seed 121126 está em `tools/check_gallery_route.gd`, `tools/check_living_realms.gd` e `web/tests/descent.test.mjs`. A seed 1557406479 e a remoção de metadados do Mundo Vivo ficam restritas ao mundo descartável do teste de campanha antiga. No Pacífico, a campanha antiga passou pelas sete vitórias e recarga com 129 verificações. [Resultados e limites](REGRESSAO_0.1.5_VOLTA.md).
+
 ## Impulso e mineração · 29/12/2026
 
 Base local `5a7acf0` em `dev/0.1.5`. Em `player_controller.gd`, o eixo X da picareta de `hand_tool_detail.gd` liga as pontas e Y segue o cabo. O perfil gira em Y na empunhadura e o braço e o pulso animam o impacto. A Web importa essa transformação por `tools/export_web_gear.gd` e anima os mesmos tempos em `equipment.js`. Em movimento, a velocidade de saída depende do embalo. As janelas de entrada expiram com voo, água, balão, montaria, atordoamento, teleporte ou perda de controle.

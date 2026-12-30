@@ -1,6 +1,7 @@
 extends "res://tools/check_bell.gd"
 ## Mesmo mundo de sobrevivência após o Brocaço. Troca de sala por teleporte
 ## para isolar streaming. Usa interação normal e dano acelerado na abertura.
+const Gallery = preload("res://tools/check_gallery_route.gd")
 const Realms = preload("res://scripts/living/realms.gd")
 const Rite = preload("res://scripts/core/odran_ritual_progress.gd")
 const NODES := ["dona_brota","vitral","barao","ferrum","ardelume","odran"]
@@ -101,4 +102,12 @@ func after_bell() -> void:
         await ticks(45)
         verify(Descent.read(game.meta)==[3,3,3,3,3,3,3],"Diário completo após recarga")
         verify(Rite.mask(game.meta)==63 and is_instance_valid(game.odran_encounter.restoration),"Pórtico persiste")
+        var trail = game.lantern_trail
+        root.get_node("Settings").auto_jump = true
+        game.player.set_physics_process(false)
+        trail._toggle_guide(true)
+        verify(trail.following and trail.returning,"Guia da vila disponível após Odran")
+        var back := await Gallery.walk(game,true)
+        verify(back and not trail.following and Rite.mask(game.meta)==63,"Do Jardim à praça a pé sem perder os selos")
+        game.player.set_physics_process(true)
     print("REALMS failures=",failures)

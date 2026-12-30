@@ -1,9 +1,15 @@
 # Próximos passos
 
+## Após Caminho de Volta
+
+1. Validar a ida e a volta com jogadores e observar os desvios em galerias modificadas, inclusive com pulo automático desligado.
+2. Medir os primeiros giros com horizonte de 256 chunks e a mineração em movimento. Separar tempos de geração, envio e descarte de malhas.
+3. Comparar em dois PCs o registro dos selos, as melhorias de ferramentas e a autoridade dos duelos.
+
 ## Após Impulso e mineração
 
 1. Conferir com jogadores o alcance da corrida, a leitura da ponta em FOVs extremos e o preço das melhorias de cobre.
-2. Revisar a descida do roteiro antigo `check_phase5_full_journey` na seed 1557406479 e separar sua entrada dos marcos atuais da Galeria Perdida.
+2. [x] Revisar a descida do roteiro antigo `check_phase5_full_journey` na seed 1557406479 e separar sua entrada dos marcos atuais da Galeria Perdida.
 3. Medir a mineração contínua em deslocamento e testar a replicação das melhorias antes de permitir a compra no multijogador.
 
 ## Após o Diário da Descida

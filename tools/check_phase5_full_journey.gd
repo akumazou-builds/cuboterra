@@ -123,6 +123,10 @@ func create_chain_world() -> bool:
     if world_id.is_empty():
         return false
     var meta: Dictionary = saves.load_meta(world_id)
+    # A rota, os seis IDs regionais e os checkpoints deste ensaio são CBT1.
+    # O acesso atual do Mundo Vivo é exercitado em check_gallery_route.
+    for flag in ["living_layout", "living_regions", "spawn"]:
+        meta.erase(flag)
     var bag := ChainInventory.new()
     # Kit fabricável, nenhuma concessão de chefe ou slot de troféu pré-semeado.
     bag.slots[0] = Stack.new(Ids.SWORD_IRON, 1)
@@ -141,7 +145,7 @@ func create_chain_world() -> bool:
         return false
     attach_chain_player()
     print("CHAIN KIT inicial legítimo: três espadas de ferro (1/4/5), 64 bifes (3), escudo na mão secundária, armadura de diamante; zero selos.")
-    return game.difficulty == chain_difficulty and not game.creative and not game.player.flying and game.world_id == world_id
+    return not game.world.living and game.difficulty == chain_difficulty and not game.creative and not game.player.flying and game.world_id == world_id
 
 
 func medium_safe_recovery() -> bool:
@@ -405,10 +409,7 @@ func opening_without_spend() -> bool:
 
 
 func duel_chain_odran() -> bool:
-    # Pacífico ainda força um controle positivo dentro da coroa e prova a
-    # abertura e o bloqueio. No Normal não planta o jogador sob dois ataques.
-    if chain_difficulty != 2:
-        return await late.fight(game, &"odran")
+    # As ordens e o anel são os mesmos nas duas dificuldades.
     var actor := palace_actor()
     if not is_instance_valid(actor) or actor != game.mobs.encounter_actor:
         return false
@@ -493,10 +494,8 @@ func full_chain() -> void:
 
 
 func run() -> void:
-    var data := OS.get_environment("XDG_DATA_HOME").simplify_path()
-    var user := ProjectSettings.globalize_path("user://").simplify_path()
-    if not data.begins_with("/tmp/") or not user.begins_with(data.trim_suffix("/") + "/"):
-        push_error("Use XDG_DATA_HOME novo sob /tmp; nunca use mundos reais.")
+    if not JourneySave.isolated_profile():
+        push_error("Use um perfil descartável para a jornada.")
         quit(1)
         return
     settings = root.get_node("Settings")

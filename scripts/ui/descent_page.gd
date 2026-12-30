@@ -27,7 +27,7 @@ func _bright(label: Label, color: Color) -> void:
     label.add_theme_color_override("font_color",color)
 
 
-func setup(states: Array, following: bool, toggle: Callable, close: Callable, creative: bool) -> void:
+func setup(states: Array, following: bool, toggle: Callable, close: Callable, creative: bool, returning := false) -> void:
     _creative = creative
     _states = states
     var goal := Book.next(states)
@@ -86,12 +86,17 @@ func setup(states: Array, following: bool, toggle: Callable, close: Callable, cr
     var foot := HBoxContainer.new()
     foot.add_theme_constant_override("separation",10)
     add_child(foot)
-    var track := UI.button(tr("Ocultar guia" if following else "Seguir objetivo")+"   ·   "+Book.boss(goal),0,40)
+    var track := UI.button(tr("Ocultar guia" if following and not returning else "Seguir objetivo")+"   ·   "+Book.boss(goal),0,40)
     track.name = "Track"
     track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     track.disabled = states[6]==3
     track.pressed.connect(toggle)
     foot.add_child(track)
+    var village := UI.button(tr("Ocultar volta" if returning else "Guia da vila"),160,40)
+    village.name = "Village"
+    village.tooltip_text = tr("Siga a saída da mina até a praça da vila.")
+    village.pressed.connect(toggle.bind(true))
+    foot.add_child(village)
     var back := UI.button(tr("Voltar"),146,40)
     back.pressed.connect(close)
     foot.add_child(back)

@@ -33,6 +33,7 @@ func fight(game: Node3D, key: StringName) -> bool:
         &"ferrum": won = await _ferrum(game, actor)
         &"ardelume": won = await _ardelume(game, actor)
         &"odran": won = await _driver.palace_duel(actor)
+    Input.action_release("jump")
     _driver.stop_motion()
     return won
 
@@ -56,7 +57,10 @@ func _won(game: Node3D, key: StringName) -> bool:
 
 func _swing(game: Node3D, actor: Node3D, height: float) -> bool:
     _driver.stop_motion()
-    _driver.look_at_point(actor.global_position + Vector3.UP * height)
+    var target := actor.global_position + Vector3.UP * height
+    if is_instance_valid(game.ferrum_encounter) and actor == game.ferrum_encounter.boss:
+        target = actor.duel.weak_center()
+    _driver.look_at_point(target)
     if not _driver.can_strike(actor):
         return false
     await _driver.press("attack")
@@ -128,14 +132,21 @@ func _strike_until_won(game: Node3D, actor: Node3D, key: StringName, aim_height:
             break
         var at: Vector3 = game.player.global_position
         var out_of_post := Vector2(at.x - anchor.x, at.z - anchor.z).length() > 0.43
-        var ready := Time.get_ticks_msec() >= old + 660
+        # A ressaca puxa para o lago. Continue atacando enquanto volta à margem.
+        var tide := key == &"barao"
+        if tide and game.player.body.on_floor:
+            Input.action_press("jump")
+        elif tide:
+            Input.action_release("jump")
+        var opportunity: bool = tide or actor.phase == &"exposed" or (key == &"ardelume" and actor.phase == &"windup")
+        var ready := Time.get_ticks_msec() >= old + (500 if key == &"ardelume" else 660)
         var attacked := false
         if ready:
             # Ameaça visível não é apagada nem atacada por API. Só gasta a
             # janela quando está perto, o chefe está fechado, ou o posto se perdeu.
             var hostile := Rest.visible_hostile(game, true)
             var close := is_instance_valid(hostile) and at.distance_to(hostile.global_position) <= 2.6
-            if is_instance_valid(hostile) and (close or out_of_post or actor.phase != &"exposed"):
+            if is_instance_valid(hostile) and (close or out_of_post or not opportunity):
                 _driver.stop_motion()
                 old = Time.get_ticks_msec()
                 var attacked_hostile := await Rest.repel(_driver, hostile)
@@ -143,10 +154,10 @@ func _strike_until_won(game: Node3D, actor: Node3D, key: StringName, aim_height:
                     hostile_hits += 1
                     print("CADEIA ", key, " revidou hostil natural pelo Input; total=", hostile_hits)
                 attacked = true
-            elif actor.phase == &"exposed" and not out_of_post:
-                old = Time.get_ticks_msec()
+            elif opportunity and (tide or not out_of_post):
                 var before: float = actor.hp
                 if await _swing(game, actor, aim_height):
+                    old = Time.get_ticks_msec()
                     attempts += 1
                     var damage: float = before - actor.hp if is_instance_valid(actor) else before
                     if damage > 0.0:
@@ -337,6 +348,15 @@ func _ardelume(game: Node3D, actor: Node3D) -> bool:
     if not _driver.result(await _driver.visit(ARD_DODGE, 0.16, 205) and _dry(game),
             "Ardelume: alcança o flanco seco, fora do leque, a pé"):
         return false
+    # Deixe passar um leque completo antes de testar a interrupção com dois golpes.
+    for tick in 480:
+        if not is_instance_valid(actor) or game.stats.dead:
+            return false
+        if tracks.outside and tracks.advances > 12 and actor.phase == &"exposed":
+            break
+        await _driver.physics_frame
+    print("CADEIA Ardelume avisos=", tracks.warnings, " passos=", tracks.advances,
+        " geometria=", tracks.geometry, " fora=", tracks.outside)
     if not _driver.result(await _finish(game, actor, &"ardelume", 0.78),
             "Ardelume vencido por ataques normais pela mira"):
         return false

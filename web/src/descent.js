@@ -1,3 +1,4 @@
+import trail from '../../assets/living/trail.json' with {type:'json'};
 import data from '../../assets/living/descent.json' with {type:'json'};
 import images from '../../assets/living/portraits.json' with {type:'json'};
 import mine from '../../assets/living/bell_mine.json' with {type:'json'};
@@ -37,18 +38,46 @@ export function destination(i,s){
 
 const center=([x,y,z])=>[x+.5,y,z+.5];
 const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+// Mesmos degraus e cotovelos nos dois sentidos. O desvio só abre após o Brocaço.
+function passage(bypass){
+    return bypass?[...data.approach,...data.bypass,...data.turns.slice(1)]:
+        [...data.approach,mine.arena,...data.turns];
+}
+function halls(count){
+    return map.halls.slice(0,count).flatMap(({at:[x,y,z]},j)=>
+        j===2?data.lakeBank:[[x,y,z+8],[x,y,z],[x,y,z-8]]);
+}
+const exits=[false,true].map(bypass=>[...passage(bypass),...halls(map.halls.length)].reverse().concat(data.plazaRoad));
+export function homeward(p,unlocked){
+    const bypass=unlocked&&(p[2]<-17||p[0]<-94||p[0]>-78);
+    return follow(p,exits[Number(bypass)],center(trail.home.at));
+}
+function homeHint([x,,z]){
+    if(z>0)return 'Siga para a praça';
+    if(x>-60)return 'Suba a espiral';
+    if(z<-145&&z>-173)return 'Contorne o lago';
+    if(z<-24)return 'Volte pelos salões';
+    return z<-18?'Atalho do sino':'Galeria Perdida';
+}
 export function waypoint(p,i,s){
     const goal=center(destination(i,s));
     const [x,y,z]=p;
-    if(x<-103&&z<-32&&y<40){
-        if(!i)return center(data.turns.at(-1));
-        return Math.abs(z-goal[2])<14?goal:[-111.5,goal[1],goal[2]];
+    if(!i){
+        if(x<-103&&z<-32&&y<40)return center(data.turns.at(-1));
+        if(x<-96&&z<-17)return center(data.turns[x<-102?1:0]);
+        return follow(p,s>1?[...data.approach,mine.arena]:data.approach,goal);
     }
-    if(!i&&x<-96&&z<-17)return center(data.turns[x<-102?1:0]);
-    const path=data.approach.slice();
-    if(i||s>0)path.push(mine.key);
-    if(i||s>1)path.push(mine.arena);
-    if(i)path.push(...data.turns);
+    let path=passage(x>-78||(z<-17&&z>-25)).concat(halls(i-1));
+    const [cx,cy,cz]=rooms[i].at;
+    if(i!==3&&Math.abs(z-goal[2])<6&&Math.abs(y-cy)<4)return goal;
+    if(z<goal[2]&&y<40){
+        path=halls(map.halls.length).filter(node=>node[2]<cz-12).reverse();
+        if(i===3)path.push(...data.lakeBank.slice(1).reverse());
+    }
+    if(i!==3&&Math.abs(goal[0]-cx-.5)>1)path.push([cx,cy,goal[2]-.5]);
+    return follow(p,path,goal);
+}
+function follow(p,path,goal){
     let best=Infinity,chosen=goal;
     for(let n=0;n<path.length;n++){
         const a=center(path[n]),b=path[n+1]?center(path[n+1]):goal;
@@ -58,15 +87,35 @@ export function waypoint(p,i,s){
         if(dist<=best){
             best=dist;
             chosen=t===0&&dist>25?a:b;
-            if(d2(p,b)<6.25)chosen=path[n+2]?center(path[n+2]):goal;
+            if(d2(p,b)<1.44)chosen=path[n+2]?center(path[n+2]):goal;
         }
     }
     return chosen;
 }
 
-export function descentPage(state,tr,close){
+function homeIcon(){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=16;
+    const ctx=canvas.getContext('2d');
+    data.homeIcon.forEach((row,y)=>[...row].forEach((key,x)=>{
+        if(data.ink[key]){
+            ctx.fillStyle='#'+data.ink[key];
+            ctx.fillRect(x,y,1,1);
+        }
+    }));
+    return canvas.toDataURL();
+}
+export function descentPage(state,tr,close,say){
     const $=id=>document.getElementById(id);
-    let tracking=false,at,goal=-1;
+    let tracking=false,returning=false,at,goal=-1,house;
+    function toggle(home){
+        tracking=!tracking||home!==returning;
+        returning=tracking&&home;
+        goal=-1;
+        at=null;
+        $('guide').hidden=true;
+        close();
+    }
     const portrait=i=>'data:image/png;base64,'+images[i];
     function draw(){
         const states=readDescent(state),next=nextObjective(states);
@@ -74,8 +123,11 @@ export function descentPage(state,tr,close){
         $('sealCount').textContent=tr('Selos')+'   '+count+' / 6';
         $('nextName').textContent=states[6]===3?tr('Pórtico restaurado'):tr('Próximo objetivo')+'  /  '+rooms[next].boss;
         $('trackGoal').disabled=states[6]===3;
-        $('trackGoal').textContent=tr(tracking?'Ocultar guia':'Seguir objetivo')+'   ·   '+rooms[next].boss;
-        $('trackGoal').onclick=()=>{tracking=!tracking;goal=-1;$('guide').hidden=true;close()};
+        $('trackGoal').textContent=tr(tracking&&!returning?'Ocultar guia':'Seguir objetivo')+'   ·   '+rooms[next].boss;
+        $('trackGoal').onclick=()=>toggle(false);
+        $('villageGuide').textContent=tr(returning?'Ocultar volta':'Guia da vila');
+        $('villageGuide').title=tr('Siga a saída da mina até a praça da vila.');
+        $('villageGuide').onclick=()=>toggle(true);
         function show(i){
             const s=states[i],[x,y,z]=destination(i,s);
             $('descent').style.setProperty('--tint','#'+page(i).tint);
@@ -101,13 +153,25 @@ export function descentPage(state,tr,close){
     function refresh(p){
         if(!tracking)return;
         const states=readDescent(state),i=nextObjective(states);
-        if(states[6]===3){tracking=false;$('guide').hidden=true;return}
-        if(goal!==i){goal=i;$('guideFace').src=portrait(i)}
-        at=waypoint(p,i,states[i]);
+        const arrived=returning&&d2(p,trail.home.at)<=trail.home.radius**2;
+        if(arrived||(!returning&&states[6]===3)){
+            tracking=returning=false;
+            $('guide').hidden=true;
+            if(arrived)say(tr('Você chegou à praça da vila.'));
+            return;
+        }
+        if(goal!==(returning?7:i)){
+            goal=returning?7:i;
+            $('guide').classList.toggle('homeward',returning);
+            $('guideFace').src=returning?(house??=homeIcon()):portrait(i);
+        }
+        at=returning?homeward(p,states[0]>=2):waypoint(p,i,states[i]);
         const dist=Math.round(Math.sqrt(d2(at,p)));
         $('guide').hidden=false;
-        $('direction').hidden=dist<=2;
-        const line='J  ·  '+rooms[i].boss+'   /   '+dist+' m\n'+tr(action(i,states[i]));
+        $('direction').hidden=dist<=1;
+        const title=returning?tr('Vila das Flores'):rooms[i].boss;
+        const hint=returning?homeHint(at):action(i,states[i]);
+        const line='J  ·  '+title+'   /   '+dist+' m\n'+tr(hint);
         if($('guideText').textContent!==line)$('guideText').textContent=line;
     }
     function rotate(camera){

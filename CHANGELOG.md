@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Caminho de Volta · 29/12/2026
+
+- O Diário da Descida ganhou um guia até a Vila das Flores. Funciona mesmo depois de restaurar o Jardim. A seta muda de cor, mostra a próxima curva e desaparece na chegada.
+- Os dois motores usam os degraus laterais ao lado da coluna na Galeria Perdida, o atalho do sino após a vitória, a margem do Lago do Silêncio e as entradas dos salões. Também é possível voltar de um salão mais fundo a um selo pendente.
+- O teste do mapa antigo recria a geração original e usa a mira dos duelos atuais. Os mapas jogáveis, a dificuldade e as regras dos chefes continuam as mesmas.
+
 ## 0.1.5 · Impulso e mineração · 29/12/2026
 
 - Picaretas têm empunhadura própria e um golpe de ponta. A preparação levanta o cabo, o impacto segue para a frente e a ponta recua antes de voltar ao repouso. A exportação do Godot fornece as malhas e os eixos à Web.

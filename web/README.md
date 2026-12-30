@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## Caminho de Volta
+
+Abra **J → Diário da Descida**. **Seguir objetivo** leva à chave, ao confronto ou ao selo pendente. **Guia da vila** usa a mesma sequência de salões no sentido da superfície. A casinha marca a volta e a mensagem de chegada confirma que você entrou na praça. Pressione **G** para visitar a Galeria Perdida e testar a subida.
+
+O navegador lê os pontos de passagem compartilhados de `assets/living/descent.json`. O teste `tests/descent.test.mjs` percorre o terreno gerado para a seed 121126 com os controles da Web, inclusive nos biomas de 64 chunks.
+
 ## Mineração e impulso
 
 Selecione uma ferramenta na barra e abra **E**. A linha **Encantar** mostra os próximos níveis e o custo em lingotes de cobre. O Criativo dispensa a cobrança. Passe o cursor sobre a ferramenta para consultar seus níveis. Também há receitas de machado e pá de madeira, pedra e ferro.

@@ -65,7 +65,7 @@ export function addTrail(stage,world,state,inv,ui){
     }
     const dialog=$('journal');
     const close=()=>{dialog.hidden=true;pause(false)};
-    const book=descentPage(state,tr,close);
+    const book=descentPage(state,tr,close,say);
     function tab(below){
         $('surfaceTab').textContent=tr('Rota das Lanternas');
         $('descentTab').textContent=tr('Diário da Descida');
@@ -73,7 +73,7 @@ export function addTrail(stage,world,state,inv,ui){
         $('descentTab').setAttribute('aria-pressed',String(below));
         dialog.querySelector('article').setAttribute('aria-labelledby',below?'descentTab':'trailTitle');
         $('surface').hidden=$('claim').hidden=below;
-        $('descent').hidden=$('trackGoal').hidden=!below;
+        $('descent').hidden=$('trackGoal').hidden=$('villageGuide').hidden=!below;
         if(below)book.draw();
     }
     $('surfaceTab').onclick=()=>tab(false);

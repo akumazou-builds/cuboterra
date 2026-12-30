@@ -1,5 +1,20 @@
 # Verificações da build
 
+## 0.1.5 · Caminho de Volta · 29/12/2026
+
+- [x] Seguir a seta em Sobrevivência da clareira até a chave e voltar à praça. Verificar o desligamento automático e a ausência de selos novos.
+- [x] Reabrir o Jardim restaurado, voltar a pé pelo atalho e conferir os seis selos.
+- [x] Percorrer a espiral e a margem do lago na Web com biomas de 32 e 64 chunks. Testar a volta a pedestais pendentes.
+- [x] Conferir troca, desligamento, salvamento e recarga no Edge, com perfil temporário.
+- [x] Separar o mapa antigo no teste da seed 1557406479 e repetir a entrada física na mina.
+- [x] Repetir Brisa, Impulso e a rota da galeria no pacote exportado, além de iniciar o executável.
+- [x] Medir as vistas de referência em OpenGL, Vulkan com ray query e Edge.
+- [x] Vencer os sete guardiões, registrar seis selos e reabrir o pórtico no teste do gerador antigo em Pacífico.
+- [ ] Repetir a campanha antiga completa em Normal com os encontros aleatórios.
+- [ ] Fazer uma travessia humana completa em dois computadores.
+
+[Registro da entrega](REGRESSAO_0.1.5_VOLTA.md)
+
 ## 0.1.5 · Impulso e mineração · 29/12/2026
 
 - [x] Verificar em mundos descartáveis caminhada, corrida com Ctrl, quatro blocos vazios, saída tardia, antecipação e sequência.

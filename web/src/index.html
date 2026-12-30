@@ -80,6 +80,10 @@ article button:hover{filter:brightness(1.2)}
 #journal #trackGoal{flex:3}
 #guide{position:absolute;right:24px;top:86px;display:flex;align-items:center;gap:12px;border:2px solid #987148;padding:7px 10px;background:#201a14eb;color:#ffefc9;pointer-events:none;font-size:14px;white-space:pre-line;line-height:1.55}
 #guideFace{width:46px}
+#guide.homeward{border-color:#6bbdae}
+.homeward #guideFace{image-rendering:pixelated}
+.homeward #direction{background:#84decb}
+#journal #villageGuide{flex:2}
 #direction{width:22px;height:26px;background:var(--gold);clip-path:polygon(50% 0%,100% 100%,50% 75%,0% 100%)}
 @media(max-width:580px){#journal article{padding:14px}#portraits{gap:2px}#portraits button{padding:1px}#encounter{grid-template-columns:1fr;gap:8px}#portrait{width:112px;justify-self:center}#guide{top:122px;right:14px}}
 #trailTitle{font-size:22px;white-space:pre-wrap;color:var(--gold)}
@@ -192,7 +196,7 @@ article :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </div>
 <div id="surface"><h1 id="trailTitle"></h1><div id="trailSites"></div><p id="trailNote" aria-live="polite"></p>
 </div>
-<footer><button id="trackGoal" hidden></button><button id="claim"></button><button id="trailBack"></button></footer></article></div>
+<footer><button id="trackGoal" hidden></button><button id="villageGuide" hidden></button><button id="claim"></button><button id="trailBack"></button></footer></article></div>
 <div id="market" hidden><article role="dialog" aria-labelledby="merchant">
 <header><h1 id="merchant"></h1><span id="rank"></span></header><p id="line" aria-live="polite"></p>
 <div id="deals"></div><footer><small>Estoque renovado ao amanhecer.</small><button id="chat">Conversar</button><button id="back">Voltar</button></footer>

@@ -17,6 +17,7 @@ var _journal: Window
 const Book = preload("res://scripts/living/descent.gd")
 const Page = preload("res://scripts/ui/descent_page.gd")
 var following := false
+var returning := false
 var _guide: PanelContainer
 var _caption: Label
 var _arrow: Polygon2D
@@ -167,7 +168,7 @@ func open() -> void:
     tabs.add_child(page)
     tabs.set_tab_title(1,tr("Diário da Descida"))
     var progress := Book.read(game.meta)
-    page.setup(progress,following,_toggle_guide,_close,game.creative)
+    page.setup(progress,following,_toggle_guide,_close,game.creative,returning)
     var pos: Vector3 = game.player.global_position
     tabs.current_tab = 1 if following or pos.y<50. else 0
     _journal.title = tabs.get_tab_title(tabs.current_tab)
@@ -225,8 +226,9 @@ func _close() -> void:
     game.set_gameplay(true)
 
 
-func _toggle_guide() -> void:
-    following = not following
+func _toggle_guide(to_village := false) -> void:
+    following = not following or returning != to_village
+    returning = following and to_village
     if following:
         _update_guide(game.player.global_position)
     elif is_instance_valid(_guide):
@@ -236,10 +238,14 @@ func _toggle_guide() -> void:
 
 func _update_guide(p: Vector3) -> void:
     var states := Book.read(game.meta)
-    if states[6]==3 or game.spectator:
+    var arrived: bool = returning and _near(p,DATA.home)
+    if arrived or (not returning and states[6]==3) or game.spectator:
         following = false
+        returning = false
         if is_instance_valid(_guide):
             _guide.hide()
+        if arrived:
+            game.hud.add_message(tr("Você chegou à praça da vila."),true)
         return
     if not is_instance_valid(_guide):
         _guide = PanelContainer.new()
@@ -252,6 +258,7 @@ func _update_guide(p: Vector3) -> void:
         _face = TextureRect.new()
         _face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         _face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        _face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
         _face.custom_minimum_size = Vector2(42,42)
         row.add_child(_face)
         _caption = UI.label("",14,UI.CREAM)
@@ -266,9 +273,18 @@ func _update_guide(p: Vector3) -> void:
         _arrow.position = Vector2(17,22)
         compass.add_child(_arrow)
     var index := Book.next(states)
-    _guide_target = Book.waypoint(p,index,states[index])
-    _face.texture = Book.portrait(index)
+    var title := Book.boss(index)
+    var hint := Book.action(index,states[index])
+    if returning:
+        _guide_target = Book.homeward(p,states[0]>=2,DATA.home.at)
+        _face.texture = Book.home_icon()
+        title = tr("Vila das Flores")
+        hint = Book.home_hint(_guide_target)
+    else:
+        _guide_target = Book.waypoint(p,index,states[index])
+        _face.texture = Book.portrait(index)
+    _arrow.color = UI.ACCENT if returning else UI.AMBER
     var distance := roundi(_guide_target.distance_to(p))
-    _arrow.visible = distance>2
-    _caption.text = "J   ·   "+Book.boss(index)+"   /   "+str(distance)+" m\n"+tr(Book.action(index,states[index]))
+    _arrow.visible = distance > 1
+    _caption.text = "J   ·   " + title + "   /   " + str(distance) + " m\n" + tr(hint)
     _guide.show()

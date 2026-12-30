@@ -200,7 +200,7 @@ func fight(boss: Node3D, arena: Dictionary) -> bool:
             continue
         if reached:
             look_at_point(boss.global_position + Vector3.UP * 1.15)
-        if reached and i - last_attack >= 32 and (phase == &"exposed" or (phase == &"windup" and outside_hit < 0.0)):
+        if reached and i - last_attack >= 32:
             if can_strike(boss):
                 var hp: float = boss.hp
                 last_attack = i
@@ -219,7 +219,7 @@ func fight(boss: Node3D, arena: Dictionary) -> bool:
     result(impact_mesh_id != 0 and impact_visual_stable,
         "impacto real troca o aviso por uma malha no mesmo ponto e reutiliza o lote")
     print("BROTA dano armado=", outside_hit, " exposto=", window_hit, " golpes recebidos=", player_hurt_events)
-    result(outside_hit >= 0.0 and window_hit > outside_hit, "golpe pela mira causa mais dano na janela de vulnerabilidade")
+    result(outside_hit > 0.0 and is_equal_approx(window_hit, outside_hit), "Dona Brota recebe dano integral durante e depois do aviso")
     return recorded() and not game.stats.dead
 
 

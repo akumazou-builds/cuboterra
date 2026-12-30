@@ -1998,3 +1998,13 @@ Ferramenta incompatível na mão ativa.	Incompatible tool in active hand.	Herram
 A ferramenta já tem nível igual ou superior.	The tool already has that level or higher.	La herramienta ya tiene ese nivel o uno superior.	工具已有相同或更高等级。
 Escolha um nível de 1 a %d.	Choose a level from 1 to %d.	Elige un nivel del 1 al %d.	请选择 1 至 %d 级。
 Uso: /enchant [@s] <protection|sharpness|feather_falling|efficiency|unbreaking|fortune> [nível]	Usage: /enchant [@s] <protection|sharpness|feather_falling|efficiency|unbreaking|fortune> [level]	Uso: /enchant [@s] <protection|sharpness|feather_falling|efficiency|unbreaking|fortune> [nivel]	用法：/enchant [@s] <protection|sharpness|feather_falling|efficiency|unbreaking|fortune> [等级]
+Guia da vila	Way home	Guía a la aldea	返回村庄
+Ocultar volta	Stop guiding	Ocultar regreso	隐藏回程
+Siga a saída da mina até a praça da vila.	Follow the mine exit to the village square.	Sigue la salida de la mina hasta la plaza de la aldea.	沿矿井出口返回村庄广场。
+Você chegou à praça da vila.	You reached the village square.	Has llegado a la plaza de la aldea.	已到达村庄广场。
+Siga para a praça	Head for the square	Ve hacia la plaza	前往广场
+Suba a espiral	Climb the spiral	Sube por la espiral	沿螺旋坡道向上
+Contorne o lago	Go around the lake	Rodea el lago	绕过湖泊
+Volte pelos salões	Back through the halls	Regresa por las salas	原路穿过大厅
+Atalho do sino	Bell shortcut	Atajo de la campana	钟楼捷径
+Galeria Perdida	Lost Gallery	Galería Perdida	失落矿廊

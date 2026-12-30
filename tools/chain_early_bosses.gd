@@ -316,7 +316,7 @@ static func _fight_vitral(d, actor: Node3D, cue: Dictionary) -> bool:
             started_inside = false
         previous = phase
         if d.steer_to(walking_to) and phase == &"exposed" and i - last_attack >= 40:
-            d.look_at_point(actor.global_position + Vector3.UP * 1.15)
+            d.look_at_point(actor.duel.weak_center())
             if d.can_strike(actor):
                 var hp: float = actor.hp
                 last_attack = i
