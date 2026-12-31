@@ -1,5 +1,10 @@
 # Verificações da build
 
+## 0.1.5 · Horizonte em blocos na Web
+
+- [x] Comparar com a paisagem da Brisa, testar biomas 32 e 64, extremos do horizonte, movimento pela borda, perfil descartável com toque, rotação do celular, recarga, inventário e F3 + A. [Medições](REGRESSAO_0.1.5_RELEVO.md).
+- [ ] Medir o Safari no aparelho físico.
+
 ## 0.1.5 · Farol da Sakura e pás de moinho · 31/12/2026
 
 - [x] Gerar a planta e o ícone, conferir o ID 439, receita unitária e montagem nas quatro orientações. Testar recarga com três, ativação com quatro, recusa da quinta e devolução.

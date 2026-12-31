@@ -1,5 +1,9 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Horizonte em blocos na Web
+
+O horizonte no celular e no navegador voltou a ter degraus, texturas do terreno e árvores. A distância ativa e o horizonte de 32 a 256 chunks continuam independentes. As novas malhas vêm da mesma seed. Basta reabrir a página para ver o resultado no seu mundo.
+
 ## 0.1.5 · Farol da Sakura e pás de moinho · 31/12/2026
 
 Na seed **121126**, visite o farol com **Alt + L** no Criativo do Godot, **L** no navegador ou **Viagens → Farol da Sakura** no celular. Entre pela porta junto às duas turbinas. Acione a alavanca de cobre à esquerda com o botão direito ou **Usar**. A luz da entrada indica se a linha está alimentada. A escada de madeira leva à lente. O feixe dá uma volta a cada 12 segundos enquanto a lâmpada superior recebe energia.

@@ -29,6 +29,7 @@ export function createStage(canvas,atlasImage,mask,options,mobile) {
     shared.canopy_map={value:canopy};
     const renderer=new T.WebGLRenderer({canvas,antialias:!mobile||options.quality>0,powerPreference:'high-performance'});
     shared.detailEnd={value:options.radius*16};
+    shared.activeChunk={value:new T.Vector2()};
     const scene=new T.Scene();
     // O terreno é estático. Evitar propagar uma transformação da raiz
     // para todas as seções em cada quadro.
@@ -154,7 +155,20 @@ export function createStage(canvas,atlasImage,mask,options,mobile) {
         atlas.image=image;
         atlas.needsUpdate=true;
     }
+    const landscape=new T.ShaderMaterial({uniforms:distant.uniforms,
+        defines:{LAND:1,DISTANT:1,HORIZON:1},
+        vertexShader:HORIZON_VERTEX,fragmentShader:atmosphere+FRAGMENT});
     let panorama,detailed=true,farEnd=512;
+    // A esfera de uma faixa longa inclui a câmera mesmo quando olhamos
+    // para o outro lado. Usar as caixas reais também no passe de reflexo.
+    const frustum=new T.Frustum(),vp=new T.Matrix4();
+    scene.onBeforeRender=(_renderer,_scene,viewCamera)=>{
+        if(!panorama?.visible)return;
+        frustum.setFromProjectionMatrix(vp.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));
+        for(const part of panorama.children){
+            part.visible=shared.depth.value<.999&&frustum.intersectsBox(part.userData.bounds);
+        }
+    };
     function configure(detail){
         detailed=detail;
         shared.detailEnd.value=options.radius*16;
@@ -172,57 +186,31 @@ export function createStage(canvas,atlasImage,mask,options,mobile) {
             camera.far=end+450;
             camera.updateProjectionMatrix();
         }
-        if(panorama){
-            const g=panorama.geometry;
-            g.attributes.position.array.set(data.points);
-            g.attributes.position.needsUpdate=true;
-            g.attributes.climate.array.set(data.climate);
-            g.attributes.climate.needsUpdate=true;
-            g.computeBoundingSphere();
-            return;
+        if(!panorama){
+            panorama=new T.Group();
+            panorama.visible=detailed;
+            scene.add(panorama);
         }
-        const {side,points}=data,geo=new T.BufferGeometry();
-        const index=new Uint32Array((side-1)**2*6);
-        let n=0;
-        for(let j=0;j<side-1;j++)for(let i=0;i<side-1;i++){
-            const a=j*side+i;
-            index[n++]=a;index[n++]=a+side;index[n++]=a+1;
-            index[n++]=a+1;index[n++]=a+side;index[n++]=a+side+1;
+        for(const mesh of panorama.children)mesh.geometry.dispose();
+        panorama.clear();
+        panorama.position.set(data.x,0,data.z);
+        for(const {faces,min,max} of data.parts){
+            if(!faces.length)continue;
+            const geo=new T.InstancedBufferGeometry();
+            geo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,1,1,0,0,1,0],3));
+            geo.setIndex([0,1,2,0,2,3]);
+            const buffer=new T.InstancedInterleavedBuffer(faces,8);
+            geo.setAttribute('baseTile',new T.InterleavedBufferAttribute(buffer,4,0));
+            geo.setAttribute('sizeFace',new T.InterleavedBufferAttribute(buffer,4,4));
+            geo.instanceCount=faces.length/8;
+            const box=new T.Box3(new T.Vector3(...min),new T.Vector3(...max));
+            const mesh=new T.Mesh(geo,landscape);
+            mesh.frustumCulled=false;
+            mesh.userData.bounds=box.expandByScalar(.15).translate(panorama.position);
+            mesh.renderOrder=1;
+            panorama.add(mesh);
         }
-        geo.setIndex(new T.BufferAttribute(index,1));
-        geo.setAttribute('position',new T.BufferAttribute(points,3));
-        geo.setAttribute('climate',new T.BufferAttribute(data.climate,1));
-        const mat=new T.ShaderMaterial({uniforms:shared,
-            vertexShader:`uniform float detailEnd;
-                varying vec3 wp;
-                attribute float climate;
-                varying vec3 biomeTint;
-                void main(){
-                    wp=position;
-                    biomeTint=climate==3.?vec3(.83,.71,.44):climate==5.?vec3(.87,.92,1.):
-                        climate==8.?vec3(.59,.45,.34):climate==2.?vec3(.13,.32,.15):vec3(.27,.48,.19);
-                    // Rebaixar a borda por baixo dos chunks detalhados.
-                    wp.y-=42.*(1.-smoothstep(max(2.,detailEnd-51.),detailEnd+14.,distance(wp.xz,cameraPosition.xz)));
-                    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
-                }`,
-            fragmentShader:atmosphere+`varying vec3 wp;
-                varying vec3 biomeTint;
-                void main(){
-                    vec3 ray=wp-cameraPosition;
-                    float dist=length(vec3(ray.x,clamp(ray.y,-96.,96.),ray.z));
-                    vec3 normal=normalize(cross(dFdx(wp),dFdy(wp)));
-                    float light=.78+.22*dot(normal,sun);
-                    vec3 ground=mix(biomeTint,vec3(.41,.36,.32),smoothstep(82.,126.,wp.y));
-                    ground=mix(ground,vec3(.93,.95,1.),smoothstep(126.,149.,wp.y));
-                    vec3 col=wp.y<56.94?vec3(.12,.47,.61):ground*light;
-                    col*=mix(.23,1.,day);
-                    float fog=mix(smoothstep(48.,horizonEnd,dist),1.,max(depth,waterline));
-                    gl_FragColor=vec4(mix(col,haze(normalize(ray)),fog),1.);
-                }`});
-        panorama=new T.Mesh(geo,mat);
-        panorama.visible=detailed;
-        panorama.renderOrder=1;
-        scene.add(panorama);
+        panorama.updateMatrixWorld(true);
     }
     return {renderer,scene,camera,atlas,add,remove,uniforms:shared,reflect,setAtlas,horizon,configure};
 }
@@ -297,6 +285,38 @@ void main(){
 }
 `;
 
+// O quadrado unitário percorre somente planos horizontais e verticais.
+// O mesmo círculo de chunks do mundo corta o miolo sem deformar o relevo.
+const HORIZON_VERTEX=`
+uniform float detailEnd;
+uniform vec2 activeChunk;
+attribute vec4 baseTile,sizeFace;
+varying vec3 wp;
+varying vec2 tileUV;
+varying float brightness,glow;
+flat varying float tile,covered;
+void main(){
+    vec3 origin=(modelMatrix*vec4(baseTile.xyz,1.)).xyz;
+    vec3 span=sizeFace.xyz;
+    vec2 delta=floor((origin.xz+span.xz*.5)/16.)-activeChunk;
+    float radius=detailEnd/16.;
+    if(dot(delta,delta)<=radius*radius){
+        gl_Position=vec4(2.,2.,2.,1.);
+        return;
+    }
+    float u=position.x,v=position.y,f=sizeFace.w;
+    vec3 corner=f==0.?vec3(u,0.,1.-v):
+                f==2.?vec3(u,v,1.):f==3.?vec3(1.-u,v,0.):
+                f==4.?vec3(1.,v,1.-u):vec3(0.,v,u);
+    wp=origin+span*corner;
+    tile=baseTile.w;
+    if(tile==27.)wp.y-=.125;
+    tileUV=vec2(u,1.-v)*(f==0.?span.xz:f<4.?span.xy:span.zy);
+    brightness=f==0.?1.:(f==2.?.886:f==3.?.737:f==4.?.694:.816)*mix(.84,1.,v);
+    glow=covered=0.;
+    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+}`;
+
 const FRAGMENT=/* glsl */`
 uniform sampler2D atlas;
 #ifdef WATER
@@ -323,7 +343,10 @@ void main(){
     vec3 direction=ray/max(.01,dist);
     float alpha=1.;
     vec3 col;
-    #ifdef WATER
+    #ifdef HORIZON
+    if(tile==27.){
+    #endif
+    #if defined(WATER) || defined(HORIZON)
         float t=wave && shader>.5 ? clock : 0.;
         vec2 px=floor(wp.xz*12.)/12.;
         float ripple=sin(px.x*1.26+t*1.2+sin(px.y*.9))*sin(px.y*3.3-t*.87);
@@ -335,16 +358,28 @@ void main(){
         col+=vec3(1.,.97,.85)*smoothstep(.92-.23*flash,1.,waves)*smoothstep(.32,.89,ripple)*(.39+flash);
         alpha=mix(.61,.90,fresnel);
         col*=mix(vec3(.18,.29,.47),vec3(1.),day);
+        #ifdef WATER
         if(reflectWater && abs(wp.y-56.875)<.01){
             vec4 clip=mirrorView*vec4(wp,1.);
             vec2 st=clip.xy/max(.001,clip.w)*.5+.5+vec2(.003,.009)*ripple;
             float edge=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
             col=mix(col,texture2D(mirrorMap,st).rgb,(.12+.56*fresnel)*smoothstep(.0,.07,edge));
         }
-    #else
+        #else
+        alpha=1.;
+        #endif
+    #endif
+    #ifdef HORIZON
+    }else{
+    #endif
+    #ifndef WATER
         float widthPx=float(textureSize(atlas,0).x);
         float cell=widthPx/16.;
-        vec2 uv=(vec2(mod(tile,16.),floor(tile/16.))*cell+.5+(cell-1.)*tileUV)/widthPx;
+        vec2 mappedUV=tileUV;
+        #ifdef HORIZON
+        mappedUV=fract(tileUV);
+        #endif
+        vec2 uv=(vec2(mod(tile,16.),floor(tile/16.))*cell+.5+(cell-1.)*mappedUV)/widthPx;
         float lod=clamp(log2(max(length(dFdx(tileUV)),length(dFdy(tileUV)))*(cell-1.))-.2,0.,log2(cell));
         vec4 tex=textureLod(atlas,uv,lod);
         #ifdef FLORA
@@ -391,6 +426,9 @@ void main(){
             float cap=(tile==47. || tile==44.) ? smoothstep(.46,.80,tex.g) : 0.;
             col=max(col,tex.rgb*(.36+.56*cap));
         }
+    #endif
+    #ifdef HORIZON
+    }
     #endif
     if(shader<.5)col=mix(col,vec3(dot(col,vec3(.299,.587,.114))),.11);
     if(shader>1.5)col=clamp((col-.42)*1.09+.43,0.,1.);

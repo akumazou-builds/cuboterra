@@ -1,5 +1,9 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Horizonte em blocos na Web
+
+O worker gera em web/src/horizon.js faces verticais e horizontais com as alturas, a cobertura e as raízes de web/src/terrain.js. A Web repete as texturas por bloco e junta topos no mesmo plano. As coordenadas da simulação cortam a área já detalhada. Os limites dos setores são calculados no worker. [Resultados e limites](REGRESSAO_0.1.5_RELEVO.md).
+
 ## 0.1.5 · Farol da Sakura e pás de moinho · 31/12/2026
 
 A receita da torre foi substituída. O item 439, Pá de moinho, conserva o ícone de atlas 366 com arte nova e pilha de oito. A bancada produz uma por vez. Instalações em suporte existente gravam [x, y, z, face, 2, quantidade, quantidade paga]. A última coluna impede obter peças grátis do Criativo. As linhas antigas de quatro e cinco campos continuam legíveis. A montagem usa as mesmas pás e folga da Vila das Flores.

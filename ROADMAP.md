@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Depois do horizonte em blocos
+
+Medir trocas de faixa em voo longo no Safari de um iPhone. Conferir silhuetas de árvores em biomas densos com a distância máxima e na transição entre vegetação simplificada e completa.
+
 ## Depois do Farol da Sakura
 
 1. Conferir a alavanca e a colocação de quatro pás em um iPhone físico, em retrato e paisagem.

@@ -1,5 +1,9 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Horizonte em blocos na Web
+
+- A Web e o iPhone agora usam faces horizontais e verticais em vez de uma superfície inclinada. Água, texturas e posição das árvores usam as regras do relevo próximo. O descarte de setores funciona também no reflexo.
+
 ## 0.1.5 · Farol da Sakura e pás de moinho · 31/12/2026
 
 - O farol passou a ter duas turbinas, duas baterias, chave de cobre, iluminação na entrada e na galeria, escada interna e uma lente motorizada. Desligar a alimentação interrompe a luz e o movimento.

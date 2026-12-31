@@ -22,9 +22,9 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
     function queueHorizon(){
         if(!chunksFar||waiting)return;
         const {x,z}=stage.camera.position;
-        if(hx!==undefined&&Math.max(Math.abs(hx-x),Math.abs(hz-z))<112)return;
+        if(hx!==undefined&&Math.max(Math.abs(hx-x),Math.abs(hz-z))<48)return;
         waiting=true;
-        worker.postMessage({type:'horizon',chunks:chunksFar,x:128*Math.round(x/128),z:128*Math.round(z/128)});
+        worker.postMessage({type:'horizon',chunks:chunksFar,radius,x:64*Math.round(x/64),z:64*Math.round(z/64)});
     }
     function setHorizon(chunks){
         const next=Math.min(256,Math.max(32,Math.round(Number(chunks)||32)));
@@ -76,6 +76,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
             return;
         }
         cx=x;cz=z;band=b;
+        stage.uniforms.activeChunk.value.set(cx,cz);
         queueHorizon();
         worker.postMessage({type:'trim',x,z,radius,cache});
         wanted=new Map();
@@ -99,7 +100,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
     worker.onmessage=({data})=>{
         if(data.type==='horizon'){
             waiting=false;
-            if(data.chunks===chunksFar){
+            if(data.chunks===chunksFar&&data.radius===radius){
                 hx=data.x;hz=data.z;
                 stage.horizon(data);
             }
@@ -164,6 +165,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
     function configure(settings){
         batch=[2,4,8][settings.pace];
         const changed=radius!==settings.radius||cache!==settings.cache;
+        if(radius!==settings.radius)hx=hz=undefined;
         radius=settings.radius;
         cache=settings.cache;
         if(changed&&cx!==undefined)update(stage.camera.position,stage.camera.rotation.y,true);

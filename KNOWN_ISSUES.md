@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## 0.1.5 · Horizonte em blocos na Web
+
+No horizonte, a copa é simplificada. A malha de superfície usa rocha onde o chunk completo pode ter um veio. As faixas mais distantes agrupam colunas e podem mudar de detalhe na aproximação. Os contadores do WebKit emulado não medem o FPS de um iPhone.
+
 ## 0.1.5 · Farol da Sakura e pás de moinho · 31/12/2026
 
 - O Godot usa a rede elétrica solo e o vento regional. A Web implementa os pontos de conexão da planta do farol e vento de 3 ou 5 unidades por turbina exposta. Repor um módulo no trajeto restaura a função da planta na Web. No Godot, um módulo colocado começa como condutor e pode exigir reconfiguração.

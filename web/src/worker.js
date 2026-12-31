@@ -1,4 +1,5 @@
-import { generate, MIN_Y, height, SEA, regionAt } from './terrain.js';
+import { generate, MIN_Y } from './terrain.js';
+import {voxelHorizon} from './horizon.js';
 import {columnLinks} from './section-visibility.js';
 import { mesh } from './mesh.js';
 import { key } from './blocks.js';
@@ -38,23 +39,9 @@ onmessage=({data})=>{
         return;
     }
     if(data.type==='horizon'){
-        // Grade fixa. Perto do jogador a amostra continua a cada oito
-        // blocos ou menos. Só o passo externo cresce com a distância.
-        const {chunks}=data, extent=chunks*16+128, step=Math.min(8,extent/144);
-        const side=289,points=new Float32Array(side*side*3),climate=new Uint8Array(side*side);
-        const offsets=Int32Array.from({length:side},(_,i)=>{
-            const n=i-144;
-            return Math.round(n*step+Math.sign(n)*Math.max(0,Math.abs(n)-48)*(extent-144*step)/96);
-        });
-        let at=0;
-        for(let j=0;j<side;j++)for(let i=0;i<side;i++){
-            const wx=x+offsets[i],wz=z+offsets[j];
-            climate[j*side+i]=regionAt(wx,wz,121126,biomeChunks);
-            points[at++]=wx;
-            points[at++]=Math.max(SEA+.875,height(wx,wz,121126,biomeChunks)+1);
-            points[at++]=wz;
-        }
-        postMessage({type:'horizon',x,z,points,side,chunks,climate},[points.buffer,climate.buffer]);
+        const {chunks,radius}=data;
+        const parts=voxelHorizon(x,z,chunks,biomeChunks,radius);
+        postMessage({type:'horizon',x,z,parts,chunks,radius},parts.map(a=>a.faces.buffer));
         return;
     }
     if (data.type==='trim') {

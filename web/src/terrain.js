@@ -344,13 +344,15 @@ function tree(blocks, top, X, Z, y, h, trunk) {
     if (cherry) disk(-dx, high + 2, -dz, 1);
 }
 
-function forest(blocks, top, x0, z0, seed, chunks) {
-    // Galho de três blocos mais dois de copa.
-    for (let gz = Math.floor((z0 - 5) / 6); gz <= Math.floor((z0 + 20) / 6); gz++) {
-        for (let gx = Math.floor((x0 - 5) / 6); gx <= Math.floor((x0 + 20) / 6); gx++) {
+// A paisagem distante usa as mesmas raízes e espécies dos chunks ativos.
+export function forestRoots(x0, z0, seed, chunks, emit, margin=5) {
+    // Galho de três blocos mais dois de copa. No horizonte basta a raiz.
+    const end=15+margin;
+    for (let gz = Math.floor((z0 - margin) / 6); gz <= Math.floor((z0 + end) / 6); gz++) {
+        for (let gx = Math.floor((x0 - margin) / 6); gx <= Math.floor((x0 + end) / 6); gx++) {
             const h = hash(gx, gz, seed + 97);
             const x = gx * 6 + 1 + (h & 3), z = gz * 6 + 1 + ((h >>> 2) & 3);
-            if (x < x0 - 5 || x > x0 + 20 || z < z0 - 5 || z > z0 + 20) continue;
+            if (x < x0 - margin || x > x0 + end || z < z0 - margin || z > z0 + end) continue;
             if (inSquare(x,z,4)) continue;
             if (Math.abs(x - 20) <= 7 && Math.abs(z + 8) <= 7) continue;
             const dx = Math.abs(x - 8);
@@ -370,7 +372,7 @@ function forest(blocks, top, x0, z0, seed, chunks) {
                 pine=biome===SNOWY || (biome===DENSE && (h&4)!==0);
                 cherry=biome===CHERRY;
             }
-            tree(blocks, top, x - x0, z - z0, y, h, pine ? PINE : cherry ? CHERRY_LOG : OAK);
+            emit(x, z, y, h, pine ? PINE : cherry ? CHERRY_LOG : OAK);
         }
     }
 }
@@ -451,6 +453,14 @@ function structures(blocks, top, x0, z0) {
     }
 }
 
+export function surfaceBlock(x,z,y,seed,biome,cliff=isCliff(x,z,y,seed)){
+    if(y<=SEA+1)return y<SEA-3?GRAVEL:SAND;
+    if(biome===DESERT)return SAND;
+    if(biome===SNOWY||y>111)return SNOW;
+    return cliff?STONE:GRASS;
+}
+const isCliff=(x,z,y,seed)=>y>89&&Math.abs(noise(x,z,19,seed+9))<.42;
+
 export function generate(cx, cz, seed = DEFAULT_SEED, chunks=0) {
     const biome=regionAt(cx*16,cz*16,seed,chunks);
     const x0 = cx * 16, z0 = cz * 16;
@@ -471,9 +481,8 @@ export function generate(cx, cz, seed = DEFAULT_SEED, chunks=0) {
         const surface = (y - MIN_Y) * 256 + c;
         for (let Y = low + 1; Y < y; Y++) blocks[(Y - MIN_Y) * 256 + c] = STONE;
         const shore = y <= SEA + 1;
-        const cliff = y > 89 && Math.abs(noise(x, z, 19, seed + 9)) < 0.42;
-        blocks[surface] = shore ? (y < SEA - 3 ? GRAVEL : SAND)
-            : biome===DESERT ? SAND : biome===SNOWY || y > 111 ? SNOW : cliff ? STONE : GRASS;
+        const cliff=isCliff(x,z,y,seed);
+        blocks[surface] = surfaceBlock(x,z,y,seed,biome,cliff);
         if (!cliff && y <= 111) {
             blocks[surface - 256] = blocks[surface - 512] = shore || biome===DESERT ? SAND : DIRT;
         }
@@ -495,7 +504,7 @@ export function generate(cx, cz, seed = DEFAULT_SEED, chunks=0) {
         }
     }
     veins(blocks, x0, z0, seed, high);
-    forest(blocks, top, x0, z0, seed, chunks);
+    forestRoots(x0,z0,seed,chunks,(x,z,y,h,trunk)=>tree(blocks,top,x-x0,z-z0,y,h,trunk));
     structures(blocks, top, x0, z0);
     const plan=plans.get(cx+','+cz);
     if (plan) {

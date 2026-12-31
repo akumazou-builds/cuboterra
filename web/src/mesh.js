@@ -14,7 +14,7 @@ const faces = [
     [0,0,0, 1,0,1, 1,1,1, 0,1,0]
 ];
 const shade = [255,138,226,188,177,208,241,241];
-function tile(id,face) {
+export function tile(id,face) {
     if (id===1) return face===0 ? 0 : face===1 ? 2 : 1;
     if (id===6 && face>1) return 7;
     if (id>=25 && id<=27 && face>1) return tiles[id]+1;
