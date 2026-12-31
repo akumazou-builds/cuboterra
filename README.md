@@ -1,5 +1,9 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Água corrente e geração hidráulica
+
+Uma fonte pode se recompor quando tem duas fontes vizinhas na mesma altura e apoio sólido ou de água parada abaixo. Retire o bloco que interrompe uma piscina ou rio e espere os passos de simulação. O sólido não é apagado pela água. Com uma única fonte, a corrente tem alcance limitado e pode drenar quando sua alimentação for retirada. A hidrelétrica necessita de água em movimento em uma das faces; água parada não gera energia. [Testes e limites](REGRESSAO_0.1.5_AGUA_HIDRO.md).
+
 ## 0.1.5 · Eletricidade
 
 Na bancada, alinhe de cima para baixo **lingote de cobre, vidro e lingote de ferro** para obter dois módulos elétricos. No Criativo, procure o módulo na mochila. Monte uma fileira de quatro blocos tocando pelas faces. Mire com a mão vazia e use o botão direito ou **Usar** no celular.

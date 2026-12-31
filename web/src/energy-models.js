@@ -7,12 +7,12 @@ const halfPi=Math.PI/2;
 function extend(parts,bits,axis,sign){
     for(const bit of bits){const b=bit.slice();b[axis]*=sign;parts.push(b)}
 }
-function shell(role,value,mask){
+function shell(role,value,mask,preferredFace=-1){
     const parts=[];
     let front=-1;
     for(let i=0;i<4;i++){
         if(mask&(1<<i))continue;
-        if(front<0)front=i;
+        if(front<0||i===preferredFace)front=i;
         const face=art.panels[role].slice();
         if(!role){
             if(value===2)face.push(...art.breaker);else face.push(art.wire[value]);
@@ -64,10 +64,18 @@ export function energyModels(model,world,grid){
                 if(id!==0&&id!==23)mask|=1<<i;
             }
             const value=row[5]?2:role===2?Math.ceil(charge/2):role===3?+(world.block(x,y,z)===255):+(!role&&!!(generation||reserve));
-            const signature=role*1024+value*64+mask;
+            // Alinha a roda com a corrente lateral que realmente a move.
+            // Se houver somente uma queda vertical, conserva a face livre
+            // original. Trocas de tomada precisam atualizar a posição da roda.
+            let face=-1;
+            if(role===4){
+                const wet=grid.intakes.get(k)||0;
+                for(let i=0;i<4;i++)if(wet&(1<<i)&&!(mask&(1<<i))){face=i;break}
+            }
+            const signature=(role*1024+value*64+mask)*5+face+1;
             if(views.get(k)?.signature!==signature){
                 remove(k);
-                const {parts,front}=shell(role,value,mask);
+                const {parts,front}=shell(role,value,mask,face);
                 const body=parts.length?model(parts,x+.5,y+.5,z+.5,!(role===3&&value)):null;
                 let rotor=null;
                 if(role===1&&!(mask&16))rotor=model(tower.turbine,x+.5,y+1,z+.5,true);

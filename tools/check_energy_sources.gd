@@ -73,9 +73,26 @@ func run() -> void:
     check(w.set_block(intake.x, intake.y, intake.z, Ids.WATER), "fonte parada junto à turbina")
     await process_frame
     check(w.get_block(hydro_lamp.x, hydro_lamp.y, hydro_lamp.z) == Ids.ENERGY_MODULE, "fonte parada não gera")
-    check(w.set_block(intake.x, intake.y, intake.z, Ids.FLOW_FIRST), "água corrente na face do chunk vizinho")
+    # O mundo está pausado (processo desligado); um fluxo sem origem pode
+    # sobrar por um tick, mas não deve fingir geração de energia.
+    check(w.set_block(intake.x, intake.y, intake.z, Ids.FLOW_FIRST), "fluxo isolado na face do chunk vizinho")
+    await process_frame
+    check(w.get_block(hydro_lamp.x, hydro_lamp.y, hydro_lamp.z) == Ids.ENERGY_MODULE, "fluxo isolado não gera energia")
+    var upstream := intake + Vector3i.RIGHT
+    check(w.set_block(upstream.x, upstream.y - 1, upstream.z, Ids.STONE), "fundo do canal de entrada")
+    check(w.set_block(upstream.x, upstream.y, upstream.z, Ids.WATER), "fonte realmente alimenta o fluxo")
     await process_frame
     check(w.get_block(hydro_lamp.x, hydro_lamp.y, hydro_lamp.z) == Ids.ENERGY_LIT, "corrente liga turbina")
+    check(system.output_at(hydro) == Grid.MAX_HYDRO_OUTPUT, "geração preserva 4 unidades/s")
+    var rotor: Node3D = system._models.views[hydro].rotor
+    check(rotor != null and rotor.position.x > .6 and absf(rotor.position.z) < .1, "roda vira para a água e não para a primeira face livre")
+    check(w.set_block(upstream.x, upstream.y, upstream.z, Ids.STONE), "barragem erguida atrás da tomada")
+    await process_frame
+    check(w.get_block(intake.x, intake.y, intake.z) == Ids.FLOW_FIRST, "a água residual ainda está no voxel da tomada")
+    check(w.get_block(hydro_lamp.x, hydro_lamp.y, hydro_lamp.z) == Ids.ENERGY_MODULE, "barragem corta energia sem esperar drenar tudo")
+    check(w.set_block(upstream.x, upstream.y, upstream.z, Ids.WATER), "barragem aberta restaura alimentação")
+    await process_frame
+    check(w.get_block(hydro_lamp.x, hydro_lamp.y, hydro_lamp.z) == Ids.ENERGY_LIT, "reabrir a entrada restaura a corrente por evento")
     w.chunks[Vector2i(1, 0)].simulating = false
     w.simulation_deactivated.emit(Vector2i(1, 0))
     await process_frame
@@ -84,6 +101,23 @@ func run() -> void:
     w.simulation_activated.emit(Vector2i(1, 0))
     await process_frame
     check(w.get_block(hydro_lamp.x, hydro_lamp.y, hydro_lamp.z) == Ids.ENERGY_LIT, "reativar chunk restaura a corrente")
+    check(w.set_block(intake.x, intake.y - 1, intake.z, Ids.STONE), "fundo sustenta a fonte ao lado da roda")
+    check(w.set_block(intake.x, intake.y, intake.z, Ids.WATER), "tomada passa a ser uma fonte")
+    check(w.set_block(upstream.x, upstream.y, upstream.z, Ids.FLOW_FIRST), "fonte escoa para o canal vizinho")
+    await process_frame
+    check(system.output_at(hydro) == Grid.MAX_HYDRO_OUTPUT, "fonte que realmente escoa também alimenta a roda")
+    check(w.set_block(upstream.x, upstream.y, upstream.z, Ids.STONE), "canal vizinho fechado")
+    await process_frame
+    check(system.output_at(hydro) == 0, "fonte estagnada volta a zero")
+    check(w.set_block(intake.x, intake.y, intake.z, Ids.FLOW_FALLING), "queda no canal")
+    await process_frame
+    check(system.output_at(hydro) == 0, "queda residual sem alimentação não gera")
+    check(w.set_block(intake.x, intake.y + 1, intake.z, Ids.WATER), "queda alimentada por cima")
+    await process_frame
+    check(system.output_at(hydro) == Grid.MAX_HYDRO_OUTPUT, "queda verdadeira gera ao atingir o fundo")
+    check(w.set_block(intake.x, intake.y + 1, intake.z, Ids.STONE), "queda interrompida por uma barragem superior")
+    await process_frame
+    check(system.output_at(hydro) == 0, "queda interrompida desliga por evento")
     check(not system.is_ticking(), "circuitos sem armazenamento pendente não mantêm timer")
     system.queue_free()
     weather.queue_free()

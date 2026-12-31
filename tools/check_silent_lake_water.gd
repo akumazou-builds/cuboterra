@@ -326,9 +326,20 @@ func check_water_activation(divider: Dictionary) -> void:
     var breach := find_breach()
     if check(breach.y >= 0 and replay.set_block(breach.x, breach.y, breach.z, Ids.AIR),
             "controle em memória remove uma parede realmente adjacente à fonte firme"):
+        # O canto quebrado pode tocar duas fontes de água parada. No volume
+        # profundo a fonte renasce se houver suporte; uma vertente única
+        # mantém o fluxo parcial. A verificação de contenção continua separada.
+        var source_count := 0
+        for side: Vector3i in DIRS:
+            var p := breach + side
+            if replay.get_block(p.x, p.y, p.z) == Ids.WATER:
+                source_count += 1
+        var support: int = replay.get_block(breach.x, breach.y - 1, breach.z)
+        var regenerates := source_count >= 2 and (support == Ids.WATER or Blocks.is_solid_block(support))
         var control := drain(replay)
-        check(control.x >= 1 and control.y > 0 and Ids.is_flowing_water(replay.get_block(breach.x, breach.y, breach.z)),
-            "mesma rotina reage à abertura: teste de contenção não passou com o fluido desligado")
+        var filled: int = replay.get_block(breach.x, breach.y, breach.z)
+        check(control.x >= 1 and control.y > 0 and (filled == Ids.WATER if regenerates else Ids.is_flowing_water(filled)),
+            "mesma rotina reage à abertura (fonte regenerada quando aplicável, fluxo parcial caso contrário)")
     replay.free()
     print("FLUIDO retomadas-primeiro=", early.z, " retomadas-vizinho=", late.z, " retomadas-replay=", after_load.z)
 

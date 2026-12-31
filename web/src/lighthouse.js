@@ -66,8 +66,15 @@ export function lighthouse(stage,world,state,model,ui){
         const advance=elapsed>=1;
         if(advance)elapsed%=1;
         const tower=!!world.chunkAt(78,35)?.blocks;
-        if(last!==world.revision){
+        // A fila de restauração pode continuar sem editar nenhum bloco
+        // (por exemplo, 96 registros secos num save antigo). Não a deixe
+        // depender de uma revisão do terreno para completar.
+        const waterWork=last!==world.revision||water.pending;
+        if(waterWork){
             if(water.update())dirty=true;
+            if(grid.waterChanged(water.current))dirty=true;
+        }
+        if(last!==world.revision){
             const modules=tower?plan.nodes.map(([x,y,z])=>+module(world.block(x,y,z))).join(''):'';
             if(present!==modules){
                 if(tower)updateCables();
@@ -81,7 +88,7 @@ export function lighthouse(stage,world,state,model,ui){
             last=world.revision;
         }
         if(advance||dirty||grid.dirty){
-            on=grid.settle(advance,wind,water.flow);
+            on=grid.settle(advance,wind,water.current);
             views.sync();
             dirty=false;
             lens.visible=tower&&module(world.block(...plan.lamp));

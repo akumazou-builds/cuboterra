@@ -9,6 +9,18 @@ const storage=plan.nodes.filter(r=>r[3]===2).map(key);
 const capacity=12,limit=128-installed.size;
 const active=(world,x,z)=>!world.chunkAt||!!world.chunkAt(x,z)?.blocks;
 const roles=['Condutor','Eólica','Bateria','Lâmpada','Hidrelétrica'];
+
+// O rotor só aproveita células correntes reais nas seis faces. Uma fonte
+// estável (inclusive em rios naturais), água distante e o cache de um
+// chunk descarregado não podem fornecer energia.
+export function hydraulicIntakes(world,x,y,z,flow){
+    let mask=0;
+    for(let i=0;i<faces.length;i++){
+        const [dx,dy,dz]=faces[i],a=x+dx,b=y+dy,c=z+dz;
+        if(active(world,a,c)&&flow?.has([a,b,c].join(','))&&world.block(a,b,c)===23)mask|=1<<i;
+    }
+    return mask;
+}
 export function validEnergy(rows,edits){
     if(!Array.isArray(rows)||rows.length>limit)return false;
     const seen=new Set(installed);
@@ -24,10 +36,11 @@ export function validEnergy(rows,edits){
 
 // As baterias do farol conservam o formato antigo do save. O balanço usa
 // uma única lista para ambos, inclusive quando há ramais feitos pelo jogador.
-export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=new Set()){
+export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=new Set(),intakes=null){
     const nodes=new Map(),changes=[],tower=state.lighthouse;
     outputs?.clear();
     status?.clear();
+    intakes?.clear();
     for(const row of [...plan.nodes,...(state.energy||[])]){
         const [x,y,z,role]=row,k=key(row);
         if(!active(world,x,z))continue;
@@ -62,7 +75,11 @@ export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=
                 for(let h=y+1;h<=511;h++)if(solid(world.block(x,h,z))){sky=false;break}
                 if(sky)output=typeof wind==='function'?wind(x,z):wind;
             }
-            if(role===4&&faces.some(([a,b,c])=>flow.has([x+a,y+b,z+c].join(','))&&world.block(x+a,y+b,z+c)===23))output=4;
+            if(role===4){
+                const mask=hydraulicIntakes(world,x,y,z,flow);
+                intakes?.set(key(row),mask);
+                if(mask)output=4;
+            }
             if(role===1||role===4)outputs?.set(key(row),output);
             generation+=output;
             if(role===2)batteries.push(row);
@@ -90,7 +107,7 @@ export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=
 }
 
 export function circuits(world,state,ui){
-    const statuses=new Map(),outputs=new Map();
+    const statuses=new Map(),outputs=new Map(),intakes=new Map();
     const rows=state.energy??=[];
     const players=new Map(rows.map(r=>[key(r),r]));
     const canPlace=pos=>installed.has(key(pos))||players.size<limit;
@@ -139,14 +156,29 @@ export function circuits(world,state,ui){
         const label=ui.tr(roles[role])+(role===2?' '+s.row[4]+'/12':outputs.has(k)?' '+outputs.get(k)+'/s':'');
         return label+' · +'+s.generation+' −'+s.demand+'/s'+(s.max&&(role!==2||s.max>capacity)?' · '+s.reserve+'/'+s.max:'');
     }
-    return {outputs,statuses,canPlace,placed,removed,cycle,toggle,describe,
+    // Chamado só quando a revisão do mundo muda. Compara as tomadas dos
+    // módulos ativos, mesmo quando o balde ou a colocação de bloco já
+    // atualizou waterworks antes deste quadro. Não faz varredura do terreno.
+    function waterChanged(flow){
+        for(const [k,old] of intakes){
+            const {row}=statuses.get(k)||{};
+            if(!row||!active(world,row[0],row[2])||!moduleAt(world.block(...row.slice(0,3)))||
+                hydraulicIntakes(world,row[0],row[1],row[2],flow)!==old){
+                dirty=true;
+                return true;
+            }
+        }
+        return false;
+    }
+    return {outputs,statuses,intakes,canPlace,placed,removed,cycle,toggle,describe,waterChanged,
         get dirty(){return dirty},settle(advance,wind,flow){
             dirty=false;
             if(!rows.length&&!active(world,78,35)){
                 statuses.clear();
                 outputs.clear();
+                intakes.clear();
                 return false;
             }
-            return supply(world,state,advance,wind,outputs,statuses,flow);
+            return supply(world,state,advance,wind,outputs,statuses,flow,intakes);
         }};
 }

@@ -1,5 +1,9 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Água corrente e geração hidráulica
+
+Base 1ae8669. No Godot, o simulador existente recupera fontes com dois vizinhos-fonte e apoio sólido ou de água parada. Quedas isoladas continuam sendo corrente, não fonte. A fila e os índices de retomada preservam o alcance de sete passos e evitam varreduras globais. A rede elétrica indexa somente as pequenas vizinhanças das tomadas, e o rotor acompanha a face horizontal alimentada. Nenhuma mudança de ID ou formato de save nativo. A Web recebe notificação local de edições/chunks, raízes naturais/promovidas opcionais nos saves e processamento limitado a 96 edições por passagem; o medidor consulta corrente alimentada, distinta da lista de fluxo usada pelo balde. [Regressão](REGRESSAO_0.1.5_AGUA_HIDRO.md).
+
 ## 0.1.5 · Eletricidade · 31/12/2026
 
 Godot e a aplicação Web única para PC e iPhone receberam carcaças distintas, chave de cobre e leitura da rede pela mira. As baterias e o medidor usam a carga do circuito. Na Web, os módulos livres e a torre pertencem ao mesmo grafo. Água despejada passa pelo canal e pode acionar a turbina. A geração do mundo e o horizonte permanecem como na revisão 6471015.

@@ -1,5 +1,11 @@
 # Verificações da build
 
+## 0.1.5 · Água corrente e geração hidráulica
+
+- Executar tools/check_water_hydro_regression.gd, tools/check_water_rivers.gd, tools/check_silent_lake_water.gd, tools/check_energy_sources.gd e tools/check_energy_grid.gd em perfil temporário.
+- Na Web, executar node --test tests/*.test.mjs dentro de web e recompilar os HTML PC e iPhone; conferir igualdade de arquivos. Validar barragem, duas fontes, água parada, divisão de chunk e recarga antes de publicar.
+- [Resultados](REGRESSAO_0.1.5_AGUA_HIDRO.md).
+
 ## Eletricidade da 0.1.5
 
 - Conferir na exportação os JSON de energia e do farol, a leitura do medidor e a aparência das cinco funções.

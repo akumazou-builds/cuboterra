@@ -45,6 +45,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
         return true;
     }
     const chunks=new Map(), pending=new Set(), dirty=new Set();
+    const editListeners=new Set(),chunkListeners=new Set();
     let wanted=new Map(), queue=[], cx,cz,band,heading,revision=0;
     function remove(ch) {
         if(ch.group){sight.remove(ch);stage.remove(ch.group)}
@@ -121,6 +122,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
                     chunks.set(k,column);
                     sight.add(column);
                     revision++;
+                    for(const fn of chunkListeners)fn(x,z);
                 } else {
                     if(chunks.get(k)?.blocks)revision++;
                     regions.update(data,true);
@@ -145,11 +147,13 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
         for(const [x,y,z] of changes){
             if(y<=MIN_Y||y>MAX_Y||!chunkAt(x,z)?.blocks||block(x,y,z)===28)return false;
         }
-        const items=[];
+        const items=[],events=[];
         for(const [x,y,z,id,axis=0] of changes){
             const ch=chunkAt(x,z);
             const index=blockIndex(x,y,z,MIN_Y);
+            const previous=ch.blocks[index];
             ch.blocks[index]=id;
+            if(previous!==id)events.push([x,y,z,id,previous]);
             const pos=[x,y,z].join(',');
             if(axis)axes.set(pos,axis);else axes.delete(pos);
             edits.set(pos,id);
@@ -163,6 +167,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
         revision++;
         worker.postMessage({type:'edits',items});
         update(stage.camera.position,stage.camera.rotation.y,true);
+        if(events.length)for(const fn of editListeners)fn(events);
         return true;
     }
     function configure(settings){
@@ -173,6 +178,6 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
         cache=settings.cache;
         if(changed&&cx!==undefined)update(stage.camera.position,stage.camera.rotation.y,true);
     }
-    return {edits,axes,sight,reload,get reloads(){return reloads},configure,setHorizon,chunkAt,block,edit,editBatch,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
+    return {edits,axes,sight,reload,onEdit(fn){editListeners.add(fn)},onChunk(fn){chunkListeners.add(fn)},get reloads(){return reloads},configure,setHorizon,chunkAt,block,edit,editBatch,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
         get total(){return wanted.size},get count(){return chunks.size},get ready(){return regions.empty && !pending.size && !queue.length && wanted.size>0 && chunks.size===wanted.size}};
 }

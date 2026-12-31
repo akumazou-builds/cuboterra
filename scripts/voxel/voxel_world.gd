@@ -1817,20 +1817,31 @@ func _update_water_cell(pos: Vector3i) -> void:
     if (current == Ids.SLAB or current == Ids.ENERGY_MODULE) \
             and (not water_wash_wire.is_valid() or not water_wash_wire.call(pos, current)):
         return
-    if Ids.is_water(_water_block(pos + Vector3i.UP)):
-        set_block(pos.x, pos.y, pos.z, Ids.FLOW_FALLING)
-        return
     var best: int = Ids.FLOW_LAST - Ids.FLOW_FIRST + 2
     var missing_neighbor: bool = false
+    var sources := 0
     for direction: Vector2i in DIRS4:
         var neighbor: Vector3i = pos + Vector3i(direction.x, 0, direction.y)
         var neighbor_id: int = _water_block(neighbor)
         if neighbor_id < 0:
             missing_neighbor = true
         elif Ids.is_water(neighbor_id):
+            if neighbor_id == Ids.WATER:
+                sources += 1
+            # Uma coluna de água parada também sustenta o rio no nível acima.
+            # Antes, só o fundo sólido permitia fluxo lateral, deixando buracos.
             var support: int = _water_block(neighbor + Vector3i.DOWN)
-            if BlockDB.is_solid_block(support):
+            if Chunk.water_support(support):
                 best = mini(best, Ids.water_distance(neighbor_id) + 1)
+    # Duas fontes reais e suporte no destino regeneram a fonte, inclusive
+    # dentro de rios profundos. Não promover corrente/queda a fonte por si só.
+    # A regeneração vem antes da queda para restaurar o volume de baixo para cima.
+    if sources >= 2 and Chunk.water_support(_water_block(pos + Vector3i.DOWN)):
+        set_block(pos.x, pos.y, pos.z, Ids.WATER)
+        return
+    if Ids.is_water(_water_block(pos + Vector3i.UP)):
+        set_block(pos.x, pos.y, pos.z, Ids.FLOW_FALLING)
+        return
     if best <= Ids.FLOW_LAST - Ids.FLOW_FIRST + 1:
         set_block(pos.x, pos.y, pos.z, Ids.FLOW_FIRST + best - 1)
     elif Ids.is_flowing_water(current) and not missing_neighbor:

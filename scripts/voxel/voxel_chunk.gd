@@ -218,6 +218,12 @@ static func water_open(id: int) -> bool:
         or (id != Ids.TORCH and BlockDB.shape_of(id) == BlockDB.SHAPE_CROSS)
 
 
+# Água parada sustenta uma fonte do nível superior do rio. A queda
+# temporária não é suporte: não se deve criar fontes dentro de uma cascata.
+static func water_support(id: int) -> bool:
+    return id == Ids.WATER or BlockDB.is_solid_block(id)
+
+
 # A borda externa é tratada por wet_edges quando o vizinho entra na simulação.
 func index_source(i: int) -> void:
     open_sources.erase(i)
@@ -229,7 +235,7 @@ func index_source(i: int) -> void:
     if p >= 512 and water_open(below):
         open_sources[i] = true
         return
-    if not BlockDB.is_solid_block(below):
+    if not water_support(below):
         return
     var x := i & 15
     var z := (i >> 4) & 15

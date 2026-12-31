@@ -17,6 +17,7 @@ const _SAVE_VERSION := 1
 const _MAX_COORD := 1048576
 const _MODE_LABELS := ["Condutor", "Gerador eólico", "Bateria", "Lâmpada", "Gerador hidrelétrico"]
 const _INTAKES := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.DOWN, Vector3i.UP, Vector3i.BACK, Vector3i.FORWARD]
+const _HORIZONTAL := [Vector3i.BACK, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.LEFT]
 
 var _world: Node3D
 var _weather: Node
@@ -123,6 +124,7 @@ func cycle(cell: Vector3i) -> String:
         _supply_changed = true
     row.charge = 0
     row.erase("output")
+    row.erase("hydro_intake")
     _watch_source(cell, next)
     _dirty_modes[cell] = true
     if next != Grid.LAMP:
@@ -398,11 +400,11 @@ func _on_block_changed(cell: Vector3i, old_id: int, new_id: int) -> void:
         if cell.y > generator.y:
             _source_dirty(generator)
     for generator: Vector3i in _water_faces.get(cell, {}):
-        if Ids.is_water(old_id) or Ids.is_water(new_id):
-            _source_dirty(generator)
-        if cell.y==generator.y and (old_id==Ids.AIR or new_id==Ids.AIR):
+        # A barragem pode ficar um voxel além da roda ou mudar o apoio do
+        # fluxo sem substituir a água na própria face do gerador.
+        _source_dirty(generator)
+        if cell.y == generator.y and (cell - generator) in _HORIZONTAL:
             _dirty_modes[generator] = true
-            _queue_settle()
     var below := cell + Vector3i.DOWN
     if _wind.has(below) and (old_id==Ids.AIR or new_id==Ids.AIR):
         _dirty_modes[below] = true
@@ -441,7 +443,15 @@ func _settle() -> void:
         if not _active.has(cell):
             continue
         var row: Dictionary = _active[cell]
-        var amount: int = _read_output(cell, int(row.role))
+        var amount := 0
+        if row.role == Grid.HYDRO:
+            var intake := _read_hydro_face(cell)
+            if row.get("hydro_intake", -1) != intake:
+                row.hydro_intake = intake
+                _dirty_modes[cell] = true
+            amount = Grid.MAX_HYDRO_OUTPUT if intake >= 0 else 0
+        else:
+            amount = _read_output(cell, int(row.role))
         if row.get("output") != amount:
             row.output = amount
             _dirty_modes[cell] = true
@@ -569,7 +579,7 @@ func _draw_wires(anchor: Vector3i, group: Array, force: bool) -> void:
                 var block: int = _world.get_block(p.x,p.y,p.z)
                 if block!=Ids.AIR and not Ids.is_water(block):
                     mask |= 1 << i
-        _models.update(cell,role,value,mask,output_at(cell))
+        _models.update(cell,role,value,mask,output_at(cell),int(_active[cell].get("hydro_intake",-1)))
         if role != Grid.WIRE:
             _remove_wire_view(cell)
             continue
@@ -618,16 +628,17 @@ func _set_lamp(cell: Vector3i, on: bool) -> void:
     _visual_write.erase(cell)
 
 
-## Os índices são dos geradores ativos, não dos voxels. Água escuta só as
-## faces conectadas; vento escuta sua coluna e a transição regional do clima.
+## Os índices são dos geradores ativos, não dos voxels. Cada turbina escuta
+## apenas suas faces e o pequeno entorno necessário para medir a corrente;
+## vento escuta sua coluna e a transição regional do clima.
 func _watch_source(cell: Vector3i, role: int) -> void:
     if role == Grid.GENERATOR:
         _wind[cell] = true
         _index_source(_wind_columns, Vector2i(cell.x, cell.z), cell)
     elif role == Grid.HYDRO:
-        for step: Vector3i in _INTAKES:
-            _index_source(_water_faces, cell + step, cell)
-            _index_source(_water_chunks, _key(cell + step), cell)
+        for p: Vector3i in _hydro_dependencies(cell):
+            _index_source(_water_faces, p, cell)
+            _index_source(_water_chunks, _key(p), cell)
     else:
         return
     _source_dirty(cell)
@@ -638,9 +649,9 @@ func _unwatch_source(cell: Vector3i, role: int) -> void:
         _wind.erase(cell)
         _unindex_source(_wind_columns, Vector2i(cell.x, cell.z), cell)
     elif role == Grid.HYDRO:
-        for step: Vector3i in _INTAKES:
-            _unindex_source(_water_faces, cell + step, cell)
-            _unindex_source(_water_chunks, _key(cell + step), cell)
+        for p: Vector3i in _hydro_dependencies(cell):
+            _unindex_source(_water_faces, p, cell)
+            _unindex_source(_water_chunks, _key(p), cell)
     _dirty_sources.erase(cell)
 
 
@@ -678,9 +689,61 @@ func _read_output(cell: Vector3i, role: int) -> int:
             return 0
         return Grid.GENERATION if _weather == null else _weather.wind_output_at(cell.x, cell.z)
     if role == Grid.HYDRO:
-        for step: Vector3i in _INTAKES:
-            var neighbor := cell + step
-            if _world.is_simulation_active(neighbor.x, neighbor.z) and Ids.is_flowing_water(
-                    _world.get_block(neighbor.x, neighbor.y, neighbor.z)):
-                return 4
+        return Grid.MAX_HYDRO_OUTPUT if _read_hydro_face(cell) >= 0 else 0
     return 0
+
+
+## Exatamente a vizinhança da corrente local, sem varredura de chunks.
+## Inclui o voxel abaixo de cada vizinho lateral (queda na borda).
+static func _hydro_dependencies(cell: Vector3i) -> Dictionary:
+    var affected := {}
+    for step: Vector3i in _INTAKES:
+        var intake := cell + step
+        affected[intake] = true
+        affected[intake + Vector3i.UP] = true
+        affected[intake + Vector3i.DOWN] = true
+        for d: Vector3i in _HORIZONTAL:
+            affected[intake + d] = true
+            affected[intake + d + Vector3i.DOWN] = true
+    return affected
+
+
+func _hydro_block(cell: Vector3i) -> int:
+    if not _world.is_simulation_active(cell.x, cell.z):
+        return -1
+    return _world.get_block(cell.x, cell.y, cell.z)
+
+
+## Um ID de corrente residual não basta: é preciso alimentação e movimento.
+## A corrente de uma fonte que realmente escoa também pode mover a roda.
+func _hydro_intake(cell: Vector3i) -> bool:
+    var id := _hydro_block(cell)
+    if not Ids.is_water(id):
+        return false
+    if id == Ids.FLOW_FALLING:
+        return Ids.is_water(_hydro_block(cell + Vector3i.UP))
+    if id == Ids.WATER and _hydro_block(cell + Vector3i.DOWN) == Ids.FLOW_FALLING:
+        return true
+    var level := Ids.water_distance(id)
+    var fed := id == Ids.WATER or Ids.is_water(_hydro_block(cell + Vector3i.UP))
+    var flow := Vector3.ZERO
+    for d: Vector3i in _HORIZONTAL:
+        var neighbor := cell + d
+        var adjacent := _hydro_block(neighbor)
+        if Ids.is_water(adjacent):
+            var diff := Ids.water_distance(adjacent) - level
+            if diff < 0:
+                fed = true
+            flow += Vector3(d) * float(diff)
+        elif adjacent == Ids.AIR and Ids.is_water(_hydro_block(neighbor + Vector3i.DOWN)):
+            flow += Vector3(d) * 2.0
+    return fed and flow.length_squared() > 0.01
+
+
+func _read_hydro_face(cell: Vector3i) -> int:
+    # Prefere a tomada horizontal de água para alinhar visualmente a roda.
+    # Tomadas verticais continuam suportadas pelas regras elétricas antigas.
+    for index in Look.WIRE_FACES.size():
+        if _hydro_intake(cell + Look.WIRE_FACES[index]):
+            return index
+    return -1

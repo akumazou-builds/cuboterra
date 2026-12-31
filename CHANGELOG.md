@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Água corrente e geração hidráulica
+
+- Fontes do rio voltam a ocupar células vazias sustentadas por duas fontes vizinhas, inclusive em profundidade e na divisa dos chunks. Blocos sólidos colocados permanecem no lugar.
+- A hidrelétrica reage à alimentação real da tomada, barragens e retomadas de água; a roda acompanha a face molhada, sem gerar com água parada.
+- [Regressão e limites](REGRESSAO_0.1.5_AGUA_HIDRO.md).
+
 ## 0.1.5 · Eletricidade · 31/12/2026
 
 - Gerador eólico, condutor, bateria, luminária e roda d'água têm modelos próprios. Os rotores respondem à produção. A bateria mostra a carga e a mira informa o balanço do circuito.

@@ -23,8 +23,8 @@ func remove(cell: Vector3i) -> void:
     set_process(not moving.is_empty())
 
 
-func update(cell: Vector3i, role: int, value: int, mask: int, output: int) -> void:
-    var signature := Vector3i(role, value, mask)
+func update(cell: Vector3i, role: int, value: int, mask: int, output: int, hydro_intake: int = -1) -> void:
+    var signature := Vector4i(role, value, mask, hydro_intake)
     var view: Dictionary = views.get(cell, {})
     if view.get("signature") != signature:
         remove(cell)
@@ -73,6 +73,10 @@ func update(cell: Vector3i, role: int, value: int, mask: int, output: int) -> vo
                 view.rotor = Model.create(holder, Mounts.PLAN.turbine)
                 view.rotor.position.y = .5
         if role == Grid.HYDRO and front >= 0:
+            # A roda acompanha a face alimentada, não a primeira face livre
+            # arbitrária (quando a queda é vertical, mantém a face livre).
+            if hydro_intake >= 0 and hydro_intake < 4 and not mask & (1 << hydro_intake):
+                front = hydro_intake
             view.rotor = Model.create(holder, art.wheel)
             view.rotor.position = Vector3.BACK.rotated(Vector3.UP, front*PI*.5)*.67
             view.rotor.rotation.y = (front-1)*PI*.5
