@@ -10,6 +10,11 @@ var moving := {}
 const NO_CONTACT := Vector3i(0, -9999, 0)
 const STREAM_COUNT := 12
 const SPLASH_COUNT := 8
+const PADDLE_COUNT := 12
+const CARRY_COUNT := PADDLE_COUNT * 2
+const SPILL_COUNT := 10
+const FX_COUNT := STREAM_COUNT + SPLASH_COUNT + CARRY_COUNT + SPILL_COUNT
+const PADDLE_STEP := TAU / PADDLE_COUNT
 var water_moving := {}
 var _effects_enabled := true
 var _mechanical_enabled := true
@@ -233,7 +238,7 @@ func _make_water_fx(holder: Node3D) -> MultiMeshInstance3D:
     mm.transform_format = MultiMesh.TRANSFORM_3D
     mm.use_colors = true
     mm.mesh = _water_cube
-    mm.instance_count = STREAM_COUNT + SPLASH_COUNT
+    mm.instance_count = FX_COUNT
     var inst := MultiMeshInstance3D.new()
     inst.multimesh = mm
     inst.material_override = _water_material
@@ -294,6 +299,73 @@ func _draw_water(cell: Vector3i, delta: float) -> void:
         var basis := Basis.from_scale(Vector3(size, size * (1.3 if t < .5 else 1.0), size))
         mesh.set_instance_transform(STREAM_COUNT+i, Transform3D(basis, pos))
         mesh.set_instance_color(STREAM_COUNT+i, Color(.91,.99,1.0, .90 * sin(t*PI)))
+    _draw_carried_water(mesh, view, shaft, pivot, near_rim)
+
+
+## Signed angular travel from the genuine contact to just before the crest.
+## Positive values are paddle travel in the actual rotation direction.
+static func carry_travel(contact_angle: float, paddle_angle: float, rotation_sign: float) -> Vector2:
+    var release_angle := -rotation_sign * .52
+    var arc := fposmod((release_angle - contact_angle) * rotation_sign, TAU)
+    # A contact almost at the crest spills immediately, instead of wrapping
+    # an entire fictitious ring of water around the wheel.
+    if arc > PI and cos(contact_angle) > .5:
+        arc = .16
+    # A genuine lower-side intake can include a short descent before lifting
+    # the water, but never fills more than a little over half of the wheel.
+    arc = clampf(arc, .16, 4.10)
+    return Vector2(fposmod((paddle_angle - contact_angle) * rotation_sign, TAU), arc)
+
+
+static func _put_fx(mesh: MultiMesh, i: int, pos: Vector3, basis: Basis, color: Color) -> void:
+    mesh.set_instance_transform(i, Transform3D(basis, pos))
+    mesh.set_instance_color(i, color)
+
+
+func _draw_carried_water(mesh: MultiMesh, view: Dictionary, shaft: Vector3, pivot: Vector3, near_rim: Vector3) -> void:
+    var sign_of_rotation: float = float(view.get("flow_sign", 1.0))
+    var side := shaft.cross(Vector3.UP).normalized()
+    var contact_angle := atan2(near_rim.dot(side), near_rim.y)
+    var phase: float = float(view.angle)
+    var first := STREAM_COUNT + SPLASH_COUNT
+    # Each of the twelve real wooden paddles has a broad cyan packet between
+    # its rim boards and a slightly smaller bright crest on the outer side.
+    # Positions are evaluated from the actual rotor angle, never a second
+    # independent moving timer, so water stays in the moving paddle.
+    for i in PADDLE_COUNT:
+        var a := phase + (float(i) * PADDLE_STEP)
+        var travel := carry_travel(contact_angle, a, sign_of_rotation)
+        var amount := 0.0
+        if travel.x < travel.y:
+            amount = minf(1.0, minf(.35 + travel.x / .22, .22 + (travel.y-travel.x) / .35))
+        var radial := Vector3.UP * cos(a) + side * sin(a)
+        var tangent := -Vector3.UP * sin(a) + side * cos(a)
+        var room := maxf(.05, amount)
+        var fill := Basis(shaft, radial, tangent).scaled_local(Vector3(.62, .17*room, .29*room))
+        var lip := Basis(shaft, radial, tangent).scaled_local(Vector3(.72, .085*room, .19*room))
+        var fill_pos := pivot + radial*1.20 + tangent*(sign_of_rotation * .13)
+        var lip_pos := pivot + radial*1.33 + tangent*(sign_of_rotation * .16)
+        _put_fx(mesh,first+i*2,fill_pos,fill,Color(.06,.66,.83,amount*.90))
+        _put_fx(mesh,first+i*2+1,lip_pos,lip,Color(.40,.96,1.0,amount*.87))
+    # Every time a paddle reaches the upper quarter the payload overflows.
+    # Use its signed angular crossing phase so the dripping is synchronous.
+    var release_angle := -sign_of_rotation * .52
+    var release_radial := Vector3.UP * cos(release_angle) + side * sin(release_angle)
+    var release_tangent := (-Vector3.UP * sin(release_angle) + side * cos(release_angle)) * sign_of_rotation
+    var crest := pivot + release_radial * 1.32
+    var cycle := fposmod((phase-release_angle) * sign_of_rotation, PADDLE_STEP) / PADDLE_STEP
+    for i in SPILL_COUNT:
+        var t := fposmod(cycle + float(i) / SPILL_COUNT, 1.0)
+        var trail := Vector3.DOWN * (1.06*t*t) + release_tangent * (.28*t)
+        var width := ((float(i % 5) - 2.0) * .12) if i < 8 else (.36 if i == 8 else -.36)
+        var pos := crest + trail + shaft * width
+        var size := .085 + float(i%3)*.025
+        var basis := Basis.from_scale(Vector3(size, size * (1.6 + t * 1.6), size))
+        # Current and local splash may remain after mechanical animations
+        # are disabled, but water must not appear to rise/spill statically.
+        var alpha := (.90 * sin(t*PI)) if _mechanical_enabled else 0.0
+        _put_fx(mesh,first+CARRY_COUNT+i,pos,basis,Color(.81,1.0,1.0,alpha) if i >= 8 else Color(.29,.88,.99,alpha))
+
 
 
 static func _mirror(face: Array, pieces: Array, axis: int, sign_value: int) -> void:

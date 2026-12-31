@@ -12,7 +12,7 @@ Base: `17a1e1f93ccc6ad66b15f900d2bbef15f0f7fb31` (água/hidrelétrica). Mudança
 
 ## Animação hidráulica
 
-A roda gira com água corrente em contato mesmo sem consumidores. O Godot usa a célula e a direção reais do fluxo para filetes e respingos e inverte o sentido quando a corrente o determina. A Web usa os contatos reais com trajetória estilizada, agrupando no máximo 216 gotas num raio de 26 blocos. Desligar ondas na água ou configurar shader no nível zero suprime o efeito; desligar a animação de pás congela o rotor sem alterar a geração. Não foram adicionadas opções nem alteradas configurações do mundo.
+A roda gira com água corrente em contato mesmo sem consumidores. O Godot usa a célula e a direção reais do fluxo para filetes e respingos e inverte o sentido quando a corrente o determina. A água agora sobe acompanhando as pás, em faixas translúcidas largas, e escorre depois de chegar ao setor superior. No Godot, até 54 instâncias decorativas por roda molhada; na Web, até 504 instâncias agrupadas em doze rodas próximas num raio de 26 blocos. A opção de animação das pás congela a água carregada e interrompe o gotejamento de desprendimento; os respingos de contato continuam se habilitados. Desligar ondas na água ou configurar shader no nível zero suprime o efeito; desligar a animação de pás congela o rotor sem alterar a geração. Não foram adicionadas opções nem alteradas configurações do mundo.
 
 ## Evidência de teste
 
@@ -24,7 +24,7 @@ Godot 4.8, headless, mundos de teste descartáveis:
 - `check_energy_world.gd`: 31/31 (circuitos legados, ciclo, bateria e persistência).
 - Regressões adicionais: energia/fontes 44/44, rede elétrica 17/17, água/hidrelétrica 111/111, receitas industriais 79/79.
 - `check_energy_models.gd`: variantes de 0–3 pás nas quatro faces, quatro orientações hidro, dimensões, animação e estado parado; geometria procedural compartilhada com Web.
-- `check_hydro_water_visual.gd`: 27/27, roda isolada, contato corrente, barragem, retomada, opções de água/shader/pás independentes, avanço de fase e queda vertical.
-- Web: 126/126 testes Node, incluindo montagem, contato corrente, roda isolada, configurações independentes, limite e distância de partículas, transformação real da malha instanciada, obstruções, índices locais, persistência, iconografia e arte.
+- `check_hydro_water_visual.gd`: 32/32, lâminas ascendentes e queda no topo, roda isolada, contato corrente, barragem, retomada, opções de água/shader/pás independentes, avanço de fase e queda vertical.
+- Web: 131/131 testes Node, incluindo montagem, contato corrente, roda isolada, configurações independentes, limite e distância de partículas, transformação real da malha instanciada, obstruções, índices locais, persistência, iconografia e arte.
 
 Não houve validação gráfica física em Windows ou Safari iPhone nesta etapa. A prévia dos modelos é render da geometria, não uma captura do jogo. Saves pessoais e sites de produção não foram alterados nesta revisão.

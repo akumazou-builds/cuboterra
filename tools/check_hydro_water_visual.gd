@@ -3,6 +3,7 @@ extends SceneTree
 const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
 const Grid = preload("res://scripts/systems/energy_grid.gd")
 const Energy = preload("res://scripts/systems/energy_world.gd")
+const Visual = preload("res://scripts/systems/energy_models.gd")
 const Ids = preload("res://scripts/core/ids.gd")
 const WHEEL := Vector3i(7,64,7)
 var world: Node3D
@@ -56,6 +57,25 @@ func run() -> void:
     check(models.water_moving.has(WHEEL),"water contact activates splash")
     var effect: MultiMeshInstance3D = models.views[WHEEL].water_fx
     check(is_instance_valid(effect) and effect.visible and effect.multimesh.instance_count>0,"bounded visible splash geometry")
+    check(effect.multimesh.instance_count == Visual.FX_COUNT and Visual.CARRY_COUNT >= 24, "broad paired water packets on twelve real paddles plus spill")
+    for sign_value: float in [-1.0,1.0]:
+        var lower := 100.0
+        var upper := -100.0
+        var ascending := true
+        var count := 0
+        for i in Visual.PADDLE_COUNT:
+            var angle := float(i)*Visual.PADDLE_STEP
+            var travel := Visual.carry_travel(PI,angle,sign_value)
+            if travel.x < travel.y:
+                var y := cos(angle)*1.20
+                lower = minf(lower,y)
+                upper = maxf(upper,y)
+                ascending = ascending and sin(angle)*sign_value <= .01
+                count += 1
+        check(count>0 and lower < -1.0 and upper > .9 and ascending, "bottom current climbs >1.9 units on only signed ascending arc %s" % sign_value)
+        var crest_contact := -sign_value * .52 + sign_value * .08
+        var crest_range := Visual.carry_travel(crest_contact,crest_contact,sign_value)
+        check(crest_range.y <= 2.75, "crest contact cannot fill fictitious nearly complete ring %s" % sign_value)
     check(not engine.is_ticking(),"isolated rotor does not start electrical load timer")
     var old_phase: float = models.water_moving[WHEEL].phase
     var base: Basis = models.views[WHEEL].rotor.basis

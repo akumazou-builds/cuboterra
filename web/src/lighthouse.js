@@ -28,7 +28,7 @@ export function lighthouse(stage,world,state,model,ui){
         }
     }
     const grid=circuits(world,state,ui);
-    const views=energyModels(model,world,grid,{splash:createHydroSplash(stage,ui.waterAnimated),motionAnimated:ui.motionAnimated});
+    const views=energyModels(model,world,grid,{splash:createHydroSplash(stage,ui.waterAnimated,ui.motionAnimated),motionAnimated:ui.motionAnimated});
     const water=waterworks(world,state);
     const wind=(x,z)=>windAt(x,z,state.weatherDays);
     const cone=new T.Mesh(new T.CylinderGeometry(4.65,.34,1,24,1,true),new T.ShaderMaterial({
