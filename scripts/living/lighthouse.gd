@@ -3,13 +3,15 @@ extends Node3D
 ## Os condutores e as baterias pertencem ao controlador elétrico normal.
 const Ids = preload("res://scripts/core/ids.gd")
 const Model = preload("res://scripts/living/voxel_model.gd")
-static var PLAN: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/lighthouse.json"))
+const Mounts = preload("res://scripts/living/cable_mounts.gd")
+static var PLAN: Dictionary = Mounts.PLAN
 const CENTER := Vector3(78.5,83.5,35.5)
 const SWITCH := Vector3i(75,63,33)
 const LAMP := Vector3i(78,82,35)
-const REGION := Vector2i(4,2)
+const REGION := Mounts.REGION
 var game
 var turbines := {}
+var cables: MultiMeshInstance3D
 var head := Node3D.new()
 var lens: MultiMeshInstance3D
 var light: MultiMeshInstance3D
@@ -77,6 +79,7 @@ func _activate(key: Vector2i) -> void:
     if key!=REGION:
         return
     game.energy.register_layout(PLAN.nodes)
+    _update_wires()
     set_process(game.world.is_simulation_active(SWITCH.x,SWITCH.z))
     _sync()
 
@@ -86,6 +89,8 @@ func _deactivate(key: Vector2i) -> void:
         set_process(false)
         for rotor in turbines.values():
             rotor.hide()
+        if cables:
+            cables.hide()
         head.hide()
         panel.hide()
         handle.hide()
@@ -93,8 +98,30 @@ func _deactivate(key: Vector2i) -> void:
 
 
 func _changed(cell: Vector3i, _before: int, _now: int) -> void:
+    if Mounts.walls.has(cell):
+        _update_wires()
     if cell==SWITCH or cell==LAMP:
         _sync()
+
+
+func _update_wires() -> void:
+    if cables:
+        cables.hide()
+        cables.queue_free()
+        cables = null
+    if not game.world.is_simulation_active(SWITCH.x,SWITCH.z):
+        return
+    var pieces := []
+    for row: Array in PLAN.wires:
+        if game.world.get_block(row[0],row[1],row[2])==Ids.ENERGY_MODULE:
+            pieces.append_array(row[4])
+    if not pieces.is_empty():
+        cables = Model.create(self,pieces)
+        cables.show()
+
+
+func support(cell: Vector3i) -> int:
+    return Mounts.walls.get(cell,Ids.AIR)
 
 
 func _module(at: Vector3i) -> int:
@@ -102,6 +129,9 @@ func _module(at: Vector3i) -> int:
 
 
 func operate(at: Vector3i) -> bool:
+    if at!=SWITCH and Mounts.walls.has(at) and _module(at)==Ids.ENERGY_MODULE:
+        game.hud.add_message(tr("Condutor"),true)
+        return true
     if at!=SWITCH or not Ids.is_energy_module(_module(at)):
         return false
     opened = not opened

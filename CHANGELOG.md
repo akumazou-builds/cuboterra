@@ -1,5 +1,9 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Fios do Farol da Sakura
+
+- Dois fios de cobre, presilhas de latão e isoladores de porcelana acompanham o caminho dos 27 condutores. A parede fica intacta ao retirar o condutor. A energia continua passando pelos mesmos 34 módulos.
+
 ## 0.1.5 · Horizonte em blocos na Web
 
 - A Web e o iPhone agora usam faces horizontais e verticais em vez de uma superfície inclinada. Água, texturas e posição das árvores usam as regras do relevo próximo. O descarte de setores funciona também no reflexo.

@@ -94,11 +94,21 @@ func run() -> void:
     game.cycle_energy_module(beacon.SWITCH)
     for i in 5: await physics_frame
     check(beacon.powered,"religar na alavanca")
-    w.set_block(78,73,33,Ids.AIR)
+    var cable := Vector3i(78,73,33)
+    var parts: int = beacon.cables.multimesh.instance_count
+    game.interaction._break_block(cable)
     for i in 4: await physics_frame
     check(not beacon.powered and w.get_block(76,64,33)==255,"romper o cabo apaga apenas a parte alta")
-    w.set_block(78,73,33,Ids.ENERGY_MODULE)
+    check(w.get_block(78,73,33)==66 and beacon.cables.multimesh.instance_count<parts,"corte preserva os tijolos e remove o fio")
+    slot=game.interaction.active_slot()
+    game.inventory.slots[slot]=Stack.new(Ids.ENERGY_MODULE,2)
+    w.set_block(78,73,33,Ids.AIR)
+    game.interaction.target={"id":66,"pos":cable+Vector3i.LEFT,"normal":Vector3i.RIGHT}
+    check(not game.interaction._try_place(game.inventory.get_stack(slot)) and game.inventory.get_stack(slot).count==2,"o módulo não cria uma parede ausente")
+    w.set_block(78,73,33,66)
+    game.interaction.target={"id":66,"pos":cable,"normal":Vector3i.BACK}
+    check(game.interaction._try_place(game.inventory.get_stack(slot)) and game.inventory.get_stack(slot).count==1,"encaixa um módulo na parede")
     for i in 4: await physics_frame
-    check(beacon.powered,"repor o cabo reconecta a lente")
+    check(beacon.powered and beacon.cables.multimesh.instance_count==parts,"repor o cabo reconecta a lente")
     print("MILLS failures=",failures)
     quit(int(failures>0))

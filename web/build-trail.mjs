@@ -155,8 +155,12 @@ box(66,79,90,35,81,90,35);
 box(66,79,89,35,80,89,35);
 // Rede do Farol da Sakura. As cinco funções usam a numeração de EnergyGrid.
 const lighthouse={nodes:[],switch:[75,63,33],lamp:[78,82,35],base:[76,64,33],deck:[76,81,33],
-    period:12,range:66,lens:[],glow:[],control:[],turbine:[]};
+    period:12,range:66,lens:[],glow:[],control:[],turbine:[],wires:[]};
 function moduleAt(x,y,z,role=0){
+    if(!role){
+        const original=plan.findLast(([a,b,c,d,e,f])=>x>=a&&x<=d&&y>=b&&y<=e&&z>=c&&z<=f);
+        lighthouse.wires.push([x,y,z,original?.[6]||64,[]]);
+    }
     box(254,x,y,z);
     lighthouse.nodes.push([x,y,z,role]);
 }
@@ -179,6 +183,68 @@ for(const side of [-1,1]){
     part(lighthouse.lens,side*.38,0,-.74,.075,1.1,.1,brass);
     part(lighthouse.glow,0,side*.35,-.71,1.08,.21,.14,cream);
     part(lighthouse.glow,side*.73,0,-.1,.05,.19,.72,'#ffc052');
+}
+// Dois fios de cobre sobre isoladores de porcelana. A parede original
+// continua sob cada trecho e o intervalo acompanha a célula que foi cortada.
+const sheath='#38252b',ivory='#fff1cf',polished='#ffac54';
+for(const [x,y,z,,pieces] of lighthouse.wires){
+    const X=x+.5,Y=y+.5,Z=z+.5;
+    const add=(a,b,c,w,h,d,color)=>part(pieces,a,b,c,w,h,d,color);
+    function vertical(out,bracket){
+        const face=Z+.5*out;
+        for(const sign of [-1,1]){
+            const u=X+sign*.124;
+            add(u,Y,face+out*.074,.086,1,.085,sheath);
+            add(u,Y,face+out*.117,.061,1,.025,sign===1?copper:brass);
+            add(u-.017,Y,face+out*.131,.013,1,.007,polished);
+        }
+        if(bracket){
+            add(X,Y,face+out*.03,.52,.095,.074,rim);
+            for(const sign of [-1,1]){
+                const u=X+.124*sign;
+                add(u,Y,face+out*.096,.145,.124,.13,ivory);
+                add(u,Y,face+out*.104,.155,.045,.15,brass);
+            }
+        }
+    }
+    if(y===63){
+        for(const sign of [-1,1]){
+            const v=Y+.124*sign;
+            const left=x===71?X-.12:x, right=x===78?X+sign*.124:x+1;
+            add((left+right)/2,v,34.074,right-left,.086,.085,sheath);
+            add((left+right)/2,v,34.117,right-left,.061,.025,sign===1?copper:brass);
+            if(x===78||x===71||x===72||x===76){
+                const u=X+.124*sign;
+                add(u,(v+64)/2,34.074,.086,64-v+.08,.085,sheath);
+                add(u,(v+64)/2,34.117,.061,64-v+.06,.025,sign===1?copper:brass);
+                if(x!==78)add(u,64,34,.072,.072,.25,brass);
+            }
+            if(x===77)add(X,v,34.096,.105,.142,.14,ivory);
+        }
+    }else if(y<=80){
+        vertical(1,y%3===0);
+        // A face externa começa no recuo do último andar.
+        if(y>=75)vertical(-1,y===75||y===78||y===80);
+    }else{
+        for(const sign of [-1,1]){
+            const u=X+.124*sign;
+            if(z===33){
+                const v=Y+sign*.124;
+                const left=x;
+                const right=x===78?u:x+1;
+                add((left+right)/2,v,34.07,right-left,.088,.08,sheath);
+                add((left+right)/2,v,34.115,right-left,.06,.022,brass);
+                if(x===78){
+                    add(u,Y,34.07,.088,1,.08,sheath);
+                    add(u,Y,34.115,.06,1,.022,brass);
+                }
+            }else{
+                const d=z===35?.12:1;
+                add(u,82.043,z+d*.5,.086,.076,d,sheath);
+                add(u,82.087,z+d*.5,.06,.02,d,brass);
+            }
+        }
+    }
 }
 // Turbinas de eixo vertical. Cada conjunto cabe no bloco livre sobre a tomada.
 part(lighthouse.turbine,0,.06,0,.38,.12,.38,rim);

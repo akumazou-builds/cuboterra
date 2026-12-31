@@ -1,5 +1,9 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Fios do Farol da Sakura
+
+O gerador web/build-trail.mjs registra o suporte e os segmentos de cobre em assets/living/lighthouse.json. Os dois motores usam o mesmo desenho. O worker constrói o revestimento em uma cópia dos dados de malha. A grade elétrica e o sistema de mira leem os módulos reais. Os 27 trechos são exibidos em lote e reagem à alteração da linha. Na fachada, o reparo consome um módulo em Sobrevivência. [Regressão](REGRESSAO_0.1.5_FIOS.md).
+
 ## 0.1.5 · Horizonte em blocos na Web
 
 O worker gera em web/src/horizon.js faces verticais e horizontais com as alturas, a cobertura e as raízes de web/src/terrain.js. A Web repete as texturas por bloco e junta topos no mesmo plano. As coordenadas da simulação cortam a área já detalhada. Os limites dos setores são calculados no worker. [Resultados e limites](REGRESSAO_0.1.5_RELEVO.md).

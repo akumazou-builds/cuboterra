@@ -4,6 +4,7 @@ extends RefCounted
 const Sight = preload("res://scripts/voxel/section_visibility.gd")
 const Mesher = preload("res://scripts/voxel/chunk_mesher.gd")
 const Volume = preload("res://scripts/living/volume.gd")
+const Mounts = preload("res://scripts/living/cable_mounts.gd")
 var floors := PackedInt32Array()
 var tops := []
 var focus_y := 0
@@ -132,6 +133,8 @@ func _living_sections(hard: PackedByteArray, soft: PackedByteArray) -> void:
         var start := maxi(-1 if offset>0 else 0,lowest-1)
         var last := mini(128 if y<384 else 127,roof+1)
         var pad := Mesher.build_padded(blocks_n[0],blocks_n[1],blocks_n[2],blocks_n[3],blocks_n[4],start,last,offset)
+        if y==0 and key==Mounts.REGION:
+            Mounts.apply_surface(pad)
         _fill_corners(pad,start,last,offset)
         var lamps := torches.duplicate()
         for i in range(1,lamps.size(),3):

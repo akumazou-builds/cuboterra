@@ -2,7 +2,8 @@
 const {chromium,webkit,devices}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
-const dist=(process.argv[3]!=='--farol'&&process.argv[3])||path.join(__dirname,'../dist');
+const wires=process.argv.includes('--fios');
+const dist=(!process.argv[3]?.startsWith('--')&&process.argv[3])||path.join(__dirname,'../dist');
 const pages=['index.html','iphone.html'].map(f=>fs.readFileSync(path.join(dist,f)));
 assert.ok(pages[0].equals(pages[1]));
 const server=http.createServer((req,res)=>{
@@ -22,7 +23,7 @@ async function run(touch,beacon){
         const errors=[];
         p.setDefaultTimeout(6500);
         p.on('pageerror',error=>errors.push(error.message.slice(0,220)));
-        await p.addInitScript(beacon=>{
+        await p.addInitScript(({beacon,wires})=>{
             if(sessionStorage.inspect){
                 const key='cuboterra.014.world.1',save=JSON.parse(localStorage.getItem(key));
                 save.pose=beacon?[55.5,72.62,25.5,-1.96,.095]:[11.5,74.121,21,.19,.14];
@@ -34,23 +35,24 @@ async function run(touch,beacon){
             sessionStorage.fixture='1';
             localStorage.setItem('cuboterra.web.textureSize','64');
             const edits=[];
-            if(!beacon)for(let x=2;x<=14;x++)for(let z=-1;z<=9;z++){
+            if(!beacon&&!wires)for(let x=2;x<=14;x++)for(let z=-1;z<=9;z++){
                 edits.push([[x,64,z].join(','),1]);
                 for(let y=65;y<=81;y++)edits.push([[x,y,z].join(','),0]);
             }
-            if(!beacon){
+            if(!beacon&&!wires){
                 edits.push(['8,75,11',1]);
                 for(let y=65;y<=77;y++)edits.push(['8,'+y+',7',64]);
             }
             const slots=Array(41).fill(null);
-            if(!beacon)for(const [i,id,n,hp] of [[0,368,1,0],[1,369,1,0],[2,439,5,0]])
+            if(wires)slots[0]={id:254,n:2,hp:0};
+            else if(!beacon)for(const [i,id,n,hp] of [[0,368,1,0],[1,369,1,0],[2,439,5,0]])
                 slots[i]={id,n,hp};
             localStorage.setItem('cuboterra.014.world.1',JSON.stringify({
-                seed:121126,version:1,slots,selected:0,creative:false,biomeChunks:32,bell:3,realms:[2,2,2,2,2,2],
-                location:'inicio',pose:beacon?[75.5,63.621,36.5,0,-.04]:[8.5,77.621,11.5,0,-.035],hp:20,food:20,hour:beacon?22:9,boxes:{},enemies:[],edits,free:[],
+                seed:121126,version:1,slots,selected:0,creative:wires,flying:wires,biomeChunks:32,bell:3,realms:[2,2,2,2,2,2],
+                location:'inicio',pose:wires?[78.5,78.5,29.75,Math.PI,0]:beacon?[75.5,63.621,36.5,0,-.04]:[8.5,77.621,11.5,0,-.035],hp:20,food:20,hour:beacon?22:9,boxes:{},enemies:[],edits,free:[],
                 villagers:[[2,65,32],[14,65,32],[8,65,37]],stalls:Array(3).fill({trades:0,line:0,stock:Array(5).fill(4)})
             }));
-        },beacon);
+        },{beacon,wires});
         const report=()=>p.evaluate(()=>window.cuboterra.report());
         const snap=async label=>{
             if(process.argv[2])await p.screenshot({path:process.argv[2]+name+label+'.png',scale:'css'});
@@ -74,6 +76,29 @@ async function run(touch,beacon){
             else await p.mouse.click(900,500,{button:'right'});
             await p.waitForTimeout(420);
         };
+        if(wires){
+            await lock();
+            await p.waitForTimeout(580);
+            const initial=await report();
+            console.log(name,'fios',initial.lighthouse,'alvo',initial.hit,errors);
+            await snap('Fios');
+            assert.equal(initial.hit,254);
+            assert.ok(initial.lighthouse.on&&initial.lighthouse.wireParts>0);
+            if(touch)await p.tap('#hitKey');
+            else await p.mouse.click(900,500);
+            await p.waitForFunction(()=>window.cuboterra.report().hit===66);
+            await p.waitForTimeout(410);
+            const cut=await report();
+            assert.ok(!cut.lighthouse.on&&cut.lighthouse.wireParts<initial.lighthouse.wireParts);
+            await snap('Corte');
+            await use();
+            await p.waitForFunction(()=>window.cuboterra.report().lighthouse.on);
+            assert.equal((await report()).lighthouse.wireParts,initial.lighthouse.wireParts);
+            await snap('Reparo');
+            assert.deepEqual(errors,[]);
+            console.log('PASS',name,'corte na fachada preserva a alvenaria e reparo religa o motor');
+            return;
+        }
         if(beacon){
             await lock();
             await p.waitForTimeout(620);

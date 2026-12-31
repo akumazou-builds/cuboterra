@@ -1,5 +1,9 @@
 # Próximos passos
 
+## Depois da fiação do farol
+
+Verificar a leitura dos fios em telas pequenas e testar uma sessão de dois PCs antes de habilitar a rede elétrica na LAN. Acompanhar a transição do horizonte em voo contínuo.
+
 ## Depois do horizonte em blocos
 
 Medir trocas de faixa em voo longo no Safari de um iPhone. Conferir silhuetas de árvores em biomas densos com a distância máxima e na transição entre vegetação simplificada e completa.

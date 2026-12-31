@@ -1,4 +1,5 @@
 import { generate, MIN_Y } from './terrain.js';
+import {wireSurface} from './wire-surface.js';
 import {voxelHorizon} from './horizon.js';
 import {columnLinks} from './section-visibility.js';
 import { mesh } from './mesh.js';
@@ -66,7 +67,7 @@ onmessage=({data})=>{
         return;
     }
     const chunk=get(x,z);
-    const result=mesh(chunk,get(x+1,z),get(x-1,z),get(x,z+1),get(x,z-1),band,band!=null);
+    const result=mesh(wireSurface(chunk,x,z),get(x+1,z),get(x-1,z),get(x,z+1),get(x,z-1),band,band!=null);
     const transfers=[result.land,result.water,result.flora,result.glass];
     if (band!=null) {
         result.links=columnLinks(chunk.blocks,band);

@@ -25,6 +25,7 @@ var _active: Dictionary[Vector3i, Dictionary] = {}
 var _groups: Dictionary[Vector3i, Array] = {}
 var _group_for: Dictionary[Vector3i, Vector3i] = {}
 var _open_contacts := {}
+var _mounted_wires := {}
 var _working: Dictionary[Vector3i, bool] = {}
 var _dirty_modes: Dictionary[Vector3i, bool] = {}
 var _dirty_charges: Dictionary[Vector3i, bool] = {}
@@ -69,6 +70,8 @@ func setup(voxel_world: Node3D, restored: Dictionary, weather_system: Node = nul
 func register_layout(rows: Array) -> void:
     for row: Array in rows:
         var p := Vector3i(row[0],row[1],row[2])
+        if row[3]==Grid.WIRE:
+            _mounted_wires[p] = true
         if _nodes.has(p) or not _world.is_simulation_active(p.x,p.z):
             continue
         if _is_module(_world.get_block(p.x,p.y,p.z)) and _remember(p,int(row[3])):
@@ -461,7 +464,7 @@ func _draw_wires(anchor: Vector3i, group: Array, force: bool) -> void:
     _wire_levels[anchor] = available
     var workshop := get_parent().get_node_or_null("IndustrialWorkshop")
     for cell: Vector3i in group:
-        if role_at(cell) != Grid.WIRE or (workshop != null and workshop.kit_at(cell) > 0):
+        if _mounted_wires.has(cell) or role_at(cell) != Grid.WIRE or (workshop != null and workshop.kit_at(cell) > 0):
             _remove_wire_view(cell)
             continue
         var mask := 0

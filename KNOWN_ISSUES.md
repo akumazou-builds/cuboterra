@@ -1,5 +1,9 @@
 # Limitações e riscos
 
+## 0.1.5 · Fios do Farol da Sakura
+
+A fiação aparente está na planta do farol. O alvo da ferramenta é o bloco que sustenta cada trecho. O módulo continua como item na mão. O visual especial não se estende aos módulos soltos pelo mundo. O Godot continua usando o circuito solo. A Web simula a planta do farol e simplifica a vegetação no horizonte.
+
 ## 0.1.5 · Horizonte em blocos na Web
 
 No horizonte, a copa é simplificada. A malha de superfície usa rocha onde o chunk completo pode ter um veio. As faixas mais distantes agrupam colunas e podem mudar de detalhe na aproximação. Os contadores do WebKit emulado não medem o FPS de um iPhone.

@@ -1,5 +1,9 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Fios do Farol da Sakura
+
+Na torre da 121126, a fiação acompanha o reboco e os tijolos. Cortar o fio com a picareta preserva a parede e desliga as luzes após o corte. Com o módulo elétrico na mão, mire na parte do revestimento que ficou entre as pontas e use o botão direito ou **Usar**. Se a parede também foi removida, recoloque o bloco original antes de reparar o fio.
+
 ## 0.1.5 · Horizonte em blocos na Web
 
 O horizonte no celular e no navegador voltou a ter degraus, texturas do terreno e árvores. A distância ativa e o horizonte de 32 a 256 chunks continuam independentes. As novas malhas vêm da mesma seed. Basta reabrir a página para ver o resultado no seu mundo.

@@ -64,6 +64,19 @@ export function lighthouse(stage,world,state,model,ui){
     const glow=model(plan.glow,...pivot.toArray());
     const panel=model(plan.control,75.5,63.5,33.5,true);
     const handle=model([[0,0,.17,.11,.12,.42,0,'#473440'],[0,0,.39,.56,.16,.16,0,'#ed6841']],75.5,63.5,34.19,true);
+    const supports=new Map(plan.wires.map(row=>[key(row),row[3]]));
+    let cables;
+    function updateCables(){
+        if(cables){cables.removeFromParent();cables.dispose();cables=null}
+        const parts=[];
+        for(const [x,y,z,,run] of plan.wires){
+            if(world.block(x,y,z)===254)parts.push(...run);
+        }
+        if(parts.length){
+            cables=model(parts,0,0,0,true);
+            cables.visible=true;
+        }
+    }
     const outputs=new Map();
     const turbines=plan.nodes.filter(r=>r[3]===1).map(([x,y,z])=>({
         x,y,z,k:key([x,y,z]),rotor:model(plan.turbine,x+.5,y+1,z+.5,true)
@@ -104,6 +117,7 @@ export function lighthouse(stage,world,state,model,ui){
             if(last!==-1){
                 lens.visible=panel.visible=handle.visible=glow.visible=cone.visible=on=false;
                 for(const t of turbines)t.rotor.visible=false;
+                if(cables)cables.visible=false;
                 beacon.set(0,0,0,0);last=-1;near=false;
             }
             return;
@@ -114,7 +128,10 @@ export function lighthouse(stage,world,state,model,ui){
             // Uma edição longe da torre não deve apagar uma lâmpada já paga
             // pela bateria até o próximo segundo da simulação.
             const modules=plan.nodes.map(([x,y,z])=>+module(world.block(x,y,z))).join('');
-            dirty ||= last===-1||present!==modules;
+            if(last===-1||present!==modules){
+                updateCables();
+                dirty=true;
+            }
             present=modules;
             last=world.revision;
         }
@@ -159,5 +176,5 @@ export function lighthouse(stage,world,state,model,ui){
         cone.rotation.set(-Math.PI*.5,angle,0,'YXZ');
         beacon.set(dir.x,dir.y,dir.z,range);
     }
-    return {tick,operate,isSwitch:cell=>!!cell&&key(cell)===key(plan.switch)&&module(world.block(...cell)),report:()=>({on,angle,range,off:state.lighthouse.off,charge:state.lighthouse.charge})};
+    return {tick,operate,support:k=>supports.get(k),isSwitch:cell=>!!cell&&key(cell)===key(plan.switch)&&module(world.block(...cell)),report:()=>({on,angle,range,wireParts:cables?.count??0,off:state.lighthouse.off,charge:state.lighthouse.charge})};
 }

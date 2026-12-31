@@ -1,5 +1,10 @@
 # Verificações da build
 
+## 0.1.5 · Fios do Farol da Sakura
+
+- [x] Verificar o corte da coluna, a parede após o corte e a reconexão no Godot, Edge e WebKit. Conferir o movimento na enseada com horizonte de 32 e 256 chunks. [Relatório](REGRESSAO_0.1.5_FIOS.md).
+- [ ] Conferir em iPhone físico e LAN entre máquinas.
+
 ## 0.1.5 · Horizonte em blocos na Web
 
 - [x] Comparar com a paisagem da Brisa, testar biomas 32 e 64, extremos do horizonte, movimento pela borda, perfil descartável com toque, rotação do celular, recarga, inventário e F3 + A. [Medições](REGRESSAO_0.1.5_RELEVO.md).

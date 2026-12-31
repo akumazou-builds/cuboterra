@@ -475,10 +475,13 @@ func _break_block(pos: Vector3i) -> void:
     var mate := _bed_mate(pos,id) if id == Ids.BED or (id >= Ids.BED_END and id <= Ids.LAST_STATE) else _door_mate(pos,id)
     if mate != pos:
         world.set_block(mate.x, mate.y, mate.z, Ids.AIR)
+    var remaining := Ids.AIR
+    if id==Ids.ENERGY_MODULE and energy_controls_enabled and get_parent().lighthouse:
+        remaining = get_parent().lighthouse.support(pos)
     if industrial_kit==Ids.WINDMILL:
         if not windmills.dismantle(pos):
             return
-    elif not world.set_block(pos.x, pos.y, pos.z, Ids.AIR):
+    elif not world.set_block(pos.x, pos.y, pos.z, remaining):
         return
     get_parent().count_event("Blocos quebrados")
     Sfx.play_block("break", BlockDB.sound_of(id))
@@ -1229,6 +1232,16 @@ func _try_place(s) -> bool:
     var normal: Vector3i = target["normal"]
     var tid: int = target["id"]
     var pos: Vector3i = tpos + normal
+    var repair: bool = s.id==Ids.ENERGY_MODULE and energy_controls_enabled and is_instance_valid(get_parent().lighthouse)
+    if repair and get_parent().lighthouse.support(tpos)==tid:
+        if not world.set_block(tpos.x,tpos.y,tpos.z,Ids.ENERGY_MODULE):
+            return false
+        if not creative:
+            inventory.consume_from_slot(active_slot(),1)
+        Sfx.play_block("place",BlockDB.sound_of(Ids.ENERGY_MODULE),-2.0)
+        return true
+    if repair and get_parent().lighthouse.support(pos)!=Ids.AIR:
+        return false
     if s.id==Ids.WINDMILL:
         if not windmills or not windmills.install(tpos,normal,creative):
             message.emit(tr("Use a lateral de um bloco alto. Deixe o giro das quatro pás livre."))

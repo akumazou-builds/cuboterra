@@ -577,7 +577,8 @@ async function boot() {
             say(tr('Libere espaço na mochila.'));
             return false;
         }
-        if(origin?!trail.mills.remove(k):!world.edit(...hit.cells,0))return false;
+        const wall=hit.id===254?trail.lighthouse.support(k):0;
+        if(origin?!trail.mills.remove(k):!world.edit(...hit.cells,wall||0))return false;
         if(refund)inv.add(WINDMILL,refund);
         while(trail.mills.count(k))trail.mills.detach(k);
         delete state.boxes[k];
@@ -659,13 +660,22 @@ async function boot() {
             say(tr('Pás no eixo · %d/4').replace('%d',trail.mills.count(k)));
             refreshBag();save();return;
         }
+        if(place&&hit&&id===254&&trail.lighthouse.support(hit.cells.join(','))===hit.id){
+            if(world.edit(...hit.cells,254)){
+                if(!state.creative)inv.use(activeSlot());
+                placed++;refreshBag();save();
+            }
+            return;
+        }
         if(place&&hit&&trail.lighthouse.operate(hit.cells)){save();return}
         if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft')&&!player.keys.has('ShiftRight'))return bag(true,hit.id,hit.cells.join(','));
         if(place&&foodValue(id)){if(eatFood(inv,state,activeSlot())){refreshBag();save()}return}
         if(place&&id===361){game.attack(id,activeSlot(),hit);refreshBag();return}
         if(!hit)return;
         if(place){
-            if(!id||id>=256||trail.mills.reserved(hit.previous)||solid(id)&&player.overlaps(...hit.previous))return;
+            if(!id||id>=256||!hit.previous||trail.mills.reserved(hit.previous)||solid(id)&&player.overlaps(...hit.previous))return;
+            // Um módulo sozinho não produz tijolos se o suporte também foi retirado.
+            if(id===254&&trail.lighthouse.support(hit.previous.join(',')))return;
             const axis=[13,14,15,55,64].includes(id)?
                 (hit.previous[0]!==hit.cells[0]?1:hit.previous[2]!==hit.cells[2]?2:0):0;
             if(world.edit(...hit.previous,id,axis)){placed++;inv.use(activeSlot())}
@@ -689,7 +699,8 @@ async function boot() {
         if(aimed&&(slots[activeSlot()]?.id===WINDMILL||foodValue(slots[activeSlot()]?.id)))return interact(true);
         if(aimed){
             const target=player.target()?.cells;
-            if(trail.lighthouse.isSwitch(target)||target&&!slots[activeSlot()]&&trail.mills.count(target.join(',')))return interact(true);
+            const id=slots[activeSlot()]?.id,k=target?.join(',');
+            if(trail.lighthouse.isSwitch(target)||(id===254&&trail.lighthouse.support(k))||(!id&&trail.mills.count(k)))return interact(true);
         }
         if(aimed&&slots[activeSlot()]?.id!==361&&!mobile&&shieldSlot()>=0){
             guard(true);
