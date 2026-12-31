@@ -54,6 +54,16 @@ func _run() -> void:
     var end_pos := Visual.undershot_sample(run,Vector3.RIGHT,.99)
     assert(start_pos.x < -2.0 and absf(middle.x) < .05 and end_pos.x > 2.0)
     assert(start_pos.y < -.50 and middle.y < -.65 and end_pos.y < -.90)
+    # A real departing paddle briefly retains water well above the former
+    # .22-block limit; nothing is painted at/above the axle or upstream.
+    for direction: Vector3 in [Vector3.RIGHT,Vector3.LEFT]:
+        var radial := (direction+Vector3.DOWN).normalized()
+        assert(Visual.departure_wetness(radial,direction,-.5,-.96,0.0,.12)>0.0)
+        assert(Visual.departure_wetness(radial,direction,-.4,-1.0,0.0,.12)==0.0)
+        assert(Visual.departure_wetness(radial,direction,-.10,-.5,0.0,.12)==0.0)
+        assert(Visual.departure_wetness(-radial,direction,-.5,-.96,0.0,.12)==0.0)
+        assert(Visual.departure_wetness(radial,direction,-.5,-.96,0.0,.6)==0.0)
+        assert(Visual.departure_wetness(radial,direction,-.5,-.96,0.0,.12,false)==0.0)
     var first_phase: float = world.water_moving[pos].phase
     world._process(.2)
     assert(world.water_moving[pos].phase > first_phase)
@@ -98,7 +108,7 @@ func _run() -> void:
     for blade: Array in Visual.art.windBlades:
         assert(_swept_radius(blade) <= 3.5)
     assert(_swept_radius(Visual.art.hydroWheel) <= 1.5)
-    print("ENERGY_MODELS_OK 16 blade/face variants, 4 hydro faces, moving gating, 7 cache entries, signed flow, undershot flow below hub, signed reverse flow and continuous wet-run samples, independent water/mechanical toggles")
+    print("ENERGY_MODELS_OK 16 blade/face variants, 4 hydro faces, moving gating, 7 cache entries, signed flow, undershot flow below hub, signed reverse flow and continuous wet-run samples, short departing wet strips, independent water/mechanical toggles")
     quit(0)
 
 func _swept_radius(parts: Array) -> float:

@@ -12,7 +12,7 @@ Base: `17a1e1f93ccc6ad66b15f900d2bbef15f0f7fb31` (água/hidrelétrica). Mudança
 
 ## Animação hidráulica — roda de correnteza na margem
 
-A montagem nova segue o modelo histórico undershot/stream wheel, com a corrente horizontal abaixo do eixo e transversal à face do corpo. O sentido do giro acompanha o escoamento; a água continua para jusante. A roda não bombeia água para o topo, não cria fontes nem transporta blocos. Filetes, espuma e gotejo junto às pás inferiores são somente efeitos visuais. Desligar ondas na água ou configurar shader no nível zero suprime o efeito; a configuração de animação de pás controla a rotação visível, sem alterar geração.
+A montagem nova segue o modelo histórico undershot/stream wheel, com a corrente horizontal abaixo do eixo e transversal à face do corpo. O sentido do giro acompanha o escoamento; a água continua para jusante. A roda não bombeia água para o topo, não cria fontes nem transporta blocos. Filetes, espuma e gotejo junto às pás inferiores são somente efeitos visuais. A faixa molhada acompanha brevemente a pá que emerge a jusante (até 0,58 bloco acima da água local), desaparece antes do eixo e pinga de volta no rio. Desligar ondas na água ou configurar shader no nível zero suprime o efeito; a configuração de animação de pás controla a rotação visível, sem alterar geração.
 
 Referência: [A review on non-conventional hydropower turbines and their selection for ultra-low-head applications, Fig. 4a/b](https://pmc.ncbi.nlm.nih.gov/articles/PMC10336523/pdf/#page=6). O motor não inventa direção para lagos e corpos d'água gerados como fontes estáticas: nesses locais, conduza água realmente corrente por uma canaleta sob a roda. Geradores legados conservam comportamento anterior.
 
@@ -26,8 +26,8 @@ Godot 4.8, headless, mundos de teste descartáveis:
 - `check_energy_world.gd`: 31/31 (circuitos legados, ciclo, bateria e persistência).
 - Regressões adicionais: energia/fontes 44/44, rede elétrica 17/17, água/hidrelétrica 111/111, receitas industriais 79/79.
 - `check_energy_models.gd`: variantes de 0–3 pás nas quatro faces, quatro orientações hidro, dimensões, animação e estado parado; geometria procedural compartilhada com Web.
-- `check_hydro_water_visual.gd`: 73/73, corrente lateral inferior e retorno a jusante, roda isolada, fontes realmente alimentadas, reversão, canal com fluido simulado, barragem, retomada, opções gráficas independentes, ausência de corrente axial/superior/vertical e rejeição de escada órfã.
+- `check_hydro_water_visual.gd`: 88/88, faixa molhada breve, corrente lateral inferior e retorno a jusante, roda isolada, fontes realmente alimentadas, reversão, canal com fluido simulado, barragem, retomada, opções gráficas independentes, ausência de corrente axial/superior/vertical e rejeição de escada órfã.
 - `check_undershot_core.gd`: 80/80, quatro orientações, reversão, altura, bloqueio, fonte curva e retirada imediata a montante.
-- Web: 128/128 testes Node, incluindo montagem, contato corrente, roda isolada, configurações independentes, limite e distância de partículas, transformação real da malha instanciada, obstruções, índices locais, persistência, iconografia e arte.
+- Web: 129/129 testes Node, incluindo montagem, contato corrente, roda isolada, configurações independentes, limite e distância de partículas, transformação real da malha instanciada, obstruções, índices locais, persistência, iconografia e arte.
 
 Não houve validação gráfica física em Windows ou Safari iPhone nesta etapa. A prévia dos modelos é render da geometria, não uma captura do jogo. Saves pessoais e sites de produção não foram alterados nesta revisão.

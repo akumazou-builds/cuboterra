@@ -55,7 +55,7 @@ test('real bucket-fed canal drives isolated wheel horizontally, reverses, and ob
     assert.ok(wake.visible&&wake.count>=18&&wake.count<=30,'bounded undershot wake geometry');
     const center=rotor().position.y, heights=[];
     for(let i=0;i<wake.count;i++){wake.getMatrixAt(i,matrix);heights.push(matrix.elements[13]-center)}
-    assert.ok(Math.min(...heights)<-.6&&Math.max(...heights)<-.38,'all visible water remains below axle; nothing rises to crest');
+    assert.ok(Math.min(...heights)<-.6&&Math.max(...heights)<-.05,'all visible water remains below axle; nothing rises to crest');
     wake.getMatrixAt(0,matrix);const first=matrix.clone();
     const angle=rotor().quaternion.clone();
     look.animate(.2);wake.getMatrixAt(0,matrix);
@@ -63,6 +63,21 @@ test('real bucket-fed canal drives isolated wheel horizontally, reverses, and ob
     assert.ok(!angle.equals(rotor().quaternion),'wheel rotates');
     // Positive or negative signed motion relative to the rotor's local X axis.
     const q1=angle.clone().invert().multiply(rotor().quaternion).x;
+    // Use actual world-space instance matrices: a complete wheel rotation
+    // must occasionally show the small raised departure wetness.
+    let lifted=-Infinity;
+    for(let frame=0;frame<80;frame++){
+        look.animate(.04);
+        for(let i=18;i<wake.count;i++){
+            wake.getMatrixAt(i,matrix);
+            const h=matrix.elements[13]-center;
+            lifted=Math.max(lifted,h);
+            assert.ok(h<-.10,'raised paddle instance remains below axle');
+            assert.ok(matrix.elements[12]-rotor().position.x>0,'real forward lifted instance stays downstream');
+        }
+    }
+    assert.ok(lifted>-.30,'actual instance matrices demonstrate visible low paddle lift');
+
     wave=false;look.animate(.2);
     assert.equal(wake.count,0);assert.equal(wake.visible,false);assert.equal(out(),4,'wave setting is visual only');
     wave=true;shader=0;look.animate(.2);
@@ -83,6 +98,18 @@ test('real bucket-fed canal drives isolated wheel horizontally, reverses, and ob
     const before=rotor().quaternion.clone();look.animate(.2);
     const q2=before.clone().invert().multiply(rotor().quaternion).x;
     assert.ok(q1*q2<0,'opposite stream really reverses wheel rotation');
+    let reverseLift=-Infinity;
+    for(let frame=0;frame<80;frame++){
+        look.animate(.04);
+        for(let i=18;i<wake.count;i++){
+            wake.getMatrixAt(i,matrix);
+            reverseLift=Math.max(reverseLift,matrix.elements[13]-center);
+            assert.ok(matrix.elements[13]-center<-.10,'reverse lifted water stays below axle');
+            assert.ok(matrix.elements[12]-rotor().position.x<0,'real reverse lifted instance stays downstream');
+        }
+    }
+    assert.ok(reverseLift>-.30,'actual reverse instance matrices demonstrate the same visible low paddle lift');
+
     assert.ok(world.edit(5,63,8,3),'dam placed before intake');refresh();
     // Dam is downstream of the reversed source; source must be removed to
     // ensure no lower path remains. The blocked 3x3 wheel always stops.
@@ -93,7 +120,7 @@ test('real bucket-fed canal drives isolated wheel horizontally, reverses, and ob
     assert.ok(stalled.equals(rotor().quaternion));
 });
 
-test('under-wheel streak and downstream wake geometry follows each signed direction without climbing',()=>{
+test('lower horizontal wake with restrained departure lift follows each signed direction, never reaching the axle',()=>{
     for(const direction of [-1,1]){
         const contact={y:-1,z:0,phase:0,direction};
         const first=hydroStream(contact,0,0),later=hydroStream(contact,0,.5);
@@ -102,10 +129,16 @@ test('under-wheel streak and downstream wake geometry follows each signed direct
         assert.ok(sampled.every(p=>p&&p[1]<-.38&&p.slice(3,6).every(n=>n>0)));
         for(let i=12;i<18;i++)for(let t=0;t<1;t+=.05)
             assert.ok(hydroStream(contact,i,t)[2]*direction>.1,'foam is downstream only');
-        const drip=hydroWetPaddles([contact],0);
-        assert.ok(drip.length>0&&drip.every(p=>p[1]<-.72),'only the submerged sector drips');
-        for(let phase=0;phase<Math.PI*2;phase+=.2)
-            assert.ok(hydroWetPaddles([contact],phase).every(p=>p[1]<-.72),'no wet paddle reaches crest');
+        // The brief damp film is physically attached only to the departing
+        // side; the main river and wake remain horizontal below the hub.
+        const departure=[];
+        for(let phase=0;phase<Math.PI*2;phase+=.05)
+            departure.push(...hydroWetPaddles([contact],phase,.23));
+        assert.ok(departure.length>0,'a wet paddle visibly departs the water');
+        assert.ok(departure.every(p=>p[2]*direction>.5&&p[1]<-.10),'departing-side film and droplets remain below hub');
+        assert.ok(Math.max(...departure.map(p=>p[1]))>-.20,'restrained paddle water is visibly raised above the lower stream');
+        const waterline=contact.y+.37;
+        assert.ok(Math.max(...departure.map(p=>p[1]-waterline))<.61,'carry is at most 0.6 blocks above the simulated waterline');
     }
     assert.equal(hydroStream({y:0,z:0,phase:0,direction:1},0,0),null);
     assert.deepEqual(hydroWetPaddles([],0),[]);

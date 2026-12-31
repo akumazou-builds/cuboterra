@@ -4,7 +4,7 @@ import * as T from 'three';
 import {createHydroSplash,hydroStream,hydroWetPaddles} from '../src/hydro-splash.js';
 import {energyModels} from '../src/energy-models.js';
 
-test('água passa horizontalmente por baixo da roda nas duas direções e não sobe pelas pás',()=>{
+test('água passa horizontalmente por baixo da roda nas duas direções e umedece só as pás de saída',()=>{
     const speed=.018;
     for(const direction of [-1,1]){
         const contact={y:-1,z:0,phase:.2,direction};
@@ -17,7 +17,8 @@ test('água passa horizontalmente por baixo da roda nas duas direções e não s
             else assert.ok(positions.some(p=>p[2]<-1)&&positions.some(p=>p[2]>1));
         }
         const drips=Array.from({length:20},(_,i)=>hydroWetPaddles([contact],i*.23)).flat();
-        assert.ok(drips.length>0&&drips.every(p=>p[1]<-.72));
+        assert.ok(drips.length>0&&drips.every(p=>p[1]<-.10&&direction*p[2]>.5));
+        assert.ok(drips.some(p=>p[1]>-.2),'película perceptível acima da linha de água');
     }
     assert.equal(hydroStream({y:0,z:0,phase:0,direction:1},0,0),null);
     assert.deepEqual(hydroWetPaddles([{y:1,z:0,direction:1}],0),[]);
@@ -44,7 +45,8 @@ test('espuma instanciada limitada às rodas molhadas próximas, oculta com ondas
     mesh.getMatrixAt(0,next);
     assert.notDeepEqual(old.elements,next.elements);
     for(let i=0;i<mesh.count;i++){
-        mesh.getMatrixAt(i,next);assert.ok(next.elements[13]<-.38);
+        mesh.getMatrixAt(i,next);assert.ok(next.elements[13]<-.10);
+        if(i<18)assert.ok(next.elements[13]<-.38);
     }
     splash.update(.1,Array(30).fill(wet));
     assert.equal(mesh.count,12*active);
@@ -83,4 +85,18 @@ test('sentido do rotor segue água confirmada na passagem inferior, e desativar 
     assert.equal(waterViews[0].contacts[0].direction,1);
     grid.outputs.set(k,0);models.sync(flow);models.animate(.5);
     assert.equal(waterViews.length,0);
+});
+
+
+test('película permanece nas pás a jusante e os pingos caem de volta, sem atingir o eixo',()=>{
+    for(const direction of [-1,1]){
+        const c={y:-1,z:0,phase:.2,direction};
+        const frames=Array.from({length:200},(_,i)=>hydroWetPaddles([c],i/200*Math.PI*2,i/200)).flat();
+        const films=frames.filter(p=>p.length===8),drops=frames.filter(p=>p.length===7);
+        assert.ok(films.some(p=>p[1]>-.2)&&drops.length>0);
+        assert.ok(films.every(p=>p[1]+Math.abs(p[4]*Math.cos(p[7])/2)+Math.abs(p[5]*Math.sin(p[7])/2)<0));
+        assert.ok(drops.every(p=>p[1]+p[4]/2<0&&p[2]*direction>.5));
+        assert.ok(Math.min(...drops.map(p=>p[1]))<-.8);
+        assert.ok(Math.max(...films.map(p=>p[1]))-(-.63)<=.56);
+    }
 });

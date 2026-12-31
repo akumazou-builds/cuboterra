@@ -108,6 +108,18 @@ func run() -> void:
         var q: Vector3 = Visual.undershot_sample(wet_run,Vector3.RIGHT,float(i)/100.0,.3)
         lower = lower and q.y < -.35
     check(lower,"no water sample climbs to hub or crest")
+    check(Visual.WET_RISE_LIMIT<=.60 and Visual.WET_RISE_LIMIT>=.45,"small aesthetic lift is capped around half a block")
+    for flow: Vector3 in [Vector3.RIGHT,Vector3.LEFT]:
+        var side := flow.normalized()
+        var waterline := -.8
+        check(Visual.departure_wetness(side,flow,waterline+.40,waterline,0.0,.2)>0.0,"small visible damp strip follows departing paddle %s"%str(flow))
+        check(Visual.departure_wetness(side,flow,waterline+.52,waterline,0.0,.2)>0.0,"dampness can briefly climb near half a block %s"%str(flow))
+        check(Visual.departure_wetness(-side,flow,waterline+.40,waterline,0.0,.2)==0.0,"approaching paddle cannot carry exposed water %s"%str(flow))
+        check(Visual.departure_wetness(side,flow,-.08,-.6,0.0,.2)==0.0,"lift cannot reach axle %s"%str(flow))
+        check(Visual.departure_wetness(side,flow,waterline+.61,waterline,0.0,.2)==0.0,"lift above .60 is rejected %s"%str(flow))
+        check(Visual.departure_wetness(side,flow,waterline+.40,waterline,0.0,.7)==0.0,"dry or distant paddle cannot carry wetness %s"%str(flow))
+        check(Visual.departure_wetness(side,flow,waterline+.40,waterline,0.0,.2,false)==0.0,"mechanical animation OFF hides lifted wetness %s"%str(flow))
+
     var direction: Vector3 = models.water_moving[WHEEL].flow
     var speed: float = models.moving[WHEEL][2]
     check(direction.is_equal_approx(Vector3.RIGHT),"lower current travels left to right")

@@ -25,16 +25,27 @@ export function hydroStream(contact,index,time){
     return [x,waterline+.035+height,zz,.075,.04+(1-t)*.03,.15+.12*t,index%2];
 }
 
-export function hydroWetPaddles(contacts,angle){
-    // Pingos presos apenas à parte inferior que tocou a corrente. Nenhuma
-    // água acompanha a subida da roda, mesmo com a animação de pás ligada.
-    if(!contacts.length)return [];
+export function hydroWetPaddles(contacts,angle,time=0){
+    // Só as pás que saem da água, na margem a jusante, conservam por um
+    // instante uma película molhada. A água escorre logo de volta ao rio,
+    // no máximo meio bloco acima da superfície e sempre abaixo do eixo.
     const drips=[];
     for(let p=0;p<12;p++){
         const a=angle+p*tau/12;
-        const y=1.2*Math.cos(a),z=1.2*Math.sin(a);
-        if(y>-.72||!contacts.some(c=>c.y===-1&&Math.abs(z-c.z)<=.89))continue;
-        drips.push([0,y-.07,z,.19,.075,.07,5]);
+        const y=1.205*Math.cos(a),z=1.205*Math.sin(a);
+        if(y<-.80||y>-.18)continue;
+        const contact=contacts.find(c=>c.y===-1&&Math.abs(c.direction)===1&&z*c.direction>0&&Math.abs(z-c.z)<=1.44);
+        if(!contact)continue;
+        const {direction,phase}=contact;
+        const filmY=Math.min(-.115,y+.065),filmZ=z+direction*.05;
+        const wetness=Math.max(.44,Math.min(1,(-y-.12)/.65));
+        drips.push([0,filmY,filmZ,.47*wetness,.135,.055,4,a]);
+        // Pingos finos, menores que a película, desprendem-se junto à pá.
+        for(let i=0;i<2;i++){
+            const t=fract(time*2.1+p*.37+i*.47+phase);
+            const x=(i?1:-1)*.15*wetness;
+            drips.push([x,filmY-.05-.46*t*t,filmZ+direction*.12*t,.047,.065+.045*t,.044,5]);
+        }
     }
     return drips;
 }
@@ -75,9 +86,10 @@ export function createHydroSplash(stage,enabled=()=>true,motion=()=>true){
             const contacts=view.contacts.filter(c=>c.y===-1&&Math.abs(c.direction)===1);
             function draw(part){
                 if(!part)return;
-                const [x,y,z,w,h,d,ink]=part;
+                const [x,y,z,w,h,d,ink,tilt=0]=part;
                 transform.position.set(origin.x+dx*x-dz*z,origin.y+y,origin.z+dz*x+dx*z);
                 transform.quaternion.setFromAxisAngle(yawAxis,yaw);
+                if(tilt)transform.rotateX(tilt);
                 transform.scale.set(w,h,d);
                 transform.updateMatrix();
                 mesh.setMatrixAt(n,transform.matrix);
@@ -85,7 +97,7 @@ export function createHydroSplash(stage,enabled=()=>true,motion=()=>true){
                 n++;
             }
             for(let i=0;i<STREAKS;i++)draw(hydroStream(contacts[i%contacts.length],i,time));
-            if(motion())for(const part of hydroWetPaddles(contacts,view.angle||0))draw(part);
+            if(motion())for(const part of hydroWetPaddles(contacts,view.angle||0,time))draw(part);
         }
         mesh.count=n;
         mesh.visible=n>0;

@@ -12,7 +12,9 @@ const STREAM_COUNT := 24
 const SPLASH_COUNT := 8
 const PADDLE_COUNT := 12
 const DRIP_COUNT := PADDLE_COUNT
-const FX_COUNT := STREAM_COUNT + SPLASH_COUNT + DRIP_COUNT
+const WET_STRIP_COUNT := PADDLE_COUNT
+const FX_COUNT := STREAM_COUNT + SPLASH_COUNT + WET_STRIP_COUNT + DRIP_COUNT
+const WET_RISE_LIMIT := .58
 const PADDLE_STEP := TAU / PADDLE_COUNT
 var water_moving := {}
 var _effects_enabled := true
@@ -271,6 +273,15 @@ static func _put_fx(mesh: MultiMesh, i: int, pos: Vector3, basis: Basis, color: 
     mesh.set_instance_color(i, color)
 
 
+## A thin wet strip sticks briefly to a real departing paddle, but never
+## climbs to the axle. The fade function is shared by its falling droplet.
+static func departure_wetness(radial: Vector3, flow: Vector3, pos_y: float, waterline: float, axle_y: float, nearest: float, mechanical: bool = true) -> float:
+    var rise := pos_y-waterline
+    if not mechanical or radial.dot(flow) <= .12 or nearest >= .55 or rise <= 0.0 or rise >= WET_RISE_LIMIT or pos_y >= axle_y-.16:
+        return 0.0
+    return pow(1.0-rise/WET_RISE_LIMIT,.48) * minf(1.0,rise/.045)
+
+
 func _draw_water(cell: Vector3i, delta: float) -> void:
     var state: Dictionary = water_moving[cell]
     var view: Dictionary = views[cell]
@@ -319,15 +330,18 @@ func _draw_water(cell: Vector3i, delta: float) -> void:
         var length := minf(.11+.10*(1.0-t),.07+minf(local_t,1.0-local_t)*1.32)
         var basis := Basis(lateral,Vector3.UP,direction).scaled_local(Vector3(.075,.027,length))
         _put_fx(mesh,STREAM_COUNT+i,pos,basis,Color(.78,.87,.87,.68*(1.0-t)))
-    # Undershot wheels do NOT lift water up to the crest. A departing blade
-    # can carry only a little wetness for a few degrees above the real local
-    # waterline, then the tiny droplets fall straight back into the stream.
+    # The historically correct undershot wheel retains its lower stream.
+    # Only the real departing paddles carry a thin, short wet strip up to
+    # .58 blocks above the local waterline, and always below the axle.
     var side := shaft.cross(Vector3.UP).normalized()
     var phase: float = view.angle
-    for i in DRIP_COUNT:
+    var sign_of_rotation: float = float(view.get("flow_sign",1.0))
+    var first := STREAM_COUNT+SPLASH_COUNT
+    for i in PADDLE_COUNT:
         var a := phase + i*PADDLE_STEP
         var radial := Vector3.UP*cos(a) + side*sin(a)
-        var pos := pivot + radial*1.29 + shaft*((float(i%3)-1.0)*.12)
+        var tangent := shaft.cross(radial).normalized() * sign_of_rotation
+        var pos := pivot + radial*1.22 + tangent*.08
         var nearest := INF
         var waterline := pivot.y-1.0
         for wet: Vector4 in run:
@@ -336,10 +350,17 @@ func _draw_water(cell: Vector3i, delta: float) -> void:
                 nearest = distance
                 waterline = wet.y+wet.w-.5
         var rise := pos.y-waterline
-        var leaving := radial.dot(direction) > .12 and nearest < .55 and rise > 0.0 and rise < .22 and pos.y < pivot.y-.35
-        var alpha := .65*(1.0-rise/.22) if leaving and _mechanical_enabled else 0.0
-        pos.y -= minf(.10,maxf(0.0,rise*.55))
-        _put_fx(mesh,STREAM_COUNT+SPLASH_COUNT+i,pos,Basis.from_scale(Vector3(.045,.10,.045)),Color(.70,.84,.85,alpha))
+        var amount := departure_wetness(radial,direction,pos.y,waterline,pivot.y,nearest,_mechanical_enabled)
+        # A small muted strip sits on the exposed wooden paddle face, not
+        # a free-floating bright sheet. Both edges fade before mid-height.
+        var strip_basis := Basis(shaft,radial,tangent * sign_of_rotation).scaled_local(Vector3(.54,.082+.052*amount,.065))
+        _put_fx(mesh,first+i,pos,strip_basis,Color(.42,.70,.74,.84*amount))
+        # Tiny drips trail directly downward under that same wet paddle.
+        var drop := pos + shaft*((float(i%3)-1.0)*.15)
+        drop.y -= minf(.15,maxf(0.0,rise*.28))
+        var drop_alpha := .90*amount * (.65+.35*sin(time*3.0+i))
+        var height := .045+.11*amount
+        _put_fx(mesh,first+WET_STRIP_COUNT+i,drop,Basis.from_scale(Vector3(.065,height,.065)),Color(.65,.81,.82,drop_alpha))
 
 
 static func _mirror(face: Array, pieces: Array, axis: int, sign_value: int) -> void:
