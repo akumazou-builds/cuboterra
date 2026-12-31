@@ -2,6 +2,7 @@ extends RefCounted
 ## Cada região decide o plano pela seed. O worker escreve só na coluna que está gerando.
 const Ids = preload("res://scripts/core/ids.gd")
 const EnchanterHouses = preload("res://scripts/voxel/enchanter_houses.gd")
+static var MILL: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/windmill.json")).full
 const REGION := 256
 const LOT := 14
 const ROLES := ["Casa", "Fazenda", "Moinho", "Ferraria", "Mercado", "Taverna", "Padaria",
@@ -408,6 +409,83 @@ func _build(role:String, biome:int, style:int) -> void:
         return
     var top := 4 if role not in ["Sobrado","Prefeitura","Torre","Moinho"] else 7
     var open := role in ["Estábulo","Celeiro"]
+    if role == "Moinho":
+        _mill_shell()
+    else:
+        _house_shell(w,top,open,role,frame,wall,roof,style)
+    if top == 7:
+        # A parte alta da escada aponta para -Z no mundo em todas as fachadas.
+        for step in range(4):
+            var sx := -w+1 if _front.x == 0 else _side.y * (1-step)
+            var sz := _front.y * (1-step) if _front.x == 0 else -2
+            for y in range(step):
+                _put(sx,y,sz,Ids.PLANKS)
+            _put(sx,step,sz,Ids.STAIRS)
+            if step < 3:
+                _put(sx,3,sz,Ids.AIR)
+        # Alas de dormir e de escrita. A faixa central liga escada e baú.
+        _put(w-1,4,-1,Ids.POT)
+        _put(-1,4,0,Ids.TABLE)
+        _put(-1,4,1,Ids.CHAIR)
+        for x in range(1-w,w):
+            _put(x,7,0,frame)
+        _put(0,6,0,Ids.LANTERN)
+        for z in range(-1,3):
+            _put(0,3,z,Ids.BRICKS if z in [-1,2] else Ids.TIMBER)
+        _put(-1,0,0,Ids.TABLE)
+        _put(-1,0,1,Ids.CHAIR)
+    else:
+        _put(-1,0,0,Ids.TABLE)
+        _put(-1,0,-1,Ids.CHAIR)
+    if role == "Casa":
+        _put(-w+1,1,-2,Ids.CABINET)
+        _put(w-1,1,2,Ids.BOOKCASE)
+    for bed: Vector3i in beds_for(role,w):
+        _bed(bed.x,bed.y,bed.z,-signi(bed.x))
+    if role in ["Ferraria","Padaria","Taverna"]:
+        _put(0,0,-2,Ids.FURNACE)
+        for y in range(top+w+2):
+            _put(1,y,-2,Ids.BRICKS)
+        _put(-w+1,0,-1,Ids.WORKBENCH)
+    elif role == "Carpintaria":
+        _put(0,0,-2,Ids.WORKBENCH)
+    elif open:
+        for x in range(-w+1,w):
+            _put(x,0,-2,Ids.HAY)
+
+
+func _mill_shell() -> void:
+    # O lote preserva os dois andares habitáveis, as camas e o estoque do moleiro.
+    # A planta da torre aponta para +X. O lote aponta para +Z no referencial local.
+    for row: Array in MILL.blocks:
+        var x := -int(row[2])
+        var y := int(row[1])-1
+        var z := int(row[0])+4
+        if y in [4,5,6] and absi(x)<=2 and absi(z)<=2:
+            continue
+        if int(row[3])==Ids.WORKBENCH:
+            # Bancada sob a janela do fundo, sem interferir com a escada.
+            _put(0,0,-2,Ids.WORKBENCH)
+            continue
+        if y in [0,1,2] and absi(x)<=3 and absi(z)<=3:
+            continue
+        _put(x,y,z,int(row[3]))
+    # O sobrado da vila tem o piso um bloco abaixo da viga original.
+    for x in range(-2,3):
+        for z in range(-2,3):
+            _put(x,3,z,Ids.PLANKS)
+    _put(0,2,3,Ids.LANTERN)
+    if _capture:
+        for side in [-1,1]:
+            for step in range(1,6):
+                _put(step*side,8,5,Ids.TIMBER)
+                _put(0,8+step*side,5,Ids.TIMBER)
+                if step>=2:
+                    _put(step*side,8+side,5,Ids.PLASTER)
+                    _put(-side,8+step*side,5,Ids.PLASTER)
+
+
+func _house_shell(w: int,top: int,open: bool,role: String,frame: int,wall: int,roof: int,style: int) -> void:
     for x in range(-w,w+1):
         for z in range(-3,4):
             _put(x,-1,z,Ids.COBBLE if role=="Ferraria" else Ids.PLANKS)
@@ -452,60 +530,6 @@ func _build(role:String, biome:int, style:int) -> void:
     for x in range(-w+1,w):
         _put(x,3,4,frame)
     _put(0,2,4,Ids.LANTERN)
-    if top == 7:
-        # A parte alta da escada aponta para -Z no mundo em todas as fachadas.
-        for step in range(4):
-            var sx := -w+1 if _front.x == 0 else _side.y * (1-step)
-            var sz := _front.y * (1-step) if _front.x == 0 else -2
-            for y in range(step):
-                _put(sx,y,sz,Ids.PLANKS)
-            _put(sx,step,sz,Ids.STAIRS)
-            if step < 3:
-                _put(sx,3,sz,Ids.AIR)
-        # Alas de dormir e de escrita. A faixa central liga escada e baú.
-        _put(w-1,4,-1,Ids.POT)
-        _put(-1,4,0,Ids.TABLE)
-        _put(-1,4,1,Ids.CHAIR)
-        for x in range(1-w,w):
-            _put(x,7,0,frame)
-        _put(0,6,0,Ids.LANTERN)
-        for z in range(-1,3):
-            _put(0,3,z,Ids.BRICKS if z in [-1,2] else Ids.TIMBER)
-        _put(-1,0,0,Ids.TABLE)
-        _put(-1,0,1,Ids.CHAIR)
-    else:
-        _put(-1,0,0,Ids.TABLE)
-        _put(-1,0,-1,Ids.CHAIR)
-    if role == "Casa":
-        _put(-w+1,1,-2,Ids.CABINET)
-        _put(w-1,1,2,Ids.BOOKCASE)
-    for bed: Vector3i in beds_for(role,w):
-        _bed(bed.x,bed.y,bed.z,-signi(bed.x))
-    if role in ["Ferraria","Padaria","Taverna"]:
-        _put(0,0,-2,Ids.FURNACE)
-        for y in range(top+w+2):
-            _put(1,y,-2,Ids.BRICKS)
-        _put(-w+1,0,-1,Ids.WORKBENCH)
-    elif role == "Carpintaria":
-        _put(0,0,-2,Ids.WORKBENCH)
-    elif open:
-        for x in range(-w+1,w):
-            _put(x,0,-2,Ids.HAY)
-    elif role == "Moinho":
-        _put(0,0,-2,Ids.WORKBENCH)
-        _put(0,6,4,Ids.TIMBER)
-        _put(0,6,5,Ids.TIMBER)
-        # Na silhueta distante as velas são fixas. Perto, só o eixo é um bloco.
-        if not _capture:
-            return
-        for side in [-1,1]:
-            for step in range(1,5):
-                _put(step*side,6,5,frame)
-                _put(0,6+step*side,5,frame)
-                if step >= 2:
-                    _put(step*side,6+side,5,Ids.PLASTER)
-                    _put(-side,6+step*side,5,Ids.PLASTER)
-
 
 
 func _yard(role:String, roof:int) -> void:

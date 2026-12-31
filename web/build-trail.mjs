@@ -30,6 +30,7 @@ for(const z of [22,23,27]){
     for(let x=-9;x<=1;x++) box((x+z)%3?29:30,x,65,z);
 }
 box(5,-11,64,24,5,64,26);
+const startOfTower=plan.length;
 oct(65,-13,64,25,4,2);
 oct(62,-13,66,25,4,4);
 oct(64,-13,69,25,4);
@@ -56,6 +57,7 @@ box(24,-16,66,25);
 box(25,-15,65,23);
 box(66,-9,68,23,-9,68,27);
 box(64,-10,trail.hub[1],25,...trail.hub);
+const endOfTower=plan.length;
 // Horta pequena atrás do moinho: corredor de grama livre para a casa.
 // Os mesmos blocos naturais dos dois motores abastecem as receitas.
 box(2,-20,64,21,-19,64,23);
@@ -210,6 +212,27 @@ for(const [x,z,tilt,len,c,t] of [
         geode.push([x,offset*len*Math.cos(tilt),z+offset*len*Math.sin(tilt),w,h*len,w,tilt,color]);
     }
 }
+// O kit usa exatamente os blocos da torre, inclusive o piso. O ponto de
+// colocação é a soleira. A horta e os postes do caminho são externos.
+const blocks=new Map();
+for(const [x,y,z,X,Y,Z,id] of plan.slice(startOfTower,endOfTower)){
+    for(let a=x;a<=X;a++)for(let b=y;b<=Y;b++)for(let c=z;c<=Z;c++){
+        if(a> -9)continue;
+        const cell=[a+9,b-64,c-25];
+        if(id)blocks.set(cell.join(','),[...cell,id]);
+        else blocks.delete(cell.join(','));
+    }
+}
+const swept=[];
+let radius=0;
+for(const [,y,z,,h,d,a] of rotor)for(const j of [-1,1])for(const k of [-1,1]){
+    radius=Math.max(radius,Math.hypot(y+j*h/2*Math.cos(a)-k*d/2*Math.sin(a),
+        z+j*h/2*Math.sin(a)+k*d/2*Math.cos(a)));
+}
+for(let y=-6;y<=6;y++)for(let z=-6;z<=6;z++){
+    if(Math.hypot(Math.max(0,Math.abs(y)-.5),Math.max(0,Math.abs(z)-.5))<radius+.15)swept.push([1,9+y,z]);
+}
+mill.full={blocks:[...blocks.values()],swept,hub:[trail.hub[0]+9,trail.hub[1]-64,trail.hub[2]-25]};
 for(const [file,data] of [['trail_plan',plan],['trail_models',{rotor,geode}],['windmill',mill]]){
     await writeFile(new URL('../assets/living/'+file+'.json',import.meta.url),JSON.stringify(data)+'\n');
 }

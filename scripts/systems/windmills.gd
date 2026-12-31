@@ -1,5 +1,6 @@
 extends Node3D
-## A bancada é o bloco físico. O mapa guarda apenas base e orientação.
+## A soleira é a origem. O corpo pertence ao terreno e só o rotor usa instâncias.
+## Quatro números identificam a miniatura antiga. O quinto seleciona a planta da vila.
 const Ids = preload("res://scripts/core/ids.gd")
 const Model = preload("res://scripts/living/voxel_model.gd")
 const Trail = preload("res://scripts/living/lantern_trail.gd")
@@ -8,6 +9,10 @@ static var DATA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("r
 var game
 var mounts := {}
 var occupied := {}
+var owners := {}
+var full := {}
+var _writing := false
+const FRONTS := [Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.LEFT, Vector3i.BACK]
 var active := {}
 var town_rotor: MultiMeshInstance3D
 var town_hub := Vector3i.ZERO
@@ -20,78 +25,189 @@ func setup(session: Node) -> void:
     var rows = game.meta.get("windmills",[])
     if rows is Array:
         for row in rows:
-            if row is Array and row.size()==4 and mounts.size()<LIMIT:
+            if row is Array and row.size() in [4,5] and mounts.size()<LIMIT:
                 var pos := Vector3i(row[0],row[1],row[2])
                 if not mounts.has(pos) and int(row[3]) in [0,1,2,3]:
-                    _index(pos,int(row[3]))
+                    _index(pos,int(row[3]),row.size()==5)
     game.world.block_changed.connect(_changed)
 
 
+static func _cell(at: Vector3i, front: Vector3i, row: Array) -> Vector3i:
+    return at + front*int(row[0]) + Vector3i.UP*int(row[1]) + Vector3i(-front.z,0,front.x)*int(row[2])
+
+
 func has_mill(at: Vector3i) -> bool:
-    return mounts.has(at) and game.world.get_block(at.x,at.y,at.z)==Ids.WORKBENCH
+    return owners.has(at)
 
 
 func reserved(at: Vector3i) -> bool:
     return occupied.has(at)
 
 
-func can_place(at: Vector3i) -> bool:
-    if mounts.size()>=LIMIT or not game.world.build_height(at.y+2) or not game.world.is_solid(at.x,at.y-1,at.z):
+func _index(at: Vector3i, turn: int, large: bool) -> void:
+    mounts[at] = turn
+    if large:
+        full[at] = true
+        for row: Array in DATA.full.blocks:
+            var cell := _cell(at,FRONTS[turn],row)
+            owners[cell] = at
+            occupied[cell] = at
+        for row: Array in DATA.full.swept:
+            occupied[_cell(at,FRONTS[turn],row)] = at
+    else:
+        owners[at] = at
+        for x in range(-1,2):
+            for z in range(-1,2):
+                for y in 3:
+                    occupied[at+Vector3i(x,y,z)] = at
+
+
+func _forget(at: Vector3i) -> void:
+    _remove_model(at)
+    if full.erase(at):
+        var facing: Vector3i = FRONTS[mounts[at]]
+        for row: Array in DATA.full.blocks:
+            var cell := _cell(at,facing,row)
+            owners.erase(cell)
+            occupied.erase(cell)
+        for row: Array in DATA.full.swept:
+            occupied.erase(_cell(at,facing,row))
+    else:
+        owners.erase(at)
+        for x in range(-1,2):
+            for z in range(-1,2):
+                for y in 3:
+                    occupied.erase(at+Vector3i(x,y,z))
+    mounts.erase(at)
+    _store()
+
+
+func _clear(at: Vector3i, turn: int) -> bool:
+    var w = game.world
+    if mounts.size()>=LIMIT or not w.build_height(at.y+16) or not w.is_solid(at.x,at.y-1,at.z):
         return false
-    for x in range(at.x-1,at.x+2):
-        for z in range(at.z-1,at.z+2):
-            if not game.world.is_simulation_active(x,z):
+    var facing: Vector3i = FRONTS[turn]
+    for x in range(-8,1):
+        for z in range(-4,5):
+            var p := _cell(at,facing,[x,0,z])
+            if not w.is_simulation_active(p.x,p.z):
                 return false
-            for y in range(at.y,at.y+3):
-                var id: int = game.world.get_block(x,y,z)
-                if reserved(Vector3i(x,y,z)) or (id!=Ids.AIR and not (y==at.y and Ids.is_grass_plant(id))):
+            for y in 17:
+                var cell := p+Vector3i.UP*y
+                var id: int = w.get_block(cell.x,cell.y,cell.z)
+                if reserved(cell) or (id!=Ids.AIR and not (y==0 and id in [Ids.TALL_GRASS,Ids.FLOWER_RED,Ids.FLOWER_YELLOW])):
                     return false
+    for row: Array in DATA.full.swept:
+        var cell := _cell(at,facing,row)
+        if reserved(cell) or w.get_block(cell.x,cell.y,cell.z)!=Ids.AIR:
+            return false
+    for row: Array in DATA.full.blocks:
+        var p := _cell(at,facing,row)
+        if row[1]==0 and not w.is_solid(p.x,p.y-1,p.z):
+            return false
+        if game.player.body.intersects_cell(p.x,p.y,p.z) or (game.mobs!=null and game.mobs.cell_blocked(p)):
+            return false
     return true
 
 
-func _index(at: Vector3i, turn: int) -> void:
-    mounts[at] = turn
-    for x in range(-1,2):
-        for z in range(-1,2):
-            for y in 3:
-                var cell := at + Vector3i(x,y,z)
-                if turn>=0:
-                    occupied[cell] = at
-                else:
-                    occupied.erase(cell)
-    if turn<0:
-        mounts.erase(at)
+func _write(changes: Array) -> bool:
+    # A simulação não avança entre validação e escrita. Em caso de falha,
+    # restaure apenas as células que esta operação chegou a alterar.
+    _writing = true
+    var old := []
+    for change: Array in changes:
+        var p: Vector3i = change[0]
+        var before: int = game.world.get_block(p.x,p.y,p.z)
+        if not game.world.set_block(p.x,p.y,p.z,change[1]):
+            for undo: Array in old:
+                var q: Vector3i = undo[0]
+                game.world.set_block(q.x,q.y,q.z,undo[1])
+            _writing = false
+            return false
+        old.append([p,before])
+    _writing = false
+    return true
 
 
-func install(at: Vector3i, toward: Vector3) -> void:
+func install(at: Vector3i, toward: Vector3) -> bool:
     var turn := posmod(roundi(atan2(-toward.z,toward.x)/(PI*.5)),4)
-    _index(at,turn)
+    if not _clear(at,turn):
+        return false
+    var changes := []
+    for row: Array in DATA.full.blocks:
+        changes.append([_cell(at,FRONTS[turn],row),int(row[3])])
+    if not _write(changes):
+        return false
+    _index(at,turn,true)
     _store()
     _show_mill(at)
+    return true
+
+
+func dismantle(pos: Vector3i) -> bool:
+    if not owners.has(pos):
+        return false
+    var at: Vector3i = owners[pos]
+    var changes := []
+    if full.has(at):
+        for row: Array in DATA.full.blocks:
+            var p := _cell(at,FRONTS[mounts[at]],row)
+            var id: int = game.world.get_block(p.x,p.y,p.z)
+            if id<0:
+                return false
+            if id==int(row[3]):
+                changes.append([p,Ids.AIR])
+    else:
+        changes.append([at,Ids.AIR])
+    if not _write(changes):
+        return false
+    _forget(at)
+    return true
 
 
 func _store() -> void:
     var rows := []
     for at: Vector3i in mounts:
-        rows.append([at.x,at.y,at.z,mounts[at]])
+        var row := [at.x,at.y,at.z,mounts[at]]
+        if full.has(at):
+            row.append(1)
+        rows.append(row)
     game.meta["windmills"] = rows
 
 
 func _changed(at: Vector3i, _before: int, now: int) -> void:
-    if now!=Ids.WORKBENCH and mounts.has(at):
-        _remove_model(at)
-        _index(at,-1)
-        _store()
+    if _writing or not owners.has(at):
+        return
+    var origin: Vector3i = owners[at]
+    if not full.has(origin) and now!=Ids.WORKBENCH:
+        _forget(origin)
+    elif full.has(origin):
+        # Uma edição externa nunca transforma um bloco novo em parte do kit.
+        owners.erase(at)
+        if at==origin:
+            _forget(origin)
 
 
 func _remove_model(at: Vector3i) -> void:
     if active.has(at):
-        active[at].get_parent().queue_free()
+        if full.has(at):
+            active[at].queue_free()
+        else:
+            active[at].get_parent().queue_free()
         active.erase(at)
 
 
 func _show_mill(at: Vector3i) -> void:
     if active.has(at):
+        return
+    if full.has(at):
+        var front: Vector3i = FRONTS[mounts[at]]
+        var rotor := Model.create(self,Trail.MODELS.rotor)
+        rotor.position = Vector3(_cell(at,front,DATA.full.hub))+Vector3.ONE*.5+Vector3(front)*.76
+        rotor.rotation.y = mounts[at]*PI*.5
+        rotor.rotate_object_local(Vector3.RIGHT,.46)
+        rotor.show()
+        active[at] = rotor
         return
     var body := Model.create(self,DATA.tower)
     body.position = Vector3(at)+Vector3(.5,0,.5)
@@ -115,11 +231,11 @@ func _village(plots: Dictionary, feet: Vector3) -> void:
             if plots.roles[plot[2]]!="Moinho":
                 continue
             var front := Vector3i(plot[1].x,0,plot[1].y)
-            town_hub = plot[0]+front*5+Vector3i.UP*6
+            town_hub = plot[0]+front*4+Vector3i.UP*8
             town_rotor = Model.create(self,Trail.MODELS.rotor)
-            town_rotor.position = Vector3(town_hub)+Vector3.ONE*.5+Vector3(front)*.65
+            town_rotor.position = Vector3(town_hub)+Vector3.ONE*.5+Vector3(front)*.76
             town_rotor.rotation = Vector3(0,atan2(-front.z,front.x),0)
-            town_rotor.scale = Vector3.ONE*.74
+            town_rotor.rotate_object_local(Vector3.RIGHT,.46)
             break
     if town_rotor:
         var h := town_hub
@@ -131,7 +247,7 @@ func _process(delta: float) -> void:
         return
     if Settings.mill_sails:
         for at: Vector3i in active:
-            active[at].rotation.x += delta*.62
+            active[at].rotate_object_local(Vector3.RIGHT,delta*.38)
         if town_rotor and town_rotor.visible:
             town_rotor.rotate_object_local(Vector3.RIGHT,delta*.38)
     _next -= delta
@@ -142,7 +258,8 @@ func _process(delta: float) -> void:
     if not game.world.living and is_instance_valid(game.residents):
         _village(game.residents.info,feet)
     for at: Vector3i in mounts:
-        if feet.distance_squared_to(Vector3(at))<4096 and has_mill(at):
+        var expected := Ids.COBBLE if full.has(at) else Ids.WORKBENCH
+        if feet.distance_squared_to(Vector3(at))<10000 and game.world.get_block(at.x,at.y,at.z)==expected:
             _show_mill(at)
         else:
             _remove_model(at)

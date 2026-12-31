@@ -185,9 +185,11 @@ func _run() -> void:
     check("ray misses when terrain is closer", boss.raycast_distance(Vector3(3, 0.5, 0), Vector3.LEFT, 1) < 0.0)
     check("ray does not select above", boss.raycast_distance(Vector3(3, 2, 0), Vector3.LEFT, 5) < 0.0)
     boss.hurt(12, player.position)
-    check("armor reduces ordinary damage", boss.hp == 33.0)
+    # A armadura do Brocaço da 0.1.5 absorve um quarto do golpe.
+    var after_hit := Boss.MAX_HP - 9.0
+    check("armadura deixa passar 9 dos 12 pontos", boss.hp == after_hit)
     boss.hurt(100, Vector3(5.1, 0, 0))
-    check("cannot snipe from outside the arena", boss.hp == 33.0)
+    check("ataque de fora da arena não causa dano", boss.hp == after_hit)
     run_steps(1)
     check("preparação: uma voz SFX 3D na posição do chefe", _has_cue("brocaco_windup", serial + 1))
     check("visible initial windup and fixed heading", boss.phase == &"windup" and boss._charge_dir == Vector3.RIGHT)
@@ -213,7 +215,7 @@ func _run() -> void:
     check("atordoamento tem som único e distinto do contato", _has_cue("brocaco_stun", serial + 4))
     check("dodge does not attract charge and wall stuns", boss.phase == &"stunned" and boss.position.x <= 2-Boss.BODY_RADIUS and player.count == 1)
     boss.hurt(5, player.position)
-    check("stun opens full damage", boss.hp == 28.0)
+    check("atordoado recebe os cinco pontos do golpe", boss.hp == after_hit - 5.0)
     boss.hurt(100, player.position)
     boss.hurt(100, player.position)
     check("vitória toca uma vez mesmo com golpe excedente", _has_cue("brocaco_down", serial + 5))
@@ -252,7 +254,7 @@ func _run() -> void:
     peripheral.set_physics_process(false)
     player.position = Vector3(5.25, 0, 0)
     peripheral.hurt(4, player.position)
-    check("jogador junto à parede pode atingir o chefe", peripheral.hp == Boss.MAX_HP - 1.0)
+    check("jogador junto à parede pode atingir o chefe", peripheral.hp == Boss.MAX_HP - 3.0)
     peripheral._physics_process(0.05)
     check("jogador junto à parede desperta preparação", peripheral.phase == &"windup")
     player.position.z = 3.0

@@ -1,5 +1,13 @@
 # Verificações da build
 
+## 0.1.5 · Moinho das Flores · 30/12/2026
+
+- [x] Comparar os 602 blocos com a seed 121126 e verificar as quatro orientações, o espaço das pás e a casa vizinha.
+- [x] Verificar a passagem dos moradores pelo segundo piso em quatro fachadas e dois estilos.
+- [x] Fabricar, bloquear sem consumir, colocar, salvar, reabrir, desmontar por uma peça lateral e reabrir no pacote Windows.
+- [x] Conferir as capturas OpenGL, o toque no WebKit emulado, o teclado no Edge e os dois pacotes publicados.
+- [ ] Repetir em Safari físico, fazer medições de desempenho e testar LAN entre PCs. [Relatório](REGRESSAO_0.1.5_TORRE.md).
+
 ## 0.1.5 · Forno e Moinho · 30/12/2026
 
 - [x] Conferir o atlas, os 348 itens, as 231 receitas e a geometria das quatro posições de mão.

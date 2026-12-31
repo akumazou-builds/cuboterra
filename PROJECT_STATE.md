@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Moinho das Flores · 30/12/2026
+
+Base local 37ce94a. O kit 439 agora usa a planta real do Mundo Vivo. O gerador web/build-trail.mjs extrai o corpo da torre, a posição do eixo e a área de giro em assets/living/windmill.json. A malha normal do terreno desenha a construção. O rotor usa o mesmo modelo animado da seed 121126. No gerador clássico do Godot, a torre de vila usa a mesma fachada com piso e escada adaptados para os moradores.
+
+O campo opcional windmills grava [x, y, z, orientação, 1] a partir da soleira. As quatro orientações são +X, −Z, −X e +Z. Registros antigos de quatro campos conservam a base e o modelo compacto. A Web valida as peças ao carregar e agrupa as alterações na comunicação com o worker. [Teste da torre](REGRESSAO_0.1.5_TORRE.md).
+
 ## 0.1.5 · Forno e Moinho · 30/12/2026
 
 Partimos de cc1d5d5, preservando a revisão de vidro, os alimentos, os ajustes de mundo e o reset individual. O item 439 usa o ícone 366 e pilhas de oito. A bancada física é o bloco 25. O campo opcional windmills contém as coordenadas inteiras da base e uma das quatro orientações. O kit não ocupa um novo ID no byte do chunk. O volume é verificado antes de colocar e liberado ao quebrar a base.

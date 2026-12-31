@@ -1,8 +1,9 @@
 # Limitações e riscos
 
-## 0.1.5 · Forno e Moinho · 30/12/2026
+## 0.1.5 · Moinho das Flores · 30/12/2026
 
-- A torre compacta reserva uma área de 3 × 3 × 3 para a colocação. A base é o bloco sólido e interativo. As pás e o telhado são visuais. A base funciona como bancada, sem moagem automática. O limite é de 64 moinhos colocados por mundo solo. A instalação do kit na LAN do Godot está desativada.
+- A torre nova ocupa 9 × 9 × 17. Só os moinhos antigos mantêm o formato compacto. A fachada precisa de uma faixa livre à frente, com até 13 blocos de largura na altura das pás. A animação não tem colisão física. A bancada interna funciona sem moagem automática. Limite de 64 kits por mundo solo. Instalação desativada na LAN do Godot.
+- A colocação dos 602 blocos é síncrona. Em dois testes headless, a ação levou 105 e 130 ms. Pode haver uma pausa ao montar. Vale medir em uma rota gráfica antes de alterar a fila de malhas. [Medições e limites](REGRESSAO_0.1.5_TORRE.md).
 - A planta corrigida vale para chunks novos. Um chunk já gravado com a parede ausente continua como o jogador o deixou. O gerador clássico tem vilas procedurais no Godot. A Web acompanha a Vila das Flores do Mundo Vivo.
 - A verificação de celular foi feita no WebKit emulado. Não houve nova comparação de FPS, teste de LAN entre dois PCs ou campanha completa nesta revisão.
 

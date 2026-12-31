@@ -68,10 +68,13 @@ onmessage=({data})=>{
         }
         return;
     }
-    if (data.type==='edit') {
-        if (!edits.has(k)) edits.set(k,new Map());
-        edits.get(k).set(data.index,[data.id,data.axis]);
-        if (cache.has(k)) change(cache.get(k),data.index,data.id,data.axis);
+    if(data.type==='edits'||data.type==='edit'){
+        for(const row of data.items??[data]){
+            const {k,index,id,axis}=row;
+            if(!edits.has(k))edits.set(k,new Map());
+            edits.get(k).set(index,[id,axis]);
+            if(cache.has(k))change(cache.get(k),index,id,axis);
+        }
         return;
     }
     const chunk=get(x,z);

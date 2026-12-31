@@ -226,7 +226,7 @@ func run() -> void:
     var town := Village.plan(w.generator, Vector2i.ZERO)
     var mill: Array = town.plots.values().filter(func(plot): return town.roles[plot[2]]=="Moinho")[0]
     var face := Vector3i(mill[1].x,0,mill[1].y)
-    var hub: Vector3i = mill[0]+face*5+Vector3i.UP*6
+    var hub: Vector3i = mill[0]+face*4+Vector3i.UP*8
     var workshop: Vector3i = mill[0]-face*2
     game.player.teleport(Vector3(mill[0]) + Vector3.UP*12.)
     game.player.flying = true

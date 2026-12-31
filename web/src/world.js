@@ -10,10 +10,12 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
     URL.revokeObjectURL(url);
     worker.postMessage({type:'biomes',chunks:biomeChunks});
     worker.onerror=e=>fail(e.message || 'Falha ao gerar terreno');
+    const restored=[];
     for(const [pos,id] of edits){
         const [x,y,z]=pos.split(',').map(Number);
-        worker.postMessage({type:'edit',k:key(x>>4,z>>4),index:blockIndex(x,y,z,MIN_Y),id,axis:axes.get(pos)});
+        restored.push({k:key(x>>4,z>>4),index:blockIndex(x,y,z,MIN_Y),id,axis:axes.get(pos)});
     }
+    if(restored.length)worker.postMessage({type:'edits',items:restored});
     let batch=4,cache=512;
     let chunksFar=0,waiting=false,hx,hz;
     function queueHorizon(){
@@ -119,20 +121,29 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
         const id=chunkAt(x,z)?.blocks?.[blockIndex(x,y,z,MIN_Y)] ?? 28;
         return !id&&barrier?.(x,y,z)?28:id;
     }
-    function edit(x,y,z,id,axis=0) {
-        const ch=chunkAt(x,z);
-        if (y<=MIN_Y || y>MAX_Y || !ch?.blocks || block(x,y,z)===28) return false;
-        const index=blockIndex(x,y,z,MIN_Y);
-        ch.blocks[index]=id;
-        const pos=[x,y,z].join(',');
-        if(axis)axes.set(pos,axis);else axes.delete(pos);
-        edits.set(pos,id);
-        worker.postMessage({type:'edit',k:key(ch.x,ch.z),index,id,axis});
-        dirty.add(key(ch.x,ch.z));
-        if ((x&15)===0) dirty.add(key(ch.x-1,ch.z));
-        if ((x&15)===15) dirty.add(key(ch.x+1,ch.z));
-        if ((z&15)===0) dirty.add(key(ch.x,ch.z-1));
-        if ((z&15)===15) dirty.add(key(ch.x,ch.z+1));
+    function edit(x,y,z,id,axis=0){return editBatch([[x,y,z,id,axis]])}
+    function editBatch(changes){
+        // Validar antes de escrever. Uma só mensagem e uma atualização da fila
+        // para a construção completa, inclusive nas bordas de chunk.
+        for(const [x,y,z] of changes){
+            if(y<=MIN_Y||y>MAX_Y||!chunkAt(x,z)?.blocks||block(x,y,z)===28)return false;
+        }
+        const items=[];
+        for(const [x,y,z,id,axis=0] of changes){
+            const ch=chunkAt(x,z);
+            const index=blockIndex(x,y,z,MIN_Y);
+            ch.blocks[index]=id;
+            const pos=[x,y,z].join(',');
+            if(axis)axes.set(pos,axis);else axes.delete(pos);
+            edits.set(pos,id);
+            items.push({k:key(ch.x,ch.z),index,id,axis});
+            dirty.add(key(ch.x,ch.z));
+            if ((x&15)===0) dirty.add(key(ch.x-1,ch.z));
+            if ((x&15)===15) dirty.add(key(ch.x+1,ch.z));
+            if ((z&15)===0) dirty.add(key(ch.x,ch.z-1));
+            if ((z&15)===15) dirty.add(key(ch.x,ch.z+1));
+        }
+        worker.postMessage({type:'edits',items});
         update(stage.camera.position,stage.camera.rotation.y,true);
         return true;
     }
@@ -143,6 +154,6 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
         cache=settings.cache;
         if(changed&&cx!==undefined)update(stage.camera.position,stage.camera.rotation.y,true);
     }
-    return {edits,axes,configure,setHorizon,chunkAt,block,edit,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
+    return {edits,axes,configure,setHorizon,chunkAt,block,edit,editBatch,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
         get total(){return wanted.size},get count(){return chunks.size},get ready(){return regions.empty && !pending.size && !queue.length && wanted.size>0 && chunks.size===wanted.size}};
 }

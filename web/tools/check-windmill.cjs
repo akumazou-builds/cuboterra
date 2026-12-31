@@ -25,19 +25,25 @@ async function run(touch){
         await p.addInitScript(()=>{
             if(sessionStorage.inspect){
                 const key='cuboterra.014.world.1',save=JSON.parse(localStorage.getItem(key));
-                save.pose=[9.5,66.621,12.5,.24,-.005];
+                save.pose=[13.5,69.621,22.5,.24,.22];
+                save.flying=true;
                 save.creative=true;
                 localStorage.setItem(key,JSON.stringify(save));
             }
             if(sessionStorage.fixture)return;
             sessionStorage.fixture='1';
             localStorage.setItem('cuboterra.web.textureSize','64');
+            const edits=[];
+            for(let x=2;x<=14;x++)for(let z=-1;z<=9;z++){
+                edits.push([[x,64,z].join(','),1]);
+                for(let y=65;y<=81;y++)edits.push([[x,y,z].join(','),0]);
+            }
             const slots=Array(41).fill(null);
             for(const [i,id,n,hp] of [[0,368,1,0],[1,369,1,0],[2,439,1,0]])
                 slots[i]={id,n,hp};
             localStorage.setItem('cuboterra.014.world.1',JSON.stringify({
                 seed:121126,version:1,slots,selected:0,creative:false,biomeChunks:32,bell:3,realms:[2,2,2,2,2,2],
-                location:'inicio',pose:[8.5,66.621,11.5,0,-.47],hp:20,food:20,hour:9,boxes:{},enemies:[],edits:[],free:[],
+                location:'inicio',pose:[8.5,66.621,11.5,0,-.47],hp:20,food:20,hour:9,boxes:{},enemies:[],edits,free:[],
                 villagers:[[2,65,32],[14,65,32],[8,65,37]],stalls:Array(3).fill({trades:0,line:0,stock:Array(5).fill(4)})
             }));
         });
@@ -76,12 +82,12 @@ async function run(touch){
         console.log(name,'base',s.windmills,'alvo',(await report()).hit);
         assert.equal(s.windmills?.length,1);
         assert.equal(s.slots[2],null);
-        assert.equal(new Map(s.edits).get(s.windmills[0].slice(0,3).join(',')),25);
+        assert.equal(new Map(s.edits).get(s.windmills[0].slice(0,3).join(',')),65);
         await p.reload();
         await start();
         await p.waitForTimeout(470);
         assert.deepEqual((await read()).windmills,s.windmills);
-        assert.equal((await report()).hit,25);
+        assert.equal((await report()).hit,65);
         await snap('Recarga');
         await p.evaluate(()=>{sessionStorage.inspect='1'});
         await p.reload();

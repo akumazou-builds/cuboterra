@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Moinho das Flores · 30/12/2026
+
+- O kit da bancada monta a torre da seed 121126 com 602 blocos, 17 camadas, entrada aberta, piso de pedra, janelas, bancada interna e pás em tamanho natural. Aponte para o chão onde deseja a entrada.
+- O moinho das vilas humanas clássicas do Godot ganhou a mesma silhueta. Os moradores alcançam os dois pisos nas quatro orientações.
+- Moinhos antigos continuam no lugar até o jogador recolher e reinstalar o kit. PC e iPhone recebem o mesmo HTML.
+
 ## 0.1.5 · Forno e Moinho · 30/12/2026
 
 - A torta de maçã ganhou uma treliça diagonal, recheio visível e borda de massa. A tortinha silvestre tem duas camadas de frutas com folhas e brilho. O pão, o ensopado e a inclinação dos pratos foram revistos.

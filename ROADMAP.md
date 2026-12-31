@@ -1,10 +1,11 @@
 # Próximos passos
 
-## Após Forno e Moinho
+## Após Moinho das Flores
 
 1. Conferir em Safari físico as janelas de vidro, sobreposições transparentes, texturas, desempenho e o retorno após suspender a página.
 2. Testar o moinho com vizinhos construindo em uma sessão de rede antes de habilitar a colocação na LAN. O modelo, a receita, a colocação e a recarga solo foram entregues.
-3. Continuar a aproximação dos catálogos e sistemas de combate sem confundir WebGL com o caminho Vulkan. Manter as duas páginas responsivas idênticas e verificar a campanha, os comandos e a compatibilidade separadamente.
+3. Medir a montagem de uma torre atravessando bordas de chunks em Godot e Web. Avaliar o custo das notificações por bloco sem perder luz, colisão e persistência.
+4. Continuar a aproximação dos catálogos e sistemas de combate sem confundir WebGL com o caminho Vulkan. Manter as duas páginas responsivas idênticas e verificar a campanha, os comandos e a compatibilidade separadamente.
 
 ## Após a Vigília dos Sete
 

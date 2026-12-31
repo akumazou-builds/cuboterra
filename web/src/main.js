@@ -537,17 +537,17 @@ async function boot() {
         }
         const item=slots[activeSlot()];
         const n=yieldCount(item,hit.id,!state.creative&&!world.edits.has(k));
-        const [dropId,dropN]=trail.mills.has(k)?[WINDMILL,1]:harvestDrop(hit.id,n,state.creative);
+        const origin=trail.mills.origin(k);
+        const [dropId,dropN]=origin?[WINDMILL,1]:harvestDrop(hit.id,n,state.creative);
         if(!inv.exchange([],dropId,dropN,false)){
             say(tr('Libere espaço na mochila.'));
             return false;
         }
-        if(!world.edit(...hit.cells,0))return false;
-        trail.mills.remove(k);
+        if(origin?!trail.mills.remove(k):!world.edit(...hit.cells,0))return false;
         delete state.boxes[k];
         delete state.furnaces[k];
         if(!state.creative&&tool(item?.id))inv.use(activeSlot(),true);
-        if(market.mine(hit.cells,dropId,dropN)){
+        if(market.mine(origin??hit.cells,dropId,dropN)){
             collecting+=dropN;
             say('+'+dropN+' '+tr(names[dropId]));
         }
@@ -611,8 +611,8 @@ async function boot() {
         if(!hit)return;
         if(place){
             if(id===WINDMILL){
-                if(player.overlaps(...hit.previous)||!trail.mills.mount(hit.previous,p.x,p.z)){
-                    say(tr('Moinho precisa de chão firme e espaço livre de 3 × 3 × 3.'));
+                if(player.overlaps(...hit.previous)||!trail.mills.mount(hit.previous,p.x,p.z,(x,y,z)=>player.overlaps(x,y,z))){
+                    say(tr('Mire na entrada. Deixe 9 × 9 de chão plano, 17 de altura e a frente livre para as pás.'));
                     return;
                 }
                 placed++;

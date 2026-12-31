@@ -1,12 +1,14 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
-## 0.1.5 · Forno e Moinho · 30/12/2026
+## 0.1.5 · Moinho das Flores · 30/12/2026
 
-Na **bancada**, ponha quatro tábuas nos cantos, um lingote de ferro no centro e quatro gravetos nas posições restantes. Coloque o **Moinho de vento** no chão, deixando um espaço de 3 × 3 × 3 livre. As pás ficam voltadas para você. Use a base para abrir a bancada. Quebre a base em Sobrevivência para recolher o moinho.
+Na **bancada**, ponha quatro tábuas nos cantos, um lingote de ferro no centro e quatro gravetos nas posições restantes. Para montar o **Moinho de vento** da seed 121126, prepare 9 × 9 blocos de chão plano com 17 blocos livres de altura. Mire no meio da borda mais próxima de você. Ali fica a entrada. A torre ocupa os oito blocos seguintes para trás, com quatro para cada lado. Deixe a frente livre para o giro das pás.
+
+Entre para usar a bancada. Quebrar um bloco da estrutura instalada desmonta a torre inteira e devolve um kit em Sobrevivência. Os moinhos pequenos já colocados continuam no lugar. Recolha o antigo pela base e instale o kit em terreno com espaço para a torre.
 
 Na Vila das Flores, a casa junto ao moinho recuperou a parede e o telhado. Entre na torre grande para usar a bancada e procure trigo e frutas na horta dos fundos. Para a **torta de maçã**, use duas maçãs sobre dois trigos. Para a **tortinha silvestre**, substitua as maçãs por duas frutas silvestres.
 
-[Conferir testes, versões e limites](REGRESSAO_0.1.5_MOINHO.md)
+[Conferir testes, versões e limites](REGRESSAO_0.1.5_TORRE.md)
 
 ## Polimento Web e iPhone — 30/12/2026
 

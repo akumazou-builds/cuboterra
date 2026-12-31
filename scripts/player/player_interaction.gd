@@ -474,7 +474,10 @@ func _break_block(pos: Vector3i) -> void:
     var mate := _bed_mate(pos,id) if id == Ids.BED or (id >= Ids.BED_END and id <= Ids.LAST_STATE) else _door_mate(pos,id)
     if mate != pos:
         world.set_block(mate.x, mate.y, mate.z, Ids.AIR)
-    if not world.set_block(pos.x, pos.y, pos.z, Ids.AIR):
+    if industrial_kit==Ids.WINDMILL:
+        if not windmills.dismantle(pos):
+            return
+    elif not world.set_block(pos.x, pos.y, pos.z, Ids.AIR):
         return
     get_parent().count_event("Blocos quebrados")
     Sfx.play_block("break", BlockDB.sound_of(id))
@@ -1229,12 +1232,16 @@ func _try_place(s) -> bool:
         return false
     var id: int = Ids.POT if is_brewing else s.id
     if id == Ids.WINDMILL:
-        if not windmills or not windmills.can_place(pos):
+        if not windmills or not windmills.install(pos,player.global_basis.z):
             if windmills:
-                get_parent().hud.add_message(tr("Moinho precisa de chão firme e espaço livre de 3 × 3 × 3."),true)
+                get_parent().hud.add_message(tr("Mire na entrada. Deixe 9 × 9 de chão plano, 17 de altura e a frente livre para as pás."),true)
             return false
-        id = Ids.WORKBENCH
-    elif windmills and windmills.reserved(pos):
+        get_parent().count_event("Blocos colocados")
+        Sfx.play_block("place",BlockDB.sound_of(Ids.TIMBER),-2.0)
+        if not creative:
+            inventory.consume_from_slot(active_slot(),1)
+        return true
+    if windmills and windmills.reserved(pos):
         return false
     if not machine.is_empty():
         id = get_parent().industry.backing(machine)
@@ -1291,8 +1298,6 @@ func _try_place(s) -> bool:
         placed = world.set_block(pos.x,pos.y,pos.z,id,Callable(),axis)
     if not placed:
         return false
-    if s.id == Ids.WINDMILL:
-        windmills.install(pos,player.global_basis.z)
     if is_brewing and not get_parent().register_brewing_station(pos):
         world.set_block(pos.x, pos.y, pos.z, cur)
         return false
