@@ -41,24 +41,19 @@ func _run() -> void:
         assert(not world.moving.has(pos))
         world.remove(pos)
     # Flow affects both signed rotation and a bounded decorative water stream.
-    var contact := Vector3i(1,-1,1)
-    world.update(pos,Grid.HYDRO,0,0,1,-1,-1,0,contact,Vector3.DOWN)
+    var contact := Vector3i(-1,-1,1)
+    var wet := [[Vector3i(-2,-1,1),.9],[contact,.8],[Vector3i(0,-1,1),.7],[Vector3i(1,-1,1),.6],[Vector3i(2,-1,1),.5]]
+    world.update(pos,Grid.HYDRO,0,0,1,-1,-1,0,contact,Vector3.RIGHT,wet)
     assert(world.water_moving.has(pos))
-    assert(float(world.moving[pos][2]) < 0.0)
+    assert(float(world.moving[pos][2]) > 0.0)
     var fx: MultiMeshInstance3D = world.views[pos].water_fx
     assert(fx.visible and fx.multimesh.instance_count == Visual.FX_COUNT)
-    for sign_value: float in [-1.0,1.0]:
-        var intake_angle := PI
-        var peak_angle := -sign_value * .55
-        var travel: Vector2 = Visual.carry_travel(intake_angle,peak_angle,sign_value)
-        assert(travel.x > 2.0 and travel.x < travel.y)
-        var beyond: Vector2 = Visual.carry_travel(intake_angle,sign_value * .2,sign_value)
-        assert(beyond.x > beyond.y)
-        var just_past_crest := Visual.carry_travel(-sign_value * .45,-sign_value * .35,sign_value)
-        assert(just_past_crest.y <= .2)
-    var bottom_right_angle := atan2(-1.0,-1.0)
-    var crest: Vector2 = Visual.carry_travel(bottom_right_angle,.56,-1.0)
-    assert(crest.x > 3.0 and crest.x < crest.y)
+    var run: Array = world.water_moving[pos].run
+    var start_pos := Visual.undershot_sample(run,Vector3.RIGHT,.01)
+    var middle := Visual.undershot_sample(run,Vector3.RIGHT,.5)
+    var end_pos := Visual.undershot_sample(run,Vector3.RIGHT,.99)
+    assert(start_pos.x < -2.0 and absf(middle.x) < .05 and end_pos.x > 2.0)
+    assert(start_pos.y < -.50 and middle.y < -.65 and end_pos.y < -.90)
     var first_phase: float = world.water_moving[pos].phase
     world._process(.2)
     assert(world.water_moving[pos].phase > first_phase)
@@ -86,8 +81,12 @@ func _run() -> void:
     settings.shader_quality = 1
     settings.changed.emit()
     assert(fx.visible)
-    world.update(pos,Grid.HYDRO,0,0,1,-1,-1,0,Vector3i(-1,0,1),Vector3.DOWN)
-    assert(float(world.moving[pos][2]) > 0.0)
+    world.update(pos,Grid.HYDRO,0,0,1,-1,-1,0,Vector3i(1,-1,1),Vector3.LEFT,wet)
+    assert(float(world.moving[pos][2]) < 0.0)
+    run = world.water_moving[pos].run
+    assert(Visual.undershot_sample(run,Vector3.LEFT,.01).x > 2.0 and Visual.undershot_sample(run,Vector3.LEFT,.99).x < -2.0)
+    world.update(pos,Grid.HYDRO,0,0,1,-1,-1,0,Vector3i(1,-1,1),Vector3.DOWN,wet)
+    assert(not fx.visible and not world.water_moving.has(pos))
     world.update(pos,Grid.HYDRO,0,0,0,-1,-1,0)
     assert(not fx.visible and not world.water_moving.has(pos) and not world.moving.has(pos))
     world.remove(pos)
@@ -99,7 +98,7 @@ func _run() -> void:
     for blade: Array in Visual.art.windBlades:
         assert(_swept_radius(blade) <= 3.5)
     assert(_swept_radius(Visual.art.hydroWheel) <= 1.5)
-    print("ENERGY_MODELS_OK 16 blade/face variants, 4 hydro faces, moving gating, 7 cache entries, signed flow, lifted water from bottom and bottom-right to crest, independent water/mechanical toggles")
+    print("ENERGY_MODELS_OK 16 blade/face variants, 4 hydro faces, moving gating, 7 cache entries, signed flow, undershot flow below hub, signed reverse flow and continuous wet-run samples, independent water/mechanical toggles")
     quit(0)
 
 func _swept_radius(parts: Array) -> float:

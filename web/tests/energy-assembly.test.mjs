@@ -16,12 +16,13 @@ function fixture(state=clean()){
         block:(x,y,z)=>edits.get(key([x,y,z]))??0,
         editBatch(changes){for(const row of changes)edits.set(key(row),row[3]);return true}};
     const grid=circuits(world,state,{tr:s=>s,say(){}});
-    const flow=new Set();
+    const flow=new Set(),directions=new Map();
+    flow.through=k=>flow.has(k)?directions.get(k)??null:null;
     const put=(pos,id)=>edits.set(key(pos),id);
     const out=pos=>grid.outputs.get(key(pos));
     const mount=(pos,role,face=0)=>{put(pos,254);grid.placed(pos);assert.equal(grid.configureDevice(pos,role,face),true)};
     const settle=(wind=3)=>grid.settle(false,wind,flow);
-    return {world,state,grid,inactive,flow,put,out,mount,settle};
+    return {world,state,grid,inactive,flow,directions,put,out,mount,settle};
 }
 
 test('dedicated energy parts are distinct registered valid craft outputs; wire recipe unchanged',()=>{
@@ -67,18 +68,25 @@ test('wind assembly, strict 7x7 front clearance, sky/wind and chunk boundaries',
 });
 
 test('hydro wheel needs moving water inside 3x3, cannot use distant or obstructed water',()=>{
-    const {grid,world,flow,put,out,mount,settle}=fixture();
+    const {grid,world,flow,directions,put,out,mount,settle}=fixture();
     mount(HYDRO,4);mount(WATER_LIGHT,3);
     const intake=[5,63,11],corner=[6,65,11],distant=[5,63,12];
     settle();assert.equal(out(HYDRO),0);
     put(intake,23);settle();assert.equal(out(HYDRO),0,'water alone insufficient');
     put(distant,23);flow.add(key(distant));settle();assert.equal(out(HYDRO),0,'distant flow insufficient');
-    flow.add(key(intake));settle();assert.equal(out(HYDRO),4);assert.equal(world.block(...WATER_LIGHT),255);
+    flow.add(key(intake));directions.set(key(intake),[0,0,1]);settle();assert.equal(out(HYDRO),0,'axial flow lacks torque');
+    directions.set(key(intake),[0,-1,0]);settle();assert.equal(out(HYDRO),0,'vertical fall lacks undershot torque');
+    directions.set(key(intake),[1,0,0]);settle();assert.equal(out(HYDRO),4);assert.equal(world.block(...WATER_LIGHT),255);
+    assert.equal(grid.hydraulicDirections.get(key(HYDRO)),1);
+    directions.set(key(intake),[-1,0,0]);settle();assert.equal(grid.hydraulicDirections.get(key(HYDRO)),-1);assert.equal(out(HYDRO),4);
+    directions.set(key(intake),[1,0,0]);
     put(corner,1);settle();assert.equal(out(HYDRO),0,'corner obstruction');
     put(corner,0);settle();assert.equal(out(HYDRO),4);
     flow.delete(key(intake));settle();assert.equal(out(HYDRO),0,'stagnant flow');
     flow.add(key(intake));put(intake,1);settle();assert.equal(out(HYDRO),0,'stale flow cache behind dam');
     put(intake,0);put(distant,0);flow.clear();settle();assert.equal(out(HYDRO),0,'dry wheel');
+    const crest=[5,65,11];put(crest,23);flow.add(key(crest));directions.set(key(crest),[1,0,0]);
+    settle();assert.equal(out(HYDRO),0,'upper through-current cannot drive an undershot wheel');
 });
 
 test('strict module roles, paid counts, save roundtrip and legacy compatibility',()=>{
@@ -160,14 +168,14 @@ test('obstruction can predate body and blade assembly, only rotation/power are b
 });
 
 test('isolated hydro wheel reports moving water independent of demand or charge',()=>{
-    const {grid,flow,put,out,mount,settle}=fixture();
+    const {grid,flow,directions,put,out,mount,settle}=fixture();
     mount(HYDRO,4,1);
     const flowCell=[HYDRO[0]+1,HYDRO[1]-1,HYDRO[2]];
     const wrongFace=[HYDRO[0],HYDRO[1]-1,HYDRO[2]+1];
     put(wrongFace,23);flow.add(key(wrongFace));
     settle();
     assert.equal(out(HYDRO),0,'flow behind a different face does not touch wheel');
-    put(flowCell,23);flow.add(key(flowCell));
+    put(flowCell,23);flow.add(key(flowCell));directions.set(key(flowCell),[0,0,1]);
     settle();
     assert.equal(out(HYDRO),4);
     assert.equal(grid.statuses.get(key(HYDRO)).demand,0);

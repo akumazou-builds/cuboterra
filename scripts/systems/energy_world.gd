@@ -9,6 +9,7 @@ signal industrial_supply_changed
 const Ids = preload("res://scripts/core/ids.gd")
 const Grid = preload("res://scripts/systems/energy_grid.gd")
 const Volume = preload("res://scripts/living/volume.gd")
+const Chunk = preload("res://scripts/voxel/voxel_chunk.gd")
 const Look = preload("res://scripts/systems/industrial_look.gd")
 const Models = preload("res://scripts/systems/energy_models.gd")
 var _models := Models.new()
@@ -134,6 +135,7 @@ func cycle(cell: Vector3i) -> String:
     row.erase("hydro_intake")
     row.erase("hydro_contact")
     row.erase("hydro_flow")
+    row.erase("hydro_run")
     _watch_source(cell, next)
     _dirty_modes[cell] = true
     if next != Grid.LAMP:
@@ -170,6 +172,7 @@ func configure_device(cell: Vector3i, role: int, face: int) -> bool:
     row.erase("hydro_intake")
     row.erase("hydro_contact")
     row.erase("hydro_flow")
+    row.erase("hydro_run")
     if not _active.has(cell):
         _enable(cell)
     else:
@@ -350,7 +353,7 @@ func describe(cell: Vector3i) -> String:
             else:
                 tip += " · " + tr("Mão vazia + Agachar remove uma pá")
     elif role == Grid.HYDRO and assembled:
-        tip = tr("Conduza água corrente pela roda livre de 3×3")
+        tip = tr("Instale na margem · Correnteza lateral atravessa as pás inferiores da roda de 3×3")
     elif role == Grid.LAMP and assembled:
         tip = tr("Conecte uma fonte de energia")
     elif role == Grid.HYDRO and not output_at(cell):
@@ -600,10 +603,12 @@ func _settle() -> void:
             var intake := int(contact.get("face", -1))
             var water: Vector3i = contact.get("cell", _NO_HYDRO_CONTACT)
             var flow: Vector3 = contact.get("flow", Vector3.ZERO)
-            if row.get("hydro_intake", -1) != intake or row.get("hydro_contact", _NO_HYDRO_CONTACT) != water or row.get("hydro_flow", Vector3.ZERO) != flow:
+            var run: Array = contact.get("run", [])
+            if row.get("hydro_intake", -1) != intake or row.get("hydro_contact", _NO_HYDRO_CONTACT) != water                     or row.get("hydro_flow", Vector3.ZERO) != flow or row.get("hydro_run", []) != run:
                 row.hydro_intake = intake
                 row.hydro_contact = water
                 row.hydro_flow = flow
+                row.hydro_run = run
                 _dirty_modes[cell] = true
             amount = Grid.MAX_HYDRO_OUTPUT if intake >= 0 else 0
         else:
@@ -739,7 +744,7 @@ func _draw_wires(anchor: Vector3i, group: Array, force: bool) -> void:
         var blades := blade_count(cell) if role == Grid.GENERATOR and face >= 0 else -1
         var row: Dictionary = _active[cell]
         _models.update(cell,role,value,mask,output_at(cell),int(row.get("hydro_intake",-1)),blades,face,
-            row.get("hydro_contact", _NO_HYDRO_CONTACT), row.get("hydro_flow", Vector3.ZERO))
+            row.get("hydro_contact", _NO_HYDRO_CONTACT), row.get("hydro_flow", Vector3.ZERO), row.get("hydro_run", []))
         if role != Grid.WIRE:
             _remove_wire_view(cell)
             continue
@@ -908,6 +913,25 @@ func _source_dependencies(cell: Vector3i, role: int) -> Dictionary:
     var affected := {}
     for intake: Vector3i in _rotor_cells(cell, face, 1):
         _include_intake_dependencies(affected, intake)
+    # Two outer reach cells support the surface presentation only. Their
+    # water depth is cached; changes above them can change liquid surface.
+    var normal: Vector3i = _HORIZONTAL[face]
+    var tangent := Vector3i(normal.z,0,-normal.x)
+    for edge: int in [-2,2]:
+        var reach := cell + normal + Vector3i.DOWN + tangent * edge
+        affected[reach] = true
+        affected[reach + Vector3i.UP] = true
+    # Provenance follows a descending horizontal water-distance path to a
+    # source (at most seven steps). Watch its entire small possible diamond
+    # around the lower contact, including its support and direct top feed.
+    # This catches an upstream source removed while residual FLOW IDs linger.
+    var bottom := cell + normal + Vector3i.DOWN
+    for dx in range(-8,9):
+        for dz in range(-8+absi(dx),9-absi(dx)):
+            var p := bottom + Vector3i(dx,0,dz)
+            affected[p] = true
+            affected[p + Vector3i.DOWN] = true
+            affected[p + Vector3i.UP] = true
     return affected
 
 
@@ -973,11 +997,7 @@ func _read_hydro_contact(cell: Vector3i) -> Dictionary:
     if face >= 0:
         if not _rotor_clear(cell, 1, true):
             return {}
-        for p: Vector3i in _rotor_cells(cell, face, 1):
-            var flow := _hydro_flow(p)
-            if flow != Vector3.ZERO:
-                return {"face":face, "cell":p, "flow":flow}
-        return {}
+        return _undershot_contact(cell, face)
     # Preferência horizontal para a roda antiga.
     for index in Look.WIRE_FACES.size():
         var p: Vector3i = cell + Look.WIRE_FACES[index]
@@ -989,3 +1009,123 @@ func _read_hydro_contact(cell: Vector3i) -> Dictionary:
 
 func _read_hydro_face(cell: Vector3i) -> int:
     return int(_read_hydro_contact(cell).get("face",-1))
+
+
+## In an undershot (stream) wheel, only the lower paddles are in the
+## current. A bucket dripping from the crest, an axial current, or water
+## terminating at the paddle cannot transfer the intended shaft torque.
+func _undershot_strength(cell: Vector3i, tangent: Vector3i) -> int:
+    var before := _hydro_block(cell - tangent)
+    var middle := _hydro_block(cell)
+    var after := _hydro_block(cell + tangent)
+    if not Ids.is_water(before) or not Ids.is_water(middle) or not Ids.is_water(after):
+        return 0
+    if Ids.FLOW_FALLING in [before,middle,after]:
+        return 0
+    var a := Ids.water_distance(before)
+    var b := Ids.water_distance(middle)
+    var c := Ids.water_distance(after)
+    # Discrete water-level path must enter from an actual feeding neighbor
+    # and continue to a weaker level in the same horizontal row. Verify the
+    # contact has support like the real simulator and trace the feed back to
+    # a true source instead of treating residual monotonic FLOW IDs as water.
+    if not Chunk.water_support(_hydro_block(cell + Vector3i.DOWN)):
+        return 0
+    if a < b and b < c and _undershot_has_feed(cell - tangent):
+        return c - a
+    if a > b and b > c and _undershot_has_feed(cell + tangent):
+        return c - a
+    return 0
+
+
+func _undershot_has_feed(start: Vector3i) -> bool:
+    var pending: Array[Vector3i] = [start]
+    var seen := {start: true}
+    while not pending.is_empty():
+        var cell: Vector3i = pending.pop_back()
+        var id := _hydro_block(cell)
+        if not Ids.is_water(id) or not Chunk.water_support(_hydro_block(cell + Vector3i.DOWN)):
+            continue
+        if id == Ids.WATER:
+            return true
+        # A descending water column directly fed by source can discharge
+        # into a horizontal channel on its supported lower level.
+        if id == Ids.FLOW_FALLING:
+            if _hydro_block(cell + Vector3i.UP) == Ids.WATER:
+                return true
+            continue
+        var distance := Ids.water_distance(id)
+        # Every graph edge lowers distance, therefore the maximum depth of
+        # a trace is seven horizontal cells and no cyclic/global walk exists.
+        for direction: Vector3i in _HORIZONTAL:
+            var previous := cell + direction
+            if seen.has(previous):
+                continue
+            var candidate := _hydro_block(previous)
+            if Ids.is_water(candidate) and Ids.water_distance(candidate) < distance:
+                seen[previous] = true
+                pending.append(previous)
+    return false
+
+
+func _undershot_contact(cell: Vector3i, face: int) -> Dictionary:
+    var normal: Vector3i = _HORIZONTAL[face]
+    var tangent := Vector3i(normal.z,0,-normal.x)
+    var bottom := cell + normal + Vector3i.DOWN
+    var strongest_forward := 0
+    var strongest_reverse := 0
+    var forward := bottom
+    var reverse := bottom
+    var net := 0
+    for offset in range(-1,2):
+        var p := bottom + tangent * offset
+        var strength := _undershot_strength(p, tangent)
+        net += strength
+        if strength > strongest_forward:
+            strongest_forward = strength
+            forward = p
+        if strength < strongest_reverse:
+            strongest_reverse = strength
+            reverse = p
+    # Equal opposing currents do not provide a directional torque.
+    if net == 0:
+        return {}
+    var contact := forward if net > 0 else reverse
+    var step := tangent if net > 0 else -tangent
+    return {"face":face, "cell":contact, "flow":Vector3(tangent)*float(net),
+        "run":_undershot_run(bottom, contact, step)}
+
+
+## Bounded wet reach for visual flow, ordered upstream to downstream. No
+## new water is spawned. Heights are the simulated liquid surface levels.
+func _undershot_run(center: Vector3i, contact: Vector3i, downstream: Vector3i) -> Array:
+    var run := [_wet_surface(contact)]
+    for direction: int in [-1,1]:
+        var previous_level := Ids.water_distance(_hydro_block(contact))
+        for distance in range(1,5):
+            var p := contact + downstream * direction * distance
+            var offset := p - center
+            if absi(offset.x) > 2 or absi(offset.z) > 2:
+                break
+            var id := _hydro_block(p)
+            if not Ids.is_water(id) or id == Ids.FLOW_FALLING:
+                break
+            var level := Ids.water_distance(id)
+            # Don't carry stream streaks into a still pool beyond the
+            # witnessed path, or show them going against a reverse current.
+            if (level - previous_level) * direction <= 0:
+                break
+            previous_level = level
+            var wet := _wet_surface(p)
+            if direction < 0:
+                run.push_front(wet)
+            else:
+                run.append(wet)
+    return run
+
+
+func _wet_surface(cell: Vector3i) -> Array:
+    var height := Ids.water_height(_hydro_block(cell))
+    if Ids.is_water(_hydro_block(cell + Vector3i.UP)):
+        height = 1.0
+    return [cell, height]

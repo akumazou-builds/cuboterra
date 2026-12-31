@@ -5,12 +5,12 @@
 Na bancada, fabrique o **Gerador eólico** (2 lingotes de cobre, 2 de ferro, 1 tábua), o **Gerador hidrelétrico** (4 tábuas, 2 lingotes de ferro, 1 de cobre) e três **Pás de moinho** (a receita existente rende uma: 3 tábuas, 1 graveto, 1 lingote de cobre). A **Lâmpada elétrica** usa 2 vidros, 1 cobre e 1 ferro, em grade 2 × 2.
 
 - Coloque o corpo e aponte a face com encaixe para o espaço livre. Use uma pá de moinho no gerador por vez; as três entram nas posições do eixo. Pode montar mesmo com a área obstruída. Para gerar, deixe livres os 49 espaços do quadrado frontal de 7 × 7 e o céu acima. Um bloco pode ser colocado nesse quadrado; ele para o rotor, e tirar o bloco libera o giro.
-- A roda hidráulica é um modelo de madeira e ferragens de 3 × 3 à frente do corpo. A área deve permitir água corrente e a passagem da roda, sem blocos sólidos. Água parada permanece sem produção. A roda gira mesmo sem consumidores conectados; filetes e respingos aparecem apenas com corrente em contato. Desligar **Ondas na água** ou a qualidade que oculta efeitos desativa o efeito; a opção de animação de pás controla o giro visível, sem cortar energia. A potência hidráulica continua em 4 unidades/s; a eólica depende do vento, até 5/s.
+- A roda hidráulica é um modelo de madeira e ferragens de 3 × 3 à frente do corpo, inspirado na roda de correnteza medieval (undershot). Instale o corpo na margem, com o eixo perpendicular à correnteza; deixe os blocos inferiores do rotor em água horizontal realmente corrente, que entra por um lado e segue pelo outro. O rotor deve estar livre de sólidos. Água parada, corrente axial e água apenas acima da roda não acionam a montagem nova. A roda gira mesmo sem consumidores conectados; a água segue sob as pás, com espuma e gotejo breve ao nível da água, sem subir até o topo. Desligar **Ondas na água** ou a qualidade que oculta efeitos desativa o efeito; a opção de animação de pás controla o giro visível, sem cortar energia. A potência hidráulica continua em 4 unidades/s; a eólica depende do vento, até 5/s.
 - A fiação conserva a receita e a abertura por cobre. Os corpos novos não trocam de função para produzir equipamento grátis; o módulo de rede pode alternar condutor/bateria. Os dispositivos antigos conservam a função gravada. [Regressão](REGRESSAO_0.1.5_MONTAGEM_ELETRICA.md).
 
 ## 0.1.5 · Água corrente e geração hidráulica
 
-Uma fonte pode se recompor quando tem duas fontes vizinhas na mesma altura e apoio sólido ou de água parada abaixo. Retire o bloco que interrompe uma piscina ou rio e espere os passos de simulação. O sólido não é apagado pela água. Com uma única fonte, a corrente tem alcance limitado e pode drenar quando sua alimentação for retirada. A hidrelétrica necessita de água em movimento em uma das faces; água parada não gera energia. [Testes e limites](REGRESSAO_0.1.5_AGUA_HIDRO.md).
+Uma fonte pode se recompor quando tem duas fontes vizinhas na mesma altura e apoio sólido ou de água parada abaixo. Retire o bloco que interrompe uma piscina ou rio e espere os passos de simulação. O sólido não é apagado pela água. Com uma única fonte, a corrente tem alcance limitado e pode drenar quando sua alimentação for retirada. O gerador legado precisa de água em movimento em uma das faces; a roda de correnteza montável exige fluxo lateral inferior (veja acima). Água parada não gera energia. [Testes e limites](REGRESSAO_0.1.5_AGUA_HIDRO.md).
 
 ## 0.1.5 · Eletricidade
 
@@ -25,7 +25,7 @@ Na bancada, alinhe de cima para baixo **lingote de cobre, vidro e lingote de fer
 
 Com a bateria cheia, abra o condutor. Uma lâmpada isolada da geração tem 12 segundos de reserva. Trocar a função ou quebrar a bateria descarta a carga.
 
-Para experimentar a hidrelétrica, use quatro vezes em outro módulo. Coloque água com um balde dois blocos atrás da roda, em uma canaleta com piso e laterais. A corrente que chega ao aparelho rende 4 unidades/s. Água parada junto ao aparelho rende zero. Faça um balde com três lingotes de ferro ou use o balde de água do Criativo.
+Para experimentar uma hidrelétrica de módulo legado, use quatro vezes em um módulo antigo (a montagem nova utiliza sua receita dedicada). Coloque água com um balde dois blocos atrás da roda, em uma canaleta com piso e laterais. A corrente que chega ao aparelho rende 4 unidades/s. Água parada junto ao aparelho rende zero. Faça um balde com três lingotes de ferro ou use o balde de água do Criativo.
 
 Consulte [os testes e as diferenças entre motores](REGRESSAO_0.1.5_ELETRICIDADE.md).
 

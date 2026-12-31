@@ -68,19 +68,31 @@ function skyClear(world,x,y,z){
     for(let h=y+1;h<=511;h++)if(solid(world.block(x,h,z)))return false;
     return true;
 }
-function dedicatedHydraulicIntakes(world,device,flow,clear){
-    if(!clear)return 0;
-    return rotorPlane(device).some(pos=>flow?.has(key(pos))&&world.block(...pos)===23)?1<<device[4]:0;
+// Undershot wheel: actual horizontal water crossing the lower paddles.
+// The rotor axis is the placement normal; positive sign is +u in its plane.
+export function dedicatedHydraulicDirection(world,device,flow,clear){
+    if(!clear||!flow?.through)return 0;
+    const [x,y,z,,face]=device,[dx,,dz]=faces[face];
+    let balance=0;
+    for(let u=-1;u<=1;u++){
+        const pos=[x+dx+u*dz,y-1,z+dz-u*dx];
+        if(world.block(...pos)!==23||!flow.has(key(pos)))continue;
+        const d=flow.through(key(pos));
+        if(!d||d[1]!==0||d[0]*dx+d[2]*dz!==0)continue;
+        balance+=Math.sign(d[0]*dz-d[2]*dx);
+    }
+    return Math.sign(balance);
 }
 
 // As baterias do farol conservam o formato antigo do save. O balanço usa
 // uma única lista para ambos, inclusive quando há ramais feitos pelo jogador.
-export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=new Set(),intakes=null,devices=null,geometry=null){
+export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=new Set(),intakes=null,devices=null,geometry=null,hydraulicDirections=null){
     const nodes=new Map(),changes=[],tower=state.lighthouse;
     devices??=new Map((state.electricDevices||[]).map(row=>[key(row),row]));
     outputs?.clear();
     status?.clear();
     intakes?.clear();
+    hydraulicDirections?.clear();
     for(const row of [...plan.nodes,...(state.energy||[])]){
         const [x,y,z,role]=row,k=key(row);
         if(!active(world,x,z))continue;
@@ -116,9 +128,10 @@ export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=
                 if(ready&&(check?.sky??skyClear(world,x,y,z)))output=typeof wind==='function'?wind(x,z):wind;
             }
             if(role===4){
-                const mask=device?dedicatedHydraulicIntakes(world,device,flow,check?.clear??rotorClear(world,device)):
-                    hydraulicIntakes(world,x,y,z,flow);
+                const direction=device?dedicatedHydraulicDirection(world,device,flow,check?.clear??rotorClear(world,device)):0;
+                const mask=device?(direction?1<<device[4]:0):hydraulicIntakes(world,x,y,z,flow);
                 intakes?.set(k,mask);
+                if(device)hydraulicDirections?.set(k,direction);
                 if(mask)output=4;
             }
             if(role===1||role===4)outputs?.set(key(row),output);
@@ -148,7 +161,7 @@ export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=
 }
 
 export function circuits(world,state,ui){
-    const statuses=new Map(),outputs=new Map(),intakes=new Map();
+    const statuses=new Map(),outputs=new Map(),intakes=new Map(),hydraulicDirections=new Map();
     const rows=state.energy??=[],deviceRows=state.electricDevices??=[];
     const players=new Map(rows.map(r=>[key(r),r])),devices=new Map(deviceRows.map(r=>[key(r),r]));
     const geometry=new Map(),watch=new Map(),rotorCells=new Map(),skyColumns=new Map(),chunkUsers=new Map(),pending=new Set();
@@ -313,25 +326,26 @@ export function circuits(world,state,ui){
         const rotorChanged=refreshGeometry();
         for(const [k,old] of intakes){
             const {row}=statuses.get(k)||{},device=devices.get(k);
+            const direction=device?dedicatedHydraulicDirection(world,device,flow,geometry.get(k)?.clear):0;
             if(!row||!active(world,row[0],row[2])||!moduleAt(world.block(...row.slice(0,3)))||
-                (device?dedicatedHydraulicIntakes(world,device,flow,geometry.get(k)?.clear):
-                    hydraulicIntakes(world,row[0],row[1],row[2],flow))!==old){
+                (device?(direction?1<<device[4]:0):hydraulicIntakes(world,row[0],row[1],row[2],flow))!==old||
+                (device&&direction!==hydraulicDirections.get(k))){
                 dirty=true;
                 return true;
             }
         }
         return rotorChanged;
     }
-    return {outputs,statuses,intakes,devices,geometry,canPlace,placed,configureDevice,installBlade,detachBlade,removed,cycle,toggle,describe,waterChanged,
+    return {outputs,statuses,intakes,hydraulicDirections,devices,geometry,canPlace,placed,configureDevice,installBlade,detachBlade,removed,cycle,toggle,describe,waterChanged,
         get dirty(){return dirty},settle(advance,wind,flow){
             refreshGeometry();
             dirty=false;
             if(!rows.length&&!active(world,78,35)){
                 statuses.clear();
                 outputs.clear();
-                intakes.clear();
+                intakes.clear();hydraulicDirections.clear();
                 return false;
             }
-            return supply(world,state,advance,wind,outputs,statuses,flow,intakes,devices,geometry);
+            return supply(world,state,advance,wind,outputs,statuses,flow,intakes,devices,geometry,hydraulicDirections);
         }};
 }

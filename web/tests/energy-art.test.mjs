@@ -41,7 +41,7 @@ test('catálogo usa a pá de moinho existente, três receitas novas e as imagens
 test('render das pás incompletas, eixo parado, rotor eólico e roda giram no eixo local X',()=>{
     const wind=[0,70,0,1,0], hydro=[8,70,0,4,0];
     const windKey='0,70,0', hydroKey='8,70,0';
-    const grid={statuses:new Map([[windKey,{row:wind}],[hydroKey,{row:hydro}]]),devices:new Map([[windKey,[0,70,0,1,1,0,0]],[hydroKey,[8,70,0,4,2,0,0]]]), outputs:new Map(), intakes:new Map()};
+    const grid={statuses:new Map([[windKey,{row:wind}],[hydroKey,{row:hydro}]]),devices:new Map([[windKey,[0,70,0,1,1,0,0]],[hydroKey,[8,70,0,4,2,0,0]]]), outputs:new Map(), intakes:new Map(),hydraulicDirections:new Map([[hydroKey,1]])};
     const made=[];
     function model(parts,x,y,z){
         const mesh={parts,x,y,z,rotation:{x:0,y:0},removeFromParent(){},dispose(){this.disposed=true},rotateX(a){this.rotation.x+=a},rotateY(a){this.rotation.y+=a}};

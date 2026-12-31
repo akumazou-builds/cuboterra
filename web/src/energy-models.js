@@ -109,13 +109,21 @@ export function energyModels(model,world,grid,{splash=null,motionAnimated=()=>tr
             }
             const view=views.get(k);
             view.speed=(grid.outputs.get(k)||0)*.64;
-            if(role===4&&assembled&&splash){
+            if(role===4&&assembled){
                 const [dx,,dz]=faces[face];
                 view.axis=[dx,dz];
-                // Usa só coordenadas da água corrente que realmente toca o rotor.
-                view.contacts=view.speed&&flow?rotorPlane(device).filter(pos=>flow.has(key(pos))&&world.block(...pos)===23).map(([a,b,c])=>{
+                // O torque da corrente por baixo depende da direção real.
+                const direction=grid.hydraulicDirections?.get(k)||0;
+                view.speed*=direction;
+                // As células correntes da passagem inferior coincidem com a
+                // direção escolhida pelo simulador. Sem corrente, sem espuma.
+                view.contacts=view.speed&&flow&&splash?rotorPlane(device).filter(pos=>{
+                    if(pos[1]!==row[1]-1||world.block(...pos)!==23)return false;
+                    const vector=flow.through?.(key(pos));
+                    return vector&&Math.sign(vector[0]*dz-vector[2]*dx)===direction;
+                }).map(([a,b,c])=>{
                     const y=b-row[1],z=(c-row[2])*dx-(a-row[0])*dz;
-                    return {y,z,phase:(Math.abs(a*31+b*17+c*11)%97)/97};
+                    return {y,z,direction:-direction,phase:(Math.abs(a*31+b*17+c*11)%97)/97};
                 }):[];
             }
             if(view.rotor&&view.speed)spinning.add(view);

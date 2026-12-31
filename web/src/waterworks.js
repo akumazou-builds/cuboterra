@@ -7,6 +7,8 @@ const parse=k=>k.split(',').map(Number);
 const xyzk=(x,y,z)=>[x,y,z].join(',');
 const chunkk=(x,z)=>(x>>4)+','+(z>>4);
 const sides=[[1,0],[-1,0],[0,1],[0,-1]];
+const directions=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,-1,0]];
+const singleDirection=mask=>mask&&!(mask&(mask-1))?directions[Math.log2(mask)]:null;
 const validKey=k=>typeof k==='string'&&/^-?\d+,-?\d+,-?\d+$/.test(k)&&
     parse(k).every((n,i)=>Number.isSafeInteger(n)&&Math.abs(n)<1e7&&(i!==1||n>-256&&n<=511));
 export function validWater(data,edits){
@@ -23,6 +25,7 @@ export function waterworks(world,state){
     const data=state.water??={sources:[],flow:[]};
     data.roots??=[];
     const flow=new Set(data.flow),roots=new Set(data.roots),fedFlow=new Set();
+    const incoming=new Map(),outgoing=new Map();
     const ready=new Set(),waiting=new Map();
     let revision=-1,writing=false;
     const loaded=(x,z)=>!!world.chunkAt(x,z)?.blocks;
@@ -40,6 +43,19 @@ export function waterworks(world,state){
         const below=world.block(x,y-1,z);
         return (solid(below)||below===23&&!flow.has(xyzk(x,y-1,z)))&&
             sides.some(([a,b])=>fed(x+a,y,z+b));
+    },
+    // Derived only from accepted, fed edges in the bounded water queue.
+    // Never infer direction from the mere presence of adjacent water.
+    direction(k){
+        if(!current.has(k))return null;
+        return singleDirection(outgoing.get(k)??incoming.get(k)??0)?.slice()??null;
+    },
+    through(k){
+        if(!current.has(k))return null;
+        const d=singleDirection((incoming.get(k)??0)&(outgoing.get(k)??0)&15);
+        if(!d)return null;
+        const [x,y,z]=parse(k),[a,b,c]=d;
+        return loaded(x-a,z-c)&&loaded(x+a,z+c)&&world.block(x-a,y-b,z-c)===23&&world.block(x+a,y+b,z+c)===23?d.slice():null;
     }};
     function sync(){data.flow=[...flow];data.roots=[...roots]}
     function defer(k,chunk){
@@ -68,6 +84,7 @@ export function waterworks(world,state){
             if(id!==23){
                 changed=flow.delete(k)||changed;
                 fedFlow.delete(k);
+                incoming.delete(k);outgoing.delete(k);
                 changed=roots.delete(k)||changed;
                 if(data.sources.includes(k))data.sources=data.sources.filter(a=>a!==k);
             }
@@ -164,8 +181,8 @@ export function waterworks(world,state){
             const [x,y,z]=parse(k);
             if(loaded(x,z)&&stable(x,y,z))queue.push([x,y,z,0,0]);
         }
-        const visited=new Set();
-        function spread(x,y,z,run,fall){
+        const visited=new Set(),parents=new Map();
+        function spread(x,y,z,run,fall,parent,direction){
             if(!open(x,y,z))return false;
             if(promote(x,y,z)){
                 queue.push([x,y,z,0,0]);
@@ -175,6 +192,7 @@ export function waterworks(world,state){
             if(!next.has(k)&&next.size>=flowLimit)return true;
             if(!visited.has(k)){
                 visited.add(k);
+                parents.set(k,[parent,direction]);
                 next.add(k);
                 if(world.block(x,y,z)===0)changes.set(k,[x,y,z,23]);
                 queue.push([x,y,z,run,fall]);
@@ -182,8 +200,12 @@ export function waterworks(world,state){
             return true;
         }
         for(const [x,y,z,run,fall] of queue){
-            if(fall>=32||spread(x,y-1,z,run,fall+1)||run>=7||!support(x,y,z))continue;
-            for(const [a,b] of sides)spread(x+a,y,z+b,run+1,fall);
+            const parent=xyzk(x,y,z);
+            if(fall>=32||spread(x,y-1,z,run,fall+1,parent,4)||run>=7||!support(x,y,z))continue;
+            for(let i=0;i<sides.length;i++){
+                const [a,b]=sides[i];
+                spread(x+a,y,z+b,run+1,fall,parent,i);
+            }
         }
         for(const k of flow)if(!next.has(k)&&!promoted.has(k)&&world.block(...parse(k))===23)
             changes.set(k,[...parse(k),0]);
@@ -199,12 +221,27 @@ export function waterworks(world,state){
             }
         }
         const nextFed=new Set([...visited].filter(k=>next.has(k)));
+        const nextIncoming=new Map(),nextOutgoing=new Map();
+        for(const [child,[parent,direction]] of parents){
+            if(!nextFed.has(child))continue;
+            const [x,y,z]=parse(parent);
+            if(!loaded(x,z)||world.block(x,y,z)!==23)continue;
+            if(!nextFed.has(parent)&&!sources.has(parent)&&!nextRoots.has(parent)&&!promoted.has(parent))continue;
+            const bit=1<<direction;
+            nextIncoming.set(child,bit);
+            nextOutgoing.set(parent,(nextOutgoing.get(parent)??0)|bit);
+        }
+        const changedMap=(a,b)=>a.size!==b.size||[...a].some(([k,v])=>b.get(k)!==v);
         const changed=changes.size>0||flow.size!==next.size||[...next].some(k=>!flow.has(k))||
-            fedFlow.size!==nextFed.size||[...nextFed].some(k=>!fedFlow.has(k));
+            fedFlow.size!==nextFed.size||[...nextFed].some(k=>!fedFlow.has(k))||
+            changedMap(incoming,nextIncoming)||changedMap(outgoing,nextOutgoing);
         flow.clear();
         for(const k of next)flow.add(k);
         fedFlow.clear();
         for(const k of nextFed)fedFlow.add(k);
+        incoming.clear();outgoing.clear();
+        for(const [k,v] of nextIncoming)incoming.set(k,v);
+        for(const [k,v] of nextOutgoing)outgoing.set(k,v);
         roots.clear();
         // Uma fonte já estável e totalmente fechada não ocupa a fila global.
         // Será redescoberta quando o jogador abrir outra face.
@@ -229,7 +266,7 @@ export function waterworks(world,state){
             touch(...pos);
         }else{
             if(data.sources.length>=sourceLimit||world.block(...pos)!==0&&!flow.has(k)||!world.edit(...pos,23))return false;
-            roots.delete(k);flow.delete(k);fedFlow.delete(k);
+            roots.delete(k);flow.delete(k);fedFlow.delete(k);incoming.delete(k);outgoing.delete(k);
             data.sources.push(k);
             touch(...pos);
         }

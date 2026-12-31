@@ -224,3 +224,31 @@ test('preserved orphan water in active chunk cannot power turbine when upstream 
     world.load(0);settle(water);
     assert.equal(power(),4,'upstream reload revalidates actual current');
 });
+
+test('actual bounded channel feeds undershot wheel from either direction, including a fresh save',()=>{
+    const body=[0,70,0],k=key(body),base=channel(-4,4,69,1);
+    const state={energy:[],lighthouse:{off:false,charge:[0,0]}},world=fixture(base);
+    const water=waterworks(world,state),grid=circuits(world,state,{tr:s=>s,say(){}}),b=bucket(water);
+    assert.ok(world.edit(...body,254));grid.placed(body);assert.ok(grid.configureDevice(body,4,0));
+    function result(w=water,g=grid){
+        settle(w);g.settle(false,0,w.current);
+        return [g.outputs.get(k),g.hydraulicDirections.get(k)];
+    }
+    assert.ok(b.pour([-4,69,1]));
+    assert.deepEqual(result(),[4,1]);
+    assert.deepEqual(water.current.through('0,69,1'),[1,0,0]);
+    assert.equal(water.current.through('-4,69,1'),null,'source itself is not through-flow');
+    assert.equal(water.current.through('3,69,1'),null,'terminal reach has no outgoing flow');
+    assert.ok(world.edit(0,69,1,STONE));
+    assert.deepEqual(result(),[0,0]);
+    assert.ok(world.edit(0,69,1,AIR));
+    assert.deepEqual(result(),[4,1]);
+    assert.ok(b.take([-4,69,1]));
+    assert.deepEqual(result(),[0,0]);
+    assert.ok(b.pour([4,69,1]));
+    assert.deepEqual(result(),[4,-1]);
+    assert.deepEqual(water.current.through('0,69,1'),[-1,0,0]);
+    const reopened=JSON.parse(JSON.stringify(state)),world2=fixture(base,[...world.edits]);
+    const water2=waterworks(world2,reopened),grid2=circuits(world2,reopened,{tr:s=>s,say(){}});
+    assert.deepEqual(result(water2,grid2),[4,-1],'vectors are recomputed on load without changing save schema');
+});

@@ -141,7 +141,7 @@ func run() -> void:
 
     check(mount(HYDRO,Grid.HYDRO,0) and mount(HYDRO_LAMP,Grid.LAMP,0),"hydro and lamp mounted")
     var intake := HYDRO+Vector3i(0,-1,1)
-    var source := intake+Vector3i.BACK
+    var source := intake+Vector3i.LEFT
     await process_frame
     check(e.device_item(HYDRO)==WHEEL and e.output_at(HYDRO)==0,"dry medieval wheel idle")
     check(put(intake,Ids.WATER),"stagnant water")
@@ -150,7 +150,16 @@ func run() -> void:
     check(put(intake,Ids.FLOW_FIRST),"orphan flow")
     await process_frame
     check(e.output_at(HYDRO)==0,"orphan residual flow emits zero")
-    check(put(source+Vector3i.DOWN,Ids.STONE) and put(source,Ids.WATER),"genuine source feeds bottom of wheel")
+    var axial := intake+Vector3i.BACK
+    var axial_out := intake+Vector3i.FORWARD
+    check(put(axial+Vector3i.DOWN,Ids.STONE) and put(axial,Ids.WATER) and put(axial_out,Ids.FLOW_FIRST+1),"axial current through wheel bottom")
+    await process_frame
+    check(e.output_at(HYDRO)==0,"axial current does not generate undershot torque")
+    check(put(axial,Ids.AIR) and put(axial_out,Ids.AIR),"axial current removed")
+    var outlet := intake+Vector3i.RIGHT
+    for p: Vector3i in [source,intake,outlet]:
+        check(put(p+Vector3i.DOWN,Ids.STONE),"river-bed support %s"%str(p))
+    check(put(source,Ids.WATER) and put(outlet,Ids.FLOW_FIRST+1),"transverse source feeds and exits underneath wheel")
     await process_frame
     check(e.output_at(HYDRO)==4 and block(HYDRO_LAMP)==Ids.ENERGY_LIT,"real water powers lamp")
     var corner := HYDRO+Vector3i(1,1,1)
@@ -160,7 +169,7 @@ func run() -> void:
     check(put(corner,Ids.AIR),"wheel corner cleared")
     await process_frame
     check(e.output_at(HYDRO)==4,"clearance restores wheel")
-    check(put(source,Ids.STONE),"dam blocks source")
+    check(put(source,Ids.AIR),"water feed removed from lower channel")
     await process_frame
     check(e.output_at(HYDRO)==0,"dam stops residual water")
     check(put(source,Ids.WATER),"dam removed")

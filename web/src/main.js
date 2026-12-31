@@ -762,7 +762,7 @@ async function boot() {
                     const tip={0:'Mão vazia alterna condutor e bateria · Lingote de cobre abre o circuito',
                         1:'Insira três pás de moinho · Área frontal livre de 7 × 7',
                         3:'Lâmpada · Conecte à rede elétrica',
-                        4:'Roda hidráulica · Água corrente na área frontal de 3 × 3'}[role];
+                        4:'Instale na margem · Correnteza lateral atravessa as pás inferiores da roda de 3×3'}[role];
                     say(tr(tip));
                 }
                 if(!state.creative||role===undefined)inv.use(activeSlot());
