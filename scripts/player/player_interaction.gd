@@ -277,7 +277,7 @@ func _block_pick_id() -> int:
         return Ids.AIR
     var cell: Vector3i = target["pos"]
     var id: int = target["id"]
-    if windmills and windmills.has_mill(cell):
+    if windmills and (windmills.has_mill(cell) or windmills.blade_count(cell)>0):
         return Ids.WINDMILL
     if industrial_enabled:
         var kit: int = get_parent().industry.kit_at(cell)
@@ -469,6 +469,7 @@ func _break_block(pos: Vector3i) -> void:
     var center := Vector3(float(pos.x) + 0.5, float(pos.y) + 0.5, float(pos.z) + 0.5)
     var is_brewing: bool = brewing_enabled and id == Ids.POT and get_parent().is_brewing_station(pos)
     var industrial_kit: int = get_parent().industry.kit_at(pos) if industrial_enabled else 0
+    var sails: int = windmills.paid(pos) if windmills else 0
     if windmills and windmills.has_mill(pos):
         industrial_kit = Ids.WINDMILL
     var mate := _bed_mate(pos,id) if id == Ids.BED or (id >= Ids.BED_END and id <= Ids.LAST_STATE) else _door_mate(pos,id)
@@ -482,7 +483,9 @@ func _break_block(pos: Vector3i) -> void:
     get_parent().count_event("Blocos quebrados")
     Sfx.play_block("break", BlockDB.sound_of(id))
     if not creative:
-        var drop: Array = [industrial_kit, 1] if industrial_kit > 0 else (
+        if sails>0:
+            drops.spawn(center,Ids.WINDMILL,sails)
+        var drop: Array = [industrial_kit, 4 if industrial_kit==Ids.WINDMILL else 1] if industrial_kit > 0 else (
             [Ids.BREWING_STAND, 1] if is_brewing else BlockDB.drop_for(id, tt, tier))
         if drop.size() == 2:
             if ORE_EXPERIENCE.has(id):
@@ -910,6 +913,24 @@ func _handle_use(delta: float) -> void:
         return
     var held: bool = Input.is_action_pressed("use")
     var holding_kit := industrial_enabled and s != null and not Ids.industrial_kind(s.id).is_empty()
+    # Uma ação por clique, inclusive em bancadas e módulos industriais.
+    if s!=null and s.id==Ids.WINDMILL:
+        if pressed and not target.is_empty() and _try_place(s):
+            player.swing_arm(1)
+        return
+    if windmills and not target.is_empty() and windmills.blade_count(target.pos)>0 and crouching and s==null:
+        if pressed:
+            var at: Vector3i = target.pos
+            if windmills.detach(at) and not creative:
+                _give_harvest(Ids.WINDMILL,1)
+            message.emit(tr("Pás no eixo · %d/4") % windmills.blade_count(at))
+            Sfx.play_block("break",BlockDB.sound_of(Ids.TIMBER))
+        return
+    if energy_controls_enabled and not target.is_empty() and is_instance_valid(get_parent().lighthouse) and target.pos==get_parent().lighthouse.SWITCH and Ids.is_energy_module(target.id) and not crouching:
+        if pressed:
+            energy_configuration_requested.emit(target.pos)
+            player.swing_arm(1)
+        return
     if industrial_enabled and not target.is_empty() and not (holding_kit and crouching):
         var cell: Vector3i = target["pos"]
         if get_parent().industry.kit_at(cell) > 0:
@@ -1015,9 +1036,7 @@ func _handle_use(delta: float) -> void:
         return
     if _place_cd > 0.0 or s == null or target.is_empty():
         return
-    if s.id == Ids.WINDMILL and not windmills:
-        return
-    if s.id != Ids.WINDMILL and not ItemDB.is_block(s.id) and not holding_kit and not (brewing_enabled and s.id == Ids.BREWING_STAND):
+    if not ItemDB.is_block(s.id) and not holding_kit and not (brewing_enabled and s.id == Ids.BREWING_STAND):
         return
     if _try_place(s):
         player.swing_arm(1)
@@ -1210,6 +1229,15 @@ func _try_place(s) -> bool:
     var normal: Vector3i = target["normal"]
     var tid: int = target["id"]
     var pos: Vector3i = tpos + normal
+    if s.id==Ids.WINDMILL:
+        if not windmills or not windmills.install(tpos,normal,creative):
+            message.emit(tr("Use a lateral de um bloco alto. Deixe o giro das quatro pás livre."))
+            return false
+        if not creative:
+            inventory.consume_from_slot(active_slot(),1)
+        Sfx.play_block("place",BlockDB.sound_of(Ids.TIMBER),-2.0)
+        message.emit(tr("Pás no eixo · %d/4") % windmills.blade_count(tpos))
+        return true
     var join_slab: bool = tid == s.id and Ids.is_slab(tid) and normal == Vector3i.UP
     if join_slab and industrial_enabled and get_parent().industry.kit_at(tpos) > 0:
         join_slab = false
@@ -1231,16 +1259,6 @@ func _try_place(s) -> bool:
     if machine == "plate" and not world.is_solid(pos.x, pos.y - 1, pos.z):
         return false
     var id: int = Ids.POT if is_brewing else s.id
-    if id == Ids.WINDMILL:
-        if not windmills or not windmills.install(pos,player.global_basis.z):
-            if windmills:
-                get_parent().hud.add_message(tr("Mire na entrada. Deixe 9 × 9 de chão plano, 17 de altura e a frente livre para as pás."),true)
-            return false
-        get_parent().count_event("Blocos colocados")
-        Sfx.play_block("place",BlockDB.sound_of(Ids.TIMBER),-2.0)
-        if not creative:
-            inventory.consume_from_slot(active_slot(),1)
-        return true
     if windmills and windmills.reserved(pos):
         return false
     if not machine.is_empty():

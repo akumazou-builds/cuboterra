@@ -123,11 +123,18 @@ oct(65,78,61,35,5,2);
 for(let k=0;k<6;k++) oct(k%2?66:62,78,63+k*3,35,4-Math.floor(k/2),3);
 oct(0,78,62,35,3,5);
 box(0,73,62,34,76,65,36);
-box(24,80,62,35);
+// Escada em caracol de madeira dentro da torre. Um salto por degrau.
+box(0,77,62,34,79,81,36);
+const ring=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+for(let i=0;i<19;i++){
+    const [dx,dz]=ring[i%8];
+    box(15,78+dx,62+i,35+dz);
+}
+box(64,78,62,35,78,80,35);
 for(const a of [-1,1]){
     box(64,74,62,35+2*a,74,65,35+2*a);
     box(66,73,66,35+2*a,74,66,35+2*a);
-    for(const j of [-1,1]) box(24,78+3*a,82,35+2*j);
+
 }
 box(66,73,66,33,73,66,37);
 box(15,78,62,37,80,62,37);
@@ -135,16 +142,65 @@ box(20,78,64,39,79,65,39);
 for(const z of [32,38]) lantern(73,62,z);
 for(let k=0;k<3;k++) box(20,74+k,67+k*6,35,74+k,68+k*6,35);
 oct(64,78,81,35,4);
+for(const [x,z] of [[79,35],[79,36],[78,36]])box(0,x,81,z);
 oct(20,78,82,35,3,3);
 oct(0,78,82,35,2,3);
 for(const i of [-1,1])for(const j of [-1,1]){
     box(64,78+i*2,82,35+j*2,78+i*2,84,35+j*2);
-    box(24,78+i,82,35+j);
+
 }
 for(let k=0;k<4;k++)oct(66,78,85+k,35,4-k);
 box(64,78,89,35,78,90,35);
 box(66,79,90,35,81,90,35);
 box(66,79,89,35,80,89,35);
+// Rede do Farol da Sakura. As cinco funções usam a numeração de EnergyGrid.
+const lighthouse={nodes:[],switch:[75,63,33],lamp:[78,82,35],base:[76,64,33],deck:[76,81,33],
+    period:12,range:66,lens:[],glow:[],control:[],turbine:[]};
+function moduleAt(x,y,z,role=0){
+    box(254,x,y,z);
+    lighthouse.nodes.push([x,y,z,role]);
+}
+// Duas tomadas de vento a céu aberto sobre a mureta. Acumuladores antes da chave.
+box(65,71,60,33,73,62,33);
+for(let x=71;x<=78;x++)moduleAt(x,63,33,x===73||x===74?2:0);
+for(const x of [71,72])moduleAt(x,64,33,1);
+for(let y=64;y<=81;y++)moduleAt(78,y,33);
+moduleAt(78,81,34);
+moduleAt(78,81,35);
+moduleAt(77,81,33);
+for(const point of [lighthouse.lamp,lighthouse.base,lighthouse.deck])moduleAt(...point,3);
+const brass='#e19a48',rim='#743e2f',copper='#c36032',verdigris='#278a82',cream='#fff0b1';
+const part=(list,x,y,z,w,h,d,c)=>list.push([x,y,z,w,h,d,0,c]);
+for(const side of [-1,1]){
+    part(lighthouse.lens,0,side*.66,0,1.52,.13,1.52,rim);
+    part(lighthouse.lens,0,side*.55,0,1.42,.10,1.42,brass);
+    part(lighthouse.lens,side*.63,0,.04,.15,1.12,1.28,copper);
+    part(lighthouse.lens,side*.63,0,-.67,.18,1.15,.13,verdigris);
+    part(lighthouse.lens,side*.38,0,-.74,.075,1.1,.1,brass);
+    part(lighthouse.glow,0,side*.35,-.71,1.08,.21,.14,cream);
+    part(lighthouse.glow,side*.73,0,-.1,.05,.19,.72,'#ffc052');
+}
+// Turbinas de eixo vertical. Cada conjunto cabe no bloco livre sobre a tomada.
+part(lighthouse.turbine,0,.06,0,.38,.12,.38,rim);
+part(lighthouse.turbine,0,.49,0,.1,.86,.1,copper);
+part(lighthouse.turbine,0,.92,0,.2,.08,.2,brass);
+for(const side of [-1,1]){
+    const y=.52+side*.31;
+    part(lighthouse.turbine,0,y,0,.76,.06,.055,brass);
+    part(lighthouse.turbine,0,y,0,.055,.06,.76,brass);
+    part(lighthouse.turbine,side*.34,.52,0,.08,.57,.24,verdigris);
+    part(lighthouse.turbine,side*.29,.52,side*.12,.17,.57,.06,copper);
+    part(lighthouse.turbine,0,.52,side*.34,.24,.57,.08,verdigris);
+    part(lighthouse.turbine,-side*.12,.52,side*.29,.06,.57,.17,copper);
+}
+part(lighthouse.lens,0,0,.63,1.23,1.21,.24,verdigris);
+part(lighthouse.lens,0,0,.79,.74,.74,.13,brass);
+part(lighthouse.lens,0,0,.89,.43,.43,.09,rim);
+part(lighthouse.lens,0,-.86,0,.52,.37,.52,brass);
+part(lighthouse.glow,0,0,-.78,1.12,.53,.22,'#ffffed');
+part(lighthouse.control,0,0,.53,.87,.92,.12,rim);
+part(lighthouse.control,0,0,.61,.71,.74,.07,brass);
+part(lighthouse.control,0,0,.66,.50,.55,.08,'#322233');
 box(55,75,62,40,75,65,40);
 for(const [x,y,z,r] of [[74,66,40,3],[77,67,41,3],[76,69,40,2],[72,65,42,2]]){
     box(55,Math.min(75,x),65,40,Math.max(75,x),y, z);
@@ -232,7 +288,8 @@ for(const [,y,z,,h,d,a] of rotor)for(const j of [-1,1])for(const k of [-1,1]){
 for(let y=-6;y<=6;y++)for(let z=-6;z<=6;z++){
     if(Math.hypot(Math.max(0,Math.abs(y)-.5),Math.max(0,Math.abs(z)-.5))<radius+.15)swept.push([1,9+y,z]);
 }
+mill.sailParts=8;
 mill.full={blocks:[...blocks.values()],swept,hub:[trail.hub[0]+9,trail.hub[1]-64,trail.hub[2]-25]};
-for(const [file,data] of [['trail_plan',plan],['trail_models',{rotor,geode}],['windmill',mill]]){
+for(const [file,data] of [['lighthouse',lighthouse],['trail_plan',plan],['trail_models',{rotor,geode}],['windmill',mill]]){
     await writeFile(new URL('../assets/living/'+file+'.json',import.meta.url),JSON.stringify(data)+'\n');
 }

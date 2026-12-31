@@ -215,21 +215,13 @@ static func _nugget(size: Vector3, core: Color, glint: Color, banded: bool) -> A
 
 
 static func _windmill() -> Array:
-    var mill: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/windmill.json"))
     var rotor: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/trail_models.json")).rotor
-    var parts := [[Vector3(.114,.103,.114),Vector3(0,-.026,0),Color("aa6238")]]
+    var parts := []
     var turn := Basis(Vector3.UP,-PI*.5)
-    for row: Array in mill.tower+rotor:
-        var sail := row in rotor
-        var scale := float(mill.scale) if sail else 1.
-        var size := Vector3(row[3],row[4],row[5])*scale
-        var pos := Vector3(row[0],row[1],row[2])*scale
-        var basis := Basis(Vector3.RIGHT,row[6])
-        if sail:
-            var tilt := Basis(Vector3.RIGHT,PI/4.)
-            pos = tilt*pos + Vector3(mill.hub[0],mill.hub[1],mill.hub[2])
-            basis = tilt*basis
-        parts.append([size*.11,turn*pos*.11-Vector3.UP*.08,Color(row[7]),turn*basis])
+    for row: Array in rotor.slice(0,8)+rotor.slice(-2):
+        var size := Vector3(row[3],row[4],row[5])*.082
+        var pos := Vector3(row[0],row[1],row[2])*.082
+        parts.append([size,turn*pos-Vector3.UP*.088,Color(row[7]),turn])
     return parts
 
 

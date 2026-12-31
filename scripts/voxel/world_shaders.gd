@@ -95,6 +95,7 @@ vec3 biome_tint(int id) {
 const Atlas = preload("res://scripts/voxel/texture_atlas.gd")
 const OPAQUE_HEADER := "shader_type spatial;\nrender_mode unshaded, cull_back;\n" + SAMPLE_CODE + BIOME_CODE
 const LEAF_CODE := """
+uniform vec4 beacon = vec4(0.);
 uniform bool demo_fill = false;
 uniform bool transparent_leaves = false;
 
@@ -182,7 +183,7 @@ void fragment() {
             light += filtered_sun(wp,living_sun,leaf_wind ? TIME : 0.,distance_to_eye,day);
         }
         vec3 col = pow(max(vec3(0.),base*light*mix(.36,1.,COLOR.b)),vec3(.93));
-        if (tile == 28) { col = max(col,base); }
+        if (tile == 28 || tile == 319) { col = max(col,base); }
         if (tile == 365) {
             float pulse = sin(TIME*1.7+wp.x*2.1+wp.z*.86);
             col = base*vec3(1.2,1.04+.16*pulse,.83)+vec3(.16,.038,.006);
@@ -194,6 +195,15 @@ void fragment() {
         } else if (tile >= 43 && tile <= 47) {
             float cap = (tile == 47 || tile == 44) ? smoothstep(.46,.80,base.g) : 0.;
             col = max(col,base*(.36+.56*cap));
+        }
+        if (beacon.w>0.) {
+            vec3 offset = wp-vec3(78.5,83.5,35.5);
+            float along = dot(offset,beacon.xyz);
+            float radius = .6+max(0.,along)*.071;
+            float falloff = max(0.,1.-along/beacon.w);
+            if(along>0. && along<beacon.w)
+                col += tex.rgb*vec3(1.6,1.17,.52)*falloff*(1.-smoothstep(.32,1.,length(offset-beacon.xyz*along)/radius));
+            col += tex.rgb*vec3(1.,.61,.24)*max(0.,1.-length(offset)*.19);
         }
         ALBEDO = living_air(col,ray,depth,day);
     } else {

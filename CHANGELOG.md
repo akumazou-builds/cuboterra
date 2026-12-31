@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Farol da Sakura e pás de moinho · 31/12/2026
+
+- O farol passou a ter duas turbinas, duas baterias, chave de cobre, iluminação na entrada e na galeria, escada interna e uma lente motorizada. Desligar a alimentação interrompe a luz e o movimento.
+- A bancada fabrica uma pá por vez. O jogador escolhe a construção e fixa cada peça na mesma lateral. A quarta inicia o giro. É possível salvar a montagem incompleta e retirar peças.
+- Godot, navegador e iPhone compartilham geometria e planta. A Web recebeu a receita do módulo elétrico e o circuito da torre.
+
 ## 0.1.5 · Visibilidade nas cavernas
 
 - A câmera usa as passagens entre seções próximas para descartar partes do terreno que não pode ver. Abrir e fechar uma passagem atualiza essas ligações. Vidro, água e folhagem não bloqueiam a busca.

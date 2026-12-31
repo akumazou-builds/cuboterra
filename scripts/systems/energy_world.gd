@@ -24,6 +24,7 @@ var _by_chunk: Dictionary[Vector2i, Dictionary] = {}
 var _active: Dictionary[Vector3i, Dictionary] = {}
 var _groups: Dictionary[Vector3i, Array] = {}
 var _group_for: Dictionary[Vector3i, Vector3i] = {}
+var _open_contacts := {}
 var _working: Dictionary[Vector3i, bool] = {}
 var _dirty_modes: Dictionary[Vector3i, bool] = {}
 var _dirty_charges: Dictionary[Vector3i, bool] = {}
@@ -63,6 +64,27 @@ func setup(voxel_world: Node3D, restored: Dictionary, weather_system: Node = nul
             _on_activate(key)
 
 
+# A planta só configura módulos físicos existentes, nunca substitui as
+# funções ou cargas que um jogador já gravou.
+func register_layout(rows: Array) -> void:
+    for row: Array in rows:
+        var p := Vector3i(row[0],row[1],row[2])
+        if _nodes.has(p) or not _world.is_simulation_active(p.x,p.z):
+            continue
+        if _is_module(_world.get_block(p.x,p.y,p.z)) and _remember(p,int(row[3])):
+            _enable(p)
+
+
+func open_contact(cell: Vector3i, opened: bool) -> void:
+    if opened:
+        _open_contacts[cell] = true
+        _remove_wire_view(cell)
+    else:
+        _open_contacts.erase(cell)
+    _topology_dirty = true
+    _queue_settle()
+
+
 func cycle(cell: Vector3i) -> String:
     if not _valid_cell(cell) or _world == null or not _world.is_simulation_active(cell.x, cell.z):
         return tr("Módulo fora da área ativa.")
@@ -93,6 +115,10 @@ func cycle(cell: Vector3i) -> String:
 
 func role_at(cell: Vector3i) -> int:
     return int(_nodes[cell].role) if _nodes.has(cell) else -1
+
+
+func output_at(cell: Vector3i) -> int:
+    return int(_active[cell].get("output",0)) if _active.has(cell) else 0
 
 
 func charge_at(cell: Vector3i) -> int:
@@ -354,7 +380,12 @@ func _settle() -> void:
         var previous_index := _group_for
         _group_for = {}
         _groups = {}
-        for group: Array in Grid.components(_active):
+        var connected := _active
+        if not _open_contacts.is_empty():
+            connected = _active.duplicate()
+            for contact: Vector3i in _open_contacts:
+                connected.erase(contact)
+        for group: Array in Grid.components(connected):
             _groups[group[0]] = group
             for cell: Vector3i in group:
                 _group_for[cell] = group[0]

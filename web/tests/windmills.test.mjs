@@ -6,10 +6,10 @@ import {generate,MIN_Y} from '../src/terrain.js';
 import data from '../../assets/living/windmill.json' with {type:'json'};
 import square from '../../assets/living/square.json' with {type:'json'};
 
-test('a torre de vento é fabricada na bancada, uma unidade por receita',()=>{
+test('a bancada fabrica só uma pá por receita',()=>{
     const inv=inventory();
     const [,n,ingredients]=recipes.find(r=>r[0]===WINDMILL);
-    assert.deepEqual(ingredients,[[15,4],[256,4],[258,1]]);
+    assert.deepEqual(ingredients,[[15,3],[256,1],[260,1]]);
     assert.equal(n,1);
     assert.ok(recipeNeedsBench(WINDMILL));
     assert.equal(limit(WINDMILL),8);
@@ -19,42 +19,48 @@ test('a torre de vento é fabricada na bancada, uma unidade por receita',()=>{
     assert.ok(!inv.exchange(ingredients,WINDMILL,1));
 });
 
-test('o moinho inteiro gira em quatro fachadas, reserva as pás e sai em uma peça',()=>{
-    const edits=new Map();
-    const world={block:(x,y,z)=>edits.get([x,y,z].join(','))??(y===64?1:0),
-        editBatch(changes){for(const [x,y,z,id] of changes)edits.set([x,y,z].join(','),id);return true}};
+test('quatro cliques no mesmo apoio, quatro fachadas, sem alterar a construção',()=>{
     for(const [turn,dx,dz] of [[0,1,0],[1,0,-1],[2,-1,0],[3,0,1]]){
-        const state={},row=[0,65,0,turn,1];
-        let mills=windmills(world,state);
-        const mount=(overlap)=>mills.mount([0,65,0],.5+3*dx,.5+3*dz,overlap);
-        for(const obstruction of [[-1,14,0],[1,9,0],[0,-1,0]]){
-            edits.set(cellAt(row,obstruction).join(','),obstruction[1]<0?0:3);
-            assert.equal(mount(),false);
+        const edits=new Map([['0,77,0',64]]),state={};
+        const world={block:(x,y,z)=>edits.get([x,y,z].join(','))??0};
+        const at=[0,77,0],face=[dx,77,dz],k=at.join(',');
+        let rotor;
+        const model=parts=>rotor={size:parts.length,rotation:{},removeFromParent(){},dispose(){}};
+        let mills=windmills(world,state,model);
+        edits.set([dx,79,dz].join(','),3);
+        assert.equal(mills.mount(at,face),false);
+        edits.delete([dx,79,dz].join(','));
+        assert.equal(mills.mount(at,[0,78,0]),false);
+        for(let n=1;n<=4;n++){
+            assert.ok(mills.mount(at,face));
+            assert.equal(mills.mount(at,[-dx,77,-dz]),false);
+            assert.deepEqual(state.windmills,[[0,77,0,turn,2,n,n]]);
             assert.equal(edits.size,1);
-            edits.clear();
+            assert.ok(validWindmills(state.windmills,edits));
+            assert.equal(validWindmills([...state.windmills,...state.windmills],edits),false);
+            mills=windmills(world,JSON.parse(JSON.stringify(state)),model);
+            mills.refresh({x:1,z:1,y:76});
+            assert.equal(rotor.size,n*8+2);
+            const start=rotor.rotation.x;
+            mills.tick(1);
+            assert.equal(start!==rotor.rotation.x,n===4);
+            assert.ok(mills.reserved(face));
+            if(n<4)mills=windmills(world,state,model);
         }
-        assert.equal(mount(()=>true),false);
-        assert.ok(!state.windmills);
-        assert.ok(mount());
-        assert.deepEqual(state.windmills,[row]);
-        assert.equal(edits.size,602);
-        assert.ok(validWindmills(state.windmills,edits));
-        assert.ok(!validWindmills([row,row],edits));
-        assert.ok(!validWindmills([[0,65,0,9,1]],edits));
-        assert.ok(!validWindmills([[4,65,0,1,1]],edits));
-        mills=windmills(world,state);
-        const bench=cellAt(row,[-6,1,-2]);
-        assert.equal(world.block(...bench),25);
-        assert.deepEqual(mills.origin(bench.join(',')),[0,65,0]);
-        assert.ok(mills.reserved(cellAt(row,[1,9,0])));
-        assert.equal(mount(),false);
-        assert.ok(mills.remove(bench.join(',')));
-        assert.deepEqual(state.windmills,[]);
-        assert.ok([...edits.values()].every(v=>v===0));
-        assert.ok(!mills.reserved(cellAt(row,[1,9,0])));
-        edits.clear();
+        assert.equal(mills.mount(at,face),false);
+        for(let n=4;n>0;n--){
+            assert.equal(mills.refund(k),n);
+            assert.ok(mills.detach(k));
+        }
+        assert.ok(!mills.reserved(face));
+        assert.equal(world.block(...at),64);
+        assert.ok(mills.mount(at,face,true));
+        assert.equal(mills.refund(k),0);
     }
     assert.ok(validWindmills([[0,65,0,1]],new Map([['0,65,0',25]])));
+    assert.ok(!validWindmills([[0,65,0,1,2,5,5]],new Map()));
+    const row=[0,65,0,1,1],old=new Map(data.full.blocks.map(b=>[cellAt(row,b).join(','),b[3]]));
+    assert.ok(validWindmills([row],old));
 });
 
 test('Moinho das Flores tem bancada e preserva a casa vizinha inteira',()=>{

@@ -180,6 +180,7 @@ var odran_encounter: Node3D
 var petals
 var residents
 var windmills
+var lighthouse
 var lantern_trail: Node3D
 
 
@@ -2221,6 +2222,10 @@ func _restore_world_entities() -> void:
         energy.name = "EnergyGrid"
         add_child(energy)
         energy.setup(world, saved_grid if saved_grid is Dictionary else {}, weather)
+        if world.living:
+            lighthouse = preload("res://scripts/living/lighthouse.gd").new()
+            add_child(lighthouse)
+            lighthouse.setup(self)
         interaction.energy_controls_enabled = true
         interaction.energy_configuration_requested.connect(cycle_energy_module)
         interaction.alchemical_charge_requested.connect(charge_energy_alchemically)
@@ -2283,6 +2288,8 @@ func _water_wash_wire(cell: Vector3i, id: int) -> bool:
 func cycle_energy_module(cell: Vector3i) -> bool:
     if not started or _leaving or _lan_mode or hunger_games or not is_instance_valid(energy):
         return false
+    if lighthouse and lighthouse.operate(cell):
+        return true
     var notice: String = energy.cycle(cell)
     if notice.is_empty():
         return false

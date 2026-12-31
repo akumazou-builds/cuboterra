@@ -29,6 +29,22 @@ document.documentElement.classList.toggle('touch',mobile);
 const prefs=loadOptions(mobile);
 const atlases=ATLASES;
 const textureKey='cuboterra.web.textureSize';
+// Reservar dois ladrilhos da página compacta para os módulos da página extra.
+function energyTile(on){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=32;
+    const ctx=canvas.getContext('2d');
+    const box=(x,y,w,h,c)=>{ctx.fillStyle='#'+c;ctx.fillRect(x,y,w,h)};
+    box(0,0,32,32,'39323a');box(2,2,28,28,'5a5c61');box(2,2,28,2,'74777a');
+    for(const x of [4,22]){box(x,13,6,8,'54362b');box(x,13,6,3,'a76643')}
+    box(7,7,18,18,'4b352d');box(8,8,16,16,'b4704d');box(8,8,16,2,'deaa71');box(8,22,16,2,'794b38');
+    box(11,11,10,10,'232c31');box(12,12,8,8,on?'f4b34b':'39525b');
+    if(on){box(14,13,4,6,'ffee9c');box(13,15,6,2,'ffee9c')}
+    else box(13,14,6,2,'628a87');
+    return canvas;
+}
+const electricTiles=[energyTile(false),energyTile(true)];
+const electricIcons=electricTiles.map(tile=>tile.toDataURL());
 async function decodeAtlas(size) {
     const image=new Image();
     image.src=atlases[size];
@@ -40,6 +56,8 @@ async function decodeAtlas(size) {
     canvas.width=canvas.height=size*16;
     const ctx=canvas.getContext('2d');
     ctx.drawImage(image,0,0);
+    ctx.imageSmoothingEnabled=false;
+    electricTiles.forEach((tile,i)=>ctx.drawImage(tile,(13+i)*size,15*size,size,size));
     ctx.drawImage(strip,size*7,0,size,size,size*15,size*15,size,size);
     return canvas;
 }
@@ -71,6 +89,11 @@ function icon(tile,side=tile,flat=false) {
     const element=document.createElement('span');
     element.className=flat?'tool':'cube';
     function paint(node,n) {
+        if(n===253||n===254){
+            node.style.backgroundImage='url('+electricIcons[n-253]+')';
+            node.style.backgroundSize='100% 100%';
+            return;
+        }
         if(n===366){
             node.style.backgroundImage='url('+windmillIcon()+')';
             node.style.backgroundSize='100% 100%';
@@ -214,6 +237,7 @@ async function boot() {
     const game=adventure(stage,world,inv,saved,icon,say,save,player,mobile),state=game.state;
     state.aquatic_homes=saved?.aquatic_homes??[];
     state.windmills=saved?.windmills??[];
+    state.lighthouse=saved?.lighthouse??{off:false,charge:[0,0]};
     state.weatherDays=saved?.weatherDays??0;
     const weather=precipitation(stage,world,state,mobile);
     saved?.villagers.forEach((a,i)=>actors.residents[i].fromArray(a));
@@ -338,7 +362,7 @@ async function boot() {
     };
     function creativePalette(){
         $('waterEggs').replaceChildren();
-        for(const id of [433,434,435,436,437,438,WINDMILL,367,368,369,370]){
+        for(const id of [433,434,435,436,437,438,WINDMILL,254,367,368,369,370]){
             const b=document.createElement('button');
             b.className='slot';
             b.title=tr(names[id]);
@@ -346,7 +370,7 @@ async function boot() {
             b.append(icon(tiles[id],tiles[id],true));
             b.onclick=()=>{
                 if(!creativeBag())return;
-                if(!inv.count(id)&&!inv.add(id))return say(tr('Libere espaço na mochila.'));
+                if((id===WINDMILL||!inv.count(id))&&!inv.add(id,id===WINDMILL?4:1))return say(tr('Libere espaço na mochila.'));
                 game.open(0,'');
                 refreshBag();
                 save();
@@ -540,12 +564,22 @@ async function boot() {
         const item=slots[activeSlot()];
         const n=yieldCount(item,hit.id,!state.creative&&!world.edits.has(k));
         const origin=trail.mills.origin(k);
-        const [dropId,dropN]=origin?[WINDMILL,1]:harvestDrop(hit.id,n,state.creative);
+        const [dropId,dropN]=origin?[WINDMILL,4]:harvestDrop(hit.id===255?254:hit.id,n,state.creative);
+        const refund=state.creative?0:trail.mills.refund(k);
+        if(refund){
+            const room=inventory(slots.map(s=>s&&{...s}));
+            if(!room.add(WINDMILL,refund)||!room.add(dropId,dropN)){
+                say(tr('Libere espaço na mochila.'));
+                return false;
+            }
+        }
         if(!inv.exchange([],dropId,dropN,false)){
             say(tr('Libere espaço na mochila.'));
             return false;
         }
         if(origin?!trail.mills.remove(k):!world.edit(...hit.cells,0))return false;
+        if(refund)inv.add(WINDMILL,refund);
+        while(trail.mills.count(k))trail.mills.detach(k);
         delete state.boxes[k];
         delete state.furnaces[k];
         if(!state.creative&&tool(item?.id))inv.use(activeSlot(),true);
@@ -607,23 +641,30 @@ async function boot() {
             return;
         }
         if(!place&&game.attack(id,activeSlot(),hit)){refreshBag();return}
+        if(place&&hit?.previous&&id===WINDMILL){
+            if(!trail.mills.mount(hit.cells,hit.previous,state.creative)){
+                say(tr('Use a lateral de um bloco alto. Deixe o giro das quatro pás livre.'));
+                return;
+            }
+            if(!state.creative)inv.use(activeSlot());
+            placed++;
+            say(tr('Pás no eixo · %d/4').replace('%d',trail.mills.count(hit.cells.join(','))));
+            trail.mills.refresh(p);
+            refreshBag();save();return;
+        }
+        if(place&&hit&&!id&&trail.mills.count(hit.cells.join(','))){
+            const k=hit.cells.join(',');
+            if(!state.creative&&trail.mills.refund(k)===trail.mills.count(k)&&!inv.add(WINDMILL))return say(tr('Libere espaço na mochila.'));
+            trail.mills.detach(k);
+            say(tr('Pás no eixo · %d/4').replace('%d',trail.mills.count(k)));
+            refreshBag();save();return;
+        }
+        if(place&&hit&&trail.lighthouse.operate(hit.cells)){save();return}
         if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft')&&!player.keys.has('ShiftRight'))return bag(true,hit.id,hit.cells.join(','));
         if(place&&foodValue(id)){if(eatFood(inv,state,activeSlot())){refreshBag();save()}return}
         if(place&&id===361){game.attack(id,activeSlot(),hit);refreshBag();return}
         if(!hit)return;
         if(place){
-            if(id===WINDMILL){
-                if(player.overlaps(...hit.previous)||!trail.mills.mount(hit.previous,p.x,p.z,(x,y,z)=>player.overlaps(x,y,z))){
-                    say(tr('Mire na entrada. Deixe 9 × 9 de chão plano, 17 de altura e a frente livre para as pás.'));
-                    return;
-                }
-                placed++;
-                if(!state.creative)inv.use(activeSlot());
-                else market.place(hit.previous);
-                refreshBag();
-                save();
-                return;
-            }
             if(!id||id>=256||trail.mills.reserved(hit.previous)||solid(id)&&player.overlaps(...hit.previous))return;
             const axis=[13,14,15,55,64].includes(id)?
                 (hit.previous[0]!==hit.cells[0]?1:hit.previous[2]!==hit.cells[2]?2:0):0;
@@ -645,7 +686,11 @@ async function boot() {
         }
         if(quick)return interact(true);
         const aimed=button===2&&actors.focus()<0;
-        if(aimed&&foodValue(slots[activeSlot()]?.id))return interact(true);
+        if(aimed&&(slots[activeSlot()]?.id===WINDMILL||foodValue(slots[activeSlot()]?.id)))return interact(true);
+        if(aimed){
+            const target=player.target()?.cells;
+            if(trail.lighthouse.isSwitch(target)||target&&!slots[activeSlot()]&&trail.mills.count(target.join(',')))return interact(true);
+        }
         if(aimed&&slots[activeSlot()]?.id!==361&&!mobile&&shieldSlot()>=0){
             guard(true);
             return;
@@ -788,7 +833,7 @@ async function boot() {
     $('reloadTerrain').onclick=reloadTerrain;
     function report() {
         const {calls,triangles}=renderer.info.render;
-        return {visibility:world.sight.stats(),reloads:world.reloads,textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
+        return {lighthouse:trail.lighthouse.report(),visibility:world.sight.stats(),reloads:world.reloads,textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
             viewMotion:prefs.viewMotion,biomeChunks,ringing:trail.ringing,drawing:gear.drawing,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
             demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,secondary,blocking:game.blocking,held:slots[activeSlot()]?.id,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};

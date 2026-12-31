@@ -1,3 +1,4 @@
+import {lighthouse} from './lighthouse.js';
 import {windmills} from './windmills.js';
 import {addVigil} from './vigil.js';
 import {descentPage} from './descent.js';
@@ -46,6 +47,7 @@ export function addTrail(stage,world,state,inv,ui){
         return mesh;
     }
     const mills=windmills(world,state,model);
+    const beacon=lighthouse(stage,world,state,model,ui);
     const rotor=model(models.rotor,hub[0]+1.26,hub[1]+.5,hub[2]+.5,true);
     rotor.rotation.x=.46;
     const gems=crystals.map(([x,y,z])=>model(models.geode,x+.5,y+1,z+.5));
@@ -54,6 +56,7 @@ export function addTrail(stage,world,state,inv,ui){
     const vigil=addVigil(stage,state,model,feet);
     let next=0;
     function tick(dt,animate){
+        beacon.tick(dt);
         vigil.tick(dt);
         book.rotate(stage.camera);
         if(animate){
@@ -142,5 +145,5 @@ export function addTrail(stage,world,state,inv,ui){
         pause(true);
         $('trailBack').focus();
     }
-    return {mills,tick,open,close,get atPlaza(){return near(feet(),home)},get ringing(){return vigil.playing},isOpen:()=>!dialog.hidden};
+    return {mills,lighthouse:beacon,tick,open,close,get atPlaza(){return near(feet(),home)},get ringing(){return vigil.playing},isOpen:()=>!dialog.hidden};
 }

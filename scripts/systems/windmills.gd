@@ -1,6 +1,6 @@
 extends Node3D
-## A soleira é a origem. O corpo pertence ao terreno e só o rotor usa instâncias.
-## Quatro números identificam a miniatura antiga. O quinto seleciona a planta da vila.
+## A instalação nova guarda o bloco de apoio, a face e a quantidade de pás.
+## As duas versões da torre já salvas continuam desmontáveis.
 const Ids = preload("res://scripts/core/ids.gd")
 const Model = preload("res://scripts/living/voxel_model.gd")
 const Trail = preload("res://scripts/living/lantern_trail.gd")
@@ -11,6 +11,7 @@ var mounts := {}
 var occupied := {}
 var owners := {}
 var full := {}
+var blades := {}
 var _writing := false
 const FRONTS := [Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.LEFT, Vector3i.BACK]
 var active := {}
@@ -25,10 +26,14 @@ func setup(session: Node) -> void:
     var rows = game.meta.get("windmills",[])
     if rows is Array:
         for row in rows:
-            if row is Array and row.size() in [4,5] and mounts.size()<LIMIT:
+            if row is Array and row.size() in [4,5,7] and mounts.size()<LIMIT:
                 var pos := Vector3i(row[0],row[1],row[2])
                 if not mounts.has(pos) and int(row[3]) in [0,1,2,3]:
-                    _index(pos,int(row[3]),row.size()==5)
+                    if row.size()==7:
+                        if row[4]==2 and int(row[5]) in [1,2,3,4] and int(row[6])>=0 and int(row[6])<=int(row[5]):
+                            _bind(pos,int(row[3]),int(row[5]),int(row[6]))
+                    else:
+                        _index(pos,int(row[3]),row.size()==5)
     game.world.block_changed.connect(_changed)
 
 
@@ -64,7 +69,9 @@ func _index(at: Vector3i, turn: int, large: bool) -> void:
 
 func _forget(at: Vector3i) -> void:
     _remove_model(at)
-    if full.erase(at):
+    if blades.erase(at):
+        _sweep(at,int(mounts[at]),false)
+    elif full.erase(at):
         var facing: Vector3i = FRONTS[mounts[at]]
         for row: Array in DATA.full.blocks:
             var cell := _cell(at,facing,row)
@@ -82,32 +89,67 @@ func _forget(at: Vector3i) -> void:
     _store()
 
 
-func _clear(at: Vector3i, turn: int) -> bool:
-    var w = game.world
-    if mounts.size()>=LIMIT or not w.build_height(at.y+16) or not w.is_solid(at.x,at.y-1,at.z):
-        return false
-    var facing: Vector3i = FRONTS[turn]
-    for x in range(-8,1):
-        for z in range(-4,5):
-            var p := _cell(at,facing,[x,0,z])
-            if not w.is_simulation_active(p.x,p.z):
-                return false
-            for y in 17:
-                var cell := p+Vector3i.UP*y
-                var id: int = w.get_block(cell.x,cell.y,cell.z)
-                if reserved(cell) or (id!=Ids.AIR and not (y==0 and id in [Ids.TALL_GRASS,Ids.FLOWER_RED,Ids.FLOWER_YELLOW])):
-                    return false
+func blade_count(at: Vector3i) -> int:
+    return int(blades[at].x) if blades.has(at) else 0
+
+
+func paid(at: Vector3i) -> int:
+    return int(blades[at].y) if blades.has(at) else 0
+
+
+func _sweep(at: Vector3i, turn: int, reserve: bool) -> void:
+    var front: Vector3i = FRONTS[turn]
+    var origin := at-Vector3i.UP*9
     for row: Array in DATA.full.swept:
-        var cell := _cell(at,facing,row)
-        if reserved(cell) or w.get_block(cell.x,cell.y,cell.z)!=Ids.AIR:
+        var p := _cell(origin,front,row)
+        if reserve:
+            occupied[p] = at
+        elif occupied.get(p)==at:
+            occupied.erase(p)
+
+
+func _bind(at: Vector3i, turn: int, n: int, cost: int) -> void:
+    mounts[at] = turn
+    blades[at] = Vector2i(n,cost)
+    _sweep(at,turn,true)
+
+
+func install(at: Vector3i, face: Vector3i, creative := false) -> bool:
+    var turn := FRONTS.find(face)
+    var n := blade_count(at)
+    var w = game.world
+    if turn<0 or n>=4 or (n==0 and mounts.size()>=LIMIT):
+        return false
+    if mounts.get(at,turn)!=turn or has_mill(at) or reserved(at) or not w.is_solid(at.x,at.y,at.z):
+        return false
+    if (w.living and at==Vector3i(-9,73,25)) or (town_rotor and at==town_hub):
+        return false
+    for row: Array in DATA.full.swept:
+        var p := _cell(at-Vector3i.UP*9,face,row)
+        if not w.build_height(p.y) or not w.is_simulation_active(p.x,p.z):
             return false
-    for row: Array in DATA.full.blocks:
-        var p := _cell(at,facing,row)
-        if row[1]==0 and not w.is_solid(p.x,p.y-1,p.z):
+        if occupied.get(p,at)!=at or w.get_block(p.x,p.y,p.z)!=Ids.AIR:
             return false
-        if game.player.body.intersects_cell(p.x,p.y,p.z) or (game.mobs!=null and game.mobs.cell_blocked(p)):
-            return false
+    _remove_model(at)
+    _bind(at,turn,n+1,paid(at)+int(not creative))
+    _store()
+    _show_mill(at)
     return true
+
+
+func detach(at: Vector3i) -> bool:
+    var n := blade_count(at)
+    if n==0:
+        return false
+    var refund := paid(at)==n
+    if n==1:
+        _forget(at)
+    else:
+        _remove_model(at)
+        blades[at] = Vector2i(n-1,paid(at)-int(refund))
+        _store()
+        _show_mill(at)
+    return refund
 
 
 func _write(changes: Array) -> bool:
@@ -126,21 +168,6 @@ func _write(changes: Array) -> bool:
             return false
         old.append([p,before])
     _writing = false
-    return true
-
-
-func install(at: Vector3i, toward: Vector3) -> bool:
-    var turn := posmod(roundi(atan2(-toward.z,toward.x)/(PI*.5)),4)
-    if not _clear(at,turn):
-        return false
-    var changes := []
-    for row: Array in DATA.full.blocks:
-        changes.append([_cell(at,FRONTS[turn],row),int(row[3])])
-    if not _write(changes):
-        return false
-    _index(at,turn,true)
-    _store()
-    _show_mill(at)
     return true
 
 
@@ -169,13 +196,18 @@ func _store() -> void:
     var rows := []
     for at: Vector3i in mounts:
         var row := [at.x,at.y,at.z,mounts[at]]
-        if full.has(at):
+        if blades.has(at):
+            row.append_array([2,blade_count(at),paid(at)])
+        elif full.has(at):
             row.append(1)
         rows.append(row)
     game.meta["windmills"] = rows
 
 
 func _changed(at: Vector3i, _before: int, now: int) -> void:
+    if blades.has(at) and not (Ids.is_energy_module(_before) and Ids.is_energy_module(now)):
+        _forget(at)
+        return
     if _writing or not owners.has(at):
         return
     var origin: Vector3i = owners[at]
@@ -190,7 +222,7 @@ func _changed(at: Vector3i, _before: int, now: int) -> void:
 
 func _remove_model(at: Vector3i) -> void:
     if active.has(at):
-        if full.has(at):
+        if full.has(at) or blades.has(at):
             active[at].queue_free()
         else:
             active[at].get_parent().queue_free()
@@ -200,10 +232,15 @@ func _remove_model(at: Vector3i) -> void:
 func _show_mill(at: Vector3i) -> void:
     if active.has(at):
         return
-    if full.has(at):
+    if full.has(at) or blades.has(at):
         var front: Vector3i = FRONTS[mounts[at]]
-        var rotor := Model.create(self,Trail.MODELS.rotor)
-        rotor.position = Vector3(_cell(at,front,DATA.full.hub))+Vector3.ONE*.5+Vector3(front)*.76
+        var count := blade_count(at)
+        var parts: Array = Trail.MODELS.rotor
+        if count>0 and count<4:
+            parts = parts.slice(0,count*int(DATA.sailParts))+parts.slice(-2)
+        var rotor := Model.create(self,parts)
+        var center := at if count>0 else _cell(at,front,DATA.full.hub)
+        rotor.position = Vector3(center)+Vector3.ONE*.5+Vector3(front)*.76
         rotor.rotation.y = mounts[at]*PI*.5
         rotor.rotate_object_local(Vector3.RIGHT,.46)
         rotor.show()
@@ -247,7 +284,8 @@ func _process(delta: float) -> void:
         return
     if Settings.mill_sails:
         for at: Vector3i in active:
-            active[at].rotate_object_local(Vector3.RIGHT,delta*.38)
+            if not blades.has(at) or blade_count(at)==4:
+                active[at].rotate_object_local(Vector3.RIGHT,delta*.38)
         if town_rotor and town_rotor.visible:
             town_rotor.rotate_object_local(Vector3.RIGHT,delta*.38)
     _next -= delta
@@ -259,7 +297,8 @@ func _process(delta: float) -> void:
         _village(game.residents.info,feet)
     for at: Vector3i in mounts:
         var expected := Ids.COBBLE if full.has(at) else Ids.WORKBENCH
-        if feet.distance_squared_to(Vector3(at))<10000 and game.world.get_block(at.x,at.y,at.z)==expected:
+        var in_range := feet.distance_squared_to(Vector3(at))<10000
+        if in_range and (game.world.is_solid(at.x,at.y,at.z) if blades.has(at) else game.world.get_block(at.x,at.y,at.z)==expected):
             _show_mill(at)
         else:
             _remove_model(at)

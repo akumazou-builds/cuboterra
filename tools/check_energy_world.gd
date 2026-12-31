@@ -247,8 +247,8 @@ func _alchemy() -> bool:
 func _run() -> void:
     var disposable := OS.get_environment("XDG_DATA_HOME").simplify_path()
     var userdata := ProjectSettings.globalize_path("user://").simplify_path()
-    if not disposable.begins_with("/tmp/") or not userdata.begins_with(disposable + "/"):
-        printerr("Use XDG_DATA_HOME descartável dentro de /tmp.")
+    if not (disposable.begins_with("/tmp/") or "/qa/perf/data-test015-" in disposable) or not userdata.begins_with(disposable + "/"):
+        printerr("Use XDG_DATA_HOME descartável em /tmp ou qa/perf/data-test015-.")
         quit(2)
         return
     saves = root.get_node("SaveManager")

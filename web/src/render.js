@@ -2,6 +2,7 @@ import * as T from 'three';
 import {graphicsSize} from './preferences.js';
 
 const shared = {
+    beacon:{value:new T.Vector4(0,0,0,0)},
     clouds:{value:true},shader:{value:1},weather:{value:true},animateDrops:{value:true},
     horizonEnd:{value:512},mirrorPass:{value:false},
     leaf_wind:{value:true},canopy_light:{value:true},clock:{value:0},day:{value:1},cutout:{value:true},wave:{value:true},heldTorch:{value:false},
@@ -305,6 +306,7 @@ uniform bool reflectWater;
 #endif
 uniform bool cutout,wave,heldTorch,demoFill,mirrorPass;
 uniform float shader;
+uniform vec4 beacon;
 varying float glow;
 varying vec3 wp;
 varying vec2 tileUV;
@@ -370,7 +372,16 @@ void main(){
         if(shader>.5 && canopy_light && tile==0. && covered>.5 && dist<36.) lit+=filtered_sun(wp,sun,leaf_wind?clock:0.,dist,day);
         lit+=vec3(1.,.54,.19)*max(glow,held)*mix(.96,.41,day*(1.-depth));
         col=pow(max(vec3(0.),col*lit),vec3(.93));
-        if(tile==28.) col=max(col,tex.rgb);
+        if(tile==28.||tile==254.) col=max(col,tex.rgb);
+        if(beacon.w>0.){
+            vec3 offset=wp-vec3(78.5,83.5,35.5);
+            float along=dot(offset,beacon.xyz);
+            float radius=.6+max(0.,along)*.071;
+            float falloff=max(0.,1.-along/beacon.w);
+            if(along>0.&&along<beacon.w)
+                col+=tex.rgb*vec3(1.6,1.17,.52)*falloff*(1.-smoothstep(.32,1.,length(offset-beacon.xyz*along)/radius));
+            col+=tex.rgb*vec3(1.,.61,.24)*max(0.,1.-length(offset)*.19);
+        }
         if(tile==255.) col=tex.rgb*vec3(1.2,1.04+.16*sin(clock*1.7+wp.x*2.1+wp.z*.86),.83)+vec3(.16,.038,.006);
         if((tile>=10. && tile<=14.) || tile==41. || tile==42.) {
             float peak=max(max(tex.r,tex.g),tex.b);

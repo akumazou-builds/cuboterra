@@ -1,5 +1,14 @@
 # Verificações da build
 
+## 0.1.5 · Farol da Sakura e pás de moinho · 31/12/2026
+
+- [x] Gerar a planta e o ícone, conferir o ID 439, receita unitária e montagem nas quatro orientações. Testar recarga com três, ativação com quatro, recusa da quinta e devolução.
+- [x] Abrir o circuito, observar a parada, salvar, recarregar e religar. Interromper o condutor superior e repor o módulo. Conferir as baterias e fontes.
+- [x] Importar, exportar e iniciar o Windows sem janela. Repetir os testes do farol, moinho e Brisa sobre o pacote exportado. Conferir criação, inventário, combate, fauna, receitas e recarga em perfis temporários.
+- [x] Conferir as capturas em OpenGL, Vulkan, Edge e WebKit. Medir a rota curta e documentar as travadas.
+- [x] Executar os 90 testes Node, testar mouse, toque e rotação. Conferir o mesmo HTML nos dois pacotes publicados, versão 8.
+- [ ] Testar em um iPhone físico e em LAN entre dois PCs. [Relatório e limitações](REGRESSAO_0.1.5_FAROL.md).
+
 ## 0.1.5 · Visibilidade nas cavernas
 
 - [x] Sala fechada, túnel de um bloco, vidro, água, folhas, remoção e reposição de parede. Conferir que o material da parede continua visível.

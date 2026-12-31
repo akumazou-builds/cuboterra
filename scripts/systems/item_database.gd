@@ -130,7 +130,7 @@ static func _build_items() -> Dictionary:
         d[Ids.WATER_EGG_FIRST+i] = _mat("Ovo de " + Ids.WATER_SPECIES[i],359+i)
     d[Ids.GAS_BALLOON] = _mat("Balão a gás",364)
     d[Ids.GAS_BALLOON].stack = 8
-    d[Ids.WINDMILL] = _mat("Moinho de vento", Atlas.WINDMILL)
+    d[Ids.WINDMILL] = _mat("Pá de moinho", Atlas.WINDMILL)
     d[Ids.WINDMILL].stack = 8
     d[Ids.WOOL] = _mat("Lã", Atlas.WOOL)
     d[Ids.DIAMOND] = _mat("Diamante", Atlas.DIAMOND)

@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Farol da Sakura e pás de moinho · 31/12/2026
+
+A receita da torre foi substituída. O item 439, Pá de moinho, conserva o ícone de atlas 366 com arte nova e pilha de oito. A bancada produz uma por vez. Instalações em suporte existente gravam [x, y, z, face, 2, quantidade, quantidade paga]. A última coluna impede obter peças grátis do Criativo. As linhas antigas de quatro e cinco campos continuam legíveis. A montagem usa as mesmas pás e folga da Vila das Flores.
+
+O gerador compartilhado `node web/build-trail.mjs` escreve os blocos e a planta elétrica em `assets/living`. A rede do Godot registra apenas módulos presentes, com as funções e cargas já salvas tendo prioridade. A chave corta o contato entre a reserva e as lâmpadas. O módulo 254 é obtido na bancada com cobre, vidro e ferro. O estado 255 indica lâmpada acesa e fica fora do inventário. A versão Web simula os nós previstos no farol e salva a chave e as duas cargas. [Regressão](REGRESSAO_0.1.5_FAROL.md).
+
 ## 0.1.5 · Visibilidade nas cavernas
 
 Base d05add0. A eliminação de faces internas, a seleção pelo campo da câmera, os lotes distantes e os oclusores do Godot continuam em uso. O worker de malha calcula as ligações entre as faces de cada seção próxima no mesmo conjunto de blocos. A câmera parte da região que contém seus olhos. A busca segue vizinhos sem inverter o sentido em cada eixo e inclui a primeira parede que recebe o raio. O resultado é reutilizado enquanto os acessos, a posição relevante da câmera e os limites não mudam.

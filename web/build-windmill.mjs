@@ -35,21 +35,13 @@ const palette={k:'382028',b:oak,w:wood,y:honey,c:cream,t:glass,r:'b33f2e',o:'e86
 const cells=Array.from({length:32},()=>Array(32).fill('.'));
 const dot=(x,y,c)=>{if(cells[y]?.[x])cells[y][x]=c};
 function rect(x,y,w,h,c){for(let j=0;j<h;j++)for(let i=0;i<w;i++)dot(x+i,y+j,c)}
-rect(10,13,12,15,'b');rect(11,13,10,15,'c');rect(18,13,3,15,'s');
-rect(9,19,14,2,'w');rect(8,27,16,3,'b');rect(9,27,14,1,'y');
-rect(14,22,4,5,'b');rect(15,23,2,3,'t');rect(10,21,2,6,'w');rect(20,21,2,6,'w');
-for(let i=0;i<8;i++)rect(15-i,4+i,2*i+2,2,i%2?'r':'o');
-rect(15,2,2,3,'g');rect(8,12,16,1,'b');
-for(let blade=0;blade<4;blade++){
-    const put=(a,b,c)=>{
-        for(let r=0;r<blade;r++)[a,b]=[-b-1,a];
-        dot(16+a,14+b,c);
-    };
-    for(let i=1;i<=10;i++){
-        for(let j=-1;j<=(i>3?3:0);j++)put(i,-i+j,j===-1?'b':j===0?'y':i===10||i===4?'r':'c');
-    }
+// Uma única pá com lona, nervuras e engate de cobre.
+for(let i=0;i<25;i++){
+    const x=3+i,y=28-i;
+    const w=i<6?2:8;
+    for(let j=0;j<w;j++)dot(x,y+j,j===0?'b':j===1?'y':i===24||i===8?'r':j===w-1||i===15?'w':'c');
 }
-rect(13,11,6,6,'b');rect(14,12,4,4,'y');rect(15,13,2,2,'g');
+rect(3,25,5,5,'b');rect(4,26,3,3,'o');rect(5,27,2,1,'g');
 for(let y=0;y<32;y++)for(let x=0;x<32;x++){
     if(cells[y][x]==='.'&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>palette[cells[y+a]?.[x+b]]&&cells[y+a][x+b]!=='k'))dot(x,y,'k');
 }

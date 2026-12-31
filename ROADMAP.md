@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Depois do Farol da Sakura
+
+1. Conferir a alavanca e a colocação de quatro pás em um iPhone físico, em retrato e paisagem.
+2. Medir a oclusão nas bordas do feixe e o custo das luzes em paisagem aberta. Verificar o vento da Web contra as mesmas horas e regiões do Godot.
+3. Antes de habilitar a construção na LAN, testar dois jogadores disputando a última pá e operando a mesma chave, com reconexão.
+
 ## Após a atualização de visibilidade
 
 1. Repetir as medições com mais amostras na passagem entre o campo e a mina. Separar custo de reconstrução, descarte e renderização nas duas câmeras.

@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## 0.1.5 · Farol da Sakura e pás de moinho · 31/12/2026
+
+- O Godot usa a rede elétrica solo e o vento regional. A Web implementa os pontos de conexão da planta do farol e vento de 3 ou 5 unidades por turbina exposta. Repor um módulo no trajeto restaura a função da planta na Web. No Godot, um módulo colocado começa como condutor e pode exigir reconfiguração.
+- O cone usa transparência e ilumina o terreno. A obstrução é amostrada no eixo a cada 65 ms. Objetos que tocam só a borda podem receber luz por trás de obstáculos. A simulação depende da região carregada.
+- O Godot preserva chunks já gravados. Se o farol antigo estiver gravado, use um mundo de teste novo para ver a planta elétrica. Instalação de pás e rede elétrica não estão sincronizadas na LAN.
+- Limite de 64 instalações próprias. As pás reservam área para girar, sem colisão física ou moagem. Um item 439 solto de uma versão antiga vale uma pá. Torres já instaladas pelo sistema anterior permanecem desmontáveis. [Testes e limites](REGRESSAO_0.1.5_FAROL.md).
+
 ## 0.1.5 · Visibilidade nas cavernas
 
 - A busca admite caminhos extras quando duas galerias diferentes tocam o mesmo lado de uma seção. Esse cuidado pode desenhar uma sala fora da vista. Blocos e entidades continuam simulados pelas regras de distância existentes.
@@ -9,8 +16,6 @@
 
 ## 0.1.5 · Moinho das Flores · 30/12/2026
 
-- A torre nova ocupa 9 × 9 × 17. Só os moinhos antigos mantêm o formato compacto. A fachada precisa de uma faixa livre à frente, com até 13 blocos de largura na altura das pás. A animação não tem colisão física. A bancada interna funciona sem moagem automática. Limite de 64 kits por mundo solo. Instalação desativada na LAN do Godot.
-- A colocação dos 602 blocos é síncrona. Em dois testes headless, a ação levou 105 e 130 ms. Pode haver uma pausa ao montar. Vale medir em uma rota gráfica antes de alterar a fila de malhas. [Medições e limites](REGRESSAO_0.1.5_TORRE.md).
 - A planta corrigida vale para chunks novos. Um chunk já gravado com a parede ausente continua como o jogador o deixou. O gerador clássico tem vilas procedurais no Godot. A Web acompanha a Vila das Flores do Mundo Vivo.
 - A verificação de celular foi feita no WebKit emulado. Não houve nova comparação de FPS, teste de LAN entre dois PCs ou campanha completa nesta revisão.
 
