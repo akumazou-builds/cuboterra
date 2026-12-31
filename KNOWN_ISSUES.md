@@ -1,5 +1,11 @@
 # Limitações e riscos
 
+## Montagem de geradores elétricos
+
+- A nova eólica requer céu aberto e as 49 células frontais de giro livres, inclusive nos cantos. É permitido montar com obstáculos; a geração só para enquanto houver obstrução. Chunks ainda não simulados são considerados bloqueados até carregar.
+- A hidrelétrica usa a corrente discreta que atravessa a roda, não uma simulação contínua de pressão hídrica. Equipamentos de saves legados conservam o comportamento/visual anterior; novos corpos usam o modelo remodelado. A rede permanece solo.
+- O efeito de água é limitado a rodas próximas/ativas; no Godot acompanha a direção da corrente, enquanto a Web usa o contato efetivo com uma trajetória visual estilizada. Desativar a animação não interfere na energia. A versão Web tem detecção de corrente local e modelos compartilhados, mas não a mesma simulação física do Godot. [Evidências e pendências](REGRESSAO_0.1.5_MONTAGEM_ELETRICA.md).
+
 ## Água corrente e geração hidráulica
 
 - O simulador é discreto, não uma simulação de pressão de fluido. Uma fonte regenerada permanece fonte até ser substituída; corrente de uma fonte única continua limitada e retoma quando o chunk volta à área ativa. Lagos de água parada não acionam a hidrelétrica.

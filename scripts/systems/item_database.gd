@@ -132,6 +132,9 @@ static func _build_items() -> Dictionary:
     d[Ids.GAS_BALLOON].stack = 8
     d[Ids.WINDMILL] = _mat("Pá de moinho", Atlas.WINDMILL)
     d[Ids.WINDMILL].stack = 8
+    d[Ids.WIND_GENERATOR] = _mat("Gerador eólico", Atlas.WIND_GENERATOR)
+    d[Ids.HYDRO_GENERATOR] = _mat("Gerador hidrelétrico", Atlas.HYDRO_GENERATOR)
+    d[Ids.ELECTRIC_LAMP] = _mat("Lâmpada elétrica", Atlas.ELECTRIC_LAMP)
     d[Ids.WOOL] = _mat("Lã", Atlas.WOOL)
     d[Ids.DIAMOND] = _mat("Diamante", Atlas.DIAMOND)
     d[Ids.BRICK] = _mat("Tijolo", Atlas.BRICK)

@@ -18,6 +18,12 @@ const BlockDB = preload("res://scripts/voxel/block_database.gd")
 const ItemDB = preload("res://scripts/systems/item_database.gd")
 const BedPose = preload("res://scripts/voxel/bed_pose.gd")
 const Geo = preload("res://scripts/voxel/voxel_geometry.gd")
+const EnergyGrid = preload("res://scripts/systems/energy_grid.gd")
+const ENERGY_PARTS := {
+    Ids.WIND_GENERATOR: EnergyGrid.GENERATOR,
+    Ids.HYDRO_GENERATOR: EnergyGrid.HYDRO,
+    Ids.ELECTRIC_LAMP: EnergyGrid.LAMP,
+}
 
 const EAT_DURATION := 1.6
 const REACH := 5.0
@@ -277,6 +283,10 @@ func _block_pick_id() -> int:
         return Ids.AIR
     var cell: Vector3i = target["pos"]
     var id: int = target["id"]
+    if energy_controls_enabled and Ids.is_energy_module(id):
+        var device: int = get_parent().energy.device_item(cell)
+        if device > 0:
+            return device
     if windmills and (windmills.has_mill(cell) or windmills.blade_count(cell)>0):
         return Ids.WINDMILL
     if industrial_enabled:
@@ -470,6 +480,11 @@ func _break_block(pos: Vector3i) -> void:
     var is_brewing: bool = brewing_enabled and id == Ids.POT and get_parent().is_brewing_station(pos)
     var industrial_kit: int = get_parent().industry.kit_at(pos) if industrial_enabled else 0
     var sails: int = windmills.paid(pos) if windmills else 0
+    var owned_device: int = 0
+    var owned_blades: int = 0
+    if energy_controls_enabled and Ids.is_energy_module(id):
+        owned_device = get_parent().energy.device_item(pos)
+        owned_blades = get_parent().energy.paid_blades(pos)
     if windmills and windmills.has_mill(pos):
         industrial_kit = Ids.WINDMILL
     var mate := _bed_mate(pos,id) if id == Ids.BED or (id >= Ids.BED_END and id <= Ids.LAST_STATE) else _door_mate(pos,id)
@@ -486,10 +501,12 @@ func _break_block(pos: Vector3i) -> void:
     get_parent().count_event("Blocos quebrados")
     Sfx.play_block("break", BlockDB.sound_of(id))
     if not creative:
+        if owned_blades > 0:
+            drops.spawn(center, Ids.WINDMILL, owned_blades)
         if sails>0:
             drops.spawn(center,Ids.WINDMILL,sails)
         var drop: Array = [industrial_kit, 4 if industrial_kit==Ids.WINDMILL else 1] if industrial_kit > 0 else (
-            [Ids.BREWING_STAND, 1] if is_brewing else BlockDB.drop_for(id, tt, tier))
+            [Ids.BREWING_STAND, 1] if is_brewing else ([owned_device, 1] if owned_device > 0 else BlockDB.drop_for(id, tt, tier)))
         if drop.size() == 2:
             if ORE_EXPERIENCE.has(id):
                 # Só minérios que viram material. Blocos recolocáveis não multiplicam.
@@ -917,6 +934,24 @@ func _handle_use(delta: float) -> void:
     var held: bool = Input.is_action_pressed("use")
     var holding_kit := industrial_enabled and s != null and not Ids.industrial_kind(s.id).is_empty()
     # Uma ação por clique, inclusive em bancadas e módulos industriais.
+    if s != null and ENERGY_PARTS.has(s.id):
+        if pressed:
+            if not energy_controls_enabled:
+                message.emit(tr("Geradores e lâmpadas elétricas disponíveis em mundos solo."))
+            elif not target.is_empty() and _try_place(s):
+                player.swing_arm(1)
+        return
+    if (energy_controls_enabled and s == null and crouching and not target.is_empty()
+            and get_parent().energy.device_item(target.pos) == Ids.WIND_GENERATOR):
+        if pressed:
+            var grid = get_parent().energy
+            var detached: int = grid.detach_blade(target.pos)
+            if detached >= 0:
+                if detached == 1:
+                    _give_harvest(Ids.WINDMILL, 1)
+                message.emit(tr("Pás no eixo · %d/3") % grid.blade_count(target.pos))
+                Sfx.play_block("break", BlockDB.sound_of(Ids.TIMBER))
+        return
     if s!=null and s.id==Ids.WINDMILL:
         if pressed and not target.is_empty() and _try_place(s):
             player.swing_arm(1)
@@ -1238,7 +1273,21 @@ func _try_place(s) -> bool:
     var normal: Vector3i = target["normal"]
     var tid: int = target["id"]
     var pos: Vector3i = tpos + normal
-    if s.id==Ids.ENERGY_MODULE and energy_controls_enabled:
+    if (s.id == Ids.WINDMILL and energy_controls_enabled
+            and get_parent().energy.device_item(tpos) == Ids.WIND_GENERATOR):
+        var grid = get_parent().energy
+        if not grid.install_blade(tpos, creative):
+            message.emit(tr("Gerador eólico · três pás já instaladas.") if grid.blade_count(tpos) >= 3 else tr("Módulo fora da área ativa."))
+            return false
+        if not creative:
+            inventory.consume_from_slot(active_slot(), 1)
+        Sfx.play_block("place", BlockDB.sound_of(Ids.TIMBER), -2.0)
+        message.emit(tr("Pás no eixo · %d/3") % grid.blade_count(tpos))
+        return true
+    var energy_device: bool = energy_controls_enabled and (s.id == Ids.ENERGY_MODULE or ENERGY_PARTS.has(s.id))
+    if ENERGY_PARTS.has(s.id) and not energy_controls_enabled:
+        return false
+    if energy_device:
         var grid = get_parent().energy
         if grid.tracked_count()>=grid.MAX_NODES:
             message.emit(tr("Limite de módulos atingido."))
@@ -1251,7 +1300,7 @@ func _try_place(s) -> bool:
             inventory.consume_from_slot(active_slot(),1)
         Sfx.play_block("place",BlockDB.sound_of(Ids.ENERGY_MODULE),-2.0)
         return true
-    if repair and get_parent().lighthouse.support(pos)!=Ids.AIR:
+    if energy_device and is_instance_valid(get_parent().lighthouse) and get_parent().lighthouse.support(pos) != Ids.AIR:
         return false
     if s.id==Ids.WINDMILL:
         if not windmills or not windmills.install(tpos,normal,creative):
@@ -1282,7 +1331,7 @@ func _try_place(s) -> bool:
         return false
     if machine == "plate" and not world.is_solid(pos.x, pos.y - 1, pos.z):
         return false
-    var id: int = Ids.POT if is_brewing else s.id
+    var id: int = Ids.POT if is_brewing else (Ids.ENERGY_MODULE if energy_device else s.id)
     if windmills and windmills.reserved(pos):
         return false
     if not machine.is_empty():
@@ -1340,6 +1389,16 @@ func _try_place(s) -> bool:
         placed = world.set_block(pos.x,pos.y,pos.z,id,Callable(),axis)
     if not placed:
         return false
+    if energy_device:
+        # A face lateral escolhida aponta para fora; do chão, aponta para o jogador.
+        var face := normal if normal.y == 0 else Vector3i.ZERO
+        if face == Vector3i.ZERO:
+            var backward := player.global_basis.z
+            face = Vector3i(1 if backward.x > 0.0 else -1, 0, 0) if absf(backward.x) > absf(backward.z) else Vector3i(0, 0, 1 if backward.z > 0.0 else -1)
+        var facing: int = [Vector3i.BACK, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.LEFT].find(face)
+        if not get_parent().energy.configure_device(pos, int(ENERGY_PARTS.get(s.id, EnergyGrid.WIRE)), facing):
+            world.set_block(pos.x, pos.y, pos.z, cur)
+            return false
     if is_brewing and not get_parent().register_brewing_station(pos):
         world.set_block(pos.x, pos.y, pos.z, cur)
         return false

@@ -34,6 +34,8 @@ static func _parts(id: int) -> Array:
     match id:
         Ids.WINDMILL:
             return _windmill()
+        Ids.WIND_GENERATOR, Ids.HYDRO_GENERATOR, Ids.ELECTRIC_LAMP:
+            return _energy_part(id)
         Ids.TORCH:
             var shaft := Color("76402a")
             var pitch := Color("32232a")
@@ -212,6 +214,56 @@ static func _nugget(size: Vector3, core: Color, glint: Color, banded: bool) -> A
     if banded:
         parts.append([Vector3(size.x * .96, .024, size.z * 1.07), Vector3(0, -size.y * .145, 0), glint])
     return parts
+
+
+static func _energy_part(id: int) -> Array:
+    var dark := Color("302c2c")
+    var metal := Color("747d7d")
+    var silver := Color("a7b4ab")
+    var copper := Color("d89652")
+    var bronze := Color("a66a43")
+    var timber := Color("805537")
+    var wood := Color("b18350")
+    match id:
+        Ids.WIND_GENERATOR:
+            var parts := [
+                [Vector3(.18,.18,.16),Vector3.ZERO,metal],
+                [Vector3(.19,.025,.17),Vector3(0,.083,0),silver],
+                [Vector3(.19,.023,.17),Vector3(0,-.084,0),dark],
+                [Vector3(.15,.15,.023),Vector3(0,0,-.087),bronze],
+                [Vector3(.09,.09,.03),Vector3(0,0,-.111),copper],
+                [Vector3(.048,.048,.082),Vector3(0,0,-.159),silver],
+                [Vector3(.046,.046,.009),Vector3(0,0,-.20),dark],
+            ]
+            for x in [-1.,1.]:
+                for y in [-1.,1.]:
+                    parts.append([Vector3(.021,.02,.008),Vector3(x*.061,y*.061,-.103),silver])
+            return parts
+        Ids.HYDRO_GENERATOR:
+            var parts := [
+                [Vector3(.16,.16,.10),Vector3(0,0,.057),metal],
+                [Vector3(.047,.047,.10),Vector3.ZERO,copper],
+            ]
+            for i in 8:
+                var basis := Basis(Vector3.BACK,TAU*i/8.0)
+                parts.append([Vector3(.033,.123,.036),basis*Vector3(0,.075,0),timber,basis])
+                parts.append([Vector3(.051,.028,.079),basis*Vector3(0,.13,0),wood,basis])
+                parts.append([Vector3(.081,.023,.022),basis*Vector3(0,.12,-.043),bronze,basis])
+                parts.append([Vector3(.081,.023,.022),basis*Vector3(0,.12,.043),bronze,basis])
+            return parts
+        Ids.ELECTRIC_LAMP:
+            var parts := [
+                [Vector3(.135,.15,.135),Vector3.ZERO,Color("e2a74f")],
+                [Vector3(.139,.111,.139),Vector3.ZERO,Color("f8db8b")],
+                [Vector3(.15,.026,.15),Vector3(0,.078,0),bronze],
+                [Vector3(.16,.024,.16),Vector3(0,-.08,0),bronze],
+                [Vector3(.095,.026,.095),Vector3(0,.104,0),copper],
+            ]
+            for x in [-1.,1.]:
+                for z in [-1.,1.]:
+                    parts.append([Vector3(.016,.15,.016),Vector3(x*.067,0,z*.067),metal])
+            return parts
+    return []
 
 
 static func _windmill() -> Array:

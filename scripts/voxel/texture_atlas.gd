@@ -8,6 +8,9 @@ const SIZES := [16, 32, 64]
 static var display_size := TILE_SIZE
 static var _display: Image
 const WINDMILL := 366
+const WIND_GENERATOR := 367
+const HYDRO_GENERATOR := 369
+const ELECTRIC_LAMP := 370
 const BROCACO_SEAL := 312
 const BROTA_SEAL := 313
 const VITRAL_SEAL := 314
@@ -629,6 +632,20 @@ static func _windmill(image: Image, pixels: int) -> void:
             image.set_pixelv(start+Vector2i(x,y),Color.TRANSPARENT if key=="." else Color(data.palette[key]))
 
 
+static func _energy_items(image: Image, pixels: int) -> void:
+    var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/energy_items.json"))
+    for index in data.icons.size():
+        if index == 1: # Tile 368 reserved, the existing mill sail is reused.
+            continue
+        var tile: int = WIND_GENERATOR + index
+        var start := Vector2i(tile % 16, tile >> 4) * pixels
+        for y in pixels:
+            var row: String = data.icons[index][y * 16 / pixels]
+            for x in pixels:
+                var key := row[x * 16 / pixels]
+                image.set_pixelv(start + Vector2i(x, y), Color.TRANSPARENT if key == "." else Color(data.palette[key]))
+
+
 static func _stock(pixels: int) -> Image:
     var front: String = AtlasData.PNG_64 if pixels == 64 else (AtlasData.PNG_16 if pixels == 16 else AtlasData.PNG_B64)
     var back: String = AtlasData.EXTRA_64 if pixels == 64 else (AtlasData.EXTRA_16 if pixels == 16 else AtlasData.EXTRA_32)
@@ -643,6 +660,7 @@ static func _stock(pixels: int) -> Image:
         page.convert(Image.FORMAT_RGBA8)
         result.blit_rect(page,Rect2i(0,0,width,width),Vector2i(0,i*width))
     _windmill(result,pixels)
+    _energy_items(result,pixels)
     return result
 
 

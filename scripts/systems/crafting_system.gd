@@ -25,6 +25,9 @@ static func _build_recipes() -> Array:
     var polished := Ids.POLISHED_STONE
     var module := Ids.ENERGY_MODULE
     var r: Array = [
+        _r(Ids.WIND_GENERATOR, 1, [[Ids.COPPER_INGOT, iron], [plank, iron], [Ids.COPPER_INGOT, 0]], true),
+        _r(Ids.HYDRO_GENERATOR, 1, [[plank, iron, plank], [Ids.COPPER_INGOT, plank, iron], [0, plank, 0]], true),
+        _r(Ids.ELECTRIC_LAMP, 1, [[Ids.GLASS, Ids.COPPER_INGOT], [Ids.GLASS, iron]]),
         _r(Ids.WINDMILL, 1, [[plank, plank], [stick, plank], [Ids.COPPER_INGOT, 0]], true),
         _r(Ids.THREAD, 4, [[Ids.WOOL]]),
         _r(Ids.PAINTING, 1, [[stick, stick, stick], [stick, Ids.WOOL, stick], [stick, stick, stick]], true),

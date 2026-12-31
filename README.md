@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Montagem de geradores elétricos
+
+Na bancada, fabrique o **Gerador eólico** (2 lingotes de cobre, 2 de ferro, 1 tábua), o **Gerador hidrelétrico** (4 tábuas, 2 lingotes de ferro, 1 de cobre) e três **Pás de moinho** (a receita existente rende uma: 3 tábuas, 1 graveto, 1 lingote de cobre). A **Lâmpada elétrica** usa 2 vidros, 1 cobre e 1 ferro, em grade 2 × 2.
+
+- Coloque o corpo e aponte a face com encaixe para o espaço livre. Use uma pá de moinho no gerador por vez; as três entram nas posições do eixo. Pode montar mesmo com a área obstruída. Para gerar, deixe livres os 49 espaços do quadrado frontal de 7 × 7 e o céu acima. Um bloco pode ser colocado nesse quadrado; ele para o rotor, e tirar o bloco libera o giro.
+- A roda hidráulica é um modelo de madeira e ferragens de 3 × 3 à frente do corpo. A área deve permitir água corrente e a passagem da roda, sem blocos sólidos. Água parada permanece sem produção. A roda gira mesmo sem consumidores conectados; filetes e respingos aparecem apenas com corrente em contato. Desligar **Ondas na água** ou a qualidade que oculta efeitos desativa o efeito; a opção de animação de pás controla o giro visível, sem cortar energia. A potência hidráulica continua em 4 unidades/s; a eólica depende do vento, até 5/s.
+- A fiação conserva a receita e a abertura por cobre. Os corpos novos não trocam de função para produzir equipamento grátis; o módulo de rede pode alternar condutor/bateria. Os dispositivos antigos conservam a função gravada. [Regressão](REGRESSAO_0.1.5_MONTAGEM_ELETRICA.md).
+
 ## 0.1.5 · Água corrente e geração hidráulica
 
 Uma fonte pode se recompor quando tem duas fontes vizinhas na mesma altura e apoio sólido ou de água parada abaixo. Retire o bloco que interrompe uma piscina ou rio e espere os passos de simulação. O sólido não é apagado pela água. Com uma única fonte, a corrente tem alcance limitado e pode drenar quando sua alimentação for retirada. A hidrelétrica necessita de água em movimento em uma das faces; água parada não gera energia. [Testes e limites](REGRESSAO_0.1.5_AGUA_HIDRO.md).

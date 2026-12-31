@@ -3,6 +3,9 @@ import plan from '../../assets/living/lighthouse.json' with {type:'json'};
 
 export const key=row=>row.slice(0,3).join(',');
 export const moduleAt=id=>id===254||id===255;
+export const WIND_GENERATOR=440,WIND_BLADE=439,HYDRO_GENERATOR=442,ELECTRIC_LAMP=443;
+export const electricalRole=id=>({254:0,440:1,442:4,443:3})[id];
+export const electricalItem=role=>({1:WIND_GENERATOR,3:ELECTRIC_LAMP,4:HYDRO_GENERATOR})[role]??254;
 export const faces=[[0,0,1],[1,0,0],[0,0,-1],[-1,0,0],[0,1,0],[0,-1,0]];
 const installed=new Set(plan.nodes.map(key)),switchKey=key(plan.switch);
 const storage=plan.nodes.filter(r=>r[3]===2).map(key);
@@ -34,10 +37,47 @@ export function validEnergy(rows,edits){
     return true;
 }
 
+// Optional dedicated device records preserve the five-field legacy electrical rows.
+export function validElectricDevices(devices,rows,edits){
+    if(!Array.isArray(devices)||devices.length>limit||!Array.isArray(rows))return false;
+    const modules=new Map(rows.map(row=>[key(row),row])),seen=new Set();
+    for(const row of devices){
+        if(!Array.isArray(row)||row.length!==7||!row.every(Number.isSafeInteger))return false;
+        const k=key(row),[x,y,z,role,face,blades,paid]=row;
+        if(seen.has(k)||installed.has(k)||!moduleAt(edits.get(k))||modules.get(k)?.[3]!==role||
+            ![0,1,2,3,4].includes(role)||face<0||face>3||blades<0||blades>3||
+            paid<0||paid>blades||(role!==1&&(blades!==0||paid!==0)))return false;
+        seen.add(k);
+    }
+    return true;
+}
+export function rotorPlane(device){
+    const [x,y,z,role,face]=device,[dx,,dz]=faces[face],r=role===1?3:1,cells=[];
+    for(let v=-r;v<=r;v++)for(let u=-r;u<=r;u++)cells.push([x+dx+u*dz,y+v,z+dz-u*dx]);
+    return cells;
+}
+function rotorClear(world,device){
+    const hydro=device[3]===4;
+    return rotorPlane(device).every(([x,y,z])=>{
+        if(!active(world,x,z)||y<=-256||y>511)return false;
+        const id=world.block(x,y,z);
+        return id===0||(hydro&&id===23);
+    });
+}
+function skyClear(world,x,y,z){
+    for(let h=y+1;h<=511;h++)if(solid(world.block(x,h,z)))return false;
+    return true;
+}
+function dedicatedHydraulicIntakes(world,device,flow,clear){
+    if(!clear)return 0;
+    return rotorPlane(device).some(pos=>flow?.has(key(pos))&&world.block(...pos)===23)?1<<device[4]:0;
+}
+
 // As baterias do farol conservam o formato antigo do save. O balanço usa
 // uma única lista para ambos, inclusive quando há ramais feitos pelo jogador.
-export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=new Set(),intakes=null){
+export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=new Set(),intakes=null,devices=null,geometry=null){
     const nodes=new Map(),changes=[],tower=state.lighthouse;
+    devices??=new Map((state.electricDevices||[]).map(row=>[key(row),row]));
     outputs?.clear();
     status?.clear();
     intakes?.clear();
@@ -70,14 +110,15 @@ export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=
         for(const row of group){
             const [x,y,z,role]=row;
             let output=0;
+            const k=key(row),device=devices.get(k),check=geometry?.get(k);
             if(role===1){
-                let sky=true;
-                for(let h=y+1;h<=511;h++)if(solid(world.block(x,h,z))){sky=false;break}
-                if(sky)output=typeof wind==='function'?wind(x,z):wind;
+                const ready=!device||device[5]===3&&(check?.clear??rotorClear(world,device));
+                if(ready&&(check?.sky??skyClear(world,x,y,z)))output=typeof wind==='function'?wind(x,z):wind;
             }
             if(role===4){
-                const mask=hydraulicIntakes(world,x,y,z,flow);
-                intakes?.set(key(row),mask);
+                const mask=device?dedicatedHydraulicIntakes(world,device,flow,check?.clear??rotorClear(world,device)):
+                    hydraulicIntakes(world,x,y,z,flow);
+                intakes?.set(k,mask);
                 if(mask)output=4;
             }
             if(role===1||role===4)outputs?.set(key(row),output);
@@ -108,10 +149,85 @@ export function supply(world,state,advance,wind=3,outputs=null,status=null,flow=
 
 export function circuits(world,state,ui){
     const statuses=new Map(),outputs=new Map(),intakes=new Map();
-    const rows=state.energy??=[];
-    const players=new Map(rows.map(r=>[key(r),r]));
-    const canPlace=pos=>installed.has(key(pos))||players.size<limit;
-    let dirty=true;
+    const rows=state.energy??=[],deviceRows=state.electricDevices??=[];
+    const players=new Map(rows.map(r=>[key(r),r])),devices=new Map(deviceRows.map(r=>[key(r),r]));
+    const geometry=new Map(),watch=new Map(),rotorCells=new Map(),skyColumns=new Map(),chunkUsers=new Map(),pending=new Set();
+    const canPlace=(pos,dedicated=false)=>installed.has(key(pos))?!dedicated:players.size<limit;
+    let dirty=true,revision=null;
+    const chunkKey=(x,z)=>[Math.floor(x/16),Math.floor(z/16)].join(',');
+    function index(map,id,k){
+        if(!map.has(id))map.set(id,new Set());
+        map.get(id).add(k);
+    }
+    function unindex(map,id,k){
+        const set=map.get(id);
+        if(set&&set.delete(k)&&!set.size)map.delete(id);
+    }
+    function track(device){
+        const [x,y,z,role]=device;
+        if(role!==1&&role!==4)return;
+        const k=key(device),cells=rotorPlane(device),points=cells.map(key);
+        const chunks=[...new Set([[x,y,z],...cells].map(([a,,b])=>chunkKey(a,b)))];
+        const column=role===1?[x,z].join(','):null;
+        watch.set(k,{points,chunks,column,signature:null});
+        for(const ck of chunks)index(chunkUsers,ck,k);
+        for(const pos of points)index(rotorCells,pos,k);
+        if(column!==null)index(skyColumns,column,k);
+        pending.add(k);
+    }
+    function untrack(k){
+        const record=watch.get(k);
+        if(!record)return;
+        for(const pos of record.points)unindex(rotorCells,pos,k);
+        for(const ck of record.chunks)unindex(chunkUsers,ck,k);
+        if(record.column!==null)unindex(skyColumns,record.column,k);
+        watch.delete(k);pending.delete(k);geometry.delete(k);
+    }
+    for(const device of devices.values())track(device);
+    world.onEdit?.(changes=>{
+        for(const [x,y,z] of changes){
+            for(const k of rotorCells.get([x,y,z].join(','))??[])pending.add(k);
+            for(const k of skyColumns.get([x,z].join(','))??[])if(y>devices.get(k)[1])pending.add(k);
+        }
+    });
+    world.onChunk?.((x,z)=>{
+        const ck=[x,z].join(',');
+        for(const k of chunkUsers.get(ck)??[]){
+            const record=watch.get(k);
+            // The worker also reports normal remeshes of already-loaded chunks.
+            // Those edits were already handled by onEdit.
+            if(record.signature?.[record.chunks.indexOf(ck)]!=='1')pending.add(k);
+        }
+    });
+    function refreshGeometry(){
+        if(world.revision!==revision||world.revision===undefined){
+            revision=world.revision;
+            // Unloading has no onChunk notification; compare only the handful
+            // of chunk flags touched by each rotor, not terrain columns.
+            for(const [k,record] of watch){
+                const signature=record.chunks.map(ck=>{
+                    const [a,b]=ck.split(',').map(Number);
+                    return +active(world,a*16,b*16);
+                }).join('');
+                if(!world.onEdit||signature!==record.signature)pending.add(k);
+                record.signature=signature;
+            }
+        }
+        let changed=false;
+        for(const k of pending){
+            const device=devices.get(k);
+            if(!device)continue;
+            const [x,y,z,role]=device;
+            const loaded=active(world,x,z),clear=loaded&&rotorClear(world,device);
+            const sky=role===1&&device[5]===3&&loaded&&skyClear(world,x,y,z);
+            const prev=geometry.get(k);
+            if(!prev||prev.clear!==clear||prev.sky!==sky)changed=true;
+            geometry.set(k,{clear,sky});
+        }
+        pending.clear();
+        if(changed)dirty=true;
+        return changed;
+    }
     function placed(pos){
         const k=key(pos);
         if(!installed.has(k)&&!players.has(k)&&players.size<limit){
@@ -123,11 +239,39 @@ export function circuits(world,state,ui){
     }
     // Módulos antigos fora da torre eram blocos sem entidade.
     for(const [k,id] of world.edits)if(moduleAt(id)&&!installed.has(k)&&!players.has(k))placed(k.split(',').map(Number));
+    function configureDevice(pos,role,face=0){
+        const k=key(pos),row=players.get(k);
+        if(!row||row[3]!==0||row[4]!==0||row[5]||devices.has(k)||!moduleAt(world.block(...pos))||![0,1,3,4].includes(role)||!Number.isInteger(face)||face<0||face>3)return false;
+        const device=[...pos,role,face,0,0];
+        row.splice(3,row.length-3,role,0);
+        devices.set(k,device);deviceRows.push(device);track(device);
+        dirty=true;
+        return true;
+    }
+    function installBlade(pos,creative=false){
+        const device=devices.get(key(pos));
+        if(device?.[3]!==1||device[5]>=3||!moduleAt(world.block(...pos)))return false;
+        device[5]++;
+        if(!creative)device[6]++;
+        if(device[5]===3)pending.add(key(pos));
+        dirty=true;
+        return true;
+    }
+    function detachBlade(pos){
+        const device=devices.get(key(pos));
+        if(device?.[3]!==1||!device[5]||!moduleAt(world.block(...pos)))return -1;
+        const paid=device[6]===device[5]?1:0;
+        device[5]--;device[6]-=paid;
+        dirty=true;
+        return paid;
+    }
     function removed(pos){
-        const k=key(pos);
+        const k=key(pos),device=devices.get(k);
         if(players.has(k)){rows.splice(rows.indexOf(players.get(k)),1);players.delete(k)}
+        if(device){deviceRows.splice(deviceRows.indexOf(device),1);devices.delete(k);untrack(k)}
         if(storage.includes(k))state.lighthouse.charge[storage.indexOf(k)]=0;
         dirty=true;
+        return device??null;
     }
     function toggle(pos){
         const row=players.get(key(pos));
@@ -141,7 +285,10 @@ export function circuits(world,state,ui){
         const row=players.get(key(pos));
         if(!row||!moduleAt(world.block(...pos)))return false;
         if(row[5])return toggle(pos);
-        row[3]=(row[3]+1)%roles.length;
+        const device=devices.get(key(pos));
+        if(device&&device[3]!==0&&device[3]!==2)return false;
+        row[3]=device?(row[3]===0?2:0):(row[3]+1)%roles.length;
+        if(device)device[3]=row[3];
         row[4]=0;
         dirty=true;
         const hint=['Use um lingote de cobre para abrir o circuito','Deixe o céu livre','Guarda até 12','Consome 1/s','Conduza água corrente até uma face'];
@@ -153,25 +300,31 @@ export function circuits(world,state,ui){
         if(!s)return k===switchKey?ui.tr('Farol · ligar'):'';
         if(s.row[5])return ui.tr('Circuito aberto · Usar para ligar');
         const role=s.row[3];
-        const label=ui.tr(roles[role])+(role===2?' '+s.row[4]+'/12':outputs.has(k)?' '+outputs.get(k)+'/s':'');
+        const device=devices.get(k),check=geometry.get(k);
+        const blades=device&&role===1?' · '+ui.tr('Pás no eixo · %d/3').replace('%d',device[5]):'';
+        const blocked=device&&(role===1||role===4)&&check&&!check.clear?' · '+ui.tr('Rotor obstruído'):'';
+        const label=ui.tr(roles[role])+(role===2?' '+s.row[4]+'/12':outputs.has(k)?' '+outputs.get(k)+'/s':'')+blades+blocked;
         return label+' · +'+s.generation+' −'+s.demand+'/s'+(s.max&&(role!==2||s.max>capacity)?' · '+s.reserve+'/'+s.max:'');
     }
     // Chamado só quando a revisão do mundo muda. Compara as tomadas dos
     // módulos ativos, mesmo quando o balde ou a colocação de bloco já
     // atualizou waterworks antes deste quadro. Não faz varredura do terreno.
     function waterChanged(flow){
+        const rotorChanged=refreshGeometry();
         for(const [k,old] of intakes){
-            const {row}=statuses.get(k)||{};
+            const {row}=statuses.get(k)||{},device=devices.get(k);
             if(!row||!active(world,row[0],row[2])||!moduleAt(world.block(...row.slice(0,3)))||
-                hydraulicIntakes(world,row[0],row[1],row[2],flow)!==old){
+                (device?dedicatedHydraulicIntakes(world,device,flow,geometry.get(k)?.clear):
+                    hydraulicIntakes(world,row[0],row[1],row[2],flow))!==old){
                 dirty=true;
                 return true;
             }
         }
-        return false;
+        return rotorChanged;
     }
-    return {outputs,statuses,intakes,canPlace,placed,removed,cycle,toggle,describe,waterChanged,
+    return {outputs,statuses,intakes,devices,geometry,canPlace,placed,configureDevice,installBlade,detachBlade,removed,cycle,toggle,describe,waterChanged,
         get dirty(){return dirty},settle(advance,wind,flow){
+            refreshGeometry();
             dirty=false;
             if(!rows.length&&!active(world,78,35)){
                 statuses.clear();
@@ -179,6 +332,6 @@ export function circuits(world,state,ui){
                 intakes.clear();
                 return false;
             }
-            return supply(world,state,advance,wind,outputs,statuses,flow,intakes);
+            return supply(world,state,advance,wind,outputs,statuses,flow,intakes,devices,geometry);
         }};
 }

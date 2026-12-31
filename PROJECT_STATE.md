@@ -1,5 +1,9 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Montagem de geradores elétricos
+
+Base 17a1e1f. Novos itens 440 (corpo eólico), 442 (hidrelétrica), 443 (lâmpada); 439 permanece pá de moinho, compartilhada entre sistemas. Os blocos físicos e IDs 254/255 não mudam. Metadados opcionais por dispositivo persistem orientação, quantidade e pás pagas; mundos anteriores e planta do farol continuam válidos. No Godot, índices locais de células da face/área e coluna de céu despertam as fontes por evento; na Web, a validação e os dados de montagem usam o também opcional electricDevices. Modelos de madeira/metal e rotores compartilham geometria original de assets/living/energy_models.json. Os efeitos hidráulicos usam contatos ativos e as opções gráficas existentes, sem alterar a simulação. Nenhuma área reservada impede o jogador de construir; a obstrução para o giro. [Regressão](REGRESSAO_0.1.5_MONTAGEM_ELETRICA.md).
+
 ## 0.1.5 · Água corrente e geração hidráulica
 
 Base 1ae8669. No Godot, o simulador existente recupera fontes com dois vizinhos-fonte e apoio sólido ou de água parada. Quedas isoladas continuam sendo corrente, não fonte. A fila e os índices de retomada preservam o alcance de sete passos e evitam varreduras globais. A rede elétrica indexa somente as pequenas vizinhanças das tomadas, e o rotor acompanha a face horizontal alimentada. Nenhuma mudança de ID ou formato de save nativo. A Web recebe notificação local de edições/chunks, raízes naturais/promovidas opcionais nos saves e processamento limitado a 96 edições por passagem; o medidor consulta corrente alimentada, distinta da lista de fluxo usada pelo balde. [Regressão](REGRESSAO_0.1.5_AGUA_HIDRO.md).

@@ -6,9 +6,26 @@ const Mounts = preload("res://scripts/living/cable_mounts.gd")
 static var art: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/living/energy_models.json"))
 var views := {}
 var moving := {}
+# The water effect follows the real, active intake only. It never controls output.
+const NO_CONTACT := Vector3i(0, -9999, 0)
+const STREAM_COUNT := 12
+const SPLASH_COUNT := 8
+var water_moving := {}
+var _effects_enabled := true
+var _mechanical_enabled := true
+var _settings: Node
+var _water_material: StandardMaterial3D
+var _water_cube: BoxMesh
+# Uma única geometria imutável por variante; instâncias compartilham seus buffers.
+var _machine_mesh_cache := {}
 
 
 func _ready() -> void:
+    _settings = get_node_or_null("/root/Settings")
+    if is_instance_valid(_settings):
+        _effects_enabled = (bool(_settings.get("animate_water")) and int(_settings.get("shader_quality")) > 0)
+        _mechanical_enabled = bool(_settings.get("mill_sails"))
+        _settings.changed.connect(_on_effect_settings)
     set_process(false)
 
 
@@ -20,10 +37,16 @@ func remove(cell: Vector3i) -> void:
     holder.queue_free()
     views.erase(cell)
     moving.erase(cell)
-    set_process(not moving.is_empty())
+    water_moving.erase(cell)
+    _refresh_processing()
 
 
-func update(cell: Vector3i, role: int, value: int, mask: int, output: int, hydro_intake: int = -1) -> void:
+func update(cell: Vector3i, role: int, value: int, mask: int, output: int, hydro_intake: int = -1, blade_count: int = -1, assembly_face: int = -1, hydro_contact: Vector3i = NO_CONTACT, hydro_flow: Vector3 = Vector3.ZERO) -> void:
+    if assembly_face >= 0 and assembly_face < 4 and ((role == Grid.GENERATOR and blade_count >= 0) or role == Grid.HYDRO):
+        _update_machine(cell, role, output, blade_count, assembly_face)
+        if role == Grid.HYDRO:
+            _update_water_fx(cell, output, hydro_contact, hydro_flow)
+        return
     var signature := Vector4i(role, value, mask, hydro_intake)
     var view: Dictionary = views.get(cell, {})
     if view.get("signature") != signature:
@@ -88,7 +111,189 @@ func update(cell: Vector3i, role: int, value: int, mask: int, output: int, hydro
         moving[cell] = [view.rotor, role==Grid.HYDRO, output*.64]
     else:
         moving.erase(cell)
-    set_process(not moving.is_empty())
+    _refresh_processing()
+
+
+func _machine_piece(holder: Node3D, cache_key: String, parts: Array) -> MultiMeshInstance3D:
+    if not _machine_mesh_cache.has(cache_key):
+        var built := Model.create(holder, parts)
+        _machine_mesh_cache[cache_key] = [built.multimesh, built.material_override]
+        built.show()
+        return built
+    var inst := MultiMeshInstance3D.new()
+    var resources: Array = _machine_mesh_cache[cache_key]
+    inst.multimesh = resources[0]
+    inst.material_override = resources[1]
+    inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    holder.add_child(inst)
+    return inst
+
+
+func _update_machine(cell: Vector3i, role: int, output: int, blade_count: int, front: int) -> void:
+    blade_count = clampi(blade_count, 0, 3) if role == Grid.GENERATOR else -1
+    var signature := [role, blade_count, front]
+    var view: Dictionary = views.get(cell, {})
+    if view.get("signature") != signature:
+        var old_angle: float = float(view.get("angle", 0.0)) if view.get("assembly_face", -1) == front else 0.0
+        remove(cell)
+        var holder := Node3D.new()
+        add_child(holder)
+        holder.position = Vector3(cell) + Vector3.ONE * .5
+        var pivot := Vector3.BACK.rotated(Vector3.UP, front * PI * .5)
+        var yaw := (front - 1) * PI * .5
+        _machine_piece(holder, "body", art.machineBody)
+        var axle := _machine_piece(holder, "axle", art.machineAxle)
+        axle.position = pivot
+        axle.rotation.y = yaw
+        var rotor: MultiMeshInstance3D
+        if role == Grid.GENERATOR:
+            var parts: Array = art.windHub.duplicate()
+            for i in blade_count:
+                parts.append_array(art.windBlades[i])
+            rotor = _machine_piece(holder, "wind_%d" % blade_count, parts)
+        else:
+            rotor = _machine_piece(holder, "hydro", art.hydroWheel)
+        rotor.position = pivot
+        rotor.rotation.y = yaw
+        rotor.rotate_object_local(Vector3.RIGHT, old_angle)
+        view = {"holder": holder, "signature": signature, "rotor": rotor,
+            "assembly_face": front, "angle": old_angle, "water_fx": null}
+        views[cell] = view
+    if output > 0 and (role == Grid.HYDRO or blade_count == 3):
+        moving[cell] = [view.rotor, true, output * .64]
+    else:
+        moving.erase(cell)
+    _refresh_processing()
+
+
+func _refresh_processing() -> void:
+    set_process((_mechanical_enabled and not moving.is_empty()) or (_effects_enabled and not water_moving.is_empty()))
+
+
+func _on_effect_settings() -> void:
+    _effects_enabled = (bool(_settings.get("animate_water")) and int(_settings.get("shader_quality")) > 0) if is_instance_valid(_settings) else true
+    _mechanical_enabled = bool(_settings.get("mill_sails")) if is_instance_valid(_settings) else true
+    for cell: Vector3i in water_moving:
+        _refresh_water_visibility(cell)
+    _refresh_processing()
+
+
+func _refresh_water_visibility(cell: Vector3i) -> void:
+    var view: Dictionary = views[cell]
+    if not _effects_enabled:
+        if is_instance_valid(view.water_fx):
+            view.water_fx.hide()
+        return
+    if not is_instance_valid(view.water_fx):
+        view.water_fx = _make_water_fx(view.holder)
+    # Initialize immediately: no one-frame flash at the holder origin.
+    _draw_water(cell, 0.0)
+    view.water_fx.show()
+
+
+func _update_water_fx(cell: Vector3i, output: int, contact: Vector3i, flow: Vector3) -> void:
+    var view: Dictionary = views[cell]
+    if output <= 0 or contact == NO_CONTACT or flow.length_squared() < .001:
+        water_moving.erase(cell)
+        if is_instance_valid(view.water_fx):
+            view.water_fx.hide()
+        _refresh_processing()
+        return
+    var state: Dictionary = water_moving.get(cell, {})
+    var delta_cell := Vector3(contact - cell)
+    # Keep only the bounded, measured intake next to the rim. The effect is
+    # decorative, never a water source or an additional terrain block.
+    water_moving[cell] = {"contact": delta_cell, "flow": flow.normalized(),
+        "phase": float(state.get("phase", 0.0)), "output": output}
+    # Current strikes the rim with a signed turning force. Do not flip on a
+    # perfectly centered/axial hit; keep the last visual direction.
+    var shaft: Vector3 = view.rotor.basis.x.normalized()
+    var torque := shaft.dot((delta_cell - Vector3(view.rotor.position)).cross(flow))
+    var direction: float = float(view.get("flow_sign", 1.0))
+    if absf(torque) > .001:
+        direction = signf(torque)
+    view.flow_sign = direction
+    if moving.has(cell):
+        moving[cell][2] = absf(float(moving[cell][2])) * direction
+    _refresh_water_visibility(cell)
+    _refresh_processing()
+
+
+func _make_water_fx(holder: Node3D) -> MultiMeshInstance3D:
+    if _water_cube == null:
+        _water_cube = BoxMesh.new()
+        _water_material = StandardMaterial3D.new()
+        _water_material.vertex_color_use_as_albedo = true
+        _water_material.vertex_color_is_srgb = true
+        _water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        _water_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+        # Particles are deliberately transparent, do not cast shadows or lights.
+        _water_material.no_depth_test = false
+    var mm := MultiMesh.new()
+    mm.transform_format = MultiMesh.TRANSFORM_3D
+    mm.use_colors = true
+    mm.mesh = _water_cube
+    mm.instance_count = STREAM_COUNT + SPLASH_COUNT
+    var inst := MultiMeshInstance3D.new()
+    inst.multimesh = mm
+    inst.material_override = _water_material
+    inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    inst.hide()
+    holder.add_child(inst)
+    return inst
+
+
+func _draw_water(cell: Vector3i, delta: float) -> void:
+    var state: Dictionary = water_moving[cell]
+    var view: Dictionary = views[cell]
+    var fx: MultiMeshInstance3D = view.water_fx
+    if not is_instance_valid(fx):
+        return
+    var mesh: MultiMesh = fx.multimesh
+    var step := delta * clampf(float(state.output) * .20, .65, 1.5)
+    state.phase = fposmod(float(state.phase) + step, 60.0)
+    var time: float = state.phase
+    var direction: Vector3 = state.flow
+    var contact: Vector3 = state.contact
+    var shaft := Vector3.BACK.rotated(Vector3.UP, float(view.assembly_face)*PI*.5)
+    var pivot: Vector3 = view.rotor.position
+    var near_rim := contact - pivot
+    near_rim -= shaft * near_rim.dot(shaft)
+    if near_rim.length_squared() < .05:
+        near_rim = Vector3.DOWN
+    near_rim = near_rim.normalized()
+    var lateral := direction.cross(Vector3.UP)
+    if lateral.length_squared() < .05:
+        lateral = shaft
+    lateral = lateral.normalized()
+    var cross := direction.cross(lateral).normalized()
+    var falling := absf(direction.y) > .65
+    # Each streak is a little voxel ribbon traveling through the real contact
+    # voxel; its width and cross-section vary in ranks for a less uniform sheet.
+    var stream_center := contact + (Vector3.ZERO if falling else Vector3.UP * .24)
+    for i in STREAM_COUNT:
+        var t := fposmod(time * 1.75 + i * .161, 1.0)
+        var band := (float(i % 4) - 1.5) * .145
+        var rise := (float(i / 4) - 1.0) * .09
+        var pos := stream_center + direction * ((t - .5) * .74) + lateral * band + cross * rise
+        var width := .055 + .025 * float(i % 3)
+        var basis := Basis(lateral, cross, direction).scaled_local(Vector3(width, .040 if not falling else .075, .17 + .06 * float(i % 2)))
+        mesh.set_instance_transform(i, Transform3D(basis, pos))
+        var alpha := .53 * sin(t*PI) + .20
+        mesh.set_instance_color(i, Color(0.36, .80, .84, alpha) if i % 3 else Color(.81,.99,.98, alpha))
+    # Sparkling splash pixels rise and fall at the stocked paddle, from the
+    # real contact voxel toward the wheel surface. They fade before landing.
+    var target := pivot + near_rim * 1.29
+    var impact := stream_center.lerp(target, .32)
+    for i in SPLASH_COUNT:
+        var t := fposmod(time * 1.08 + float(i) / SPLASH_COUNT, 1.0)
+        var spread := (float(i % 4) - 1.5) * .12
+        var toss := direction * (.12 + .28 * t) + lateral * spread * t
+        var pos := impact + toss * t + Vector3.UP * (.48 * sin(t*PI))
+        var size := .045 + .024 * float(i % 3)
+        var basis := Basis.from_scale(Vector3(size, size * (1.3 if t < .5 else 1.0), size))
+        mesh.set_instance_transform(STREAM_COUNT+i, Transform3D(basis, pos))
+        mesh.set_instance_color(STREAM_COUNT+i, Color(.91,.99,1.0, .90 * sin(t*PI)))
 
 
 static func _mirror(face: Array, pieces: Array, axis: int, sign_value: int) -> void:
@@ -99,7 +304,14 @@ static func _mirror(face: Array, pieces: Array, axis: int, sign_value: int) -> v
 
 
 func _process(delta: float) -> void:
-    for cell: Vector3i in moving:
-        var entry: Array = moving[cell]
-        var rotor: Node3D = entry[0]
-        rotor.rotate_object_local(Vector3.RIGHT if entry[1] else Vector3.UP, delta*entry[2])
+    if _mechanical_enabled:
+        for cell: Vector3i in moving:
+            var entry: Array = moving[cell]
+            var rotor: Node3D = entry[0]
+            var step: float = delta * float(entry[2])
+            rotor.rotate_object_local(Vector3.RIGHT if entry[1] else Vector3.UP, step)
+            if views[cell].has("angle"):
+                views[cell].angle = fposmod(float(views[cell].angle) + step, TAU)
+    if _effects_enabled:
+        for cell: Vector3i in water_moving:
+            _draw_water(cell, delta)

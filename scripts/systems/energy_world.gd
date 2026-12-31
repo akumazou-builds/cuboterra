@@ -8,6 +8,7 @@ signal industrial_supply_changed
 
 const Ids = preload("res://scripts/core/ids.gd")
 const Grid = preload("res://scripts/systems/energy_grid.gd")
+const Volume = preload("res://scripts/living/volume.gd")
 const Look = preload("res://scripts/systems/industrial_look.gd")
 const Models = preload("res://scripts/systems/energy_models.gd")
 var _models := Models.new()
@@ -18,6 +19,8 @@ const _MAX_COORD := 1048576
 const _MODE_LABELS := ["Condutor", "Gerador eólico", "Bateria", "Lâmpada", "Gerador hidrelétrico"]
 const _INTAKES := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.DOWN, Vector3i.UP, Vector3i.BACK, Vector3i.FORWARD]
 const _HORIZONTAL := [Vector3i.BACK, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.LEFT]
+const _WIND_BLADE_LIMIT := 3
+const _NO_HYDRO_CONTACT := Vector3i(0, -9999, 0)
 
 var _world: Node3D
 var _weather: Node
@@ -118,6 +121,10 @@ func cycle(cell: Vector3i) -> String:
     var row: Dictionary = _nodes[cell]
     var previous := int(row.role)
     var next := (previous + 1) % _MODE_LABELS.size()
+    if row.has("assembly_face"):
+        if previous not in [Grid.WIRE, Grid.BATTERY]:
+            return describe(cell)
+        next = Grid.BATTERY if previous == Grid.WIRE else Grid.WIRE
     _unwatch_source(cell, previous)
     row.role = next
     if previous == Grid.WIRE or next == Grid.WIRE or previous == Grid.BATTERY or next == Grid.BATTERY:
@@ -125,6 +132,8 @@ func cycle(cell: Vector3i) -> String:
     row.charge = 0
     row.erase("output")
     row.erase("hydro_intake")
+    row.erase("hydro_contact")
+    row.erase("hydro_flow")
     _watch_source(cell, next)
     _dirty_modes[cell] = true
     if next != Grid.LAMP:
@@ -133,6 +142,94 @@ func cycle(cell: Vector3i) -> String:
     if next == Grid.GENERATOR or next == Grid.HYDRO:
         return tr("Módulo elétrico: %s · produção %d/s") % [tr(_MODE_LABELS[next]), _read_output(cell, next)]
     return tr("Módulo elétrico: %s") % tr(_MODE_LABELS[next])
+
+
+## New parts have explicit roles. Old saves and generated layouts lack the
+## assembly metadata, and retain their original complete generators.
+func configure_device(cell: Vector3i, role: int, face: int) -> bool:
+    if _world == null or not _valid_cell(cell) or not _world.is_simulation_active(cell.x, cell.z):
+        return false
+    if role not in [Grid.WIRE, Grid.BATTERY, Grid.GENERATOR, Grid.HYDRO, Grid.LAMP] or face < 0 or face >= 4:
+        return false
+    if not _world.build_height(cell.y) or not _is_module(_world.get_block(cell.x,cell.y,cell.z)) or _mounted_wires.has(cell):
+        return false
+    if not _nodes.has(cell) and not _remember(cell):
+        return false
+    var row: Dictionary = _nodes[cell]
+    # This operation is for newly placed conductors only. It cannot refill a
+    # previously configured rotor, replace its role, or discard saved blades.
+    if row.has("assembly_face") or row.role != Grid.WIRE or row.charge != 0:
+        return false
+    if _active.has(cell):
+        _unwatch_source(cell, int(row.role))
+    row.role = role
+    row.assembly_face = face
+    row.blades = 0
+    row.paid_blades = 0
+    row.erase("output")
+    row.erase("hydro_intake")
+    row.erase("hydro_contact")
+    row.erase("hydro_flow")
+    if not _active.has(cell):
+        _enable(cell)
+    else:
+        _watch_source(cell, role)
+    _dirty_modes[cell] = true
+    _supply_changed = true
+    _queue_settle()
+    return true
+
+
+func assembly_face(cell: Vector3i) -> int:
+    return int(_nodes.get(cell, {}).get("assembly_face", -1))
+
+
+func blade_count(cell: Vector3i) -> int:
+    if role_at(cell) != Grid.GENERATOR:
+        return 0
+    return int(_nodes[cell].get("blades", _WIND_BLADE_LIMIT))
+
+
+func paid_blades(cell: Vector3i) -> int:
+    if role_at(cell) != Grid.GENERATOR:
+        return 0
+    return int(_nodes[cell].get("paid_blades", 0))
+
+
+func device_item(cell: Vector3i) -> int:
+    if assembly_face(cell) < 0:
+        return 0
+    match role_at(cell):
+        Grid.GENERATOR: return Ids.WIND_GENERATOR
+        Grid.HYDRO: return Ids.HYDRO_GENERATOR
+        Grid.LAMP: return Ids.ELECTRIC_LAMP
+    return 0
+
+
+func install_blade(cell: Vector3i, creative := false) -> bool:
+    if not _active.has(cell) or assembly_face(cell) < 0 or role_at(cell) != Grid.GENERATOR:
+        return false
+    if blade_count(cell) >= _WIND_BLADE_LIMIT:
+        return false
+    var row: Dictionary = _nodes[cell]
+    row.blades += 1
+    if not creative:
+        row.paid_blades += 1
+    _dirty_modes[cell] = true
+    _source_dirty(cell)
+    return true
+
+
+func detach_blade(cell: Vector3i) -> int:
+    if not _active.has(cell) or assembly_face(cell) < 0 or role_at(cell) != Grid.GENERATOR or blade_count(cell) <= 0:
+        return -1
+    var row: Dictionary = _nodes[cell]
+    var paid := int(row.paid_blades == row.blades)
+    row.blades -= 1
+    row.paid_blades -= paid
+    _dirty_modes[cell] = true
+    _source_dirty(cell)
+    return paid
 
 
 func role_at(cell: Vector3i) -> int:
@@ -220,7 +317,8 @@ func describe(cell: Vector3i) -> String:
     if workshop != null and workshop.kit_at(cell)>0:
         return ""
     var role := role_at(cell)
-    var label := tr(_MODE_LABELS[role])
+    var assembled := assembly_face(cell) >= 0
+    var label := tr("Lâmpada elétrica") if assembled and role == Grid.LAMP else tr(_MODE_LABELS[role])
     var reserve := 0
     var count := 0
     var production := 0
@@ -238,7 +336,23 @@ func describe(cell: Vector3i) -> String:
     if _mounted_wires.has(cell):
         tip = tr("Rede do farol")
     elif role == Grid.WIRE:
-        tip = tr("Mão vazia troca a função · Lingote de cobre abre o circuito")
+        tip = tr("Mão vazia alterna condutor e bateria · Lingote de cobre abre o circuito") if assembled else tr("Mão vazia troca a função · Lingote de cobre abre o circuito")
+    elif role == Grid.GENERATOR and assembled:
+        var blades := blade_count(cell)
+        tip = tr("Pás no eixo · %d/3") % blades
+        if blades < _WIND_BLADE_LIMIT:
+            tip += " · " + tr("Use a pá de moinho para montar")
+        if blades == _WIND_BLADE_LIMIT:
+            if not _nodes[cell].get("rotor_clear", false):
+                tip += " · " + tr("Libere a área de giro 7×7")
+            elif not output_at(cell):
+                tip += " · " + (tr("Sem vento") if _wind_sky_exposed(cell) else tr("Libere o céu acima"))
+            else:
+                tip += " · " + tr("Mão vazia + Agachar remove uma pá")
+    elif role == Grid.HYDRO and assembled:
+        tip = tr("Conduza água corrente pela roda livre de 3×3")
+    elif role == Grid.LAMP and assembled:
+        tip = tr("Conecte uma fonte de energia")
     elif role == Grid.HYDRO and not output_at(cell):
         tip = tr("Conduza água corrente até uma face")
     elif role == Grid.GENERATOR and not output_at(cell):
@@ -266,7 +380,12 @@ func save_state() -> Dictionary:
         rows.append([cell.x, cell.y, cell.z, data.role, data.charge])
         if _open_contacts.has(cell) and not _mounted_wires.has(cell):
             opened.append(rows.size()-1)
-    return {"version": _SAVE_VERSION, "nodes": rows, "open": opened}
+    var assemblies := []
+    for cell: Vector3i in cells:
+        var data: Dictionary = _nodes[cell]
+        if data.has("assembly_face"):
+            assemblies.append([cell.x, cell.y, cell.z, data.assembly_face, data.blades, data.paid_blades])
+    return {"version": _SAVE_VERSION, "nodes": rows, "open": opened, "assemblies": assemblies}
 
 
 func _restore(restored: Dictionary) -> void:
@@ -281,7 +400,7 @@ func _restore(restored: Dictionary) -> void:
         if not row is Array or row.size() != 5:
             continue
         var x: Variant = _exact_int(row[0], -_MAX_COORD, _MAX_COORD)
-        var y: Variant = _exact_int(row[1], 0, 127)
+        var y: Variant = _exact_int(row[1], _min_y(), _max_y())
         var z: Variant = _exact_int(row[2], -_MAX_COORD, _MAX_COORD)
         var role: Variant = _exact_int(row[3], Grid.WIRE, Grid.HYDRO)
         var charge: Variant = _exact_int(row[4], 0, Grid.BATTERY_CAPACITY)
@@ -295,6 +414,30 @@ func _restore(restored: Dictionary) -> void:
             if role==Grid.WIRE and (i in opened or float(i) in opened):
                 _open_contacts[cell] = true
 
+    # Optional independent rows leave older five-field node records intact.
+    var assemblies: Variant = restored.get("assemblies", [])
+    if not assemblies is Array or assemblies.size() > MAX_NODES:
+        return
+    for row: Variant in assemblies:
+        if not row is Array or row.size() != 6:
+            continue
+        var x: Variant = _exact_int(row[0], -_MAX_COORD, _MAX_COORD)
+        var y: Variant = _exact_int(row[1], _min_y(), _max_y())
+        var z: Variant = _exact_int(row[2], -_MAX_COORD, _MAX_COORD)
+        var face: Variant = _exact_int(row[3], 0, 3)
+        var blades: Variant = _exact_int(row[4], 0, _WIND_BLADE_LIMIT)
+        var paid: Variant = _exact_int(row[5], 0, _WIND_BLADE_LIMIT)
+        if x == null or y == null or z == null or face == null or blades == null or paid == null or paid > blades:
+            continue
+        var cell := Vector3i(x, y, z)
+        if not _nodes.has(cell) or _nodes[cell].has("assembly_face"):
+            continue
+        if role_at(cell) != Grid.GENERATOR and blades != 0:
+            continue
+        _nodes[cell].assembly_face = face
+        _nodes[cell].blades = blades
+        _nodes[cell].paid_blades = paid
+
 
 static func _exact_int(value: Variant, lo: int, hi: int) -> Variant:
     if not (value is int or value is float) or not is_finite(value) or value < lo or value > hi:
@@ -302,8 +445,16 @@ static func _exact_int(value: Variant, lo: int, hi: int) -> Variant:
     return int(value) if value == int(value) else null
 
 
-static func _valid_cell(cell: Vector3i) -> bool:
-    return cell.y >= 0 and cell.y < 128 and absi(cell.x) <= _MAX_COORD and absi(cell.z) <= _MAX_COORD
+func _min_y() -> int:
+    return Volume.LOW if _world != null and _world.living else 0
+
+
+func _max_y() -> int:
+    return Volume.HIGH if _world != null and _world.living else 127
+
+
+func _valid_cell(cell: Vector3i) -> bool:
+    return cell.y >= _min_y() and cell.y <= _max_y() and absi(cell.x) <= _MAX_COORD and absi(cell.z) <= _MAX_COORD
 
 
 static func _key(cell: Vector3i) -> Vector2i:
@@ -445,9 +596,14 @@ func _settle() -> void:
         var row: Dictionary = _active[cell]
         var amount := 0
         if row.role == Grid.HYDRO:
-            var intake := _read_hydro_face(cell)
-            if row.get("hydro_intake", -1) != intake:
+            var contact := _read_hydro_contact(cell)
+            var intake := int(contact.get("face", -1))
+            var water: Vector3i = contact.get("cell", _NO_HYDRO_CONTACT)
+            var flow: Vector3 = contact.get("flow", Vector3.ZERO)
+            if row.get("hydro_intake", -1) != intake or row.get("hydro_contact", _NO_HYDRO_CONTACT) != water or row.get("hydro_flow", Vector3.ZERO) != flow:
                 row.hydro_intake = intake
+                row.hydro_contact = water
+                row.hydro_flow = flow
                 _dirty_modes[cell] = true
             amount = Grid.MAX_HYDRO_OUTPUT if intake >= 0 else 0
         else:
@@ -579,7 +735,11 @@ func _draw_wires(anchor: Vector3i, group: Array, force: bool) -> void:
                 var block: int = _world.get_block(p.x,p.y,p.z)
                 if block!=Ids.AIR and not Ids.is_water(block):
                     mask |= 1 << i
-        _models.update(cell,role,value,mask,output_at(cell),int(_active[cell].get("hydro_intake",-1)))
+        var face := assembly_face(cell)
+        var blades := blade_count(cell) if role == Grid.GENERATOR and face >= 0 else -1
+        var row: Dictionary = _active[cell]
+        _models.update(cell,role,value,mask,output_at(cell),int(row.get("hydro_intake",-1)),blades,face,
+            row.get("hydro_contact", _NO_HYDRO_CONTACT), row.get("hydro_flow", Vector3.ZERO))
         if role != Grid.WIRE:
             _remove_wire_view(cell)
             continue
@@ -635,12 +795,11 @@ func _watch_source(cell: Vector3i, role: int) -> void:
     if role == Grid.GENERATOR:
         _wind[cell] = true
         _index_source(_wind_columns, Vector2i(cell.x, cell.z), cell)
-    elif role == Grid.HYDRO:
-        for p: Vector3i in _hydro_dependencies(cell):
-            _index_source(_water_faces, p, cell)
-            _index_source(_water_chunks, _key(p), cell)
-    else:
+    elif role != Grid.HYDRO:
         return
+    for p: Vector3i in _source_dependencies(cell, role):
+        _index_source(_water_faces, p, cell)
+        _index_source(_water_chunks, _key(p), cell)
     _source_dirty(cell)
 
 
@@ -648,10 +807,9 @@ func _unwatch_source(cell: Vector3i, role: int) -> void:
     if role == Grid.GENERATOR:
         _wind.erase(cell)
         _unindex_source(_wind_columns, Vector2i(cell.x, cell.z), cell)
-    elif role == Grid.HYDRO:
-        for p: Vector3i in _hydro_dependencies(cell):
-            _unindex_source(_water_faces, p, cell)
-            _unindex_source(_water_chunks, _key(p), cell)
+    for p: Vector3i in _source_dependencies(cell, role):
+        _unindex_source(_water_faces, p, cell)
+        _unindex_source(_water_chunks, _key(p), cell)
     _dirty_sources.erase(cell)
 
 
@@ -683,14 +841,83 @@ func _sources_for_chunk(key: Vector2i) -> void:
         _source_dirty(cell)
 
 
+func _wind_sky_exposed(cell: Vector3i) -> bool:
+    if assembly_face(cell) >= 0 and _world.living:
+        # Living maintains a full-height column-top index. The classic
+        # top_hard cache only describes heights 0..127.
+        var chunk: Variant = _world.chunks.get(_key(cell))
+        if chunk == null or chunk.living == null:
+            return false
+        return cell.y >= int(chunk.living.top[(cell.x & 15) + ((cell.z & 15) << 4)])
+    return _world.sky_exposed(cell.x, cell.y + 1, cell.z)
+
+
 func _read_output(cell: Vector3i, role: int) -> int:
     if role == Grid.GENERATOR:
-        if not _world.sky_exposed(cell.x, cell.y + 1, cell.z):
+        if assembly_face(cell) >= 0:
+            if blade_count(cell) != _WIND_BLADE_LIMIT:
+                return 0
+            # Only evaluated from the dirty source queue. HUD descriptions
+            # reuse the cached result instead of reading 49 terrain cells.
+            var clear := _rotor_clear(cell, 3, false)
+            _nodes[cell].rotor_clear = clear
+            if not clear:
+                return 0
+        if not _wind_sky_exposed(cell):
             return 0
         return Grid.GENERATION if _weather == null else _weather.wind_output_at(cell.x, cell.z)
     if role == Grid.HYDRO:
         return Grid.MAX_HYDRO_OUTPUT if _read_hydro_face(cell) >= 0 else 0
     return 0
+
+
+## The wheel plane is one voxel in front of the body, perpendicular to its
+## horizontal mount. Do not reserve these cells: placing a block stops it.
+static func _rotor_cells(cell: Vector3i, face: int, radius: int) -> Array[Vector3i]:
+    var normal: Vector3i = _HORIZONTAL[face]
+    var sideways := Vector3i(normal.z, 0, -normal.x)
+    var positions: Array[Vector3i] = []
+    for h in range(-radius, radius + 1):
+        for w in range(-radius, radius + 1):
+            positions.append(cell + normal + Vector3i.UP * h + sideways * w)
+    return positions
+
+
+func _rotor_clear(cell: Vector3i, radius: int, allow_water: bool) -> bool:
+    for p: Vector3i in _rotor_cells(cell, assembly_face(cell), radius):
+        if not _valid_cell(p):
+            return false
+        var id := _hydro_block(p)
+        if id != Ids.AIR and not (allow_water and Ids.is_water(id)):
+            return false
+    return true
+
+
+func _source_dependencies(cell: Vector3i, role: int) -> Dictionary:
+    var face := assembly_face(cell)
+    if role == Grid.GENERATOR:
+        var affected := {}
+        if face >= 0:
+            for p: Vector3i in _rotor_cells(cell, face, 3):
+                affected[p] = true
+        return affected
+    if role != Grid.HYDRO:
+        return {}
+    if face < 0:
+        return _hydro_dependencies(cell)
+    var affected := {}
+    for intake: Vector3i in _rotor_cells(cell, face, 1):
+        _include_intake_dependencies(affected, intake)
+    return affected
+
+
+static func _include_intake_dependencies(affected: Dictionary, intake: Vector3i) -> void:
+    affected[intake] = true
+    affected[intake + Vector3i.UP] = true
+    affected[intake + Vector3i.DOWN] = true
+    for d: Vector3i in _HORIZONTAL:
+        affected[intake + d] = true
+        affected[intake + d + Vector3i.DOWN] = true
 
 
 ## Exatamente a vizinhança da corrente local, sem varredura de chunks.
@@ -699,12 +926,7 @@ static func _hydro_dependencies(cell: Vector3i) -> Dictionary:
     var affected := {}
     for step: Vector3i in _INTAKES:
         var intake := cell + step
-        affected[intake] = true
-        affected[intake + Vector3i.UP] = true
-        affected[intake + Vector3i.DOWN] = true
-        for d: Vector3i in _HORIZONTAL:
-            affected[intake + d] = true
-            affected[intake + d + Vector3i.DOWN] = true
+        _include_intake_dependencies(affected, intake)
     return affected
 
 
@@ -716,14 +938,14 @@ func _hydro_block(cell: Vector3i) -> int:
 
 ## Um ID de corrente residual não basta: é preciso alimentação e movimento.
 ## A corrente de uma fonte que realmente escoa também pode mover a roda.
-func _hydro_intake(cell: Vector3i) -> bool:
+func _hydro_flow(cell: Vector3i) -> Vector3:
     var id := _hydro_block(cell)
     if not Ids.is_water(id):
-        return false
+        return Vector3.ZERO
     if id == Ids.FLOW_FALLING:
-        return Ids.is_water(_hydro_block(cell + Vector3i.UP))
+        return Vector3.DOWN if Ids.is_water(_hydro_block(cell + Vector3i.UP)) else Vector3.ZERO
     if id == Ids.WATER and _hydro_block(cell + Vector3i.DOWN) == Ids.FLOW_FALLING:
-        return true
+        return Vector3.DOWN
     var level := Ids.water_distance(id)
     var fed := id == Ids.WATER or Ids.is_water(_hydro_block(cell + Vector3i.UP))
     var flow := Vector3.ZERO
@@ -737,13 +959,33 @@ func _hydro_intake(cell: Vector3i) -> bool:
             flow += Vector3(d) * float(diff)
         elif adjacent == Ids.AIR and Ids.is_water(_hydro_block(neighbor + Vector3i.DOWN)):
             flow += Vector3(d) * 2.0
-    return fed and flow.length_squared() > 0.01
+    return flow if fed and flow.length_squared() > 0.01 else Vector3.ZERO
+
+
+func _hydro_intake(cell: Vector3i) -> bool:
+    return _hydro_flow(cell) != Vector3.ZERO
+
+
+## Single bounded water-contact query for power and presentation. The
+## renderer receives only the actual loaded, moving voxel and direction.
+func _read_hydro_contact(cell: Vector3i) -> Dictionary:
+    var face := assembly_face(cell)
+    if face >= 0:
+        if not _rotor_clear(cell, 1, true):
+            return {}
+        for p: Vector3i in _rotor_cells(cell, face, 1):
+            var flow := _hydro_flow(p)
+            if flow != Vector3.ZERO:
+                return {"face":face, "cell":p, "flow":flow}
+        return {}
+    # Preferência horizontal para a roda antiga.
+    for index in Look.WIRE_FACES.size():
+        var p: Vector3i = cell + Look.WIRE_FACES[index]
+        var flow := _hydro_flow(p)
+        if flow != Vector3.ZERO:
+            return {"face":index, "cell":p, "flow":flow}
+    return {}
 
 
 func _read_hydro_face(cell: Vector3i) -> int:
-    # Prefere a tomada horizontal de água para alinhar visualmente a roda.
-    # Tomadas verticais continuam suportadas pelas regras elétricas antigas.
-    for index in Look.WIRE_FACES.size():
-        if _hydro_intake(cell + Look.WIRE_FACES[index]):
-            return index
-    return -1
+    return int(_read_hydro_contact(cell).get("face",-1))

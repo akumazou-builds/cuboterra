@@ -17,6 +17,8 @@ import { createPlayer, locations } from './player.js';
 import { addLife } from './life.js';
 import {addCove,watchCount} from './cove.js';
 import {WINDMILL} from './windmills.js';
+import {WIND_GENERATOR,WIND_BLADE,HYDRO_GENERATOR,ELECTRIC_LAMP,electricalRole,electricalItem} from './energy.js';
+import {energyItemIcon} from './energy-item-icons.js';
 import mill from '../../assets/living/windmill.json' with {type:'json'};
 import { addTrail } from './trail.js';
 import { names, tiles, solid } from './blocks.js';
@@ -104,6 +106,7 @@ function icon(tile,side=tile,flat=false) {
     const element=document.createElement('span');
     element.className=flat?'tool':'cube';
     function paint(node,n) {
+        if([367,369,370].includes(n)){node.style.backgroundImage='url('+energyItemIcon(n)+')';node.style.backgroundSize='100% 100%';return;}
         if(n===372||n===373){
             node.style.backgroundImage='url('+buckets[n-372]+')';
             node.style.backgroundSize='100% 100%';
@@ -258,6 +261,7 @@ async function boot() {
     state.aquatic_homes=saved?.aquatic_homes??[];
     state.windmills=saved?.windmills??[];
     state.energy=saved?.energy;
+    state.electricDevices=saved?.electricDevices;
     state.water=saved?.water;
     state.lighthouse=saved?.lighthouse??{off:false,charge:[0,0]};
     state.weatherDays=saved?.weatherDays??0;
@@ -384,7 +388,7 @@ async function boot() {
     };
     function creativePalette(){
         $('waterEggs').replaceChildren();
-        for(const id of [433,434,435,436,437,438,WINDMILL,254,373,367,368,369,370]){
+        for(const id of [433,434,435,436,437,438,WINDMILL,254,WIND_GENERATOR,HYDRO_GENERATOR,ELECTRIC_LAMP,373,367,368,369,370]){
             const b=document.createElement('button');
             b.className='slot';
             b.title=tr(names[id]);
@@ -403,7 +407,8 @@ async function boot() {
     state.lanterns=saved?.lanterns??0;
     state.turtles=saved?.turtles??0;
     const cove=addCove(stage,world,state,{say,tr,commit:save});
-    const trail=addTrail(stage,world,state,inv,{say,tr,commit(){refreshBag();save()},mobile,pause(open){
+    const trail=addTrail(stage,world,state,inv,{say,tr,commit(){refreshBag();save()},mobile,
+        waterAnimated:()=>prefs.shader>0&&$('wave').checked,motionAnimated:()=>$('sails').checked,pause(open){
         clearActions();
         paused=open;sounds.pause(paused);
         if(open&&document.pointerLockElement) document.exitPointerLock();
@@ -586,16 +591,18 @@ async function boot() {
         const item=slots[activeSlot()];
         const n=yieldCount(item,hit.id,!state.creative&&!world.edits.has(k));
         const origin=trail.mills.origin(k);
-        const [dropId,dropN]=origin?[WINDMILL,4]:harvestDrop(hit.id===255?254:hit.id,n,state.creative);
-        const refund=state.creative?0:trail.mills.refund(k);
+        const device=trail.lighthouse.grid.devices.get(k);
+        const [dropId,dropN]=device?[electricalItem(device[3]),1]:origin?[WINDMILL,4]:harvestDrop(hit.id===255?254:hit.id,n,state.creative);
+        const refund=state.creative?0:trail.mills.refund(k)+(device?.[6]??0);
+        const freeDevice=device&&market.creative.has(k);
         if(refund){
             const room=inventory(slots.map(s=>s&&{...s}));
-            if(!room.add(WINDMILL,refund)||!room.add(dropId,dropN)){
+            if(!room.add(WINDMILL,refund)||!freeDevice&&!room.add(dropId,dropN)){
                 say(tr('Libere espaço na mochila.'));
                 return false;
             }
         }
-        if(!inv.exchange([],dropId,dropN,false)){
+        if(!freeDevice&&!inv.exchange([],dropId,dropN,false)){
             say(tr('Libere espaço na mochila.'));
             return false;
         }
@@ -612,6 +619,7 @@ async function boot() {
             say('+'+dropN+' '+tr(names[dropId]));
         }
         refreshBag();
+        if(device)save();
         return true;
     }
     function mineStep(hit,dt){
@@ -672,6 +680,28 @@ async function boot() {
             return;
         }
         if(!place&&game.attack(id,activeSlot(),hit)){refreshBag();return}
+        const grid=trail.lighthouse.grid;
+        const device=hit&&grid.devices.get(hit.cells.join(','));
+        if(place&&hit&&id===WIND_BLADE&&device?.[3]===1){
+            if(!grid.installBlade(hit.cells,state.creative))return say(tr('Gerador eólico · três pás já instaladas.'));
+            if(!state.creative)inv.use(activeSlot());
+            say(tr('Pás no eixo · %d/3').replace('%d',device[5]));
+            trail.lighthouse.tick(0);refreshBag();save();return;
+        }
+        if(place&&hit&&!id&&device?.[3]===1){
+            if(!mobile&&!player.keys.has('ShiftLeft')&&!player.keys.has('ShiftRight')){
+                say(tr(device[5]?'Mão vazia + Agachar remove uma pá':'Insira três pás de moinho · Área frontal livre de 7 × 7'));
+                return;
+            }
+            if(device[5]&&device[5]===device[6]&&!inv.exchange([],WIND_BLADE,1,false))return say(tr('Libere espaço na mochila.'));
+            const paid=grid.detachBlade(hit.cells);
+            if(paid===1)inv.add(WIND_BLADE);
+            if(paid>=0){
+                say(tr('Pás no eixo · %d/3').replace('%d',device[5]));
+                trail.lighthouse.tick(0);refreshBag();save();
+            }
+            return;
+        }
         if(place&&hit?.previous&&id===WINDMILL){
             if(!trail.mills.mount(hit.cells,hit.previous,state.creative)){
                 say(tr('Use a lateral de um bloco alto. Deixe o giro das quatro pás livre.'));
@@ -701,7 +731,7 @@ async function boot() {
         if(place&&hit&&id===260&&trail.lighthouse.grid.toggle(hit.cells)){
             trail.lighthouse.tick(0);save();return;
         }
-        if(place&&hit&&(!id||player.keys.has('ShiftLeft')||player.keys.has('ShiftRight'))&&trail.lighthouse.grid.cycle(hit.cells)){
+        if(place&&hit&&electricalRole(id)===undefined&&(!id||player.keys.has('ShiftLeft')||player.keys.has('ShiftRight'))&&grid.cycle(hit.cells)){
             trail.lighthouse.tick(0);save();return;
         }
         if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft')&&!player.keys.has('ShiftRight'))return bag(true,hit.id,hit.cells.join(','));
@@ -709,21 +739,35 @@ async function boot() {
         if(place&&id===361){game.attack(id,activeSlot(),hit);refreshBag();return}
         if(!hit)return;
         if(place){
-            if(!id||id>=256||!hit.previous||trail.mills.reserved(hit.previous)||solid(id)&&player.overlaps(...hit.previous))return;
+            const role=electricalRole(id),blockId=role===undefined?id:254;
+            if(!id||blockId>=256||!hit.previous||trail.mills.reserved(hit.previous)||solid(blockId)&&player.overlaps(...hit.previous))return;
             // Um módulo sozinho não produz tijolos se o suporte também foi retirado.
-            if(id===254&&trail.lighthouse.support(hit.previous.join(',')))return;
+            if(role!==undefined&&trail.lighthouse.support(hit.previous.join(',')))return;
             const axis=[13,14,15,55,64].includes(id)?
                 (hit.previous[0]!==hit.cells[0]?1:hit.previous[2]!==hit.cells[2]?2:0):0;
-            if(id===254&&!trail.lighthouse.grid.canPlace(hit.previous))return say(tr('Limite de módulos atingido.'));
-            if(world.edit(...hit.previous,id,axis)){
+            if(role!==undefined&&!grid.canPlace(hit.previous,role!==0))return say(tr('Limite de módulos atingido.'));
+            const previous=world.block(...hit.previous);
+            if(world.edit(...hit.previous,blockId,axis)){
                 placed++;
-                if(id===254){
-                    trail.lighthouse.grid.placed(hit.previous);
-                    say(tr('Mão vazia troca a função · Lingote de cobre abre o circuito'));
+                if(role!==undefined){
+                    grid.placed(hit.previous);
+                    const dx=hit.previous[0]-hit.cells[0],dz=hit.previous[2]-hit.cells[2];
+                    const vx=p.x-hit.previous[0]-.5,vz=p.z-hit.previous[2]-.5;
+                    const face=dx?dx>0?1:3:dz?dz>0?0:2:Math.abs(vx)>Math.abs(vz)?vx>0?1:3:vz>0?0:2;
+                    const configured=grid.configureDevice(hit.previous,role,face);
+                    if(!configured&&role!==0){
+                        world.edit(...hit.previous,previous);grid.removed(hit.previous);placed--;return;
+                    }
+                    if(configured&&role!==0&&state.creative)market.place(hit.previous);
+                    const tip={0:'Mão vazia alterna condutor e bateria · Lingote de cobre abre o circuito',
+                        1:'Insira três pás de moinho · Área frontal livre de 7 × 7',
+                        3:'Lâmpada · Conecte à rede elétrica',
+                        4:'Roda hidráulica · Água corrente na área frontal de 3 × 3'}[role];
+                    say(tr(tip));
                 }
-                if(!state.creative||id!==254)inv.use(activeSlot());
+                if(!state.creative||role===undefined)inv.use(activeSlot());
                 trail.lighthouse.water.update();
-                if(id===254)save();
+                if(role!==undefined){trail.lighthouse.tick(0);save()}
             }
             refreshBag();
         }else if(state.creative||!miningTime(slots[activeSlot()],hit.id)){
@@ -746,7 +790,7 @@ async function boot() {
         if(aimed){
             const target=player.target()?.cells;
             const id=slots[activeSlot()]?.id,k=target?.join(',');
-            if(id===254||id===372||id===373||trail.lighthouse.isSwitch(target)||
+            if(electricalRole(id)!==undefined||id===372||id===373||trail.lighthouse.isSwitch(target)||
                 ((!id||id===260)&&target&&trail.lighthouse.grid.statuses.has(k))||(!id&&trail.mills.count(k)))return interact(true);
         }
         if(aimed&&slots[activeSlot()]?.id!==361&&!mobile&&shieldSlot()>=0){
@@ -891,7 +935,7 @@ async function boot() {
     $('reloadTerrain').onclick=reloadTerrain;
     function report() {
         const {calls,triangles}=renderer.info.render;
-        return {energy:state.energy,flow:state.water.flow.length,lighthouse:trail.lighthouse.report(),visibility:world.sight.stats(),reloads:world.reloads,textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
+        return {energy:state.energy,electricDevices:state.electricDevices,flow:state.water.flow.length,lighthouse:trail.lighthouse.report(),visibility:world.sight.stats(),reloads:world.reloads,textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
             viewMotion:prefs.viewMotion,biomeChunks,ringing:trail.ringing,drawing:gear.drawing,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
             demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,secondary,blocking:game.blocking,held:slots[activeSlot()]?.id,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Usa Game.start_world, mira e cliques de jogo em um mundo descartável.
-## Somente a plataforma de ensaio e as pilhas iniciais são injetadas.
+## Plataforma e circuitos herdados são injetados sem metadados de montagem;
+## confira o fluxo de itens novos por clique em check_energy_parts_interaction.gd.
 const Ids = preload("res://scripts/core/ids.gd")
 const Grid = preload("res://scripts/systems/energy_grid.gd")
 const Stack = preload("res://scripts/player/item_stack.gd")
@@ -158,7 +159,7 @@ func _build_circuit() -> bool:
     inventory.slots[3] = Stack.new(Ids.PICK_IRON, 1)
     inventory.changed.emit()
     for p: Vector3i in MODULES:
-        if not _check(await _place(p), "clique direito colocou módulo em %s" % str(p)):
+        if not _check(voxel.set_block(p.x, p.y, p.z, Ids.ENERGY_MODULE), "módulo legado preparado em %s" % str(p)):
             return false
         # A interação tem sua latência normal de colocação.
         await create_timer(0.24).timeout

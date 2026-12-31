@@ -3,6 +3,7 @@ import {solid} from './blocks.js';
 import {windAt} from './weather.js';
 import {key,moduleAt as module,circuits} from './energy.js';
 import {energyModels} from './energy-models.js';
+import {createHydroSplash} from './hydro-splash.js';
 import {waterworks} from './waterworks.js';
 export {supply} from './energy.js';
 import plan from '../../assets/living/lighthouse.json' with {type:'json'};
@@ -27,7 +28,7 @@ export function lighthouse(stage,world,state,model,ui){
         }
     }
     const grid=circuits(world,state,ui);
-    const views=energyModels(model,world,grid);
+    const views=energyModels(model,world,grid,{splash:createHydroSplash(stage,ui.waterAnimated),motionAnimated:ui.motionAnimated});
     const water=waterworks(world,state);
     const wind=(x,z)=>windAt(x,z,state.weatherDays);
     const cone=new T.Mesh(new T.CylinderGeometry(4.65,.34,1,24,1,true),new T.ShaderMaterial({
@@ -89,7 +90,7 @@ export function lighthouse(stage,world,state,model,ui){
         }
         if(advance||dirty||grid.dirty){
             on=grid.settle(advance,wind,water.current);
-            views.sync();
+            views.sync(water.current);
             dirty=false;
             lens.visible=tower&&module(world.block(...plan.lamp));
             glow.visible=cone.visible=on;

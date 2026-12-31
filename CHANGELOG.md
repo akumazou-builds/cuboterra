@@ -1,5 +1,13 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Montagem de geradores elétricos
+
+- Gerador eólico e roda hidráulica passam a ser fabricáveis separadamente do módulo elétrico. O corpo ocupa um bloco e a eólica recebe três pás de moinho (mesma receita e ID 439).
+- O corpo e as pás podem ser instalados mesmo com obstruções; qualquer bloco na área frontal de 7 × 7 impede giro e produção até sua remoção. A roda medieval tem diâmetro de três blocos e trabalha com corrente real e área livre.
+- A roda hidráulica gira com corrente em contato, mesmo sem carga conectada. Pequenos filetes e respingos acompanham as pás molhadas. As opções existentes de ondas na água/qualidade de shader e animação de pás controlam os efeitos visuais sem alterar a geração.
+- Lâmpada elétrica com receita independente. Condutores e geradores já existentes preservam seu histórico; novos corpos são registrados por função, com orientação e peças pagas salvas.
+- [Regressão](REGRESSAO_0.1.5_MONTAGEM_ELETRICA.md).
+
 ## 0.1.5 · Água corrente e geração hidráulica
 
 - Fontes do rio voltam a ocupar células vazias sustentadas por duas fontes vizinhas, inclusive em profundidade e na divisa dos chunks. Blocos sólidos colocados permanecem no lugar.

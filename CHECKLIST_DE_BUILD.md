@@ -1,5 +1,12 @@
 # Verificações da build
 
+## 0.1.5 · Montagem de geradores elétricos
+
+- Validar as quatro orientações, a área de 7 × 7 da eólica, três pás, bloqueio/desbloqueio, retorno de itens pagos e persistência: check_energy_assembly.gd, check_energy_parts_interaction.gd, check_energy_models.gd, check_energy_sources.gd e check_energy_world.gd.
+- Validar corrente/rotação em roda isolada, bloqueio e retorno do fluxo, opções de ondas/qualidade do shader e animação mecânica independentes (`check_hydro_water_visual.gd`, testes Web de splash).
+- Na Web, testar receitas/catálogo, geometria e fontes com toda a suíte Node; compilar HTML PC/iPhone iguais. Verificar fiação/lâmpada, farol, água e saves anteriores.
+- [Resultados](REGRESSAO_0.1.5_MONTAGEM_ELETRICA.md).
+
 ## 0.1.5 · Água corrente e geração hidráulica
 
 - Executar tools/check_water_hydro_regression.gd, tools/check_water_rivers.gd, tools/check_silent_lake_water.gd, tools/check_energy_sources.gd e tools/check_energy_grid.gd em perfil temporário.

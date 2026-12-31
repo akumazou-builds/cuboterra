@@ -1,5 +1,9 @@
 # Próximos passos
 
+## 0.1.5 · Montagem de geradores elétricos
+
+Concluir regressão e revisão gráfica dos novos equipamentos, inclusive colocação perto da água, altura e limites da simulação, salvar/reabrir, ruptura e recarga. Avaliação futura em Windows com janela e Safari físico. [Relatório](REGRESSAO_0.1.5_MONTAGEM_ELETRICA.md).
+
 ## 0.1.5 · Água corrente e geração hidráulica
 
 Correção dos casos de reabertura de riachos, fontes regeneráveis e tomada hidráulica. Próxima validação em Windows com janela e em Safari físico, incluindo redes extensas. [Evidências](REGRESSAO_0.1.5_AGUA_HIDRO.md).

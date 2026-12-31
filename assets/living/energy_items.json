@@ -1,0 +1,73 @@
+{
+  "palette": {
+    "o": "#302c2c",
+    "m": "#555b5d",
+    "s": "#747d7d",
+    "h": "#a7b4ab",
+    "c": "#a66a43",
+    "C": "#d89652",
+    "w": "#805537",
+    "W": "#b18350",
+    "g": "#8fbaa9",
+    "G": "#d9e6cb",
+    "a": "#e2a74f",
+    "A": "#f8db8b"
+  },
+  "icons": [
+    [
+      "................",
+      "................",
+      "......oooo......",
+      "...ooohhhho.....",
+      "..ohhhsssssoo...",
+      "..oshhsssCCCo...",
+      "..osmmmsCCcco...",
+      "..osmmmsCChhho..",
+      "..osmmmsCCsssso.",
+      "..osmmmsCCmmmso.",
+      "..osmmmsoooooo..",
+      "...ommmoccco....",
+      "....ooooooo.....",
+      "................",
+      "................",
+      "................"
+    ],
+    [],
+    [
+      "................",
+      ".....oooooo.....",
+      "...ooWWWWWWoo...",
+      "..oWWossssoWWo..",
+      ".oWWoowwwooWWo..",
+      ".oWosowwosowWo..",
+      ".oWoswoowsoWWo..",
+      ".oWosoccosoWWo..",
+      ".oWWooCcooWWo...",
+      ".oWoswoowsoWWo..",
+      ".oWosowwosowWo..",
+      "..oWWowwoWWWo...",
+      "...ooWWWWWWoo...",
+      ".....oooooo.....",
+      "................",
+      "................"
+    ],
+    [
+      "................",
+      ".....oooooo.....",
+      "....oCCCccco....",
+      "...oCCCCcccco...",
+      "...oohhhhhhoo...",
+      "...ogAAAAAaoo...",
+      "...ogAGGAAaoo...",
+      "...ogAGAAAaoo...",
+      "...ogAAAAAaoo...",
+      "...ogaaaaaaoo...",
+      "...oohhhhhhoo...",
+      "....ocCCccco....",
+      "....occcccco....",
+      ".....oooooo.....",
+      "................",
+      "................"
+    ]
+  ]
+}
