@@ -9,6 +9,8 @@ signal industrial_supply_changed
 const Ids = preload("res://scripts/core/ids.gd")
 const Grid = preload("res://scripts/systems/energy_grid.gd")
 const Look = preload("res://scripts/systems/industrial_look.gd")
+const Models = preload("res://scripts/systems/energy_models.gd")
+var _models := Models.new()
 const MAX_NODES := 128
 const TICK_SECONDS := 1.0
 const _SAVE_VERSION := 1
@@ -47,6 +49,7 @@ var _supply_changed := false
 func setup(voxel_world: Node3D, restored: Dictionary, weather_system: Node = null) -> void:
     if _world != null or voxel_world == null:
         return
+    add_child(_models)
     _world = voxel_world
     _weather = weather_system
     if _weather != null:
@@ -81,11 +84,23 @@ func register_layout(rows: Array) -> void:
 func open_contact(cell: Vector3i, opened: bool) -> void:
     if opened:
         _open_contacts[cell] = true
+        _models.remove(cell)
         _remove_wire_view(cell)
     else:
         _open_contacts.erase(cell)
     _topology_dirty = true
     _queue_settle()
+
+
+func toggle_wire(cell: Vector3i) -> String:
+    if not _active.has(cell) or _mounted_wires.has(cell) or role_at(cell)!=Grid.WIRE:
+        return ""
+    var workshop := get_parent().get_node_or_null("IndustrialWorkshop")
+    if workshop != null and workshop.kit_at(cell)>0:
+        return ""
+    var opened := not _open_contacts.has(cell)
+    open_contact(cell, opened)
+    return tr("Condutor · circuito aberto") if opened else tr("Condutor · circuito fechado")
 
 
 func cycle(cell: Vector3i) -> String:
@@ -97,6 +112,8 @@ func cycle(cell: Vector3i) -> String:
         if not _remember(cell):
             return tr("Limite de %d módulos no mundo. Este condutor está inativo.") % MAX_NODES
         _enable(cell)
+    if _open_contacts.has(cell):
+        return toggle_wire(cell)
     var row: Dictionary = _nodes[cell]
     var previous := int(row.role)
     var next := (previous + 1) % _MODE_LABELS.size()
@@ -192,6 +209,43 @@ func available_at(cell: Vector3i) -> int:
     return amount
 
 
+func describe(cell: Vector3i) -> String:
+    if not _active.has(cell):
+        return ""
+    if _open_contacts.has(cell):
+        return tr("Circuito aberto · Usar para ligar")
+    var workshop := get_parent().get_node_or_null("IndustrialWorkshop")
+    if workshop != null and workshop.kit_at(cell)>0:
+        return ""
+    var role := role_at(cell)
+    var label := tr(_MODE_LABELS[role])
+    var reserve := 0
+    var count := 0
+    var production := 0
+    var demand := 0
+    for current: Vector3i in _groups.get(_group_for.get(cell,cell),[]):
+        production += output_at(current)
+        demand += int(role_at(current)==Grid.LAMP)
+        count += int(role_at(current)==Grid.BATTERY)
+        reserve += charge_at(current)
+    if role == Grid.BATTERY:
+        label += " %d/12" % charge_at(cell)
+    if role in [Grid.GENERATOR,Grid.HYDRO]:
+        label += " %d/s" % output_at(cell)
+    var tip := tr("Mão vazia + Usar troca a função")
+    if _mounted_wires.has(cell):
+        tip = tr("Rede do farol")
+    elif role == Grid.WIRE:
+        tip = tr("Mão vazia troca a função · Lingote de cobre abre o circuito")
+    elif role == Grid.HYDRO and not output_at(cell):
+        tip = tr("Conduza água corrente até uma face")
+    elif role == Grid.GENERATOR and not output_at(cell):
+        tip = tr("Sem vento") if _world.sky_exposed(cell.x,cell.y+1,cell.z) else tr("Libere o céu acima")
+    elif role == Grid.BATTERY and charge_at(cell):
+        tip = tr("Trocar a função descarta a carga")
+    return "%s   ·   +%d/s   −%d/s   ·   %s %d/%d\n%s" % [label,production,demand,tr("Reserva"),reserve,count*Grid.BATTERY_CAPACITY,tip]
+
+
 func tracked_count() -> int:
     return _nodes.size()
 
@@ -202,18 +256,24 @@ func is_ticking() -> bool:
 
 func save_state() -> Dictionary:
     var rows := []
+    var opened := []
     var cells := _nodes.keys()
     cells.sort_custom(_before)
     for cell: Vector3i in cells:
         var data: Dictionary = _nodes[cell]
         rows.append([cell.x, cell.y, cell.z, data.role, data.charge])
-    return {"version": _SAVE_VERSION, "nodes": rows}
+        if _open_contacts.has(cell) and not _mounted_wires.has(cell):
+            opened.append(rows.size()-1)
+    return {"version": _SAVE_VERSION, "nodes": rows, "open": opened}
 
 
 func _restore(restored: Dictionary) -> void:
     var rows: Variant = restored.get("nodes")
     if _exact_int(restored.get("version"), _SAVE_VERSION, _SAVE_VERSION) == null or not rows is Array:
         return
+    var opened: Variant = restored.get("open",[])
+    if not opened is Array or opened.size()>MAX_NODES:
+        opened = []
     for i in range(mini(rows.size(), MAX_NODES)):
         var row: Variant = rows[i]
         if not row is Array or row.size() != 5:
@@ -230,6 +290,8 @@ func _restore(restored: Dictionary) -> void:
         var cell := Vector3i(x, y, z)
         if not _nodes.has(cell):
             _remember(cell, role, charge)
+            if role==Grid.WIRE and (i in opened or float(i) in opened):
+                _open_contacts[cell] = true
 
 
 static func _exact_int(value: Variant, lo: int, hi: int) -> Variant:
@@ -266,6 +328,9 @@ func _remember(cell: Vector3i, role: int = Grid.WIRE, charge: int = 0) -> bool:
 
 
 func _forget(cell: Vector3i) -> void:
+    _models.remove(cell)
+    if not _mounted_wires.has(cell):
+        _open_contacts.erase(cell)
     _remove_wire_view(cell)
     if _active.has(cell):
         _unwatch_source(cell, role_at(cell))
@@ -315,6 +380,7 @@ func _on_deactivate(key: Vector2i) -> void:
     for cell: Vector3i in indexed:
         if _active.has(cell):
             _remove_wire_view(cell)
+            _models.remove(cell)
             _unwatch_source(cell, role_at(cell))
             _active.erase(cell)
             _darken[cell] = true
@@ -331,9 +397,16 @@ func _on_block_changed(cell: Vector3i, old_id: int, new_id: int) -> void:
     for generator: Vector3i in wind:
         if cell.y > generator.y:
             _source_dirty(generator)
-    if Ids.is_water(old_id) or Ids.is_water(new_id):
-        for generator: Vector3i in _water_faces.get(cell, {}):
+    for generator: Vector3i in _water_faces.get(cell, {}):
+        if Ids.is_water(old_id) or Ids.is_water(new_id):
             _source_dirty(generator)
+        if cell.y==generator.y and (old_id==Ids.AIR or new_id==Ids.AIR):
+            _dirty_modes[generator] = true
+            _queue_settle()
+    var below := cell + Vector3i.DOWN
+    if _wind.has(below) and (old_id==Ids.AIR or new_id==Ids.AIR):
+        _dirty_modes[below] = true
+        _queue_settle()
     if not _is_module(old_id) and not _is_module(new_id):
         return
     if not _is_module(new_id):
@@ -388,6 +461,8 @@ func _settle() -> void:
             connected = _active.duplicate()
             for contact: Vector3i in _open_contacts:
                 connected.erase(contact)
+                if _active.has(contact) and not _mounted_wires.has(contact):
+                    _models.update(contact,Grid.WIRE,2,_connections(contact),0)
         for group: Array in Grid.components(connected):
             _groups[group[0]] = group
             for cell: Vector3i in group:
@@ -452,6 +527,14 @@ func _apply(anchor: Vector3i, snapshot: Dictionary, force_visual := true) -> voi
     _draw_wires(anchor, _groups[anchor], force_visual)
 
 
+func _connections(cell: Vector3i) -> int:
+    var mask := 0
+    for index in Look.WIRE_FACES.size():
+        if _active.has(cell + Look.WIRE_FACES[index]):
+            mask |= 1 << index
+    return mask
+
+
 func _draw_wires(anchor: Vector3i, group: Array, force: bool) -> void:
     var available := false
     for cell: Vector3i in group:
@@ -459,18 +542,37 @@ func _draw_wires(anchor: Vector3i, group: Array, force: bool) -> void:
         if (row.role == Grid.BATTERY and row.charge > 0) or int(row.get("output", 0)) > 0:
             available = true
             break
-    if not force and _wire_levels.get(anchor) == available:
-        return
+    var refresh: bool = force or _wire_levels.get(anchor) != available
     _wire_levels[anchor] = available
     var workshop := get_parent().get_node_or_null("IndustrialWorkshop")
     for cell: Vector3i in group:
-        if _mounted_wires.has(cell) or role_at(cell) != Grid.WIRE or (workshop != null and workshop.kit_at(cell) > 0):
+        var role := role_at(cell)
+        if not refresh and role not in [Grid.LAMP,Grid.BATTERY]:
+            continue
+        if _mounted_wires.has(cell) or (workshop != null and workshop.kit_at(cell) > 0):
+            _remove_wire_view(cell)
+            _models.remove(cell)
+            continue
+        var mask := _connections(cell)
+        var value := 0
+        if role == Grid.BATTERY:
+            value = ceili(charge_at(cell)*.5)
+        elif role == Grid.LAMP:
+            value = int(_world.get_block(cell.x, cell.y, cell.z)==Ids.ENERGY_LIT)
+        elif role == Grid.WIRE:
+            value = int(available)
+        elif role == Grid.GENERATOR and _world.get_block(cell.x,cell.y+1,cell.z)!=Ids.AIR:
+            mask |= 16
+        elif role == Grid.HYDRO:
+            for i in 4:
+                var p: Vector3i = cell + Look.WIRE_FACES[i]
+                var block: int = _world.get_block(p.x,p.y,p.z)
+                if block!=Ids.AIR and not Ids.is_water(block):
+                    mask |= 1 << i
+        _models.update(cell,role,value,mask,output_at(cell))
+        if role != Grid.WIRE:
             _remove_wire_view(cell)
             continue
-        var mask := 0
-        for index in Look.WIRE_FACES.size():
-            if _active.has(cell + Look.WIRE_FACES[index]):
-                mask |= 1 << index
         var mesh := Look.conductor_mesh(mask, available, _world.sky_exposed(cell.x, cell.y + 1, cell.z))
         var view: MeshInstance3D = _wire_views.get(cell)
         if view == null:

@@ -1,5 +1,12 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Eletricidade · 31/12/2026
+
+- Gerador eólico, condutor, bateria, luminária e roda d'água têm modelos próprios. Os rotores respondem à produção. A bateria mostra a carga e a mira informa o balanço do circuito.
+- Um lingote de cobre na mão permite abrir e religar o condutor sem desmontar a linha. O estado da chave é salvo. O farol mantém a alavanca de entrada.
+- Montagem livre no navegador e no iPhone, com recarga, iluminação de proximidade e vento regional exportado do Godot. Balde de água no Criativo e balde de ferro fabricável para canais.
+- [Evidências e limites](REGRESSAO_0.1.5_ELETRICIDADE.md).
+
 ## 0.1.5 · Fios do Farol da Sakura
 
 - Dois fios de cobre, presilhas de latão e isoladores de porcelana acompanham o caminho dos 27 condutores. A parede fica intacta ao retirar o condutor. A energia continua passando pelos mesmos 34 módulos.

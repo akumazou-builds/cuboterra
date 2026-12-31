@@ -21,7 +21,7 @@ export function firstBlock(world,start,direction,limit,accept,includeOrigin=fals
     const cells=[Math.floor(start.x),Math.floor(start.y),Math.floor(start.z)];
     if(includeOrigin){
         const id=world.block(...cells);
-        if(accept(id))return {cells,id};
+        if(accept(id,cells))return {cells,id};
     }
     const sign=[],next=[],stride=[];
     for(let i=0;i<3;i++){
@@ -36,7 +36,7 @@ export function firstBlock(world,start,direction,limit,accept,includeOrigin=fals
         cells[axis]+=sign[axis];
         next[axis]+=stride[axis];
         const id=world.block(...cells);
-        if(accept(id)){
+        if(accept(id,cells)){
             const previous=cells.slice();
             previous[axis]-=sign[axis];
             return {cells,previous,id};

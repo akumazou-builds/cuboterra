@@ -2,11 +2,13 @@ import * as T from 'three';
 import table from './forecast.json' with {type:'json'};
 
 // A região zero começa limpa. Fora da janela exportada a previsão se repete.
-export function forecast(x,z,elapsedDays){
-    const {span,width,days,periods}=table;
+export function forecast(x,z,elapsedDays,periods=table.periods){
+    const {span,width,days}=table;
     const region=v=>((Math.floor(v/width+.5)+(span>>1))%span+span)%span;
     return Number(periods[Math.floor(elapsedDays/days)%periods.length][region(z)*span+region(x)]);
 }
+
+export const windAt=(x,z,days)=>forecast(x,z,days,table.wind);
 
 export function precipitation(stage,world,state,mobile){
     const p=stage.camera.position;

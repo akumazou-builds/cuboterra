@@ -10,7 +10,6 @@ const SWITCH := Vector3i(75,63,33)
 const LAMP := Vector3i(78,82,35)
 const REGION := Mounts.REGION
 var game
-var turbines := {}
 var cables: MultiMeshInstance3D
 var head := Node3D.new()
 var lens: MultiMeshInstance3D
@@ -36,13 +35,6 @@ func setup(session: Node) -> void:
     panel.position = Vector3(SWITCH)+Vector3.ONE*.5
     handle = Model.create(self,[[0,0,.17,.11,.12,.42,0,"#473440"],[0,0,.39,.56,.16,.16,0,"#ed6841"]])
     handle.position = panel.position + Vector3.BACK*.69
-    for row: Array in PLAN.nodes:
-        if row[3]!=game.energy.Grid.GENERATOR:
-            continue
-        var cell := Vector3i(row[0],row[1],row[2])
-        var rotor := Model.create(self,PLAN.turbine)
-        rotor.position = Vector3(cell)+Vector3(.5,1.,.5)
-        turbines[cell] = rotor
     var cone := CylinderMesh.new()
     cone.top_radius = 4.65
     cone.bottom_radius = .34
@@ -87,8 +79,6 @@ func _activate(key: Vector2i) -> void:
 func _deactivate(key: Vector2i) -> void:
     if key==REGION:
         set_process(false)
-        for rotor in turbines.values():
-            rotor.hide()
         if cables:
             cables.hide()
         head.hide()
@@ -170,11 +160,6 @@ func _process(delta: float) -> void:
     if close and not nearby and panel.visible:
         game.hud.add_message(tr("Farol da Sakura · Use a alavanca de cobre na entrada."),true)
     nearby = close
-    for cell: Vector3i in turbines:
-        var rotor: MultiMeshInstance3D = turbines[cell]
-        rotor.visible = game.energy.role_at(cell)==game.energy.Grid.GENERATOR and _module(cell+Vector3i.UP)==Ids.AIR
-        if rotor.visible:
-            rotor.rotation.y = fposmod(rotor.rotation.y+delta*game.energy.output_at(cell)*.64,TAU)
     if not powered:
         return
     head.rotation.y = fposmod(head.rotation.y+delta*TAU/float(PLAN.period),TAU)

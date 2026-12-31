@@ -947,6 +947,12 @@ func _handle_use(delta: float) -> void:
         return
     if (energy_controls_enabled and not target.is_empty() and Ids.is_energy_module(int(target["id"]))
             and not (holding_kit and crouching)):
+        if s != null and s.id == Ids.COPPER_INGOT and not crouching:
+            if pressed:
+                var message: String = get_parent().energy.toggle_wire(target.pos)
+                if not message.is_empty():
+                    get_parent().hud.add_message(message)
+            return
         if s != null and s.id == Ids.PHILOSOPHER_STONE:
             if pressed:
                 alchemical_charge_requested.emit(target["pos"])
@@ -1232,6 +1238,11 @@ func _try_place(s) -> bool:
     var normal: Vector3i = target["normal"]
     var tid: int = target["id"]
     var pos: Vector3i = tpos + normal
+    if s.id==Ids.ENERGY_MODULE and energy_controls_enabled:
+        var grid = get_parent().energy
+        if grid.tracked_count()>=grid.MAX_NODES:
+            message.emit(tr("Limite de módulos atingido."))
+            return false
     var repair: bool = s.id==Ids.ENERGY_MODULE and energy_controls_enabled and is_instance_valid(get_parent().lighthouse)
     if repair and get_parent().lighthouse.support(tpos)==tid:
         if not world.set_block(tpos.x,tpos.y,tpos.z,Ids.ENERGY_MODULE):

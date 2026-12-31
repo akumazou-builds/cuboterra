@@ -145,11 +145,8 @@ func save_state() -> Dictionary:
 ## Vento por região e período já persistidos no clima, sem novo relógio.
 func wind_output_at(x: int, z: int) -> int:
     var region := Forecast.region_at(x, z)
-    var base := 3 if region == Vector2i.ZERO and climate.period == 0 else posmod(
-        hash([climate.world_seed, region, climate.period, 17381]), 5)
     var forecast := climate.forecast(region) if cycle_enabled else kind
-    var boost := 2 if forecast == Kind.STORM else 0
-    return mini(5, base + boost)
+    return climate.wind_for(region, forecast)
 
 
 func _set_kind(next: Kind) -> void:

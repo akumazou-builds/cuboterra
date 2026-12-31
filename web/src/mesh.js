@@ -92,6 +92,7 @@ export function mesh(chunk, east, west, south, north, band, split=false) {
             // sem mapa de sombras por quadro nem busca no mundo por pixel.
             const cover=Math.min(1,Math.max(0,(top[col]-y-1)/4));
             const light=(1-Math.min(.76,depth*.075))*(1-.27*cover);
+            if (id===255) anchors.push(x,y,z,id);
             if (id===56 && (col*7+y)%4===0 && !blocks[i-256]) anchors.push(x,y,z,id);
             if (plant(id)) {
                 flora.quad(x,y,z,id,6,light);

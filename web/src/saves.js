@@ -1,3 +1,5 @@
+import {validEnergy} from './energy.js';
+import {validWater} from './waterworks.js';
 import {validWindmills} from './windmills.js';
 import {validItem,fits,furnaceFits} from './inventory.js';
 import {names} from './blocks.js';
@@ -24,6 +26,8 @@ export function validate(s) {
     verify(Number.isInteger(s.selected)&&s.selected>=0&&s.selected<9&&typeof s.creative==='boolean');
     verify(Number.isFinite(s.hour)&&s.hour>=0&&s.hour<24&&[s.hp,s.food].every(n=>Number.isFinite(n)&&n>=0&&n<=20));
     verify(Array.isArray(s.edits)&&s.edits.every(([k,v])=>xyz(k)&&Number(k.split(',')[1])>-256&&Number(k.split(',')[1])<=511&&Number.isInteger(v)&&(v===0||v===255||v<255&&Object.hasOwn(names,v)&&v!==28)));
+    if(s.energy!==undefined)verify(validEnergy(s.energy,new Map(s.edits)));
+    if(s.water!==undefined)verify(validWater(s.water,new Map(s.edits)));
     if(s.lighthouse!==undefined)verify(typeof s.lighthouse?.off==='boolean'&&Array.isArray(s.lighthouse.charge)&&
         s.lighthouse.charge.length===2&&s.lighthouse.charge.every(n=>Number.isInteger(n)&&n>=0&&n<=12));
     if(s.windmills!==undefined)verify(validWindmills(s.windmills,new Map(s.edits)));

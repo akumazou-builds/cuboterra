@@ -1,5 +1,9 @@
 # Próximos passos
 
+## 0.1.5 · Eletricidade
+
+Entregues as cinco funções, a chave de cobre e a montagem livre no Godot, no navegador e na edição iPhone. A ligação ao farol e as partidas salvas têm cobertura de regressão. Ver [relatório](REGRESSAO_0.1.5_ELETRICIDADE.md). Ficam para avaliação as linhas muito longas entre chunks, a simulação natural da água na Web e o teste de bateria e aquecimento em iPhone físico.
+
 ## Depois da fiação do farol
 
 Verificar a leitura dos fios em telas pequenas e testar uma sessão de dois PCs antes de habilitar a rede elétrica na LAN. Acompanhar a transição do horizonte em voo contínuo.

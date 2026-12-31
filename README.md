@@ -1,5 +1,22 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Eletricidade
+
+Na bancada, alinhe de cima para baixo **lingote de cobre, vidro e lingote de ferro** para obter dois módulos elétricos. No Criativo, procure o módulo na mochila. Monte uma fileira de quatro blocos tocando pelas faces. Mire com a mão vazia e use o botão direito ou **Usar** no celular.
+
+| Posição | Usos após colocar | Função |
+| --- | ---: | --- |
+| 1 | 1 | Eólica ao ar livre, de 0 a 5 unidades/s conforme o vento |
+| 2 | 0 | Condutor. Use um lingote de cobre para interromper ou religar sem gastar o lingote |
+| 3 | 2 | Bateria de 12 unidades. Cada barra indica até duas unidades |
+| 4 | 3 | Lâmpada de 1 unidade/s |
+
+Com a bateria cheia, abra o condutor. Uma lâmpada isolada da geração tem 12 segundos de reserva. Trocar a função ou quebrar a bateria descarta a carga.
+
+Para experimentar a hidrelétrica, use quatro vezes em outro módulo. Coloque água com um balde dois blocos atrás da roda, em uma canaleta com piso e laterais. A corrente que chega ao aparelho rende 4 unidades/s. Água parada junto ao aparelho rende zero. Faça um balde com três lingotes de ferro ou use o balde de água do Criativo.
+
+Consulte [os testes e as diferenças entre motores](REGRESSAO_0.1.5_ELETRICIDADE.md).
+
 ## 0.1.5 · Fios do Farol da Sakura
 
 Na torre da 121126, a fiação acompanha o reboco e os tijolos. Cortar o fio com a picareta preserva a parede e desliga as luzes após o corte. Com o módulo elétrico na mão, mire na parte do revestimento que ficou entre as pontas e use o botão direito ou **Usar**. Se a parede também foi removida, recoloque o bloco original antes de reparar o fio.

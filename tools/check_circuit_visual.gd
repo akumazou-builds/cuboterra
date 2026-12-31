@@ -149,7 +149,7 @@ func _preview_mesh(gallery: Node3D, mesh: ArrayMesh, material: Material, at: Vec
 
 func _run() -> void:
     var dir := OS.get_environment("XDG_DATA_HOME").simplify_path()
-    if not dir.begins_with("/tmp/") or not ProjectSettings.globalize_path("user://").begins_with(dir + "/"):
+    if not (dir.begins_with("/tmp/") or "/qa/perf/data-test015-" in dir) or not ProjectSettings.globalize_path("user://").simplify_path().begins_with(dir + "/"):
         quit(2)
         return
     var straight := Look.signal_cable_mesh(10, false, true)

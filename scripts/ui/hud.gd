@@ -24,6 +24,8 @@ var _xp_level: Label = null
 var _bar_holder: Control = null
 var _bar_fill: ColorRect = null
 var _action_label: Label
+var _energy_label: Label
+var _energy_time := 0.0
 var _fuel_label: Label
 var _fuel_seconds := -1
 var _msg_box: VBoxContainer = null
@@ -189,6 +191,11 @@ func _build() -> void:
     _fuel_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(_fuel_label,.5,0.,-225.,40.,225.,68.)
     add_child(_fuel_label)
+    _energy_label = UI.outlined(UI.label("", 16, UI.TEXT), 4)
+    _energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _energy_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(_energy_label,.5,.5,-320.,55.,320.,112.)
+    add_child(_energy_label)
     _team_badge = UI.outlined(UI.label("", 14, UI.TEXT_DIM), 4)
     _team_badge.name = "LocalTeamBadge"
     _team_badge.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -384,6 +391,15 @@ var _bubble_count := -2
 func _process(delta: float) -> void:
     if game == null:
         return
+    _energy_time -= delta
+    if _energy_time <= 0.:
+        _energy_time = .16
+        var info := ""
+        if is_instance_valid(game.energy) and is_instance_valid(game.interaction):
+            var target: Dictionary = game.interaction.target
+            if Ids.is_energy_module(target.get("id",0)):
+                info = game.energy.describe(target.pos)
+        _energy_label.text = info
     if _name_t > 0.0:
         _name_t -= delta
         _name_label.modulate.a = clampf(_name_t / 0.6, 0.0, 1.0)

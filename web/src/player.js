@@ -218,10 +218,10 @@ export function createPlayer(stage,world,burnCoal,options={autoJump:true,keepSpr
         }
     }
     // Percurso exato de células até a primeira face atingida.
-    function target(includeWater=false) {
+    function target(includeWater=false,flow=null) {
         cursor.visible=false;
         camera.getWorldDirection(direction);
-        const hit=firstBlock(world,p,direction,7,id=>id&&(id!==23||includeWater),includeWater);
+        const hit=firstBlock(world,p,direction,7,(id,pos)=>id&&(id!==23||includeWater&&!flow?.has(pos.join(','))),includeWater);
         if(hit?.previous){
             const [x,y,z]=hit.cells;
             cursor.position.set(x+.5,y+.5,z+.5);

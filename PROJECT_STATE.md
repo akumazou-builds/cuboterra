@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Eletricidade · 31/12/2026
+
+Godot e a aplicação Web única para PC e iPhone receberam carcaças distintas, chave de cobre e leitura da rede pela mira. As baterias e o medidor usam a carga do circuito. Na Web, os módulos livres e a torre pertencem ao mesmo grafo. Água despejada passa pelo canal e pode acionar a turbina. A geração do mundo e o horizonte permanecem como na revisão 6471015.
+
+[Como jogar](README.md) · [Regressão e paridade](REGRESSAO_0.1.5_ELETRICIDADE.md)
+
 ## 0.1.5 · Fios do Farol da Sakura
 
 O gerador web/build-trail.mjs registra o suporte e os segmentos de cobre em assets/living/lighthouse.json. Os dois motores usam o mesmo desenho. O worker constrói o revestimento em uma cópia dos dados de malha. A grade elétrica e o sistema de mira leem os módulos reais. Os 27 trechos são exibidos em lote e reagem à alteração da linha. Na fachada, o reparo consome um módulo em Sobrevivência. [Regressão](REGRESSAO_0.1.5_FIOS.md).

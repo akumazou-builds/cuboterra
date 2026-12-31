@@ -10,6 +10,7 @@ export const extras={
     276:['Espada de madeira',68,60],277:['Espada de pedra',69,132],278:['Espada de ferro',70,250],
     287:['Capacete de ferro',132,100],288:['Peitoral de ferro',133,140],289:['Calças de ferro',134,120],290:['Botas de ferro',135,90],
     361:['Arco',205,180],362:['Flecha',206],371:['Escudo',191,160],
+    372:['Balde',372],373:['Balde de água',373],
     389:['Selo do Sino Partido',312],390:['Selo da Raiz Desperta',313],391:['Selo do Prisma',314],
     392:['Selo da Maré',315],393:['Selo da Magnetita',316],394:['Selo da Brasa',317],
     433:['Ovo de tartaruga',359],434:['Ovo de peixe-palhaço',360],435:['Ovo de salmão',361],
@@ -29,6 +30,7 @@ export const recipes=[
     [367,1,[[71,3]]],[368,1,[[263,2],[71,2]]],
     [369,1,[[266,2],[71,2]]],[370,1,[[49,1],[50,1],[71,1]]],
     [439,1,[[15,3],[256,1],[260,1]]],
+    [372,1,[[258,3]]],
     [254,2,[[260,1],[20,1],[258,1]]],
     [438,2,[[16,3],[20,1],[256,2],[24,1]]]
 ];
@@ -43,9 +45,9 @@ export function eatFood(inv,state,slot){
 }
 // Trigo é uma pilha normal; o arbusto nativo fornece duas frutas em Sobrevivência.
 export const harvestDrop=(id,n,creative=false)=>id===33&&!creative?[266,2]:[id,n];
-export const recipeNeedsBench=id=>id===367||id===439||id===254;
+export const recipeNeedsBench=id=>id===367||id===439||id===254||id===372;
 export const smelting=[[260,1,[[12,1],[8,1]]],[258,1,[[9,1],[8,1]]],[265,1,[[264,1],[8,1]]],[20,2,[[4,2],[8,1]]]];
-export const limit=id=>id===438||id===439?8:(id>=389&&id<=394)||extras[id]?.[2]?1:64;
+export const limit=id=>id===438||id===439?8:id===372||id===373||(id>=389&&id<=394)||extras[id]?.[2]?1:64;
 export function furnaceFits(i,id) {
     return i===0 ? smelting.some(([, ,cost])=>cost[0][0]===id)
         : i===1 ? id===8 : i===2 && smelting.some(([out])=>out===id);

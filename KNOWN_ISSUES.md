@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## Eletricidade da 0.1.5
+
+- A rede é de mundo solo. A simulação depende de chunks ativos. Em linha longa, sair da área pode separar grupos. No navegador há 94 vagas livres além das 34 posições da torre. Godot limita a rede a 128 módulos registrados. A mira do condutor usa o bloco de suporte inteiro.
+- Ao mudar de função ou quebrar uma bateria, a carga dela é descartada. Uma lâmpada pode esperar o primeiro segundo de débito ao passar para a reserva.
+- O navegador mantém os canais de balde com até 24 fontes e 768 células correntes por mundo, alcance horizontal de 7 passos e queda acumulada de 32 blocos. A água natural não simula erosão nem vazão ao escavar. Toda a corrente usa o visual da água comum. A luz local concorre com tochas e cogumelos pelos seis emissores próximos.
+- Os consumidores industriais, o trilho e a Pedra Filosofal permanecem específicos do Godot. WebKit emulado. Falta validar Safari em aparelho físico. [Detalhes](REGRESSAO_0.1.5_ELETRICIDADE.md).
+
 ## 0.1.5 · Fios do Farol da Sakura
 
 A fiação aparente está na planta do farol. O alvo da ferramenta é o bloco que sustenta cada trecho. O módulo continua como item na mão. O visual especial não se estende aos módulos soltos pelo mundo. O Godot continua usando o circuito solo. A Web simula a planta do farol e simplifica a vegetação no horizonte.

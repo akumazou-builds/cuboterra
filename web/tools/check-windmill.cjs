@@ -182,7 +182,7 @@ async function run(touch,beacon){
         else await p.keyboard.press('e');
         const mill=p.locator('#waterEggs button[aria-label="Pá de moinho"]');
         await mill.waitFor({state:'visible'});
-        assert.equal(await p.locator('#waterEggs button').count(),12);
+        assert.equal(await p.locator('#waterEggs button').count(),13);
         await mill.click();
         await snap('Criativo');
         assert.deepEqual(errors,[]);

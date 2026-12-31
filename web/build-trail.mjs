@@ -254,10 +254,15 @@ for(const side of [-1,1]){
     const y=.52+side*.31;
     part(lighthouse.turbine,0,y,0,.76,.06,.055,brass);
     part(lighthouse.turbine,0,y,0,.055,.06,.76,brass);
-    part(lighthouse.turbine,side*.34,.52,0,.08,.57,.24,verdigris);
-    part(lighthouse.turbine,side*.29,.52,side*.12,.17,.57,.06,copper);
-    part(lighthouse.turbine,0,.52,side*.34,.24,.57,.08,verdigris);
-    part(lighthouse.turbine,-side*.12,.52,side*.29,.06,.57,.17,copper);
+    // Bordas de latão e duas velas em degraus de cada lado do eixo.
+    for(let i=0;i<5;i++){
+        const height=.284+i*.118,offset=side*(i-2)*.052;
+        const color=i===0||i===4?brass:i===2?'#ffe3ac':verdigris;
+        part(lighthouse.turbine,side*.336,height,offset,.08,.119,.207,color);
+        part(lighthouse.turbine,side*.286,height,offset+side*.099,.16,.119,.049,copper);
+        part(lighthouse.turbine,-offset,height,side*.336,.207,.119,.08,color);
+        part(lighthouse.turbine,-offset-side*.099,height,side*.286,.049,.119,.16,copper);
+    }
 }
 part(lighthouse.lens,0,0,.63,1.23,1.21,.24,verdigris);
 part(lighthouse.lens,0,0,.79,.74,.74,.13,brass);

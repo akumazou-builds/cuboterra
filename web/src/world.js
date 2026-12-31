@@ -91,6 +91,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
         }
         for(const [k,ch] of chunks) if (!wanted.has(k)) {
             remove(ch);
+            if(ch.blocks)revision++;
             chunks.delete(k);
             dirty.delete(k);
         }
@@ -121,6 +122,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
                     sight.add(column);
                     revision++;
                 } else {
+                    if(chunks.get(k)?.blocks)revision++;
                     regions.update(data,true);
                     chunks.set(k,data);
                 }
@@ -158,6 +160,7 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
             if ((z&15)===0) dirty.add(key(ch.x,ch.z-1));
             if ((z&15)===15) dirty.add(key(ch.x,ch.z+1));
         }
+        revision++;
         worker.postMessage({type:'edits',items});
         update(stage.camera.position,stage.camera.rotation.y,true);
         return true;

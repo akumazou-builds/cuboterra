@@ -137,7 +137,7 @@ export function addLife({scene,camera,uniforms},world) {
                 const px=a[i]+.5+ch.x*16,pz=a[i+2]+.5+ch.z*16;
                 const distance=(camera.position.x-px)**2+(camera.position.z-pz)**2;
                 if(distance>38*38) continue;
-                if(a[i+3]===24 || a[i+3]===49) {
+                if(a[i+3]===24 || a[i+3]===49 || a[i+3]===255) {
                     lamps.push({x:px,y:a[i+1]+.79,z:pz,distance:distance+(a[i+1]-camera.position.y)**2});
                     continue;
                 }

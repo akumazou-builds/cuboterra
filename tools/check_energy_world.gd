@@ -204,6 +204,20 @@ func _save_and_reopen() -> bool:
 
 func _cut_and_discharge() -> bool:
     interaction.set_active_hand(0)
+    inventory.slots[2] = Stack.new(Ids.COPPER_INGOT,1)
+    inventory.changed.emit()
+    interaction.select(2)
+    if not _check(await _set_role(WIRE,Grid.WIRE),"mira no condutor do circuito"):
+        return false
+    await _right_click()
+    if not _check(not energy.save_state().open.is_empty() and inventory.slots[2].count==1
+            and await _wait(func() -> bool: return energy.charge_at(BANK)<12,2700),
+            "lingote abre o condutor sem gastar cobre, bateria paga a carga"):
+        return false
+    await _right_click()
+    if not _check(energy.save_state().open.is_empty() and await _wait(func() -> bool: return energy.charge_at(BANK)==12,2700),
+            "segundo uso religa o circuito e carrega a bateria"):
+        return false
     interaction.select(3)
     if not _check(await _break(WIRE) and energy.role_at(WIRE) == -1,
             "clique esquerdo quebra o fio e remove seu registro ativo"):

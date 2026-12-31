@@ -62,3 +62,9 @@ func forecast(region: Vector2i) -> Kind:
     if roll < 92:
         return Kind.SNOW
     return Kind.STORM
+
+
+func wind_for(region: Vector2i, weather_kind: int) -> int:
+    var base := 3 if region == Vector2i.ZERO and period == 0 else posmod(
+        hash([world_seed, region, period, 17381]), 5)
+    return mini(5, base + (2 if weather_kind == Kind.STORM else 0))

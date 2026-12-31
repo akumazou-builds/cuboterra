@@ -72,6 +72,21 @@ function fail(message) {
     $('loadText').textContent=tr('Não foi possível abrir o mundo. Confira a aceleração gráfica e o WebGL 2.')+' '+message;
     console.error(message);
 }
+function bucketIcon(full){
+    const c=document.createElement('canvas');
+    c.width=c.height=16;
+    const g=c.getContext('2d');
+    function rect(x,y,w,h,s){g.fillStyle='#'+s;g.fillRect(x,y,w,h)}
+    for(const x of [3,12])rect(x,3,1,6,'e5c898');
+    rect(4,2,8,1,'e5c898');
+    rect(2,5,12,6,'372736');rect(3,10,10,4,'372736');rect(4,14,8,1,'372736');
+    rect(3,6,10,5,'8699aa');rect(4,10,8,4,'526379');rect(4,7,2,6,'d6ebf0');
+    rect(2,5,12,2,'edf0ce');rect(3,11,10,1,'bb783c');
+    rect(3,5,10,2,full?'38acdb':'42465a');
+    if(full)rect(4,5,5,1,'88f2ff');
+    return c.toDataURL();
+}
+const buckets=[bucketIcon(false),bucketIcon(true)];
 let millIcon;
 function windmillIcon(){
     if(millIcon)return millIcon;
@@ -89,6 +104,11 @@ function icon(tile,side=tile,flat=false) {
     const element=document.createElement('span');
     element.className=flat?'tool':'cube';
     function paint(node,n) {
+        if(n===372||n===373){
+            node.style.backgroundImage='url('+buckets[n-372]+')';
+            node.style.backgroundSize='100% 100%';
+            return;
+        }
         if(n===253||n===254){
             node.style.backgroundImage='url('+electricIcons[n-253]+')';
             node.style.backgroundSize='100% 100%';
@@ -237,6 +257,8 @@ async function boot() {
     const game=adventure(stage,world,inv,saved,icon,say,save,player,mobile),state=game.state;
     state.aquatic_homes=saved?.aquatic_homes??[];
     state.windmills=saved?.windmills??[];
+    state.energy=saved?.energy;
+    state.water=saved?.water;
     state.lighthouse=saved?.lighthouse??{off:false,charge:[0,0]};
     state.weatherDays=saved?.weatherDays??0;
     const weather=precipitation(stage,world,state,mobile);
@@ -362,7 +384,7 @@ async function boot() {
     };
     function creativePalette(){
         $('waterEggs').replaceChildren();
-        for(const id of [433,434,435,436,437,438,WINDMILL,254,367,368,369,370]){
+        for(const id of [433,434,435,436,437,438,WINDMILL,254,373,367,368,369,370]){
             const b=document.createElement('button');
             b.className='slot';
             b.title=tr(names[id]);
@@ -579,6 +601,7 @@ async function boot() {
         }
         const wall=hit.id===254?trail.lighthouse.support(k):0;
         if(origin?!trail.mills.remove(k):!world.edit(...hit.cells,wall||0))return false;
+        if(hit.id===254||hit.id===255)trail.lighthouse.grid.removed(hit.cells);
         if(refund)inv.add(WINDMILL,refund);
         while(trail.mills.count(k))trail.mills.detach(k);
         delete state.boxes[k];
@@ -630,7 +653,14 @@ async function boot() {
             return;
         }
         const waterEgg=place&&id>=433&&id<=437;
-        const hit=player.target(waterEgg);
+        const bucket=place&&(id===372||id===373);
+        const hit=player.target(waterEgg||bucket,bucket?trail.lighthouse.water.flow:null);
+        if(bucket){
+            if(!trail.lighthouse.water.bucket(slots[activeSlot()],hit,pos=>trail.mills.reserved(pos))){
+                return say(tr(id===372?'Mire na fonte de água.':'Escolha uma face livre para despejar água.'));
+            }
+            refreshBag();save();return;
+        }
         if(waterEgg){
             if(!$('coast').checked)return say(tr('Ative Tartarugas e peixes em Efeitos.'));
             if(!hit||hit.id!==23)return say(tr('Mire na água para usar este ovo.'));
@@ -668,6 +698,12 @@ async function boot() {
             return;
         }
         if(place&&hit&&trail.lighthouse.operate(hit.cells)){save();return}
+        if(place&&hit&&id===260&&trail.lighthouse.grid.toggle(hit.cells)){
+            trail.lighthouse.tick(0);save();return;
+        }
+        if(place&&hit&&(!id||player.keys.has('ShiftLeft')||player.keys.has('ShiftRight'))&&trail.lighthouse.grid.cycle(hit.cells)){
+            trail.lighthouse.tick(0);save();return;
+        }
         if(place&&hit&&[25,26,27].includes(hit.id)&&!player.keys.has('ShiftLeft')&&!player.keys.has('ShiftRight'))return bag(true,hit.id,hit.cells.join(','));
         if(place&&foodValue(id)){if(eatFood(inv,state,activeSlot())){refreshBag();save()}return}
         if(place&&id===361){game.attack(id,activeSlot(),hit);refreshBag();return}
@@ -678,7 +714,17 @@ async function boot() {
             if(id===254&&trail.lighthouse.support(hit.previous.join(',')))return;
             const axis=[13,14,15,55,64].includes(id)?
                 (hit.previous[0]!==hit.cells[0]?1:hit.previous[2]!==hit.cells[2]?2:0):0;
-            if(world.edit(...hit.previous,id,axis)){placed++;inv.use(activeSlot())}
+            if(id===254&&!trail.lighthouse.grid.canPlace(hit.previous))return say(tr('Limite de módulos atingido.'));
+            if(world.edit(...hit.previous,id,axis)){
+                placed++;
+                if(id===254){
+                    trail.lighthouse.grid.placed(hit.previous);
+                    say(tr('Mão vazia troca a função · Lingote de cobre abre o circuito'));
+                }
+                if(!state.creative||id!==254)inv.use(activeSlot());
+                trail.lighthouse.water.update();
+                if(id===254)save();
+            }
             refreshBag();
         }else if(state.creative||!miningTime(slots[activeSlot()],hit.id)){
             breakBlock(hit);
@@ -700,7 +746,8 @@ async function boot() {
         if(aimed){
             const target=player.target()?.cells;
             const id=slots[activeSlot()]?.id,k=target?.join(',');
-            if(trail.lighthouse.isSwitch(target)||(id===254&&trail.lighthouse.support(k))||(!id&&trail.mills.count(k)))return interact(true);
+            if(id===254||id===372||id===373||trail.lighthouse.isSwitch(target)||
+                ((!id||id===260)&&target&&trail.lighthouse.grid.statuses.has(k))||(!id&&trail.mills.count(k)))return interact(true);
         }
         if(aimed&&slots[activeSlot()]?.id!==361&&!mobile&&shieldSlot()>=0){
             guard(true);
@@ -844,7 +891,7 @@ async function boot() {
     $('reloadTerrain').onclick=reloadTerrain;
     function report() {
         const {calls,triangles}=renderer.info.render;
-        return {lighthouse:trail.lighthouse.report(),visibility:world.sight.stats(),reloads:world.reloads,textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
+        return {energy:state.energy,flow:state.water.flow.length,lighthouse:trail.lighthouse.report(),visibility:world.sight.stats(),reloads:world.reloads,textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
             viewMotion:prefs.viewMotion,biomeChunks,ringing:trail.ringing,drawing:gear.drawing,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
             demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,secondary,blocking:game.blocking,held:slots[activeSlot()]?.id,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};
@@ -895,7 +942,8 @@ async function boot() {
         cove(dt,$('coast').checked,$('motion').checked,$('skyLamps').checked,day);
         actors.update(uniforms.clock.value,$('animals').checked,state.hour,$('motion').checked);
         const target=actors.focus();
-        const tip=target>=0?(mobile?'': 'Q · ')+tr('Falar com')+' '+people[target].name:heldName();
+        const electrical=hit&&(hit.id===254||hit.id===255)?trail.lighthouse.grid.describe(hit.cells):null;
+        const tip=target>=0?(mobile?'': 'Q · ')+tr('Falar com')+' '+people[target].name:electrical||heldName();
         if($('tip').textContent!==tip && (mobile || document.pointerLockElement===canvas || target>=0 || $('tip').textContent.startsWith('Q · '))) $('tip').textContent=tip;
         renderer.info.reset();
         world.customAtlas=!!pack;

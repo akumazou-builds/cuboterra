@@ -1,5 +1,9 @@
 # Fase 7 · energia e alquimia (0.1.3.7)
 
+## Atualização da 0.1.5
+
+Veja o [guia de montagem](README.md) e os [testes](REGRESSAO_0.1.5_ELETRICIDADE.md). Os módulos também funcionam na Web e no iPhone. O lingote de cobre na mão opera o contato de um condutor em solo. O indicador vermelho sinaliza o corte. As seis faixas da bateria mostram a carga. Na mira aparecem produção, demanda e reserva. O circuito do farol mantém a chave própria.
+
 ## Primeiro recorte
 
 Circuito em mundo solo. Fabrique um **Módulo elétrico** na bancada;

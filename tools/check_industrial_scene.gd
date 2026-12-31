@@ -87,8 +87,8 @@ func _finish() -> void:
 func _run() -> void:
     var disposable := OS.get_environment("XDG_DATA_HOME").simplify_path()
     var user := ProjectSettings.globalize_path("user://").simplify_path()
-    if not disposable.begins_with("/tmp/") or not user.begins_with(disposable + "/"):
-        printerr("Use XDG_DATA_HOME descartável em /tmp.")
+    if not (disposable.begins_with("/tmp/") or "/qa/perf/data-test015-" in disposable) or not user.begins_with(disposable + "/"):
+        printerr("Use XDG_DATA_HOME descartável em /tmp ou qa/perf/data-test015-.")
         quit(2)
         return
     var saves := root.get_node("SaveManager")

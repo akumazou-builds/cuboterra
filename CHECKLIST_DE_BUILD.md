@@ -1,5 +1,12 @@
 # Verificações da build
 
+## Eletricidade da 0.1.5
+
+- Conferir na exportação os JSON de energia e do farol, a leitura do medidor e a aparência das cinco funções.
+- Executar `check_energy_grid.gd`, `check_energy_sources.gd`, `check_energy_world.gd`, `check_circuit_visual.gd`, `check_weather.gd` e `check_windmills.gd` em perfis temporários. Exercitar a receita, o vento coberto, a água parada, a reserva, o corte com lingote, a recarga e a quebra entre chunks.
+- Na Web, conferir os dois HTML, a validação de saves, a água recolhida e a chave com `check-energy.cjs`. Repetir `check-windmill.cjs` com `--farol` e `--fios` e verificar o toque em ambas as orientações.
+- [Resultados](REGRESSAO_0.1.5_ELETRICIDADE.md).
+
 ## 0.1.5 · Fios do Farol da Sakura
 
 - [x] Verificar o corte da coluna, a parede após o corte e a reconexão no Godot, Edge e WebKit. Conferir o movimento na enseada com horizonte de 32 e 256 chunks. [Relatório](REGRESSAO_0.1.5_FIOS.md).

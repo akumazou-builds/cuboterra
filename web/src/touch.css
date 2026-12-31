@@ -49,7 +49,7 @@
 .touch #bar{gap:2px;padding:4px;border:1px solid #b18656;border-radius:7px;pointer-events:auto}
 .touch #bar .slot{padding:0;min-height:40px}
 .touch #bar .slot small,.touch #grid small{font-size:10px;letter-spacing:0;text-shadow:1px 1px #110d07}
-.touch #tip{font-size:11px;margin-bottom:6px;padding:4px 9px;max-width:50vw}
+.touch #tip{white-space:normal;font-size:11px;margin-bottom:6px;padding:4px 9px;max-width:50vw}
 .touch #intro{position:fixed;inset:0;display:grid;place-items:center;z-index:6;background:linear-gradient(110deg,#130c0877,#19292b29)}
 .touch #intro article{width:min(88vw,368px);text-align:center;background:#271e17f2;border-color:#c68d53;padding:clamp(12px,5vmin,22px);box-shadow:0 5px #22150e,inset 0 0 0 3px #3f2e20}
 .touch #intro h1{font:1000 29px/1.1 'Arial Black',system-ui;letter-spacing:.04em;text-shadow:0 3px #88512e;margin:8px 0 5px}
