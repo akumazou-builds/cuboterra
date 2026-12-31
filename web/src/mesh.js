@@ -58,8 +58,9 @@ class Batch {
     finish() { return this.data.slice(0,this.end).buffer; }
 }
 
-export function mesh(chunk, east, west, south, north, band) {
+export function mesh(chunk, east, west, south, north, band, split=false) {
     const land=new Batch(), water=new Batch(), flora=new Batch(), glass=new Batch();
+    const sections=new Map(),ranges=[];
     const anchors=[];
     const {blocks,floor,top,ground}=chunk;
     const sides=new Uint8Array(6);
@@ -109,7 +110,12 @@ export function mesh(chunk, east, west, south, north, band) {
                 if (adj && !(adj===45 && id!==45) && !plant(adj) && !(adj===23 && id!==23) && !(adj===20 && id!==20) && !(leaf(adj) && !leaf(id))) continue;
                 // Vidro: o interior entre blocos iguais fica oculto, mas a face
                 // opaca atras do vidro precisa ser desenhada. O atlas conserva o alfa.
-                const batch=id===20 ? glass : id===23 ? water : land;
+                let batch=id===20 ? glass : id===23 ? water : land;
+                if(split&&batch===land){
+                    const sy=y>>4;
+                    if(!sections.has(sy))sections.set(sy,new Batch());
+                    batch=sections.get(sy);
+                }
                 if (f===0 && id===23 && y===SEA) {
                     ocean[col]=1;
                 } else if (f===0 && id!==23 && y>=ground[col]-2) {
@@ -135,5 +141,18 @@ export function mesh(chunk, east, west, south, north, band) {
         for(let j=0;j<h;j++) ocean.fill(0,c+j*16,c+j*16+w);
         water.quad(x,SEA,z,23,0,1,null,w,h);
     }
-    return {land:land.finish(),water:water.finish(),flora:flora.finish(),glass:glass.finish(),anchors};
+    if(!split)return {land:land.finish(),water:water.finish(),flora:flora.finish(),glass:glass.finish(),anchors};
+    // Cada quad permanece inteiro e com a mesma orientação. Só os opacos
+    // próximos ganham faixas verticais no mesmo buffer de vértices.
+    let size=0;
+    for(const part of sections.values())size+=part.end;
+    const merged=new Int16Array(size);
+    let pos=0;
+    for(const sy of [...sections.keys()].sort((a,b)=>a-b)){
+        const part=sections.get(sy);
+        merged.set(part.data.subarray(0,part.end),pos);
+        ranges.push([sy,pos/16*6,part.end/16*6]);
+        pos+=part.end;
+    }
+    return {land:merged.buffer,water:water.finish(),flora:flora.finish(),glass:glass.finish(),anchors,ranges};
 }

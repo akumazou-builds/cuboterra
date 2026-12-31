@@ -1,6 +1,7 @@
 extends RefCounted
 ## Job de worker: monta os arrays de malha das seções sujas de um chunk (apenas dados).
 
+const Sight = preload("res://scripts/voxel/section_visibility.gd")
 const Mesher = preload("res://scripts/voxel/chunk_mesher.gd")
 const Volume = preload("res://scripts/living/volume.gd")
 var floors := PackedInt32Array()
@@ -63,6 +64,10 @@ func run() -> void:
 
 
 func _publish(sections: Array) -> void:
+    if not surface_only and not results.cancelled:
+        var solid := Sight.blockers(occluder_tiles)
+        for sec in sections:
+            sec.portals = Sight.build(blocks_n[0],int(sec.sy)*4096,solid)
     results.push({"type": 1, "key": key, "chunk_id": chunk_id, "biome_revision": biome_revision, "surface_only": surface_only, "mask": mask, "sections": sections})
     finished = true
 

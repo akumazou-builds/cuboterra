@@ -1,5 +1,13 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Visibilidade nas cavernas
+
+Na mina, pressione **F3** para ver quantas seções próximas estão ocultas. Abra uma passagem, atravesse a galeria e volte a fechar a entrada. Cada seção cobre 16 × 16 × 16 blocos. Espaços pequenos dentro de uma mesma seção podem continuar desenhados juntos.
+
+**F3 + A** refaz a imagem do terreno usando os blocos atuais. No celular, abra **Vídeo → Terreno → Recarregar terreno**. A malha anterior continua visível até a nova ficar pronta. Essa ação preserva o mundo e não restaura construções já quebradas.
+
+[Comparação com a Brisa e limites do teste](../REGRESSAO_0.1.5_VISIBILIDADE.md)
+
 ## 0.1.5 · Moinho das Flores · 30/12/2026
 
 Na **bancada**, ponha quatro tábuas nos cantos, um lingote de ferro no centro e quatro gravetos nas posições restantes. Para montar o **Moinho de vento** da seed 121126, prepare 9 × 9 blocos de chão plano com 17 blocos livres de altura. Mire no meio da borda mais próxima de você. Ali fica a entrada. A torre ocupa os oito blocos seguintes para trás, com quatro para cada lado. Deixe a frente livre para o giro das pás.

@@ -1,5 +1,11 @@
 # Próximos passos
 
+## Após a atualização de visibilidade
+
+1. Repetir as medições com mais amostras na passagem entre o campo e a mina. Separar custo de reconstrução, descarte e renderização nas duas câmeras.
+2. Medir Vulkan com a mesma revisão de conteúdo e acelerar a atualização da geometria de reflexos se os dados justificarem a mudança.
+3. Conferir Safari em aparelho físico e LAN entre máquinas. Manter as duas saídas Web sincronizadas.
+
 ## Após Moinho das Flores
 
 1. Conferir em Safari físico as janelas de vidro, sobreposições transparentes, texturas, desempenho e o retorno após suspender a página.

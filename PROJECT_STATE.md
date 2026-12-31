@@ -1,5 +1,11 @@
 # Cuboterra 0.1.5 · O que espreita abaixo de nós?
 
+## 0.1.5 · Visibilidade nas cavernas
+
+Base d05add0. A eliminação de faces internas, a seleção pelo campo da câmera, os lotes distantes e os oclusores do Godot continuam em uso. O worker de malha calcula as ligações entre as faces de cada seção próxima no mesmo conjunto de blocos. A câmera parte da região que contém seus olhos. A busca segue vizinhos sem inverter o sentido em cada eixo e inclui a primeira parede que recebe o raio. O resultado é reutilizado enquanto os acessos, a posição relevante da câmera e os limites não mudam.
+
+No Godot as camadas de desenho controlam as seções. O oclusor e a geometria de ray tracing continuam disponíveis. A Web ordena quads opacos próximos por altura, seleciona intervalos de índices e mantém o desenho integral no espelho. O enquadramento em terceira pessoa usa a posição real da câmera. Nenhum campo novo de save, protocolo, seed ou ID de bloco. [Verificação](REGRESSAO_0.1.5_VISIBILIDADE.md).
+
 ## 0.1.5 · Moinho das Flores · 30/12/2026
 
 Base local 37ce94a. O kit 439 agora usa a planta real do Mundo Vivo. O gerador web/build-trail.mjs extrai o corpo da torre, a posição do eixo e a área de giro em assets/living/windmill.json. A malha normal do terreno desenha a construção. O rotor usa o mesmo modelo animado da seed 121126. No gerador clássico do Godot, a torre de vila usa a mesma fachada com piso e escada adaptados para os moradores.

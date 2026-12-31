@@ -50,6 +50,9 @@ const server=http.createServer((_,res)=>{
         await tap('#gear');
         await tab('video');
         await shot('Video');
+        await tap('#reloadTerrain');
+        assert.equal((await report()).reloads,1);
+        console.log('RELOAD', (await report()).visibility);
         await slider('viewMotion',0);
         await slider('fov',86);
         await slider('radius',4);

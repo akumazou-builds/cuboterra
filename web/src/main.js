@@ -209,6 +209,8 @@ async function boot() {
     const actors=addActors(stage,world,people);
     const market=createMarket(people,inv,saved);
     const gear=equipment(stage,world,slots,player,prefs);
+    // Contabilizar a cena e a mão no mesmo quadro, incluindo o espelho quando ativo.
+    renderer.info.autoReset=false;
     const game=adventure(stage,world,inv,saved,icon,say,save,player,mobile),state=game.state;
     state.aquatic_homes=saved?.aquatic_homes??[];
     state.windmills=saved?.windmills??[];
@@ -732,6 +734,13 @@ async function boot() {
         if (paused) return;
         if (k==='Space' || k==='F3' || k.startsWith('Arrow')) e.preventDefault();
         if(e.repeat) return;
+        if(k==='KeyA'&&player.keys.has('F3')){
+            e.preventDefault();
+            player.keys.delete('F3');
+            $('debug').hidden=!$('debug').hidden;
+            reloadTerrain();
+            return;
+        }
         player.keys.add(k);
         if(k==='KeyJ'){gear.cancelDraw();trail.open();return}
         const place={KeyI:'ilha',KeyY:'sino',KeyG:'mina',KeyR:'inicio',KeyV:'voo',KeyH:'vila',KeyM:'moinho',KeyL:'farol',KeyC:'jardim',KeyP:'enseada'}[k];
@@ -773,9 +782,13 @@ async function boot() {
     });
     let autosave=0;
     let last=performance.now(),stamp=last,frames=0,fps=0;
+    function reloadTerrain(){
+        if(world.reload())say(tr('Recarregando o terreno…'));
+    }
+    $('reloadTerrain').onclick=reloadTerrain;
     function report() {
         const {calls,triangles}=renderer.info.render;
-        return {textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
+        return {visibility:world.sight.stats(),reloads:world.reloads,textureSize,mobile,radius:prefs.radius,fov:camera.fov,roll:gear.roll,running:player.running,
             viewMotion:prefs.viewMotion,biomeChunks,ringing:trail.ringing,drawing:gear.drawing,horizon:uniforms.horizonEnd.value,fuel:player.fuel,location,bell:game.bell.report(),realms:game.realms.report(),x:p.x,y:p.y,z:p.z,yaw:camera.rotation.y,pitch:camera.rotation.x,
             day:uniforms.day.value,playing,paused,flying:player.flying,ready:world.ready,chunks:world.count,
             demo,torch:uniforms.heldTorch.value,health:state.hp,enemies:game.enemies().length,hour:state.hour,fps,calls,triangles,collecting,placed,selected,secondary,blocking:game.blocking,held:slots[activeSlot()]?.id,activeLife,hit:player.target()?.id,merchant:actors.focus(),market:panel.isOpen(),copper:market.bag[260],turtles:state.turtles};
@@ -828,7 +841,9 @@ async function boot() {
         const target=actors.focus();
         const tip=target>=0?(mobile?'': 'Q · ')+tr('Falar com')+' '+people[target].name:heldName();
         if($('tip').textContent!==tip && (mobile || document.pointerLockElement===canvas || target>=0 || $('tip').textContent.startsWith('Q · '))) $('tip').textContent=tip;
-        stage.reflect(prefs.shader>0&&$('reflect').checked);
+        renderer.info.reset();
+        world.customAtlas=!!pack;
+        stage.reflect(prefs.shader>0&&$('reflect').checked,world.sight.mirror);
         gear.render(dt,slots[activeSlot()]?.id,game.blocking,secondary,slots[supportSlot()]?.id);
         if(mobile&&!$('intro').hidden){
             paused=true;
@@ -842,7 +857,7 @@ async function boot() {
             const {calls,triangles}=renderer.info.render;
             $('stats').textContent=fps+' FPS';
             coordinates();
-            if (!$('debug').hidden) $('debug').textContent=tr('Seed 121126 · raio 16').replace(/16$/,prefs.radius)+'\n'+world.count+' chunks · '+calls+' '+tr('chamadas')+'\n'+triangles.toLocaleString(document.documentElement.lang)+' '+tr('triângulos')+'\n'+canvas.width+' × '+canvas.height+' · WebGL 2';
+            if (!$('debug').hidden) $('debug').textContent=tr('Seed 121126 · raio 16').replace(/16$/,prefs.radius)+'\n'+world.count+' chunks · '+calls+' '+tr('chamadas')+'\n'+triangles.toLocaleString(document.documentElement.lang)+' '+tr('triângulos')+'\n'+canvas.width+' × '+canvas.height+' · WebGL 2'+'\n'+tr('Seções ocultas')+' '+world.sight.stats().hidden+'/'+world.sight.stats().total+' · F3+A';
         }
     }
     requestAnimationFrame(tick);

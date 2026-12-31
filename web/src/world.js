@@ -1,5 +1,6 @@
 import { key, blockIndex } from './blocks.js';
 import { MIN_Y, MAX_Y } from './terrain.js';
+import {visibility} from './section-visibility.js';
 import { distantRegions } from './regions.js';
 
 export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radius=16) {
@@ -32,11 +33,21 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
         hx=hz=undefined;
         queueHorizon();
     }
-    const regions=distantRegions(stage);
+    const regions=distantRegions(stage),sight=visibility();
+    let reloads=0,lastReload=-Infinity;
+    function reload(){
+        const now=performance.now();
+        if(!wanted.size||now-lastReload<1500)return false;
+        lastReload=now;
+        reloads++;
+        for(const k of wanted.keys())dirty.add(k);
+        update(stage.camera.position,stage.camera.rotation.y,true);
+        return true;
+    }
     const chunks=new Map(), pending=new Set(), dirty=new Set();
     let wanted=new Map(), queue=[], cx,cz,band,heading,revision=0;
     function remove(ch) {
-        if (ch.group) stage.remove(ch.group);
+        if(ch.group){sight.remove(ch);stage.remove(ch.group)}
         else regions.update(ch,false);
     }
     function pump() {
@@ -103,7 +114,10 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
             else {
                 if (chunks.has(k)) remove(chunks.get(k));
                 if (blocks) {
-                    chunks.set(k,{band,anchors,blocks,x,z,group:stage.add(data)});
+                    const group=stage.add(data);
+                    const column={band,anchors,blocks,x,z,group,part:group.userData.land,ranges:data.ranges,links:data.links};
+                    chunks.set(k,column);
+                    sight.add(column);
                     revision++;
                 } else {
                     regions.update(data,true);
@@ -154,6 +168,6 @@ export function createWorld(stage,fail,saved=[],directions=[],biomeChunks=0,radi
         cache=settings.cache;
         if(changed&&cx!==undefined)update(stage.camera.position,stage.camera.rotation.y,true);
     }
-    return {edits,axes,configure,setHorizon,chunkAt,block,edit,editBatch,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
+    return {edits,axes,sight,reload,get reloads(){return reloads},configure,setHorizon,chunkAt,block,edit,editBatch,setBarrier(fn){barrier=fn},update,flush:regions.flush,get revision(){return revision},
         get total(){return wanted.size},get count(){return chunks.size},get ready(){return regions.empty && !pending.size && !queue.length && wanted.size>0 && chunks.size===wanted.size}};
 }

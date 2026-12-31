@@ -1,5 +1,13 @@
 # Verificações da build
 
+## 0.1.5 · Visibilidade nas cavernas
+
+- [x] Sala fechada, túnel de um bloco, vidro, água, folhas, remoção e reposição de parede. Conferir que o material da parede continua visível.
+- [x] Teclas F3 + A, colisão enquanto a malha é refeita e proteção contra repetição.
+- [x] Rota 121126 com perfil temporário, sem foco e com tempo máximo. Conferir OpenGL, Vulkan com ray query e WebGL separadamente.
+- [x] Comparar quads e materiais da Web, recarregar pelo toque, verificar o painel em duas orientações e conferir o HTML dos dois sites.
+- [ ] Safari físico, LAN entre PCs e sessões longas de desempenho. [Relatório](REGRESSAO_0.1.5_VISIBILIDADE.md).
+
 ## 0.1.5 · Moinho das Flores · 30/12/2026
 
 - [x] Comparar os 602 blocos com a seed 121126 e verificar as quatro orientações, o espaço das pás e a casa vizinha.

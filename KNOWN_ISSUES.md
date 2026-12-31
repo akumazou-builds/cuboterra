@@ -1,5 +1,12 @@
 # Limitações e riscos
 
+## 0.1.5 · Visibilidade nas cavernas
+
+- A busca admite caminhos extras quando duas galerias diferentes tocam o mesmo lado de uma seção. Esse cuidado pode desenhar uma sala fora da vista. Blocos e entidades continuam simulados pelas regras de distância existentes.
+- A Web restringe faixas de terreno opaco. Água, vidro, plantas e a câmera dos reflexos têm tratamento separado. Um atlas personalizado desliga a nova filtragem na Web. No Godot ela é suspensa se a cobertura opaca do atlas mudar.
+- O desempenho varia entre rodadas. Foram observados quadros acima de 16,67 ms. Não há garantia de 200 FPS contínuos, em especial durante carregamento, deslocamento e recarga manual. [Dados da rota](REGRESSAO_0.1.5_VISIBILIDADE.md).
+- A casa corrigida na 121126 foi conferida na geração atual. O atalho não repara chunks antigos salvos no Godot.
+
 ## 0.1.5 · Moinho das Flores · 30/12/2026
 
 - A torre nova ocupa 9 × 9 × 17. Só os moinhos antigos mantêm o formato compacto. A fachada precisa de uma faixa livre à frente, com até 13 blocos de largura na altura das pás. A animação não tem colisão física. A bancada interna funciona sem moagem automática. Limite de 64 kits por mundo solo. Instalação desativada na LAN do Godot.

@@ -128,6 +128,8 @@ var _pending_bytes := 0
 var _occluder_tiles := PackedByteArray()
 var _occlusion_view: Viewport
 var _occlusion_allowed := false
+var _sight := preload("res://scripts/voxel/section_visibility.gd").new()
+var _reload_time := -2000
 var _transparent_leaves := false
 var _uploads_dirty := true
 var _view_transform := Transform3D.IDENTITY
@@ -326,10 +328,34 @@ func _process(delta: float) -> void:
             simulated = Time.get_ticks_usec()
         if not _pending_gen.is_empty() or not _mesh_queue.is_empty():
             _dispatch_jobs()
+    if _occlusion_view!=null:
+        var view := _occlusion_view.get_camera_3d()
+        if view:
+            _sight.update(view.get_camera_transform().origin,_occlusion_allowed)
     if probe != null and main_thread_probe == probe:
         probe.record_frame(start, integrated, uploaded, simulated, Time.get_ticks_usec())
     if not _batches.dirty.is_empty() and (not _uploads_dirty or _mesh_uploads.is_empty()):
         _batches.flush(self,_collect_batch,mat_opaque,16)
+
+
+func visibility_stats() -> Dictionary:
+    return {"sections":_sight.nodes.size(),"hidden":_sight.hidden}
+
+
+# Recriar somente a imagem. Mantém a última malha até chegar a substituta,
+# além dos blocos, do estado da simulação e dos dados do jogador.
+func refresh_terrain() -> bool:
+    var now := Time.get_ticks_msec()
+    if not _active or now-_reload_time<1500:
+        return false
+    _reload_time = now
+    _refresh_view()
+    for key: Vector2i in chunks:
+        var ch = chunks[key]
+        if ch.state==1 and _in_render_range(key):
+            ch.dirty_mask = Volume.ALL if living else 0xFF
+            _try_queue_mesh(key)
+    return true
 
 
 func batches_ready() -> bool:
@@ -482,6 +508,8 @@ func _unload_chunk(key: Vector2i) -> void:
             if section != null:
                 _batch_bytes -= section.mesh_bytes
         geometry_revision += 1
+        if not ch.surface_only:
+            _sight.drop_column(key,ch.section_nodes.size(),int(Volume.LOW/16.0) if living else 0)
         ch.root.queue_free()
     if ch.simulating:
         ch.simulating = false
@@ -940,6 +968,8 @@ func _apply_mesh(r: Dictionary) -> void:
     ch.meshed = true
     _uploads_dirty = true
     if ch.surface_only != surface_only:
+        if surface_only:
+            _sight.drop_column(key,ch.section_nodes.size(),int(Volume.LOW/16.0) if living else 0)
         _batches.invalidate(key)
     ch.surface_only = surface_only
     var pending: Dictionary = _mesh_uploads.get(key, {})
@@ -947,6 +977,8 @@ func _apply_mesh(r: Dictionary) -> void:
         var sy: int = section.sy
         if pending.has(sy):
             _pending_bytes -= int(pending[sy].bytes)
+        if not surface_only and section.has("portals"):
+            _sight.connect_section(Vector3i(ch.cx,sy+(int(Volume.LOW/16.0) if living else 0),ch.cz),section.portals)
         if section.o == null and section.t == null and ch.section_nodes[sy] == null:
             pending.erase(sy)
             continue
@@ -1064,8 +1096,10 @@ func _apply_section(ch, sec: Dictionary) -> void:
         _batch_bytes -= mi.mesh_bytes
         mi.mesh_bytes = 0
         mi.opaque = []
+    var section_pos := Vector3i(ch.cx,sy+(int(Volume.LOW/16.0) if living else 0),ch.cz)
     if o == null and t == null:
         if mi != null:
+            _sight.track(section_pos,null)
             mi.queue_free()
             ch.section_nodes[sy] = null
         return
@@ -1081,6 +1115,8 @@ func _apply_section(ch, sec: Dictionary) -> void:
         ch.root.add_child(mi)
         ch.section_nodes[sy] = mi
     mi.mesh = mesh
+    if not ch.surface_only:
+        _sight.track(section_pos,mi)
     mi.shadow_data = [o[0],o[3],o[1],o[2]] if _keep_casters and o != null else []
     mi.water_data = []
     if _keep_casters and t != null:

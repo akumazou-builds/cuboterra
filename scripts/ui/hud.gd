@@ -11,6 +11,7 @@ const SLOT_PX := 52.0
 const GAP := 4.0
 
 var game: Node = null
+var _debug_chord := false
 var _hotbar: Array = []
 var _left_hand_slot: Control
 var _hearts: Array = []
@@ -253,7 +254,17 @@ func _unhandled_input(event: InputEvent) -> void:
         game.player.set_interface_hidden(not visible)
         get_viewport().set_input_as_handled()
         return
+    if event is InputEventKey and event.keycode==KEY_F3 and not event.pressed:
+        _debug_chord = false
+    if event is InputEventKey and event.keycode==KEY_A and event.pressed and not event.echo and _debug_chord and Input.is_key_pressed(KEY_F3) and game.started and game.player.input_enabled:
+        _debug_chord = false
+        _debug.visible = not _debug.visible
+        if game.world.refresh_terrain():
+            add_message(tr("Recarregando o terreno…"),true)
+        get_viewport().set_input_as_handled()
+        return
     if event.is_action_pressed("debug_info"):
+        _debug_chord = event is InputEventKey and event.keycode==KEY_F3
         _debug.visible = not _debug.visible
         _debug_t = 0.0
         _reset_timing()
@@ -403,7 +414,9 @@ func _process(delta: float) -> void:
         _debug_t -= delta
         if _debug_t <= 0.0:
             _debug_t = 0.25
+            var stats: Dictionary = game.world.visibility_stats()
             _debug.text = game.debug_text() + "\n" + _frame_summary
+            _debug.text += "\n%s %d/%d · F3+A" % [tr("Seções ocultas"),stats.hidden,stats.sections]
 
 
 func _notification(what: int) -> void:

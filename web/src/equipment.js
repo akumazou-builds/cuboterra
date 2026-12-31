@@ -212,6 +212,7 @@ export function equipment(stage,world,slots,player,settings){
                 rig.head.rotation.x=camera.rotation.x;
                 outside.position.addScaledVector(direction,dist-.18);
                 outside.lookAt(p.x,p.y-.5,p.z);
+                world.sight.update(outside.position,!world.customAtlas);
                 renderer.render(scene,outside);
                 return;
             }
@@ -219,6 +220,7 @@ export function equipment(stage,world,slots,player,settings){
         rig.body.visible=false;
         // O giro só existe no desenho. A mira, os saltos e o save usam a câmera neutra.
         camera.rotation.z=roll;
+        world.sight.update(camera.position,!world.customAtlas);
         renderer.render(scene,camera);
         camera.rotation.z=0;
         camera.updateMatrixWorld();

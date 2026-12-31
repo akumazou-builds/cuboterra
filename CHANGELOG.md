@@ -1,5 +1,11 @@
 # Histórico do Cuboterra
 
+## 0.1.5 · Visibilidade nas cavernas
+
+- A câmera usa as passagens entre seções próximas para descartar partes do terreno que não pode ver. Abrir e fechar uma passagem atualiza essas ligações. Vidro, água e folhagem não bloqueiam a busca.
+- F3 exibe a contagem de seções ocultas. F3 + A solicita novas malhas sem descarregar a simulação. Na Web e no iPhone a opção também está em Vídeo.
+- O contador WebGL passa a incluir cenário, reflexo e mão no total de triângulos e chamadas de desenho do quadro.
+
 ## 0.1.5 · Moinho das Flores · 30/12/2026
 
 - O kit da bancada monta a torre da seed 121126 com 602 blocos, 17 camadas, entrada aberta, piso de pedra, janelas, bancada interna e pás em tamanho natural. Aponte para o chão onde deseja a entrada.

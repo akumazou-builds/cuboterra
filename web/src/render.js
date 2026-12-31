@@ -106,7 +106,14 @@ export function createStage(canvas,atlasImage,mask,options,mobile) {
         [chunk.land,chunk.water,chunk.flora,chunk.glass].forEach((buf,i)=>{
             if (!buf) return;
             const part=batch(buf,i,far);
-            if (part) group.add(part);
+            if(part){
+                group.add(part);
+                if(!far&&i===0){
+                    part.userData.terrain=part.material;
+                    part.userData.indexCount=part.geometry.drawRange.count;
+                    group.userData.land=part;
+                }
+            }
         });
         scene.add(group);
         return group;
@@ -123,7 +130,7 @@ export function createStage(canvas,atlasImage,mask,options,mobile) {
     const water=materials[1];
     Object.assign(water.uniforms,{mirrorMap:{value:target.texture},mirrorView:{value:view},reflectWater:{value:false}});
     let last=-1;
-    function reflect(enabled){
+    function reflect(enabled,mirrorPass){
         const p=camera.position;
         const active=enabled&&p.y>56.88&&p.y<125&&p.x>12&&p.x<350&&Math.abs(p.z)<215;
         water.uniforms.reflectWater.value=active;
@@ -134,7 +141,9 @@ export function createStage(canvas,atlasImage,mask,options,mobile) {
         view.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
         water.visible=false;shared.mirrorPass.value=true;
         renderer.setRenderTarget(target);
+        mirrorPass?.(true);
         renderer.render(scene,mirror);
+        mirrorPass?.(false);
         renderer.setRenderTarget(null);
         water.visible=true;shared.mirrorPass.value=false;
     }
